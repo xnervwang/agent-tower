@@ -76,14 +76,15 @@
 
   /*
    * A page command typed with its words, as /goal <objective>: { name, text } when `text` (the whole message box) is a
-   * slash, the name of one of the host's commands in `page` that takes words, and nothing or the words after a space;
-   * null for anything else, and for a name the agent has a command of its own for (`agent`), as the slash menu then
-   * lists the agent's.
+   * slash, the name of one of the host's commands in `page` that takes words, or one of its other names (`aliases`, as
+   * /plugins for /plugin), and nothing or the words after a space; null for anything else, and for a name the agent has
+   * a command of its own for (`agent`), as the slash menu then lists the agent's. `name` is the name typed.
    */
   function typedPageCommand(text, page, agent) {
     const m = /^\/([A-Za-z][\w-]*)(?:\s+([\s\S]*))?$/.exec(String(text == null ? '' : text).trim());
-    if (!m || !takesWords(m[1], page)) return null;
-    const over = (Array.isArray(page) ? page : []).some((c) => c && c.name === m[1] && c.over === true);
+    const aliasOf = (n) => (Array.isArray(page) ? page : []).some((c) => c && c.args === true && Array.isArray(c.aliases) && c.aliases.includes(n));
+    if (!m || !(takesWords(m[1], page) || aliasOf(m[1]))) return null;
+    const over = (Array.isArray(page) ? page : []).some((c) => c && (c.name === m[1] || (c.args === true && Array.isArray(c.aliases) && c.aliases.includes(m[1]))) && c.over === true);
     const own = !over && (Array.isArray(agent) ? agent : []).some((c) => c && typeof c.name === 'string' && c.name.toLowerCase() === m[1].toLowerCase());
     return own ? null : { name: m[1], text: (m[2] || '').trim() };
   }
@@ -121,10 +122,11 @@
      the panel's action), which opens the feedback box or says reports are off, and Sandbox, which opens the Sandbox
      dialog as the panel's action does, /sandbox exclude <pattern> typed in full instead. On a Claude Code page
      /feedback and /bug too, which open that box as the panel's rows of those names do, the report typed after the
-     command instead. Codex's page has a fork menu of its own. */
+     command instead, and /plugin, which opens the Plugins dialog as the panel's row does, /plugin install <plugin>
+     typed in full instead. Codex's page has a fork menu of its own. */
   const PICKED_RUNS = Object.freeze(['fork', 'copy']);
   const PICKED_ACTIONS = Object.freeze(['report-problem', 'sandbox']);
-  const CLAUDE_PICKED_RUNS = Object.freeze(['feedback', 'bug']);
+  const CLAUDE_PICKED_RUNS = Object.freeze(['feedback', 'bug', 'plugin']);
   function runsWhenPicked(it, agent) {
     return !!it && it.page === true && typeof it.run === 'function' && agent !== 'Codex'
       && (PICKED_RUNS.includes(it.name) || PICKED_ACTIONS.includes(it.action) || (agent === 'Claude Code' && CLAUDE_PICKED_RUNS.includes(it.name)));

@@ -86,8 +86,9 @@
   margin-top: 0;
 }
 
-/* The usage warning and the fallback model's band sit on top of the message box, tucked under its rounded top as the
-   panel tucks its banners. */
+/* The usage warning, the fallback model's band and the warnings above them (that prompt caching is off) sit on top of
+   the message box, tucked under its rounded top as the panel tucks its banners. */
+.cl-notice-banner,
 .cl-limit-banner,
 .cl-refusal-band {
   padding: 6px 6px 6px 12px;
@@ -97,6 +98,7 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.cl-notice-banner,
 .cl-limit-banner {
   display: flex;
   align-items: center;
@@ -105,6 +107,7 @@
   color: var(--at-ink-strong, var(--vscode-foreground));
   font-weight: 600;
 }
+.cl-notice-banner > .codicon-warning,
 .cl-limit-banner > .codicon-warning {
   flex: none;
   font-size: 14px;
@@ -221,6 +224,7 @@
 .cl-banner-close > .codicon {
   font-size: 14px;
 }
+body.vscode-high-contrast .cl-notice-banner,
 body.vscode-high-contrast .cl-limit-banner,
 body.vscode-high-contrast .cl-refusal-band {
   background: transparent;

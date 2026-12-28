@@ -552,6 +552,84 @@
     return out;
   }
 
+  /* ---------- /plugin install <plugin>@<marketplace>, or --marketplace <source> ---------- */
+
+  /* The official marketplace's name, which Claude Code's panel offers to add when an install names it and it is not
+     added. */
+  const OFFICIAL_NAME = 'claude-plugins-official';
+  /* The owner/repo a marketplace source names on GitHub: "owner/repo", a github.com address or git@github.com:owner/repo,
+     in lower case; '' for any other source. */
+  function githubRepoOf(s) {
+    const t = String(s || '').trim();
+    if (!t || t.includes('#')) return '';
+    const m = /^([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(t) || /^https?:\/\/(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i.exec(t)
+      || /^(?:ssh:\/\/)?git@github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i.exec(t);
+    return m ? m[1].toLowerCase() : '';
+  }
+  /* The name of the marketplace added from `source` among `markets` (listPlugins()' rows: { name, source, path }):
+     one from the same GitHub repository, or with the same path or address; '' for none. */
+  function marketOfSource(source, markets) {
+    const s = String(source || '').trim();
+    if (!s) return '';
+    const repo = githubRepoOf(s);
+    const hit = (Array.isArray(markets) ? markets : []).find((m) => m && m.name
+      && (repo ? (m.source === 'github' || m.source === 'git') && githubRepoOf(m.path) === repo : String(m.path || '') === s));
+    return hit ? String(hit.name) : '';
+  }
+  /*
+   * What an install that /plugin install asked for comes to, as Claude Code's panel decides it, from the Plugins
+   * dialog's data `d` (installed, available, marketplaces, availableError, error) and the request `r` ({ pluginName,
+   * marketplaceName, marketplaceSource, marketplaceAdded, added, refreshed }), `loadingMore` while the available plugins
+   * are still being listed: { kind, id?, marketplaceName? }, `kind` one of
+   *   wait         the lists are not read yet
+   *   unlisted     no list could be read at all: the dialog says so
+   *   confirm      the source names no marketplace added: the step that asks to trust it and add it
+   *   scope        the plugin is there to install (`id`): its install step, where to install it
+   *   unpicked     the marketplace was added from the source but cannot be told among the others
+   *   installed    the plugin is installed already (`id`)
+   *   failed       the plugins to install could not be listed
+   *   official     the official marketplace is named and not added: the step that asks to add it
+   *   not-added    another marketplace is named and not added
+   *   not-in-copy  the marketplace has no plugin of that name in the copy here: refresh it and try again
+   *   not-in       the same after a refresh
+   */
+  function installOutcome(d, r, { loadingMore = false } = {}) {
+    if (!d || typeof d !== 'object' || !r) return { kind: 'wait' };
+    if (d.error) return { kind: 'unlisted' };
+    let mk = typeof r.marketplaceName === 'string' && r.marketplaceName ? r.marketplaceName : null;
+    if (!r.marketplaceAdded) {
+      const name = marketOfSource(r.marketplaceSource, d.marketplaces);
+      if (name) mk = name;
+      else if (!r.added) return { kind: 'confirm' };
+      else mk = null;
+    }
+    if (loadingMore) return { kind: 'wait', marketplaceName: mk };
+    const taken = new Set((Array.isArray(d.installed) ? d.installed : []).map((x) => x && x.id));
+    const available = Array.isArray(d.available) ? d.available : [];
+    const hit = mk === null ? null : available.find((a) => a && a.name === r.pluginName && a.marketplace === mk && !taken.has(a.id));
+    if (hit) return { kind: 'scope', id: hit.id, marketplaceName: mk };
+    if (mk === null) return { kind: 'unpicked' };
+    const id = `${r.pluginName}@${mk}`;
+    if (taken.has(id)) return { kind: 'installed', id, marketplaceName: mk };
+    if (d.availableError) return { kind: 'failed', marketplaceName: mk };
+    const added = (Array.isArray(d.marketplaces) ? d.marketplaces : []).some((x) => x && x.name === mk) || available.some((a) => a && a.marketplace === mk);
+    if (!added) return { kind: mk === OFFICIAL_NAME ? 'official' : 'not-added', marketplaceName: mk };
+    return { kind: r.refreshed ? 'not-in' : 'not-in-copy', marketplaceName: mk };
+  }
+  /* The words of the trust step and of the boxes an install opens, as the panel's. */
+  const INSTALL_WORDS = Object.freeze({
+    installing: 'Installing plugin', needsSource: 'requires adding a new marketplace source:',
+    trust: 'Plugins from this source can run code on your computer, with access to your files and shell. Only continue if you trust it.',
+    trustButton: 'Trust marketplace and continue', adding: 'Adding marketplace\u2026', refreshing: 'Refreshing the marketplace\u2026', loading: 'Loading available plugins\u2026',
+    unpicked: "This plugin couldn't be selected automatically.",
+    unpickedWhy: "The link's marketplace was added. On the Plugins tab, install this plugin only from the marketplace with the source below; the Marketplaces tab shows each one's source.",
+    installed: 'This plugin is already installed.', installedWhy: "It's in your Installed list.", showIt: 'Show it',
+    failed: "The list of plugins you can install couldn't be loaded.", tryAgain: 'Try again',
+    notAdded: "This marketplace isn't added.", notAddedWhy: 'Add it on the Marketplaces tab, then install the plugin.',
+    notInCopy: (m) => `This plugin isn't in your copy of "${m}".`, notInCopyWhy: 'Refreshing the marketplace downloads its latest list, then the install continues.',
+    refreshAgain: 'Refresh and try again', notIn: (m) => `This plugin isn't in "${m}".`, notInWhy: "The marketplace doesn't list a plugin by that name, even after a refresh.",
+  });
+
   /*
    * The Plugins dialog's tabs from listPlugins(): { installed, attention, builtin, available, marketplaces, counts,
    * pending } with each row's lines drawn, `query` filtering them by name, marketplace and description, and `cwds` the
@@ -2467,6 +2545,9 @@
       if (st && st.step > 0 && st.state !== 'saving' && st.state !== 'savedWithoutReload') { st.problem = false; st.state = 'idle'; st.step -= 1; return true; }
       const po = dialog.plugins && dialog.plugins.options;
       if (po && !po.saving) { dialog.plugins.options = null; return true; }
+      /* The step that asks to trust a marketplace goes, as its Cancel takes it away. */
+      const pi = dialog.install;
+      if (pi && pi.confirm && !pi.adding) { dialog.install = null; return true; }
       if (dialog.mcpForm && !dialog.mcpForm.busy) { dialog.mcpForm = null; return true; }
       /* A server's page: Remove's question goes first, then back to the list. */
       const mv = dialog.mcp && !dialog.mcpForm ? dialog.mcpv : null;
@@ -2522,6 +2603,8 @@
       dialog = { kind, seq: ++seq, cover, box, content, slot, step, titleEl, data: null, query: '', tab: 'plugins', ...(kind === 'memory' ? { memory: { view: page === 'instructions' ? 'instructions' : 'list' } } : {}),
         /* The Status dialog's MCP servers page is the panel's MCP servers dialog (/mcp). */
         ...(kind === 'status' && page === 'mcp' ? { mcp: true } : {}) };
+      /* /plugin install …: the plugin the dialog takes to its install step once its lists are read (installAsked()). */
+      if (kind === 'plugins') takeInstall(m.install);
       box.focus();
       if (kind === 'rewind') { box.classList.add('cl-rewind-box'); drawRewind(); return; }
       if (kind === 'feedback') {
@@ -4676,6 +4759,119 @@
       cover.append(box);
       return cover;
     }
+    /* ---------- /plugin install ---------- */
+
+    /* The request of /plugin install as the host gives it ({ pluginName, marketplaceName?, marketplaceSource? }): with
+       neither marketplace nor source, the plugin's name in the search, as the panel takes it; otherwise the request the
+       dialog follows (dialog.install) until it is at the plugin's install step or says why it is not. */
+    function takeInstall(req) {
+      const q = req && typeof req === 'object' ? req : null;
+      const name = q && typeof q.pluginName === 'string' ? q.pluginName.slice(0, 300) : '';
+      if (!name || !dialog) return;
+      const market = typeof q.marketplaceName === 'string' && q.marketplaceName ? q.marketplaceName.slice(0, 300) : '';
+      const source = typeof q.marketplaceSource === 'string' && q.marketplaceSource ? q.marketplaceSource.slice(0, 2000) : '';
+      if (!market && !source) { dialog.query = bidiSafe(name); return; }
+      dialog.install = { pluginName: name, marketplaceName: market || null, marketplaceSource: source, marketplaceAdded: !!market, added: false, refreshed: false,
+        confirm: false, adding: false, refreshing: false };
+    }
+    /* Follows the request once the lists are read, as the panel does: the Plugins tab with the plugin's name in the
+       search, and the plugin's install step, or the step that asks to add its marketplace, or a box that says why it
+       cannot be installed from there (installOutcome()). */
+    function installAsked() {
+      const r = dialog && dialog.kind === 'plugins' ? dialog.install : null;
+      if (!r || r.confirm || r.adding || r.refreshing) return;
+      const o = installOutcome(dialog.data, r, { loadingMore: !!dialog.loadingMore });
+      dialog.tab = 'plugins';
+      if (o.kind === 'wait') return;
+      if (o.kind === 'confirm') { r.confirm = true; return; }
+      dialog.install = null;
+      if (o.kind === 'unlisted') return;
+      const p = plug();
+      const W = INSTALL_WORDS;
+      dialog.query = bidiSafe(r.pluginName);
+      const plugin = quotable(r.pluginName);
+      const market = quotable(o.marketplaceName || '');
+      const box = (title, message, detail, actions = [], closeLabel = 'Close') => { p.box = { title, message, detail, closeLabel, actions }; };
+      if (o.kind === 'scope') { p.scopeFor = o.id; p.reveal = o.id; return; }
+      if (o.kind === 'unpicked') { box(W.unpicked, W.unpickedWhy, [plugin, bidiSafe(r.marketplaceSource)]); return; }
+      if (o.kind === 'installed') {
+        box(W.installed, W.installedWhy, [plugin], [{ label: W.showIt, primary: true, run: () => { p.box = null; dialog.query = ''; p.reveal = o.id; paintDialog(); } }], 'Cancel');
+        return;
+      }
+      if (o.kind === 'failed') {
+        box(W.failed, String((dialog.data && dialog.data.availableError) || ''), [], [{ label: W.tryAgain, primary: true, run: () => {
+          p.box = null;
+          dialog.install = { ...r };
+          dialog.loadingMore = true;
+          post({ type: 'claudeDialog', kind: 'plugins', seq: dialog.seq, again: true });
+          paintDialog();
+        } }]);
+        return;
+      }
+      if (o.kind === 'official') { dialog.query = ''; dialog.install = { ...r, marketplaceSource: OFFICIAL_MARKET, marketplaceName: null, marketplaceAdded: false, confirm: true }; return; }
+      if (o.kind === 'not-added') { dialog.query = ''; box(W.notAdded, W.notAddedWhy, [market]); return; }
+      if (o.kind === 'not-in') { box(W.notIn(market), W.notInWhy, [plugin]); return; }
+      box(W.notInCopy(market), W.notInCopyWhy, [plugin], [{ label: W.refreshAgain, primary: true, run: () => { p.box = null; refreshForInstall(o.marketplaceName, r); } }], 'Cancel');
+    }
+    /* Trust marketplace and continue: the marketplace added from the source, as a link adds it, then the lists read again
+       and the install followed on. */
+    function trustMarket() {
+      const r = dialog && dialog.install;
+      if (!r || r.adding) return;
+      r.adding = true;
+      paintDialog();
+      change('marketAdd', { source: r.marketplaceSource, fromLink: true }).then((data) => {
+        if (!dialog || dialog.kind !== 'plugins' || dialog.install !== r) return;
+        r.adding = false;
+        r.confirm = false;
+        r.added = true;
+        marketChanged(data);
+      }, (err) => {
+        if (!dialog || dialog.kind !== 'plugins' || dialog.install !== r) return;
+        dialog.install = null;
+        marketFailed(err);
+      });
+    }
+    /* Refresh and try again: the marketplace refreshed, then the lists read again and the install followed on once more. */
+    function refreshForInstall(name, r) {
+      if (!dialog || dialog.kind !== 'plugins' || !name) return;
+      const job = { ...r, marketplaceName: name, marketplaceAdded: true, refreshed: true, refreshing: true };
+      dialog.install = job;
+      paintDialog();
+      change('marketRefresh', { name }).then((data) => {
+        if (!dialog || dialog.kind !== 'plugins' || dialog.install !== job) return;
+        job.refreshing = false;
+        marketChanged(data);
+      }, (err) => {
+        if (!dialog || dialog.kind !== 'plugins' || dialog.install !== job) return;
+        dialog.install = null;
+        marketFailed(err);
+        refreshList();
+      });
+    }
+    /* The Plugins tab while an install is followed: the step that asks to trust the marketplace, as the panel words it,
+       or what is being done meanwhile. */
+    function installStep(r) {
+      const W = INSTALL_WORDS;
+      if (!(r.confirm && !r.adding)) return working(el('p', 'cl-help', r.adding ? W.adding : r.refreshing ? W.refreshing : W.loading));
+      const step = el('div', 'cl-scope-step cl-market-trust');
+      step.setAttribute('role', 'group');
+      step.setAttribute('aria-label', `${W.installing} ${quotable(r.pluginName)}`);
+      const warn = el('div', 'cl-scope-caution');
+      warn.append(document.createTextNode(W.installing), el('br'), el('code', null, quotable(r.pluginName)), el('br'), document.createTextNode(W.needsSource), el('br'),
+        el('code', null, bidiSafe(r.marketplaceSource)), el('br'), el('br'), document.createTextNode(W.trust));
+      step.append(warn, button('cl-action', W.trustButton, () => trustMarket()), button('cl-action primary', 'Cancel', () => { if (dialog) dialog.install = null; paintDialog(); }));
+      return step;
+    }
+    /* Scrolls the row of plugin `id`, available or installed, into the dialog's view once it is drawn. */
+    function reveal(id) {
+      const go = () => {
+        const c = dialog && dialog.content;
+        const n = c ? Array.from(c.querySelectorAll('[data-available-id], [data-installed-id]')).find((x) => x.dataset.availableId === id || x.dataset.installedId === id) : null;
+        if (n && typeof n.scrollIntoView === 'function') n.scrollIntoView({ block: 'nearest' });
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go); else setTimeout(go, 0);
+    }
     function drawPlugins(d) {
       const p = plug();
       if (p.options) return drawOptions(p.options);
@@ -4713,6 +4909,13 @@
         const again = dialog.content.querySelector('.cl-search');
         if (again) { again.focus(); try { again.setSelectionRange(keep, keep); } catch (_) { /* not a text box */ } }
       });
+      /* While /plugin install is followed, the Plugins tab shows its step in place of the search and the lists. */
+      if (tab === 'plugins' && dialog && dialog.install) {
+        out.push(bar, installStep(dialog.install));
+        if (p.box) out.push(drawBox(p.box));
+        return out;
+      }
+      if (p.reveal) { reveal(p.reveal); p.reveal = ''; }
       if (tab === 'marketplaces') {
         /* As the panel's Marketplaces tab has it: a marketplace to add in place of the search. */
         const form = el('div', 'cl-market-add');
@@ -5508,6 +5711,7 @@
         if (dialog.mcp) dialog.mcpAdd = m.mcpAdd === true;
         dialog.loadingMore = dialog.kind === 'plugins' && m.more === true;
       }
+      if (dialog.kind === 'plugins' && dialog.install) installAsked();
       paintDialog();
     }
 
@@ -5593,7 +5797,7 @@
   }
 
   return { bypassSwitchChoices, BYPASS_SWITCH_TEXT, cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
-    typedMessages, autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, statusPieces, sandboxView, insideScroll, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
+    typedMessages, autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, statusPieces, sandboxView, insideScroll, skillRows, SKILL_ORDER, pluginTabs, installOutcome, marketOfSource, githubRepoOf, INSTALL_WORDS, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
     heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions, mcpAddOf, commandWords, MCP_TRANSPORTS, MCP_SCOPES, MCP_DOCS,
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
