@@ -1081,8 +1081,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     if ((items.length || images.length) && view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homePicked', items, ...(images.length ? { images } : {}) })).catch(() => {});
   }
   /* Attach file on a home page other than Codex's: VS Code's open dialog, as a Claude Code or OpenCode page's Attach
-     file (src/ui/chat-panel.js pickAttachments), for a message that takes pictures and nothing else: the images, those
-     too large by their size alone, and the names of the empty files and the others, which the page says it left out. */
+     file (src/ui/chat-panel.js pickAttachments), taking pictures alone (a PDF or a text file goes in when dropped from
+     the system, media/home-attach.js): the images, those too large by their size alone, and the names of the empty
+     files and the others, which the page says it left out. */
   async function pickImages(w) {
     const win = vscode.window;
     if (!win || typeof win.showOpenDialog !== 'function') return;
