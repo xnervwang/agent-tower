@@ -316,6 +316,9 @@ const alignRow = (label, at, s) => {
    the details beside the picture. */
 /* Whether the view of reading `s` (readSide) ends at the log's right edge, where the rail stands. */
 const reachesLog = (s) => !!s.log && Math.abs(s.view.right - s.log.right) <= 1;
+/* What the column keeps clear of the bar at the top and of the view's foot: the 4px the rail keeps clear of the log's
+   top. */
+const SIDE_EDGE = 4;
 /* Where the column's middle should be in the view of reading `s`: the rail's, kept SIDE_EDGE clear of the bar at the
    top and of the view's foot; halfway down the room under that bar on a page showing no rail, or where that room is too
    low for the column and those edges. */
@@ -323,7 +326,7 @@ function middleWanted(s) {
   const centre = (s.head.bottom + s.view.bottom) / 2;
   if (!s.rail) return centre;
   const half = s.side.height / 2;
-  const lo = s.head.bottom + MV.SIDE_EDGE + half, hi = s.view.bottom - MV.SIDE_EDGE - half;
+  const lo = s.head.bottom + SIDE_EDGE + half, hi = s.view.bottom - SIDE_EDGE - half;
   return lo > hi ? centre : Math.min(Math.max(s.rail.mid, lo), hi);
 }
 function sideFaults(s, r) {
