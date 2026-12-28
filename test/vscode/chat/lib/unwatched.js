@@ -105,10 +105,12 @@ async function run(t) {
         return until(() => page.evaluate((c) => document.querySelector('.monaco-workbench').classList.contains(c) || null, cls), 20000);
       };
       if (await setTheme('Default Light Modern', 'vs')) {
-        const light = await until(async () => { const l = await label(); return l && l.color === ORANGE ? l : null; }, 15000);
-        check(!!light && light.inside && !light.cut, 'in a light theme the label keeps the orange words and is not cut', light || await label());
+        /* In a light theme the label takes Claude Code's deeper orange, which reads on the pale bar. */
+        const DEEP = palette.rgbText(palette.colour('claude-code', 'deep'));
+        const light = await until(async () => { const l = await label(); return l && l.color === DEEP ? l : null; }, 15000);
+        check(!!light && light.inside && !light.cut && light.icon === DEEP, "in a light theme the label's words and compass are in Claude Code's deeper orange and it is not cut", light || await label());
         await picture('uw1b-plan-bar-supervisor-light', { features: ['plan bar', 'supervisor label'],
-          expect: `The same plan bar in a light theme: at the right end the orange compass and "Supervisor: ${DOCS.title}" in orange, on a pale orange capsule with a thin orange edge that shows on the light bar. The label looks like a button, is not cut off and does not run into the bubble or the arrow.` });
+          expect: `The same plan bar in a light theme: at the right end the deep orange compass and "Supervisor: ${DOCS.title}" in a deep orange that reads clearly on the pale bar, on a pale orange capsule with a thin orange edge that shows on the light bar. The label looks like a button, is not cut off and does not run into the bubble or the arrow.` });
       }
       await setTheme(themeWas || 'Default Dark Modern', 'vs-dark');
       await setLang('chinese');

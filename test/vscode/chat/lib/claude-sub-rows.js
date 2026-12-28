@@ -127,6 +127,16 @@ async function run(t) {
 
     // The agent map: this conversation's ring and the subagent's second line.
     await MAP_DIALOG.open(c.f);
+    /* The dialog's shade covers the whole page, the rail's buttons at its right edge too: what is under the middle of
+       each of them is the shade, not the button. */
+    const shaded = await c.f.evaluate(() => {
+      const shade = document.querySelector('#background[open] > .bg-list');
+      const buttons = [...document.querySelectorAll('#rail button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility === 'visible');
+      return { shade: !!shade, buttons: buttons.length, over: buttons.filter((b) => { const r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !top || !shade || !shade.contains(top); }).map((b) => b.title || b.getAttribute('aria-label') || b.id || b.className) };
+    }).catch(() => null);
+    check(!!shaded && shaded.shade && shaded.buttons > 0 && !shaded.over.length,
+      "with the agent map's dialog open, the rail's buttons at the page's right edge are under its shade, as the rest of the page is", shaded);
     const m = await when((x) => !!x.map && !!x.map.meta, 15000);
     const map = m && m.map;
     check(!!map && /\bdot-background\b/.test(map.mainCls) && ringWidth(map) >= 2 && ringWidth(map) <= map.dotW / 2,
@@ -140,7 +150,7 @@ async function run(t) {
     check(!!L && !!L.tokens && /tokens/.test(L.tokensText) && Math.abs(L.tokens.top - L.meta.top) <= 3 && Math.abs(L.tokens.right - L.time.right) <= tol(0.5) && L.tokens.left >= L.meta.right - tol(0.5),
       'and the tokens on the second line after it, at the right under the time', L);
     await shot('claude-sub-rows-02-map', { features: ['claude-agent-prompt-box', 'claude-map-child-rows'], part: kit.EDITOR,
-      expect: 'The Agent map open near the top of the chat tab in a dark theme: this conversation\'s row with a thick green ring as its dot, about a quarter of the ring\'s width, and a row "List expense files" whose second line reads "Finished" and a time on one line. Not: a thin hairline ring, the word "Finished" split over two lines.' });
+      expect: 'The Agent map open near the top of the chat tab in a dark theme: this conversation\'s row with a thick green ring as its dot, about a quarter of the ring\'s width, and a row "List expense files" whose second line reads "Finished" and a time on one line. The page behind the dialog is dimmed, the column of scroll buttons at its right edge with it. Not: a thin hairline ring, the word "Finished" split over two lines, or the scroll buttons at full brightness over the dimmed page.' });
     await c.f.click('#background .map-close').catch(() => {});
     c.open(RUN.end, 'completed');
   } finally {

@@ -2384,7 +2384,9 @@ async function main() {
                 }
                 if (status) {
                   await shot(`04b7-status-entry-${cls === 'vs' ? 'light' : theme === 'Default Dark+' ? 'dark-plus' : 'dark'}`, { features: ['status bar entry'],
-                    expect: `In ${words}, at the right of the status bar Agent Tower's entry "1 conversation needs you" with a speech-bubble icon, in the status bar's own colours like the entries beside it: no yellow or red block behind it, and readable.`,
+                    expect: `In ${words}, at the right of the status bar Agent Tower's entry "1 conversation needs you" with a speech-bubble icon, ${theme === 'Default Dark+'
+                      ? 'its icon and words in the bar\'s own white like the entries beside it, as the theme\'s blue would not read on the blue bar'
+                      : 'its icon and words in the theme\'s blue, while the entries beside it keep the bar\'s own colour'}: no yellow or red block behind it, and readable.`,
                     part: '#workbench\\.parts\\.statusbar' });
                 }
               }
@@ -2414,13 +2416,14 @@ async function main() {
                 'in the high contrast themes the context ring\'s arc is in OpenCode\'s blue and its track in the contrast border colour, the arc clear on the page', hcRings);
               const light = looks.find((l) => l.theme === 'Default Light Modern');
               check(!!light && light.colours.waitingVsDiscussing >= 10, 'in the light theme the waiting and the discussing bubbles have clearly different tints', light && light.colours);
-              /* The entry's words are Agent Tower's attention colour, the theme's chart blue by default, which does not read on
-                 a blue status bar such as Dark+'s; there it is read but not judged (a user changes the colour in
-                 workbench.colorCustomizations). */
+              /* The entry's words are Agent Tower's attention colour, the theme's chart blue by default, on the grey bars of
+                 Dark Modern and Light Modern; on a blue status bar such as Dark+'s, where the chart blue does not read, they
+                 keep the bar's own text colour (src/status-bar-ink.js). */
               const barsJudged = looks.filter((l) => l.entry && l.theme !== 'Default Dark+');
+              const blueBar = looks.find((l) => l.entry && l.theme === 'Default Dark+');
               check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background))
-                && barsJudged.length === 2 && barsJudged.every((l) => l.entry.contrast >= 4.5),
-                "Agent Tower's entry for a conversation that needs the user has no background of its own and is readable on dark and light status bars", looks.map((l) => [l.theme, l.entry]));
+                && barsJudged.length === 2 && barsJudged.every((l) => l.entry.contrast >= 4.5) && !!blueBar && blueBar.entry.contrast >= 3,
+                "Agent Tower's entry for a conversation that needs the user has no background of its own and is readable on dark and light status bars, Dark+'s blue one too", looks.map((l) => [l.theme, l.entry]));
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
               const narrow = await until(async () => { const p = await parts(); return p && p.compact === '1' ? p : null; }, 10000);
               check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 5 && narrow.ask === '2',

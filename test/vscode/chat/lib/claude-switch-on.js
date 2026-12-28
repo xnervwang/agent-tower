@@ -140,7 +140,7 @@ async function run(t) {
         check(s.on && s.checked === 'true' && !s.ultracode && same(s.bg, th.want.fill), `(${name}) Thinking's switch in the command menu, when on, has the panel's fill for an on switch in this theme`, { got: s, want: th.want.fill });
         if (name === 'light') {
           await shot('claude-switch-on-03-light-command-menu', { features: ['claude-switch-on'], part: EDITOR,
-            expect: 'The command menu open over the message box, which holds "/thinking", in Default Light Modern: under the heading Model a row reading "Thinking" with its switch on at the right, the track filled in the theme\'s blue, the knob at the right end. The track is not purple and not grey.' });
+            expect: 'The command menu open over the message box, which holds "/thinking", in Default Light Modern: under the heading Model a row reading "Thinking" with its switch on at the right, the track filled in Claude\'s deeper orange, the knob at the right end. The track is not purple and not grey.' });
         }
       }
       const uc = await slashOn(name, '/ultracode', 'Ultracode');
@@ -150,7 +150,7 @@ async function run(t) {
           `(${name}) Ultracode's switch in the command menu, on, is in Ultracode's colour, as the panel's command menu draws it`, { got: s, want: uc.want.ultracode });
         if (name === 'dark') {
           await shot('claude-switch-on-04-command-menu-ultracode', { features: ['claude-switch-on'], part: EDITOR,
-            expect: 'The command menu over the message box, which holds "/ultracode", in Default Dark Modern: under the heading Model a row reading "Ultracode" with its switch on at the right, the track purple, the same purple as Ultracode\'s switch in the model popup, the knob at the right end. The track is not blue.' });
+            expect: 'The command menu over the message box, which holds "/ultracode", in Default Dark Modern: under the heading Model a row reading "Ultracode" with its switch on at the right, the track purple, the same purple as Ultracode\'s switch in the model popup, the knob at the right end. The track is not the orange of an ordinary switch that is on.' });
         }
       }
       await f.fill('#input', '');

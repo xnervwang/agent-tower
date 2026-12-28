@@ -1878,7 +1878,7 @@
     "colors": [
       {
         "id": "agentTower.statusBar.attentionForeground",
-        "description": "The icon and words of Agent Tower's status bar entry while a conversation needs you. By default the theme's chart blue in a dark or a light theme, and the status bar's own text colour in a high contrast theme. A theme whose status bar is blue can give another colour here in workbench.colorCustomizations.",
+        "description": "The icon and words of Agent Tower's status bar entry while a conversation needs you. By default the theme's chart blue in a dark or a light theme, and the status bar's own text colour in a high contrast theme. On a status bar where the chart blue does not read, such as a blue one, the entry keeps the bar's own text colour unless you give a colour here in workbench.colorCustomizations.",
         "defaults": {
           "dark": "charts.blue",
           "light": "charts.blue",

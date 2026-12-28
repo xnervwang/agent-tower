@@ -169,7 +169,7 @@ async function run(t) {
       check(boxes.diag.family === boxes.shell.family && boxes.diag.family !== boxes.page, "both in the editor's font, not the page's", { diag: boxes.diag.family, shell: boxes.shell.family, page: boxes.page });
     }
     await shot('claude-look-sizes-01-boxes', { features: ['claude-look-sizes'], part: EDITOR,
-      expect: 'A Claude Code chat tab after one turn: the message "[turn:claude-look-sizes] look" in a blue band, the line "I will list the folder and read the editor\'s problems.", a Bash row open on "$ ls" and "README.md" in small grey monospace, then the row "Claude-vscode MCP · get diagnostics" open on a box listing "bad.ts" and under it "1:7 Error Type \'string\' is not assignable to type \'number\'. ts 2322", "Error" in red, its text in monospace visibly a little larger than the Bash box\'s, and the reply "One problem." No OUT label in the problems\' box, no red error card.' });
+      expect: 'A Claude Code chat tab after one turn: the message "[turn:claude-look-sizes] look" in a band with a bar of Claude\'s orange down its left edge and a faint orange fill, the line "I will list the folder and read the editor\'s problems.", a Bash row open on "$ ls" and "README.md" in small grey monospace, then the row "Claude-vscode MCP · get diagnostics" open on a box listing "bad.ts" and under it "1:7 Error Type \'string\' is not assignable to type \'number\'. ts 2322", "Error" in red, its text in monospace visibly a little larger than the Bash box\'s, and the reply "One problem." No OUT label in the problems\' box, no red error card.' });
 
     // LS2. The model popup: rows of one height, the popup many rows high in the room over the box, the list headed by
     // "Model" scrolling in what is left.
@@ -290,7 +290,7 @@ async function run(t) {
       check(same(ex.closeInk, want.dialogQuiet), '× in the dialog\'s quiet ink', { close: ex.closeInk, want: want.dialogQuiet });
     }
     await shot('claude-look-sizes-03-export', { features: ['claude-look-sizes'], part: EDITOR,
-      expect: 'The page dimmed under a dialog titled "Export session" with a close button at the right of the title, the line "Plain text, N characters", and the buttons "Copy to clipboard" (blue) and "Save to file". The title is a little brighter than the line under it, the close button sits in the top right corner close to the edge, and the two buttons have rounded corners and some room round their words. The dialog stands in the middle of the page from top to bottom, as much dimmed page above it as below it; it is not at the top of the page.' });
+      expect: 'The page dimmed under a dialog titled "Export session" with a close button at the right of the title, the line "Plain text, N characters", and the buttons "Copy to clipboard" (filled in Claude\'s deeper orange) and "Save to file". The title is a little brighter than the line under it, the close button sits in the top right corner close to the edge, and the two buttons have rounded corners and some room round their words. The dialog stands in the middle of the page from top to bottom, as much dimmed page above it as below it; it is not at the top of the page.' });
     await page.keyboard.press('Escape').catch(() => {});
     await until(async () => !(await f.evaluate(readDialog)).open || null, 5000);
     await f.fill('#input', '/help');

@@ -56,6 +56,20 @@ body[data-look="panel"] .cl-mode-line > .codicon-info {
 body[data-look="panel"] .cl-mode-line-close > .codicon {
   --mark: var(--mark-cross);
 }
+/* With the system's colours forced the browser paints every fill in the page's ground, so a mark cut out of a fill
+   would not show: the marks of the buttons take the button text colour and the notice's info sign the text colour, as
+   the Claude Code panel's own marks do there. */
+@media (forced-colors: active) {
+  body[data-look="panel"] :is(#attach, #send, .cl-mode-line-close) > .codicon,
+  body[data-look="panel"] #slashBtn > span {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  body[data-look="panel"] .cl-mode-line > .codicon-info {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
 
 /* With nothing to send, the arrow is the box's mode colour 70% of the way over the box's raised ground, as the panel
    draws its empty send button's arrow; the button is no longer dimmed as a whole. */
@@ -106,6 +120,12 @@ body[data-look="panel"] :is(.queued-act[data-action="send"], .side-q-send) > .co
 }
 body[data-look="panel"] :is(.queued-act[data-action="send"], .side-q-send) > .codicon-arrow-up::before {
   content: none;
+}
+@media (forced-colors: active) {
+  body[data-look="panel"] :is(.queued-act[data-action="send"], .side-q-send) > .codicon-arrow-up {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
 }
 /* On a Claude Code page the command menu opened from the / button takes the focus into its filter, which sits outside
    the box; the box still keeps the mode's colour on its border then, matching the panel, whose filter is inside the

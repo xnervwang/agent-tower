@@ -97,7 +97,7 @@ async function run(t) {
       check(marks.every((m) => !m.passed && same(m.bg, want.mark)), `(${name}) no dot passed, each in the menu's quiet ink at 40%`, { marks: marks.map((m) => m.bg), want: want.mark });
       check([s.min, s.max, s.now, s.text].join() === '1,5,1,Low', `(${name}) the slider reads as level 1 of 5, Low, as the panel's does`, [s.min, s.max, s.now, s.text]);
       await pictures[name]({ features: ['claude-effort-auto'], part: EDITOR,
-        expect: `The model popup open over the message box in ${idOf}. Under its list a thin line, then "Effort (Auto)" at the left and at the right end of the row a slim rounded track with five small round dots evenly along it: a white round knob on the first dot at the track's left end, the ${name === 'light' ? 'strong blue' : 'bright blue'} fill only round the knob, and the four dots after it grey. There is no sixth dot and no dot or gap before the knob; the knob does not sit on the second dot. Then "Ultracode" or nothing under it.` });
+        expect: `The model popup open over the message box in ${idOf}. Under its list a thin line, then "Effort (Auto)" at the left and at the right end of the row a slim rounded track with five small round dots evenly along it: a white round knob on the first dot at the track's left end, the ${name === 'light' ? 'deeper orange' : 'orange'} fill of Claude\'s colour only round the knob, and the four dots after it grey. There is no sixth dot and no dot or gap before the knob; the knob does not sit on the second dot. Then "Ultracode" or nothing under it.` });
     }
 
     // EA2. Left with the keys on the slider takes the first level, and the slider keeps the keys.

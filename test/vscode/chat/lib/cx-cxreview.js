@@ -96,7 +96,7 @@ async function measure(t, chat, where, look, part) {
   check(w.expanded === 'false' && seen.work >= 1 && seen.workShown === 0, `${where}: it folds the review’s work away`, { expanded: w.expanded, work: seen.work, shown: seen.workShown });
   /* The pictures are named where they are taken, as the feature list looks for them. */
   const pic = { features: ['codex review prompt'], part,
-    expect: `A Codex conversation ${where}: your message "Draft a dry-run for the importer." in its blue box with a bar down its left and its time on its first line, the reply "Here is the plan.", then the review's prompt "${PROMPT}" in the same kind of box, as wide, with its time on its first line; under it a grey line "Worked" with a chevron pointing right; under that the reply "${REPLY}". No line across the log saying Code review, and no Shell git diff row.` };
+    expect: `A Codex conversation ${where}: your message "Draft a dry-run for the importer." in its box of Codex's green, a faint green fill with a green bar down its left, and its time on its first line, the reply "Here is the plan.", then the review's prompt "${PROMPT}" in the same kind of box, as wide, with its time on its first line; under it a grey line "Worked" with a chevron pointing right; under that the reply "${REPLY}". No line across the log saying Code review, and no Shell git diff row.` };
   if (look === 'cx-cxreview-02-side') await shot('cx-cxreview-02-side', pic);
   else await shot('cx-cxreview-01-folded', pic);
   await chat.evaluate(() => document.querySelector('#log .review-start + .cx-worked').click());

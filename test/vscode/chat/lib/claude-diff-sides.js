@@ -24,6 +24,7 @@ const C = require('./t2-cards');
 const { roomFor } = require('./claude-two-sides');
 const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
+const FM = require('./forced-marks');
 
 const MESSAGE = '[turn:claude-diff-sides] Raise the limit and keep ALPHA alone.';
 /* How far two lengths that should be the same may differ, in pixels; how far two colour channels, out of 1. */
@@ -240,10 +241,14 @@ async function run(t) {
           `forced colours: each cell of a line ${what} adds or removes has its edge, which forced colours draw in the text colour as the panel's`,
           cells.map((c) => [c.kind, c.border, c.borderStyle]));
       }
+      const marks = await f.evaluate(FM.read).catch(() => null);
+      check(!!marks && marks.forced && !FM.off(marks, ['plus', 'slash', 'send', 'copy']).length,
+        "forced colours: the message box's +, its / and the send button's arrow, and the reply's copy icon, are drawn in the button text colour, not in the page's ground",
+        marks && { off: FM.off(marks, ['plus', 'slash', 'send', 'copy']), ...marks });
       await f.evaluate(bringIn, GROW.new.split('\n')[0]);
       await pointerAway(page, f, until);
       await shot('diff-sides-04-forced-colours', { features: ['claude-diff-sides'], part: C.EDITOR,
-        expect: 'The same two Edit rows in forced colours: plain text on a plain ground, a thin solid line between the two columns only beside the unchanged lines ("const COLOURS", "const NAME", "module.exports"); at the left of each cell of a changed line, in either column, a thin bar in the text colour; no stripes anywhere. Not: stripes in the empty cells, or no line at all between the columns.' });
+        expect: 'The same two Edit rows in forced colours: plain text on a plain ground, a thin solid line between the two columns only beside the unchanged lines ("const COLOURS", "const NAME", "module.exports"); at the left of each cell of a changed line, in either column, a thin bar in the text colour; no stripes anywhere. Under the message box the + and / buttons and the send button\'s arrow, and under the reply its copy icon, are drawn in the text colour. Not: stripes in the empty cells, no line at all between the columns, or a gap where the +, the /, the send arrow or the copy icon should be.' });
     }
     await page.emulateMedia({ forcedColors: null });
     forcedOn = false;

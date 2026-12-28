@@ -168,7 +168,7 @@ async function run(t) {
         check(near(lit.count.size, lit.em * 12 / 13, 0.05) && near(lit.count.base, lit.count.ownBase) && near(lit.button.right - lit.count.right, 8),
           `${name}: at the same size, on the words' baseline, 8px from the button's right edge`, lit.count);
         if (name === 'dark') {
-          await shot('claude-ask-count-04-lit', { features: ['claude-ask-count'], part: EDITOR, expect: 'The card in Dark Modern back on its first question "Which drink?", Tea picked. The main button is the blue main button reading "Next question" from near its left end and "1 of 2 answered" at its right end on the same line, in slightly smaller words of the same white as "Next question". Not: the count greyed or faded against the blue.' });
+          await shot('claude-ask-count-04-lit', { features: ['claude-ask-count'], part: EDITOR, expect: 'The card in Dark Modern back on its first question "Which drink?", Tea picked. The main button is filled in Claude\'s deeper orange and reads "Next question" from near its left end and "1 of 2 answered" at its right end on the same line, in slightly smaller words of the same white as "Next question". Not: the count greyed or faded against the orange.' });
         }
       }
       await tab('Color', ASK.questions[1].question);

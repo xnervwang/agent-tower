@@ -314,7 +314,7 @@ async function run(t) {
       check(a.width > 0 && typed.padRight >= a.width + parseFloat(a.right) - tol(0.5), `${name}: the words keep clear of "${typed.wide ? 'Enter to send' : 'Enter'}", the box's room at its right at least as wide as it`, { padRight: typed.padRight, words: a.width, right: a.right });
       if (name === 'dark') {
         await shot('claude-deny-box-lit-01-words-dark', { features: ['claude-deny-box-lit'], part: EDITOR,
-          expect: `A Claude Code chat tab in Dark Modern, its request card for getDiagnostics over the message box: the answers "1 Yes", "2 Yes, allow ..." and "3 No", none of them filled blue; at the right of No the grey words "Esc to cancel"; under them the box for other words ringed in blue with "${WORDS}" in it and the grey words "Enter to send" at its right end. No 4 at the box's left. Not: a blue "1 Yes", "Esc" alone at No's right, or a 4 before the words.` });
+          expect: `A Claude Code chat tab in Dark Modern, its request card for getDiagnostics over the message box: the answers "1 Yes", "2 Yes, allow ..." and "3 No", none of them filled in Claude's orange; at the right of No the grey words "Esc to cancel"; under them the box for other words ringed in blue with "${WORDS}" in it and the grey words "Enter to send" at its right end. No 4 at the box's left. Not: an orange "1 Yes", "Esc" alone at No's right, or a 4 before the words.` });
         const thin = await c.f.evaluate(narrowed, 420);
         check(!thin.wide && thin.content === ENTER(false) && thin.width > 0 && thin.padRight >= thin.width + thin.right - tol(0.5) && thin.padRight < typed.padRight,
           'on a page 420px wide, narrower than 35em, the box writes "Enter" and keeps less room, its words still clear of it', { thin, wide: typed.padRight });
@@ -360,13 +360,13 @@ async function run(t) {
           `${name}: with the pointer over it, the lit Yes keeps its fill and its ring`, { still, hovered });
         if (name === 'dark') {
           await shot('claude-deny-box-lit-04-lit-hover-dark', { features: ['claude-lit-hover'], part: EDITOR,
-            expect: 'A Claude Code chat tab in Dark Modern, its request card for getDiagnostics: the pointer over "1 Yes", which is filled blue with a thin brighter blue ring inside its edge, the same blue as without the pointer. Not: Yes a lighter or darker blue under the pointer, or its ring gone.' });
+            expect: 'A Claude Code chat tab in Dark Modern, its request card for getDiagnostics: the pointer over "1 Yes", which is filled in Claude\'s deeper orange with a thin ring of the theme\'s blue focus colour inside its edge, the same orange as without the pointer. Not: Yes a lighter or darker orange under the pointer, or its ring gone.' });
         }
         await pointerAway(page, c.f, until);
       }
       if (name === 'light') {
         await shot('claude-deny-box-lit-02-back-light', { features: ['claude-deny-box-lit'], part: EDITOR,
-          expect: 'A Claude Code chat tab in Light Modern, the request card for getDiagnostics: "1 Yes" filled blue with the focus on it, "2 Yes, allow ..." and "3 No" not filled, "Esc" alone at the right of No, and under them the empty box for other words with a 4 before its grey placeholder "Tell Claude what to do instead", no blue ring. Not: the second answer filled, the focus in the box, or "Esc to cancel".' });
+          expect: 'A Claude Code chat tab in Light Modern, the request card for getDiagnostics: "1 Yes" filled in Claude\'s deeper orange with the focus on it, "2 Yes, allow ..." and "3 No" not filled, "Esc" alone at the right of No, and under them the empty box for other words with a 4 before its grey placeholder "Tell Claude what to do instead", no blue ring. Not: the second answer filled, the focus in the box, or "Esc to cancel".' });
       }
       await rest();
     }
