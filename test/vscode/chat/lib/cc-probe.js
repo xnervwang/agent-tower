@@ -156,6 +156,12 @@
  *                 one and with two queued, each page has the working line before the queued messages, and Agent
  *                 Tower's line ends over the first of them (lineOverQueue())
  *   queuedstatus-side  the same in the side bar, about 300px wide                                             —
+ *   drop          on a new conversation's page, the drags of lib/dragdrop-probe.js (casesFor()): a drag that   —
+ *                 leaves at once without Shift, files from the Explorer dropped with Shift (a workspace file, a
+ *                 vscode-remote: one, a folder, a path not on this machine, both in one list) and files from the
+ *                 system with their bytes; after each, the page's box, cover, cards and notes and the window's
+ *                 notifications noted (readDrop(), notices())
+ *   drop-side     the same in the side bar, about 300px wide                                                 —
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
@@ -182,6 +188,7 @@ const { until, sleep } = require('./window');
 const { LIVE } = require('../helper/stand-in-turns/cc-compare');
 const TURNS = require('../helper/stand-in-turns/cc-probe');
 const REPLY_WIDTH = require('../helper/stand-in-turns/cc-reply-width');
+const DD = require('./dragdrop-probe');
 
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
@@ -2618,7 +2625,36 @@ const PROBES = {
       if (P.side === 'tower') await listTo(false);
     }
   } },
+  drop: { place: 'mid', items: [], before: async (t, prep) => { dropFolder(prep); }, run: (P) => dropProbe(P) },
+  'drop-side': { place: 'side', items: [], before: async (t, prep) => { dropFolder(prep); }, run: (P) => dropProbe(P) },
 };
+
+/* The workspace file and folder the drop probes drag from the Explorer. */
+function dropFolder(prep) {
+  fs.writeFileSync(path.join(prep.folder, 'notes.txt'), 'Notes for the drag probe.\n');
+  fs.mkdirSync(path.join(prep.folder, 'src'), { recursive: true });
+}
+
+/* The drags of lib/dragdrop-probe.js on a new conversation's page, each on an emptied box, with what followed noted.
+   Claude Code's panel tells of a drag VS Code took at most once in five seconds, so a drag that leaves at once comes
+   that long after the case before. */
+async function dropProbe(P) {
+  if (!(await P.open('empty'))) return;
+  const version = await P.t.call('const e = vscode.extensions.getExtension("anthropic.claude-code"); return e ? e.packageJSON.version : "";').catch(() => '');
+  P.note('drop probe', { version, look: await P.frame.evaluate(() => document.body.dataset.look || '').catch(() => ''), wraps: await P.frame.evaluate(DD.spy).catch(() => null) });
+  for (const c of DD.casesFor(P.prep.folder)) {
+    await P.t.call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    await P.clear();
+    await P.frame.evaluate(DD.clearBox).catch(() => {});
+    await P.frame.evaluate(DD.spy).catch(() => {});
+    await sleep(c.name.startsWith('leave') ? 5500 : 400);
+    const events = await P.frame.evaluate(DD.dragIn, c).catch((e) => ({ error: e.message }));
+    await sleep(1800);
+    const after = await P.frame.evaluate(DD.readDrop).catch((e) => ({ error: e.message }));
+    P.note(`drop ${c.name}`, { events, after, notices: await DD.notices(P.t.page) });
+    if (['leave-files', 'drop-uri', 'drop-missing', 'drop-files', 'drop-both'].includes(c.name)) await P.snap(`drop-${c.name}`, { window: c.name.startsWith('leave') });
+  }
+}
 
 /* After both sides of a probe: joins the two pictures of each label both sides took (Claude Code's panel on the left,
    Agent Tower's page on the right). */
