@@ -216,6 +216,28 @@ module.exports = async ({ eq, tmp, root }) => {
       eq(typeof engine.setRemember, 'undefined', 'nothing turns keeping a conversation\'s own model and effort off');
     } finally { await engine.dispose(); fs.rmSync(path.join(config, 'settings.json'), { force: true }); }
   }
+  /* ---------- the engine: the program's own effort, when it names none, is the conversation's own ---------- */
+  {
+    const s = storage('no-effort-engine');
+    const quiet = { ...chan, env: { ...chan.env, FAKE_NO_EFFORT: '1' } };
+    transcriptOf(ID(28), [{ model: 'claude-fake-1' }]);
+    const keptOf = (id) => (JSON.parse(fs.existsSync(path.join(s.dir, C.FILE)) ? fs.readFileSync(path.join(s.dir, C.FILE), 'utf8') : '{}')[id] || {});
+    const first = createEngine({ env, storageDir: s.dir, channels: () => [quiet], log: () => {}, claudeSettings: () => ({ newModel: '', newEffort: '' }) });
+    let r = null;
+    try {
+      r = await argsOfSend(first, ID(28));
+      for (let i = 0; i < 50 && typeof keptOf(ID(28)).effort !== 'string'; i++) await new Promise((done) => setTimeout(done, 100));
+      eq([r.c.openNotes, keptOf(ID(28)).effort], [['No effort was kept for this conversation, so it opens at Claude Code\'s default effort for its model.'], ''],
+        'one kept nothing for says once that it has no effort of its own; its program then names none, and the program\'s own is kept as its own');
+      r.c.dispose();
+    } finally { await first.dispose(); }
+    const again = createEngine({ env, storageDir: s.dir, channels: () => [quiet], log: () => {}, claudeSettings: () => ({ newModel: 'default', newEffort: 'high' }) });
+    try {
+      const b = await argsOfSend(again, ID(28));
+      eq([b.effort, b.c.openNotes], ['', undefined], 'opened again, as after a reload, it runs at the program\'s own effort, not the one set for new conversations, and its page says nothing of it');
+      b.c.dispose();
+    } finally { await again.dispose(); }
+  }
 
   /* ---------- the log: the engine's name once at the start of each line ---------- */
   {
