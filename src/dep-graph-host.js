@@ -85,8 +85,9 @@ function sourceOf(id) {
 }
 
 /*
- * `host` is { vscode, registry, say, sessionList (src/session-list.js), hostAlive(sourceId, sessionId) }: `hostAlive` says
- * whether Agent Tower's background process holds a conversation no window shows.
+ * `host` is { vscode, registry, say, sessionList (src/session-list.js), hostAlive(sourceId, sessionId), wantedKeys() }:
+ * `hostAlive` says whether Agent Tower's background process holds a conversation no window shows; `wantedKeys()`, when
+ * given, the keys of more conversations whose plans are read however long ago they were written.
  * `opts.home` replaces the shared folder, `opts.now` the clock, and `opts.scanMs`, `placesMs`, `pollMs`, `settleMs`
  * and `watch` (fs.watch) the intervals and the watching, for tests.
  */
@@ -332,7 +333,9 @@ function createDepGraph(host, opts = {}) {
       recheckAfter(WRITING_MS - (at - f.st.mtimeMs) + 50, file);
       return f.read;
     }
-    return { stamp, part: graphs.planPart(plan, f.key), title: plan && !plan.error ? plan.title || '' : '', error: !!(plan && plan.error) };
+    const b = plan && !plan.error && plan.brief && plan.brief.status ? plan.brief : null;
+    return { stamp, part: graphs.planPart(plan, f.key), title: plan && !plan.error ? plan.title || '' : '', error: !!(plan && plan.error),
+      brief: b ? { doing: b.status.doing || '', statusAt: +b.statusAt || 0 } : null };
   }
   const rechecks = new Set();
   function recheckAfter(ms, file) {
@@ -394,6 +397,8 @@ function createDepGraph(host, opts = {}) {
     const convs = new Map();
     const titles = new Map();
     const wanted = new Set([...where.entries()].filter(([, p]) => p.where.kind === 'here').map(([k]) => k));
+    /* What the Global Conversations tab lists, open in any window or run in the background, is read however old its plan. */
+    try { for (const k of (typeof host.wantedKeys === 'function' ? host.wantedKeys() : null) || []) wanted.add(k); } catch (_) { /* none more */ }
     let stewards = {}, leads = {};
     try { stewards = table.read(supDir) || {}; } catch (_) { stewards = {}; }
     try { leads = (table.state(supDir) || {}).leads || {}; } catch (_) { leads = {}; }
@@ -414,10 +419,10 @@ function createDepGraph(host, opts = {}) {
       if (!f.st || (f.st.mtimeMs < cutoff && !wanted.has(f.key))) continue;
       if (!f.read || f.stale) { f.read = readOne(file, f, at); f.stale = f.read.stamp !== stampOf(f.st); }
       if (!f.side || sidesOf.has(file)) f.side = sidesFor(file);
-      const { part, title } = f.read;
+      const { part, title, brief } = f.read;
       const place = where.get(f.key);
       convs.set(f.key, { sourceId: f.sourceId, sessionId: f.sessionId, title: (place && place.title) || f.side.titled || '', where: place ? place.where : { kind: 'none', label: '' },
-        dot: place ? place.dot : '', part, planTitle: title, reply: f.side.reply, subagents: f.side.subagents });
+        dot: place ? place.dot : '', part, planTitle: title, reply: f.side.reply, subagents: f.side.subagents, brief: brief || null });
       for (const r of part.rows) if (r.awaits && r.awaits.kind === 'session' && r.awaits.title) {
         const ak = keys.keyOf(r.awaits.sourceId, r.awaits.sessionId);
         if (ak && !titles.has(ak)) titles.set(ak, r.awaits.title);
@@ -451,7 +456,8 @@ function createDepGraph(host, opts = {}) {
     const line = (...parts) => JSON.stringify(parts);
     const counts = JSON.stringify(nodes.map((n) => [n.key, n.waitsUser, n.waitsOthers + n.waitsUnknown, n.waitedBy]));
     const meaning = JSON.stringify([[...graph.here].sort(), nodes.map((n) => [n.key, n.title, n.where.kind, n.where.label, n.doing, n.waitsUser,
-      n.waitsUnknown, n.waitsOthers, n.waitedBy, n.last, n.subagents, n.dot || '', n.rows.map((r) => [r.number, r.title, r.state, r.waitingOn]),
+      n.waitsUnknown, n.waitsOthers, n.waitedBy, n.last, n.subagents, n.dot || '', n.rows.map((r) => [r.number, r.title, r.state, r.waitingOn, r.question]),
+      n.brief ? [n.brief.doing, n.brief.statusAt] : null, n.lastAt,
       (n.overlaps || []).map((m) => [m.key, m.title, m.kind, m.n, m.both, m.root, m.branch, m.files.slice(0, 8)])]),
     graph.edges.map((e) => line(e.kind, e.from, e.to, e.count, e.lead)).sort(),
     relays(at).map((r) => line(r.from, r.to, r.at)).sort(), talks(at).map((t) => line(t.a, t.b, t.count)).sort()]);
