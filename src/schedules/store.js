@@ -94,7 +94,7 @@ const LINE_KEY = /^\{"k":"(\d{1,16}-\d{1,6})"/;
 /* A month file is some megabytes for a task that runs every minute; one far larger is not one of them. */
 const MONTH_MAX = 512 * 1024 * 1024;
 const DAY_MS = 24 * 3600e3;
-/* The states of a wake whose message may still go (a later phase's; a record in one keeps its file). */
+/* The states of a wake whose message may still go: a record in one keeps its file and its log. */
 const WAKE_HELD = Object.freeze(['queued', 'handing', 'pending', 'held']);
 /* The last instant whose UTC month toISOString() writes with four digits of year. */
 const LAST_MS = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
@@ -117,7 +117,7 @@ function historyLine(slot, n, doc, f = BASE_FORMAT) {
     const c = {};
     /* Its empty fields go as the record's own do, but its exit code, which 0 is one of. */
     for (const [key, v] of Object.entries(out.command)) {
-      if (['tail', 'log', 'fingerprint'].includes(key) || (key !== 'exitCode' && (v === null || v === undefined || v === '' || v === false || v === 0))) continue;
+      if (['tail', 'cut', 'log', 'fingerprint'].includes(key) || (key !== 'exitCode' && (v === null || v === undefined || v === '' || v === false || v === 0))) continue;
       c[key] = v;
     }
     c.logGone = true;
@@ -382,7 +382,7 @@ function createStore(opts = {}) {
   }
 
   /* Keeps the logs of task `id` under `max` bytes in all: the oldest go first, each one's record then saying it is gone;
-     a run under way keeps its log. */
+     a run under way, and one whose result still waits to reach its conversation, keep their logs. */
   function capLogs(id, max = LOGS_MAX) {
     if (!readable(id) || !realDirs(runsOf(id))) return 0;
     const logs = [];
@@ -396,7 +396,7 @@ function createStore(opts = {}) {
     let gone = 0;
     for (const x of logs) {
       if (total <= max) break;
-      if (x.r.doc.outcome === 'dispatched') continue;
+      if (x.r.doc.outcome === 'dispatched' || (x.r.doc.wake && typeof x.r.doc.wake === 'object' && WAKE_HELD.includes(x.r.doc.wake.state))) continue;
       try { fs.unlinkSync(x.f); } catch (_) { continue; }
       total -= x.size;
       gone++;
