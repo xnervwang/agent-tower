@@ -1,0 +1,70 @@
+{
+ "calls": [
+  {
+   "value": 4194304
+  },
+  {
+   "value": 6000
+  },
+  {
+   "value": 5
+  },
+  {
+   "value": 2000
+  },
+  {
+   "value": [
+    "<cross-session-message",
+    "<task-notification",
+    "Supervisor notice from ",
+    "Steward notice from ",
+    "Handoff from "
+   ]
+  },
+  {
+   "value": {
+    "busy": "working",
+    "idle": "idle",
+    "shell": "running a command",
+    "waiting": "waiting for the user"
+   }
+  },
+  {
+   "value": "\"type\":\"tool_result\""
+  },
+  {
+   "value": {
+    "pattern": "^From your (?:new )?lead supervisor \"(.*)\": "
+   }
+  },
+  {
+   "value": ".reply.json"
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": [
+    [
+     "summary",
+     400
+    ],
+    [
+     "doing",
+     80
+    ],
+    [
+     "progress",
+     100
+    ],
+    [
+     "next",
+     60
+    ]
+   ]
+  }
+ ]
+}

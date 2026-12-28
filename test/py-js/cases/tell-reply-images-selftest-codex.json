@@ -1,0 +1,7 @@
+{
+ "agent": "codex",
+ "script": "tell-reply-images",
+ "args": [
+  "--selftest"
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "calls": [
+  {
+   "value": "AGENT_WORK_PLAN_PID_DOMAIN"
+  },
+  {
+   "value": [
+    "/etc/machine-id",
+    "/var/lib/dbus/machine-id"
+   ]
+  },
+  {
+   "value": {
+    "pattern": "^[0-9a-fA-F]{32}$"
+   }
+  },
+  {
+   "value": 259
+  },
+  {
+   "value": 4096
+  },
+  {
+   "value": 5
+  }
+ ]
+}

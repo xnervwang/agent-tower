@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "usage: resources.<script> plan share [-h] [--move] key <masked>\n\npositional arguments:\n  key         the other conversation's key, as in a plan's awaits\n  paths       the registered paths to share; all of them when none is given\n\n<masked>\n  -h, --help  show this help message and exit\n  --move      hand them over: they leave this conversation's registration\n"
+}

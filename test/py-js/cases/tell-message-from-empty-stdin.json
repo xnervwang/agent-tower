@@ -1,0 +1,7 @@
+{
+ "script": "tell-message-from",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": ""
+}

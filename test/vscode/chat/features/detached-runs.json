@@ -1,0 +1,14 @@
+{
+  "id": "detached-runs",
+  "what": "The Agent map dialog listing what the conversation left running, a detached command and an opencode run, each with its Stop button",
+  "steps": [
+    "gap-host"
+  ],
+  "looks": [
+    "host-10-detached",
+    "host-10b-opencode-run"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

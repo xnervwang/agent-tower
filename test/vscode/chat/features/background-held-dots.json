@@ -1,0 +1,15 @@
+{
+  "id": "background-held-dots",
+  "what": "With Run in Background turned off and the window reloaded, a conversation the background process still runs, its restored tab waiting for that process to let go of it, has the dot of what it does there in its session list row and on its tab's icon, as before the reload: the green dot of a turn, the green ring of work in the background; once it has opened here, the dot is that of what it does here",
+  "steps": [
+    "host-held"
+  ],
+  "looks": [
+    "hh5-held-dots"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

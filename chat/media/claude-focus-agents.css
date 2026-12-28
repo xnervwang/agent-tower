@@ -80,7 +80,7 @@ body[data-agent="Claude Code"] #log .focus-bg.tl[data-steps="through"]::after {
   bottom: 0;
   width: 1px;
   height: auto;
-  background: var(--line);
+  background: var(--step-rail, var(--line));
 }
 /* A run whose calls are done has a ring for its dot while a subagent it started still runs and has its row under it
    (has-subs). */

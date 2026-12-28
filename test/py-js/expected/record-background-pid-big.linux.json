@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000020.tasks": "{<masked>, \"pid\": 123456789012345678901234567890, \"domain\": \"linux:0123456789abcdef0123456789abcdef:pid:[{PID_NS}]\", \"event\": \"Stop\", \"tasks\": [{\"id\": \"b1\", \"type\": \"local_bash\", \"status\": \"running\", \"description\": \"Build the engine\"}], \"crons\": []}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

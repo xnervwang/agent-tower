@@ -1,0 +1,53 @@
+{
+ "version": 5,
+ "stewards": {
+  "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+   "manages": [
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "at": 1,
+   "title": "Release supervisor",
+   "names": {
+    "11111111-0000-4000-8000-111111111111": "Fix the build"
+   }
+  },
+  "codex:019a-Thread1": {
+   "manages": [
+    "11111111-0000-4000-8000-111111111111",
+    "codex:Managed2",
+    "opencode-plus:ses_Managed03",
+    "antigravity:agManaged4",
+    "codex:Gone5",
+    "codex:Later6",
+    "codex:Float7",
+    "codex:Bad8",
+    "codex:Big9"
+   ],
+   "at": 3,
+   "title": "Codex supervisor",
+   "names": {
+    "codex:Managed2": "Port the parser",
+    "opencode-plus:ses_Managed03": "Docs pass",
+    "antigravity:agManaged4": "Antigravity work"
+   },
+   "paths": {
+    "codex:Managed2": "{ROOT}/plans/Managed2.json",
+    "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json",
+    "antigravity:agManaged4": "{ROOT}/plans/agManaged4.json",
+    "codex:Gone5": "{ROOT}/plans/Gone5.json",
+    "codex:Later6": "{ROOT}/plans/Later6.json",
+    "codex:Float7": "{ROOT}/plans/Float7.json",
+    "codex:Bad8": "{ROOT}/plans/Bad8.json",
+    "codex:Big9": "{ROOT}/plans/Big9.json"
+   }
+  }
+ },
+ "leads": {
+  "codex:Managed2": {
+   "lead": "codex:019a-Thread1",
+   "term": 2,
+   "at": 1,
+   "why": "first"
+  }
+ }
+}

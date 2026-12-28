@@ -1,0 +1,13 @@
+{
+  "id": "claude-map-child-rows",
+  "what": "A subagent's row in a Claude Code conversation's agent map laid out in two lines, as the Claude Code panel's new look lays out a child row: the title taking the room its time leaves on the first line, 10px before the time, then the second line and the tokens after it at the right, under the time, so that on a narrow page the title is not cut to a word or two by a column of numbers; and the subagent filter's button with no margin of its own, in a dark and a light theme",
+  "steps": [
+    "claude-sub-rows"
+  ],
+  "looks": [
+    "claude-sub-rows-02-map"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

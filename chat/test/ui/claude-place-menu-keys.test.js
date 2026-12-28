@@ -17,8 +17,9 @@ const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PLACES = ['localSettings', 'userSettings', 'projectSettings', 'session'];
 const MODS = ['ctrlKey', 'metaKey', 'altKey', 'shiftKey'];
 

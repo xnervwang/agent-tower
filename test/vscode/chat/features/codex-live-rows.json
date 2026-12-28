@@ -1,0 +1,13 @@
+{
+  "id": "codex-live-rows",
+  "what": "On a Codex page, a turn as it runs: the thinking row open while the model thinks, its summary in sight as it streams, folded once it is done with \"Thought for Ns\" and no seconds after the message beside it; a web search that Codex started before it had its query is named by that query; an MCP call's result with no empty band under it; two messages of the model in a row as two replies; a link to a file whose icon stays on the line of its name; the turn's change card stays narrow, with its title and buttons inside it, and a click on any of its files opens the diff of all the turn's files; an answered question's two times with no seconds after the message; and a conversation opened again whose page is not seen before its rows are drawn",
+  "steps": [
+    "cx-tl-live"
+  ],
+  "looks": [
+    "cx-tl-live"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

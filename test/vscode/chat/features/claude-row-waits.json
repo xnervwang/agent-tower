@@ -1,0 +1,16 @@
+{
+  "id": "claude-row-waits",
+  "what": "A Claude Code Edit's row while its own permission request waits with its card open, as the Claude Code panel's new look holds it: its head is no button, out of the tab order, with no aria-expanded and no arrow, the page's own pointer over it rather than the hand, taking no focus, and a click on it opens nothing, its change not drawn, in a dark and a light theme; the card folded to its title gives the row back, opened on its change by itself, unfolded it holds the row again; once allowed the head opens and shuts the row as before",
+  "steps": [
+    "claude-row-waits"
+  ],
+  "looks": [
+    "claude-row-waits-01-held-dark",
+    "claude-row-waits-02-held-light",
+    "claude-row-waits-03-card-folded",
+    "claude-row-waits-04-allowed"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

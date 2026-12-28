@@ -8,29 +8,29 @@
    after its first set in by --hang, two characters unless the line starts with spaces; after kept lines it has two
    rows at most, the second cut short with "…". After chat.css, whose rule for the box's text wraps every line and sets
    none in. A Codex page keeps its own box. */
-body:not([data-agent="Codex"]) .tool-out.out-lined .out-line {
+body[data-look="panel"] .tool-out.out-lined .out-line {
   display: block;
   overflow: clip;
   white-space: pre;
   text-overflow: ellipsis;
 }
-body:not([data-agent="Codex"]) .tool-out.out-lined .out-wraps {
+body[data-look="panel"] .tool-out.out-lined .out-wraps {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   text-indent: var(--hang, 2ch) hanging;
 }
-body:not([data-agent="Codex"]) .tool-out.out-lined .out-clamp {
+body[data-look="panel"] .tool-out.out-lined .out-clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
 /* A box whose lines cut to two rows leave out one row in all shows that row too (claude-out-lines.js foot). */
-body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-row-spare .out-clamp {
+body[data-look="panel"] .tool-out.out-lined pre.out-row-spare .out-clamp {
   -webkit-line-clamp: 3;
 }
 /* A line of a listing pressed open longer than the rows the presses show, cut to them, as the panel cuts it. */
-body:not([data-agent="Codex"]) .tool-out.out-lined .out-rows {
+body[data-look="panel"] .tool-out.out-lined .out-rows {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--rows);
@@ -39,10 +39,10 @@ body:not([data-agent="Codex"]) .tool-out.out-lined .out-rows {
 /* A box that is a stop of the Tab key (claude-out-lines.js stops) draws no ring of its own: focused from the keyboard,
    its row is ringed 2px inside the row's edge in the focus outline, its lower corners round inside the card's, as the
    panel rings the row of an output's box. */
-body:not([data-agent="Codex"]) .tool-out.out-lined .out-wrap > pre[data-out-stop]:focus-visible {
+body[data-look="panel"] .tool-out.out-lined .out-wrap > pre[data-out-stop]:focus-visible {
   outline: none;
 }
-body:not([data-agent="Codex"]) .tool-out.out-lined.out-ringed {
+body[data-look="panel"] .tool-out.out-lined.out-ringed {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -2px;
   border-radius: 0 0 7px 7px;

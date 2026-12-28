@@ -1,0 +1,16 @@
+{
+  "id": "codex-safety-banners",
+  "what": "The banners over a Codex page's message box when Codex stops a turn for a safety reason, as Codex's panel draws them: a biology request's (This content can't be shown, its words linking the blog post and the Model Spec, Give feedback, Learn more and ×), a cybersecurity request's in Codex's words with apply for Daybreak a link, or in the server's own message with its Markdown link drawn as a link, the stopped turn's error no line of the log and its stop no row there, before or after its banner is put away; and Codex's report that the account's conversations were flagged for cybersecurity risk again and again, with no row in the log, Continue with GPT-5.6 Terra out of use while the model list lacks that model and switching to it otherwise, and ×, staying past the next message; at most once a day, which chat/test/ui/codex-panel-safety.test.js covers",
+  "steps": [
+    "cx-safety"
+  ],
+  "looks": [
+    "cx-safety-1-bio",
+    "cx-safety-2-cyber",
+    "cx-safety-3-cyber-linked",
+    "cx-safety-4-flags"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

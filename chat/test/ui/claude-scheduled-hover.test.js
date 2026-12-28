@@ -17,9 +17,10 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const NOT_NOW = 'Not delivered while no Claude Code process runs this conversation: its next process takes it up again.';
 const NOT_DELIVERED = 'Will not be delivered: no Claude Code runs in this project to deliver it.';
 
@@ -58,7 +59,7 @@ function mapPage() {
   const parts = ['  function metaParts(', '  function cardTitle(', '  function tickMap(', '  function tipAgain(', '  function mapCard(',
     '  function tickedMeta(', '  function foldCard(', '  function scheduledItem('].map(fnOf);
   const make = new Function('el', 'hoverOn', 'bgList', 'C', 'KIT', 'hostNow', 'AGENT', 'cutTo', 'CMD_SHOWN', 'unfolded', 'fillMeta',
-    `${parts.join('\n')}\nreturn { scheduledItem, tickMap };`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${parts.join('\n')}\nreturn { scheduledItem, tickMap };`);
   const page = make(el, (node, text) => { node.title = text || ''; }, bgList, C, KIT, () => clock.now, 'Claude Code',
     (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t), 120, new Set(), () => {});
   return { ...page, bgList, at: (ms) => { clock.now = ms; } };

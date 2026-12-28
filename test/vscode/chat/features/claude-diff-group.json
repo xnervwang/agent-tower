@@ -1,0 +1,21 @@
+{
+  "id": "claude-diff-group",
+  "what": "The editor group a Claude Code request's diff and an edit row's Open diff open in, as Claude Code's panel picks it: of the groups other than the conversation's, the one with the file in front, else that of the text editor last in front, else the leftmost with an editor in front, else one with a web view or nothing in front; a new group beside the conversation only when none fits. A request's diff opens as a tab of its own, not a preview one, and once one is answered in its title bar the next opens in that diff's group; Open diff opens a preview tab",
+  "steps": [
+    "cards-file",
+    "cards-queue"
+  ],
+  "looks": [
+    "cards-queue-01-head-only",
+    "cards-queue-02-next-opens",
+    "cards-file-06-open-diff"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.acceptProposedDiff"
+  ],
+  "views": []
+}

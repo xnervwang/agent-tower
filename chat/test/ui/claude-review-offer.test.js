@@ -15,9 +15,10 @@ const path = require('path');
 const O = require('../../media/claude-review-offer.js');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-review-offer.css'), 'utf8');
 

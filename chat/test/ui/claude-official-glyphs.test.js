@@ -18,10 +18,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const decoded = (v) => decodeURIComponent(String(v || '').replace(/^url\("data:image\/svg\+xml,/, '').replace(/"\)$/, ''));
 
 /* The panel's icon table's entries, master16 unless named. */
@@ -65,7 +66,7 @@ test("the commands button's slash and the send button's arrow are the panel's Sl
 });
 
 test("Manual's raised hand and Accept edits' </> are the panel's Hand and Code, each in its own box in lines of 1.25px", () => {
-  const js = read('media/chat.js');
+  const js = chatText.script();
   const drawn = /const DRAWN_ICONS = Object\.freeze\(\{\n([\s\S]*?)\n  \}\);/.exec(js);
   assert.ok(drawn);
   const hand = /\n    hand: Object\.freeze\(\{ view: '([^']+)', line: ([^,]+), d: \['([^']+)'\] \}\),/.exec(`\n${drawn[1]}`);

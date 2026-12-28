@@ -1,0 +1,11 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.compacted": "<masked>",
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"Fix the bug\", \"state\": \"doing\"}]}\n",
+  "data/config.json": "{\"quietWhenReplyMatches\":\"^\\\\w+$\"}",
+  "t.jsonl": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"日本語\"}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

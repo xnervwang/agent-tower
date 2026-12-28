@@ -14,8 +14,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
-const PAGE_JS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE_JS = chatText.script();
 const CLAUDE = [{ name: 'compact', description: 'Compact the conversation' }, { name: 'init', description: 'Set up CLAUDE.md' },
   { name: 'code-review', description: 'Review the code' }];
 const PAGE = [{ name: 'focus', description: 'Show only your messages and the last reply of each turn' }, { name: 'model', description: 'Choose the model' },

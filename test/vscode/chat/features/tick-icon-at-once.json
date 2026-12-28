@@ -1,0 +1,14 @@
+{
+  "id": "tick-icon-at-once",
+  "what": "A tick in the Supervisor panel that makes the conversation in front a supervisor gives its tab and its session list row the supervisor's icon within a second, with the conversations in this window and in the conversation host alike",
+  "steps": [
+    "restored-supervisor"
+  ],
+  "looks": [
+    "rs1b-tick-icon",
+    "rs2b-tick-icon-hosted"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

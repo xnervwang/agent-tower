@@ -1,0 +1,85 @@
+{
+ "module": "resume-work-plan",
+ "files": {
+  "p/open.json": "{\"nodes\": [{\"title\": \"Fix the bug\", \"state\": \"doing\"}]}\n",
+  "p/closed.json": "{\"nodes\": [{\"title\": \"Ship it\", \"state\": \"done\"}, {\"title\": \"Old idea\", \"state\": \"dropped\"}]}\n",
+  "p/nested.json": "{\"nodes\": [{\"state\": \"done\", \"children\": [{\"state\": \"done\", \"children\": [{\"state\": \"todo\"}]}]}]}",
+  "p/bad.json": "{\"nodes\"",
+  "p/nan.json": "{\"nodes\": [{\"state\": NaN}]}",
+  "p/list.json": "[]",
+  "p/bom.json": "﻿{\"nodes\": []}",
+  "p/dir.json/keep": "",
+  "q/closed.json": "{\"nodes\": [{\"title\": \"Ship it\", \"state\": \"done\"}, {\"title\": \"Old idea\", \"state\": \"dropped\"}]}\n",
+  "q/closed/closed.json": "{\"nodes\": []}",
+  "q/open.json": "{\"nodes\": [{\"title\": \"Fix the bug\", \"state\": \"doing\"}]}\n",
+  "q/closed/open.json": "{\"nodes\": []}"
+ },
+ "calls": [
+  {
+   "function": "has_open_row",
+   "args": [
+    "{ROOT}/p/open.json"
+   ]
+  },
+  {
+   "function": "has_open_row",
+   "args": [
+    "{ROOT}/p/closed.json"
+   ]
+  },
+  {
+   "function": "has_open_row",
+   "args": [
+    "{ROOT}/p/nested.json"
+   ]
+  },
+  {
+   "function": "has_open_row",
+   "args": [
+    "{ROOT}/p/bad.json"
+   ]
+  },
+  {
+   "function": "has_open_row",
+   "args": [
+    "{ROOT}/p/nan.json"
+   ]
+  },
+  {
+   "function": "has_open_row",
+   "args": [
+    "{ROOT}/p/list.json"
+   ]
+  },
+  {
+   "function": "has_open_row",
+   "args": [
+    "{ROOT}/p/bom.json"
+   ]
+  },
+  {
+   "function": "has_open_row",
+   "args": [
+    "{ROOT}/p/dir.json"
+   ]
+  },
+  {
+   "function": "has_open_row",
+   "args": [
+    "{ROOT}/p/missing.json"
+   ]
+  },
+  {
+   "function": "has_open_row",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "has_open_row",
+   "args": [
+    ""
+   ]
+  }
+ ]
+}

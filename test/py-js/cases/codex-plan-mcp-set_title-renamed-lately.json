@@ -1,0 +1,29 @@
+{
+ "agent": "codex",
+ "script": "plan-mcp",
+ "args": [],
+ "env": {
+  "CODEX_HOME": "{ROOT}/codexhome",
+  "CODEX_THREAD_ID": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+  "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "CLAUDE_CODE_SESSION_ID": "",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+ },
+ "stdin": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"set_title\",\"arguments\":{\"plan\":\"{ROOT}/codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.json\",\"title\":\"Port the parser\"}}}\n",
+ "files": {
+  "codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.json": "{\n  \"format\": 1,\n  \"nodes\": [\n    {\n      \"title\": \"First\",\n      \"state\": \"todo\",\n      \"opened\": \"2020-01-01T00:00:00+00:00\",\n      \"since\": \"2020-01-01T00:00:00+00:00\",\n      \"children\": []\n    },\n    {\n      \"title\": \"Second\",\n      \"state\": \"doing\",\n      \"since\": \"2020-01-02T00:00:00+00:00\",\n      \"children\": [\n        {\n          \"title\": \"Second child\",\n          \"state\": \"waiting\",\n          \"waitingOn\": \"user\",\n          \"question\": \"Which one?\",\n          \"asked\": \"2020-01-03T00:00:00+00:00\",\n          \"since\": \"2020-01-03T00:00:00+00:00\",\n          \"children\": []\n        }\n      ]\n    },\n    {\n      \"title\": \"Third\",\n      \"state\": \"discussing\",\n      \"since\": \"2020-01-04T00:00:00+00:00\",\n      \"children\": []\n    }\n  ],\n  \"brief\": {\n    \"summary\": \"Old summary\",\n    \"summaryAt\": \"2020-01-01T00:00:00+00:00\"\n  }\n}\n",
+  "codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.title.json": "{\"format\": 1, \"title\": \"Current title\", \"by\": \"self\", \"at\": 7226582400000}\n"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00",
+  "\"at\": \\d+",
+  "\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC"
+ ]
+}

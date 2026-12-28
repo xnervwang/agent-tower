@@ -1,0 +1,154 @@
+{
+ "calls": [
+  {
+   "value": "Antigravity"
+  },
+  {
+   "value": "agentTower.chat"
+  },
+  {
+   "value": "antigravity"
+  },
+  {
+   "value": "agent-work-plan-agent-tower"
+  },
+  {
+   "value": []
+  },
+  {
+   "value": "agy runs commands in its terminal sandbox (with --sandbox in the channel's args in agentTower.chat.antigravity.channels, or in Auto mode), which does not let them write here: run this command again outside the sandbox, or take --sandbox out of the channel's args and try again."
+  },
+  {
+   "value": "{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": {
+    "unloaded": false
+   }
+  },
+  {
+   "value": "[0-9A-Fa-f][0-9A-Fa-f-]{7,}"
+  },
+  {
+   "value": "a9000000-0000-4000-8000-000000000000"
+  },
+  {
+   "value": "turn_id"
+  },
+  {
+   "value": "ANTIGRAVITY_CONVERSATION_ID"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "its conversations are kept by id, not by project"
+  },
+  {
+   "value": "work_plan"
+  },
+  {
+   "value": "agent-work-plan_work_plan"
+  },
+  {
+   "value": "the `set_row` and `add_row` tools of the `agent-work-plan_work_plan` MCP server"
+  },
+  {
+   "value": [
+    "set_row",
+    "add_row",
+    "set_summary",
+    "set_status"
+   ]
+  },
+  {
+   "value": "waiting_on"
+  },
+  {
+   "value": "question"
+  },
+  {
+   "value": "awaits"
+  },
+  {
+   "value": "awaits_title"
+  },
+  {
+   "value": "note"
+  },
+  {
+   "value": "none"
+  },
+  {
+   "value": "If a subagent you started is working on it, set the row to doing."
+  },
+  {
+   "value": "Read it with a tool (read_file is enough)"
+  },
+  {
+   "value": {
+    "pattern": "[$`\"“”„]"
+   }
+  },
+  {
+   "value": {
+    "pattern": "(['‘’‚‛])"
+   }
+  },
+  {
+   "value": [
+    "write_file",
+    "edit_file"
+   ]
+  },
+  {
+   "value": [
+    "Bash",
+    "run_command"
+   ]
+  },
+  {
+   "value": "antigravity"
+  },
+  {
+   "value": [
+    "\"tool_call\""
+   ]
+  },
+  {
+   "value": [
+    "\"user_message\""
+   ]
+  },
+  {
+   "value": " Otherwise finish as you were."
+  },
+  {
+   "value": "maintain"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "PostToolUse"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "AGENT_TOWER_ANTIGRAVITY_PANEL"
+  },
+  {
+   "value": "{ROOT}/home/.gemini"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat"
+  }
+ ]
+}

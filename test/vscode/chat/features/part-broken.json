@@ -1,0 +1,14 @@
+{
+  "id": "part-broken",
+  "what": "A row the page cannot draw gives way to a card in its place, as the Claude Code panel's new look draws a part it could not show: a box with Something went wrong, Couldn't show this part., Show logs and the error, on its turn's line with a red dot in place of a step of it, the rows around it drawn as usual and the error in the extension's log, which Show logs opens; the row comes back in its place once it changes to something that draws",
+  "steps": [
+    "part-broken"
+  ],
+  "looks": [
+    "pb1-part-broken",
+    "pb2-part-redrawn"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -18,12 +18,13 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
-const PAGE = read('chat.js');
-const CSS = read('chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const LINE = read('switch-line.css');
 const SHEETS = fs.readdirSync(MEDIA).filter((n) => n.endsWith('.css')).map((n) => [n, read(n)]);
 
@@ -107,7 +108,7 @@ test('no rule gives the switch line a pointer, a fill under it or a menu row\'s 
       assert.equal(name, 'switch-line.css', `only switch-line.css styles the switch line (${name}: ${sel})`);
       /* On Claude Code and OpenCode pages the words are a button that opens them (claude-switch-open.test.js checks
          it), and under the pointer they light to the chat's ink, as in the panel's new look. */
-      if (sel === 'body:not([data-agent="Codex"]) .switch-label.openable' || sel === 'body:not([data-agent="Codex"]) .switch-label.openable:hover') continue;
+      if (sel === 'body[data-look="panel"] .switch-label.openable' || sel === 'body[data-look="panel"] .switch-label.openable:hover') continue;
       assert.doesNotMatch(body, /\bcursor\s*:/, `${sel} sets no pointer`);
       assert.doesNotMatch(sel, /:hover|:focus/, `${sel} changes nothing under the pointer or the keys`);
     }

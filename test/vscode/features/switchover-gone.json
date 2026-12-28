@@ -1,0 +1,13 @@
+{
+  "id": "switchover-gone",
+  "what": "With the extensions Agent Tower replaces uninstalled before its first gather, their data left and a key binding of an Agent Plus command in keybindings.json, the gather brings the data over and renames the binding to Agent Tower's command, keeping the file's comments; one notice with no buttons says what came over, that one keyboard shortcut changed and where the backup is, and the next start shows no notice",
+  "steps": [
+    "switchover-gone"
+  ],
+  "looks": [
+    "switchover-gone-notice"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

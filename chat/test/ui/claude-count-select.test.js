@@ -17,9 +17,10 @@ const path = require('path');
 const EF = require('../../media/claude-ended-fold.js');
 const { fakeEl } = require('./codex-fake-page');
 const { rulesOf, of } = require('./css-rules');
+const chatText = require('./page-text');
 
 const SHEET = rulesOf(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-ended-fold.css'), 'utf8'));
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const DOC = { createElementNS: (ns, tag) => Object.assign(fakeEl(tag), { ns }) };
 const EDIT = Object.freeze({ kind: 'edit', added: 1, removed: 1, rows: Object.freeze([{ k: '-', t: 'a' }, { k: '+', t: 'b' }]) });
 
@@ -90,7 +91,7 @@ test('no rule takes a count\'s figures, a write\'s lines or a pill\'s words out 
 });
 
 test('a press that ends a drag over a row\'s head keeps the selection and opens and shuts nothing, on a Claude Code or OpenCode page', () => {
-  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   const guard = '      const sel = EFOLD && e.detail === 1 && window.getSelection ? window.getSelection() : null;\n'
     + '      if (sel && !sel.isCollapsed && sel.containsNode(toolHead, true)) return;\n';
   const at = page.indexOf(guard);
@@ -105,7 +106,7 @@ test('a press on the button at a row\'s end let go off it opens and shuts nothin
   EF.paint(state, true, true, DOC);
   /* The click such a press ends is the head's, the nearest element the press and its release share. */
   assert.equal(EF.ignores(state, { detail: 1, target: state.parentNode }), true);
-  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   const guard = '      if (EFOLD && entry && EFOLD.ignores(entry.state, e)) return;\n';
   const at = page.indexOf(guard);
   assert.ok(at > 0);

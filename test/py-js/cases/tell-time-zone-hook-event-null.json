@@ -1,0 +1,26 @@
+{
+ "script": "tell-time-zone",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "TZ": "UTC"
+ },
+ "files": {
+  "data/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}",
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"ok\"}], \"usage\": {\"input_tokens\": 20000}}}\n"
+ },
+ "stdin": {
+  "hook_event_name": null,
+  "session_id": "5e000000-0000-0000-0000-000000000000",
+  "turn_id": "t1",
+  "transcript_path": "{ROOT}/t.jsonl",
+  "prompt": "hi",
+  "cwd": "/w",
+  "in_panel": true
+ },
+ "mask": [
+  "[A-Z][a-z]{2} \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d",
+  "\\d{4}-\\d\\d-\\d\\d"
+ ]
+}

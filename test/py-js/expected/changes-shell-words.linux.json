@@ -1,0 +1,88 @@
+{
+ "calls": [
+  {
+   "value": "echo hi > Q"
+  },
+  {
+   "value": "grep Q x | awk Q"
+  },
+  {
+   "value": "echo Q Q"
+  },
+  {
+   "value": "echo \"unclosed"
+  },
+  {
+   "value": "echo 'unclosed"
+  },
+  {
+   "value": "echo Q > out.txt \""
+  },
+  {
+   "value": "echo Q > out.txt \""
+  },
+  {
+   "value": "echo \"a\\\n\" x"
+  },
+  {
+   "value": "cat <<EOF\necho done"
+  },
+  {
+   "value": "cat <<Q"
+  },
+  {
+   "value": "cat <<Q\nmv a b"
+  },
+  {
+   "value": "cat <<-EOF\necho"
+  },
+  {
+   "value": "cat <<EOF\r"
+  },
+  {
+   "value": "cat <<EOF"
+  },
+  {
+   "value": "cat <<< Q"
+  },
+  {
+   "value": "cat <<A <<B\ny\nB\nrm z"
+  },
+  {
+   "value": "cat <<EOF  \nrm x"
+  },
+  {
+   "value": "cat <<EOFX"
+  },
+  {
+   "value": "cat << EOF\nmv a b"
+  },
+  {
+   "value": "x=$(cat <<Q\n)"
+  },
+  {
+   "value": "a <<_x1 Q\ntail Q"
+  },
+  {
+   "value": "cat <<'EOF\"\nbody\nEOF"
+  },
+  {
+   "value": "cat <<9\nx\n9"
+  },
+  {
+   "value": "echo 𝐚 Q 😀 Q"
+  },
+  {
+   "value": ""
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

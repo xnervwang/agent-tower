@@ -1,0 +1,86 @@
+{
+ "module": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "calls": [
+  {
+   "function": "save",
+   "args": [
+    "{ROOT}/s/a/b.json",
+    {
+     "format": 1,
+     "resources": [
+      {
+       "path": "/x",
+       "stat": {
+        "ino": 5,
+        "dev": "6",
+        "other": 7
+       }
+      },
+      "y",
+      {
+       "stat": [
+        1
+       ]
+      }
+     ],
+     "z": {
+      "": []
+     }
+    }
+   ]
+  },
+  {
+   "function": "save",
+   "args": [
+    "{ROOT}/s/empty.json",
+    {
+     "format": 1,
+     "resources": []
+    }
+   ]
+  },
+  {
+   "function": "save",
+   "args": [
+    "{ROOT}/s/there.json",
+    {
+     "resources": null
+    }
+   ]
+  },
+  {
+   "function": "save",
+   "args": [
+    "{ROOT}/s/never.json",
+    {}
+   ]
+  },
+  {
+   "function": "save",
+   "args": [
+    "{ROOT}/s/unicode.json",
+    {
+     "format": 1,
+     "resources": [
+      {
+       "path": "/é \u0001\"\\",
+       "note": "😀"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ],
+ "files": {
+  "s/there.json": "x",
+  "s/empty.json": "y"
+ }
+}

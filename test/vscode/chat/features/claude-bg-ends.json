@@ -1,0 +1,19 @@
+{
+  "id": "claude-bg-ends",
+  "what": "The ends of a Claude Code conversation's work in the background as the Claude Code panel's new look draws them: while the conversation runs, commands that complete, fail with an exit code or are stopped by the app have no line of their ends and no line saying the agent began the turns the program takes their notices up in, the one that completed nothing at its row's right and a filled dot, the one that failed Failed in the error pill and a red dot, the one stopped Stopped and a ring; a conversation opened again draws each notice of its transcript as its end's line alone, 'Command \"<its description>\" Finished', 'Command \"<its description>\" Exit code 1' or 'Agent \"<its title>\" Finished', 20px in from the column's left with a short line in front and its end at the right, without the time, and no message of a subagent's report; a subagent's row says how long its notice says it ran; a command whose end the transcript does not tell has a filled dot in the quiet ink",
+  "steps": [
+    "claude-bg-ends"
+  ],
+  "looks": [
+    "claude-bg-ends-01-live",
+    "claude-bg-ends-02-reopened"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

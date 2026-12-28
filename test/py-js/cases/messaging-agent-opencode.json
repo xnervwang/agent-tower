@@ -1,0 +1,99 @@
+{
+ "note": "the module in opencode's hooks folder, with opencode's plan_agent: its conversation ids, its name in a refusal, the sender it writes",
+ "module": "messaging",
+ "agent": "opencode",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "test:box-1",
+  "AGENT_TOWER_OPENCODE_ID": ""
+ },
+ "calls": [
+  {
+   "get": "PREFIX"
+  },
+  {
+   "get": "MAX_TEXT"
+  },
+  {
+   "get": "SESSION_NAME"
+  },
+  {
+   "get": "LOCK_SUFFIX"
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "ses_df3c20000ffeFakeSession016"
+   ],
+   "kwargs": {
+    "wait": 0.1,
+    "claimed_wait": 0.1
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "send",
+    "ses_df3c20000ffeFakeSession016"
+   ],
+   "kwargs": {
+    "to": "codex:x",
+    "text": "Hi.",
+    "via": "tool",
+    "wait": 0.1,
+    "claimed_wait": 0.1
+   }
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "From the tool",
+    "codex",
+    "ses_df3c20000ffeFakeSession016"
+   ]
+  },
+  {
+   "function": "compose",
+   "args": [
+    "T",
+    "opencode-plus",
+    "ses_df3c20000ffeFakeSession016",
+    "body"
+   ]
+  },
+  {
+   "function": "count_message",
+   "args": [
+    "codex:x",
+    "claude-code:11111111-0000-4000-8000-111111111111",
+    5000
+   ]
+  },
+  {
+   "function": "read_pairs",
+   "args": []
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "untaken",
+     "reason": "r"
+    },
+    "the message tool with to=%s"
+   ]
+  },
+  {
+   "function": "host_record",
+   "args": []
+  }
+ ]
+}

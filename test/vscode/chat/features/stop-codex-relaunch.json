@@ -1,0 +1,17 @@
+{
+  "id": "stop-codex-relaunch",
+  "what": "A Codex conversation whose channel changes how it starts Codex while a command it left running goes on in a background terminal stays in the app-server started before, the command not stopped, and goes on in one started as the settings now say once the command has ended; with nothing running it moves at once",
+  "steps": [
+    "stop-codex-relaunch"
+  ],
+  "looks": [
+    "stop-codex-relaunch-01-after"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

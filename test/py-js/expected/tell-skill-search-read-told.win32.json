@@ -1,0 +1,76 @@
+{
+ "calls": [
+  {
+   "value": {
+    "command": "c",
+    "told": true
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "told": 1
+   }
+  },
+  {
+   "value": {
+    "a": {
+     "b": [
+      1,
+      2,
+      {
+       "c": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "told": false
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "told": true
+   }
+  },
+  {
+   "value": {
+    "told": false
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

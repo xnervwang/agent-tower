@@ -8,7 +8,8 @@
  * of the migration to Agent Tower has them. Claude Code Plus named them claudeCodePlus.*, and before that
  * claudeCodeWorkPlan.* and claudeCodeExtras.* (PREFIXES, the first found winning), so each is looked for under all
  * three; two of them only the older prefixes had (OLD_ONLY). A setting whose name is alike but whose effect is not, such
- * as show.contextMeter or hideBackgroundSessions, is not carried over.
+ * as show.contextMeter or hideBackgroundSessions, is not carried over; nor are rememberModelPerConversation and
+ * rememberEffortPerConversation, as every existing conversation keeps its own model and effort here.
  *
  * Only the user's settings are read and written: most of these are application settings, which a workspace cannot
  * hold. A value is carried over when the user has not set Agent Tower's setting and the value fits that setting's type,
@@ -36,11 +37,11 @@
  * Tower has no setting for, and its model. A page setting more than one of the three had is carried from the first of
  * Claude Code Plus, Codex Plus and OpenCode Agent Plus that set it: with OpenCode Agent Plus last, a user whose other
  * settings were carried before its own were looked for ends with the same values as one who starts now. Its model, the
- * one its new conversations started with, becomes the OpenCode model picked last, which only new OpenCode conversations
- * take (OPENCODE_MODEL, src/host/models.js KEPT_KEY). It does not go to agentTower.chat.model, which stays as the
- * user set it. The model is carried at most once (recorded in KEPT under that key), only if it is an OpenCode model, and
- * only while Agent Tower has none for new OpenCode conversations (none was picked, and the model setting names none of
- * OpenCode's).
+ * one its new conversations started with, becomes the OpenCode model picked last, the first of the OpenCode pages'
+ * Recent models, which only new OpenCode conversations take (OPENCODE_MODEL, src/host/models.js KEPT_KEY). It does not
+ * go to agentTower.chat.openCodeNewConversationModel, which stays as the user set it. The model is carried at most once
+ * (recorded in KEPT under that key), only if it is an OpenCode model, and only while Agent Tower has none for new
+ * OpenCode conversations (none was picked, and no model is set for them).
  *
  * The core settings of Agent Plus, which the other three depend on, were agentPlus.*. Each goes to the Agent Tower
  * setting of the same name under agentTower (AGENTPLUS_TAKEN), ahead of the others: two of them also exist under the
@@ -69,6 +70,7 @@ const os = require('os');
 const path = require('path');
 const { engineOfModel } = require('../../../src/engines/index');
 const { KEPT_KEY: OPENCODE_MODEL_KEY } = require('./models');
+const { lastOpenCodeModel, keepOpenCodePick } = require('./recent-models');
 
 const PREFIXES = Object.freeze(['claudeCodePlus.', 'claudeCodeWorkPlan.', 'claudeCodeExtras.']);
 const OLD_ONLY = Object.freeze({ conversations: 'agentTower.conversationsView', webviewRequestLimit: 'agentTower.webviewRequestLimit' });
@@ -103,8 +105,6 @@ const TAKEN = Object.freeze({
   'show.conversationLinks': 'agentTower.chat.conversationLinks',
   'show.planBar': 'agentTower.chat.planBar',
   reopenDroppedTabs: 'agentTower.chat.reopenDroppedTabs',
-  rememberModelPerConversation: 'agentTower.chat.rememberModelPerConversation',
-  rememberEffortPerConversation: 'agentTower.chat.rememberEffortPerConversation',
   sessionPinsMarginDays: 'agentTower.sessions.claudeCleanupMarginDays',
   workPlan: 'agentTower.chat.workPlan',
   conversationBrief: 'agentTower.chat.conversationBrief',
@@ -292,14 +292,16 @@ async function takePlusSettings({ vscode, state, workspaceState = null, log = ()
     if (ocInspect && ocInspect.globalValue !== undefined) {
       const v = ocInspect.globalValue;
       const name = typeof v === 'string' ? v.trim() : '';
-      const picked = state.get(OPENCODE_MODEL_KEY);
-      const setting = String(conf.get('agentTower.chat.model') || '').trim();
+      const picked = lastOpenCodeModel(state);
+      /* The model set for new OpenCode conversations, or one agentTower.chat.model named before it is carried there. */
+      const setting = String(conf.get('agentTower.chat.openCodeNewConversationModel') || '').trim();
+      const older = String(conf.get('agentTower.chat.model') || '').trim();
       kept.add(OPENCODE_MODEL_KEY);
-      if ((typeof picked === 'string' && picked.trim()) || (setting && engineOfModel(setting) === 'opencode')) { /* Agent Tower's own stays */ }
+      if (picked || setting || (older && engineOfModel(older) === 'opencode')) { /* Agent Tower's own stays */ }
       else if (!name || engineOfModel(name) !== 'opencode') log(`not carried over: ${ocModel} is ${JSON.stringify(v)}, which is not an OpenCode model`);
       else {
         try {
-          await state.update(OPENCODE_MODEL_KEY, name);
+          await keepOpenCodePick(state, { model: name });
           done.push([ocModel, OPENCODE_MODEL_KEY, name]);
         } catch (e) { kept.delete(OPENCODE_MODEL_KEY); log(`carrying ${ocModel} over failed: ${(e && e.message) || e}`); }
       }
@@ -327,7 +329,7 @@ async function takePlusSettings({ vscode, state, workspaceState = null, log = ()
       if (others.length) differing.push(`${to} from ${labelOf(from)} (${others.map((o) => `${labelOf(o.key)} had ${JSON.stringify(o.value)}`).join(', ')})`);
     }
     if (differing.length) {
-      tell(`Agent Tower: the extensions it replaces had different values for ${differing.length === 1 ? 'a setting' : 'some settings'} the chat pages share. It took the value of the first that set ${differing.length === 1 ? 'it' : 'each'}: ${differing.join('; ')}.`);
+      tell(`The extensions it replaces had different values for ${differing.length === 1 ? 'a setting' : 'some settings'} the chat pages share. It took the value of the first that set ${differing.length === 1 ? 'it' : 'each'}: ${differing.join('; ')}.`);
     }
     if (workspaceState) done.push(...await takeWorkspaceValues({ vscode, conf, workspaceState, all, props, log, tell, home }));
   } catch (e) { log(`carrying the replaced extensions' settings over failed: ${(e && e.message) || e}`); }

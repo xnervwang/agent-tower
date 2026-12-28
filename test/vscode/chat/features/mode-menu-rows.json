@@ -1,0 +1,19 @@
+{
+  "id": "mode-menu-rows",
+  "what": "The mode menu of a Claude Code page and of an OpenCode page laid out as the Claude Code panel's new look lays out its own: each mode 43px high at the usual font size with its name on an 18px line over its line on a 15px line, each of Claude Code's four modes' lines on one line, the line of the mode in use reaching under its 16px check; Mode at 12px and weight 500 on an 18px line 4px under the menu's top, the keys Shift and Tab at 0.85 of the font size, each 16.9px high with 4px corners; the mode pill as wide as its words and 31px more",
+  "steps": [
+    "mode-menu-rows"
+  ],
+  "looks": [
+    "mode-menu-rows-01-claude",
+    "mode-menu-rows-02-opencode"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

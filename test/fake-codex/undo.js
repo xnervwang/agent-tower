@@ -27,7 +27,8 @@ const path = require('path');
 
 const stateFile = process.env.FAKE_UNDO_STATE || '';
 const read = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return {}; } };
-const write = (s) => { if (stateFile) fs.writeFileSync(stateFile, JSON.stringify(s)); };
+/* Written whole through a file beside it: a reader, a test or another stand-in, finds the old content or the new. */
+const write = (s) => { if (stateFile) { const tmp = `${stateFile}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(s)); fs.renameSync(tmp, stateFile); } };
 const running = new Map();
 let seq = 0;
 const threadId = () => `01a3${(process.pid % 0x10000).toString(16).padStart(4, '0')}-0000-7000-8000-${String(++seq).padStart(12, '0')}`;

@@ -22,6 +22,7 @@ const path = require('path');
 const C = require('./t2-cards');
 const { helpers } = require('./window');
 const { pointerAway } = require('./pointer-away');
+const LP = require('./log-place');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const MESSAGE = '[turn:claude-stopped-request] Count each item in the total.';
@@ -142,13 +143,16 @@ async function run(t) {
     check(!cards.broken.length && !C.BROKEN.test(cards.log) && !cards.errors.length && cards.log.includes(OPENING), 'the page draws the three turns and logs no error', { broken: cards.broken, errors: cards.errors });
     await f.fill('#input', '');
     await pointerAway(page, f, until);
+    /* The three turns are taller than the page: the pictures are of the log at its top, the first two turns in view. */
+    await LP.logAt(f, 'top');
     await shot('stop-kinds-01-dark', { features: ['claude-stop-kinds'], part: C.EDITOR,
-      expect: 'Three turns, each the message "[turn:claude-stopped-request] Count each item in the total.", the line "I will count each item in the total." and a row "Edit total.js" with its lines. The first Edit row ends in a pill "Interrupted" with no row under it in its turn, the second and third in a pill "Declined" and are each followed by a turn-end row "Interrupted", the three pills drawn alike. The message box is empty. Not: a card still open, the words "put it in notes/t3" anywhere in the log, "Stopped" at a row\'s end, a turn-end row "Interrupted" under the first Edit row, or "Declined" on the first row.' });
+      expect: 'The log at its top, the first two of three turns in view, each the message "[turn:claude-stopped-request] Count each item in the total.", the line "I will count each item in the total." and a row "Edit total.js" with its lines. The first Edit row ends in a pill "Interrupted" with no row under it in its turn, the second in a pill "Declined" and is followed by a turn-end row "Interrupted", the two pills drawn alike; the third turn, the same as the second, is below them, in part or out of view, the round jump-to-end button over the message box. The message box is empty. Not: a card still open, the words "put it in notes/t3" anywhere in the log, "Stopped" at a row\'s end, a turn-end row "Interrupted" under the first Edit row, or "Declined" on the first row.' });
     await theme(LIGHT);
     await judge('light', 'light', LIVE);
     await pointerAway(page, f, until);
+    await LP.logAt(f, 'top');
     await shot('stop-kinds-02-light', { features: ['claude-stop-kinds'], part: C.EDITOR,
-      expect: 'The same three turns in the light theme, on white: the first "Edit total.js" ends in a pill "Interrupted", the second and third in a pill "Declined", the pills in a dark ink on a light grey fill. Not: a card still open, the words "put it in notes/t3" in the log, or "Declined" on the first row.' });
+      expect: 'The same turns in the light theme, on white, the log at its top: the first "Edit total.js" ends in a pill "Interrupted", the second in a pill "Declined", the pills in a dark ink on a light grey fill. Not: a card still open, the words "put it in notes/t3" in the log, or "Declined" on the first row.' });
     await theme(DARK);
 
     // SK5. The tab closed and the conversation opened again: the rows come from its transcript.
@@ -161,8 +165,9 @@ async function run(t) {
     if (!check(!!f, 'the conversation opens again in a tab of its own', { id })) return;
     await judge('opened again, dark', 'dark', AGAIN);
     await pointerAway(page, f, until);
+    await LP.logAt(f, 'top');
     await shot('stop-kinds-03-reopened', { features: ['claude-stop-kinds'], part: C.EDITOR,
-      expect: 'The conversation opened again from its transcript, in the dark theme: the same three turns, each "Edit total.js" row ending in a pill "Declined", each turn ending in a row "Interrupted". Not: "Interrupted" at the end of an Edit row, "Stopped", or a card.' });
+      expect: 'The conversation opened again from its transcript, in the dark theme, the log at its top: the first two of its three turns, each "Edit total.js" row ending in a pill "Declined", each turn ending in a row "Interrupted". Not: "Interrupted" at the end of an Edit row, "Stopped", or a card.' });
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     if (id) await closeTab(id);

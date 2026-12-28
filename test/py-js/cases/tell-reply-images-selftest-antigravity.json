@@ -1,0 +1,7 @@
+{
+ "agent": "antigravity",
+ "script": "tell-reply-images",
+ "args": [
+  "--selftest"
+ ]
+}

@@ -8,7 +8,8 @@
  * running outside its program:
  *
  *   - its end notices and its Detached sessions row (notices.js), one follower per conversation kept in `followers`
- *     across the chat tabs that take it up, the notices on unless ctx.claudeSettings() says detachedEndNotices: false;
+ *     across the chat tabs that take it up, for as long as the engine keeps the conversation (unfollow()), the notices
+ *     on unless ctx.claudeSettings() says detachedEndNotices: false;
  *   - a look at that work NUDGE_MS after each tool result and each turn's end (checkBackground()): a Bash call can
  *     leave a detached command or a worker behind, which the conversation finds only when asked (background.js);
  *   - with `home` (the Claude Code folder the conversation's transcript is in), its `claude --bg` sessions for each
@@ -62,15 +63,16 @@ function recall(c, { home, log = () => {}, setTimer = setTimeout, clearTimer = c
   };
   let jobs = null;
   let timer = null;
+  let gone = false;
   const runs = () => { try { return typeof c.running === 'function' && c.running(); } catch (_) { return false; } };
   const tick = () => {
     timer = null;
-    if (!jobs || runs()) return;
+    if (gone || !jobs || runs()) return;
     try { for (const ev of jobs.check()) say(ev); } catch (e) { log(`the claude --bg sessions of ${c.id} could not be read again: ${(e && e.message) || e}`); }
     if (jobs.watching()) { timer = setTimer(tick, checkMs); if (timer && typeof timer.unref === 'function') timer.unref(); }
   };
   const first = setTimer(() => {
-    if (runs()) return;
+    if (gone || runs()) return;
     let dir = '';
     try { dir = typeof home === 'function' ? home() : home; } catch (_) { dir = ''; }
     if (!dir) return;
@@ -83,8 +85,20 @@ function recall(c, { home, log = () => {}, setTimer = setTimeout, clearTimer = c
     if (jobs.watching()) { timer = setTimer(tick, checkMs); if (timer && typeof timer.unref === 'function') timer.unref(); }
   }, 0);
   if (first && typeof first.unref === 'function') first.unref();
-  r.dispose = () => { if (timer) clearTimer(timer); timer = null; };
+  r.dispose = () => { gone = true; if (first) clearTimer(first); if (timer) clearTimer(timer); timer = null; };
   return r;
+}
+
+/* Conversation `c` is no longer the engine's (index.js release(), deleteSession()): its `claude --bg` sessions are no
+   longer read again for it (recall()), and the follower of its id is let go of and taken out of `followers`. */
+function unfollow(c, { followers } = {}) {
+  if (!c) return;
+  const r = recalled.get(c);
+  if (r) { recalled.delete(c); r.dispose(); }
+  const f = followers ? followers.get(c.id) : null;
+  if (!f) return;
+  followers.delete(c.id);
+  try { f.dispose(); } catch (_) { /* gone */ }
 }
 
 function follow(c, { followers, ctx = {}, log = () => {}, onRows = () => {}, home = null, setTimer = setTimeout, clearTimer = clearTimeout, onJobProcess = null } = {}) {
@@ -117,4 +131,4 @@ function follow(c, { followers, ctx = {}, log = () => {}, onRows = () => {}, hom
   return f;
 }
 
-module.exports = { follow, recall, NUDGE_MS, CHECK_MS };
+module.exports = { follow, recall, unfollow, NUDGE_MS, CHECK_MS };

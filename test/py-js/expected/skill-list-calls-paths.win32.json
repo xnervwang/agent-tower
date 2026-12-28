@@ -1,0 +1,246 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/home/.claude"
+  },
+  {
+   "value": {
+    "enabledPlugins": {
+     "docs@gh": true,
+     "tools@local": true
+    }
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "a": [
+     1,
+     2,
+     0,
+     100
+    ]
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "a": [
+     1,
+     2,
+     0,
+     100
+    ]
+   }
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "one\ntwo\nthree\n"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": [
+    "{ROOT}/home/.claude\\settings.json"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/home/.claude\\settings.json",
+    "{ROOT}/p\\.claude\\settings.json",
+    "{ROOT}/p\\.claude\\settings.local.json"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/home/.claude\\settings.json",
+    "{ROOT}/q\\.claude\\settings.json",
+    "{ROOT}/q\\.claude\\settings.local.json"
+   ]
+  },
+  {
+   "value": {
+    "docs@gh": true,
+    "tools@local": true
+   }
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": [
+    "{ROOT}\\home\\work\\app\\src\\.claude\\skills",
+    "{ROOT}\\home\\work\\app\\.claude\\skills"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}\\home\\work\\app\\.claude\\skills"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}\\home\\elsewhere\\deep\\.claude\\skills",
+    "{ROOT}\\home\\elsewhere\\.claude\\skills"
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": {
+    "docs": [
+     "{ROOT}/cache/docs/2.0"
+    ],
+    "tools": [
+     "{ROOT}\\market\\tools"
+    ]
+   }
+  },
+  {
+   "value": {
+    "docs": [
+     "{ROOT}/cache/docs/2.0"
+    ],
+    "tools": [
+     "{ROOT}\\market\\tools"
+    ]
+   }
+  },
+  {
+   "value": [
+    "{ROOT}\\cache\\docs\\2.0\\extra"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/market/tools\\skills"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/x\\skills"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/home/.claude\\skills\\blind-review\\SKILL.md",
+    "blind-review",
+    "blind-review"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}\\home\\work\\app\\.claude\\skills\\build-it\\SKILL.md",
+    "build-it",
+    "build-it"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "{ROOT}/cache/tools/1.0\\skills\\deploy\\SKILL.md",
+    "deploy",
+    "tools:deploy"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/market/tools\\skills\\db\\migrate\\SKILL.md",
+    "migrate",
+    "tools:db:migrate"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}\\cache\\docs\\2.0\\extra\\write\\SKILL.md",
+    "write",
+    "docs:write"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "agent": "claude-code",
+    "fits": false,
+    "format": 1,
+    "skills": [
+     {
+      "name": "blind-review",
+      "path": "{ROOT}\\home\\.claude\\skills\\blind-review\\SKILL.md"
+     },
+     {
+      "name": "build-it",
+      "path": "{ROOT}\\home\\work\\app\\.claude\\skills\\build-it\\SKILL.md"
+     },
+     {
+      "name": "on-purpose",
+      "path": "{ROOT}\\home\\.claude\\skills\\on-purpose\\SKILL.md"
+     },
+     {
+      "invoke": "tools:deploy",
+      "name": "deploy",
+      "path": "{ROOT}\\market\\tools\\skills\\deploy\\SKILL.md"
+     }
+    ],
+    "why": "Claude Code listed 1 of 4 skills with only their name and 1 description shortened"
+   }
+  },
+  {
+   "value": {
+    "agent": "claude-code",
+    "fits": true,
+    "format": 1,
+    "skills": [],
+    "why": "Claude Code listed all 0 skills with their full descriptions"
+   }
+  },
+  {
+   "value": {
+    "agent": "claude-code",
+    "fits": true,
+    "format": 1,
+    "skills": [],
+    "why": "Claude Code listed all 1 skills with their full descriptions"
+   }
+  }
+ ]
+}

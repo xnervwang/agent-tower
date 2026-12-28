@@ -12,13 +12,13 @@
  * panels. The page takes the keys itself before VS Code hears of them (media/chat.js, C.historyKey); the menu and the
  * palette have no key for it to take.
  *
- * So while a chat tab is the active editor, commands undo and redo of this extension's own go before VS Code's (VS
+ * So while a chat tab is the active editor, this extension's own undo and redo commands run instead of VS Code's (VS
  * Code runs the command registered last). Each tells the chat pages that are shown, and the one the focus is in, or
- * comes back to as the menu or the palette closes, carries the command out there as VS Code does in a webview with
- * the focus (media/edit-history.js). Each also runs VS Code's own command (default:undo, default:redo), as VS Code would
- * have: for the editor, input or view that has the focus, and with the focus in the chat tab, its empty history. Once
- * no chat tab is in front the two commands are VS Code's again. Nothing is written to the tab's document, which stays
- * without unsaved changes.
+ * comes back to as the menu or the palette closes, carries the command out there as VS Code does in a webview with the
+ * focus (media/edit-history.js). Each also runs VS Code's own command (default:undo, default:redo), as VS Code would
+ * have: on the editor, input or view that has the focus, which for the chat tab is an empty history. Once no chat tab
+ * is in front the two commands are VS Code's again. Nothing is written to the tab's document, which stays without
+ * unsaved changes.
  */
 
 const COMMANDS = Object.freeze(['undo', 'redo']);
@@ -29,7 +29,7 @@ const COMMANDS = Object.freeze(['undo', 'redo']);
  *   viewType    the chat tab's custom editor (agentTower.chat.chat)
  *   log(line)   optional
  * Returns { page({ post, panel }) => dispose, front(), dispose() }: page() lists a chat page until the function it
- * returns is called; front() is whether the two commands are this extension's now.
+ * returns is called; front() says whether the two commands are this extension's now.
  */
 function create({ vscode, viewType, log = () => {} }) {
   const pages = new Set();
@@ -44,7 +44,7 @@ function create({ vscode, viewType, log = () => {} }) {
     return !!tab && typeof Custom === 'function' && tab.input instanceof Custom && tab.input.viewType === viewType;
   };
 
-  /* Whether page `p` is one the focus can be in: a page behind another tab is not. */
+  /* Whether page `p` can have the focus; a page behind another tab cannot. */
   const shown = (p) => !p.panel || p.panel.visible !== false;
 
   const run = (command) => (...args) => {

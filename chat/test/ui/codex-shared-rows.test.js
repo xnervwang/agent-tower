@@ -18,11 +18,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
-const PAGE = read('chat.js');
-const CSS = read('chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const TL = read('codex-timeline.js');
 const TL_CSS = read('codex-timeline.css');
 const COMPOSER = read('codex-composer.js');
@@ -45,7 +46,7 @@ test("a Codex call's row is drawn as the other agents' calls are: the new look's
   assert.match(PAGE, /\(!!change && item\.state === 'done'\)/, 'a change that went through shows only its lines');
   assert.ok(!/NEW_LOOK && (?:row|P\.isShell|!!change)/.test(PAGE), 'none of it kept from a Codex page');
   const rows = section(CSS, '/* ---------- the rest of the new look, on every page ---------- */', '/* An open request or question over the message box');
-  assert.ok(!rows.includes('data-agent="Codex"'), 'the new look\'s call rows, on every page');
+  assert.ok(!/data-look="(?:codex|panel)"/.test(rows), 'the new look\'s call rows, on every page');
   assert.ok(!/O\.commandEnd|O\.commandFooter/.test(PAGE), "no Success or Exit code line of Codex's own under the output");
 });
 
@@ -88,7 +89,7 @@ test("a Codex sub-agent's row keeps the shared box, and a button on it opens the
 test("a message from another conversation keeps its sender on the line over its box and a supervisor's line under it, on a Codex page too", () => {
   assert.ok(!CM.includes("el('div', 'cx-head')"), 'no line of its own at the top of the box');
   assert.ok(!CM_CSS.includes('.cx-head'), 'nor its look');
-  assert.ok(!CM_CSS.includes('body[data-agent="Codex"] .msg.user.supervisor'), "a supervisor's message in the colours every page gives it");
+  assert.ok(!CM_CSS.includes('body[data-look="codex"] .msg.user.supervisor'), "a supervisor's message in the colours every page gives it");
   assert.match(PAGE, /entry\.box\.before\(entry\.meta\);\n\s*entry\.meta\.prepend\(box\);/, "the sender's name on the line over the box");
   assert.match(PAGE, /entry\.box\.after\(box\);/, "the supervisor's line under it");
 });
@@ -103,5 +104,5 @@ test("what only Codex has on a call's row stays: Copy output, a stopped command'
 });
 
 test("a call that waits for your answer has the blue ringed dot of the Claude Code panel on a Codex page too", () => {
-  assert.match(CSS, /body\[data-agent="Codex"\] \.tl\.state-running\.waiting::before, body\[data-agent="Codex"\] \.tool\.asking::before \{\n\s*background: var\(--at-theme-focus, var\(--vscode-focusBorder\)\);/);
+  assert.match(CSS, /body\[data-look="codex"\] \.tl\.state-running\.waiting::before, body\[data-look="codex"\] \.tool\.asking::before \{\n\s*background: var\(--at-theme-focus, var\(--vscode-focusBorder\)\);/);
 });

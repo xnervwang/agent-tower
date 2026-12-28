@@ -1,0 +1,21 @@
+{
+ "script": "resources",
+ "args": [
+  "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+  "share",
+  "bb000000-0000-4000-8000-0000000000b2"
+ ],
+ "files": {
+  "data/keep.txt": "x",
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": 1, \"resources\": [{\"path\": \"{ROOT/}/data\", \"kind\": \"dir\", \"added\": \"2026-01-02T03:04:05+00:00\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"1\", \"ino\": \"2\"}}]}\n",
+  "chat/resources/claude-code/bb000000-0000-4000-8000-0000000000b2.json": "{\"format\": 2, \"resources\": [{\"path\": \"{ROOT/}/data\", \"kind\": \"dir\", \"added\": \"2026-01-02T03:04:05+00:00\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"1\", \"ino\": \"2\"}}, {\"path\": \"{ROOT/}/gone\", \"kind\": \"file\", \"added\": \"2026-01-02T03:04:05+00:00\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"1\", \"ino\": \"2\"}}], \"later\": true}\n"
+ },
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

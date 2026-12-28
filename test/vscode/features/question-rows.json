@@ -1,0 +1,13 @@
+{
+  "id": "question-rows",
+  "what": "A plan question waiting on the user under its conversation's row, with how long ago it was asked; one asked after the user's last message turns the conversation red, an older one does not; the view's badge and the status bar entry show the same count of conversations with such a question, and the same tooltip",
+  "steps": [
+    "question-rows"
+  ],
+  "looks": [
+    "question-rows"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

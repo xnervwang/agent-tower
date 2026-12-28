@@ -1,0 +1,22 @@
+{
+  "id": "claude-ask-escape",
+  "what": "Esc on a waiting Claude Code question card, as the Claude Code panel takes it: with the focus on an option or in its Other box, on a card of one question and of two, in an editor tab and in the secondary side bar, the program gets the answer the panel sends for a denied call, a denial that asks to interrupt, marked as the user's rejection, and no separate interrupt request, and the question's row says Declined; the turn's end then follows the program: with the program's reply and no Interrupted row when it goes on after the denial, and with one Interrupted row when it stops there; the conversation opened again from its transcript ends its turns the same way",
+  "steps": [
+    "claude-ask-escape"
+  ],
+  "looks": [
+    "claude-ask-escape-01-tab",
+    "claude-ask-escape-02-reopened",
+    "claude-ask-escape-03-side"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": [
+    "agentTower.chat.sidebarSecondary"
+  ]
+}

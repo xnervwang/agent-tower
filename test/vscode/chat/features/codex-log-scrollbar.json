@@ -1,0 +1,15 @@
+{
+  "id": "codex-log-scrollbar",
+  "what": "A Codex conversation's log, scrolled to its end, has its scrollbar thumb end over the bottom bar, as Codex's own page stops its scrollbar over its message box: nothing of the scrollbar shows beside the message box, though the log runs down behind it",
+  "steps": [
+    "cx-frame"
+  ],
+  "looks": [
+    "cx-frame-track"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

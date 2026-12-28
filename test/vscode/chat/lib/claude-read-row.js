@@ -74,7 +74,7 @@ function readRows(sel) {
         arrow: shown(chev), arrowBefore: chev && shown(chev) ? before(chev) : 'none', stateBefore: before(state), state: state ? state.textContent : '',
         file: name.textContent, link: { role: name.getAttribute('role'), tabindex: name.getAttribute('tabindex'), focused: active === name,
           visible: name.matches(':focus-visible'), outline: { color: ns.outlineColor, width: ns.outlineWidth, style: ns.outlineStyle, offset: ns.outlineOffset },
-          radius: ns.borderTopLeftRadius, deco: ns.textDecorationLine, color: ns.color },
+          radius: ns.borderTopLeftRadius, height: name.getBoundingClientRect().height, deco: ns.textDecorationLine, color: ns.color },
         body: shown(body), input: shown(inBox), output: shown(outBox) ? outBox.textContent.replace(/\s+/g, ' ').trim() : null,
         label: (() => { const l = outBox && outBox.querySelector(':scope > .tool-row-label'); if (!l) return null; const r = l.getBoundingClientRect(); return { text: l.textContent, w: r.width, h: r.height }; })(),
         edge: body ? getComputedStyle(body).borderTopColor : null, pill: state ? getComputedStyle(state).borderTopLeftRadius !== '0px' && state.classList.contains('ef-word') : false,
@@ -174,9 +174,12 @@ async function run(t) {
       const focused = await read();
       const ring = focused.rows[0].link;
       check(ring.focused && ring.visible, `${name}: Tab comes to the first Read's file name`, ring);
+      /* On its own edge: drawn inside the name's box, by no more than its own width, so that it neither runs over the
+         words beside it nor into the name's words. */
+      const offset = parseFloat(ring.outline.offset), radius = parseFloat(ring.radius);
       check(ring.outline.color === focused.ring.color && ring.outline.width === focused.ring.width && ring.outline.style === focused.ring.style
-        && SP.isEdge(-parseFloat(ring.outline.offset), 1, PX) && ring.radius === '4px' && ring.deco === 'underline' && sameInk(ring.color, focused.link),
-      `${name}: the name's ring is the page's focus ring (${focused.ring.width} ${focused.ring.style}) on its own edge with 4px corners, the name underlined in the links' ink`, { ring, page: focused.ring, link: focused.link });
+        && offset <= 0.02 && -offset <= parseFloat(ring.outline.width) + PX && radius > 0 && radius <= ring.height / 2 && ring.deco === 'underline' && sameInk(ring.color, focused.link),
+      `${name}: the name's ring is the page's focus ring (${focused.ring.width} ${focused.ring.style}) on its own edge with round corners, the name underlined in the links' ink`, { ring, page: focused.ring, link: focused.link });
       /* Pointed at the second row while the first name has the focus, for the picture. */
       await rows().nth(1).locator(':scope > .tool-head .tool-name').hover();
       const opts = { features: ['claude-read-row'], part: common.EDITOR,

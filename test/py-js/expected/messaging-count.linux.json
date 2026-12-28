@@ -1,0 +1,260 @@
+{
+ "calls": [
+  {
+   "value": [
+    true,
+    3,
+    3,
+    null
+   ]
+  },
+  {
+   "value": [
+    false,
+    3,
+    3,
+    2500000
+   ]
+  },
+  {
+   "value": [
+    false,
+    3,
+    3,
+    2500000
+   ]
+  },
+  {
+   "value": [
+    true,
+    1,
+    3,
+    null
+   ]
+  },
+  {
+   "value": [
+    true,
+    1,
+    3,
+    null
+   ]
+  },
+  {
+   "value": [
+    true,
+    2,
+    3,
+    null
+   ]
+  },
+  {
+   "value": [
+    false,
+    3,
+    3,
+    2300000
+   ]
+  },
+  {
+   "value": [
+    false,
+    3,
+    3,
+    2300000
+   ]
+  },
+  {
+   "value": [
+    false,
+    3,
+    3,
+    2300000
+   ]
+  },
+  {
+   "value": [
+    true,
+    3,
+    3,
+    null
+   ]
+  },
+  {
+   "value": [
+    false,
+    3,
+    3,
+    2599999
+   ]
+  },
+  {
+   "value": [
+    true,
+    1,
+    3,
+    null
+   ]
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": [
+    true,
+    1,
+    3,
+    null
+   ]
+  },
+  {
+   "value": true
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    true,
+    1,
+    30,
+    null
+   ]
+  },
+  {
+   "value": [
+    true,
+    2,
+    30,
+    null
+   ]
+  },
+  {
+   "value": [
+    true,
+    1,
+    30,
+    null
+   ]
+  },
+  {
+   "value": [
+    true,
+    1000,
+    0,
+    null
+   ]
+  },
+  {
+   "value": [
+    true,
+    1,
+    30,
+    null
+   ]
+  },
+  {
+   "value": [
+    false,
+    1,
+    1,
+    2599990.5
+   ]
+  },
+  {
+   "value": [
+    false,
+    1,
+    1,
+    2599990.5
+   ]
+  },
+  {
+   "value": {
+    "max": 3,
+    "pairs": [
+     {
+      "a": "codex:t1",
+      "b": "claude-code:11111111-0000-4000-8000-111111111111",
+      "notice": {
+       "at": 2000001,
+       "from": "claude-code:11111111-0000-4000-8000-111111111111",
+       "n": 3,
+       "titles": {
+        "claude-code:11111111-0000-4000-8000-111111111111": "中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文标题 😀中文",
+        "codex:t1": "Codex receiver"
+       },
+       "until": 2500000
+      },
+      "sent": [
+       1900000,
+       1950000,
+       2000000
+      ]
+     },
+     {
+      "a": "codex:x",
+      "b": "codex:y",
+      "notice": null,
+      "sent": [
+       2000003
+      ]
+     },
+     {
+      "a": "codex:z",
+      "b": "codex:z",
+      "notice": null,
+      "sent": [
+       2000004,
+       2000005.5
+      ]
+     },
+     {
+      "a": "float:a",
+      "b": "float:b",
+      "notice": {
+       "at": 2000006,
+       "from": "float:b",
+       "n": 3,
+       "titles": {
+        "float:a": "",
+        "float:b": ""
+       },
+       "until": 2300000
+      },
+      "sent": [
+       1700000,
+       1999000,
+       1999500
+      ]
+     },
+     {
+      "a": "fresh:a",
+      "b": "fresh:b",
+      "notice": {
+       "at": 1999000,
+       "from": "fresh:a",
+       "n": 3,
+       "titles": {
+        "fresh:a": "F"
+       },
+       "until": 2005000
+      },
+      "sent": [
+       2000010
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "session-list-submenus",
+  "what": "A row menu's Title Color and Add to Group open their submenus when the pointer rests on them and close when it leaves both, and still open with the right arrow key and Enter; in a narrow side bar a submenu lies over part of its menu",
+  "steps": [
+    "sessions-submenus"
+  ],
+  "looks": [
+    "sessions-submenu-dark",
+    "sessions-submenu-narrow",
+    "sessions-submenu-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

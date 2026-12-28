@@ -23,7 +23,8 @@ const M = require(path.join(REPO, 'src', 'engines', 'claude', 'mapper.js'));
 const E = require(path.join(ROOT, 'media', 'claude-command-edit.js'));
 const P = require(path.join(ROOT, 'media', 'chat.js'));
 const STAND_IN = require(path.join(REPO, 'test', 'vscode', 'chat', 'helper', 'claude-stand-in.js'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 
 /* A chain of `n` commands, `mkdir -p` and then `touch`, as one line. */
 const chain = (n) => [`mkdir -p notes/q/a00`, ...Array.from({ length: n - 1 }, (_, i) => `&& touch notes/q/a${String(i + 1).padStart(2, '0')}`)].join(' ');

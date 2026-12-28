@@ -17,9 +17,12 @@ const { fakeEl, matches } = require('./codex-fake-page');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+/* The log's rows as the page walks them (media/chat.js LB). */
+const { logRows } = require('./log-rows');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* An element of the fake page, with the few DOM calls the rows' code makes beyond codex-fake-page's. */
 function node(tag = 'div', cls = '', text) {
@@ -67,8 +70,8 @@ function page() {
   const fill = (entry, item) => {
     entry.item = item;
     if (item.text === 'BOOM') throw new TypeError(`cannot draw ${item.id}`);
-    /* A row that throws in the webview, where the page's script is loaded at an address with the install's mark as its
-       query (src/page-mark.js): its stack names that address. */
+    /* A row that throws in the webview, where the page's script loads from an address with the install's mark as its
+       query (src/page-mark.js): the error's stack names that address. */
     if (item.text === 'STAMPED' || item.text === 'BARE') {
       const err = new TypeError(`cannot draw ${item.id}`);
       const file = item.text === 'STAMPED' ? 'vscode-webview://4f1c/chat/media/page.js?b%3D1797667371679' : 'vscode-webview://4f1c/chat/media/page.js';
@@ -78,10 +81,12 @@ function page() {
     entry.el.textContent = item.text;
   };
   const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
-    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console', 'markLines', 'AGENT', 'cardRows', 'statusEl', 'queuedEl'];
+    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console', 'markLines', 'AGENT', 'LOOK', 'cardRows', 'statusEl', 'queuedEl',
+    'packSoon'];
   const values = [new Map(), [], [], new Map(), new Set(), new Set(), new Set(), false, 0, create, fill, log,
     node('div'), () => {}, () => {}, () => {}, (tag, cls, text) => node(tag, cls, text), (n) => node('span', `codicon codicon-${n}`),
-    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }, () => lined.push(shown()), 'OpenCode', new WeakMap(), node('div', 'status'), node('div', 'queued')];
+    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }, () => lined.push(shown()), 'OpenCode', 'panel', new WeakMap(), node('div', 'status'), node('div', 'queued'),
+    () => {}];
   const rows = new Function(...names, `${PAGE.slice(from, to)}\nreturn { upsert, turnBroke };`)(...values);
   /* What the log shows, in order: each row's id, with a hidden one in brackets, and a card as "card: <its words>",
      "step card: <its words>" when it stands in its turn's line of steps. */
@@ -135,7 +140,7 @@ test('the error goes to the extension\'s log, once for a row that keeps throwing
   assert.deepEqual(p.posted.filter((m) => m.type === 'partBroke').map((m) => [m.kind, m.what]), [['text', 'TypeError: cannot draw r2'], ['tool', 'TypeError: cannot draw t9']]);
 });
 
-test('the place told is the script\'s file, line and column, without the install\'s mark the page\'s address carries', () => {
+test('the location given is the script\'s file, line and column, without the install\'s mark that the page\'s address carries', () => {
   const p = page();
   p.upsert(item('s1', 2, 'STAMPED'));
   p.upsert(item('s2', 2, 'BARE'));
@@ -185,7 +190,7 @@ test('the line of a turn\'s steps leaves out the hidden row a card stands for', 
   /* An OpenCode page marks the replies it shows Copy and Bookmark under, by the page's own helpers. */
   const P = require('../../media/chat.js');
   /* The working line and the queue, which markLines never counts as rows after a reply. */
-  new Function('document', 'log', 'earlierEl', 'AGENT', 'remarkRows', 'cardRows', 'P', 'statusEl', 'queuedEl', `${m[1]}`)(document, log, node('div'), 'OpenCode', remarkRows, new WeakMap(), P, node('div', 'status'), node('div', 'queued'));
+  new Function('document', 'log', 'earlierEl', 'AGENT', 'remarkRows', 'cardRows', 'P', 'statusEl', 'queuedEl', 'LB', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${m[1]}`)(document, log, node('div'), 'OpenCode', remarkRows, new WeakMap(), P, node('div', 'status'), node('div', 'queued'), logRows(log));
   assert.equal(call.dataset.steps, undefined, 'the call is a step alone');
   assert.equal(call.dataset.line, 'first last', 'and alone on its line');
   assert.equal(hidden.dataset.steps, undefined);

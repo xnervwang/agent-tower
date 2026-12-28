@@ -16,9 +16,10 @@ const fs = require('fs');
 const path = require('path');
 const SW = require('../../media/claude-shell-words.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-call-parts.css'), 'utf8');
 const ch = (cp) => String.fromCharCode(cp);
 const RLO = ch(0x202e);
@@ -119,13 +120,13 @@ test('paint() writes the command in its box once, its programs and odd character
 
 test('chat.js paints a shell call\'s command with ClaudeShellWords on every page, the same on an OpenCode page as on a Claude Code page, and a PowerShell call\'s without marking programs', () => {
   assert.match(PAGE, /const SW = window\.ClaudeShellWords \|\| null;/);
-  assert.match(PAGE, /else showOutput\(entry, result\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(SW && shellBox\) SW\.paint\(entry\.inPre, monitorCmd \|\| shownInput\(entry, item\.input\), item\.name !== 'PowerShell'\);/,
+  assert.match(PAGE, /else showOutput\(entry, result\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(SW && shellBox\) SW\.paint\(entry\.inPre, monitorCmd \|\| shownInput\(entry, item\.input\), !!monitorCmd \|\| posixCall\(item\)\);/,
     'after the row writes its input as it is');
   assert.match(PAGE, /const shellBox = ccShell \|\| !!monitorCmd;/);
   /* On a Codex page codex-timeline.js also shows the command without its shell's wrapper and paints it with
      ClaudeShellWords, so the marks stay. */
   const timeline = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(timeline, /entry\.inShown = line;\n\s*const words = typeof window !== 'undefined' \? window\.ClaudeShellWords : null;\n\s*if \(words\) words\.paint\(entry\.inPre, line, true\);\n\s*else entry\.inPre\.textContent = line;/);
+  assert.match(timeline, /entry\.inShown = line;\n\s*const words = typeof window !== 'undefined' \? window\.ClaudeShellWords : null;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(words\) words\.paint\(entry\.inPre, line, line === shellCommand\(item\.input\) \? commandDialect\(item\.input\) !== 'powershell' : true\);\n\s*else entry\.inPre\.textContent = line;/);
   assert.doesNotMatch(timeline, /entry\.inShown = line; entry\.inPre\.textContent = line;/);
 });
 
@@ -137,10 +138,10 @@ test('the page loads it after command-odd.js and before chat.js; its marks are t
   const rule = (sel) => { const i = flat.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return flat.slice(i, flat.indexOf('}', i)); };
   /* A program's name has the same weight on a Codex page as on a Claude Code page; the rule's :is() is as specific as
      its most specific argument. */
-  const prog = rule('body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool .tool-in pre [data-part="program"]');
+  const prog = rule('body:is([data-agent="Claude Code"], [data-look="codex"]) .tool .tool-in pre [data-part="program"]');
   assert.match(prog, /font-weight: 600;/);
   assert.match(prog, /color: var\(--at-ink-strong\);/);
-  const box = rule('body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool .tool-in pre [data-odd]');
+  const box = rule('body:is([data-agent="Claude Code"], [data-look="codex"]) .tool .tool-in pre [data-odd]');
   for (const d of ['outline: 1px solid var(--cc-odd-character-border);', 'outline-offset: -1px;', 'border-radius: 2px;', 'padding-inline: 2px;']) assert.ok(box.includes(d), d);
 });
 

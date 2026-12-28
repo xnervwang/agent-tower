@@ -1,0 +1,19 @@
+{
+ "script": "nudge-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "\ufeff{\"nodes\": [{\"title\": \"A\", \"state\": \"doing\", \"since\": \"2025-12-31T23:59:00+00:00\"}]}",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.turn": "{\"prompt\": \"t1\", \"began\": 1767225600.5}",
+  "data/t.jsonl": "{\"type\": \"user\", \"timestamp\": \"2026-01-01T00:00:01Z\", \"message\": {\"role\": \"user\", \"content\": \"go on\"}}\n"
+ },
+ "stdin": {
+  "session_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+  "prompt_id": "t1",
+  "hook_event_name": "Stop",
+  "transcript_path": "{ROOT}/data/t.jsonl",
+  "last_assistant_message": "Done.",
+  "stop_hook_active": false
+ }
+}

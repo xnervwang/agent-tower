@@ -1,0 +1,346 @@
+{
+ "module": "plan_common",
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000000.model.json": "{\"format\": 1, \"agent\": \"claude-code\", \"writtenAt\": 1768469400000, \"model\": \"opus\", \"label\": \"\", \"effort\": \"high\", \"choices\": [{\"model\": \"opus\", \"label\": \"Opus\", \"efforts\": [\"low\", \"high\", 5, \"\"]}, {\"model\": \"\"}, \"x\", {\"model\": \"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm\", \"efforts\": [\"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\"]}, {\"model\": \"sonnet\", \"label\": 7, \"efforts\": \"high\"}], \"change\": {\"by\": \"codex:abc\", \"byTitle\": \"Sup\", \"at\": 1768469400000, \"from\": {\"model\": \"sonnet\", \"effort\": \"\"}}}\n",
+  "data/5e000000-0000-0000-0000-000000000001.model.json": "{\"format\": 1, \"model\": \"m\"}\n",
+  "data/5e000000-0000-0000-0000-000000000002.model.json": "{\"format\": 2, \"model\": \"m\"}\n",
+  "data/5e000000-0000-0000-0000-000000000003.model.json": "{\"format\": true, \"model\": \"m\"}\n",
+  "data/5e000000-0000-0000-0000-000000000004.model.json": "{\"format\": 1, \"model\": 5}\n",
+  "data/5e000000-0000-0000-0000-000000000005.model.json": "{\"format\": 1, \"writtenAt\": \"now\"}\n",
+  "data/5e000000-0000-0000-0000-000000000006.model.json": "{\"format\": 1, \"writtenAt\": true}\n",
+  "data/5e000000-0000-0000-0000-000000000007.model.json": "{\"format\": 1, \"writtenAt\": -5}\n",
+  "data/5e000000-0000-0000-0000-000000000008.model.json": "{\"format\": 1, \"choices\": {\"a\": 1}}\n",
+  "data/5e000000-0000-0000-0000-000000000009.model.json": "{\"format\": 1, \"change\": [1]}\n",
+  "data/5e000000-0000-0000-0000-000000000010.model.json": "{\"format\": 1, \"change\": {}}\n",
+  "data/5e000000-0000-0000-0000-000000000011.model.json": "{\"format\": 1, \"change\": {\"by\": \"x\", \"from\": \"y\"}}\n",
+  "data/5e000000-0000-0000-0000-000000000012.model.json": "{\"format\": 1, \"change\": {\"by\": 5}}\n",
+  "data/5e000000-0000-0000-0000-000000000013.model.json": "{\"format\": 1, \"change\": {\"by\": \"k\", \"from\": null, \"at\": \"x\"}}\n",
+  "data/5e000000-0000-0000-0000-000000000014.model.json": "{\"format\": 1, \"change\": {\"by\": \"k\", \"from\": null}}\n",
+  "data/5e000000-0000-0000-0000-000000000015.model.json": "{\"format\": 1, \"agent\": null, \"label\": null, \"writtenAt\": null, \"choices\": null, \"change\": null}\n",
+  "data/5e000000-0000-0000-0000-000000000016.model.json": "{\"format\": 1, \"model\": \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\", \"label\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n",
+  "data/5e000000-0000-0000-0000-000000000017.model.json": "[1]\n",
+  "data/ffloat.model.json": "{\"format\": 1.0, \"model\": \"m\", \"label\": \"L\"}\n",
+  "data/fstr.model.json": "{\"format\": \"1\", \"model\": \"m\"}\n"
+ },
+ "calls": [
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000000.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000002.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000003.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000004.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000005.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000006.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000007.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000008.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000009.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000010.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000011.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000012.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000013.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000014.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000015.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000016.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000017.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/ffloat.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/fstr.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    "{ROOT}/data/missing.json"
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "read_model",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "model_name",
+   "args": [
+    "Opus",
+    "opus"
+   ]
+  },
+  {
+   "function": "model_name",
+   "args": [
+    "",
+    "opus"
+   ]
+  },
+  {
+   "function": "model_name",
+   "args": [
+    null,
+    null
+   ]
+  },
+  {
+   "function": "model_name",
+   "args": [
+    "  A  b ",
+    ""
+   ]
+  },
+  {
+   "function": "model_name",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "model_name",
+   "args": [],
+   "kwargs": {
+    "label": "x",
+    "model": "y"
+   }
+  },
+  {
+   "function": "model_name",
+   "args": []
+  },
+  {
+   "function": "model_choice",
+   "args": [
+    {
+     "label": "Opus",
+     "model": "opus",
+     "efforts": [
+      "low",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "model_choice",
+   "args": [
+    {
+     "label": "",
+     "model": "m",
+     "efforts": []
+    }
+   ]
+  },
+  {
+   "function": "_text_field",
+   "args": [
+    {
+     "a": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "a"
+   ]
+  },
+  {
+   "function": "_text_field",
+   "args": [
+    {
+     "a": null
+    },
+    "a",
+    "dflt"
+   ]
+  },
+  {
+   "function": "_text_field",
+   "args": [
+    {},
+    "a"
+   ],
+   "kwargs": {
+    "default": "d"
+   }
+  },
+  {
+   "function": "_text_field",
+   "args": [
+    {
+     "a": 5
+    },
+    "a"
+   ]
+  },
+  {
+   "function": "_time_field",
+   "args": [
+    {
+     "t": 5
+    },
+    "t"
+   ]
+  },
+  {
+   "function": "_time_field",
+   "args": [
+    {
+     "t": "5"
+    },
+    "t"
+   ]
+  },
+  {
+   "function": "_time_field",
+   "args": [
+    {},
+    "t"
+   ]
+  },
+  {
+   "function": "_time_field",
+   "args": [
+    [],
+    "t"
+   ]
+  },
+  {
+   "function": "_ms",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "_ms",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "_ms",
+   "args": [
+    -1
+   ]
+  },
+  {
+   "function": "_ms",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "_ms",
+   "args": [
+    true
+   ]
+  },
+  {
+   "function": "_ms",
+   "args": [
+    "5"
+   ]
+  },
+  {
+   "function": "_ms",
+   "args": [
+    1e+300
+   ]
+  }
+ ]
+}

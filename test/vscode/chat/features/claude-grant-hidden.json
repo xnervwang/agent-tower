@@ -1,0 +1,19 @@
+{
+  "id": "claude-grant-hidden",
+  "what": "The characters that turn the direction of the text around them in what the second answer of a Claude Code request allows, written out as the Claude Code panel's new look writes them there, on a page about 393 pixels wide: in a command's rule as the card's command box writes the command, '«U+202E»'; in a folder it gives access to and in the rule of a tool that names a path, such as Read, '<U+2066>'; in the answer's words, its bold names and their tooltips, with none left as it is and no box drawn round what is written out, the names bold in the strong ink of Dark Modern, Light Modern and Default High Contrast",
+  "steps": [
+    "claude-grant-hidden"
+  ],
+  "looks": [
+    "claude-grant-hidden-01-dark-command",
+    "claude-grant-hidden-02-light-command",
+    "claude-grant-hidden-03-dark-path"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

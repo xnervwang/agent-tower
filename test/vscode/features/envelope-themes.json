@@ -1,0 +1,15 @@
+{
+  "id": "envelope-themes",
+  "what": "The bell at the end of a row with a reply not read: 🔔 in every theme, clear on the Light Modern, High Contrast Light and Dark Modern backgrounds",
+  "steps": [
+    "envelope-themes"
+  ],
+  "looks": [
+    "envelope-light",
+    "envelope-high-contrast-light",
+    "envelope-dark"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

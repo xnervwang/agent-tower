@@ -1,0 +1,23 @@
+{
+  "script": "retitle",
+  "env": {
+    "CLAUDE_CODE_SESSION_ID": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    "CODEX_THREAD_ID": "",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": "",
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "CODEX_HOME": "{ROOT}/codexhome",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared"
+  },
+  "args": [
+    "--suggest",
+    "{ROOT}/data"
+  ],
+  "stdin": "Port the parser\nwhy",
+  "files": {
+    "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.titling.json/kept": "x\n"
+  },
+  "mask": [
+    "\\.\\d+\\.\\d+\\.tmp"
+  ]
+}

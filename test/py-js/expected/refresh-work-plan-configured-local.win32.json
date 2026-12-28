@@ -1,0 +1,29 @@
+{
+ "calls": [
+  {
+   "value": [
+    "cfg",
+    "local"
+   ]
+  },
+  {
+   "value": [
+    "cfg"
+   ]
+  },
+  {
+   "value": [
+    "claude-opus-5-5[1m]"
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    "e",
+    "local"
+   ]
+  }
+ ]
+}

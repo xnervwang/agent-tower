@@ -1,0 +1,54 @@
+{
+ "agent": "antigravity",
+ "script": "tell-supervisor",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "HOME": "{ROOT}/home",
+  "USERPROFILE": "{ROOT}/home",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+  "AGENT_TOWER_ANTIGRAVITY_PANEL": "",
+  "PYTHONIOENCODING": "utf-8",
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup"
+ },
+ "mask": [
+  "\\b1[0-9]{9}\\.[0-9]+\\b",
+  "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d:\\d\\d)",
+  "[0-9a-f]{32}"
+ ],
+ "stderr": "exact",
+ "stdin": {
+  "hook_event_name": "Stop",
+  "session_id": "c0ffee00-0000-4000-8000-0000000000a1",
+  "prompt": "x"
+ },
+ "files": {
+  "sup/stewards.json": {
+   "version": 5,
+   "stewards": {
+    "antigravity:c0ffee00-0000-4000-8000-0000000000c3": {
+     "manages": [
+      "antigravity:c0ffee00-0000-4000-8000-0000000000a1"
+     ],
+     "at": 1,
+     "title": "Release supervisor",
+     "names": {
+      "antigravity:c0ffee00-0000-4000-8000-0000000000a1": "Fix the parser"
+     }
+    }
+   },
+   "leads": {
+    "antigravity:c0ffee00-0000-4000-8000-0000000000a1": {
+     "lead": "antigravity:c0ffee00-0000-4000-8000-0000000000c3",
+     "term": 1,
+     "at": 1,
+     "why": "first"
+    }
+   }
+  },
+  "data/config.json": {}
+ }
+}

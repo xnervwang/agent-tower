@@ -20,11 +20,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const EXTRAS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 const MAP_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-map-look.css'), 'utf8');
 
 /* The order a rule whose selector ends `sel` gives, in `css`; NaN without one. */

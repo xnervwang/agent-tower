@@ -1,0 +1,18 @@
+{
+  "id": "claude-card-folder-names",
+  "what": "The folder line of Claude Code's request card for a Write of a file whose name is not plain, as the Claude Code panel's new look writes it, on a page about 354 pixels wide: a name of one to 64 letters, digits, '_', '.', '@' or '-' is left out and the line names its folder alone, so created/quarterly-summary-for-the-north-east-region.txt shows created and the card's title is not held; any other name stays and the line names the file by its whole path relative to the conversation's folder, with data-has-name on it, so created/my notes.txt shows created/my notes.txt (backslashes on Windows) and, where a backslash is not a separator, dir/we\\ird.txt shows dir/we\\ird.txt whole; the card's title is then held to four lines, the file's name inline in them, a long one cut after the fourth line; each folder in the quiet ink, its hover the path as asked; in Dark Modern and Light Modern",
+  "steps": [
+    "claude-card-folder-names"
+  ],
+  "looks": [
+    "claude-card-folder-names-01-spaced-dark",
+    "claude-card-folder-names-02-long-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

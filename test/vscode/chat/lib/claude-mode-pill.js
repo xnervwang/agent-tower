@@ -14,17 +14,19 @@
  *                 in the text colour (--cc-primary)
  *   Plan          the words take as much room as "Auto" does in their font, so that the button is as wide as in auto
  *                 mode: 5 + 16 + 4 + the width of "Auto" + 6
- *   Bypass        the words and the icon in the panel's error label (the error text a quarter of the way to the text
- *                 colour, in a dark theme at a lightness of .85 and a chroma of at most .11) turned from orange to red
- *                 as the box's mode colour is; the icon the panel's shield struck through, not the warning codicon; the
- *                 send button with nothing to send the mode's colour at 16% with its arrow 70% of the way from the
- *                 raised surface to it (in a high contrast theme no fill, its edge dashed and its arrow in the disabled
- *                 ink 60% of the way over the raised surface), and with words to send filled in
- *                 the mode's colour with its arrow in the raised surface's colour
+ *   Bypass        picked with Enter in its warning the first time (lib/bypass-warning.js), and with none once the
+ *                 conversation has been in it: the words and the icon in the panel's error
+ *                 label (the error text a quarter of the way to the text colour, in a dark theme at a lightness of .85
+ *                 and a chroma of at most .11) turned from orange to red as the box's mode colour is; the icon the
+ *                 panel's shield struck through, not the warning codicon; the send button with nothing to send the
+ *                 mode's colour at 16% with its arrow 70% of the way from the raised surface to it (in a high contrast
+ *                 theme no fill, its edge dashed and its arrow in the disabled ink 60% of the way over the raised
+ *                 surface), and with words to send filled in the mode's colour with its arrow in the raised surface's
+ *                 colour
  *   the effort    4px after the model's name
  * Every colour is worked out in the page from the theme's own colours by those formulas and compared a channel off by
- * one at most; every length within half a pixel. The setting that allows Bypass permissions, the theme, the mode and the
- * channel setting are put back as they were.
+ * one at most; every length within half a pixel. The theme, the mode and the channel setting are put back as they
+ * were.
  * A new conversation starts in the mode used last in this window (chat/src/host/claude-settings.js), which an earlier
  * step may leave at Auto, and Auto leaves the mode list once Plan is picked on this stand-in, whose model does not run
  * it. So the step has Manual as the mode used last while it opens its conversation, and puts the one before back
@@ -33,6 +35,7 @@
 const path = require('path');
 const common = require('./t3-replies-common');
 const { CHAT } = require('./window');
+const BW = require('./bypass-warning');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 /* The panel's error label from the page's error text, and its turn from orange to red. */
@@ -84,24 +87,22 @@ async function run(t) {
   const { call, check, shot, until, sleep } = t;
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const inspect = (key) => call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', key);
-  const wasBypass = await inspect('agentTower.chat.claude.allowDangerouslySkipPermissions');
   const wasTheme = await inspect('workbench.colorTheme');
-  /* Bypass permissions is listed only while this setting allows it. */
-  const allowBypass = (v) => setting('agentTower.chat.claude.allowDangerouslySkipPermissions', v);
-  await allowBypass(true);
   const ext = (body, arg) => call(`${CHAT} ${body}`, arg);
   const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
   const pinned = lastWas !== null && await ext('return api.test.claudeLastMode(arg);', 'default').catch(() => false);
   const unpin = () => (pinned ? ext('return api.test.claudeLastMode(arg);', lastWas).catch(() => {}) : Promise.resolve());
   const conv = await common.open(t, 'mode-pill', { CLAUDE_STAND_IN_PROFILE: 'claude-default-label', CLAUDE_DEFAULT_LABEL_LOG: path.join(t.root, 'claude-mode-pill-models.jsonl') });
-  if (!conv) { await allowBypass(wasBypass); await unpin(); return; }
+  if (!conv) { await unpin(); return; }
   const c = conv.f;
   const setMode = (v) => c.evaluate((x) => { const s = document.getElementById('mode'); if (![...s.options].some((o) => o.value === x)) return false; s.value = x; s.dispatchEvent(new Event('change', { bubbles: true })); return true; }, v);
   const listed = await until(() => c.evaluate(() => { const s = document.getElementById('mode'); const v = [...s.options].map((o) => o.value); return !s.hidden && v.includes('plan') && v.includes('bypassPermissions') ? v : null; }), 20000);
-  if (!check(!!listed, 'the mode list has Plan and, with the setting on, Bypass permissions', await c.evaluate(() => [...document.getElementById('mode').options].map((o) => o.value)))) {
-    await conv.close(); await allowBypass(wasBypass); await unpin(); return;
+  if (!check(!!listed, 'the mode list has Plan and Bypass permissions', await c.evaluate(() => [...document.getElementById('mode').options].map((o) => o.value)))) {
+    await conv.close(); await unpin(); return;
   }
   const before = await c.evaluate(() => document.getElementById('mode').value);
+  /* Whether the conversation has been in Bypass permissions, after which it is taken with no warning. */
+  let agreed = false;
   const at = (o, v) => ({ pick: o.pick && { x: round(o.pick.x), w: round(o.pick.w) }, icon: o.icon && round(o.icon.x - o.pick.x), words: o.words && round(o.words.x - o.icon.right), end: o.words && round(o.pick.right - o.words.right), ...v });
   try {
     for (const [name, id, cls] of THEMES) {
@@ -129,6 +130,13 @@ async function run(t) {
 
       // Bypass permissions: with the box empty, then with words to send.
       await setMode('bypassPermissions');
+      if (!agreed) {
+        check(await BW.answer(t.page, until, 'Enter'), `${name}: Bypass permissions asks its warning first, and Enter takes it`, await BW.read(t.page));
+        agreed = true;
+      } else {
+        await sleep(500);
+        check(!(await BW.read(t.page)), `${name}: once the conversation has been in Bypass permissions, it is taken with no warning`);
+      }
       await c.fill('#input', '');
       const b = await read((r) => r.mode === 'bypassPermissions' && r.send.empty && !!r.icon && r.icon.mode === 'bypassPermissions');
       check(!!b && same(b.wordsColor, b.want.label) && same(b.color, b.want.label),
@@ -158,7 +166,6 @@ async function run(t) {
     await setMode(before).catch(() => {});
     await setting('workbench.colorTheme', wasTheme).catch(() => {});
     await conv.close();
-    await allowBypass(wasBypass).catch(() => {});
     await unpin();
   }
 }

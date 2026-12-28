@@ -372,6 +372,14 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
      and Codex's memories feature, which /memories goes with. */
   let speeds = null;
   let persistent = [];
+  /* Whether `m`, one of Persistent mode's models, is the conversation's own: by the model the conversation is on now,
+     which a change of model sets before Persistent mode is read again for it, so that /persistent typed meanwhile goes
+     by the new model; by the engine's mark of that read when the conversation names no model. */
+  const ownPersistent = (m) => {
+    let own = '';
+    try { own = String((conversation && typeof conversation.getModel === 'function' && conversation.getModel()) || '').replace(/^codex\//, ''); } catch (_) { own = ''; }
+    return own ? m.model === own || m.id === own : !!m.current;
+  };
   let memories = null;
   let reading = null;
   let again = false;
@@ -409,7 +417,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       say({ type: 'codexSpeeds', ...speedsForPage(speeds) });
       /* Whether /persistent opens its list of models (› on its row), as Codex's composer has it but where the
          conversation's own model takes the persistent effort. */
-      say({ type: 'codexPersistent', submenu: persistent.length > 0 && !persistent.some((m) => m.current) });
+      say({ type: 'codexPersistent', submenu: persistent.length > 0 && !persistent.some(ownPersistent) });
     })();
     try { await reading; } finally { reading = null; }
     tellCommands();
@@ -573,7 +581,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   async function usePersistent(model) {
     if (typeof conversation.usePersistent !== 'function') return;
     const list = persistent;
-    if (!model && !list.some((m) => m.current)) {
+    if (!model && !list.some(ownPersistent)) {
       say({ type: 'codexPersistentModels', models: list.map((m) => ({ model: str(m.model, 200), name: str(m.displayName, 200) || str(m.model, 200) })) });
       return;
     }

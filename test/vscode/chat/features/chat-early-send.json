@@ -1,0 +1,15 @@
+{
+  "id": "chat-early-send",
+  "what": "A message typed and sent with Enter as soon as a new conversation's tab shows its message box, before the page's scripts have run or before it has heard the host's commands and settings, goes as one sent later does: in a Claude Code conversation, whether its program has started or not, it reaches the program and shows, in an OpenCode one it shows and is answered, the box is left empty with no new line and no note that it was not sent, and /tasks opens the Agent map as the page's own command rather than going to the program",
+  "steps": [
+    "b44-earlysend"
+  ],
+  "looks": [
+    "b44-early-claude",
+    "b44-early-tasks",
+    "b44-early-opencode"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

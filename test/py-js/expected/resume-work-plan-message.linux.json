@@ -1,0 +1,25 @@
+{
+ "calls": [
+  {
+   "value": "The context was just compacted, so it is now at its smallest, not near a limit. Anything the summary above reports as pending because a compaction was approaching has been overtaken by it: the compaction is done.\nThis conversation's work plan, a row per task: {ROOT}/p/open.json\nRead it with a tool before doing anything else. The summary above retells the stretch in document order; the plan says what is still open, and the `detail` of a row that is `doing` was written for this moment - the next concrete step and what not to do, which a retelling flattens. The summary also turned every tool call into prose, and that first call is what puts this conversation back into using tools.\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context was just compacted, so it is now at its smallest, not near a limit. Anything the summary above reports as pending because a compaction was approaching has been overtaken by it: the compaction is done.\nThis conversation's work plan has no open rows.\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context was just compacted, so it is now at its smallest, not near a limit. Anything the summary above reports as pending because a compaction was approaching has been overtaken by it: the compaction is done.\nThis conversation's work plan, a row per task: {ROOT}/p/missing.json\nRead it with a tool before doing anything else. The summary above retells the stretch in document order; the plan says what is still open, and the `detail` of a row that is `doing` was written for this moment - the next concrete step and what not to do, which a retelling flattens. The summary also turned every tool call into prose, and that first call is what puts this conversation back into using tools.\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context was just compacted, so it is now at its smallest, not near a limit. Anything the summary above reports as pending because a compaction was approaching has been overtaken by it: the compaction is done.\nThis conversation's work plan, a row per task: {ROOT}/q/open.json\nRead it with a tool before doing anything else. The summary above retells the stretch in document order; the plan says what is still open, and the `detail` of a row that is `doing` was written for this moment - the next concrete step and what not to do, which a retelling flattens. The summary also turned every tool call into prose, and that first call is what puts this conversation back into using tools.\nRows closed more than a day ago are in {ROOT}/q/closed/open.json, each under the number it has in the plan, and the plan keeps a placeholder in its place. Read that file only for an old row's note or detail.\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context was just compacted, so it is now at its smallest, not near a limit. Anything the summary above reports as pending because a compaction was approaching has been overtaken by it: the compaction is done.\nThis conversation's work plan has no open rows.\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context was just compacted, so it is now at its smallest, not near a limit. Anything the summary above reports as pending because a compaction was approaching has been overtaken by it: the compaction is done.\nThis conversation's work plan, a row per task: relative.json\nRead it with a tool before doing anything else. The summary above retells the stretch in document order; the plan says what is still open, and the `detail` of a row that is `doing` was written for this moment - the next concrete step and what not to do, which a retelling flattens. The summary also turned every tool call into prose, and that first call is what puts this conversation back into using tools.\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

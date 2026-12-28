@@ -20,10 +20,12 @@ const P = require('../../media/chat.js');
 const vm = require('../../src/ui/view-model');
 const M = require('../../../src/engines/claude/mapper');
 const { fakeEl, el, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 /* The source of the page from `from` up to `to`. */
 function slice(from, to) {
@@ -127,8 +129,12 @@ test("a file's request names the file in the editor's font in bold, its question
   assert.deepEqual([other.textContent, other.children.length], ['mcp__notes__read', 0], 'any other request names its tool as before');
   assert.equal(head(el, doc, { label: 'Allow this bash command?', tool: '' }).textContent, '');
   /* An OpenCode page asks about a command in the same words, by its shell tool's name. */
-  assert.match(PAGE, /if \(NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines\.headed && req\.command && P\.isShell\(req\.tool\)\) \{\n\s*Object\.assign\(lines, \{ label: `Allow this \$\{\/\^bash\$\/i\.test\(String\(req\.tool\)\) \? 'bash' : 'shell'\} command\?`, tool: '' \}\);/,
-    "an OpenCode page's command request: \"Allow this bash command?\" or \"Allow this shell command?\"");
+  const { askLines } = require('../../media/opencode-chat.js').create({ AGENT: 'OpenCode', window: {}, P });
+  for (const [tool, words] of [['bash', 'Allow this bash command?'], ['shell', 'Allow this shell command?']]) {
+    const lines = { label: 'Allow', tool };
+    askLines(lines, { kind: 'command', tool, command: 'ls' });
+    assert.deepEqual([lines.label, lines.tool], [words, ''], `an OpenCode page's command request (opencode-chat.js askLines): "${words}"`);
+  }
   assert.ok(P.isShell('shell') && P.isShell('bash'), "OpenCode's shell tools are shells");
   assert.match(PAGE, /label: tool === 'Write' \? 'Allow write to' : 'Make this edit to', tool: `\$\{name\}\?`, file: name \}/,
     'on a Claude Code page in the new look');
@@ -197,12 +203,12 @@ test('the answer lit follows the focus and stays lit after it leaves, and Enter 
   assert.equal(RC.highlighted([b('allowOnce', { classList: cls(false) }), b('allowSession', { classList: cls(true), hidden: true }), no]).dataset.decision, 'allowOnce');
 
   const paintLit = new Function('RC', `${slice('  function paintLit(entry) {', '\n  function setOpen(')}\nreturn paintLit;`)(RC);
-  const wire = new Function('entry', 'RC', 'NEW_LOOK', 'paintLit', 'AGENT', slice("        if (RC && NEW_LOOK) {\n          entry.actions.dataset.lit = '';", "        entry.hint = el('div', 'prompt-hint'"));
+  const wire = new Function('entry', 'RC', 'NEW_LOOK', 'paintLit', 'CAPS', slice("        if (RC && NEW_LOOK) {\n          entry.actions.dataset.lit = '';", "        entry.hint = el('div', 'prompt-hint'"));
   const entry = { actions: el('div', 'perm-actions'), decide: [answerButton('allowOnce', 'primary'), answerButton('allowSession'), answerButton('deny')], item: { kind: 'permission', decision: null }, choiceKey: '' };
   const box = el('input');
   box.closest = () => null;
   entry.actions.append(...entry.decide, box);
-  wire(entry, RC, true, paintLit, 'Claude Code');
+  wire(entry, RC, true, paintLit, new Set());
   const lit = () => entry.decide.filter((x) => x.classList.contains('primary')).map((x) => x.dataset.decision);
   assert.equal(entry.actions.dataset.lit, '', 'the card says its answer lit moves');
   fire(entry.actions, 'focusin', { target: entry.decide[1] });
@@ -225,14 +231,15 @@ test('the answer lit follows the focus and stays lit after it leaves, and Enter 
   fire(entry.actions, 'focusin', { target: entry.decide[1] });
   assert.equal(entry.lit, '', 'nor does an answered request change');
   const other = { actions: el('div', 'perm-actions'), decide: [answerButton('allowOnce', 'primary')] };
-  wire(other, null, true, paintLit, 'Codex');
+  wire(other, null, true, paintLit, new Set());
   assert.deepEqual([other.actions.dataset.lit, (other.actions.listeners.focusin || []).length], [undefined, 0], "a Codex page's card keeps its first lit");
   const opencode = { actions: el('div', 'perm-actions'), decide: [answerButton('allowOnce', 'primary')] };
-  wire(opencode, null, true, paintLit, 'OpenCode');
-  assert.deepEqual([opencode.actions.dataset.lit, (opencode.actions.listeners.focusin || []).length], ['', 1], "an OpenCode page's lights the answer the focus is on too (log-focus.test.js)");
+  wire(opencode, null, true, paintLit, new Set(['acpRequests']));
+  assert.deepEqual([opencode.actions.dataset.lit, (opencode.actions.listeners.focusin || []).length], ['', 1],
+    "the card of an ACP program's request, an OpenCode or Antigravity page's, lights the answer the focus is on too (log-focus.test.js)");
 
-  assert.match(PAGE, /if \(NEW_LOOK && AGENT === 'Claude Code'\) entry\.decide\[1\]\.title = '';\n\s*if \(RC && NEW_LOOK\) paintLit\(entry\);/, 'each time the card is filled');
-  assert.match(PAGE, /const lit = RC && NEW_LOOK && !entry\.approvalCard && !entry\.choiceKey \? RC\.highlighted\(entry\.decide\)\n\s*: AGENT === 'OpenCode' && !entry\.approvalCard \? [^\n]* : null;\n\s*if \(lit\) \{ answer\(entry, lit\.dataset\.decision\); return true; \}/,
+  assert.match(PAGE, /const untitled = hook\('answerUntitled'\);\n\s*if \(NEW_LOOK && untitled\) untitled\(entry\);\n\s*if \(RC && NEW_LOOK\) paintLit\(entry\);/, 'each time the card is filled');
+  assert.match(PAGE, /const lit = RC && NEW_LOOK && !entry\.approvalCard && !entry\.choiceKey \? RC\.highlighted\(entry\.decide\)\n\s*: CAPS\.has\('acpRequests'\) && !entry\.approvalCard \? [^\n]* : null;\n\s*if \(lit\) \{ answer\(entry, lit\.dataset\.decision\); return true; \}/,
     'Enter on the card gives the answer lit');
   assert.match(CSS, /body \.permission:not\(\.settled\) \.perm-actions:not\(\[data-lit\]\) > button\[data-decision\]:first-child,\nbody \.permission:not\(\.settled\) \.perm-actions\[data-lit\] > button\.primary\[data-decision\] \{/,
     "Claude Code's card fills the answer lit, the pointer over it too; another card its first");
@@ -254,7 +261,7 @@ test("the place's hover says what the place means and no more, the arrow's the s
   assert.equal(second.querySelector('b').title, '', 'a rule shown whole has no hover');
 
   /* The lines of the permission fill that give the second answer its tooltip, run for a page of `agent` and look. */
-  const titled = new Function('entry', 'grant', 'NEW_LOOK', 'AGENT', slice("          entry.decide[1].title = grant ? grant.title : '';", '          if (RC && NEW_LOOK) paintLit(entry);'));
+  const titled = new Function('entry', 'grant', 'NEW_LOOK', 'AGENT', 'hook', slice("          entry.decide[1].title = grant ? grant.title : '';", '          if (RC && NEW_LOOK) paintLit(entry);'));
   for (const [look, agent, grant, want] of [
     [true, 'Claude Code', P.allowLabel(COMMAND, 'Claude Code', 'session'), ''],
     [true, 'Claude Code', { text: 'Yes, allow all edits and deletes this session', title: 'this session' }, ''],
@@ -262,7 +269,7 @@ test("the place's hover says what the place means and no more, the arrow's the s
     [true, 'Codex', { text: 'Allow ls in this project', title: 'Bash(ls)' }, 'Bash(ls)'],
   ]) {
     const e = { decide: [el('button'), el('button'), el('button')] };
-    titled(e, grant, look, agent);
+    titled(e, grant, look, agent, pageHook({ AGENT: agent }));
     assert.equal(e.decide[1].title, want, `${agent}, ${look ? 'new' : 'older'} look: ${grant.text}`);
   }
 });

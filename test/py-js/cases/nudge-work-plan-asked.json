@@ -1,0 +1,288 @@
+{
+ "module": "nudge-work-plan",
+ "calls": [
+  {
+   "function": "asked_since",
+   "args": [
+    [
+     {
+      "title": "A",
+      "question": "Q?",
+      "asked": "2026-01-01T00:00:00+00:00"
+     },
+     {
+      "title": "B",
+      "question": "",
+      "asked": "2100-01-01T00:00:00+00:00"
+     },
+     {
+      "title": "C",
+      "children": [
+       {
+        "question": "Q2",
+        "asked": "2026-01-01T00:01:40Z"
+       },
+       "x"
+      ]
+     },
+     {
+      "title": "D",
+      "question": 1,
+      "asked": "bad"
+     }
+    ],
+    1767225600
+   ]
+  },
+  {
+   "function": "asked_since",
+   "args": [
+    [
+     {
+      "title": "A",
+      "question": "Q?",
+      "asked": "2026-01-01T00:00:00+00:00"
+     },
+     {
+      "title": "B",
+      "question": "",
+      "asked": "2100-01-01T00:00:00+00:00"
+     },
+     {
+      "title": "C",
+      "children": [
+       {
+        "question": "Q2",
+        "asked": "2026-01-01T00:01:40Z"
+       },
+       "x"
+      ]
+     },
+     {
+      "title": "D",
+      "question": 1,
+      "asked": "bad"
+     }
+    ],
+    1767225600.9
+   ]
+  },
+  {
+   "function": "asked_since",
+   "args": [
+    [
+     {
+      "title": "A",
+      "question": "Q?",
+      "asked": "2026-01-01T00:00:00+00:00"
+     },
+     {
+      "title": "B",
+      "question": "",
+      "asked": "2100-01-01T00:00:00+00:00"
+     },
+     {
+      "title": "C",
+      "children": [
+       {
+        "question": "Q2",
+        "asked": "2026-01-01T00:01:40Z"
+       },
+       "x"
+      ]
+     },
+     {
+      "title": "D",
+      "question": 1,
+      "asked": "bad"
+     }
+    ],
+    1767225601
+   ]
+  },
+  {
+   "function": "asked_since",
+   "args": [
+    [
+     {
+      "title": "A",
+      "question": "Q?",
+      "asked": "2026-01-01T00:00:00+00:00"
+     },
+     {
+      "title": "B",
+      "question": "",
+      "asked": "2100-01-01T00:00:00+00:00"
+     },
+     {
+      "title": "C",
+      "children": [
+       {
+        "question": "Q2",
+        "asked": "2026-01-01T00:01:40Z"
+       },
+       "x"
+      ]
+     },
+     {
+      "title": "D",
+      "question": 1,
+      "asked": "bad"
+     }
+    ],
+    1767225700.5
+   ]
+  },
+  {
+   "function": "asked_since",
+   "args": [
+    [
+     {
+      "title": "A",
+      "question": "Q?",
+      "asked": "2026-01-01T00:00:00+00:00"
+     },
+     {
+      "title": "B",
+      "question": "",
+      "asked": "2100-01-01T00:00:00+00:00"
+     },
+     {
+      "title": "C",
+      "children": [
+       {
+        "question": "Q2",
+        "asked": "2026-01-01T00:01:40Z"
+       },
+       "x"
+      ]
+     },
+     {
+      "title": "D",
+      "question": 1,
+      "asked": "bad"
+     }
+    ],
+    1767225701
+   ]
+  },
+  {
+   "function": "asked_since",
+   "args": [
+    null,
+    0
+   ]
+  },
+  {
+   "function": "asked_since",
+   "args": [
+    {
+     "a": 1
+    },
+    0
+   ]
+  },
+  {
+   "function": "asked_since",
+   "args": [
+    [
+     {
+      "question": "x",
+      "asked": "2026-01-01T00:00:00+00:00"
+     }
+    ],
+    -5.5
+   ]
+  },
+  {
+   "function": "waits_on_user",
+   "args": [
+    [
+     {
+      "waitingOn": "user",
+      "state": "waiting"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "waits_on_user",
+   "args": [
+    [
+     {
+      "waitingOn": "user",
+      "state": "discussing"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "waits_on_user",
+   "args": [
+    [
+     {
+      "waitingOn": "user",
+      "state": "todo"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "waits_on_user",
+   "args": [
+    [
+     {
+      "waitingOn": "User",
+      "state": "waiting"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "waits_on_user",
+   "args": [
+    [
+     {
+      "title": "a",
+      "children": [
+       1,
+       {
+        "children": [
+         {
+          "waitingOn": "user",
+          "state": "waiting"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "function": "waits_on_user",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "waits_on_user",
+   "args": [
+    "user"
+   ]
+  },
+  {
+   "function": "waits_on_user",
+   "args": [
+    [
+     {
+      "waitingOn": [
+       "user"
+      ],
+      "state": "waiting"
+     }
+    ]
+   ]
+  }
+ ]
+}

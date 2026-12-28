@@ -1,0 +1,38 @@
+{
+  "module": "agent_states",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "AGENT_TOWER_OPENCODE_ID": ""
+  },
+  "files": "agent_states-default-now",
+  "calls": [
+    {
+      "function": "read"
+    },
+    {
+      "function": "shown",
+      "args": [
+        "codex:future01"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "codex:past0001"
+      ]
+    },
+    {
+      "function": "open_now",
+      "args": [
+        "codex:future01"
+      ]
+    },
+    {
+      "function": "open_now",
+      "args": [
+        "codex:past0001"
+      ]
+    }
+  ]
+}

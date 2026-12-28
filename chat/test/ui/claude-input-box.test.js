@@ -22,7 +22,8 @@ const REPO = path.join(ROOT, '..');
 const IB = require(path.join(ROOT, 'media', 'claude-input-box.js'));
 const RC = require(path.join(ROOT, 'media', 'claude-request-card.js'));
 const M = require(path.join(REPO, 'src', 'engines', 'claude', 'mapper.js'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-input-box.css'), 'utf8');
 const ODD_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-folder-odd.css'), 'utf8');
 

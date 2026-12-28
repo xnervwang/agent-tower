@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/waiting/12345678.f7995e58c43b5c70.json": "{<masked>, \"session\": \"12345678\", \"thread\": \"12345678\", \"turn\": \"t1\", \"tool\": \"Bash\"}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

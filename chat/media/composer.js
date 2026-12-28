@@ -170,14 +170,15 @@
     const taken = new Set(theirs.map((c) => c.name.toLowerCase()).filter((n) => !beside.has(n)));
     const typed = !!String(query || '').trim();
     const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()) && (typed || c.filterOnly !== true));
-    /* An OpenCode conversation's menu is laid out as a Claude Code one's, as the command menu of Claude Code's panel; a
+    /* The menu of an OpenCode conversation, and of any other on a page of the panel look (`look` 'panel': an
+       Antigravity one's), is laid out as a Claude Code one's, as the command menu of Claude Code's panel; a
        Codex one's in that panel's sections too, with Codex's own commands in a section of their own (codexPanel),
        without those Codex lists only in an empty box while the box (`box`) holds a message's words (codexDraft). */
     if (how.agentName === CODEX) {
       const kept = (list) => (codexDraft(how.box) ? list.filter((c) => !CODEX_EMPTY_ONLY.includes(c.name)) : list);
       return codexPanel(kept(theirs), kept(own), query, how);
     }
-    if (how.agentName === CLAUDE || how.agentName === OPENCODE) return claudePanel(theirs, own, query, how.agentName, { afterSlash: how.afterSlash === true });
+    if (how.agentName === CLAUDE || how.agentName === OPENCODE || how.look === 'panel') return claudePanel(theirs, own, query, how.agentName, { afterSlash: how.afterSlash === true });
     return matchGroups([{ page: true, list: own }, { page: false, list: theirs }], query, how)
       .flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map((c) => ({ ...c, page: g.page })));
   }
@@ -187,13 +188,14 @@
    * are actions of that panel, which the menu lists by their names without a slash: by the page command's name, the
    * action's id, its name (`label`), the description it is searched by, the words beside it in the menu (`note`), its
    * section and its place there; `filterOnly` for one listed only once words are typed. On a Claude Code page typed
-   * words are matched the way the panel matches them: against each row as the panel registers it, in the section it is
+   * words are matched as in the panel: against each row as the panel registers it, in the section it is
    * registered in (`raw`, when that differs from the section it is listed in), by its registered name (`rawLabel`) and
    * its id (`searchId`, when that differs from the id the page uses). A `slashRow` is also listed as a slash command
    * once words are typed: in `section` by `id` (/login beside Switch account), else under Slash Commands.
    */
   const CLAUDE = 'Claude Code';
   const OPENCODE = 'OpenCode';
+  const ANTIGRAVITY = 'Antigravity';
   const CLAUDE_SECTIONS = Object.freeze(['Context', 'Session', 'Model', 'Customize', 'Settings', 'Account', 'Slash Commands', 'Support']);
   const SLASH_SECTION = 'Slash Commands';
   const CLAUDE_ACTIONS = Object.freeze({
@@ -224,7 +226,7 @@
     'output-style': { id: 'output-style', label: 'Output styles', description: 'Change response formatting style', note: 'Response format', section: 'Customize', place: 6 },
     permissions: { id: 'permission-rules', label: 'Permissions', description: 'View and edit permission rules', section: 'Customize', place: 7 },
     sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8, searchId: 'sandbox-settings' },
-    /* Listed once the host offers a 'terminal' command of the page's, which opens the agent's program in a terminal: on
+    /* Listed once the host offers the page a 'terminal' command, which opens the agent's program in a terminal: on
        an OpenCode or a Codex page in that agent's words (AGENT_WORDS). */
     terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
     /* Named in the menu as the panel's new look names it, and found by the name the panel registers it by. */
@@ -249,11 +251,12 @@
       sortPriority: 0, unfiltered: true, slash: true },
   });
 
-  /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
-     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, an OpenCode conversation's Export session
-     writes Markdown, as OpenCode's own export does (session-export.js), and Codex's Status shows what Codex's /status
-     does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
-     rules Allow in this project saved, which it removes (src/host/opencode-store.js). */
+  /* The words another agent's page uses for an action instead of the panel's, where the panel's name Claude Code's own
+     things: an OpenCode or Codex conversation's instructions are its AGENTS.md and an Antigravity one's its GEMINI.md,
+     an OpenCode conversation's Export session writes Markdown, as OpenCode's own export does (session-export.js), an
+     Antigravity one's saves the conversation as Markdown to a file (the host's /export), and Codex's Status shows what
+     Codex's /status does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
+     rules saved by Allow in this project, which it can remove (src/host/opencode-store.js). */
   /* Open in Terminal on those pages names the agent's program and says that it opens a new session of it, not this
      conversation. */
   const AGENT_WORDS = Object.freeze({
@@ -262,12 +265,14 @@
       mcp: Object.freeze({ description: 'List and add Model Context Protocol servers', note: 'Configured servers' }),
       permissions: Object.freeze({ description: 'View and remove saved permission rules' }),
       terminal: Object.freeze({ label: 'Open new opencode session in Terminal', description: 'Open a new opencode session in the Terminal, not this conversation' }) }),
+    [ANTIGRAVITY]: Object.freeze({ instructions: Object.freeze({ description: 'Edit GEMINI.md files', note: 'GEMINI.md files' }),
+      export: Object.freeze({ description: 'Save the session as Markdown to a file', note: 'Save as Markdown' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
       status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }),
       terminal: Object.freeze({ label: 'Open new Codex session in Terminal', description: 'Open a new Codex session in the Terminal, not this chat' }) }),
   });
 
-  /* The page's commands of a Codex conversation that do what an action of Claude Code's panel does, by the page
+  /* The commands on a Codex conversation's page that match an action of Claude Code's panel, keyed by the page
      command's name: a new conversation and the folder's others (the host runs both for every agent's page), the export
      and the help, the folder's instructions file, this extension's settings, the conversation's status and Codex
      opened anew in a terminal. Every other command is Codex's own. */
@@ -404,7 +409,7 @@
 
   /*
    * A Claude Code page's command menu for `words` typed (claudePanel's `bySection`, the rows of each section of the new
-   * look, and the agent's commands `theirs`), listed as the panel lists it once words are typed (slash-match.js
+   * look, and the agent's commands `theirs`), listed in the panel's order for typed words (slash-match.js
    * claudeMenuRegrouped). Each row is searched in the section it is registered in, an action by its registered name and
    * id only, then listed in its section of the new look under its name there, with the registered name as a second
    * name (Plugins, Manage plugins). A `slashRow` row sits in its `section` with no words beside it (/login in Account),
@@ -531,7 +536,7 @@
   }
 
   /* The Pasted text cards that Undo can still take off: `marks` maps a card's id to the box's words just after the
-     paste. A card stays while the box still holds those words and the card is still attached; none stays once
+     paste. A card stays as long as the box holds those words and the card is attached; none stays once
      something else was attached after them (`last`, the id of the newest attachment; `held`, the ids of the Pasted
      text cards still attached). Returns a new Map. */
   function pasteMarks(marks, { text = '', last = null, held = [] } = {}) {
@@ -816,10 +821,10 @@
     return [whole.slice(0, cut), whole.slice(cut)];
   }
 
-  /* On a Claude Code page, the model pill's tooltip as the panel's new look writes it: "Switch model or effort" while the
-     pill shows an effort (`effort`), else "Switch model", with a name in brackets after it: `address`, the full name of
-     a model the pill shows as a Bedrock profile's id, or else, while the pill has a line of its own (`ownRow`), the
-     pill's own name. */
+  /* On a Claude Code page, the model pill's tooltip, worded as in the panel's new look: "Switch model or effort" while
+     the pill shows an effort (`effort`), else "Switch model", with a name in brackets after it: `address`, the full
+     name of a model the pill shows as a Bedrock profile's id, or else, while the pill has a line of its own (`ownRow`),
+     the pill's own name. */
   function modelPillTip(name, ownRow, { address = '', effort = true } = {}) {
     const words = effort ? 'Switch model or effort' : 'Switch model';
     const named = address || (ownRow ? name : '');
@@ -890,13 +895,29 @@
     const list = (Array.isArray(names) ? names : []).map((n) => String(n || 'a file'));
     return list.length <= 3 ? list.join(', ') : `${list.slice(0, 3).join(', ')} and ${list.length - 3} more`;
   }
+  /* Why files and images `names` were not attached to a message that has no room for them beside what it holds: its
+     agent takes at most `takes.attachBytes` bytes of them together (an OpenCode page's, whose own server's events
+     carry a message whole, and over 10 MB end its connection to that server: src/opencode/index.js MAX_MESSAGE_BYTES),
+     the agent named `takes.agent`. */
+  function overMessageNote(names, takes = {}) {
+    const mb = Math.round((Number(takes.attachBytes) || 0) / 104857.6) / 10;
+    const agent = String(takes.agent || 'This agent');
+    return `Couldn’t attach ${namesShown(names)} because a message’s files and images can be at most ${mb} MB together for ${agent}, which loses the connection to its server on a larger one.`;
+  }
+  /* Why a message of `bytes` bytes, its words, files and images together, is not sent where its agent (`takes.agent`)
+     takes at most `takes.attachBytes`: the words src/opencode/index.js tooLargeError gives for one it refuses. */
+  function tooLargeNote(bytes, takes = {}) {
+    const mb = (n) => Math.round((Number(n) || 0) / 104857.6) / 10;
+    return `This message comes to ${mb(bytes)} MB with its files and images, more than the ${mb(takes.attachBytes)} MB ${String(takes.agent || 'this agent')} takes: on a larger one it loses the connection to its server. Send fewer or smaller files.`;
+  }
   /* The note for files the page did not attach, '' for none. `empty` and `unsupported` are said as Claude Code's panel
-     says them, its list of the files that work keeping only those this agent takes (`takes`: { images, pdf, text,
-     anyFile, files }, where `files` means the agent reads files named with an @ and `anyFile` that it takes files of
-     any type).
-     The documents over the limits above are in `tooMany`, `tooLarge` and `overTotal`, and `more` holds the page's own
-     sentences for images over its limits, each said once. */
-  function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [], more = [] } = {}, takes = {}) {
+     says them, with its list of the file kinds that work cut down to those this agent takes (`takes`: { images, pdf,
+     text, anyFile, files, attachBytes, agent }, where `files` means the agent reads files named with an @ and `anyFile`
+     that it takes files of any type).
+     The documents over the limits above are in `tooMany`, `tooLarge` and `overTotal`, those over the limit of the
+     message as a whole in `overMessage` (overMessageNote), and `more` holds the page's own sentences for images over its
+     limits, each said once. */
+  function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [], overMessage = [], more = [] } = {}, takes = {}) {
     const they = (list) => (list.length === 1 ? 'it’s' : 'they’re');
     const docs = takes.anyFile ? 'files' : takes.pdf && takes.text ? 'PDF and text files' : takes.pdf ? 'PDF files' : 'text files';
     const works = [...(takes.images ? ['PNG', 'JPG', 'GIF', 'WebP'] : []), ...(takes.pdf ? ['PDF'] : []), ...(takes.text ? ['common text files'] : [])];
@@ -911,6 +932,7 @@
     if (tooMany.length) notes.push(`Couldn’t attach ${namesShown(tooMany)} because a message can have at most ${MAX_DOCUMENTS} ${docs}.`);
     if (tooLarge.length) notes.push(`Couldn’t attach ${namesShown(tooLarge)} because ${they(tooLarge)} larger than ${MAX_DOCUMENT_BYTES / 1048576} MB.`);
     if (overTotal.length) notes.push(`Couldn’t attach ${namesShown(overTotal)} because the ${docs} of a message can be at most ${MAX_DOCUMENTS_BYTES / 1048576} MB together.`);
+    if (overMessage.length) notes.push(overMessageNote(overMessage, takes));
     notes.push(...new Set((Array.isArray(more) ? more : []).filter((s) => typeof s === 'string' && s)));
     return notes.join(' ');
   }
@@ -935,15 +957,60 @@
     const at = r.length + (sentence ? 1 : 0);
     return [t.slice(0, at), t.slice(at)];
   }
-  /* Whether a document of `size` bytes fits beside `held`, the sizes of those the message has: 'tooMany', 'tooLarge',
-     'overTotal' or '' when it fits. */
-  function documentFits(size, held) {
+  /* Whether a document of `size` bytes fits beside `held`, the sizes of those the message has, and, where the agent
+     takes at most `room.max` bytes of files and images in a message together, beside the `room.images` bytes of its
+     images: 'tooMany', 'tooLarge', 'overTotal', 'overMessage' or '' when it fits. */
+  function documentFits(size, held, room = {}) {
     const list = Array.isArray(held) ? held : [];
+    const docs = list.reduce((s, n) => s + (Number(n) || 0), 0);
     if (list.length >= MAX_DOCUMENTS) return 'tooMany';
     if (Number(size) > MAX_DOCUMENT_BYTES) return 'tooLarge';
-    if (list.reduce((s, n) => s + (Number(n) || 0), 0) + Number(size) > MAX_DOCUMENTS_BYTES) return 'overTotal';
+    if (docs + Number(size) > MAX_DOCUMENTS_BYTES) return 'overTotal';
+    const max = room && Number(room.max) > 0 ? Number(room.max) : 0;
+    if (max && docs + (Number(room.images) || 0) + Number(size) > max) return 'overMessage';
     return '';
   }
+
+  /* How soon a drag of files that came in without Shift has to leave for the page to take it that VS Code took the drag,
+     and how seldom the page then says to hold Shift, as Claude Code's panel tells it. */
+  const SHIFT_HINT_MS = 500;
+  const SHIFT_HINT_EVERY_MS = 5000;
+  /*
+   * Watches a page's drags for one VS Code takes away because Shift is not held: VS Code keeps a drag of files from a
+   * page that does not hold Shift, and the page sees the drag come in and then leave the window at once. moved(e) takes
+   * each dragenter and dragover, left(e) each dragleave, e being { type, shiftKey, relatedTarget, files }, `files`
+   * whether the drag carries files (from the system or VS Code's own); ended() a drop, a dragend or a pointer move.
+   * left() is true when the page is to say to hold Shift: the drag came in without Shift, left the window (no
+   * relatedTarget) within SHIFT_HINT_MS of coming in, and the page has not said so in the last SHIFT_HINT_EVERY_MS.
+   * `now` gives the time in milliseconds.
+   */
+  function shiftHint({ now = () => Date.now() } = {}) {
+    let since = null;
+    let said = -Infinity;
+    return {
+      moved(e) {
+        if (!e || !e.files) return;
+        if (e.type === 'dragenter' && e.relatedTarget == null) since = null;
+        since = e.shiftKey ? null : since == null ? now() : since;
+      },
+      left(e) {
+        if (!e || e.relatedTarget != null) return false;
+        const t = now();
+        const says = since != null && t - since < SHIFT_HINT_MS && t - said > SHIFT_HINT_EVERY_MS;
+        since = null;
+        if (says) said = t;
+        return says;
+      },
+      ended() { since = null; },
+    };
+  }
+  /* What the page of agent `agent` (its name) says to hold Shift in, the Claude Code panel's words for its own. */
+  const shiftHintWords = (agent) => `Hold Shift while dragging to drop files into ${String(agent || '').trim() || 'Claude Code'}`;
+  /* What a screen reader is told of the files `names` just attached, as the Claude Code panel tells it; '' for none. */
+  const attachedWords = (names) => {
+    const list = (Array.isArray(names) ? names : []).map((n) => String(n || '').trim()).filter(Boolean);
+    return list.length ? `Attached ${list.join(', ')}` : '';
+  };
 
   /* The base64 of `text` as UTF-8. */
   function base64Of(text) {
@@ -990,12 +1057,13 @@
     return n > limit ? `That paste is ${Math.ceil((n - limit) / 1000)} KB over the limit of ${Math.floor(limit / 1000)} KB for this message · nothing was added, paste less or @-mention a file` : '';
   }
 
-  /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer, an
-     image as an image, a PDF or a text file as one (where the agent takes them) and any other file left out as a dropped
-     one is, and
-     Mention file, which starts an @ in the box, where the agent reads files; then Browse the web, which puts @browser in
-     the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js); then Sketch's row
-     (`sketch`, media/sketch.js addRow), where the page offers Sketch now, false elsewhere, as on the sidebar's home page. */
+  /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer,
+     which attaches an image, a PDF or a text file as what it is (where the agent takes that kind) and leaves out any
+     other file as a dropped one is left out, and
+     Mention file, which starts an @ in the box, where the agent reads files; then Browse the web, which puts @browser
+     in the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js); then Sketch's row
+     (`sketch`, media/sketch.js addRow), where the page offers Sketch now; `sketch` is false elsewhere, such as on the
+     sidebar's home page. */
   function addMenu({ images = false, files = false, pdf = false, text = false, browser = false, sketch = false } = {}) {
     const out = [];
     if (images || files || pdf || text) out.push({ id: 'upload', name: 'Attach file', hint: 'From your computer', title: 'Attach files from your computer', icon: 'cloud-upload' });
@@ -1126,6 +1194,8 @@
   /*
    * The words on the background pill for an agent map. In this order, the running work before
    * the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal".
+   * The timers are the wake-ups, or a Claude Code conversation's scheduled prompts, with Agent Tower's scheduled tasks
+   * that send to the conversation (`schedules`).
    * `agent` is the page's agent. A Codex conversation's subagents are all those Codex keeps, finished ones too, counted
    * so: "2 agents". A Claude Code conversation's work is counted with the
    * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
@@ -1144,7 +1214,7 @@
       if (failures > 0) return `${failures} ${failures === 1 ? 'agent' : 'agents'} failed`;
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
-      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled'), 'timer', 'timers'),
+      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'timer', 'timers'),
         part(commands, 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
       return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
@@ -1153,7 +1223,7 @@
     return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('claudeWorkers'), 'claude -p', 'claude -p'), part(n('claudeBg'), 'claude --bg', 'claude --bg'),
-      part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
+      part(n('wakeups') + n('schedules'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
   }
 
   /* How many commands the running turn runs now, from the page's head (head().runningInTurn): 0 when it gives none. */
@@ -1185,8 +1255,8 @@
 
   /* The pill's dot for an agent map: 'waiting' (red) while the conversation waits for the user, 'working' (green) while
      any work it started runs, the commands its turn runs (`inTurn`) too, 'timer' (orange) while all that is left is a
-     wake-up or a scheduled prompt that will be sent, and 'idle' (grey) for a paused wake-up, a goal or ended work
-     alone. */
+     wake-up, a scheduled prompt or an Agent Tower scheduled task that will be sent, and 'idle' (grey) for a paused
+     wake-up, a goal or ended work alone. */
   /* How many of a Claude Code conversation's subagents failed since `since` (the user's last message), as the Claude
      Code panel's new look counts the failures its pill tells of: none while a subagent still runs. */
   function mapFailures(map, since = 0) {
@@ -1204,7 +1274,8 @@
     if (failures > 0) return 'failed';
     if (agent === 'Codex' ? listOf(map, 'subagents').some((x) => x.dot === 'waiting') : map.me && map.me.dot === 'waiting') return 'waiting';
     if (inTurn > 0 || ['subagents', 'detached', 'background', 'runs', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
-    if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)) return 'timer';
+    if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)
+      || listOf(map, 'schedules').some((x) => x.dot === 'timer')) return 'timer';
     return 'idle';
   }
 
@@ -1536,8 +1607,9 @@
     const window = num(d.window) || num(head.contextWindow) || cats.reduce((a, c) => a + c.tokens, 0);
     const at = num(d.autoCompactAt);
     const left = (of) => Math.max(0, Math.min(100, Math.round(100 - (used / of) * 100)));
-    const remaining = used && at ? `${left(at)}% of context remaining until auto-compact.`
-      : used && window ? `${left(window)}% of context remaining.` : 'Context usage shows after the first reply.';
+    /* With no window known, only the tokens in use (context-usage.js remainingLine). */
+    const remaining = used && at ? `${left(window ? Math.min(at, window) : at)}% of context remaining until auto-compact.`
+      : used && window ? `${left(window)}% of context remaining.` : used ? `${k(used)} tokens in context.` : 'Context usage shows after the first reply.';
     const figures = used ? `${k(used)}${window ? ` / ${k(window)}` : ''} tokens${window ? ` (${Math.round((used / window) * 100)}%)` : ''}` : '';
     const colored = cats.filter((c) => c.free !== true);
     /* The categories add up to the window the agent counts them in, which may be less than the model's: Claude Code
@@ -1601,7 +1673,7 @@
    * variants of one model across geographies share a row, named without its geography.
    */
   /* `ordered`: the groups and the models in each keep the order the agent lists them in; otherwise both go by name.
-     `apart`: each model is a row of its own under its own name, including one for another geography. Claude Code's
+     `apart`: each model gets a separate row under its name, including one for another geography. Claude Code's
      model menu lists its models both ways. */
   function modelFamilies(models, groupOf, { ordered = false, apart = false } = {}) {
     const groups = new Map();
@@ -1671,5 +1743,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
 }));

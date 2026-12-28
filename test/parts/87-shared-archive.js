@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * plan-row.py moving closed rows out of the plan file and back, and the core reading the plan with them.
+ * plan-row.js moving closed rows out of the plan file and back, and the core reading the plan with them, run with each
+ * agent's plan_agent.js in a copy of that agent's plugin (which node build/copies.js makes from shared/plugin/).
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -14,10 +15,7 @@ const { readPlanAt } = require('../../src/workplan');
 const AGENTS = ['claude', 'codex'];
 const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const shared = path.join(root, 'shared', 'plugin');
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the row command was not run'); return; }
+module.exports = async ({ eq, tmp, root }) => {
   const now = Date.now() / 1000;
   const iso = (sec) => new Date(sec * 1000).toISOString().replace(/\.\d+Z$/, '+00:00');
   const DAY = 86400;
@@ -34,10 +32,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     { title: 'Last', state: 'todo' },
   ] });
   for (const agent of AGENTS) {
-    const hooks = path.join(tmp(`archive-hooks-${agent}`), 'hooks');
-    fs.mkdirSync(hooks, { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-    fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+    const plugin = tmp(`archive-plugin-${agent}`);
+    fs.cpSync(path.join(root, 'chat', `${agent}-plugin`, 'agent-work-plan'), plugin, { recursive: true });
+    const hooks = path.join(plugin, 'hooks');
     const fresh = (name) => {
       const data = tmp(`archive-${agent}-${name}`);
       const file = path.join(data, SID + '.json');
@@ -46,8 +43,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
       return { data, file, closed, main: () => read(file), archive: () => read(closed) };
     };
-    const row = (p, ...args) => cp.spawnSync(python, ['-B', path.join(hooks, 'plan-row.py'), p.file, ...args],
-      { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+    const row = (p, ...args) => cp.spawnSync(process.execPath, [path.join(hooks, 'plan-row.js'), p.file, ...args],
+      { encoding: 'utf8', env: { ...process.env } });
     const rowsOf = (a) => (a && Array.isArray(a.nodes) ? a.nodes.map((n) => n.row).sort() : null);
 
     /* ── What is moved, and what is left ── */
@@ -66,7 +63,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       eq([rowsOf(a), first && first.note, first && first.children.length, first && first.children[0].title],
         [['1', '4.2'], 'kept in the archive', 1, 'Old child'],
         `${agent}: the moved rows are in closed/<session id>.json with everything they had, each saying which row it was`);
-      const inj = cp.spawnSync(python, ['-B', path.join(hooks, 'inject-work-plan.py'), p.data],
+      const inj = cp.spawnSync(process.execPath, [path.join(hooks, 'inject-work-plan.js'), p.data],
         { input: JSON.stringify({ session_id: SID, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8' });
       let text = '';
       try { text = JSON.parse(inj.stdout).hookSpecificOutput.additionalContext; } catch (_) { /* none */ }
@@ -117,7 +114,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     {
       const p = fresh('resume');
       const said = () => {
-        const r = cp.spawnSync(python, ['-B', path.join(hooks, 'resume-work-plan.py'), p.data],
+        const r = cp.spawnSync(process.execPath, [path.join(hooks, 'resume-work-plan.js'), p.data],
           { input: JSON.stringify({ session_id: SID, hook_event_name: 'SessionStart', source: 'compact' }), encoding: 'utf8' });
         try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return ''; }
       };
@@ -153,21 +150,23 @@ module.exports = async ({ eq, note, tmp, root }) => {
     }
 
     {
+      /* plan-row.js calls load_archive and save_archive through its exports, so the probe can count each. */
       const probe = `
-import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("plan_row", sys.argv[1])
-R = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(R)
-loads, saves = [], []
-load, save = R.load_archive, R.save_archive
-R.load_archive = lambda path: loads.append(path) or load(path)
-R.save_archive = lambda path, rows: saves.append(sorted(rows)) or save(path, rows)
-status = R.main(sys.argv[2:])
-print(json.dumps([status, len(loads), saves]))
+const path = require('path');
+const R = require(process.argv[1]);
+const { run_cli } = require(path.join(path.dirname(process.argv[1]), 'pycompat.js'));
+const loads = [];
+const saves = [];
+const load = R.load_archive;
+const save = R.save_archive;
+R.load_archive = (p) => { loads.push(p); return load(p); };
+R.save_archive = (p, rows) => { saves.push(Object.keys(rows).sort()); return save(p, rows); };
+const status = run_cli(R.main, { argv: process.argv.slice(2) });
+process.stdout.write('\\n' + JSON.stringify([status, loads.length, saves]) + '\\n');
 `;
       const counted = (p, ...args) => {
-        const r = cp.spawnSync(python, ['-B', '-c', probe, path.join(hooks, 'plan-row.py'), p.file, ...args],
-          { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+        const r = cp.spawnSync(process.execPath, ['-e', probe, path.join(hooks, 'plan-row.js'), p.file, ...args],
+          { encoding: 'utf8', env: { ...process.env } });
         try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch (_) { return r.stderr.slice(-300) || r.stdout; }
       };
       const p = fresh('counted');

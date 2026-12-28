@@ -1,0 +1,12 @@
+{
+  "id": "at-list-gitignore",
+  "what": "The @ list of the message box: folders as well as files, a folder going in as @<folder>/, and the files git ignores left out while agentTower.chat.respectGitIgnore is on",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.respectGitIgnore"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The window test's folder is no git repository. chat/test/host/file-search-git.test.js covers the list against a real repository with the setting on and off, chat/test/ui/at-folders.test.js the folder's row, its @<folder>/ and how it is sent."
+}

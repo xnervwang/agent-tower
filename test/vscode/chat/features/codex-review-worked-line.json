@@ -1,0 +1,15 @@
+{
+  "id": "codex-review-worked-line",
+  "what": "A Codex review's Worked line folded has no line of the turn running on under it to the rows it folds away (held by the unit check chat/test/ui/codex-panel-cx101shared.test.js)",
+  "steps": [
+    "cx-cx101shared"
+  ],
+  "looks": [
+    "cxs3-review-folded"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

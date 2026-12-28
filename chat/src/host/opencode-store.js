@@ -59,14 +59,25 @@ function serversText(got, cwd = '') {
   return lines.join('\n');
 }
 
-function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => false, log = () => {}, fail = () => {}, note = () => {} }) {
+/* How long after an editor opened for a pick the window may still put the focus back on the page the pick was opened
+   from: on Windows the page's frame takes it back after the editor has it, as the window hands it back to the frame
+   that had it before the pick. */
+const REFOCUS_MS = 2000;
+/* How long after the focus left the editor for no editor the file's tab is looked for before it is shown again. */
+const SETTLE_MS = 100;
+
+function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => false, log = () => {}, fail = () => {}, note = () => {},
+  refocusMs = REFOCUS_MS, settleMs = SETTLE_MS }) {
   const w = vscode.window;
   const folder = () => { const c = cwd(); return typeof c === 'string' ? c : ''; };
   const read = (op, args = {}) => backend.savedData(op, { cwd: folder(), ...args });
   const sep = (label) => ({ label, kind: vscode.QuickPickItemKind.Separator });
   const button = (icon, tooltip) => ({ iconPath: new vscode.ThemeIcon(icon), tooltip });
 
-  /* A quick pick of `items`, resolved with the item picked or the button pressed ({ item, button }), or null. */
+  /* A quick pick of `items`, resolved with the item picked or the button pressed ({ item, button }), or null.
+     It resolves once the pick is hidden, not when the item is picked: hide() only asks the window to hide it, and the
+     window, as it hides it, puts the focus back on what had it before, the conversation's page. An editor opened for
+     the answer before that happens loses the focus to the page. */
   function pick({ title, placeholder, items }) {
     return new Promise((resolve) => {
       const q = w.createQuickPick();
@@ -75,23 +86,71 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
       q.items = items;
       q.matchOnDescription = true;
       q.matchOnDetail = true;
-      let done = false;
-      const end = (v) => { if (done) return; done = true; resolve(v); q.hide(); };
+      let answer = null;
+      let ending = false;
+      const end = (v) => { if (ending) return; ending = true; answer = v; q.hide(); };
       q.onDidAccept(() => end(q.selectedItems[0] ? { item: q.selectedItems[0] } : null));
       q.onDidTriggerItemButton((e) => end({ item: e.item, button: e.button }));
-      q.onDidHide(() => { end(null); q.dispose(); });
+      q.onDidHide(() => { ending = true; q.dispose(); resolve(answer); });
       q.show();
     });
   }
 
+  /* Opens `file` in an editor that has the focus, as the user picked it to edit it. */
   async function openFile(file) {
     const uri = vscode.Uri.file(file);
     let there = true;
     try { await vscode.workspace.fs.stat(uri); } catch (_) { there = false; }
     /* A file that is not there is opened as an editor of that path that nothing writes until it is saved. */
     const doc = await vscode.workspace.openTextDocument(there ? uri : uri.with({ scheme: 'untitled' }));
-    await w.showTextDocument(doc, { preview: false });
+    const editor = await w.showTextDocument(doc, { preview: false, preserveFocus: false });
+    if (!editor) return true;
+    const again = () => Promise.resolve(w.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preview: false, preserveFocus: false }));
+    /* The page the pick was opened from can still take the focus back as the editor opens; the editor is then shown
+       again where it is, which gives it the focus. */
+    if (w.activeTextEditor !== editor) { await again(); return true; }
+    keepFocus(editor, again);
     return true;
+  }
+  /* For refocusMs after `editor` opened, the first time the focus leaves it for an editor that is not a text editor,
+     such as the page, `again()` shows it again; the focus moved to another text editor is left there, and so is the
+     file once no tab shows it: its tab closed, alone or with every editor, it stays closed. The page can take the focus
+     back as its group becomes the active one while the file stays the active text editor, which the window then does
+     not report as a change of the active text editor: an active group whose tab in front is not a text editor's (a
+     webview's or a custom editor's, with a viewType) is taken as the focus gone to the page too. */
+  function keepFocus(editor, again) {
+    if (typeof w.onDidChangeActiveTextEditor !== 'function' || !(refocusMs > 0)) return;
+    const key = String(editor.document.uri);
+    const groups = w.tabGroups && Array.isArray(w.tabGroups.all) ? w.tabGroups : null;
+    /* Whether a tab shows the file; a window with no tab groups to read is taken to show it. */
+    const tabbed = () => !groups || groups.all.some((g) => g.tabs.some((t) => !!t.input && !!t.input.uri && String(t.input.uri) === key));
+    /* Whether the active group shows a page, not a text editor, in front. */
+    const pageInFront = () => {
+      const t = groups && groups.activeTabGroup ? groups.activeTabGroup.activeTab : null;
+      return !!t && !!t.input && typeof t.input.viewType === 'string';
+    };
+    const subs = [];
+    let timer = null;
+    const done = () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } clearTimeout(timer); };
+    /* Closing every editor leaves no active editor too, and the window may drop the tabs just after saying so: the file
+       is shown again only if, settleMs later, the focus is still on no text editor or on the page, and a tab still
+       shows it. */
+    const away = () => {
+      done();
+      const later = setTimeout(() => {
+        if ((w.activeTextEditor === undefined || pageInFront()) && tabbed()) again().catch((err) => log(`opening ${editor.document.uri.fsPath} again: ${(err && err.message) || err}`));
+      }, settleMs);
+      if (later.unref) later.unref();
+    };
+    subs.push(w.onDidChangeActiveTextEditor((e) => {
+      if (e === editor) return;
+      if (e !== undefined) { done(); return; }
+      away();
+    }));
+    if (groups && typeof groups.onDidChangeTabs === 'function') subs.push(groups.onDidChangeTabs(() => { if (!tabbed()) done(); }));
+    if (groups && typeof groups.onDidChangeTabGroups === 'function') subs.push(groups.onDidChangeTabGroups(() => { if (pageInFront()) away(); }));
+    timer = setTimeout(done, refocusMs);
+    if (timer.unref) timer.unref();
   }
 
   /* ---------- /permissions ---------- */
@@ -233,4 +292,4 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
   };
 }
 
-module.exports = { createOpenCodeStore, serversText, COMMANDS, tilde };
+module.exports = { createOpenCodeStore, serversText, COMMANDS, tilde, REFOCUS_MS, SETTLE_MS };

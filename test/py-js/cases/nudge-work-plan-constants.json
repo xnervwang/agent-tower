@@ -1,0 +1,11 @@
+{
+ "module": "nudge-work-plan",
+ "calls": [
+  {
+   "get": "TURN_TAIL"
+  },
+  {
+   "get": "IN_THEIR_LANGUAGE"
+  }
+ ]
+}

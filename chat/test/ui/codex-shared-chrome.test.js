@@ -21,6 +21,7 @@ const CH = require('../../media/codex-chrome.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -282,7 +283,7 @@ test("the approval mode's button is drawn as Codex's permissions button with no 
   const narrow = CSS.slice(CSS.indexOf('\n@container tools (max-width: 440px) {\n'), CSS.indexOf('\n}\n', CSS.indexOf('\n@container tools (max-width: 440px) {\n')));
   assert.match(narrow, /\n\s+body\.cx-chrome #tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'its icon alone in a row no wider than 440px (codex-panel-apprw.test.js)');
   assert.doesNotMatch(CSS.replace(narrow, ''), /#tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'its name in a wider row, but where it gives it up whole (codex-panel-idewidth.test.js)');
-  assert.doesNotMatch(read('media', 'chat.css'), /#tools \.mode-pick select \{\n\s*max-width: 0;/, 'as the other pages keep the mode\'s words');
+  assert.doesNotMatch(chatText.style(), /#tools \.mode-pick select \{\n\s*max-width: 0;/, 'as the other pages keep the mode\'s words');
   assert.doesNotMatch(CSS, /#tools #ring\.empty \{/, 'the ring shows before there is a context use, as on the other pages');
 });
 
@@ -294,7 +295,8 @@ test("a new Codex conversation's empty page has Codex's wordmark, a line under i
   assert.match(codex, /^<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">/, 'the wordmark, its mark first');
   assert.match(codex, /d="M13\.795 23\.856/, "Codex's packed logo, as beside its conversations (src/host/logo.js logoFiles)");
   assert.match(codex, /<\/svg><span class="wordmark-name">Codex<\/span><\/div><p>Ask Codex about this project, or tell it what to change\.<\/p><div id="recent" hidden><\/div><\/div><div id="learn" hidden><\/div><template id="agentMarks">/);
-  const own = (html) => html.replace(/<div class="wordmark">[\s\S]*?<\/div><p>[^<]*<\/p>/, '');
+  /* Laid out as on the other pages; the marks the rows start with are its own (chat-panel.js ROW_MARK_SET). */
+  const own = (html) => html.replace(/<div class="wordmark">[\s\S]*?<\/div><p>[^<]*<\/p>/, '').replace(/<template id="agentMarks">[\s\S]*?<\/template>/, '<template id="agentMarks"></template>');
   assert.equal(own(codex), own(welcome('claude')), 'laid out as on the other pages');
   assert.doesNotMatch(CSS, /#welcome \{/, 'nothing hides it on a Codex page');
   const b = built('codex', { recent: async () => [{ id: 'c2', title: 'Earlier', agent: 'Codex', at: 1 }] });

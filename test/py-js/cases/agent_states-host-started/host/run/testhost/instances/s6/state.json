@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 1,
+ "startedAt": 9,
+ "at": 1,
+ "conversations": [
+  {
+   "engine": "codex",
+   "id": "listconv",
+   "state": "working",
+   "title": "listconv",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ ]
+}

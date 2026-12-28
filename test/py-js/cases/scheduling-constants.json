@@ -1,0 +1,16 @@
+{
+  "module": "scheduling",
+  "calls": [
+    {"get":"FORMAT"},
+    {"get":"OPS"},
+    {"get":"SETTING"},
+    {"get":"WAIT"},
+    {"get":"CLAIMED_WAIT"},
+    {"get":"POLL"},
+    {"get":"ENGINES"},
+    {"get":"OFF"},
+    {"get":"UNTAKEN"},
+    {"get":"UNCLEAR"},
+    {"get":"APPROVAL"}
+  ]
+}

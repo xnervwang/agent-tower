@@ -1,0 +1,10 @@
+{
+ "name": "Stale window",
+ "folders": [
+  "/old"
+ ],
+ "sessions": [],
+ "at": 1000,
+ "pid": 1,
+ "domain": "linux-host:elsewhere:pid:[1]"
+}

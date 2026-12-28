@@ -1,0 +1,20 @@
+{
+  "id": "claude-row-dot",
+  "what": "The dots of a Claude Code page's call rows as the Claude Code panel's new look draws them, in Dark 2026, Light 2026 and the two high contrast themes: a declined command's row, a stopped one's, an interrupted one's and that of a command the turn left running each have for their dot a ring 1.5px wide in the panel's quiet ink with nothing inside it, the size of the other dots and where they are; a command that went through keeps its filled green dot and one that failed its filled red dot",
+  "steps": [
+    "claude-row-dot"
+  ],
+  "looks": [
+    "claude-row-dot-01-dark",
+    "claude-row-dot-02-light",
+    "claude-row-dot-03-high-contrast",
+    "claude-row-dot-04-high-contrast-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

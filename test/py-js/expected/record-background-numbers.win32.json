@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000042.tasks": "{<masked>, \"pid\": 4321, \"domain\": \"linux:0123456789abcdef0123456789abcdef:pid:[4026531836]\", \"event\": \"Stop\", \"tasks\": [{\"description\": \"d\", \"recurring\": false}], \"crons\": [{\"id\": \"c\", \"recurring\": false}]}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

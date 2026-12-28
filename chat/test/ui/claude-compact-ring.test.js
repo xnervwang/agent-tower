@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Claude Code conversation's context ring after a compaction, as the Claude Code panel draws it: the panel zeroes its
- * ring's count at the compact boundary, so the ring stands at 0% ("0% context used, see usage or compact") until a call
+ * ring's count at the compact boundary, so the ring stands at 0% ("0% context used. Opens the context breakdown") until a call
  * counts the context again. The count of the call before the compaction, which the turn's end may report again, does
  * not bring the old share back; the agent's own account after the compaction does not either.
  */
@@ -22,10 +22,10 @@ const ACCOUNT = { type: 'context', used: 16000, window: 200000, modelWindow: 0, 
 const COMPACTED = [{ type: 'compaction', status: 'running' }, { type: 'compaction', status: 'completed', summary: 's', trigger: 'manual', preTokens: 16000, postTokens: 2100 }];
 const headOf = (engine, ...evs) => vm.head(vm.reduceAll([...(engine ? [{ type: 'ui.agent', engine }] : []), MODEL, ...evs], vm.initialState(), 1));
 
-test('before a compaction the ring is the share of the window the account names', () => {
+test('before a compaction the ring is the share of the point where the account says the agent compacts', () => {
   const h = headOf('claude', USED, ACCOUNT);
-  assert.equal(U.ringShare(h), 8);
-  assert.equal(U.ringName(U.ringShare(h), true), '8% context used, see usage or compact');
+  assert.equal(U.ringShare(h), 10, '16,000 of 167,000');
+  assert.equal(U.ringName(U.ringShare(h)), '10% context used. Opens the context breakdown');
   assert.equal(h.contextReset, undefined);
 });
 
@@ -33,7 +33,7 @@ test('after a compaction a Claude Code ring stands at 0%, through the account re
   const h = headOf('claude', USED, ACCOUNT, ...COMPACTED);
   assert.equal(h.contextReset, true);
   assert.equal(U.ringShare(h), 0);
-  assert.equal(U.ringName(U.ringShare(h), true), '0% context used, see usage or compact');
+  assert.equal(U.ringName(U.ringShare(h)), '0% context used. Opens the context breakdown');
   const again = headOf('claude', USED, ACCOUNT, ...COMPACTED, { ...ACCOUNT, used: 16500 }, USED);
   assert.equal(U.ringShare(again), 0, 'the account after the compaction and the stale count at the turn end leave it at 0%');
 });
@@ -47,13 +47,13 @@ test('the last call\'s count repeated at the turn end leaves the ring at 0% thou
 test('the next call that counts the context brings the ring back', () => {
   const h = headOf('claude', USED, ACCOUNT, ...COMPACTED, { ...USED, cacheRead: 4000, contextUsed: 6000 });
   assert.equal(h.contextReset, undefined);
-  assert.equal(U.ringShare(h), 3);
+  assert.equal(U.ringShare(h), 4, '6,000 of 167,000');
 });
 
 test('another agent\'s ring keeps the count it had', () => {
   const h = headOf('', USED, ACCOUNT, ...COMPACTED);
   assert.equal(h.contextReset, undefined);
-  assert.equal(U.ringShare(h), 8);
+  assert.equal(U.ringShare(h), 10);
 });
 
 test('the ring has no share to stand at without a window', () => {

@@ -1,0 +1,12 @@
+{
+  "id": "schedule-tools",
+  "what": "Whether a conversation is given the tools that ask for a scheduled task: the plugin's config.json says scheduleTools only while agentTower.chat.scheduledTasks is on and the token mode, or in Custom agentTower.chat.scheduleTools, runs them; Codex and OpenCode then list the schedule_* tools and Claude Code's staged copy keeps the schedules skill",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.scheduleTools"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "Asking for a task takes a model that calls the schedule_* tools or runs schedule-task.py, and the window test's agents are stand-ins that play recorded turns. test/parts/84g-shared-schedule-tools.js covers the three agents' tools against the host's module, and test/parts/76s-token-mode-schedule-tools.js which modes turn them on."
+}

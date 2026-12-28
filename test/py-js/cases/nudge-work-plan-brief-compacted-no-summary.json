@@ -1,0 +1,21 @@
+{
+ "script": "nudge-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{\"nodes\": [{\"title\": \"Z\", \"state\": \"done\", \"opened\": \"2025-12-31T22:00:00+00:00\", \"since\": \"2100-01-01T00:00:02+00:00\"}], \"brief\": {\"statusAt\": \"2100-01-01T00:00:01+00:00\"}}",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.turn": "{\"prompt\": \"t1\", \"began\": 4102444800.25}",
+  "data/t.jsonl": "{\"type\": \"user\", \"timestamp\": \"2100-01-01T00:00:01Z\", \"message\": {\"role\": \"user\", \"content\": \"go on\"}}\n{\"type\": \"assistant\", \"timestamp\": \"2100-01-01T00:00:02Z\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"name\": \"Bash\", \"input\": {\"command\": \"ls\"}}]}}\n",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.compacted": "2025-12-31T23:59:40+00:00",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.briefed": "{\"summaryAt\": \"\", \"top\": 1, \"asked\": [\"none\", 1]}"
+ },
+ "stdin": {
+  "session_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+  "prompt_id": "t1",
+  "hook_event_name": "Stop",
+  "transcript_path": "{ROOT}/data/t.jsonl",
+  "last_assistant_message": "Done.",
+  "stop_hook_active": false
+ }
+}

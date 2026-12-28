@@ -24,10 +24,11 @@ const head = require('../../src/ui/claude-page-head');
 const { STYLES, SCRIPTS } = require('../../src/ui/page-files');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-page-head.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const HOST = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
 function pageOf(engine) {

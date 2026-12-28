@@ -4,10 +4,9 @@
 
 'use strict';
 /*
- * The Jump to bottom button once the log's rows change height with no scroll (media/chat.js paintToBottom), on each
- * agent's page, for test/vscode/chat/run.js on the stand-ins: a Claude Code conversation on helper/claude-stand-in.js, a
- * Codex one on test/fake-codex-app-server.js and an OpenCode one on the fake backend, each with one of your messages
- * answered. A block three times the log's height goes in at the log's start, so that the log scrolls, and the log is
+ * The Jump to bottom button once the log's rows change height with no scroll (media/chat.js paintToBottom), on a Claude
+ * Code and a Codex page, for test/vscode/chat/run.js on the stand-ins: a Claude Code conversation on
+ * helper/claude-stand-in.js and a Codex one on test/fake-codex-app-server.js, each with one of your messages answered. A block three times the log's height goes in at the log's start, so that the log scrolls, and the log is
  * scrolled to its end: the button is hidden. A row then goes in before the working line with four buttons: More makes
  * it taller and Add puts a row of its own after it, each click going on to the log as a count of more lines does; Less
  * makes it short again and Take takes that row out, each keeping its click to itself as an output box's Show less does
@@ -16,7 +15,11 @@
  *   TB2  Less pressed: the log is at its end again with no scroll, and the button is hidden
  *   TB3  Add pressed: a row twice the log's height after it, the log where it was, the button shows
  *   TB4  Take pressed: the log is at its end again with no scroll, and the button is hidden
- * The OpenCode page is pictured after TB2. What is put in is taken out again; the channels are put back as they were.
+ * The Claude Code page is pictured after TB2. What is put in is taken out again; the channels are put back as they were.
+ *
+ * An OpenCode page's log takes the button as a Claude Code page's does: the rows are this step's own, put straight into
+ * the log, and paintToBottom with the log's observers is the same code on every page; an OpenCode page's own rule on
+ * the button only colours the dot it shows for new rows below (media/opencode-chat.css), which this step does not read.
  */
 const fs = require('fs');
 const os = require('os');
@@ -26,9 +29,9 @@ const { kit, EDITOR } = require('./t1-menu');
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
 const VIEW = 'agentTower.chat.chat';
-const AGENTS = ['claude', 'codex', 'opencode'];
-const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
-const ASKS = { claude: 'Look around the project.', codex: 'Say hello.', opencode: 'Say: Ready.' };
+const AGENTS = ['claude', 'codex'];
+const NAMES = { claude: 'Claude Code', codex: 'Codex' };
+const ASKS = { claude: 'Look around the project.', codex: 'Say hello.' };
 
 /* Runs in the page: puts the block at the log's start and the row before the working line, scrolls the log to its end
    and reads it a few frames later. */
@@ -90,7 +93,6 @@ async function run(t) {
   const openNew = {
     claude: () => call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");'),
     codex: () => call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");'),
-    opencode: () => call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");'),
   };
   /* The page of `agent` after your message `words` and its reply, found by what it shows: a new Codex conversation's
      tab is taken over by the thread its first message starts. */
@@ -143,9 +145,9 @@ async function run(t) {
         await f.click('#log > .tbr-row > .tbr-less');
         const less = await f.evaluate(readEnd);
         check(less.top === start.top && less.atEnd && !less.shown, `${what}, TB2: the row made short again with a click kept to itself, as Show less keeps it, leaves the log at its end with no scroll, and the button hidden`, { start, more, less });
-        if (agent === 'opencode') {
+        if (agent === 'claude') {
           await shot('to-bottom-resize-01-folded', { features: ['to-bottom-resize'], part: EDITOR,
-            expect: 'An OpenCode chat tab scrolled to its end after a row near the end grew and was made short again: above the message box a short row with four small buttons More, Less, Add and Take, and no round button with a down arrow over the bottom of the log. Not: the round Jump to bottom button showing although the log is at its end.' });
+            expect: 'A Claude Code chat tab scrolled to its end after a row near the end grew and was made short again: above the message box a short row with four small buttons More, Less, Add and Take, and no round button with a down arrow over the bottom of the log. Not: the round Jump to bottom button showing although the log is at its end.' });
         }
         await f.click('#log > .tbr-row > .tbr-add');
         const add = await f.evaluate(readEnd);

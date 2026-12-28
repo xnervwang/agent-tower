@@ -88,10 +88,19 @@ function cases({ cwd, now }) {
   add('steer-legacy', steer, { ready: 'Find why the export is slow.' }, { dialect: 'legacy' });
   add('queue-and-steer-live', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { hold: true }, { send: 'Look at the build.' }, { wait: 'Look at the build.' },
-    { send: 'Also check the tests.' }, { wait: { official: 'Also check the tests.', tower: 'Queued' } }, { picture: 'queued' },
-    { click: { official: 'Steer', tower: { label: 'Submit without interrupting the model' } } }, { gone: { official: 'Steer', tower: 'Queued' } }, { picture: 'steered' },
+    { send: 'Also check the tests.' }, { wait: 'Also check the tests.' }, { picture: 'queued' },
+    { click: { official: 'Steer', tower: { label: 'Submit without interrupting the model' } } },
+    { gone: { official: 'Steer', tower: { in: 'queued', text: 'Also check the tests.' } } }, { picture: 'steered' },
     { send: 'One more, the other way.', keys: ['Control+Enter'] }, { wait: 'One more, the other way.' }, { picture: 'opposite-key' },
     { release: true }, { requests: 2 }, { wait: 'Done.' }, { picture: 'after' }] });
+  /* One and then two messages sent while a turn works: where the page lists them, and where its working line is. */
+  const lineAndFirst = { line: { official: ['Thinking', 'Working'], tower: { selector: '#status' } }, first: 'Also check the tests.' };
+  const lineAndBoth = { ...lineAndFirst, second: 'Then update the docs.' };
+  add('queue-two-live', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
+    { hold: true }, { send: 'Look at the build.' }, { requests: 1 }, { wait: { official: 'Thinking', tower: 'Working' } },
+    { send: 'Also check the tests.' }, { wait: 'Also check the tests.' }, { measure: 'q1', parts: lineAndFirst }, { picture: 'q1' },
+    { send: 'Then update the docs.' }, { wait: 'Then update the docs.' }, { measure: 'q2', parts: lineAndBoth }, { picture: 'q2' },
+    { release: true }, { wait: 'Done.' }] });
 
   /* Hooks. */
   const hookStop = (t) => t.turn({ parts: [['user', 'Fix the failing test.'], ['reply', 'Fixed `x.js`.'], ['hook', 'Run npm test before you finish.\nThe lint step must pass too.'],
@@ -194,7 +203,7 @@ function cases({ cwd, now }) {
   add('live-reconnect', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { respond: [{ status: 401, body: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } } }, { hold: true }] },
     { send: 'Make the cap configurable.' }, { requests: 2 }, { wait: 'Reconnecting' }, { picture: 'reconnecting' }, { release: true }, { wait: 'Done.' }, { picture: 'after' }] });
-  /* Each picture is taken only once the words at the end of the turn show, since a page can draw them a moment after
+  /* Each picture is taken only once the turn's last words are shown, since a page can draw them a moment after
      the request. */
   liveError('live-usage-limit', [{ status: 429, body: { error: { type: 'usage_limit_reached', message: 'The usage limit has been reached', plan_type: 'plus', resets_in_seconds: 3600 } } }],
     [{ wait: 'You\'ve hit your usage limit.' }]);
@@ -245,8 +254,8 @@ function cases({ cwd, now }) {
 }
 
 /*
- * What Agent Tower's page has to show of each case (lib/cx-compare.js checksAt). In each check, `what` says what it
- * holds, `at` names the picture it is checked at ('start' by default), `has` and `hasNot` list words the log must and
+ * What Agent Tower's page must show in each case (lib/cx-compare.js checksAt). In each check, `what` says what it
+ * holds, `at` is the picture to check ('start' by default), `has` and `hasNot` list words the log must and
  * must not show, `count` how many elements of each selector the log shows, and `title` words the header must not show.
  * The comparison's table names each row by what it shows and says which check covers it.
  */
@@ -272,14 +281,17 @@ const CHECKS = {
   'legacy-user': [{ what: 'an older rollout\'s message of several lines, with its image card', has: ['Three things about the export', 'All 30 checks are in order.'], count: { [CARD]: 1 } }],
   'steer': [{ what: 'the message steered into the turn appears as your second message', count: { [USER]: 2 }, has: ['Also check the morning report.'] }],
   'steer-legacy': [{ what: 'in an older rollout too', count: { [USER]: 2 }, has: ['Also check the morning report.'] }],
-  'queue-and-steer-live': [{ what: 'a message sent while the turn runs waits as Queued', at: 'queued', has: ['Also check the tests.', 'Queued'] },
-    { what: 'Steer sends it into the turn', at: 'steered', has: ['Also check the tests.'], hasNot: ['Queued'] },
+  'queue-and-steer-live': [{ what: 'a message sent while the turn runs waits in the queue over the message box', at: 'queued', in: 'queued', has: ['Also check the tests.'] },
+    { what: 'Steer sends it into the turn', at: 'steered', has: ['Also check the tests.'] },
+    { what: 'and out of the queue', at: 'steered', in: 'queued', hasNot: ['Also check the tests.'] },
     { what: 'once the turn ends, the reply', at: 'after', has: ['Done.'] }],
   'hook-stop': [{ what: 'a Stop hook\'s words are one folded line with Hook feedback', has: ['Run npm test before you finish.', 'Hook feedback'] }],
   'hook-stop-legacy': [{ what: 'in an older rollout too', has: ['Run npm test before you finish.', 'Hook feedback'] }],
   'hook-context': [{ what: 'what a hook adds to the context is not shown', has: ['Push the fix.'], hasNot: ['Repository policy'] }],
   'hook-prompt-blocked': [{ what: 'a turn whose prompt a hook blocked shows nothing, not even a line of figures', has: ['In src/sync/retry.ts.'], hasNot: ['ctx 9%', 'The prompt was blocked'] }],
-  'tower-notice': [{ what: 'an Agent Tower notice is a folded line, not your message', has: ['Agent Tower notice:'], hasNot: ['[End of this Agent Tower notice'], count: { [USER]: 1 } }],
+  'tower-notice': [{ what: 'an Agent Tower notice is folded to Agent Tower\'s card, its title and one line of what changed, not your message',
+    has: ['Agent Tower notice', 'a command this conversation left running detached is no longer running.'],
+    hasNot: ['[End of this Agent Tower notice', 'not a message from the user'], count: { [USER]: 1, 'details.aside.tower-notice': 1 } }],
   'supervisor-notices': [{ what: 'supervisor notices are drawn as Agent Tower\'s messages, as on every agent\'s page, each one line of what happened, and the quiet reply is not shown',
     has: ['Agent Tower', '"Release checks" has been idle for 31 minutes'], hasNot: ['Supervisor notice from Agent Tower:'], count: { [USER]: 1, 'details.aside.tower-notice': 2 } }],
   'peer-message': [{ what: 'another conversation\'s message is drawn as theirs', has: ['Docs pass', 'Please look at budget.py'], hasNot: ['not from the user'] }],

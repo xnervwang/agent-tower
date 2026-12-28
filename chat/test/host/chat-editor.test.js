@@ -617,3 +617,34 @@ test("a tab whose failure has an action shows a button for it, which runs the ac
   await tick();
   assert.strictEqual(ran, 1, 'and the button no longer runs anything');
 });
+
+test("a tab whose conversation did not open because its engine's program is not installed keeps both marks, whatever the engine", async () => {
+  const manager = createSessionManager({
+    makeConversation: async () => { throw Object.assign(new Error('Antigravity is not installed: no agy program on PATH.'), { code: 'notFound', notInstalled: true, engine: 'antigravity' }); },
+  });
+  const given = [];
+  const provider = new ChatEditorProvider({
+    manager,
+    show: () => ({ dispose() {} }),
+    focus: () => {},
+    busy: async () => false,
+    failAction: (id, f, r) => { given.push({ f: { ...f }, r: { code: r.code, engine: r.engine, notInstalled: r.notInstalled } }); return null; },
+  });
+  const panel = control.panel();
+  await open(provider, uriOf(A), panel);
+  assert.match(panel.webview.html, /could not be opened: Antigravity is not installed: no agy program on PATH\.<\/p>/, 'the page says why, as before');
+  assert.deepStrictEqual(given, [{ f: { code: 'notFound', engine: 'antigravity', pid: 0, notInstalled: true }, r: { code: 'notFound', engine: 'antigravity', notInstalled: true } }],
+    'what the page may offer for it is asked with the failure and the error, both marked');
+  const tested = [];
+  provider.reopenFailed((f) => { tested.push({ ...f }); return false; });
+  assert.deepStrictEqual(tested, [{ code: 'notFound', engine: 'antigravity', pid: 0, notInstalled: true }], 'the tabs to open again once it is installed are told by the mark');
+});
+
+test('a tab whose conversation did not open for another reason has no mark', async () => {
+  const manager = createSessionManager({ makeConversation: async () => { throw Object.assign(new Error('No engine in the conversation host has conversation x.'), { code: 'notFound' }); } });
+  const provider = new ChatEditorProvider({ manager, show: () => ({ dispose() {} }), focus: () => {}, busy: async () => false });
+  await open(provider, uriOf(A), control.panel());
+  const tested = [];
+  provider.reopenFailed((f) => { tested.push({ ...f }); return false; });
+  assert.deepStrictEqual(tested, [{ code: 'notFound', engine: '', pid: 0 }]);
+});

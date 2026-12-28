@@ -1,0 +1,16 @@
+{
+  "id": "corpus-history",
+  "what": "On a conversation corpus whose session lists Agent Tower has no record of yet, the sidebar's Session History over a new Codex conversation lists the corpus's renamed Codex conversation with a sub-agent, which the session list archived on its own once two weeks old, under Archived sessions, folded until the heading is clicked, and finds it by its name, and by its first message once its row gives it; a renamed Claude Code conversation is found by its first message",
+  "steps": [
+    "corpus-history"
+  ],
+  "looks": [
+    "corpus-history-01",
+    "corpus-history-02"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.showHistory"
+  ],
+  "views": []
+}

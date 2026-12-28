@@ -184,125 +184,125 @@ button.cu-more:hover {
    stronger hairline, its segments parted by a line of the dialog's fill and the space kept for compacting at its right
    end; corners of 3px on the swatches; names in the reading ink, counts in the foreground and shares in the quiet ink,
    Free space included. Under 23em of its own width Compact takes a whole line under the title and long names wrap. */
-body:not([data-agent="Codex"]) .cl-dialog-box.cu-box {
+body[data-look="panel"] .cl-dialog-box.cu-box {
   width: min(466px, calc(100vw - 32px));
 }
-body:not([data-agent="Codex"]) .cu-body {
+body[data-look="panel"] .cu-body {
   container-type: inline-size;
   font-size: var(--vscode-chat-font-size, 13px);
 }
-body:not([data-agent="Codex"]) .cu-compact {
+body[data-look="panel"] .cu-compact {
   padding: 0 12px;
   line-height: 24px;
 }
-body:not([data-agent="Codex"]) .cu-model {
+body[data-look="panel"] .cu-model {
   overflow-wrap: anywhere;
   white-space: normal;
 }
-body:not([data-agent="Codex"]) .cu-figures {
+body[data-look="panel"] .cu-figures {
   color: var(--at-ink-strong);
   font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) .cu-track {
+body[data-look="panel"] .cu-track {
   height: 10px;
   background: var(--at-hairline-strong);
 }
-body:not([data-agent="Codex"]) .cu-seg {
+body[data-look="panel"] .cu-seg {
   box-sizing: border-box;
   min-width: 3px;
   border-right: 1px solid var(--at-raised);
 }
-body:not([data-agent="Codex"]) .cu-seg.sw-buffer {
+body[data-look="panel"] .cu-seg.sw-buffer {
   margin-left: auto;
   border-right: 0;
 }
-body:not([data-agent="Codex"]) .cu-table {
+body[data-look="panel"] .cu-table {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-body:not([data-agent="Codex"]) .cu-row {
+body[data-look="panel"] .cu-row {
   padding: 2px 0;
 }
-body:not([data-agent="Codex"]) .cu-row.cu-head {
+body[data-look="panel"] .cu-row.cu-head {
   margin-bottom: 2px;
   padding: 2px 0 4px;
   border-bottom-color: var(--at-hairline);
   color: var(--at-ink-strong);
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
 }
-body:not([data-agent="Codex"]) .cu-sw {
+body[data-look="panel"] .cu-sw {
   border-radius: 3px;
 }
-body:not([data-agent="Codex"]) .cu-name {
+body[data-look="panel"] .cu-name {
   overflow-wrap: anywhere;
   white-space: normal;
 }
-body:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-name {
+body[data-look="panel"] .cu-row:not(.cu-head) .cu-name {
   color: var(--at-ink-read);
 }
-body:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-tokens {
+body[data-look="panel"] .cu-row:not(.cu-head) .cu-tokens {
   color: var(--vscode-foreground);
 }
-body:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-pct {
+body[data-look="panel"] .cu-row:not(.cu-head) .cu-pct {
   color: var(--at-ink-quiet);
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
 }
 @container (width < 23em) {
-  body:not([data-agent="Codex"]) .cu-compact {
+  body[data-look="panel"] .cu-compact {
     position: static;
     display: block;
     width: 100%;
     margin-bottom: 8px;
   }
-  body:not([data-agent="Codex"]) .cu-header {
+  body[data-look="panel"] .cu-header {
     padding-right: 0;
   }
 }
 /* As the panel's new look sets them; the 12px over the table is the gap between the dialog's parts. */
-body:not([data-agent="Codex"]) .cu-compact {
+body[data-look="panel"] .cu-compact {
   top: 4px;
   padding: 0 10px;
   border-radius: 4px;
 }
-body:not([data-agent="Codex"]) .cu-compact:hover {
+body[data-look="panel"] .cu-compact:hover {
   background: var(--at-quiet-button-fill);
 }
-body:not([data-agent="Codex"]) .cu-table {
+body[data-look="panel"] .cu-table {
   margin-top: 12px;
 }
-body:not([data-agent="Codex"]) .cu-row {
+body[data-look="panel"] .cu-row {
   grid-template-columns: 10px minmax(0, 1fr) auto auto;
 }
-body:not([data-agent="Codex"]) .cu-row > .cu-pct {
+body[data-look="panel"] .cu-row > .cu-pct {
   min-width: 3.4em;
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
 }
 @media (min-width: 340px) {
-  body:not([data-agent="Codex"]) .cu-row > .cu-pct {
+  body[data-look="panel"] .cu-row > .cu-pct {
     margin-left: 8px;
   }
 }
 @media (max-width: 339.98px) {
-  body:not([data-agent="Codex"]) .cu-row:not(.cu-head) > .cu-tokens {
+  body[data-look="panel"] .cu-row:not(.cu-head) > .cu-tokens {
     font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
   }
 }
 /* The swatches of the space kept free for compacting (.sw-buffer) and of Free space (a swatch with no sw- class), as
    the panel's new look colours them. */
-body:not([data-agent="Codex"]) .cu-box .sw-buffer {
+body[data-look="panel"] .cu-box .sw-buffer {
   background: var(--at-ink-quiet);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .cu-box .sw-buffer {
+body.vscode-high-contrast[data-look="panel"] .cu-box .sw-buffer {
   background: color-mix(in srgb, var(--vscode-foreground) 55%, var(--at-bg));
 }
-body:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"]) {
+body[data-look="panel"] .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"]) {
   background: var(--at-hairline-strong);
 }
 /* In a high contrast theme the bar and Free space's swatch are an edge of the theme's contrast border with no ground. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .cu-track,
-body.vscode-high-contrast:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"]) {
+body.vscode-high-contrast[data-look="panel"] .cu-track,
+body.vscode-high-contrast[data-look="panel"] .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"]) {
   box-shadow: inset 0 0 0 1px var(--at-hairline-strong);
   background: none;
 }

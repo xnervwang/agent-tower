@@ -19,7 +19,7 @@ const LIST = INDEX.slice(INDEX.indexOf('pageCommands: () => {'), INDEX.indexOf('
 
 test('a Codex conversation\'s /new, /goal and /mcp are worded as Codex\'s own', () => {
   assert.match(LIST, /const codex = engine === 'codex';/);
-  assert.match(LIST, /name: 'new', description: codex \? 'Start a blank chat in the same workspace' : `Start a new \$\{AGENTS\[engine\] \|\| AGENTS\.opencode\} conversation`/);
+  assert.match(LIST, /name: 'new', description: codex \? 'Start a blank chat in the same workspace' : agentWords\.newConversation\(engine\)/);
   assert.match(LIST, /if \(codex\) list\.push\(\{ name: 'goal', description: 'Set a goal to keep pursuing'/);
   assert.match(LIST, /\{ name: 'mcp', description: 'Show MCP server status', icon: 'server' \}/);
   assert.doesNotMatch(LIST, /List Codex's MCP servers|Set a goal Codex keeps working toward/);

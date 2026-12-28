@@ -6,15 +6,15 @@
 /*
  * The message box's editing keys on every agent's page (media/composer.js, media/chat.js), as Claude Code's panel and
  * Codex's composer have them:
- *   Select All     the box selects its own words, on a Mac too, where the browser leaves Cmd+A to the window
- *   Undo, Redo     run in the page (C.historyKey), and the keys are kept from VS Code, which in a chat
- *                  tab gives them to the tab's own history instead of to the page: Cmd+Z and Cmd+Shift+Z on a Mac,
- *                  Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y elsewhere, and Cmd+Y on a Codex page on a Mac as Codex's composer
- *                  has it; a pick from the box's menus goes in through the browser's editing (putBox), so that Undo
- *                  takes it back and then what was typed before it; Ctrl+Z or Cmd+Z right after a paste that went in as
- *                  a Pasted text card takes the card off (undoPaste); the browser deletes the selection such a paste
- *                  replaces, so that Undo can bring it back
- * The window step box-edit-keys presses them on a Claude Code, a Codex and an OpenCode page.
+ *   Select All     selects the text in the box, on a Mac too, where the browser leaves Cmd+A to the window
+ *   Undo, Redo     run in the page (C.historyKey), and the keys are kept from VS Code, which in a chat tab gives them
+ *                  to the tab's own history: Cmd+Z and Cmd+Shift+Z on a Mac, Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y
+ *                  elsewhere, and Cmd+Y on a Codex page on a Mac as Codex's composer has it; a pick from the box's
+ *                  menus goes in through the browser's editing (putBox), so that Undo takes it back and then what was
+ *                  typed before it; Ctrl+Z or Cmd+Z right after a paste that went in as a Pasted text card takes the
+ *                  card off (undoPaste); the browser deletes the selection such a paste replaces, so that Undo can
+ *                  bring it back
+ * The window step box-edit-keys presses them on Claude Code, Codex and OpenCode pages.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,7 +22,8 @@ const fs = require('fs');
 const path = require('path');
 
 const C = require('../../media/composer.js');
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 const key = (o) => ({ key: 'z', keyCode: 90, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, isComposing: false, ...o });
 
 /* The text of the function `name` declared in the page, from its line to the next one at its depth. */
@@ -88,7 +89,7 @@ test('a Pasted text card can still be undone until the box\'s text changes or so
   assert.notEqual(C.pasteMarks(marks, { text: 'one', last: 5, held: [3, 5] }), marks, 'a new map');
 });
 
-test('the edit from the box\'s old words to the new ones skips the start and the end they share', () => {
+test('the edit from the box\'s old words to the new ones leaves out the start and the end they share', () => {
   assert.deepEqual(C.boxEdit('@REA', '@README.md '), { start: 4, end: 4, insert: 'DME.md ' });
   assert.deepEqual(C.boxEdit('see /co now', 'see /compact now'), { start: 7, end: 7, insert: 'mpact' });
   assert.deepEqual(C.boxEdit('do /fork it', 'do it'), { start: 3, end: 9, insert: '' });
@@ -132,7 +133,7 @@ test('Ctrl+Z or Cmd+Z takes the last Pasted text card off before VS Code undoes 
 
 test('Undo and Redo run in the page with document.execCommand and are kept from VS Code, after a Pasted text card is taken off', () => {
   const keys = boxKeys();
-  assert.match(keys, /const history = C\.historyKey\(e, MAC_KEYS, AGENT === 'Codex'\);\n {4}if \(history\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); document\.execCommand\(history\); return; \}/);
+  assert.match(keys, /const history = C\.historyKey\(e, MAC_KEYS, LOOK === 'codex'\);\n {4}if \(history\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); document\.execCommand\(history\); return; \}/);
   assert.ok(keys.indexOf('C.undoPasteKey(e) && undoPaste()') < keys.indexOf('C.historyKey('), 'the card check comes before the history keys');
 });
 
@@ -155,6 +156,7 @@ test('the box\'s input handler does not update the menu while a pick goes in, an
   assert.match(handler, /if \(e && e\.inputType === 'historyUndo' && putFrom\.has\(input\.value\)\) input\.setSelectionRange\(input\.selectionEnd, input\.selectionEnd\);/);
   assert.match(handler, /prunePasteHeld\(\);/);
   assert.match(handler, /if \(!boxPutting\) updateMenu\(\);/);
-  const sent = PAGE.indexOf("    if (CM) CM.sent();\n    input.value = '';\n    putFrom.clear();\n    pasteHeld.clear();");
-  assert.ok(sent > 0, 'sending forgets both');
+  const taken = /function sendTaken\(id\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.ok(taken.includes('    if (left !== null) input.value = left;') && taken.includes('    if (CM) CM.sent();\n    putFrom.clear();\n    pasteHeld.clear();'),
+    'sending forgets both, once the panel took the message');
 });

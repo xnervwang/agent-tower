@@ -1,0 +1,123 @@
+{
+  "module": "tell-skill-search",
+  "files": {
+    "dict": "{\"told\": true, \"command\": \"c\"}",
+    "list": "[1]",
+    "bad": "{",
+    "bom": "﻿{}",
+    "empty": "",
+    "num": "5",
+    "float": "{\"told\": 1.0}",
+    "deep": "{\"a\": {\"b\": [1, 2, {\"c\": null}]}}",
+    "dir/inside": "x",
+    "ws": " \n {\"told\": false} \n",
+    "extra": "{} {}",
+    "ctrl": "{\"c\": \"a\u0001b\"}",
+    "proto": "{\"__proto__\": 1, \"told\": true}",
+    "dup": "{\"told\": true, \"told\": false}"
+  },
+  "calls": [
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/dict"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/list"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/bad"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/bom"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/empty"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/num"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/float"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/deep"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/dir"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/ws"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/extra"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/ctrl"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/proto"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/dup"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        "{ROOT}/missing"
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "read_told",
+      "args": [
+        ""
+      ]
+    }
+  ]
+}

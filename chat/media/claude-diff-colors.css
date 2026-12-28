@@ -9,27 +9,27 @@
    the numbers of the lines in the quiet ink, and on a request card those of the lines added and removed in the text
    colour. The lines' own fills are the page's --at-diff-add-bg and --at-diff-del-bg (chat.css). A Codex page keeps its
    own colours except on a request card, where its own items draw the marks and numbers this way at the same weight. */
-body[data-agent="Codex"] .perm-diff:not(.not-applied) .d-add .diff-sign,
-body:not([data-agent="Codex"]) .tool-diff:not(.not-applied) .d-add .diff-sign,
-body:not([data-agent="Codex"]) .tool-state > .n-add {
+body[data-look="codex"] .perm-diff:not(.not-applied) .d-add .diff-sign,
+body[data-look="panel"] .tool-diff:not(.not-applied) .d-add .diff-sign,
+body[data-look="panel"] .tool-state > .n-add {
   color: var(--cc-added-text);
 }
-body[data-agent="Codex"] .perm-diff:not(.not-applied) .d-del .diff-sign,
-body:not([data-agent="Codex"]) .tool-diff:not(.not-applied) .d-del .diff-sign,
-body:not([data-agent="Codex"]) .tool-state > .n-del {
+body[data-look="codex"] .perm-diff:not(.not-applied) .d-del .diff-sign,
+body[data-look="panel"] .tool-diff:not(.not-applied) .d-del .diff-sign,
+body[data-look="panel"] .tool-state > .n-del {
   color: var(--cc-removed-text);
 }
 /* Focus view's line for a turn's folded calls (media/focus-view.js) writes the lines they added and removed in the
    same green and red, as the panel's folded row does. */
-body:not([data-agent="Codex"]) .focus-line .focus-added {
+body[data-look="panel"] .focus-line .focus-added {
   color: var(--cc-added-text);
 }
-body:not([data-agent="Codex"]) .focus-line .focus-removed {
+body[data-look="panel"] .focus-line .focus-removed {
   color: var(--cc-removed-text);
 }
 /* A change that is not applied marks its lines in the quiet ink. */
-body[data-agent="Codex"] .perm-diff.not-applied .diff-sign,
-body:not([data-agent="Codex"]) .tool-diff.not-applied .diff-sign {
+body[data-look="codex"] .perm-diff.not-applied .diff-sign,
+body[data-look="panel"] .tool-diff.not-applied .diff-sign {
   color: var(--cc-quiet);
 }
 /* On a request card the green and red are held to a lightness that reads on its raised surface, as its counts are
@@ -52,8 +52,8 @@ body[data-agent] .permission .perm-diff.not-applied :is(.d-add, .d-del) .diff-si
 }
 /* A line's number, in a call's row and on a request card, is in the panel's quiet ink, fully opaque, as the panel draws
    the numbers of a change (in place of chat.css .diff-n's quiet colour at .7). */
-body[data-agent="Codex"] :where(.permission .perm-diff) .diff-n,
-body:not([data-agent="Codex"]) .diff-n {
+body[data-look="codex"] :where(.permission .perm-diff) .diff-n,
+body[data-look="panel"] .diff-n {
   color: var(--cc-quiet);
   opacity: 1;
 }
@@ -64,8 +64,8 @@ body[data-agent] .permission .perm-diff :is(.d-add, .d-del) .diff-n {
   opacity: 1;
 }
 /* A high contrast theme draws the marks semibold. */
-body.vscode-high-contrast[data-agent="Codex"] .perm-diff .diff-sign,
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff .diff-sign {
+body.vscode-high-contrast[data-look="codex"] .perm-diff .diff-sign,
+body.vscode-high-contrast[data-look="panel"] .tool-diff .diff-sign {
   font-weight: 600;
 }
 /* Where a colour can be worked out from the mark's own, a removed line's mark is drawn at a lightness of at least .78
@@ -73,8 +73,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff .diff-sign {
    change's lines are drawn at (claude-card-diff.css), as the panel draws them. */
 @media (forced-colors: none) {
   @supports (writing-mode: sideways-lr) {
-    body.vscode-dark[data-agent="Codex"] .perm-diff:not(.not-applied) .d-del .diff-sign,
-    body.vscode-dark:not([data-agent="Codex"]) .tool-diff:not(.not-applied) .d-del .diff-sign {
+    body.vscode-dark[data-look="codex"] .perm-diff:not(.not-applied) .d-del .diff-sign,
+    body.vscode-dark[data-look="panel"] .tool-diff:not(.not-applied) .d-del .diff-sign {
       -webkit-text-fill-color: oklab(from currentColor max(l, .78) calc(a * min(1, .15 / hypot(a, b))) calc(b * min(1, .15 / hypot(a, b))) / alpha);
     }
   }

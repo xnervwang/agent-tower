@@ -1,0 +1,28 @@
+{
+ "calls": [
+  {
+   "value": "Not sent: this conversation and \"scratch\" have sent each other 2 messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now 2). They can message each other again in about 10 minutes."
+  },
+  {
+   "value": "Not sent: this conversation and \"scratch\" have sent each other 2 messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now 2). They can message each other again in about 10 minutes."
+  },
+  {
+   "value": "Not sent: this conversation and \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\" have sent each other 2 messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now 2). They can message each other again in about 10 minutes."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Not sent: this conversation and \"66666666-6666-4666-8666-666666666666\" have sent each other 2 messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now 2). They can message each other again in 1 second."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  }
+ ]
+}

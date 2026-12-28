@@ -1,0 +1,13 @@
+{
+  "id": "host-log-lines",
+  "what": "Show Logs puts in the chat pages' log what the conversation host logged since it was last shown: each message a window handed the host, by its id and length and never its words, and how soon the conversation took it",
+  "steps": [
+    "agent-host"
+  ],
+  "looks": [
+    "ah1b-host-log"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

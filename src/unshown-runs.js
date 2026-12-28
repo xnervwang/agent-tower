@@ -50,6 +50,7 @@ function createUnshown({ now = Date.now } = {}) {
     if (Number(r.lastReplyAt) > 0) c.lastReplyAt = Number(r.lastReplyAt);
     if (Number(r.lastUserAt) > 0) c.lastUserAt = Number(r.lastUserAt);
     if (r.lastTurnByUser === false) c.lastTurnByUser = false;
+    if (r.lastTurnBySupervisor === true) c.lastTurnBySupervisor = true;
     return c;
   }
 

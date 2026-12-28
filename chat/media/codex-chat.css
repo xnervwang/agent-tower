@@ -1,0 +1,330 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The rules of chat.css for a Codex page alone: the tokens of its look on the body, the parts it draws as Codex's own
+   page draws them, and last the theme's focus, button and progress colours pointed at its accent's tokens. A page loads
+   this sheet after chat.css and the sheets cut from it and right before codex-accent.css (src/ui/page-files.js), the
+   place these rules had at the end of chat.css, so each rule keeps its place before every other sheet and comes after
+   all of chat.css's; no rule of chat.css sets what one of these sets on the same element with the same specificity, so
+   that order changes nothing. A rule for a Codex page that has to come before one of chat.css stays in chat.css. Each
+   run of rules is under a line naming the part of chat.css it goes with. */
+
+/* chat.css: before its first part */
+/* A Codex page follows Codex's own panel (codex-*.css): the tokens give the colours its rules had before. */
+body[data-look="codex"] {
+  --at-raised: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  --at-float-border: var(--rule);
+  --at-float-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
+  --at-quiet-button-border: var(--vscode-button-border, transparent);
+  --at-diff-add-bg: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2));
+  --at-diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2));
+}
+/* A Codex page's accent keeps the alpha of the theme's focus colour, which Codex's panel uses as it is. */
+:root:has(> body[data-look="codex"]) {
+  --at-accent-alpha: alpha;
+}
+/* A Codex page in a tab says on its body that the colour under it is the editor's (codex-chrome.css), which the root's
+   --at-bg, worked out from the root's --page-bg, does not follow; a dark theme's quiet ink shows its ground where the
+   text colour is above the .72 it is held to. So a Codex page works the quiet ink out again on its body, by the same
+   formulas, from the colour it is drawn on. */
+body[data-look="codex"] {
+  --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 80%, var(--page-bg));
+  --at-lift: oklch(from var(--page-bg) 1 0 0 / calc(clamp(0, (l - 0.245) * 8, 0.3) * clamp(0, (0.6 - l) * 20, 1)));
+  --at-ink-quiet: rgb(from color-mix(in srgb, oklab(from var(--at-ink-faded) min(l, 0.72) a b / 1) 67%, var(--at-lift)) r g b / 1);
+}
+body.vscode-light[data-look="codex"] {
+  --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) min(l, max(0.5, (l - 0.73) * 1000)) a b) 80%, var(--page-bg));
+  --at-ink-quiet: oklab(from var(--at-ink-faded) clamp(0.49, l, 0.51) a b / 1);
+}
+body.vscode-high-contrast[data-look="codex"] {
+  --at-ink-quiet: var(--vscode-descriptionForeground);
+}
+/* A Codex page's keyboard focus ring is the theme's, as the other pages' are, not its green. */
+body[data-look="codex"] {
+  --at-focus-outline: 1px solid var(--at-theme-accent);
+}
+/* chat.css: the conversation */
+/* In a Codex conversation, a call that waits for your answer has a blue ringed dot, after Claude Code's panel: the
+   theme's own focus colour, not the page's green of a running call. */
+body[data-look="codex"] .tl.state-running.waiting::before, body[data-look="codex"] .tool.asking::before {
+  background: var(--at-theme-focus, var(--vscode-focusBorder));
+  box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--at-theme-focus, var(--vscode-focusBorder));
+}
+/* On a Codex page also while the reply's … menu is open, and on a screen with no pointer to hover, as on Codex's. */
+body[data-look="codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act {
+  opacity: 1;
+}
+@media (hover: none) {
+  body[data-look="codex"] .msg.reply > .reply-acts > .reply-act {
+    opacity: 1;
+  }
+}
+/* chat.css: notices, compaction */
+/* On a Codex page a turn's card is in its last reply (chat.js placeChanges): under the reply's words, its box 16px
+   below them as Codex's page puts it, at their left and without the dot and line a row of its own would have; the
+   reply's Copy and the buttons after it come under the card. */
+body[data-look="codex"] .msg.reply > .changes-card.tl {
+  margin: 12px 0 0;
+  padding: 0;
+}
+body[data-look="codex"] .msg.reply > .changes-card.tl::before,
+body[data-look="codex"] .msg.reply > .changes-card.tl::after {
+  display: none;
+}
+/* chat.css: the rail on the right edge and the list of your messages */
+/* On Codex's page the list leaves 12px on its left in a narrow panel, the rail on its right. */
+body[data-look="codex"] #outline {
+  width: min(280px, calc(100% - 48px));
+}
+/* chat.css: bottom: the status row and the message box */
+body[data-look="codex"] #input {
+  max-height: calc(min(25vh, max(1lh, round(down, 25vh, 1lh))) + 20px);
+}
+/* A Codex page's send button with nothing to send looks as on the other pages, in the green of the extension's icon
+   (its accent, codex-accent.css): a faint green fill with a dimmed green mark. */
+body[data-look="codex"]:not(.vscode-high-contrast) #send.empty {
+  opacity: 1;
+  background: color-mix(in srgb, var(--cx-green) 18%, transparent);
+  color: color-mix(in srgb, var(--cx-green) 64%, transparent);
+}
+body.vscode-light[data-look="codex"] #send.empty {
+  background: color-mix(in srgb, var(--cx-green) 16%, transparent);
+}
+/* In a high contrast theme the Codex page's empty send button matches the other pages' too: no fill, a dashed edge, the
+   arrow dimmed. */
+body.vscode-high-contrast[data-look="codex"] #send.empty {
+  opacity: 1;
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--vscode-contrastBorder, transparent);
+  color: color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--page-bg));
+}
+/* A Codex conversation's outline goes round the ring and its number, 1px out with corners of 4px. */
+body[data-look="codex"] .ring.low {
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+/* chat.css: popups over the message box: the / and @ lists, the info box, background work */
+/* On a Codex page at the same sizes, the command menu being one all the pages share: a section's name at 12/13 of the
+   rows' text in a medium weight (heavier in a high contrast theme), the words beside a row's name at .85 of it. */
+body[data-look="codex"] #menu[data-kind="slash"] .model-group-label.panel-section {
+  font-size: calc(1em * 12 / 13);
+  font-weight: 500;
+}
+body.vscode-high-contrast[data-look="codex"] #menu[data-kind="slash"] .model-group-label.panel-section {
+  font-weight: 600;
+}
+body[data-look="codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc {
+  font-size: .85em;
+}
+/* A Codex conversation's map: the page's green (--cx-green) and a red of its own on the pill and the cards' dots,
+   corners of 4px on the cards and their buttons, and a card's whole text a step in under it. The pill's green is only
+   for work that runs; a wake-up alone keeps the shared orange and nothing left the shared grey. */
+body[data-look="codex"] #background[data-dot="working"] > summary::before,
+body[data-look="codex"] .map-dot.dot-working {
+  background: var(--cx-green);
+}
+body[data-look="codex"] #background[data-dot="waiting"] > summary::before,
+body[data-look="codex"] .map-dot.dot-waiting {
+  background: #ef4444;
+}
+body[data-look="codex"] .map-dot.dot-background {
+  border-color: var(--cx-green);
+}
+body[data-look="codex"] :is(.map-card, .map-act, .map-close) {
+  border-radius: 4px;
+}
+body[data-look="codex"] .map-full-wrap {
+  box-sizing: border-box;
+  width: 300px;
+  max-width: 100%;
+  margin: 6px 0 2px;
+  padding-left: 14px;
+}
+body[data-look="codex"] .map-full-wrap > .map-full {
+  width: 100%;
+  margin: 0;
+  border-radius: 4px;
+}
+/* chat.css: the message box and the editor (Fork from here, the context pill, detached commands) */
+body[data-look="codex"]:not(.vscode-high-contrast) .ctx-pill.on {
+  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
+  color: var(--vscode-foreground);
+}
+/* In a tab a Codex page has the new look's header (claude-page-head.css), measured from the column's edges as a Codex
+   page lays out its log and its message box, the page's sides. Codex's More and Settings (codex-chrome.js) are as
+   large as the drawn mark. */
+body[data-look="codex"] #pageHead.cc-head {
+  --chat-edge: var(--page-side);
+}
+body[data-look="codex"] #pageHead.cc-head .head-btn > .codicon {
+  font-size: var(--cc-head-icon);
+}
+body[data-look="codex"] #toBottom.has-new::after {
+  background: var(--palette-codex-icon);
+}
+/* chat.css: what is the agent's own (media/agent-own.js), folded asides, wake-ups */
+/* A Codex conversation open in another app, which the page sends nothing to: the banner in the message box's place
+   (chat.js applyReadOnly), as on Codex's page. A box as wide as the message box, with round corners, a hairline border
+   and the page's ground inside. The title is in bold in the text's colour over the line in the quiet ink, Retry a ghost
+   button after a hairline of its own; in a box at most 400px wide the hairline goes across under the words and Retry is
+   in the middle under it. The message box, Work locally, the goal bar and the plan's question are not drawn
+   meanwhile. */
+body[data-look="codex"] .held-bar.held-box {
+  container-type: inline-size;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 16px 12px 16px 20px;
+  color: var(--vscode-foreground);
+  background: transparent;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 24px;
+}
+body[data-look="codex"] .held-bar.held-box > .codicon {
+  color: var(--muted);
+}
+body[data-look="codex"] .held-bar.held-box .held-text {
+  flex: 1 1 0;
+  color: var(--muted);
+  line-height: 20px;
+}
+body[data-look="codex"] .held-bar.held-box .held-text::first-line {
+  color: var(--vscode-foreground);
+}
+body[data-look="codex"] .held-bar.held-box::after {
+  content: '';
+  order: 1;
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 0;
+  background: var(--at-hairline-strong);
+}
+body[data-look="codex"] .held-bar.held-box > .held-retry {
+  order: 2;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 8px;
+  color: var(--vscode-foreground);
+  background: transparent;
+}
+body[data-look="codex"] .held-bar.held-box > .held-retry:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground, var(--at-fill-hover));
+}
+body[data-look="codex"] .held-bar.held-box > .held-retry:disabled {
+  opacity: 0.5;
+}
+@container (max-width: 400px) {
+  body[data-look="codex"] .held-bar.held-box > .held-retry {
+    margin-inline: auto;
+  }
+}
+@container (max-width: 400px) {
+  body[data-look="codex"] .held-bar.held-box::after {
+    flex-basis: 100%;
+    width: auto;
+    height: 1px;
+    margin: 0;
+  }
+}
+body[data-look="codex"].cx-held-box #composer,
+body[data-look="codex"].cx-held-box #dock > .cx-where,
+body[data-look="codex"].cx-held-box #dock > .goal-bar,
+body[data-look="codex"].cx-held-box .cx-upgrade-wrap,
+body[data-look="codex"].cx-held-box #implementAsk {
+  display: none !important;
+}
+/* Codex's own Plan, which shows only while plan mode is on, is plain grey words, not a lit switch. */
+body[data-look="codex"] #tools #planToggle.turn-toggle.on {
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  box-shadow: none;
+}
+/* chat.css: the Claude Code panel's new look, on every agent's page */
+body[data-look="codex"] #log > #status {
+  min-height: 20px;
+}
+/* On a Codex page they are the page's green, a deep green in a light theme. */
+body[data-look="codex"] #status.working {
+  --st-dots: var(--at-page-mark);
+}
+/* On a Codex page the strip over it reaches the log's top: it starts 8px above the 1px top edge the pin keeps in every
+   theme but a high contrast one (claude-own-message.css), so it covers that pixel too. */
+body:not(.vscode-high-contrast)[data-look="codex"] #pinned::before {
+  top: -9px;
+  height: 9px;
+}
+/* On a Codex page a reply that ends its turn keeps the room of the working line it follows while the turn runs, a row
+   20px high 4px under it (#status), since the turn's figures then go on the reply's own time line rather than in a row
+   of their own in the line's place (chat.js placeFigures): the log scrolled to its end stays where it was as the line
+   goes. Any other last row keeps the bar's room alone, a turn's figures row taking the line's room itself. */
+body[data-look="codex"] #log > .msg.reply[data-log-end]:not(.remark) {
+  margin-bottom: 24px;
+}
+/* On a Codex page the Interrupted row also follows the Claude Code panel's new look, as claude-interrupted.css draws it
+   on a Claude Code page: Interrupted at 12/13 of the chat's size, the row's line as high as that, the dot on the middle
+   of that line and the line down from the step above it ending half a line down the row. */
+body[data-look="codex"] .interrupted-row {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+body[data-look="codex"] .interrupted-row::before {
+  top: calc(5px + 0.5lh - 3.5px);
+}
+body[data-look="codex"] .interrupted-row[data-steps="last"]::after {
+  height: 0.5lh;
+}
+/* chat.css: the rest of the new look, on every page */
+/* On a Codex page Retry loading models is written in full, the row going on to a second line where it has no room, as
+   Codex's composer footer does. */
+body[data-look="codex"] #tools:has(#model[data-cx-model-state="failed"]) {
+  flex-wrap: wrap;
+}
+body[data-look="codex"] #tools:has(#model[data-cx-model-state="failed"]) .model-pill {
+  min-width: max-content;
+}
+/* chat.css: the log as a group chat: other members' messages and the program's lines */
+/* A notice on a Codex page. On every page, once opened, its whole text takes the line's place as one block (chat.js
+   asideWords); on a Codex page a click on the text folds it too. */
+body[data-look="codex"] #log .sys-line > summary {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-look="codex"] #log details.sys-line[open] > .aside-text {
+  cursor: pointer;
+}
+/* A Codex page's green: the theme's focus, button and progress colours pointed at its accent's tokens, which
+   codex-accent.css sets and a page loads after this sheet, with only the sheets cut from it between them
+   (src/ui/page-files.js chatParts); the stop button and the context ring in that green in a high contrast theme. The
+   sidebar's home page embeds codex-accent.css but not these rules, pointing only its own parts at the tokens
+   (chat/src/host/chat-sidebar.js). */
+body[data-look="codex"]:not(.vscode-high-contrast) {
+  --vscode-focusBorder: var(--cx-accent);
+  --vscode-button-background: var(--cx-accent-fill);
+  --vscode-button-foreground: var(--cx-on-accent);
+  --vscode-button-hoverBackground: var(--cx-accent-hover);
+  --vscode-progressBar-background: var(--cx-accent);
+  --at-main-button-fill: var(--cx-accent-fill);
+  --at-main-button-text: var(--cx-on-accent);
+  --at-main-button-hover: var(--cx-accent-hover);
+}
+body.vscode-high-contrast[data-look="codex"] #stop {
+  background: var(--cx-green);
+  border-color: var(--cx-green);
+  color: #07210f;
+}
+body.vscode-high-contrast-light[data-look="codex"] #stop {
+  background: var(--cx-green-deep);
+  border-color: var(--cx-green-deep);
+  color: #ffffff;
+}
+/* The context ring's arc in the page's accent, as a Claude Code page draws its ring in its orange; high contrast keeps
+   the text colour above. */
+body[data-look="codex"]:not(.vscode-high-contrast) .ring .fill {
+  stroke: var(--cx-accent);
+}
+body.vscode-high-contrast[data-look="codex"] .ring .fill {
+  stroke: var(--at-page-mark);
+}

@@ -7,7 +7,7 @@
  * Checks the figure on the message box of a new, empty Claude Code conversation against the Claude Code panel's new
  * look (chat/media/claude-perch.js paintBox, chat/media/claude-perch.css). On the empty page it stands on the box's top
  * edge in the right half of the box, fully in view, and covers none of the box's own parts. It is hidden from screen
- * readers. Its body is Claude's orange #d97757, its eyes #20110a, its shade 88% orange and 12% black, and the z of its
+ * readers. Its body is Claude's orange (palette.css), its eyes #20110a, its shade 88% orange and 12% black, and the z of its
  * sleep is in the quiet ink. 1.6s after it appears it starts to greet and moves through its frames. It is drawn in
  * Default High Contrast too, and it is gone once a message is sent and the log has rows. The step runs in Default
  * Dark Modern; lengths are within half a pixel, or a screen pixel where the window is zoomed out (lib/screen-px.js).
@@ -16,6 +16,7 @@
  */
 const { openClaude, EDITOR } = require('./t4-context');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 const { BOX_FRAMES, GREET } = require('../../../../chat/media/claude-perch.js');
 
 /* In the page: the figure, the boxes of its picture and of the message box, its colours and its current frame. */
@@ -28,7 +29,7 @@ function readBox() {
   const paths = [...svg.querySelectorAll('path')];
   const fills = paths.map((q) => getComputedStyle(q).fill);
   const probe = document.createElement('span');
-  probe.style.color = 'color-mix(in srgb, #d97757 88%, black)';
+  probe.style.color = 'color-mix(in srgb, var(--palette-claude-code-orange) 88%, black)';
   document.body.append(probe);
   const shade = getComputedStyle(probe).color;
   probe.style.color = 'var(--at-ink-quiet)';
@@ -67,8 +68,8 @@ async function run(t) {
       'claude-perch-box: it stands on the top edge of the box, in its right half and inside its right edge', { svg: v.svg, box: v.box });
     check(v.svg.width > 0 && v.svg.height > 0 && v.svg.top >= v.view.top && v.svg.right <= v.view.right && !v.overWords,
       'claude-perch-box: it is fully in view and covers none of the box\'s own parts', { svg: v.svg, view: v.view, overWords: v.overWords });
-    check(v.fills[0] === 'rgb(217, 119, 87)' && v.fills[2] === 'rgb(32, 17, 10)' && v.fills[1] === v.shade && v.fills[3] === v.quiet,
-      'claude-perch-box: its body is Claude\'s orange #d97757, its eyes #20110a, its shade 88% orange and 12% black, and its z the quiet ink', v);
+    check(v.fills[0] === palette.rgbText(palette.colour('claude-code', 'orange')) && v.fills[2] === 'rgb(32, 17, 10)' && v.fills[1] === v.shade && v.fills[3] === v.quiet,
+      'claude-perch-box: its body is Claude\'s orange, its eyes #20110a, its shade 88% orange and 12% black, and its z the quiet ink', v);
     /* It starts to greet 1.6s after it appears. How long the greeting lasts depends on the page's timers, which run
        slower while the window is out of sight, so the unit checks test its end
        (chat/test/ui/claude-perch-box.test.js). */

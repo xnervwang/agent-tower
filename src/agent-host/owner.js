@@ -23,6 +23,12 @@
  * messaging.py reads the same file), and the record carries the domain itself; one of another domain holds nothing
  * here.
  *
+ * A record of a higher format than FORMAT is a host's that this build cannot read: it holds while the process it names
+ * on this machine lives, as messaging.py reads every record, and while it names none that can be checked; this build
+ * never writes over it nor removes it. The released builds read a record of any other format as no host at all, and
+ * would carry the requests out beside that host, so FORMAT stays 1: a record that needs another format goes into a file
+ * of another name.
+ *
  * No editor API here.
  */
 const fs = require('fs');
@@ -38,10 +44,13 @@ const FORMAT = 1;
 /* The record of the machine of pid domain `domain`, this one's by default. */
 const fileOf = (home = sharedHome(), domain = ownDomain()) => path.join(home, DIR, `${nameOf(domain)}.json`);
 
+/* The record in `file`, or null for none: one of this format by a host, or one of a higher format marked `newer`. */
 function read(file) {
   try {
     const r = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return r && typeof r === 'object' && r.format === FORMAT && r.by === 'host' && Number(r.pid) > 0 ? r : null;
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+    if (Number(r.format) > FORMAT) return { ...r, newer: true };
+    return r.format === FORMAT && r.by === 'host' && Number(r.pid) > 0 ? r : null;
   } catch (_) { return null; }
 }
 
@@ -49,6 +58,7 @@ function read(file) {
 function holder(file) {
   const r = read(file);
   if (!r || (r.domain !== undefined && r.domain !== ownDomain())) return null;
+  if (r.newer && !(Number(r.pid) > 0)) return r;
   return alive(Number(r.pid), r.start === undefined ? null : r.start) ? r : null;
 }
 
@@ -56,6 +66,8 @@ function holder(file) {
 function take(file, self, now = Date.now()) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   return withLock(file, () => {
+    const r = read(file);
+    if (r && r.newer) return false;
     const had = holder(file);
     if (had && had.instanceId !== self.instanceId) return false;
     writeLocked(file, JSON.stringify({ format: FORMAT, by: 'host', pid: self.pid, start: startOf(self.pid), domain: ownDomain(), instanceId: self.instanceId, at: now }) + '\n');
@@ -63,11 +75,13 @@ function take(file, self, now = Date.now()) {
   });
 }
 
-/* Removes the record when it is `self`'s; true when the windows may carry the requests out now. */
+/* Removes the record when it is `self`'s; true when the windows may carry the requests out now. A record of a higher
+   format stays where it is. */
 function give(file, self) {
   if (!fs.existsSync(file)) return true;
   return withLock(file, () => {
     const r = read(file);
+    if (r && r.newer) return !holder(file);
     if (r && r.instanceId !== self.instanceId && holder(file)) return false;
     try { fs.unlinkSync(file); } catch (_) { /* gone */ }
     return true;

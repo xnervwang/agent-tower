@@ -12,6 +12,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('../../src/ui/view-model.js');
+const chatText = require('./page-text');
 
 const codex = () => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
 const run = (events, s = codex()) => vm.reduceAll(events, s, 1000);
@@ -184,8 +185,8 @@ const { createFakeConversation } = require('./fake-conversation');
 const { at: pageAt } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test("an other row's name and line come from its title, a message of its own under a name that says what it is", () => {
   assert.deepEqual(O.otherHead({ otherKind: 'exitedReviewMode', title: 'Code review: current changes' }), { name: 'Code review', summary: 'current changes', warn: false });

@@ -166,7 +166,7 @@ function readTower() {
   return { agent: document.body.dataset.agent || '', conversation: document.body.dataset.conversation || '', status: document.body.dataset.status || '',
     stopShown: !!stop && !stop.hidden && stop.offsetParent !== null,
     users: [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].map(words),
-    queued: [...document.querySelectorAll('#log .msg.user.queued-msg')].map(words),
+    queued: [...document.querySelectorAll('#queued .queued-msg')].map(words),
     replies: [...document.querySelectorAll('#log .msg.reply')].map(words),
     held: !!bar && bar.isConnected, heldText: bar ? words(bar.querySelector('.held-text') || bar) : '',
     boxed: document.body.classList.contains('cx-held-box'), inert: !!form && form.inert === true,

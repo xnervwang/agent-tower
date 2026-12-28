@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"format\": 1,\n  \"nodes\": [],\n  \"brief\": {\n    \"summary\": \"Started here.\",\n    \"summaryAt\": \"<masked>\"\n  }\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "summary written (13 of 400 wide)\n"
+}

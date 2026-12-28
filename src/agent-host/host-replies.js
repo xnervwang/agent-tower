@@ -10,7 +10,7 @@
  * conversation writes the same file at the same moments.
  *
  * Each conversation's state is built from the host's events of it (moduleApi events()) when it is first seen, then from
- * each event as it comes; the file is rewritten when a turn ends.
+ * each event as it comes; the file is rewritten when a turn ends and when a message of the user's is taken up.
  *
  * No editor API here.
  */
@@ -21,9 +21,12 @@ const { planOf } = require('./module-api');
 /* How many conversations' states are kept; the oldest is built again from the host's events if it comes back. */
 const MAX_KEPT = 500;
 
-/* api: the host's moduleApi (onEvent, events); deps: log(line), dirOf(engine, id) (in place of the plans folder). */
+/* api: the host's moduleApi (onEvent, events, planOf: where the conversation's own program keeps its plan, which a host
+   the launcher started finds from the conversation's environment, not its own); deps: log(line), dirOf(engine, id) (in
+   place of the plans folder). */
 function createHostReplies(api, deps = {}) {
-  const dirOf = deps.dirOf || ((engine, id) => { const p = planOf(engine, id); return p ? path.dirname(p) : ''; });
+  const planFile = typeof api.planOf === 'function' ? api.planOf : planOf;
+  const dirOf = deps.dirOf || ((engine, id) => { const p = planFile(engine, id); return p ? path.dirname(p) : ''; });
   const states = new Map();
   const files = new Map();
   const writerOf = (engine) => {
@@ -41,15 +44,16 @@ function createHostReplies(api, deps = {}) {
       if (states.size > MAX_KEPT) states.delete(states.keys().next().value);
       let past = null;
       try { past = api.events(x.key, 0); } catch (_) { past = null; }
-      /* Every event so far, the one that came now among them. */
+      /* Every event so far, the one that came now among them, last: written when a turn ended, or when that one is a
+         message of the user's. */
       if (past && Array.isArray(past.events) && past.events.length) {
-        let ended = false;
-        for (const ev of past.events) if (st.take(ev)) ended = true;
-        if (ended) write(x.engine, x.id, st.body());
+        let ended = false, last = false;
+        for (const ev of past.events) { last = st.take(ev); if (last === true) ended = true; }
+        if (ended || last === 'said') write(x.engine, x.id, st.file());
         return;
       }
     }
-    if (st.take(x.ev)) write(x.engine, x.id, st.body());
+    if (st.take(x.ev)) write(x.engine, x.id, st.file());
   });
 
   return {

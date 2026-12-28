@@ -1,8 +1,8 @@
 {
   "name": "agent-tower",
   "displayName": "Agent Tower",
-  "description": "Run dozens of Claude Code, Codex and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "1.3.0",
+  "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
+  "version": "2.19.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -43,9 +43,9 @@
         "agentTower.chat.opencode.environment",
         "agentTower.chat.claude.channels",
         "agentTower.chat.claude.initialPermissionMode",
-        "agentTower.chat.claude.allowDangerouslySkipPermissions",
         "agentTower.chat.claude.processWrapper",
-        "agentTower.chat.codex.channels"
+        "agentTower.chat.codex.channels",
+        "agentTower.chat.antigravity.channels"
       ]
     }
   },
@@ -120,6 +120,64 @@
         "icon": "$(arrow-right)"
       },
       {
+        "command": "agentTower.resources.removeNow",
+        "title": "%agentTower.resources.removeNow.title%",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "agentTower.resources.unregister",
+        "title": "%agentTower.resources.unregister.title%",
+        "icon": "$(close)"
+      },
+      {
+        "command": "agentTower.agentFiles.refresh",
+        "title": "Refresh",
+        "category": "Agent Tower",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "agentTower.agentFiles.newSkill",
+        "title": "New Skill",
+        "category": "Agent Tower",
+        "icon": "$(new-folder)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.newRule",
+        "title": "New Rule",
+        "category": "Agent Tower",
+        "icon": "$(new-file)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.open",
+        "title": "Open",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.agentFiles.rename",
+        "title": "Rename...",
+        "category": "Agent Tower",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.delete",
+        "title": "Delete",
+        "category": "Agent Tower",
+        "icon": "$(trash)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.agentFiles.reveal",
+        "title": "Reveal in Folder",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.agentFiles.copyPath",
+        "title": "Copy Path",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.showAttention",
         "title": "Agent Tower: Show the Conversations That Need You"
       },
@@ -139,6 +197,17 @@
         "command": "agentTower.writeAboutRow",
         "title": "%agentTower.writeAboutRow.title%",
         "icon": "$(edit)"
+      },
+      {
+        "command": "agentTower.archiveClosedRows",
+        "title": "Agent Tower: Archive Closed Rows",
+        "icon": "$(archive)",
+        "enablement": "agentTower.workPlanCanArchive && isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.chat.archiveClosedRows",
+        "title": "Archive Closed Rows",
+        "category": "Agent Tower"
       },
       {
         "command": "agentTower.searchSessions",
@@ -174,6 +243,11 @@
         "icon": "$(search-fuzzy)"
       },
       {
+        "command": "agentTower.openDependencyGraph",
+        "title": "Agent Tower: Show Conversation Dependencies",
+        "icon": "$(type-hierarchy)"
+      },
+      {
         "command": "agentTower.nextConversation",
         "title": "Agent Tower: Next Conversation"
       },
@@ -184,6 +258,22 @@
       {
         "command": "agentTower.newTemporaryConversation",
         "title": "Agent Tower: New Temporary Conversation"
+      },
+      {
+        "command": "agentTower.newScheduledTask",
+        "title": "Agent Tower: New Scheduled Task",
+        "icon": "$(add)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.showScheduledTasks",
+        "title": "Agent Tower: Show Scheduled Tasks"
+      },
+      {
+        "command": "agentTower.pauseAllScheduledTasks",
+        "title": "Agent Tower: Pause All Scheduled Tasks",
+        "icon": "$(debug-pause)",
+        "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "agentTower.chat.newConversation",
@@ -221,6 +311,11 @@
       {
         "command": "agentTower.chat.newCodexConversationInSidebar",
         "title": "New Chat in ChatGPT Sidebar",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.newAntigravityConversation",
+        "title": "New Antigravity Conversation",
         "category": "Agent Tower"
       },
       {
@@ -449,16 +544,6 @@
         "category": "Agent Tower"
       },
       {
-        "command": "agentTower.chat.downloadPython",
-        "title": "Download Python for Work Plans",
-        "category": "Agent Tower"
-      },
-      {
-        "command": "agentTower.chat.findPython",
-        "title": "Look for Python Again for Work Plans",
-        "category": "Agent Tower"
-      },
-      {
         "command": "agentTower.chat.installCodexWorkPlanPlugin",
         "title": "Install the Work Plan Plugin into Codex",
         "category": "Agent Tower"
@@ -499,13 +584,18 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.chooseReplyStreaming",
+        "title": "%agentTower.chat.chooseReplyStreaming.title%",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.stopBackgroundConversations",
         "title": "Stop Background Conversations",
         "category": "Agent Tower"
       },
       {
         "command": "agentTower.chat.restartBackgroundHost",
-        "title": "Restart Background Host",
+        "title": "Restart Background Process",
         "category": "Agent Tower"
       },
       {
@@ -525,7 +615,12 @@
       },
       {
         "command": "agentTower.chat.signIn",
-        "title": "Sign In to Claude Code or Codex",
+        "title": "Sign In to an Agent",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.installAgent",
+        "title": "Install an Agent…",
         "category": "Agent Tower"
       },
       {
@@ -699,6 +794,11 @@
           "icon": "images/sidebar.svg"
         },
         {
+          "id": "agentTowerAgentFiles",
+          "title": "Agent Tower - Agent Files",
+          "icon": "images/agent-files.svg"
+        },
+        {
           "id": "agentTowerChat",
           "title": "Agent Tower Chat",
           "icon": "images/sidebar.svg",
@@ -715,6 +815,11 @@
           "id": "agentTowerSupervisor",
           "title": "Supervisor",
           "icon": "images/supervisor.svg"
+        },
+        {
+          "id": "agentTowerScheduledTasks",
+          "title": "%agentTower.scheduledTasks.name%",
+          "icon": "images/scheduled-tasks.svg"
         }
       ],
       "secondarySidebar": [
@@ -745,6 +850,19 @@
           "id": "agentTower.answer",
           "name": "Answer",
           "when": "!agentTower.alone && config.agentTower.conversationsView"
+        },
+        {
+          "id": "agentTower.resources",
+          "name": "%agentTower.resources.name%",
+          "when": "!agentTower.alone && config.agentTower.conversationsView && agentTower.resourcesShown"
+        }
+      ],
+      "agentTowerScheduledTasks": [
+        {
+          "type": "webview",
+          "id": "agentTower.scheduledTasks",
+          "name": "%agentTower.scheduledTasks.name%",
+          "when": "!agentTower.alone && config.agentTower.chat.scheduledTasks"
         }
       ],
       "agentTowerSupervisor": [
@@ -760,6 +878,18 @@
           "type": "webview",
           "id": "agentTower.sessions",
           "name": "Agent Tower - Conversations",
+          "when": "!agentTower.alone"
+        },
+        {
+          "id": "agentTower.sessionsCount",
+          "name": "Agent Tower - Conversations",
+          "when": "false"
+        }
+      ],
+      "agentTowerAgentFiles": [
+        {
+          "id": "agentTower.agentFiles",
+          "name": "Agent Tower - Agent Files",
           "when": "!agentTower.alone"
         }
       ],
@@ -808,6 +938,26 @@
           "group": "navigation@2"
         },
         {
+          "command": "agentTower.archiveClosedRows",
+          "when": "view == agentTower.workPlan",
+          "group": "navigation@3"
+        },
+        {
+          "command": "agentTower.agentFiles.newSkill",
+          "when": "view == agentTower.agentFiles",
+          "group": "navigation@0"
+        },
+        {
+          "command": "agentTower.agentFiles.newRule",
+          "when": "view == agentTower.agentFiles",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agentTower.agentFiles.refresh",
+          "when": "view == agentTower.agentFiles",
+          "group": "navigation@2"
+        },
+        {
           "command": "agentTower.searchSessions",
           "when": "view == agentTower.sessions",
           "group": "navigation@0"
@@ -826,6 +976,11 @@
           "command": "agentTower.newSessionGroup",
           "when": "view == agentTower.sessions",
           "group": "navigation@3"
+        },
+        {
+          "command": "agentTower.openDependencyGraph",
+          "when": "view == agentTower.sessions",
+          "group": "navigation@4"
         },
         {
           "command": "agentTower.reopenClosedConversation",
@@ -873,16 +1028,110 @@
           "command": "agentTower.goToConversation",
           "when": "view == agentTower.conversations && viewItem == agentTowerConversation",
           "group": "inline"
+        },
+        {
+          "command": "agentTower.resources.removeNow",
+          "when": "view == agentTower.resources && viewItem == agentTowerResource.mine",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentTower.resources.unregister",
+          "when": "view == agentTower.resources && viewItem =~ /^agentTowerResource\\./",
+          "group": "inline@2"
+        },
+        {
+          "command": "agentTower.agentFiles.newSkill",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.skills",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentTower.agentFiles.newRule",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.rules",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentTower.agentFiles.newSkill",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.skills",
+          "group": "1_new@1"
+        },
+        {
+          "command": "agentTower.agentFiles.newRule",
+          "when": "view == agentTower.agentFiles && viewItem == agentTowerAgentFiles.folder.rules",
+          "group": "1_new@1"
+        },
+        {
+          "command": "agentTower.agentFiles.reveal",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(folder|pluginFolder|plugin|skill|file|pluginItem)\\b/ && (!remoteName || remoteName == wsl)",
+          "group": "2_path@1"
+        },
+        {
+          "command": "agentTower.agentFiles.copyPath",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(folder|pluginFolder|plugin|skill|file|pluginItem)\\b/",
+          "group": "2_path@2"
+        },
+        {
+          "command": "agentTower.agentFiles.rename",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(skill|file)$/",
+          "group": "3_edit@1"
+        },
+        {
+          "command": "agentTower.agentFiles.delete",
+          "when": "view == agentTower.agentFiles && viewItem =~ /^agentTowerAgentFiles\\.(skill|file)$/",
+          "group": "3_edit@2"
         }
       ],
       "commandPalette": [
+        {
+          "command": "agentTower.agentFiles.refresh",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.open",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.rename",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.delete",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.reveal",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.agentFiles.copyPath",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.searchSessions",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.filterSessions",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.newSessionGroup",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.findConversation",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.openDependencyGraph",
+          "when": "false"
+        },
         {
           "command": "agentTower.newSession",
           "when": "false"
         },
         {
           "command": "agentTower.chat.addToGroup",
-          "when": "activeCustomEditorId == agentTower.chat.chat && !agentTower.alone && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.copyLink",
@@ -926,19 +1175,19 @@
         },
         {
           "command": "agentTower.chat.addCellToConversation",
-          "when": "activeEditor == 'workbench.editor.notebook' && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.resolveMergeConflicts",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.refreshWorkPlan",
-          "when": "!agentTower.alone"
+          "when": "false"
         },
         {
           "command": "agentTower.openWorkPlanFile",
-          "when": "!agentTower.alone"
+          "when": "false"
         },
         {
           "command": "agentTower.showConversations",
@@ -946,7 +1195,19 @@
         },
         {
           "command": "agentTower.chooseTokenMode",
-          "when": "!agentTower.alone"
+          "when": "false"
+        },
+        {
+          "command": "agentTower.newScheduledTask",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.showScheduledTasks",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.pauseAllScheduledTasks",
+          "when": "false"
         },
         {
           "command": "agentTower.showWorkPlanDetail",
@@ -969,8 +1230,16 @@
           "when": "false"
         },
         {
+          "command": "agentTower.resources.removeNow",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.resources.unregister",
+          "when": "false"
+        },
+        {
           "command": "agentTower.showAttention",
-          "when": "!agentTower.alone"
+          "when": "false"
         },
         {
           "command": "agentTower.openAttention",
@@ -989,6 +1258,14 @@
           "when": "false"
         },
         {
+          "command": "agentTower.archiveClosedRows",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.archiveClosedRows",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.openLastConversation",
           "when": "false"
         },
@@ -998,39 +1275,39 @@
         },
         {
           "command": "agentTower.chat.renameConversation",
-          "when": "activeCustomEditorId == agentTower.chat.chat && agentTower.chat.canRename && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.forkConversation",
-          "when": "activeCustomEditorId == agentTower.chat.chat && agentTower.chat.canFork && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.markUnread",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.pauseGoal",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.resumeGoal",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.clearGoal",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.archiveConversation",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.setGoal",
-          "when": "activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.diffAllowOnce",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
@@ -1038,19 +1315,19 @@
         },
         {
           "command": "agentTower.chat.diffDeny",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.acceptProposedDiff",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.rejectProposedDiff",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.reviewSessionChanges",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.refreshSessionChanges",
@@ -1058,11 +1335,11 @@
         },
         {
           "command": "agentTower.chat.acceptChangeAtCursor",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.rejectChangeAtCursor",
-          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.reviewDiffs && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.acceptChange",
@@ -1090,11 +1367,11 @@
         },
         {
           "command": "agentTower.chat.nextPrompt",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.previousPrompt",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.focusLastMessage",
@@ -1114,15 +1391,15 @@
         },
         {
           "command": "agentTower.chat.closeSidebarConversation",
-          "when": "agentTower.chat.sidebarShows && isWorkspaceTrusted"
+          "when": "agentTower.chat.sidebarShows && agentTower.chat.sidebarNarrow && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.showHistory",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.hideHistory",
-          "when": "agentTower.chat.sidebarHistory == open && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.chooseModel",
@@ -1134,7 +1411,7 @@
         },
         {
           "command": "agentTower.chat.downloadOpenCode",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.setBedrockApiKey",
@@ -1142,14 +1419,6 @@
         },
         {
           "command": "agentTower.chat.clearBedrockApiKey",
-          "when": "isWorkspaceTrusted"
-        },
-        {
-          "command": "agentTower.chat.downloadPython",
-          "when": "isWorkspaceTrusted"
-        },
-        {
-          "command": "agentTower.chat.findPython",
           "when": "isWorkspaceTrusted"
         },
         {
@@ -1162,7 +1431,7 @@
         },
         {
           "command": "agentTower.chat.trustCodexWorkPlanHooks",
-          "when": "agentTower.chat.codexWorkPlan && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.installClaudeWorkPlanPlugin",
@@ -1174,7 +1443,7 @@
         },
         {
           "command": "agentTower.chat.showMcpServers",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.showLogs",
@@ -1183,6 +1452,10 @@
         {
           "command": "agentTower.chat.showTypingDelay",
           "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.chooseReplyStreaming",
+          "when": "false"
         },
         {
           "command": "agentTower.chat.stopBackgroundConversations",
@@ -1198,19 +1471,19 @@
         },
         {
           "command": "agentTower.chat.openWalkthrough",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.toggleFocusView",
-          "when": "(activeCustomEditorId == 'agentTower.chat.chat' || focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.connectProvider",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.focusInput",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.blurInput",
@@ -1218,15 +1491,15 @@
         },
         {
           "command": "agentTower.chat.insertAtMention",
-          "when": "editorIsOpen && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.addToConversation",
-          "when": "editorIsOpen && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.addToCodexChat",
-          "when": "editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.fixWithOpenCode",
@@ -1234,27 +1507,31 @@
         },
         {
           "command": "agentTower.chat.newOpenCodeConversation",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.newClaudeConversation",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.newCodexConversation",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.newCodexConversationInSidebar",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.newAntigravityConversation",
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openCodex",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openCodexSidebar",
-          "when": "agentTower.chat.codexFound && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.tabBarOpenCodexSidebar",
@@ -1262,7 +1539,7 @@
         },
         {
           "command": "agentTower.chat.addFileToConversation",
-          "when": "editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.implementTodo",
@@ -1273,12 +1550,16 @@
           "when": "isWorkspaceTrusted"
         },
         {
-          "command": "agentTower.chat.openCodexSettings",
+          "command": "agentTower.installAgent",
           "when": "isWorkspaceTrusted"
         },
         {
+          "command": "agentTower.chat.openCodexSettings",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.openCodexConfig",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.logOutOfCodex",
@@ -1290,23 +1571,23 @@
         },
         {
           "command": "agentTower.chat.openClaudeAccountUsage",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openClaudeInTerminal",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openOpenCodeInTerminal",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openCodexInTerminal",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.cycleCodexSpeed",
-          "when": "isWorkspaceTrusted"
+          "when": "false"
         },
         {
           "command": "agentTower.chat.openCodexCommandMenu",
@@ -1420,9 +1701,19 @@
           "command": "agentTower.chat.tabBarOpenCodexSidebar",
           "when": "isWorkspaceTrusted && agentTower.chat.codexFound && config.agentTower.chat.tabBarButton == 'sidebar'",
           "group": "navigation@0.6"
+        },
+        {
+          "command": "agentTower.openDependencyGraph",
+          "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'off'",
+          "group": "navigation@0.7"
         }
       ],
       "webview/context": [
+        {
+          "command": "agentTower.chat.archiveClosedRows",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatPlanBar",
+          "group": "0_agentTower.plan@1"
+        },
         {
           "command": "agentTower.chat.openLinkInBrowser",
           "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatPage",
@@ -1587,7 +1878,7 @@
     "colors": [
       {
         "id": "agentTower.statusBar.attentionForeground",
-        "description": "The icon and words of Agent Tower's status bar entry while a conversation needs you. By default the theme's chart blue in a dark or a light theme, and the status bar's own text colour in a high contrast theme. A theme whose status bar is blue can give another colour here in workbench.colorCustomizations.",
+        "description": "The icon and words of Agent Tower's status bar entry while a conversation needs you. By default the theme's chart blue in a dark or a light theme, and the status bar's own text colour in a high contrast theme. On a status bar where the chart blue does not read, such as a blue one, the entry keeps the bar's own text colour unless you give a colour here in workbench.colorCustomizations.",
         "defaults": {
           "dark": "charts.blue",
           "light": "charts.blue",
@@ -1617,7 +1908,7 @@
           "enumDescriptions": [
             "Adds nothing to the agent's context, and unloads the work plan plugin.",
             "Adds the work plan and the time-zone, image and supervisor notes.",
-            "Essential, plus the brief, wake-ups and detached-command notices.",
+            "Essential, plus brief, wake-ups, detached-command notices, resources.",
             "Each feature follows its own setting; all are on until you turn one off."
           ],
           "default": "all",
@@ -1637,7 +1928,7 @@
             "Off in every conversation."
           ],
           "default": "auto",
-          "markdownDescription": "In which conversations the model may search its skills by keyword. The **Interface features** token mode turns search off. [Skill search](https://github.com/xnervwang/agent-tower/blob/main/docs/skill-search.md)"
+          "markdownDescription": "In which conversations the model may search its skills by keyword. The **Interface features** token mode turns search off. Antigravity conversations don't use it: `agy` loads its skills itself. [Skill search](https://github.com/xnervwang/agent-tower/blob/main/docs/skill-search.md)"
         },
         "agentTower.workPlanView": {
           "type": "boolean",
@@ -1657,7 +1948,7 @@
         "agentTower.notifications.finished": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Notify about conversations that stopped with a reply you have not read (an envelope). Needs `#agentTower.notifications.enabled#`."
+          "markdownDescription": "Notify when a conversation stops with a reply you have not read. Its row in the **Conversations** sidebar also shows a bell until you read the reply. You get the notification only for a conversation shown in a tab or in the **Agent Tower Chat** sidebar of a VS Code window on this machine. Temporary conversations and conversations a supervisor manages don't get this notification. If you wrote nothing during the turn, you also get no notification when the turn started with a scheduled prompt, a wake-up, an outside event, or a message from a supervisor acting on your behalf, another conversation, or a running sub-agent. Needs `#agentTower.notifications.enabled#`."
         },
         "agentTower.notifications.waiting": {
           "type": "boolean",
@@ -1717,6 +2008,35 @@
           "default": true,
           "markdownDescription": "Hide background runs, sub-agents and empty conversations in the **Conversations** list."
         },
+        "agentTower.sessions.newConversationAgents": {
+          "type": "object",
+          "properties": {
+            "claude": {
+              "type": "boolean",
+              "description": "Claude Code"
+            },
+            "codex": {
+              "type": "boolean",
+              "description": "Codex"
+            },
+            "antigravity": {
+              "type": "boolean",
+              "description": "Antigravity"
+            },
+            "opencode": {
+              "type": "boolean",
+              "description": "OpenCode"
+            }
+          },
+          "additionalProperties": false,
+          "default": {
+            "claude": true,
+            "codex": true,
+            "antigravity": true,
+            "opencode": true
+          },
+          "markdownDescription": "Choose which agents appear in the **New** bar's agent menu in the **Conversations** sidebar, in **New Conversation in This Group** and when you set up a scheduled task to start a new conversation. An agent whose program Agent Tower can't find on this machine is left out whether or not it is ticked, and comes back once you install it; the Settings editor can't grey out its check box. Run [Agent Tower: Install an Agent…](command:agentTower.installAgent) to see which agents are installed or add one that's missing. If the **New** bar's current agent is turned off or not installed, the bar shows the next installed agent that's turned on; if there is none, the bar keeps the current agent, unless that agent isn't installed and another agent is. This setting does not affect existing conversations, existing scheduled tasks or commands that name an agent, such as **New Codex Conversation in a Tab**."
+        },
         "agentTower.temporaryConversations.deleteAfterMinutes": {
           "type": "number",
           "default": 10,
@@ -1731,10 +2051,53 @@
           "maximum": 1000,
           "markdownDescription": "How many messages two conversations can send each other in any 10 minutes before the next one is refused. The count includes messages in both directions through Agent Tower and Claude Code's `SendMessage`. The sender is told how long to wait before sending again: until the earliest counted message is 10 minutes old. A supervisor that leads either conversation gets a notice when a message is refused. `0` sets no limit."
         },
-        "agentTower.chat.model": {
+        "agentTower.supervisors.noticeBatchMinutes": {
+          "type": "integer",
+          "default": 10,
+          "minimum": 0,
+          "maximum": 60,
+          "scope": "application",
+          "markdownDescription": "%agentTower.supervisors.noticeBatchMinutes.description%"
+        },
+        "agentTower.chat.claudeNewConversationModel": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, or any other provider/model, such as amazon-bedrock/us.xai.grok-4.7, for OpenCode. Setting this value does not select an agent. New Conversation starts the agent shown on the New bar in the Conversations sidebar. If you use Choose Model for New Conversations to pick another agent's model, the command also selects that agent on the bar. Existing conversations keep their models. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models. OpenCode asks you to choose a model at the first message and uses it for later OpenCode conversations. Agent Tower saves the choice in this setting only when agentTower.chat.engine is opencode. Your choice on the OpenCode chat page leaves the New Conversation agent unchanged."
+          "markdownDescription": "Leave empty to start new Claude Code conversations with the model you used last. To use a fixed model, enter a Claude Code alias such as `sonnet` or `opus`, or a full model ID without the `claude/` prefix. Existing conversations keep the model they last used; only one with no record of it opens with this one."
+        },
+        "agentTower.chat.claudeNewConversationEffort": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new Claude Code conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model offers: `low`, `medium`, `high`, `xhigh` or `max`. Existing conversations keep the effort they last used; only one with no record of it opens with this one."
+        },
+        "agentTower.chat.codexNewConversationModel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new Codex conversations with `model` from `config.toml`, or with Codex's default model if the file names none. To use a fixed model, enter a Codex model ID such as `gpt-5.5` without the `codex/` prefix. Existing conversations keep the model they last used."
+        },
+        "agentTower.chat.codexNewConversationEffort": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new Codex conversations with the effort you used last with the conversation's model, or with `model_reasoning_effort` from `config.toml` if you haven't chosen an effort for it. To use a fixed effort, enter a level the Codex model list gives that model, such as `low`, `medium` or `high`. Existing conversations keep the effort they last used."
+        },
+        "agentTower.chat.antigravityNewConversationModel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new Antigravity conversations with the model you used last. To use a fixed model, enter the model ID that `agy` lists without the `antigravity/` prefix. Existing conversations keep the model they last used."
+        },
+        "agentTower.chat.antigravityNewConversationEffort": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new Antigravity conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model menu shows for that model. Existing conversations keep the effort they last used."
+        },
+        "agentTower.chat.openCodeNewConversationModel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new OpenCode conversations with the model you used last, the first row of **Recent models**. To use a fixed model, enter its OpenCode ID in the form `provider/model`, such as `amazon-bedrock/<model>`. Existing conversations keep the model they last used."
+        },
+        "agentTower.chat.openCodeNewConversationEffort": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Leave empty to start new OpenCode conversations with the effort you used last with the conversation's model. To use a fixed effort, enter a level the model menu shows for that model. Existing conversations keep the effort they last used."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -1750,7 +2113,7 @@
           ],
           "default": "auto",
           "scope": "application",
-          "description": "Whether the model lists of chat tabs and of Choose Model for New Conversations include OpenCode's own free models, which run on opencode.ai. When auto or hide leaves them out, a chat tab still lists the free model its conversation uses, and with auto the command still lists the one in agentTower.chat.model. Set it in your user settings: while conversations run in the background (`agentTower.chat.runInBackground`), one OpenCode serves every window on the machine, so one value applies to all of them."
+          "description": "Whether the model lists of chat tabs and of Choose Model for New Conversations include OpenCode's own free models, which run on opencode.ai. When auto or hide leaves them out, a chat tab still lists the free model its conversation uses, and with auto the command still lists the one in agentTower.chat.openCodeNewConversationModel. Set it in your user settings: while conversations run in the background (`agentTower.chat.runInBackground`), one OpenCode serves every window on the machine, so one value applies to all of them."
         },
         "agentTower.chat.autosave": {
           "type": "boolean",
@@ -1788,10 +2151,31 @@
           "default": false,
           "description": "Hide the Learn Claude Code checklist on a new Claude Code conversation's page."
         },
+        "agentTower.chat.dailyTip": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "On the empty page of a new conversation, show a tip about an Agent Tower feature and a handbook link below the wordmark. All windows show the same tip and switch to the next one each day. Turning this off restores Claude Code's own tips in that spot."
+        },
         "agentTower.chat.respectGitIgnore": {
           "type": "boolean",
           "default": true,
           "description": "Leave the files git ignores (.gitignore and git's other exclude files) out of the @ list in the message box. Files git tracks are listed either way."
+        },
+        "agentTower.chat.replyStreaming": {
+          "type": "string",
+          "enum": [
+            "paragraphs",
+            "lines",
+            "asItArrives"
+          ],
+          "enumDescriptions": [
+            "%agentTower.chat.replyStreaming.paragraphs%",
+            "%agentTower.chat.replyStreaming.lines%",
+            "%agentTower.chat.replyStreaming.asItArrives%"
+          ],
+          "default": "paragraphs",
+          "scope": "application",
+          "description": "%agentTower.chat.replyStreaming.description%"
         },
         "agentTower.chat.useCtrlEnterToSend": {
           "type": "boolean",
@@ -1801,7 +2185,7 @@
         "agentTower.chat.ctrlJInsertsNewline": {
           "type": "boolean",
           "default": true,
-          "description": "Ctrl+J in the message box inserts a newline, as in Claude Code's chat input. When off, Ctrl+J goes to VS Code, where it toggles the panel on Windows and Linux. In Codex conversations, VS Code handles Ctrl+J whether you turn this setting on or off."
+          "description": "Ctrl+J in the message box inserts a newline, as in Claude Code's chat input. When off, Ctrl+J goes to VS Code, where it toggles the panel on Windows and Linux. This setting has no effect in Codex conversations because VS Code handles the shortcut."
         },
         "agentTower.chat.codex.composerEnterBehavior": {
           "type": "string",
@@ -1820,13 +2204,13 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Path to the opencode executable. If it is empty, Agent Tower looks on PATH and in the folders OpenCode's installers use."
+          "markdownDescription": "Path to the opencode executable. If it is empty, Agent Tower looks on PATH and in the folders OpenCode's installers use. To install it, run [Agent Tower: Install an Agent…](command:agentTower.installAgent)."
         },
         "agentTower.chat.opencode.askPermissions": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "scope": "machine",
-          "description": "Ask before OpenCode edits files, runs commands, fetches web pages or reads or writes files outside the project. This replaces the edit, bash (shell on OpenCode 2), webfetch and external_directory rules of your own OpenCode configuration; turn it off to keep those."
+          "description": "Ask before OpenCode edits files, runs commands, fetches web pages or reads or writes files outside the project. Off by default, as in OpenCode itself: your OpenCode configuration's permission rules apply, and without any OpenCode asks only before reading .env files. On, this replaces the edit, bash (shell on OpenCode 2), webfetch and external_directory rules of your OpenCode configuration."
         },
         "agentTower.chat.opencode.environment": {
           "type": "object",
@@ -1861,16 +2245,18 @@
             "auto",
             "claude",
             "codex",
+            "antigravity",
             "opencode"
           ],
           "enumDescriptions": [
-            "The first of Claude Code, Codex and OpenCode whose program is found on this machine, or OpenCode when none is.",
+            "Checks for agent programs on this machine in order (Claude Code, Codex, Antigravity, OpenCode) and selects the first one found, or OpenCode if none is found.",
             "Claude Code: the claude program and its own harness.",
             "Codex: codex app-server and its own harness.",
+            "Antigravity: Google Antigravity's agy acp and its own harness.",
             "OpenCode, with the models of its connected providers."
           ],
           "default": "auto",
-          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower selects the first agent whose program it finds on your machine, in this order: Claude Code, Codex, OpenCode. If it finds none, it picks OpenCode. If you set it to `claude`, `codex` or `opencode`, the bar switches to that agent, as if you had picked it there; switching back to `auto` keeps your selection. `#agentTower.chat.model#` sets the model for new conversations of the agent it names. **New Claude Code Conversation**, **New Codex Conversation in a Tab** and **New OpenCode Conversation** each start their named agent regardless of this setting."
+          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower checks your machine for Claude Code, Codex, Antigravity and OpenCode in that order, selecting the first program it finds or using OpenCode if it finds none. Setting `claude`, `codex`, `antigravity` or `opencode` selects that agent just as picking it on the bar would, and the bar keeps that selection when you switch back to `auto`. The bar skips an agent turned off in `#agentTower.sessions.newConversationAgents#`. This setting does not change which agent starts when you run **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** or **New OpenCode Conversation**. Each agent's own settings, such as `#agentTower.chat.claudeNewConversationModel#`, set the model and effort of its new conversations, and none of them selects an agent."
         },
         "agentTower.chat.claude.channels": {
           "type": "array",
@@ -1887,7 +2273,7 @@
               },
               "program": {
                 "type": "string",
-                "description": "The program to start. Leave it empty for the one on PATH or in the program's own VS Code extension."
+                "markdownDescription": "The program to start. Leave it empty for the one on PATH, in the program's own VS Code extension or where its installers put it. To install it, run [Agent Tower: Install an Agent…](command:agentTower.installAgent)."
               },
               "args": {
                 "type": "array",
@@ -1911,19 +2297,7 @@
             }
           ],
           "scope": "machine",
-          "markdownDescription": "Ways to start Claude Code. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. New conversations use the first, and you can change a conversation's channel under its message box, but reordering the list does not move a conversation that has already started. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
-        },
-        "agentTower.chat.rememberModelPerConversation": {
-          "type": "boolean",
-          "default": true,
-          "scope": "application",
-          "markdownDescription": "Whether this setting is on or off, picking a model in a Claude Code conversation saves it in Claude Code's user settings as the default for new conversations, as Claude Code's own panel does. With the setting on (the default), the conversation also keeps your choice and uses it when you reopen it. With the setting off, the conversation reopens with Claude Code's default model. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
-        },
-        "agentTower.chat.rememberEffortPerConversation": {
-          "type": "boolean",
-          "default": true,
-          "scope": "application",
-          "markdownDescription": "When on (the default), an effort you pick in a Claude Code conversation is kept for that conversation and used when it opens again. When off, the pick is saved as Claude Code's default effort in its user settings instead; Max is not saved there, since Claude Code does not keep it. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
+          "markdownDescription": "Ways to start Claude Code. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. New conversations use the first, and you can change a conversation's channel under its message box, but reordering the list does not move a conversation that has already started. To use the program's own account, run **Sign In to an Agent** for the channel."
         },
         "agentTower.chat.claude.usePythonEnvironment": {
           "type": "boolean",
@@ -1949,17 +2323,11 @@
             "Asks before edits and most commands.",
             "Edits and deletes project files without asking.",
             "Explores and presents a plan before editing.",
-            "Runs even dangerous commands without asking. Requires `#agentTower.chat.claude.allowDangerouslySkipPermissions#`.",
+            "Runs even dangerous commands without asking.",
             "Same as manual."
           ],
           "default": "",
           "markdownDescription": "The permission mode that new Claude Code conversations start in. `default` is the same as `manual`, not Auto."
-        },
-        "agentTower.chat.claude.allowDangerouslySkipPermissions": {
-          "type": "boolean",
-          "default": false,
-          "scope": "machine",
-          "description": "Allow the Bypass permissions mode in Claude Code conversations, in which Claude can run dangerous commands without asking. Use it only in a sandbox with no internet access."
         },
         "agentTower.chat.claude.processWrapper": {
           "type": "string",
@@ -1987,7 +2355,7 @@
               },
               "program": {
                 "type": "string",
-                "description": "The program to start. Leave it empty for the one on PATH or in the program's own VS Code extension."
+                "markdownDescription": "The program to start. Leave it empty for the one on PATH, in the program's own VS Code extension or where its installers put it. To install it, run [Agent Tower: Install an Agent…](command:agentTower.installAgent)."
               },
               "args": {
                 "type": "array",
@@ -2011,7 +2379,7 @@
             }
           ],
           "scope": "machine",
-          "markdownDescription": "Ways to start Codex. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Work\", \"program\": \"/path/to/codex\", \"args\": [\"--profile\", \"work\"] }`. New conversations use the first, and you can change a conversation's channel under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
+          "markdownDescription": "Ways to start Codex. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Work\", \"program\": \"/path/to/codex\", \"args\": [\"--profile\", \"work\"] }`. New conversations use the first, and you can change a conversation's channel under its message box. To use the program's own account, run **Sign In to an Agent** for the channel."
         },
         "agentTower.chat.codex.contextWindow": {
           "type": "object",
@@ -2078,6 +2446,47 @@
           "scope": "application",
           "markdownDescription": "When a command a Codex conversation left running detached with `nohup` or `setsid` is no longer running, Agent Tower notifies the conversation in a turn of its own. It also notifies the conversation when a `claude --bg` session it started finishes, fails, stops, dies or waits for an answer. The conversation gets no notice for a session it stopped itself. Changes that come within 15 seconds of each other share one notice, which waits at most a minute after the first; a conversation gets at most one notice of each kind a minute. Agent Tower sends the notice once the conversation is idle and open in a VS Code window or, while `#agentTower.chat.runInBackground#` is on, in its background process. A change that happens while the conversation is closed is not told when you open it again: opening a conversation never starts a turn. Agent Tower detects detached commands and `claude --bg` sessions only on Linux. Used only while `#agentTower.tokenMode#` is Custom."
         },
+        "agentTower.chat.antigravity.channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The name the chat page shows for this channel."
+              },
+              "program": {
+                "type": "string",
+                "markdownDescription": "The program to start. Leave it empty for agy on PATH, in ~/.local/bin or in ~/.gemini/bin. To install it, run [Agent Tower: Install an Agent…](command:agentTower.installAgent)."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Arguments that go before the extension's own arguments."
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Environment variables for the program."
+              }
+            }
+          },
+          "default": [
+            {
+              "name": "Antigravity"
+            }
+          ],
+          "scope": "machine",
+          "markdownDescription": "Each channel in this list is a way to start Antigravity's `agy`. A channel has a name and can include a program, arguments to pass before the extension's own arguments, and environment variables, as in `{ \"name\": \"API key\", \"env\": { \"GEMINI_API_KEY\": \"...\" } }`. Antigravity conversations run on the first channel. To sign `agy` in, run **Sign In to an Agent** and pick Antigravity; the command then runs `agy acp --login` in a terminal."
+        },
         "agentTower.chat.claude.detachedEndNotices": {
           "type": "boolean",
           "default": true,
@@ -2088,13 +2497,13 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "In an OpenCode conversation, the model can use the work plan's `set_wakeup` tool to set a prompt and a repeat interval of 1 to 1440 minutes. The default is 5 minutes. When this setting is on, Agent Tower sends the prompt each time it is due, once the conversation is idle and a VS Code window shows it in a chat tab or the chat sidebar. It waits 10 seconds after a turn ends before sending. If no window shows the conversation, wake-ups pause. When a window shows it again, Agent Tower sends one message for all missed intervals. If you stop a turn, the wake-up pauses until another turn starts in that conversation. Each wake-up expires seven days after the model sets it. The conversation's Agent map shows when the wake-up is next due. Click **Remove** to cancel it. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "In an OpenCode conversation, the model can use the work plan's `set_wakeup` tool to set a prompt and a repeat interval of 1 to 1440 minutes. The default is 5 minutes. When this setting is on, Agent Tower sends the prompt each time it is due, once the conversation is idle and a VS Code window shows it in a chat tab or the chat sidebar. It waits 10 seconds after a turn ends before sending. Wake-ups pause while no window shows the conversation, and Agent Tower sends one message for all missed intervals when a window shows it again. If you stop a turn, the wake-up pauses until another turn starts in that conversation. Each wake-up expires seven days after the model sets it. The conversation's Agent map shows when the wake-up is next due. Click **Remove** to cancel it. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.opencode.detachedEndNotices": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Linux only: when Agent Tower finds that a command an OpenCode conversation left running with `nohup` or `setsid` has ended, it notifies the conversation in a separate turn. One of the conversation's own shell commands must have named the program. A helper that a tool starts on its own gets no notice. Agent Tower reports a command's end once, and only if it ends while a VS Code window shows the conversation. Opening the conversation does not start a turn. Commands that end within 15 seconds of each other share one notice. Agent Tower waits up to a minute after the first command ends to group the notices and sends the notice once the conversation is idle. On macOS and Windows, Agent Tower cannot list detached commands, so this setting has no effect. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "Linux only: when Agent Tower finds that a command an OpenCode conversation left running with `nohup` or `setsid` has ended, it notifies the conversation in a separate turn. One of the conversation's own shell commands must have named the program. A helper that a tool starts on its own gets no notice. Agent Tower reports a command's end once, and only if it ends while a VS Code window shows the conversation. Opening the conversation does not start a turn. Commands that end within 15 seconds of each other share one notice. Agent Tower waits up to a minute after the first command ends to group command endings into one notice, which it sends once the conversation is idle. On macOS and Windows, Agent Tower cannot list detached commands, so this setting has no effect. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.workPlan": {
           "type": "boolean",
@@ -2156,14 +2565,14 @@
             "Editor tab"
           ],
           "default": "panel",
-          "markdownDescription": "With `panel` (Editor tab, the default), **Agent Tower: Open**, available from the Agent Tower button in each editor's title bar and the Agent Tower item on the right of the status bar, shows the last-used chat tab or starts a conversation in a new tab if no chat tab is open; with `sidebar` (Side bar), it shows the chat sidebar with its current conversation. **New Conversation**, each agent's **New ... Conversation** command, and Ctrl+Shift+Esc (Cmd+Shift+Esc on macOS, Shift+Alt+Y on Windows) save `panel` to your user settings; **Open the Chat Sidebar** saves `sidebar`."
+          "markdownDescription": "With `panel` (Editor tab, the default), **Agent Tower: Open**, available from the Agent Tower button in each editor's title bar, shows the last-used chat tab or starts a conversation in a new tab if no chat tab is open; with `sidebar` (Side bar), it shows the chat sidebar with its current conversation. **New Conversation**, each agent's **New ... Conversation** command, and Ctrl+Shift+Esc (Cmd+Shift+Esc on macOS, Shift+Alt+Y on Windows) save `panel` to your user settings; **Open the Chat Sidebar** saves `sidebar`."
         },
         "agentTower.chat.tabBarButton": {
           "type": "string",
           "enum": ["tab", "sidebar", "off"],
-          "enumDescriptions": ["The button runs Agent Tower: Open, which uses agentTower.chat.preferredLocation to show the last-used chat tab (or start a conversation in a new tab if none is open) or the chat sidebar.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation in a Tab button either."],
+          "enumDescriptions": ["Runs Agent Tower: Open. The command uses agentTower.chat.preferredLocation to show the chat sidebar or the last-used chat tab. If it targets a tab and no chat tab is open, it starts a conversation in a new tab.", "Opens the chat sidebar with its current conversation.", "Hides the Agent Tower, Codex and hierarchy buttons."],
           "default": "tab",
-          "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's logo shows where Codex's program was found: New Codex Conversation in a Tab, except while the Agent Tower button starts Codex too; with `sidebar`, Agent Tower: Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there."
+          "markdownDescription": "Controls the Agent Tower button in the editor title bar. Open Codex starts a new Codex conversation in the chat sidebar with `sidebar` and in a tab otherwise. When Agent Tower finds the Codex program, a button with the Codex logo appears beside the Agent Tower button. With `tab`, the Codex button runs New Codex Conversation in a Tab. If New Conversation already starts Codex, there is no Codex button. With `sidebar`, the Codex button runs Agent Tower: Open Codex Sidebar to show the sidebar's Codex conversation or start one there. The hierarchy button follows these buttons and runs Agent Tower: Show Conversation Dependencies."
         },
         "agentTower.chat.openOnStartup": {
           "type": "boolean",
@@ -2281,7 +2690,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Time each key you type into a chat page's message box, from the key going down to the end of the frame that shows it. A key slower than `#agentTower.chat.typingDelayLogAbove#` goes into the Agent Tower Chat log with its conversation, how many rows the page's log has and the kind of key, never what you typed; **Show Typing Delay** shows the figures of the latest 300 keys. Off, no key is timed. Changes take effect at once."
+          "markdownDescription": "Time each key you type into a chat page's message box, from the key going down to the end of the frame that shows it. A key slower than `#agentTower.chat.typingDelayLogAbove#` goes into the Agent Tower Chat log with its conversation, how many rows the page's log has and the kind of key, never what you typed. **Show Typing Delay** gives the median, the 95th percentile and the slowest of the latest 300 times. Off, no key is timed. Changes take effect at once."
         },
         "agentTower.chat.typingDelayLogAbove": {
           "type": "number",
@@ -2329,12 +2738,32 @@
         "agentTower.chat.runInBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on (the default), Claude Code, Codex and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window lets a Claude Code turn finish, unless it is waiting for your approval, for an answer to a question or for an MCP server's form, and stops Codex and OpenCode turns. With no turn running, closing or reloading the window also stops Claude Code's background commands and subagents within two seconds. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
+          "markdownDescription": "When on (the default), Claude Code, Codex, Antigravity and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, conversations run in the window. Closing a chat tab stops its turn. Closing or reloading the window lets a Claude Code turn finish unless it is waiting for your approval, an answer to a question or an MCP server's form. It stops Codex, Antigravity and OpenCode turns. If no turn is running when you close or reload the window, Claude Code's background commands and subagents stop within two seconds. Changes take effect when you reload the window. To stop both the background process and the conversations it runs, use **Agent Tower: Stop Background Conversations**."
+        },
+        "agentTower.chat.scheduledTasks": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Show the **Scheduled tasks** tab in the bottom panel, with the commands **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**. A scheduled task sends a prompt to one of your conversations at the times you choose. Tasks run through Agent Tower's background process and require both this setting and `#agentTower.chat.runInBackground#` to be on."
+        },
+        "agentTower.chat.scheduledTasksRemoveOneTimeAfterDays": {
+          "type": "integer",
+          "default": 3,
+          "minimum": 0,
+          "maximum": 3650,
+          "scope": "application",
+          "markdownDescription": "%agentTower.chat.scheduledTasksRemoveOneTimeAfterDays.description%"
+        },
+        "agentTower.chat.scheduledNewConversations": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Let a scheduled task start a new conversation each time it runs, using your choice of folder, agent, model, effort and mode, instead of sending its prompt to an existing conversation. It can start an ordinary conversation or a temporary one, which stays out of the Conversations list and is deleted `#agentTower.temporaryConversations.deleteAfterMinutes#` minutes after its turn ends unless you open it. With this setting off, such tasks stay listed in the Scheduled tasks view and do not run. Used only while `#agentTower.chat.scheduledTasks#` is on."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Reopen the chat tabs that were open when the window closed but that VS Code did not restore, as can happen after the window lost its remote connection; the status bar says how many for ten seconds. Tabs you closed stay closed: one that VS Code brings back because it quit without saving its tabs is closed again."
+          "markdownDescription": "Reopen the chat tabs that were open when the window closed but that VS Code did not restore, as can happen after the window lost its remote connection; the status bar says how many for ten seconds. Tabs you closed stay closed; if VS Code quit without saving its tabs and brings one back, Agent Tower closes it again."
         },
         "agentTower.chat.promptSuggestions": {
           "type": "boolean",
@@ -2360,13 +2789,13 @@
             "opencode"
           ],
           "enumDescriptions": [
-            "No link above TODO comments, and no file is read for them.",
-            "Implement with Claude Code, while Agent Tower finds Claude Code's program.",
-            "Implement with Codex, while Agent Tower finds Codex's program.",
-            "Implement with OpenCode, while Agent Tower finds OpenCode's program."
+            "No link. Agent Tower does not read files to look for TODO comments.",
+            "Implement with Claude Code, shown while Agent Tower finds its program.",
+            "Implement with Codex, shown while Agent Tower finds its program.",
+            "Implement with OpenCode, shown while Agent Tower finds its program."
           ],
           "default": "codex",
-          "markdownDescription": "Choose which agent's **Implement with ...** link appears above each TODO comment; selecting the link starts a conversation with that agent in **Agent Tower Chat** in the sidebar. The default is `codex`; use `off` to hide the link and stop Agent Tower from reading files to look for TODO comments."
+          "markdownDescription": "Choose which agent's **Implement with ...** link appears above each TODO comment. Selecting the link starts a conversation with that agent in **Agent Tower Chat** in the sidebar. The default is `codex`. Choose `off` to hide the link and stop Agent Tower from scanning files for TODO comments."
         },
         "agentTower.chat.pinPrompt": {
           "type": "boolean",
@@ -2396,6 +2825,18 @@
           "scope": "application",
           "markdownDescription": "Have the model keep a short summary and status of each Claude Code and Codex conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Tower when the conversation is clicked. Used only while `#agentTower.tokenMode#` is Custom."
         },
+        "agentTower.chat.resources": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Let Claude Code, Codex and OpenCode conversations register the files, folders and git worktrees they make on this machine. A conversation's **Delete...** then lists them so you can remove them along with the conversation. Used only while `#agentTower.tokenMode#` is Custom."
+        },
+        "agentTower.chat.scheduleTools": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "While `#agentTower.chat.scheduledTasks#` is on, give each Claude Code, Codex and OpenCode conversation tools to request its own scheduled task. The task waits for your approval in the Scheduled tasks view. Used only while `#agentTower.tokenMode#` is Custom."
+        },
         "agentTower.chat.tellClaudeYourTimeZone": {
           "type": "boolean",
           "default": true,
@@ -2407,6 +2848,12 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "While this setting is on, Agent Tower's Codex chat page sends Codex the time zone where you read the chat with each message, as Codex's own page does. Once a page has sent your zone in a conversation, Agent Tower skips the extra note. In `codex exec`, the terminal client, and sub-agents, no page sends your zone, so Agent Tower tells Codex your zone when it differs from the zone on the machine running Codex, so you get times in your zone. The note takes about 90 tokens and repeats after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
+        },
+        "agentTower.chat.tellAntigravityYourTimeZone": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "When your time zone differs from the Antigravity machine's time zone (for example, over Remote-SSH), Agent Tower sends the model a note with your time zone. It sends the note (about 90 tokens) with your first message, after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.tellOpenCodeYourTimeZone": {
           "type": "boolean",
@@ -2478,13 +2925,13 @@
       {
         "command": "agentTower.chat.toggleFocusView",
         "key": "ctrl+alt+f",
-        "when": "activeCustomEditorId == 'agentTower.chat.chat' && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'"
+        "when": "activeCustomEditorId == 'agentTower.chat.chat' && !agentTower.chat.sidebarAhead && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'"
       },
       {
         "command": "agentTower.chat.toggleFocusView",
         "args": { "where": "sidebar" },
         "key": "ctrl+alt+f",
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus)"
       },
       {
         "command": "agentTower.chat.newConversationFromPage",
@@ -2656,12 +3103,12 @@
       {
         "id": "agentTower.chatWalkthrough",
         "title": "Get started with Agent Tower",
-        "description": "Talk to Claude Code, Codex and OpenCode in chat tabs, and keep track of every conversation.",
+        "description": "Talk to Claude Code, Codex, Antigravity and OpenCode in chat tabs, and keep track of every conversation.",
         "steps": [
           {
             "id": "agentTower.chatWalkthrough.welcome",
             "title": "Your AI coding partners",
-            "description": "Agent Tower runs conversations with Claude Code, Codex and OpenCode in its own chat pages, where each agent can read and edit files and run terminal commands.",
+            "description": "Agent Tower runs conversations with Claude Code, Codex, Antigravity and OpenCode in its own chat pages, where each agent can read and edit files and run terminal commands.",
             "media": { "markdown": "images/walkthrough/welcome.md" }
           },
           {
@@ -2701,5 +3148,8 @@
     "@vscode/codicons": "0.0.45",
     "markdown-it": "15.0.3",
     "polygon-clipping": "0.15.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

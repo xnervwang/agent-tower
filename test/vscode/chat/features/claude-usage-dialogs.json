@@ -1,0 +1,18 @@
+{
+  "id": "claude-usage-dialogs",
+  "what": "The Context usage dialog of a Claude Code page sized as Claude Code's panel sizes it in its new look: at most 466px wide and the page less 32px, in the chat's font size with the count of tokens 1px larger in the strong ink, Compact 26px high and a bar 10px high on the stronger hairline, in Dark Modern and Light Modern",
+  "steps": [
+    "claude-usage-dialogs"
+  ],
+  "looks": [
+    "claude-usage-dialogs-01-context-dark",
+    "claude-usage-dialogs-02-context-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

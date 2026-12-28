@@ -13,8 +13,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const X = require('../../media/claude-extras.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test("a web search's row is named Web search", () => {
   assert.match(PAGE, /if \(item\.name === 'WebSearch'\) return \{ name: 'Web search', summary: String\(item\.summary \|\| ''\) \};/);

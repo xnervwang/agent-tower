@@ -1,0 +1,14 @@
+{
+  "id": "plan-notice",
+  "what": "A row above the plan that the conversation's agent puts there, for example when its work plan plugin is not installed, and that runs the agent's command when clicked",
+  "steps": [
+    "plan-notice"
+  ],
+  "looks": [
+    "plan-notice",
+    "plan-notice-hover"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

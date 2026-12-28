@@ -16,10 +16,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const M = require('../../media/codex-messages.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const SHARED = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const SHARED = chatText.style();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.css'), 'utf8');
 /* The declarations of the rule with exactly `selector` in `css`, '' for none. */
 const rule = (css, selector) => {
@@ -173,9 +174,9 @@ test("a supervisor's message and another conversation's keep their time where th
 test("the page fills the Codex page's part after the badge, the time floats, and the badge is a block of its own", () => {
   assert.match(PAGE, /paintWakeup\(entry, item\);\n\s*paintLineMsg\(entry, item\);\n\s*paintReview\(entry, item\);\n\s*paintSentGoal\(entry, item\);\n\s*if \(CM\) CM\.userEntry\(entry\);/,
     'userEntry runs after paintWakeup on each fill');
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s*if \(entry\.body\.firstChild !== entry\.wake\) entry\.body\.prepend\(entry\.wake\);/,
+  assert.match(PAGE, /if \(LOOK === 'codex'\) \{\n\s*if \(entry\.body\.firstChild !== entry\.wake\) entry\.body\.prepend\(entry\.wake\);/,
     'the badge is the first thing in the words on a Codex page');
   assert.match(rule(SHARED, '.msg.user .meta'), /float: left;/, 'the time floats at the start of the words');
-  const badge = rule(CSS, 'body[data-agent="Codex"] .msg.user .bubble > .wake-badge');
+  const badge = rule(CSS, 'body[data-look="codex"] .msg.user .bubble > .wake-badge');
   for (const d of ['display: block;', 'width: fit-content;', 'margin: 1px 0 8px;']) assert.ok(badge.includes(d), d);
 });

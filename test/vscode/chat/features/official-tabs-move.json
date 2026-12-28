@@ -1,0 +1,20 @@
+{
+  "id": "official-tabs-move",
+  "what": "Conversations open in Claude Code's panel are offered to be moved to Agent Tower: a start beside one of the extensions Agent Tower replaces takes the question as asked when the window has no such tab, Move Conversations from Claude Code's Panel and Codex's Page asks about the tab all the same, the first start after that extension is uninstalled asks once more and the start after that does not; a move the window's reload cuts short while it waits for the tab's process to end is finished at the next start, the conversation opened in Agent Tower's chat page; a tab no message was sent in, whose conversation has no transcript, gets a new Claude Code conversation in its editor group, the question saying it has no message yet, and no page that says the conversation could not be opened; and with no such tab the command says there is nothing to move, in a notification shown whole with an OK button",
+  "steps": [
+    "official-move"
+  ],
+  "looks": [
+    "om1-command-asks",
+    "om2-asked-after-uninstall",
+    "om3-moved-after-reload",
+    "om4-nothing-to-move",
+    "om5-empty-asks",
+    "om6-empty-moved"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.moveOfficialTabs"
+  ],
+  "views": []
+}

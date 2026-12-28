@@ -96,7 +96,7 @@ async function measure(t, chat, where, look, part) {
   check(w.expanded === 'false' && seen.work >= 1 && seen.workShown === 0, `${where}: it folds the review’s work away`, { expanded: w.expanded, work: seen.work, shown: seen.workShown });
   /* The pictures are named where they are taken, as the feature list looks for them. */
   const pic = { features: ['codex review prompt'], part,
-    expect: `A Codex conversation ${where}: your message "Draft a dry-run for the importer." in its blue box with a bar down its left and its time on its first line, the reply "Here is the plan.", then the review's prompt "${PROMPT}" in the same kind of box, as wide, with its time on its first line; under it a grey line "Worked" with a chevron pointing right; under that the reply "${REPLY}". No line across the log saying Code review, and no Shell git diff row.` };
+    expect: `A Codex conversation ${where}: your message "Draft a dry-run for the importer." in its box of Codex's green, a faint green fill with a green bar down its left, and its time on its first line, the reply "Here is the plan.", then the review's prompt "${PROMPT}" in the same kind of box, as wide, with its time on its first line; under it a grey line "Worked" with a chevron pointing right; under that the reply "${REPLY}". No line across the log saying Code review, and no Shell git diff row.` };
   if (look === 'cx-cxreview-02-side') await shot('cx-cxreview-02-side', pic);
   else await shot('cx-cxreview-01-folded', pic);
   await chat.evaluate(() => document.querySelector('#log .review-start + .cx-worked').click());
@@ -149,6 +149,7 @@ async function run(t) {
     const area = /Secondary$/.test(where.viewId) ? AUX : SIDE;
     const engineWas = await call('const i = vscode.workspace.getConfiguration("agentTower.chat").inspect("engine"); return i ? i.globalValue : undefined;');
     const setEngine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg, vscode.ConfigurationTarget.Global); return true;', v);
+    const openWas = await page.locator(area).first().isVisible().catch(() => false);
     try {
       await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
       await setEngine('codex');
@@ -158,6 +159,13 @@ async function run(t) {
     } finally {
       await setEngine(engineWas);
       await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+      /* The side bar closed again where it was not open: one left open takes room from the editor area of the steps
+         after this one. */
+      if (!openWas) {
+        await call('await vscode.commands.executeCommand(arg); return true;', area === AUX ? 'workbench.action.closeAuxiliaryBar' : 'workbench.action.closeSidebar').catch(() => {});
+        const shut = await until(async () => (!(await page.locator(area).first().isVisible().catch(() => false)) ? true : null), 5000);
+        check(!!shut, 'the side bar is closed again, as it was before the step');
+      }
     }
   } finally {
     await cx.dropStandIn(call);

@@ -1,0 +1,13 @@
+{
+  "id": "claude-file-card-folder-line",
+  "what": "The folder line of Claude Code's request card for a file, as its panel's new look draws it: at 12/13 of the chat's text (12px), the folder taking the room the counts leave it and wrapping after its slashes only, so that an Edit's \"+N −N\" stays at the right end of the folder's first line however long the folder is",
+  "steps": [
+    "cards-file"
+  ],
+  "looks": [
+    "cards-file-07-long-folder"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

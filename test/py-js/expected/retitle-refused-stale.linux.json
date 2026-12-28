@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.title.json": "{\n \"format\": 1,\n \"title\": \"Old\",\n \"by\": \"extension\",\n \"at\": 5\n}\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: the title has \"50%\", a percentage, which goes stale; name the work instead.\n"
+}

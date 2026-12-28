@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.titling.json/kept": "x\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not noted: the titling record could not be written ([WinError 5] Access is denied: '{ROOT}/data\\\\aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.titling.json<masked>' -> '{ROOT}/data\\\\aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.titling.json').\n"
+}

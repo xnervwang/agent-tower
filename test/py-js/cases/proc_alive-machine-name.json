@@ -1,0 +1,224 @@
+{
+ "module": "proc_alive",
+ "env": {
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux-host:build-7.example:pid:[4026532001]"
+ },
+ "calls": [
+  {
+   "function": "machine_name"
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux-host:build-7.example:pid:[4026532001]"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "darwin:macbook.local"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "win32:desk-01"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:abc:"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "odd domain:/x"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:a:pid:[1]:pid:[2]"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:a\rb:pid:[12]"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:a\u2028b\u2029c:pid:[12]"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:a\nb:pid:[12]"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:abc:pid:[12]\n"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:abc:pid:[12]\n\n"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:abc:pid:[12]\r\n"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:abc:pid:[\u0661\u0662]"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:abc:pid:[\uff11\uff12]"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux:abc:pid:[]"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "LINUX:abc:pid:[1]"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "linux-host::pid:[7]"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "x\ud83d\ude00y"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    "\u00e9t\u00e9"
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    -3
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    1.5
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    5e-05
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    123456.789
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    true
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    false
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    [
+     "a",
+     1
+    ]
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    {
+     "a": "b"
+    }
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    [
+     null,
+     true,
+     2.5
+    ]
+   ]
+  },
+  {
+   "function": "machine_name",
+   "args": [
+    {
+     "k": {
+      "n": [
+       1
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "calls": [
+  {
+   "value": {
+    "pattern": "[A-Za-z0-9_.:\\\\/+-]<masked>"
+   }
+  }
+ ]
+}

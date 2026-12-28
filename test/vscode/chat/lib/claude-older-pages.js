@@ -101,7 +101,9 @@ function placeOf(text = '') {
   const lines = log.querySelectorAll('.compaction');
   const line = lines.length ? lines[lines.length - 1] : null;
   const b = [...log.querySelectorAll('button')].find((x) => x.getClientRects().length && (x.classList.contains('earlier-btn') || /older messages/i.test(x.textContent || '')));
-  const rows = [...log.children].filter((n) => n.dataset && n.dataset.id && !/-(?:row|interrupted)$/.test(n.dataset.id) && n.getClientRects().length);
+  /* The log's rows, those in its blocks (chat.js P.logBlocks) too. */
+  const all = [...log.children].flatMap((n) => (n.classList.contains('log-block') ? [...n.children] : [n]));
+  const rows = all.filter((n) => n.dataset && n.dataset.id && !/-(?:row|interrupted)$/.test(n.dataset.id) && n.getClientRects().length);
   const read = rows.find((n) => n.getBoundingClientRect().bottom - top > 0);
   const block = [...log.children].find((n) => n.classList.contains('earlier') && n.getClientRects().length);
   const same = text ? rows.filter((n) => words(n) === text) : [];
@@ -116,7 +118,7 @@ function placeOf(text = '') {
    for each row that shows any; null with no compaction line. */
 function afterLine() {
   const log = document.getElementById('log');
-  const kids = log ? [...log.children].filter((n) => n.getClientRects().length) : [];
+  const kids = log ? [...log.children].flatMap((n) => (n.classList.contains('log-block') ? [...n.children] : [n])).filter((n) => n.getClientRects().length) : [];
   let i = -1;
   kids.forEach((n, k) => { if (n.classList.contains('compaction') || n.querySelector('.compaction')) i = k; });
   if (i < 0) return null;

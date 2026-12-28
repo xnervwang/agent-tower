@@ -5,7 +5,8 @@
 'use strict';
 /*
  * What the conversation host gives the modules that run in it (host.js deps.modules), beyond conversations(), open(),
- * send(), onEvent(), windows() and log():
+ * send(), onEvent(), windows(), log() and emit(name, params) (the notification moduleEvent to every window, which
+ * remote.js connectWindow's onModuleEvent hears):
  *
  *   sessions()             the session table of src/supervisors/service.js: [{ key, sourceId, sessionId, engine, label,
  *                          title, cwd, activity, running, waitingFor, lastUserAt, lastActiveAt, createdAt, plan, open,
@@ -26,81 +27,121 @@
  *                          running, so that a host no window is attached to can end.
  *   hostKeyOf(sourceId, sessionId), sessionKeyOf(hostKey)
  *                          a conversation's key in the host (`<engine>:<id>`) and in the session table
- *   record(hostKey)        { key, id, engine, title, cwd, status, waitingKind, waitingTool, lastUserAt, state, attached },
- *                          or null when the host does not have it open
- *   create(cwd, opts)      a new conversation, open in the host: { key, id, engine, epoch, seq, snap }
- *   deliver(hostKey, text) hands `text` to the conversation as the user's next message without waiting for the turn:
+ *   record(hostKey)        { key, id, engine, title, cwd, status, waitingKind, waitingTool, lastUserAt, state, attached,
+ *                          channel, permission }, or null when the host does not have it open: `channel` the name of the
+ *                          channel it runs on ('' when its engine does not say), `permission` its permission mode as
+ *                          src/schedules/permission.js reads it for its engine ({ mode, rank }, null when that cannot be
+ *                          read)
+ *   create(cwd, opts)      a new conversation, open in the host: { key, id, engine, epoch, seq, snap }; `opts` as the
+ *                          router's createSession() takes them ({ engine, model, effort, channel, permissionMode }, each
+ *                          engine taking those it knows). It needs no window: the host's engines start it, and its tab
+ *                          opens only when something asks a window for one
+ *   programHere(engine)    Promise of whether the program of `engine` is on this machine, as the windows decide it
+ *                          (chat/src/host/new-engine.js programHere: a channel that names one, or the engine's own
+ *                          lookup finds one): true or false, null when the engine is not loaded here or could not say
+ *   options(hostKey)       the settings the conversation offers now, as its options() gives them: [{ id, name, value,
+ *                          values: [{ value, name, disabledBy? }] }], [] when the host does not have it open
+ *   setOption(hostKey, id, value)
+ *                          changes one of them from the next turn on, as its page's menu does: { outcome: 'set' }, or
+ *                          'refused' with the reason
+ *   models(engine)         the models the host's engines list for `engine`: [{ id, name, efforts? }], `id` without the
+ *                          engine's prefix as createSession() takes it, `efforts` the efforts the model lists, when it
+ *                          lists any
+ *   runsUnasked(engine)    whether the engine's conversations run tools without asking by a setting of the engine's
+ *                          own (OpenCode's permission prompts off), null when that cannot be told
+ *   deliver(hostKey, text, extra)
+ *                          hands `text` to the conversation as the user's next message without waiting for the turn:
  *                          { outcome: 'submitted' } once the conversation took it or keeps it for its next turn
  *                          (src/delivery-receipt.js), or 'notReceived' when the host does not have it open, it waits
  *                          for an approval or an answer (`waiting` true), or it did not take it (its program stopped as
- *                          it came, the host let go of it or is stopping), with the reason; 'uncertain' when that is not
- *                          known. A Codex conversation takes it into the turn
+ *                          it came, the host let go of it or is stopping), with the reason, and `elsewhere` true when
+ *                          another process has it open; 'notReceived' with `waiting` true too while a Claude Code one
+ *                          goes on in a program an earlier host left that no host here reaches (its wouldWait()
+ *                          'left'), the reason saying what the user can do (leftReason()); 'uncertain' when that is not
+ *                          known. `extra`, optional, goes
+ *                          with the message to the conversation's send() over what the engine adds itself
+ *                          (codex-deliver.js extra(), which gives a scheduled task's message to Codex with its
+ *                          turnTrigger); it does not reach a Claude Code conversation through the window that shows
+ *                          it. A Codex conversation takes it into the turn
  *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
  *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
- *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
- *                          message box in a window that shows it, for the user to send (`drafted`); with no window
- *                          showing it, a window whose first folder is its folder opens its tab for that first. Anything
- *                          for a Claude Code conversation a window shows goes through that window, which keeps it in the
- *                          message box (`drafted`) while Claude Code does not trust the folder there. For another
+ *                          (src/message-line.js) is handed on as anything else is, also to one that runs tools without
+ *                          asking. Anything for a Claude Code conversation a window shows goes through that window,
+ *                          which refuses it while Claude Code does not trust the folder there. For another
  *                          conversation's message to a Claude Code conversation, Claude Code's crossSessionInbound
- *                          decides first, as in a window (chat/src/host/engine-source.js deliver): 'refuse' refuses it,
- *                          'hold' keeps it in a window's message box as for one that runs tools without asking, and
- *                          'accept' hands it on even where the conversation runs tools without asking
+ *                          decides first, as in a window (chat/src/host/engine-source.js deliver): 'refuse' and 'hold'
+ *                          refuse it with the reason, and no window is asked to put it in a message box
+ *   inbound(engine, id, { cwd, channel })
+ *                          Claude Code's crossSessionInbound for a conversation of its, open here or not ('refuse',
+ *                          'hold' or ''), as deliver() reads it; '' for another agent's conversation
  *   setModel(hostKey, { model, effort, by })
  *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
  *                          model and effort already; for a conversation the host does not have open, the choice is kept
- *                          for when it opens (the backend's keepSupervisorChoice). A Claude Code or Codex
+ *                          for when it opens (the backend's keepSupervisorChoice). A Claude Code, Codex or Antigravity
  *                          conversation's model file records the change of supervisor `by` ({ key, title }) for the
- *                          window that shows it next. A
- *                          Claude Code conversation's change is refused while the engine's setRemember() says a pick
- *                          would not stay with it (chat/src/host/set-model.js rememberRefusal)
+ *                          window that shows it next
  *   rename(hostKey, title, { by, steward })
  *                          { outcome: 'done' } or 'refused' with a reason; it first records who set the title beside
  *                          the plan (chat/src/host/rename-record.js), `by` 'user' or 'supervisor' with its key
  *   close(hostKey, { abort }) the host lets go of it, stopping what runs when `abort`
  *   events(hostKey, since) { epoch, seq, full, events }: [{ seq, ev }] after `since` while the ring has them, else every
  *                          event so far as plain events, with `full`; null when the host does not have it open
- *   windowAction(name, args, { key })
+ *   windowAction(name, args, { key, first })
  *                          what only a window can do (window-actions.js), asked first of the windows attached to
- *                          conversation `key`
+ *                          conversation `key`; with `first`, of those attached to conversation `first` before them,
+ *                          and the answer says in `tier` which did it (0 for `first`'s, 1 for `key`'s, -1 another)
  *   canStopProcess(sourceId), stopProcess(sourceId, sessionId, proc)
  *                          whether the engine of `sourceId` can stop one of the processes that have a conversation open
  *                          (its stopProcess(), as Claude Code's has), and that stop of process `proc`, a row's `procs`
  *                          entry: Promise of what the engine answers, { stopped, work } or { stopped: false, reason }
- *   handle(name, fn)       answers the windows' request `module { name, args }` with fn(args, { pid }); { dispose }
+ *   handle(name, fn)       answers the windows' request `module { name, args }` with fn(args, { pid, window }), `window`
+ *                          as the host tells it of the window that asks (host.js windowOf: { id, build: { build,
+ *                          installed, version }, live() }), absent when the host does not; { dispose }
+ *   planOf(engine, id)     the plan file of the conversation, '' for an engine that keeps none: in the work plan's data
+ *                          folder of the agent's own folder that the environment of its program names (engineEnv), so
+ *                          that it is where that program keeps it. The session table's `plan`, the files beside it
+ *                          (the latest reply, the title and model records) and Claude Code's crossSessionInbound are
+ *                          read and written there too
+ *   engineEnv(engine, id, channel?), engineEnvs(engine, id)
+ *                          that environment, on the channel it runs on (`channel`, else the one the host's record or
+ *                          the engine's list names), and on each channel for one whose channel is not known (host.js
+ *                          deps: context.js engineEnv); this process's own where the host gives none, as in the checks
  *
  * No editor API here.
  */
 const path = require('path');
-const sourceIds = require('../source-ids');
+const engineRegistry = require('../engines/registry');
 const { KINDS: WAIT_KINDS } = require('../wait-reason');
 const codexDeliver = require('./codex-deliver');
 const { outcomeOf, sameText } = require('../delivery-receipt');
+const permissionModes = require('../schedules/permission');
 
 const LIST_MS = 15000;
 /* How long a window that went away while it delivered a message may still take to have handed it on. */
 const HANDED_WAIT_MS = 300;
-const ENGINE_OF_SOURCE = Object.freeze({ 'claude-code': 'claude', codex: 'codex' });
-const SOURCE_OF_ENGINE = Object.freeze({ claude: 'claude-code', codex: 'codex' });
-const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* Why a Claude Code conversation that goes on in a program an earlier host left (its wouldWait() 'left', `where` naming
+   that program) takes no message handed on: as deliver() answers it, and the window's (chat/src/host/engine-source.js). */
+const leftReason = (where) => `it goes on in ${where || 'a Claude Code process an earlier Agent Tower background process left running'}; no window or host here can reach that process, so nothing sent from here gets to it, and it does not end by itself. It takes messages again once the user stops that process: Switch now over a message held in its tab, or its Stop button`;
+/* The source id of an engine's conversations, the one in use for OpenCode's two, and the engine of a source id; '' for
+   none (src/engines/registry.js). */
+const sourceIdOf = (engine) => engineRegistry.sourceIdOf(engine);
+const engineOfSource = (sourceId) => engineRegistry.engineOfSource(sourceId);
 
-const sourceIdOf = (engine) => (engine === 'opencode' ? sourceIds.opencodeId() : SOURCE_OF_ENGINE[engine] || '');
-const engineOfSource = (sourceId) => (sourceIds.isOpencode(sourceId) ? 'opencode' : ENGINE_OF_SOURCE[sourceId] || '');
-
-/* The plan file of conversation `id` of `engine`, as the chat pages find it, or ''. */
-function planOf(engine, id) {
+/* The plan file of conversation `id` of `engine`, as the chat pages find it, or '': in the agent's own folder that
+   `env` names (CLAUDE_CONFIG_DIR, CODEX_HOME), by default this process's environment. OpenCode's plans are in Agent
+   Tower's own folder. */
+function planOf(engine, id, { env } = {}) {
   try {
     if (engine === 'opencode') return require('../../chat/src/workplan').planPath(id) || '';
     const es = require('../../chat/src/host/engine-source');
     const agent = es.AGENTS.find((a) => a.engine === engine);
-    return agent ? path.join(es.planDirFor(agent), `${id}.json`) : '';
+    return agent ? path.join(es.planDirFor(agent, env ? { env } : {}), `${id}.json`) : '';
   } catch (_) { return ''; }
 }
 
-/* Whether conversation record `rec`'s plan asks the user a question since the user's last message
+/* Whether the plan `file` of conversation record `rec` asks the user a question since the user's last message
    (chat/src/host/plan-asks.js asksAfter). */
-function planAsksOf(rec) {
-  const file = planOf(rec.engine, rec.id);
+function planAsksOf(rec, file) {
   const since = Number(rec.conv && rec.conv.lastUserAt) || 0;
   if (!file || !(since > 0)) return false;
   try {
@@ -128,7 +169,8 @@ function waitingWhy(conv) {
  * unspoken(rec) (optional: whether the record has had no message yet),
  * userAtOf(rec) (optional: when the user last wrote in it), recordOut(rec), send(key, text, extra) (the host's send
  * request), hand(key, text, extra) (the message handed to the conversation with its receipt, src/delivery-receipt.js;
- * null when the host does not have it open),
+ * null when the host does not have it open), reopen(key) (optional: opens a conversation an earlier host let go of that
+ * the host could not open then, for a message that comes for it; resolves to its record, or null for any other key),
  * actions (window-actions.js), runsUnasked(engine) (null when that cannot be told), now(), log(line), inbound({ config,
  * cwd }) (optional, for the checks: Claude Code's crossSessionInbound in place of chat/src/host/peer-inbound.js's
  * reading). A record's `handed` lists the latest messages handed to it with their receipts.
@@ -142,6 +184,30 @@ function createModuleApi(inner) {
   let listed = [];
   let listedAt = 0;
   let listing = null;
+
+  /* The channel conversation `id` of `engine` runs on, as the host's record of it or the engine's list names it, ''
+     when neither does. */
+  const channelFor = (engine, id) => {
+    const rec = inner.records.get(`${engine}:${id}`);
+    const named = rec ? channelOf(rec.conv) : '';
+    if (named) return named;
+    const row = listed.find((r) => r.id === id);
+    return row && typeof row.channel === 'string' ? row.channel : '';
+  };
+  /* The environment conversation `id` of `engine` runs with (inner.engineEnv: its window's, or the machine's, with its
+     channel's variables), from which its engine's folder and its plans' folder follow; undefined where the host gives
+     none, and so this process's own. */
+  const envFor = (engine, id, channel) => {
+    if (typeof inner.engineEnv !== 'function') return undefined;
+    const e = String(engine || ''), i = String(id || '');
+    try { return inner.engineEnv(e, i, typeof channel === 'string' && channel ? channel : channelFor(e, i)) || undefined; } catch (_) { return undefined; }
+  };
+  const envsFor = (engine, id) => {
+    if (typeof inner.engineEnvs !== 'function') return [];
+    try { const l = inner.engineEnvs(String(engine || ''), String(id || '')); return Array.isArray(l) ? l.filter((x) => x && typeof x === 'object') : []; } catch (_) { return []; }
+  };
+  /* The plan file of conversation `id` of `engine` where its own program keeps it. */
+  const planHere = (engine, id, channel) => planOf(engine, id, { env: envFor(engine, id, channel) });
 
   const keyOf = (rec) => {
     const keys = require('../supervisors/keys');
@@ -200,22 +266,23 @@ function createModuleApi(inner) {
       const empty = typeof inner.unspoken === 'function' && inner.unspoken(rec);
       if (empty && !rec.clients.size) continue;
       const c = rec.conv;
-      out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: LABELS[rec.engine] || rec.engine,
+      out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: engineRegistry.labelOf(rec.engine) || rec.engine,
         title: String(c.title || ''), cwd: String(c.cwd || ''), activity: inner.stateOf(rec), running: true, waitingFor: waitingFor(c),
         lastUserAt: userAtOf(rec), lastActiveAt: Number(rec.lastActiveAt) || 0, createdAt: createdOf.get(rec.id) || 0,
-        plan: planOf(rec.engine, rec.id), open: true, shown: rec.clients.size > 0, supervises: true, procs: procsOf(rec.id),
+        plan: planHere(rec.engine, rec.id, channelOf(c)), open: true, shown: rec.clients.size > 0, supervises: true, procs: procsOf(rec.id),
         ...(codexDeliver.unstartedRecord(rec) ? { unstarted: true } : {}), ...(empty ? { empty: true } : {}) });
     }
     for (const r of listed) {
       if (seen.has(r.id) || child(r.id)) continue;
-      const engine = String(r.engine || (b && typeof b.engineOf === 'function' ? b.engineOf(r.id) : '') || 'opencode');
+      /* The router marks every row it lists with its engine; a row whose engine is not known has no key, and is left out. */
+      const engine = String(r.engine || (b && typeof b.engineOf === 'function' ? b.engineOf(r.id) : '') || '');
       const key = require('../supervisors/keys').keyOf(sourceIdOf(engine), r.id);
       if (!key) continue;
       /* A Codex one runs elsewhere, or was active lately, as Codex's own list counts it (chat/src/host/codex-listed.js). */
       const a = (engine === 'codex' && require('../../chat/src/host/codex-listed').activityOfRow(r, now())) || { running: false, activity: 'stopped' };
-      out.push({ key, sourceId: sourceIdOf(engine), sessionId: r.id, engine, label: LABELS[engine] || engine, title: String(r.title || ''),
+      out.push({ key, sourceId: sourceIdOf(engine), sessionId: r.id, engine, label: engineRegistry.labelOf(engine) || engine, title: String(r.title || ''),
         cwd: String(r.cwd || ''), activity: a.activity, running: a.running, waitingFor: a.waitingFor || null, lastUserAt: Number(r.lastUserAt) || 0,
-        lastActiveAt: Number(r.lastActiveAt) || 0, createdAt: Number(r.createdAt) || 0, plan: planOf(engine, r.id), open: false, shown: false,
+        lastActiveAt: Number(r.lastActiveAt) || 0, createdAt: Number(r.createdAt) || 0, plan: planHere(engine, r.id, typeof r.channel === 'string' ? r.channel : ''), open: false, shown: false,
         supervises: true, procs: procsOf(r.id) });
     }
     return out;
@@ -237,19 +304,22 @@ function createModuleApi(inner) {
     if (!rec) return null;
     const c = rec.conv;
     return { key: rec.key, id: rec.id, engine: rec.engine, title: String(c.title || ''), cwd: String(c.cwd || ''), status: c.status === 'working' || c.status === 'waiting' ? c.status : 'idle',
-      waitingKind: String(c.waitingKind || ''), waitingTool: String(c.waitingTool || ''), lastUserAt: Number(c.lastUserAt) || 0, state: inner.stateOf(rec), attached: rec.clients.size };
+      waitingKind: String(c.waitingKind || ''), waitingTool: String(c.waitingTool || ''), lastUserAt: Number(c.lastUserAt) || 0, state: inner.stateOf(rec), attached: rec.clients.size,
+      channel: channelOf(c), permission: permissionModes.read(rec.engine, c, { runsUnasked: () => (inner.runsUnasked ? inner.runsUnasked(rec.engine) : null) }) };
   }
+
+  /* The channel a conversation runs on: Claude Code's conversation names it (channel()), Codex's keeps it (_channel). */
+  const channelOf = (c) => {
+    let v = '';
+    try { v = typeof c.channel === 'function' ? c.channel() : c._channel; } catch (_) { v = ''; }
+    return typeof v === 'string' ? v : '';
+  };
 
   const shownBy = (rec) => (c) => !!rec && rec.clients.has(c);
-  const windowAction = (name, args, { key } = {}) => inner.actions.run(name, args, { prefer: shownBy(inner.records.get(String(key || ''))) });
-
-  /* Whether conversation `rec` runs tools without asking: its own answer, else its engine's; true when unknown. */
-  function unasked(rec) {
-    let v = null;
-    try { if (typeof rec.conv.runsUnasked === 'function') v = rec.conv.runsUnasked(); } catch (_) { v = null; }
-    if (v === null || v === undefined) { try { v = inner.runsUnasked ? inner.runsUnasked(rec.engine) : null; } catch (_) { v = null; } }
-    return v !== false;
-  }
+  const windowAction = (name, args, { key, first } = {}) => {
+    const by = (k) => shownBy(inner.records.get(String(k || '')));
+    return inner.actions.run(name, args, { prefer: first ? [by(first), by(key)] : by(key) });
+  };
 
   /* Why conversation `rec` takes no message while its plan has a question for the user asked after the user's latest
      message there, or ''. */
@@ -257,7 +327,7 @@ function createModuleApi(inner) {
     try {
       const after = Number(rec.conv.lastUserAt) || 0;
       if (!after) return '';
-      const plan = JSON.parse(require('fs').readFileSync(planOf(rec.engine, rec.id), 'utf8'));
+      const plan = JSON.parse(require('fs').readFileSync(planHere(rec.engine, rec.id, channelOf(rec.conv)), 'utf8'));
       if (!require('../folders').planQuestions(plan && plan.nodes).some((q) => Number(q.since) > after)) return '';
       return require('../../chat/src/host/engine-source').busyReason({ activity: 'waiting', waitingFor: { kind: 'planQuestion' } }, rec.engine);
     } catch (_) { return ''; }
@@ -267,27 +337,37 @@ function createModuleApi(inner) {
      (chat/src/host/engine-source.js inboundOf): in Claude Code's configuration folder and the conversation's folder.
      '' for another agent's conversation, or when none applies. inner.inbound stands in for the reading in the checks. */
   function inboundOf(rec) {
-    if (rec.engine !== 'claude') return '';
+    return inboundAt(rec.engine, rec.id, { cwd: String(rec.conv.cwd || ''), channel: channelOf(rec.conv) });
+  }
+  /* inboundOf() for conversation `id` of `engine` whether or not the host has it open: `cwd` and `channel` as its row
+     of sessions() gives them. */
+  function inboundAt(engine, id, { cwd = '', channel = '' } = {}) {
+    if (engine !== 'claude') return '';
     try {
       const agent = require('../../chat/src/host/engine-source').AGENTS.find((a) => a.engine === 'claude');
       const read = typeof inner.inbound === 'function' ? inner.inbound : require('../../chat/src/host/peer-inbound').crossSessionInbound;
-      return String(read({ config: agent.home(process.env, require('os').homedir()), cwd: String(rec.conv.cwd || '') }) || '');
+      return String(read({ config: agent.home(envFor('claude', String(id || ''), String(channel || '')) || process.env, require('os').homedir()), cwd: String(cwd || '') }) || '');
     } catch (_) { return ''; }
   }
 
   /* deliver()'s answer for a receipt's result, with a reason always. */
   const answered = (r) => { const o = outcomeOf(r); return { outcome: o.outcome, reason: o.reason || '' }; };
 
-  async function deliver(hostKey, text) {
-    const rec = inner.records.get(String(hostKey || ''));
+  async function deliver(hostKey, text, extra) {
+    let rec = inner.records.get(String(hostKey || ''));
+    /* One an earlier host let go of that the host could not open then (host.js unhomed) opens now. */
+    if (!rec && typeof inner.reopen === 'function') {
+      try { rec = await inner.reopen(String(hostKey || '')); } catch (e) { return { outcome: 'notReceived', reason: `it could not be opened in the conversation host: ${String((e && e.message) || e).slice(0, 200)}` }; }
+    }
     if (!rec) return { outcome: 'notReceived', reason: codexDeliver.notOpen(codexDeliver.engineOfKey(hostKey)) || 'it is not running in the conversation host' };
     const body = String(text || '');
     let message = false;
-    try { message = require('../../chat/src/shared/message-line').isMessage(body); } catch (_) { message = false; }
+    try { message = require('../message-line').isMessage(body); } catch (_) { message = false; }
     /* For another conversation's message, Claude Code's crossSessionInbound decides first, as in a window: 'refuse'
        takes none, even while the conversation waits for the user. */
     const inbound = message ? inboundOf(rec) : '';
-    if (inbound === 'refuse') return { outcome: 'notReceived', reason: require('../../chat/src/host/engine-source').REFUSED };
+    const reasons = require('../../chat/src/host/engine-source');
+    if (inbound === 'refuse') return { outcome: 'notReceived', reason: reasons.REFUSED };
     const why = codexDeliver.waiting(rec.engine, rec.conv) || waitingWhy(rec.conv);
     if (why) return { outcome: 'notReceived', reason: why, waiting: true };
     /* A Claude Code conversation another process has open, with no program of its own here, keeps a message from its
@@ -295,7 +375,10 @@ function createModuleApi(inner) {
        elsewhere is not taken then, so that its sender can reach the process that has it (an inbox socket). */
     let away = null;
     try { away = rec.engine === 'claude' && typeof rec.conv.wouldWait === 'function' ? rec.conv.wouldWait() : null; } catch (_) { away = null; }
-    if (away && away.reason === 'elsewhere') return { outcome: 'notReceived', reason: `it is open in ${away.where}, which has to let it go first`, waiting: true };
+    if (away && away.reason === 'elsewhere') return { outcome: 'notReceived', reason: `it is open in ${away.where}, which has to let it go first`, waiting: true, elsewhere: true };
+    /* Nor while it goes on in a program an earlier host left whose runner still holds its input: no host here reaches
+       that program, which does not end by itself, and a message kept here would wait for as long as it runs. */
+    if (away && away.reason === 'left') return { outcome: 'notReceived', reason: leftReason(away.where), waiting: true };
     if (message && codexDeliver.unstartedRecord(rec)) return { outcome: 'notReceived', reason: codexDeliver.UNSTARTED };
     /* A read-only sub-agent takes nothing from elsewhere; its page shows no message box. */
     let ro = '';
@@ -303,32 +386,23 @@ function createModuleApi(inner) {
     if (ro) return { outcome: 'notReceived', reason: 'its chat page shows no message box for it' };
     /* A Codex conversation whose plan asks the user a question since the user's last message, with no turn running,
        takes no message from another conversation (codex-deliver.js PLAN_ASKS). */
-    if (message && rec.engine === 'codex' && rec.conv.status !== 'working' && planAsksOf(rec)) return { outcome: 'notReceived', reason: codexDeliver.PLAN_ASKS, waiting: true };
+    if (message && rec.engine === 'codex' && rec.conv.status !== 'working' && planAsksOf(rec, planHere(rec.engine, rec.id, channelOf(rec.conv)))) return { outcome: 'notReceived', reason: codexDeliver.PLAN_ASKS, waiting: true };
     /* Nor another conversation's message while a question its plan put to the user since the user's last message
        waits, as in a window (chat/src/host/engine-source.js deliver). */
     if (message) {
       const asks = planAsks(rec);
       if (asks) return { outcome: 'notReceived', reason: asks, waiting: true };
     }
-    /* Another conversation's message waits in a window's message box for the user where the conversation runs tools
-       without asking, unless crossSessionInbound is 'accept', and wherever it is 'hold', as in a window. */
-    if (message && (inbound === 'hold' || (inbound !== 'accept' && unasked(rec)))) {
-      /* With no window showing it, a window whose first folder is its folder opens its tab first, as for a
-         supervisor's message (host-supervisors.js). */
-      if (!rec.clients.size) await windowAction('openHere', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, folder: String(rec.conv.cwd || '') }, { key: rec.key });
-      const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
-      const held = inbound === 'hold' ? 'its user set Claude Code\'s "crossSessionInbound" to "hold"' : 'it runs tools without asking';
-      if (r.outcome === 'noWindow') return { outcome: 'notReceived', reason: `${held}, so a message from another conversation waits in its message box for the user, and no VS Code window shows it or has its folder as its first folder to open it` };
-      return r;
-    }
-    /* A Claude Code conversation a window shows is handed what comes through that window, which keeps it in the
-       message box while Claude Code does not trust the folder there (chat/src/host/engine-source.js deliver). What the
-       window hands on reaches the conversation through this host, whose receipt for it says whether it was taken; a
-       window that went away first may have handed it on already, which is looked for before the host sends it itself. */
+    /* Nor another conversation's message to a Claude Code conversation whose crossSessionInbound is 'hold', as in a
+       window; no window is asked to put it in a message box. */
+    if (message && inbound === 'hold') return { outcome: 'notReceived', reason: reasons.HELD };
+    /* A Claude Code conversation a window shows is handed what comes through that window, which refuses it while
+       Claude Code does not trust the folder there (chat/src/host/engine-source.js deliver). What the window hands on
+       reaches the conversation through this host, whose receipt for it says whether it was taken; a window that went
+       away first may have handed it on already, which is looked for before the host sends it itself. */
     if (rec.engine === 'claude' && rec.clients && rec.clients.size > 0) {
       const since = Number(rec.handedSeq) || 0;
       const r = await windowAction('deliver', { sourceId: sourceIdOf(rec.engine), sessionId: rec.id, text: body }, { key: rec.key });
-      if (r && r.outcome === 'drafted') return r;
       const handed = () => (Array.isArray(rec.handed) ? rec.handed : []).find((h) => h.seq > since && sameText(h.text, body));
       let h = handed();
       const windowSaid = r && !['noWindow', 'notHere', 'uncertain', 'failed'].includes(r.outcome);
@@ -338,13 +412,15 @@ function createModuleApi(inner) {
     }
     /* The conversation's own receipt (src/delivery-receipt.js) says whether it took the message: one whose program
        stopped as it came, or that the host let go of meanwhile, did not, and the answer says why. */
+    const more = Object.assign({}, codexDeliver.extra(rec.engine, body) || {}, extra && typeof extra === 'object' && !Array.isArray(extra) ? extra : {});
+    const sendExtra = Object.keys(more).length ? more : undefined;
     if (typeof inner.hand === 'function') {
-      const got = inner.hand(rec.key, body, codexDeliver.extra(rec.engine));
+      const got = inner.hand(rec.key, body, sendExtra);
       if (!got) return { outcome: 'notReceived', reason: 'it is not running in the conversation host' };
       return answered(await got.result);
     }
     try {
-      Promise.resolve(inner.send(rec.key, body, codexDeliver.extra(rec.engine))).catch(() => {});
+      Promise.resolve(inner.send(rec.key, body, sendExtra)).catch(() => {});
     } catch (e) {
       return { outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) };
     }
@@ -355,12 +431,12 @@ function createModuleApi(inner) {
     try { const o = (typeof conv.options === 'function' ? conv.options() : []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; } catch (_) { return ''; }
   };
 
-  /* A Claude Code or Codex conversation's model file records a change made here, which no window shows, for the window
-     that next shows it to tell the user (host-model-change.js), and for the supervisors' list, which reads the model
-     from it. `list` is the models listed already, if any. */
+  /* A Claude Code, Codex or Antigravity conversation's model file records a change made here, which no window shows,
+     for the window that next shows it to tell the user (host-model-change.js), and for the supervisors' list, which
+     reads the model from it. `list` is the models listed already, if any. */
   async function noteChange(engine, id, to, from, list, by) {
-    if (engine !== 'codex' && engine !== 'claude') return;
-    const plan = planOf(engine, id);
+    if (engine !== 'codex' && engine !== 'claude' && engine !== 'antigravity') return;
+    const plan = planHere(engine, id);
     if (!plan) return;
     try {
       let models = Array.isArray(list) ? list : [];
@@ -382,13 +458,6 @@ function createModuleApi(inner) {
     const key = String(hostKey || '');
     const rec = inner.records.get(key);
     const b = inner.backend();
-    /* As in a window (chat/src/host/set-model.js), by the settings the windows told the Claude Code engine. */
-    if (key.startsWith('claude:') && b && typeof b.engine === 'function') {
-      let remember = null;
-      try { const e = b.engine('claude'); remember = e && typeof e.setRemember === 'function' ? await e.setRemember({}) : null; } catch (_) { remember = null; }
-      const why = require('../../chat/src/host/set-model').rememberRefusal(remember, { model: want, effort: level });
-      if (why) return out('refused', why);
-    }
     if (!rec) {
       const id = key.slice(key.indexOf(':') + 1);
       if (!b || typeof b.keepSupervisorChoice !== 'function') return out('refused', 'it is not running in the conversation host');
@@ -419,7 +488,8 @@ function createModuleApi(inner) {
       if (opt && typeof conv.setOption === 'function') {
         const v = (opt.values || []).find((x) => x && (x.value === level || String(x.name || '').toLowerCase() === level.toLowerCase()));
         if (!v) return out('refused', `the model has no effort "${level}"`, { from });
-        try { await conv.setOption('effort', v.value); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); }
+        /* For this conversation alone, as the model above: not saved as Claude Code's default for new conversations. */
+        try { await conv.setOption('effort', v.value, { forNew: false }); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); }
       } else if (typeof conv.preferEffort === 'function') conv.preferEffort(level);
       else return out('refused', 'the model has no effort levels', { from });
     }
@@ -433,7 +503,7 @@ function createModuleApi(inner) {
   const recordsOf = (engine) => {
     if (!records.has(engine)) {
       const { createTitleRecords } = require('../../chat/src/host/title-record');
-      records.set(engine, createTitleRecords({ dir: (id) => path.dirname(planOf(engine, id)) }));
+      records.set(engine, createTitleRecords({ dir: (id) => path.dirname(planHere(engine, id)) }));
     }
     return records.get(engine);
   };
@@ -446,7 +516,7 @@ function createModuleApi(inner) {
     if (!t) return { outcome: 'refused', reason: 'the title is empty' };
     if (!b || typeof b.renameSession !== 'function') return { outcome: 'refused', reason: 'its agent cannot rename a conversation' };
     try {
-      if (!planOf(engine, id)) { await b.renameSession(id, t); return { outcome: 'done', reason: '' }; }
+      if (!planHere(engine, id)) { await b.renameSession(id, t); return { outcome: 'done', reason: '' }; }
       return await require('../../chat/src/host/rename-record').renameRecorded(recordsOf(engine), id, t, { by, steward }, (i, x) => b.renameSession(i, x));
     } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
   }
@@ -459,6 +529,45 @@ function createModuleApi(inner) {
     return { epoch: rec.epoch, seq: rec.ring.seq, full: !tail, events: tail || rec.ring.all() };
   }
 
+  /* The settings conversation `hostKey` offers, plain. */
+  function options(hostKey) {
+    const rec = inner.records.get(String(hostKey || ''));
+    if (!rec) return [];
+    let list = [];
+    try { list = typeof rec.conv.options === 'function' ? rec.conv.options() : []; } catch (_) { list = []; }
+    return (Array.isArray(list) ? list : []).filter((o) => o && typeof o.id === 'string').map((o) => ({ id: o.id, name: String(o.name || o.id), value: String(o.value == null ? '' : o.value),
+      values: (Array.isArray(o.values) ? o.values : []).filter((v) => v && typeof v.value === 'string')
+        .map((v) => Object.assign({ value: v.value, name: String(v.name || v.value) }, v.disabledBy ? { disabledBy: String(v.disabledBy) } : {})) }));
+  }
+  async function setOption(hostKey, id, value) {
+    const rec = inner.records.get(String(hostKey || ''));
+    if (!rec) return { outcome: 'refused', reason: 'it is not running in the conversation host' };
+    if (typeof rec.conv.setOption !== 'function') return { outcome: 'refused', reason: 'its agent offers no settings' };
+    /* An effort set this way is the conversation's alone, not the default for new ones (src/engines/claude/index.js). */
+    const optionId = String(id || '');
+    try { await rec.conv.setOption(optionId, String(value == null ? '' : value), optionId === 'effort' ? { forNew: false } : undefined); } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
+    return { outcome: 'set' };
+  }
+  async function models(engine) {
+    const b = inner.backend();
+    if (!b || typeof b.listModels !== 'function') return [];
+    let list = [];
+    try { list = await b.listModels(); } catch (e) { log(`the models for ${engine}: ${(e && e.message) || e}`); list = []; }
+    const efforts = (m) => (Array.isArray(m.efforts) ? m.efforts.filter((e) => typeof e === 'string' && e) : []);
+    return (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string' && engineRegistry.ofModel(m) === engine)
+      .map((m) => Object.assign({ id: engineRegistry.bareModel(m), name: String(m.name || m.id) }, efforts(m).length ? { efforts: efforts(m) } : {})).slice(0, 500);
+  }
+  const runsUnasked = (engine) => { try { return inner.runsUnasked ? inner.runsUnasked(String(engine || '')) : null; } catch (_) { return null; } };
+  async function programHere(engine) {
+    const b = inner.backend();
+    let list = [];
+    try { list = b && typeof b.engines === 'function' ? b.engines() || [] : []; } catch (_) { list = []; }
+    const e = (Array.isArray(list) ? list : []).find((x) => x && x.id === String(engine || ''));
+    if (!e) return null;
+    const r = await require('../../chat/src/host/new-engine').programHere(e);
+    return r === true || r === false ? r : null;
+  }
+
   const api = {
     sessions,
     hostKeyOf,
@@ -467,7 +576,13 @@ function createModuleApi(inner) {
     engineOfSource,
     record,
     create: async (cwd, opts) => inner.recordOut(await inner.create(String(cwd || ''), opts || {})),
+    options,
+    setOption,
+    models,
+    runsUnasked,
+    programHere,
     deliver,
+    inbound: (engine, id, at) => inboundAt(String(engine || ''), String(id || ''), at || {}),
     setModel,
     rename,
     close: (hostKey, opts = {}) => { const rec = inner.records.get(String(hostKey || '')); if (rec) inner.close(rec, { abort: opts.abort === true }); return !!rec; },
@@ -476,6 +591,9 @@ function createModuleApi(inner) {
     relist,
     canStopProcess,
     stopProcess,
+    planOf: (engine, id) => planHere(String(engine || ''), String(id || '')),
+    engineEnv: (engine, id, channel) => envFor(engine, id, channel) || process.env,
+    engineEnvs: (engine, id) => { const l = envsFor(engine, id); return l.length ? l : [process.env]; },
     handle(name, fn) {
       const n = String(name || '');
       requests.set(n, fn);
@@ -487,10 +605,11 @@ function createModuleApi(inner) {
   function call(p, c) {
     const fn = requests.get(String((p && p.name) || ''));
     if (!fn) { const e = new Error(`no host module answers ${String((p && p.name) || '').slice(0, 60)}`); e.code = 'unsupported'; throw e; }
-    return fn(p.args === undefined ? null : p.args, { pid: (c && c.pid) || 0 });
+    const who = typeof inner.whoOf === 'function' ? inner.whoOf(c) : { pid: (c && c.pid) || 0 };
+    return fn(p.args === undefined ? null : p.args, who);
   }
 
   return { api, call };
 }
 
-module.exports = { createModuleApi, sourceIdOf, engineOfSource, planOf, waitingWhy, LIST_MS };
+module.exports = { createModuleApi, sourceIdOf, engineOfSource, planOf, waitingWhy, leftReason, LIST_MS };

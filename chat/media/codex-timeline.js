@@ -13,14 +13,16 @@
  *
  * The first part is logic only, no DOM: the tests require it. The page loads the file as window.CodexTimeline before
  * chat.js, which creates the page part (create) for a Codex page only and calls it as it draws: paintTool after each
- * call's row, paintOther after an other row, paintTimeline after the log's rows change, tick each second.
+ * call's row, paintOther after an other row, paintTimeline after the log's rows change, tick each second; and it
+ * measures the part's rail (rail, a RailOver) once it has drawn a whole view.
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? require('./rail-over.js') : root.RailOver, node ? () => require('./codex-chrome.js') : () => root.CodexChrome);
+  const api = factory(node ? require('./rail-over.js') : root.RailOver, node ? () => require('./codex-chrome.js') : () => root.CodexChrome,
+    node ? () => require('./agent-own.js') : () => root.ChatOwn);
   if (node) module.exports = api;
   else root.CodexTimeline = api;
-}(typeof self !== 'undefined' ? self : this, (RailOver, chromeOf) => {
+}(typeof self !== 'undefined' ? self : this, (RailOver, chromeOf, ownOf) => {
   /* codex-chrome.js holdDialog. Returns the function to run as it closes. */
   const holdDialog = (...a) => { const CH = chromeOf(); return CH && typeof CH.holdDialog === 'function' ? CH.holdDialog(...a) : () => {}; };
 
@@ -54,23 +56,107 @@
     if (raw && typeof raw === 'object') return raw;
     try { const v = JSON.parse(String(raw || '')); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; }
   };
-  /* A command line without the shell it was handed to: `/bin/bash -lc 'ls -la'` is `ls -la`; one that names no shell is
-     left as it is. Codex's own parse (commandActions) is used before this. */
-  const WRAPPER = /^\s*(?:(?:\/usr)?\/bin\/)?(?:env\s+)?(?:ba|z|da|k)?sh\s+-l?c\s+([\s\S]+)$/;
+  /*
+   * The script out of a command line, as the conversation host reads it (chat/src/host/shell-calls.js lineScript(), with
+   * posixWords() and programDialect()). The page cannot load that file, so this is a copy of that reading: a change to
+   * one is to be made in the other, and chat/test/ui/codex-shell-line.test.js holds the two to the same script for each
+   * line it tries. Codex reports a command as the words it started the command's shell with, joined by shlex into one
+   * line quoted for a POSIX shell, a word in several quoted chunks where it needs them. The line is split into words as a
+   * POSIX shell splits it (posixWords: null for a line it would read as more than words); a list that starts PowerShell
+   * (powershell or pwsh, with or without a folder and .exe) with only -NoLogo and -NoProfile before -Command or -c and the
+   * script as its last word runs that script, and so does one that starts bash, zsh or sh with -c or -lc and the script
+   * as its only other word (wordsScript; null for any other list).
+   *
+   * A command given as its list of words is read by the same rule, which is narrower than the host's listScript(): that
+   * takes the third word of any list whose second is -c or -lc, whatever its program and however many words follow, as
+   * the host only looks into what a list runs for the scripts it acts on. A command shown here keeps its program and its
+   * later words, so ['python3', '-c', 'print(1)'] and ['bash', '-lc', 'x', 'y'] are shown whole.
+   */
+  const POSIX_SPECIAL = '|&;<>()$`*?[{}';
+  function posixWords(text) {
+    const s = String(text);
+    const words = [];
+    let word = null;
+    const add = (t) => { word = (word === null ? '' : word) + t; };
+    for (let i = 0; i < s.length;) {
+      const c = s[i];
+      if (c === ' ' || c === '\t' || c === '\n') { if (word !== null) words.push(word); word = null; i++; continue; }
+      if (c === "'") {
+        const j = s.indexOf("'", i + 1);
+        if (j < 0) return null;
+        add(s.slice(i + 1, j));
+        i = j + 1;
+        continue;
+      }
+      if (c === '"') {
+        let j = i + 1, t = '';
+        for (;;) {
+          if (j >= s.length || s[j] === '$' || s[j] === '`') return null;
+          if (s[j] === '"') break;
+          if (s[j] === '\\' && '"\\$`\n'.includes(s[j + 1] || 'x')) { if (s[j + 1] !== '\n') t += s[j + 1]; j += 2; continue; }
+          t += s[j++];
+        }
+        add(t);
+        i = j + 1;
+        continue;
+      }
+      if (c === '\\') {
+        if (i + 1 >= s.length) return null;
+        if (s[i + 1] !== '\n') add(s[i + 1]);
+        i += 2;
+        continue;
+      }
+      if (POSIX_SPECIAL.includes(c) || ((c === '#' || c === '~') && word === null)) return null;
+      add(c);
+      i++;
+    }
+    if (word !== null) words.push(word);
+    return words;
+  }
+  function programDialect(word) {
+    const base = String(word || '').split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
+    if (base === 'pwsh' || base === 'powershell') return 'powershell';
+    return base === 'bash' || base === 'zsh' || base === 'sh' ? 'posix' : '';
+  }
+  const PS_OPTIONS = ['-nologo', '-noprofile'];
+  function wordsScript(words) {
+    const w = words.map(String);
+    const shell = w.length ? programDialect(w[0]) : '';
+    if (shell === 'powershell') {
+      let i = 1;
+      while (i < w.length && PS_OPTIONS.includes(w[i].toLowerCase())) i++;
+      return /^-(command|c)$/i.test(w[i] || '') && i + 2 === w.length ? w[i + 1] : null;
+    }
+    return shell === 'posix' && w.length === 3 && /^-l?c$/.test(w[1]) ? w[2] : null;
+  }
+  /* A command line without the shell it was handed to: `/bin/bash -lc 'ls -la'` is `ls -la`, and the line Codex reports
+     on Windows, `"C:\\…\\powershell.exe" -Command '…'`, the PowerShell script; any other line is left as it is. Codex's
+     own parse (commandActions) is used before this. */
   function unwrapShell(command) {
-    const s = String(command || '').trim();
-    const m = WRAPPER.exec(s);
-    if (!m) return s;
-    const body = m[1].trim();
-    if (/^'[\s\S]*'$/.test(body)) return body.slice(1, -1).replace(/'\\''/g, "'");
-    if (/^"[\s\S]*"$/.test(body)) return body.slice(1, -1).replace(/\\(["\\$`])/g, '$1');
-    return body;
+    const s = String(command || '');
+    const w = posixWords(s);
+    const script = w ? wordsScript(w) : null;
+    return script === null ? s.trim() : script;
+  }
+  /* How the shell a command's line names reads the script unwrapShell() shows of it, 'powershell' or 'posix', as
+     lineScript() gives it with the script; '' for a line that names no such shell. A list of words is read as those
+     words. */
+  function commandDialect(raw) {
+    const input = inputOf(raw);
+    const w = typeof input.command === 'string' ? posixWords(input.command) : Array.isArray(input.command) ? input.command.map(String) : null;
+    return w && wordsScript(w) !== null ? programDialect(w[0]) : '';
   }
   /* The command a call ran as Codex's page names it: the commands Codex read out of the line (its input's
      commandActions), joined as Codex's page joins them, else the line without its shell. Each of those commands goes
      without a shell too: as Codex starts a command its automatic review looks at, it gives the whole line, shell and
-     all, as the one command it read out of it, and its call's input is the one it started with. */
-  const commandLine = (input) => unwrapShell(typeof input.command === 'string' ? input.command : Array.isArray(input.command) ? input.command.join(' ') : '');
+     all, as the one command it read out of it, and its call's input is the one it started with. A command given as its
+     list of words is read as those words, and shown joined when they start no such shell. */
+  function commandLine(input) {
+    if (typeof input.command === 'string') return unwrapShell(input.command);
+    if (!Array.isArray(input.command)) return '';
+    const script = wordsScript(input.command);
+    return script === null ? input.command.join(' ') : script;
+  }
   function shellCommand(raw) {
     const input = inputOf(raw);
     const acts = Array.isArray(input.commandActions) ? input.commandActions.map((a) => (a && typeof a.command === 'string' ? unwrapShell(a.command) : '')).filter(Boolean) : [];
@@ -533,19 +619,19 @@
    * sender ("Agent Tower notice: ", "Codex Plus notice: " for one Codex Plus left in the conversation) and its lines, a
    * hook's feedback only its lines. The lines are joined by " · ", without list marks, empty lines or the sessions'
    * keys in brackets. Every label of NOTICE_LABELS folds this way, so different kinds of notice look alike on one
-   * page. null for an aside folded otherwise, and for Agent Tower's notice to a supervisor (towerNotice), which every
-   * agent's page draws the way it draws another conversation's message.
+   * page. null for an aside folded otherwise, and for Agent Tower's own notices, to a supervisor and to any
+   * conversation (towerNotice), which every agent's page draws as Agent Tower's card.
    */
   const NOTICE_LABEL = 'Agent Tower notice';
   const NOTICE_LABELS = /^(?:Agent Tower notice|Codex Plus notice|(?:Supervisor|Steward) notice from .+)$/;
-  const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
-  /* Whether chat.js draws `item` as Agent Tower's notice to a supervisor (its fillAside, which matches
-     ChatPage.TOWER_NOTICE): a line from the program with that label. The tests require chat.js; the page loads it
-     after this file, so it is read when an aside is drawn. */
+  const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:|antigravity:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
+  /* Whether chat.js draws `item` as Agent Tower's card (its fillAside, which matches ChatPage.TOWER_CARD): a line
+     from the program with such a label. The tests require chat.js; the page loads it after this file, so it is read
+     when an aside is drawn. */
   function towerNotice(item) {
     const P = typeof module === 'object' && module.exports ? require('./chat.js')
       : typeof self !== 'undefined' && self.ChatPage ? self.ChatPage : null;
-    return !!item && item.system === true && !!P && P.TOWER_NOTICE instanceof RegExp && P.TOWER_NOTICE.test(String(item.label || ''));
+    return !!item && item.system === true && !!P && P.TOWER_CARD instanceof RegExp && P.TOWER_CARD.test(String(item.label || ''));
   }
   function asideFold(item) {
     const label = String((item && item.label) || '');
@@ -888,6 +974,225 @@
   /* The words of Implement this plan?, as Codex's page writes them. */
   const IMPLEMENT_WORDS = Object.freeze({ question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell Codex what to do differently', skip: 'Skip' });
 
+  /* ---------- Focus view's rows, as Codex's panel groups a turn's work ---------- */
+
+  /*
+   * Codex's panel puts the steps of a turn between two of its messages (commands, file changes, web searches, MCP
+   * calls) in one row, folded until clicked, open or not while it runs; each of its messages, a narration between calls
+   * as much as the answer, is a row of its own, which parts the steps; and it draws no thought at all, so a thought never
+   * parts a group. Focus view (chat.js focusHidden, focusLines, media/focus-view.js rows()) folds each run of hidden
+   * rows between two rows it keeps into one line: on a Codex page it keeps the narrations in view and folds every
+   * thought, so that the steps between two of Codex's messages are one line (focusFold), and that line says what
+   * Codex's row says (focusWords).
+   */
+  /* Changes `hidden`, the ids Focus view hides (chat.js focusHidden), as Codex's panel groups a turn's work: takes the
+     narrations (texts of phase 'commentary') out of it, so that each stays in view and ends a run, and puts every thought
+     in it, those of a run with no call too, which then has no line (chat.js focusLines). A run is as focusLines takes
+     one: rows of one turn with no row it keeps between them, a row the page never shows neither ending nor joining it,
+     nor the turn's change card, which the page puts after the turn's last reply. Returns `hidden`. */
+  function focusFold(items, hidden) {
+    if (!(hidden instanceof Set)) return hidden;
+    focusTitles.clear();
+    for (const it of Array.isArray(items) ? items : []) if (it && it.kind === 'text' && it.phase === 'commentary') hidden.delete(it.id);
+    let run = null;
+    const end = () => {
+      if (run && run.call) {
+        const title = run.last ? thoughtTitle(run.last.text) : '';
+        if (title) focusTitles.set(run.key, title);
+      }
+      if (run) for (const id of run.thoughts) hidden.add(id);
+      run = null;
+    };
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it || it.hidden === true || it.quiet === true || it.quietTurn === true || it.kind === 'figures') continue;
+      if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length && !hidden.has(it.id)) continue;
+      const thought = it.kind === 'reasoning' && !hidden.has(it.id);
+      if (!thought && !hidden.has(it.id)) { end(); continue; }
+      if (it.turn == null) { if (thought) hidden.add(it.id); continue; }
+      if (!run || run.turn !== it.turn) { end(); run = { turn: it.turn, key: it.id, thoughts: [], call: false, last: null }; }
+      if (thought) { run.thoughts.push(it.id); run.last = it; }
+      else if (it.kind === 'tool' && !it.subagent) run.call = true;
+    }
+    end();
+    return hidden;
+  }
+
+  /* The title of each run's last thought, by the run's key (the id of its first row, as chat.js focusLines keys it), as
+     focusFold last worked them out: what the row says while the model thinks between two calls. */
+  const focusTitles = new Map();
+  /* A thought's title as Codex's panel takes it for that row: the last markdown heading of its words, or a line that is
+     bold and nothing else; '' for none, or for one that says Thinking. */
+  function thoughtTitle(text) {
+    let title = '';
+    for (const line of String(text || '').split('\n')) {
+      const h = /^ {0,3}#{1,6}[ \t]+(.+?)[ \t#]*$/.exec(line);
+      const b = /^ {0,3}\*\*([^`*_~<>[\]\\&]+)\*\*[ \t]*$/.exec(line);
+      if (h || b) title = (h ? h[1] : b[1]).trim();
+    }
+    return /^thinking$/i.test(title) ? '' : title;
+  }
+  /* What a call of a turn is in Codex's row of them: a command Codex read as reading, searching or listing files is
+     an exploration ('read', 'search', 'list'), any other command a 'command', a file change an 'edit', a web search
+     'web', a todo list's update nothing (Codex's panel has it outside the row), and any other call a 'tool'. */
+  const FOCUS_TODOS = /^todo_?write$/i;
+  function focusKind(it) {
+    const name = String((it && it.name) || '');
+    if (FOCUS_TODOS.test(name)) return '';
+    if (isShell(name)) {
+      const acts = Array.isArray(it.actions) ? it.actions : [];
+      if (acts.length && acts.every((a) => a && ['read', 'search', 'listFiles'].includes(a.type))) return 'explore';
+      return 'command';
+    }
+    if (/^apply_patch$/i.test(name)) return 'edit';
+    if (/^web_?search$/i.test(name)) return 'web';
+    return 'tool';
+  }
+  /* The parts of a done row's words, in the order Codex's panel writes them (localConversation.agentActivity.summary):
+     [kind, count, the words after the first part, the first part's own]. */
+  const FOCUS_PARTS = Object.freeze([
+    ['tools', (n) => (n === 1 ? ['called a tool', 'Called a tool'] : [`made ${n} tool calls`, `Made ${n} tool calls`])],
+    ['edited', (n) => [`edited ${n === 1 ? 'a file' : `${n} files`}`, `Edited ${n === 1 ? 'a file' : `${n} files`}`]],
+    ['read', (n) => [`read ${n === 1 ? 'a file' : `${n} files`}`, `Read ${n === 1 ? 'a file' : `${n} files`}`]],
+    ['searched', (n) => [`searched files${n === 1 ? '' : ` ${n} times`}`, `Searched files${n === 1 ? '' : ` ${n} times`}`]],
+    ['listed', (n) => [`listed files${n === 1 ? '' : ` ${n} times`}`, `Listed files${n === 1 ? '' : ` ${n} times`}`]],
+    ['commands', (n) => [`ran ${n === 1 ? 'a command' : `${n} commands`}`, `Ran ${n === 1 ? 'a command' : `${n} commands`}`]],
+    ['web', (n) => [`searched the web${n === 1 ? '' : ` ${n} times`}`, `Searched the web${n === 1 ? '' : ` ${n} times`}`]],
+  ]);
+  const focusBase = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
+  /* What the steps `calls` did, counted as Codex's panel counts them: the files changed and read, each once however
+     many calls worked on it; the searches, listings, commands, web searches and other calls, each call once. */
+  function focusCounts(calls) {
+    const edited = new Set();
+    const read = new Set();
+    const n = { tools: 0, searched: 0, listed: 0, commands: 0, web: 0 };
+    for (const it of calls) {
+      const kind = focusKind(it);
+      if (kind === 'explore') {
+        it.actions.forEach((a, i) => {
+          if (a.type === 'read') read.add(String(a.path || a.name || `${it.id}:${i}`));
+          else if (a.type === 'search') n.searched += 1;
+          else n.listed += 1;
+        });
+      } else if (kind === 'edit') edited.add(String((it.change && it.change.path) || (it.file && it.file.path) || it.id));
+      else if (kind) n[kind === 'command' ? 'commands' : kind === 'web' ? 'web' : 'tools'] += 1;
+    }
+    return { ...n, edited: edited.size, read: read.size };
+  }
+  /* The words of read action `a` of call `it` when it reads a skill's SKILL.md, as Codex's panel words it
+     (agent-own.js codexSkillRead: "Reading Vscode Plus Plugins Workflow skill" while it runs, "Read Vscode Plus Plugins
+     Workflow skill" once done), or null; the path of a read is taken from the folder the command ran in. */
+  function skillRead(a, it) {
+    const O = ownOf();
+    return O && typeof O.codexSkillRead === 'function' ? O.codexSkillRead(a, String(inputOf(it && it.input).cwd || '')) : null;
+  }
+  /* The words of Codex's row while its last step runs (localConversation.toolActivity.active, agentActivity): a
+     reading, searching or listing command says what it reads (a skill's SKILL.md by the skill, skillRead) or where it
+     searches, any other command how many
+     commands the row has ("Running command", "Running 3 commands"), a file change "Editing files", a web search
+     "Searching the web", an MCP call its own words for it, anything else "Working". */
+  function focusLive(now, counts) {
+    const kind = focusKind(now);
+    if (kind === 'explore') {
+      const a = now.actions[now.actions.length - 1];
+      const skill = skillRead(a, now);
+      if (skill) return skill.live;
+      if (a.type === 'read') return `Reading ${a.name || focusBase(a.path) || 'files'}`;
+      if (a.type === 'search') return a.query ? `Searching for ${a.query}` : a.path ? `Searching files in ${focusBase(a.path)} folder` : 'Searching files';
+      return a.path ? `Listing files in ${focusBase(a.path)} folder` : 'Listing files';
+    }
+    if (kind === 'command') return counts.commands === 1 ? 'Running command' : `Running ${counts.commands} commands`;
+    if (kind === 'edit') return 'Editing files';
+    if (kind === 'web') return 'Searching the web';
+    const mcp = now && now.mcp;
+    if (mcp && typeof mcp.invoking === 'string' && mcp.invoking.trim()) return mcp.invoking.trim();
+    return 'Working';
+  }
+  /* How long a command ran, as Codex's panel writes it after the command (its duration's format, whole seconds): "5s",
+     "1m 15s", "2m 0s", "3h 0m 5s", "1d 0h 0m 2s"; '' under a second, when it writes none. */
+  function focusElapsed(ms) {
+    const a = Math.floor(Math.max(Number(ms) || 0, 0) / 1000);
+    if (a < 1) return '';
+    if (a < 60) return `${a}s`;
+    const d = Math.floor(a / 86400);
+    const h = Math.floor(a / 3600) % 24;
+    const m = Math.floor((a % 3600) / 60);
+    const sec = a % 60;
+    if (d > 0 || h > 0) return [...(d > 0 ? [`${d}d`] : []), `${h}h`, `${m}m`, `${sec}s`].join(' ');
+    return `${m}m ${sec}s`;
+  }
+  /* How long call `it` ran: as Codex measured it (its result's durationMs), else from its start to its end; null when
+     neither is known. */
+  function focusRan(it) {
+    const d = it && it.display && typeof it.display === 'object' ? it.display.durationMs : null;
+    if (typeof d === 'number' && Number.isFinite(d) && d >= 0) return d;
+    return Number(it.doneAt) > 0 && Number(it.at) > 0 && it.doneAt >= it.at ? it.doneAt - it.at : null;
+  }
+  /* The words of Codex's row for a step that is its row's only one, once done, as Codex's panel then draws the step
+     itself (toolSummaryForCmd, codex.unifiedDiff, codex.webSearch): "Ran npm test in 3s", "Read src/a.js" (a skill's
+     SKILL.md by the skill, "Read Release Notes skill"), "Searched for total in src", "Listed files in src", "Edited a.js", "Searched the web for …"; '' for a step it draws otherwise
+     (an MCP or other call, a command that failed). */
+  function focusStep(it) {
+    if (!it || it.state !== 'done') return '';
+    const kind = focusKind(it);
+    if (kind === 'explore' && it.actions.length === 1) {
+      const a = it.actions[0];
+      const skill = skillRead(a, it);
+      if (skill) return skill.done;
+      if (a.type === 'read') return a.path || a.name ? `Read ${a.path || a.name}` : '';
+      if (a.type === 'search') return a.query ? `Searched for ${a.query}${a.path ? ` in ${a.path}` : ''}` : 'Searched for files';
+      return a.path ? `Listed files in ${a.path}` : 'Listed files';
+    }
+    if (kind === 'command') {
+      const c = shellCommand(it.input);
+      const ran = focusElapsed(focusRan(it));
+      return `Ran ${c || 'command'}${ran ? ` in ${ran}` : ''}`;
+    }
+    if (kind === 'edit') { const f = focusBase((it.change && it.change.path) || (it.file && it.file.path)); return f ? `Edited ${f}` : ''; }
+    if (kind === 'web') { const q = String(inputOf(it.input).query || '').trim(); return q ? `Searched the web for ${q}` : 'Searched the web'; }
+    return '';
+  }
+  /*
+   * A Focus view line's words on a Codex page, in the shape media/focus-view.js lineWords gives (rows() `wordsOf` takes
+   * them in its place), as Codex's panel words its row of a turn's steps: while one of them runs, what it does (focusLive);
+   * while the model thinks between two of them, the title of the run's last thought, or "Working" without one (`key`,
+   * the run's key, as media/focus-view.js rows() `wordsOf` gives it, finds the title focusFold kept); once they are done, what they did, the first part
+   * capitalised and the rest after commas in Codex's order ("Edited 2 files, read 5 files, ran 3 commands"), or
+   * "Worked" when they did nothing it names; a run of one step, the step's own words (focusStep), as Codex's panel
+   * draws a row left with one step as that step, and "Started background terminal with <command>" for a command that
+   * runs on in the background. No count of calls nor of failures follows, as none follows on Codex's
+   * row. null for a call that waits for your answer, which keeps lineWords' words. `opts.goOn` the ids of the commands
+   * still running in the background, for the row's ring.
+   */
+  function focusWords(key, calls, opts = {}) {
+    const list = (Array.isArray(calls) ? calls : []).filter(Boolean);
+    if (list.some((it) => it.state === 'running' && it.permissionItem)) return null;
+    /* A command still running in the background (`opts.goOn`) is no step at work on Codex's row: it is one it started. */
+    const goOn = opts.goOn instanceof Set ? opts.goOn : null;
+    const inBackground = (it) => !!goOn && focusKind(it) === 'command' && goOn.has(String(it.id));
+    const running = list.filter((it) => it.state === 'running' && !inBackground(it));
+    const counts = focusCounts(list);
+    const n = list.length;
+    const count = `${n} tool call${n === 1 ? '' : 's'}`;
+    const base = { rest: '', lines: null, states: [], count, waiting: false };
+    if (running.length) {
+      const now = running.reduce((a, b) => (Number(b.at) >= Number(a.at) ? b : a));
+      const live = focusLive(now, counts);
+      return { ...base, live, words: null, state: 'running', goesOn: false, collapse: `Collapse ${live}`, text: live };
+    }
+    if (opts.thinking === true && n) {
+      const live = focusTitles.get(key) || 'Working';
+      return { ...base, live, words: null, state: 'running', goesOn: false, collapse: `Collapse ${live}`, text: live };
+    }
+    const parts = FOCUS_PARTS.filter(([k]) => counts[k] > 0).map(([k, say], i) => say(counts[k])[i === 0 ? 1 : 0]);
+    const started = (it) => { const c = shellCommand(it.input); return c ? `Started background terminal with ${c}` : 'Started background terminal'; };
+    const step = n === 1 ? (inBackground(list[0]) ? started(list[0]) : focusStep(list[0])) : '';
+    const words = step ? [step] : parts.length ? parts : ['Worked'];
+    const failed = list.some((it) => it.state === 'error');
+    const goesOn = list.some(inBackground);
+    const text = words.join(', ');
+    return { ...base, live: '', words, state: failed ? 'error' : 'done', goesOn, collapse: `Collapse ${text.toLowerCase()}`, text };
+  }
+
   /* ---------- the page part ---------- */
 
   /*
@@ -1209,7 +1514,9 @@
         if (entry.open && entry.inShown !== line) {
           entry.inShown = line;
           const words = typeof window !== 'undefined' ? window.ClaudeShellWords : null;
-          if (words) words.paint(entry.inPre, line, true);
+          /* Its programs are marked only where a POSIX shell reads it: not in the script of the PowerShell program's
+             words, nor in a line a review declined, which is shown whole, as a POSIX shell reads it. */
+          if (words) words.paint(entry.inPre, line, line === shellCommand(item.input) ? commandDialect(item.input) !== 'powershell' : true);
           else entry.inPre.textContent = line;
         }
         /* So does the row's own line, where no read, search or listing names the row. */
@@ -2603,7 +2910,9 @@
     /* The rail (chat.css #rail) stays on the log's part of the page over an open request, as the rail beside Codex's own
        page stays over its message box with the approval in the box's place, and is hidden when there is no room for it,
        the request keeping its width; that part is the same on every agent's page (rail-over.js,
-       claude-row-look.css). */
+       claude-row-look.css). It is also the page's rail (`rail`, below), which chat.js measures once it has drawn a
+       whole view (reset-dock.js after): the first view, the one a reset sends after another conversation is shown, a
+       reload's; so that with no request yet the rail is kept off the message box in a window too short for it. */
     const railOver = RailOver ? RailOver.create() : null;
     function railOverAsk(entry) {
       if (railOver) railOver.request(entry);
@@ -3386,7 +3695,8 @@
       for (const e of entries) if (e && e.cxAsk && e.item && e.item.kind === 'question' && !e.item.decision && e.item.blocking === false && e.el) paintQuestion(e, e.item);
     }
 
-    return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail, setAuth, focusImplement, implementComing };
+    return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail, setAuth, focusImplement, implementComing,
+      rail: railOver };
   }
 
   /* A long conversation's older turns on a Codex page, as Codex's own page loads them: the reader within OLDER_EDGE px of
@@ -3404,11 +3714,11 @@
     return { line: '', quiet: true, button: '', reason: '' };
   }
 
-  return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, STOPPED_END, LEFT_END, clockName, DETAIL_MODES, OLDER_EDGE, olderDue, olderView,
+  return { timeOfDay, replyTime, unwrapShell, shellCommand, commandDialect, declinedCommand, STOPPED_END, LEFT_END, clockName, DETAIL_MODES, OLDER_EDGE, olderDue, olderView,
     detailLevel, everydayRequest, unshown, stoppedTurns, stopNote, imageGalleries, otherDetailShown, dividerOf,
     MODEL_CHANGE_TIP, mcpForm, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
     fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice, signedInReading,
     asideFold, fullTime, reviewView, DIFF_EMPTY, mcpResult, rawOutput, NO_CONTENT, settingsRequest, settingsTooLow,
     mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords, linkRequest, quietReview, callIds, autoDeclined,
-    RECOURSE_KIND, RECOURSE_WORDS, recourseOf, recourseText, recourseLabel, recourseShown, recourseOut };
+    RECOURSE_KIND, RECOURSE_WORDS, recourseOf, recourseText, recourseLabel, recourseShown, recourseOut, focusFold, focusWords };
 }));

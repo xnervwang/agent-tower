@@ -21,9 +21,10 @@ const fs = require('fs');
 const path = require('path');
 const GB = require('../../media/goal-bar.js');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function rule(css, sel) {

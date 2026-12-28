@@ -1,0 +1,13 @@
+{
+  "id": "codex-to-bottom",
+  "what": "The button back to the end of a Codex conversation's log, as on the other agents' pages: round, as wide as it is high, with a centred arrow and the button itself over the midpoint of the message box, shown once the log is away from its end, with a contrasting dot separated from the button by a ring, and the name \"Jump to bottom: new messages\" when rows arrive below. The button disappears when the log reaches its end.",
+  "steps": [
+    "cx-composer-page"
+  ],
+  "looks": [
+    "cx-composer-tobottom"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

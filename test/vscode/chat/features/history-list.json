@@ -1,0 +1,16 @@
+{
+  "id": "history-list",
+  "what": "Session History: the chat sidebar with the conversation history list at its top, from the history button in the view's title bar, which is Hide Session History while the list is open and closes it, as Claude Code's",
+  "steps": [
+    "sidebar"
+  ],
+  "looks": [
+    "sidebar-02b-history-open"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.showHistory",
+    "agentTower.chat.hideHistory"
+  ],
+  "views": []
+}

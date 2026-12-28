@@ -30,6 +30,9 @@
  * session's scheduled tasks are ended in the copy; a copy that takes the original's place keeps its plan name and its
  * tasks, and the worktree it works in, which a copy keeps too when its first record is in one. Subagent transcripts
  * stay with the original, as the panel leaves them.
+ *
+ * The transcript is read in two passes and never as one string (readIndex() below): a transcript of any length is
+ * copied, holding in memory an index of its records and the record being written.
  */
 const fs = require('fs');
 const path = require('path');
@@ -65,15 +68,123 @@ const printed = (r) => {
   return !!m && m[2].replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').trim() !== '';
 };
 
-/* Every record of `file` that parses, in file order. */
-async function readRecords(file) {
-  const out = [];
-  for (const line of (await fs.promises.readFile(file, 'utf8')).split('\n')) {
-    const l = line.charCodeAt(0) === 0xfeff ? line.slice(1) : line;
-    if (!l.trim()) continue;
-    try { const r = JSON.parse(l); if (isObj(r)) out.push(r); } catch (_) { /* a line cut short */ }
+/*
+ * The transcript is read in two passes and never as one string, so that one of any length is copied (a string holds
+ * at most about 512 MiB, which the transcript of a conversation kept for months passes) and what stays in memory is an
+ * index of its records. The first pass reads the lines CHUNK bytes at a time and keeps, in file order, the records the
+ * copy looks at: the system records and those of the kinds in KEPT whole, as they are few and small; each other message
+ * record (a user's, an assistant's, an attachment, a progress record) as what finding the copy's chain asks of it
+ * (slim()), with where its line is. The second reads back the line of each record the copy holds as it writes it. A
+ * line the program writes after the first pass is not in the copy, as one written after a read of the whole file was
+ * not.
+ */
+const CHUNK = 4 << 20;
+/* Where the line of a record of the index that holds less than the record is in the transcript: [offset, bytes]. */
+const LOC = Symbol('line');
+/* The kinds of record besides the messages that the copy looks at. */
+const KEPT = new Set(['file-history-snapshot', 'file-history-delta', 'worktree-state', 'summary', 'history-suppression', 'curious-sprout', 'hybrid-organization',
+  'api-request-route', 'last-prompt', 'session-owner']);
+const PLAN_TOOLS = new Set(['EnterPlanMode', 'ExitPlanMode']);
+/* How much of the copy is held before it is written out. */
+const WRITE_AT = 8 << 20;
+
+/* The record on `line`, a Buffer without its line end, as the transcript read whole gives it: the object after a byte
+   order mark; null for a line that is none (one cut short, a blank one). */
+function recordOn(line) {
+  const s = line.toString('utf8');
+  const l = s.charCodeAt(0) === 0xfeff ? s.slice(1) : s;
+  if (!l.trim()) return null;
+  try { const r = JSON.parse(l); return isObj(r) ? r : null; } catch (_) { return null; }
+}
+
+/* Calls take(line, offset) for each line of the file open in `fh`, first to last: `line` a Buffer without its line end,
+   `offset` where it starts. A line longer than a read is joined from the reads it spans. */
+async function eachLine(fh, take) {
+  const buf = Buffer.allocUnsafe(CHUNK);
+  let pos = 0, start = 0, held = [];
+  for (;;) {
+    const { bytesRead } = await fh.read(buf, 0, CHUNK, pos);
+    if (!bytesRead) break;
+    const data = buf.subarray(0, bytesRead);
+    let at = 0, nl;
+    while ((nl = data.indexOf(0x0a, at)) >= 0) {
+      take(held.length ? Buffer.concat([...held, data.subarray(at, nl)]) : data.subarray(at, nl), start);
+      held = [];
+      at = nl + 1;
+      start = pos + at;
+    }
+    /* The buffer is read into again, so the start of a line it ends in is kept apart. */
+    if (at < bytesRead) held.push(Buffer.from(data.subarray(at)));
+    pos += bytesRead;
   }
-  return out;
+  if (held.length) take(Buffer.concat(held), start);
+}
+
+/* Whether path `p` is that of a plan file, <plan name>.md, which planWasThere() looks for. */
+const planNamed = (p) => { if (typeof p !== 'string') return false; const b = path.basename(p); return b.endsWith('.md') && SLUG.test(b.slice(0, -3)); };
+const isCall = (b) => isObj(b) && (b.type === 'tool_use' || b.type === 'tool_result');
+
+/*
+ * What writeCopy() asks of message record `r`, whose line is `bytes` long at `offset`, until it writes the copy: its
+ * place in the chain, the ids of its message and of the tools it calls and answers, a scheduled task it deletes, the
+ * command it carries, the plan file it names and, of a user record, what history.js activeBranch() asks (TURN). The
+ * record is read back whole from its line for the copy.
+ */
+function slim(r, offset, bytes, H) {
+  const m = isObj(r.message) ? r.message : null;
+  const a = r.type === 'attachment' && isObj(r.attachment) ? r.attachment : null;
+  const res = r.type === 'user' && isObj(r.toolUseResult) ? r.toolUseResult : null;
+  const s = {
+    type: r.type, uuid: r.uuid, parentUuid: r.parentUuid, logicalParentUuid: r.logicalParentUuid, timestamp: r.timestamp, isSidechain: r.isSidechain, agentId: r.agentId,
+    sourceToolAssistantUUID: r.sourceToolAssistantUUID, slug: r.slug,
+    /* An id that is an object equals no other; an empty object, which equals none either, stands in for it. */
+    message: m ? { id: m.id !== null && typeof m.id === 'object' ? {} : m.id,
+      content: Array.isArray(m.content) ? m.content.filter(isCall).map((b) => (b.type === 'tool_use'
+        ? { type: b.type, id: b.id, name: b.name, input: b.name === 'CronDelete' && isObj(b.input) ? { id: b.input.id } : undefined }
+        : { type: b.type, tool_use_id: b.tool_use_id })) : undefined } : undefined,
+    attachment: a ? { type: a.type, source_uuid: a.type === 'queued_command' ? a.source_uuid : undefined,
+      ended: a.type === 'session_cron_carry' && Array.isArray(a.ended) ? a.ended.filter((x) => typeof x === 'string') : undefined,
+      planFilePath: planNamed(a.planFilePath) ? a.planFilePath : undefined, planExists: a.planExists !== false, plan: a.plan === null ? null : undefined } : undefined,
+    toolUseResult: res && planNamed(res.filePath) ? { filePath: res.filePath, planExists: res.planExists !== false, plan: res.plan === null ? null : undefined } : undefined,
+    [LOC]: [offset, bytes],
+  };
+  if (r.type === 'user') s[H.TURN] = H.turnOf(r);
+  return s;
+}
+
+/* The index of the transcript open in `fh` (above): the records writeCopy() looks at, in file order. */
+async function indexIn(fh) {
+  const H = require('./history');
+  const all = [];
+  await eachLine(fh, (line, offset) => {
+    const r = recordOn(line);
+    if (!r) return;
+    const message = MESSAGE_TYPES.has(r.type) && typeof r.uuid === 'string' && r.uuid !== '';
+    if (KEPT.has(r.type) || (message && r.type === 'system')) all.push(r);
+    else if (message) all.push(slim(r, offset, line.length, H));
+  });
+  return all;
+}
+
+/* The index of transcript `file`. */
+async function readIndex(file) {
+  const fh = await fs.promises.open(file, 'r');
+  try { return await indexIn(fh); } finally { await fh.close().catch(() => {}); }
+}
+
+/* Record `r` of the index of the transcript open in `fh`, read back whole from its line. */
+async function readBack(fh, r) {
+  const [offset, bytes] = r[LOC];
+  const buf = Buffer.allocUnsafe(bytes);
+  let got = 0;
+  while (got < bytes) {
+    const { bytesRead } = await fh.read(buf, got, bytes - got, offset + got);
+    if (!bytesRead) break;
+    got += bytesRead;
+  }
+  const whole = got === bytes ? recordOn(buf) : null;
+  if (!whole || whole.uuid !== r.uuid) throw new Error('The transcript changed while it was copied.');
+  return whole;
 }
 
 /* Returns the records in `d` that belong to the branch the program continues, which is also the branch the
@@ -291,6 +402,30 @@ function endedIn(records) {
 }
 const fromElsewhere = (r) => r.remoteSourced === true || r.version === '1.0';
 
+/*
+ * What the end of a copy asks of record `rec` it has written (writeCopy): what its last records take from the one before
+ * them, the scheduled tasks it makes and carries (tasksOf()), its plan-mode attachment and what inPlanMode() reads of a
+ * message: the calls to plan mode's tools, the results of those `planCalls` names, and its mode. The rest is not kept,
+ * as a copy can be as long as its transcript.
+ */
+function writtenOf(rec, planCalls) {
+  const m = isObj(rec.message) ? rec.message : null;
+  const a = isObj(rec.attachment) ? rec.attachment : undefined;
+  const res = isObj(rec.toolUseResult) ? rec.toolUseResult : undefined;
+  const task = !!res && typeof res.id === 'string' && res.durable !== true;
+  const keep = (b) => isObj(b) && (b.type === 'tool_use' ? b.name === 'CronCreate' || PLAN_TOOLS.has(b.name)
+    : b.type === 'tool_result' && (task || (!b.is_error && planCalls.has(b.tool_use_id))));
+  const c = m ? m.content : undefined;
+  return {
+    type: rec.type, uuid: rec.uuid, userType: rec.userType, cwd: rec.cwd, version: rec.version, gitBranch: rec.gitBranch, entrypoint: rec.entrypoint,
+    remoteSourced: rec.remoteSourced, permissionMode: rec.permissionMode, isMeta: rec.isMeta, origin: isObj(rec.origin) ? { kind: rec.origin.kind } : undefined,
+    message: m ? { content: Array.isArray(c) ? c.filter(keep).map((b) => (b.type === 'tool_use' ? { type: b.type, id: b.id, name: b.name } : { type: b.type, tool_use_id: b.tool_use_id, is_error: b.is_error }))
+      : typeof c === 'string' ? (c.includes(PLAN_COMMAND) ? PLAN_COMMAND : '') : undefined } : undefined,
+    toolUseResult: res && { id: res.id, durable: res.durable, awaitingLeaderApproval: res.awaitingLeaderApproval },
+    attachment: a && (a.type === 'plan_mode' || a.type === 'plan_mode_exit' ? a : a.type === 'session_cron_carry' ? { type: a.type, tasks: a.tasks } : { type: a.type }),
+  };
+}
+
 const planPath = (configDir, slug) => path.join(configDir, 'plans', `${slug}.md`);
 const isFile = async (p) => { try { return (await fs.promises.lstat(p)).isFile(); } catch (_) { return false; } };
 const pickWord = (list) => list[crypto.randomInt(list.length)];
@@ -431,8 +566,15 @@ function anchorBefore(byUuid, before) {
  * in ms (empty when that time is not one), for what shows the reply it ends (reply-figures.js); null when there is
  * nothing before the message to copy. Rejects when the transcript has no record to copy.
  */
-async function writeCopy({ file, configDir, sourceId, before = '', at = '', title = '', custom = false, takesPlace = false, now = Date.now, log = () => {} }) {
-  const all = await readRecords(file);
+async function writeCopy(opts) {
+  const fh = await fs.promises.open(opts.file, 'r');
+  try { return await copyRecords(await indexIn(fh), opts, (r) => readBack(fh, r)); } finally { await fh.close().catch(() => {}); }
+}
+
+/* writeCopy() with `all`, the records of the transcript's index (readIndex()), read(r) resolving record `r` of it whole;
+   without read(), `all` holds the transcript's records whole, and the copy keeps those it has written whole too, as a
+   copy was made before its transcript was read in two passes. */
+async function copyRecords(all, { file, configDir, sourceId, before = '', at = '', title = '', custom = false, takesPlace = false, now = Date.now, log = () => {} }, read) {
   const messages = new Map();
   for (const r of all) if (MESSAGE_TYPES.has(r.type) && typeof r.uuid === 'string' && r.uuid) messages.set(r.uuid, r);
   const d = [...messages.values()];
@@ -530,10 +672,18 @@ async function writeCopy({ file, configDir, sourceId, before = '', at = '', titl
   }
   const shown = f.filter((r) => r.type !== 'progress');
   if (!shown.length) throw new Error('The conversation has no messages to copy.');
+  /* The calls to plan mode's tools the copy makes, whose results inPlanMode() reads (writtenOf()). */
+  const planCalls = new Set();
+  for (const r of f) {
+    if (isObj(r.message) && Array.isArray(r.message.content)) for (const b of r.message.content) if (isObj(b) && b.type === 'tool_use' && PLAN_TOOLS.has(b.name)) planCalls.add(b.id);
+  }
 
   let text = '';
   const line = (o) => { text += `${JSON.stringify(o)}\n`; };
   const nowIso = new Date(now()).toISOString();
+  const owner = restrictedOwner(all);
+  if (owner) line({ type: 'session-owner', sessionId: id, ...owner });
+  for (const o of orgs) line({ type: 'hybrid-organization', sessionId: id, organizationUuid: o });
   if (suppressed) line({ type: 'history-suppression', sessionId: id, cause: 'fork_inherit', ts: nowIso });
   if (mark) line({ type: 'curious-sprout', sessionId: id, ...mark });
   for (const r of routes.size ? routes.values() : [UNRECORDED]) line({ type: 'api-request-route', ...r, sessionId: id });
@@ -542,87 +692,104 @@ async function writeCopy({ file, configDir, sourceId, before = '', at = '', titl
   const slug = plan.name;
   const written = [];
   const linkedNames = new Set();
-  for (const [n, r] of shown.entries()) {
-    let parent = null;
-    if (r.parentUuid) {
-      let p = r.parentUuid, below = place.get(r.uuid);
-      while (p) {
-        const k = place.get(p);
-        if (k === undefined || k >= below) break;
-        if (f[k].type !== 'progress') { parent = rows.get(p) || null; break; }
-        below = k;
-        p = f[k].parentUuid;
-      }
-    }
-    const i = place.get(r.uuid);
-    const prev = f[i - 1];
-    const via = r.type === 'user' ? r.sourceToolAssistantUUID
-      : r.type === 'assistant' && prev && prev.type === 'assistant' && isObj(prev.message) && isObj(r.message) && prev.message.id === r.message.id ? prev.uuid : undefined;
-    if (parent === null && r.parentUuid && via && (place.get(via) ?? Infinity) < i) parent = rows.get(via) ?? null;
-    const queued = sourceOf(r) !== undefined ? rows.get(sourceOf(r)) : undefined;
-    const rec = {
-      ...r,
-      ...(r.type === 'system' && r.subtype === 'model_refusal_fallback' ? { neutralizedByFork: true } : {}),
-      ...compactIn(r, rows),
-      ...(queued !== undefined && r.type === 'attachment' && r.attachment.type === 'queued_command' ? { attachment: { ...r.attachment, source_uuid: queued } } : {}),
-      ...(queued !== undefined && r.type === 'system' ? { fold: { ...r.fold, command: { ...commandOf(r), source_uuid: queued } } } : {}),
-      uuid: rows.get(r.uuid),
-      parentUuid: parent,
-      logicalParentUuid: r.logicalParentUuid == null ? r.logicalParentUuid : rows.get(r.logicalParentUuid) ?? null,
-      sessionId: id,
-      requestSessionId: requestSessionOf(r),
-      forkedFrom: { sessionId: sourceId, messageUuid: r.uuid },
-      timestamp: n === shown.length - 1 ? nowIso : r.timestamp,
-      sessionKind: undefined,
-      slug,
-      entrypointInherited: undefined,
-      nestedSession: undefined,
+  /* The copy is written under its name with .part after it, which no list of conversations reads, and named once it is
+     whole; a copy that fails leaves nothing. */
+  const draft = `${out}.part`;
+  const fh = await fs.promises.open(draft, 'wx');
+  let done = false;
+  try {
+    const flush = async () => {
+      const b = Buffer.from(text, 'utf8');
+      text = '';
+      for (let o = 0; o < b.length;) o += (await fh.write(b, o, b.length - o)).bytesWritten;
     };
-    written.push(rec);
-    line(rec);
-    const s = snaps.get(r.uuid);
-    if (s) {
-      line({ ...s, messageId: rec.uuid, snapshot: { ...s.snapshot, messageId: rec.uuid } });
-      await linkBackups(s.snapshot, { configDir, from: sourceId, to: id, seen: linkedNames, log });
+    for (const [n, z] of shown.entries()) {
+      const r = z[LOC] ? await read(z) : z;
+      let parent = null;
+      if (r.parentUuid) {
+        let p = r.parentUuid, below = place.get(r.uuid);
+        while (p) {
+          const k = place.get(p);
+          if (k === undefined || k >= below) break;
+          if (f[k].type !== 'progress') { parent = rows.get(p) || null; break; }
+          below = k;
+          p = f[k].parentUuid;
+        }
+      }
+      const i = place.get(r.uuid);
+      const prev = f[i - 1];
+      const via = r.type === 'user' ? r.sourceToolAssistantUUID
+        : r.type === 'assistant' && prev && prev.type === 'assistant' && isObj(prev.message) && isObj(r.message) && prev.message.id === r.message.id ? prev.uuid : undefined;
+      if (parent === null && r.parentUuid && via && (place.get(via) ?? Infinity) < i) parent = rows.get(via) ?? null;
+      const queued = sourceOf(r) !== undefined ? rows.get(sourceOf(r)) : undefined;
+      const rec = {
+        ...r,
+        ...(r.type === 'system' && r.subtype === 'model_refusal_fallback' ? { neutralizedByFork: true } : {}),
+        ...compactIn(r, rows),
+        ...(queued !== undefined && r.type === 'attachment' && r.attachment.type === 'queued_command' ? { attachment: { ...r.attachment, source_uuid: queued } } : {}),
+        ...(queued !== undefined && r.type === 'system' ? { fold: { ...r.fold, command: { ...commandOf(r), source_uuid: queued } } } : {}),
+        uuid: rows.get(r.uuid),
+        parentUuid: parent,
+        logicalParentUuid: r.logicalParentUuid == null ? r.logicalParentUuid : rows.get(r.logicalParentUuid) ?? null,
+        sessionId: id,
+        requestSessionId: requestSessionOf(r),
+        forkedFrom: { sessionId: sourceId, messageUuid: r.uuid },
+        timestamp: n === shown.length - 1 ? nowIso : r.timestamp,
+        sessionKind: undefined,
+        slug,
+        entrypointInherited: undefined,
+        nestedSession: undefined,
+      };
+      written.push(read ? writtenOf(rec, planCalls) : rec);
+      line(rec);
+      const s = snaps.get(r.uuid);
+      if (s) {
+        line({ ...s, messageId: rec.uuid, snapshot: { ...s.snapshot, messageId: rec.uuid } });
+        await linkBackups(s.snapshot, { configDir, from: sourceId, to: id, seen: linkedNames, log });
+      }
+      if (text.length >= WRITE_AT) await flush();
+    }
+    const leaf = written[written.length - 1];
+    const leafId = leaf.uuid;
+    const stampedFrom = timeOf(shown[shown.length - 1]);
+    const times = new Map(Number.isNaN(stampedFrom) || stampedFrom <= 0 ? [] : [[leafId, stampedFrom]]);
+    const ended = takesPlace ? endedIn(d) : null;
+    const stop = tasksOf(written).filter((x) => (ended ? ended.has(x) : true));
+    const tail = (attachment, extra = {}) => {
+      const last = written[written.length - 1];
+      const rec = { type: 'attachment', attachment, uuid: crypto.randomUUID(), parentUuid: last.uuid, timestamp: nowIso, sessionId: id, isSidechain: false,
+        userType: last.userType, cwd: last.cwd, version: last.version, gitBranch: last.gitBranch, entrypoint: last.entrypoint, ...extra };
+      written.push(rec);
+      line(rec);
+    };
+    if (stop.length) {
+      const carry = takesPlace ? [...written].reverse().find((r) => r.type === 'attachment' && isObj(r.attachment) && r.attachment.type === 'session_cron_carry') : undefined;
+      tail({ type: 'session_cron_carry', tasks: carry && Array.isArray(carry.attachment.tasks) && !fromElsewhere(carry) ? carry.attachment.tasks : [], ended: stop });
+    }
+    const note = await planNote(written, slug, configDir);
+    if (note) tail(note, { slug });
+    if (summary) line({ type: 'summary', leafUuid: leafId, summary });
+    const named = String(title || '').trim() || FORK_TITLE;
+    const copyTitle = takesPlace ? named : `${named} (fork)`;
+    line(custom ? { type: 'custom-title', sessionId: id, customTitle: copyTitle } : { type: 'ai-title', sessionId: id, aiTitle: copyTitle });
+    const startedIn = isObj(worktree) ? worktree.preEnterOriginalCwd ?? worktree.originalCwd : undefined;
+    const first = written[0];
+    if ((takesPlace || WORKTREE.test(String((first && first.cwd) || ''))) && isObj(worktree) && typeof worktree.worktreePath === 'string' && typeof startedIn === 'string'
+      && typeof leaf.cwd === 'string' && (samePath(leaf.cwd, worktree.worktreePath) || inside(leaf.cwd, worktree.worktreePath)) && WORKTREE.test(path.resolve(worktree.worktreePath))
+      && (await isDir(worktree.worktreePath))) {
+      line({ type: 'worktree-state', sessionId: id, worktreeSession: { ...worktree, sessionId: id, enteredExisting: true } });
+    }
+    await flush();
+    await fh.close();
+    await fs.promises.rename(draft, out);
+    done = true;
+    return { id, file: out, rows, notice: plan.notice || '', times };
+  } finally {
+    if (!done) {
+      await fh.close().catch(() => {});
+      await fs.promises.unlink(draft).catch(() => {});
     }
   }
-  const leaf = written[written.length - 1];
-  const leafId = leaf.uuid;
-  const stampedFrom = timeOf(shown[shown.length - 1]);
-  const times = new Map(Number.isNaN(stampedFrom) || stampedFrom <= 0 ? [] : [[leafId, stampedFrom]]);
-  const ended = takesPlace ? endedIn(d) : null;
-  const stop = tasksOf(written).filter((x) => (ended ? ended.has(x) : true));
-  const tail = (attachment, extra = {}) => {
-    const last = written[written.length - 1];
-    const rec = { type: 'attachment', attachment, uuid: crypto.randomUUID(), parentUuid: last.uuid, timestamp: nowIso, sessionId: id, isSidechain: false,
-      userType: last.userType, cwd: last.cwd, version: last.version, gitBranch: last.gitBranch, entrypoint: last.entrypoint, ...extra };
-    written.push(rec);
-    line(rec);
-  };
-  if (stop.length) {
-    const carry = takesPlace ? [...written].reverse().find((r) => r.type === 'attachment' && isObj(r.attachment) && r.attachment.type === 'session_cron_carry') : undefined;
-    tail({ type: 'session_cron_carry', tasks: carry && Array.isArray(carry.attachment.tasks) && !fromElsewhere(carry) ? carry.attachment.tasks : [], ended: stop });
-  }
-  const note = await planNote(written, slug, configDir);
-  if (note) tail(note, { slug });
-  if (summary) line({ type: 'summary', leafUuid: leafId, summary });
-  const named = String(title || '').trim() || FORK_TITLE;
-  const copyTitle = takesPlace ? named : `${named} (fork)`;
-  line(custom ? { type: 'custom-title', sessionId: id, customTitle: copyTitle } : { type: 'ai-title', sessionId: id, aiTitle: copyTitle });
-  let head = '';
-  for (const o of orgs) head += `${JSON.stringify({ type: 'hybrid-organization', sessionId: id, organizationUuid: o })}\n`;
-  const owner = restrictedOwner(all);
-  if (owner) head = `${JSON.stringify({ type: 'session-owner', sessionId: id, ...owner })}\n${head}`;
-  text = head + text;
-  const startedIn = isObj(worktree) ? worktree.preEnterOriginalCwd ?? worktree.originalCwd : undefined;
-  const first = written[0];
-  if ((takesPlace || WORKTREE.test(String((first && first.cwd) || ''))) && isObj(worktree) && typeof worktree.worktreePath === 'string' && typeof startedIn === 'string'
-    && typeof leaf.cwd === 'string' && (samePath(leaf.cwd, worktree.worktreePath) || inside(leaf.cwd, worktree.worktreePath)) && WORKTREE.test(path.resolve(worktree.worktreePath))
-    && (await isDir(worktree.worktreePath))) {
-    line({ type: 'worktree-state', sessionId: id, worktreeSession: { ...worktree, sessionId: id, enteredExisting: true } });
-  }
-  await fs.promises.writeFile(out, text, { flag: 'wx' });
-  return { id, file: out, rows, notice: plan.notice || '', times };
 }
 
-module.exports = { writeCopy, readRecords, chainOf, withSiblings, anchorBefore, FORK_TITLE, NO_PLAN, LINKED_PLANS };
+module.exports = { writeCopy, copyRecords, readIndex, chainOf, withSiblings, anchorBefore, FORK_TITLE, NO_PLAN, LINKED_PLANS };

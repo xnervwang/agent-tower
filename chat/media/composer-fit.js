@@ -258,7 +258,7 @@
 
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
   /* A Claude Code or OpenCode page keeps the mode's words whole (next()), its own buttons going up first. */
-  const whole = document.body.dataset.agent !== 'Codex';
+  const whole = document.body.dataset.look !== 'codex';
   /* This extension's own buttons on the buttons' line, in the row's order; the panel's footer has none of them. */
   const OWN = Object.freeze(['historyBtn', 'infoBtn', 'focusBtn', 'sound']);
   const own = () => OWN.map((id) => document.getElementById(id)).filter((e) => e && e.parentElement === tools);
@@ -388,8 +388,10 @@
   };
   const px = (v) => parseFloat(v) || 0;
   /* The width of the words `text` in the font of `e`, as the page lays them out: a span with `e`'s font, out of sight
-     in a shadow root of its own at the end of the body, so that setting its words and font reaches none of the page's
-     mutation observers. Not a canvas's measure: a canvas measures words at their CSS size, while the page lays them
+     in a shadow root of its own, so that setting its words and font reaches none of the page's mutation observers. Its
+     box is inert and goes on the page's root element, after the body, not in the body: Claude Code's sign-in page makes
+     the body's other children inert as it comes up (claude-signin.js cover()), and a box first added after that would be
+     the one child left in reach under it. Not a canvas's measure: a canvas measures words at their CSS size, while the page lays them
      out at their size on the screen, and in a window zoomed out to 0.69 screen pixels a CSS pixel (zoom level -2, as
      on a macOS runner) the mode's words read 0.02px to 0.14px wider on a canvas than the select laid out to fit them,
      so that they counted as cut where nothing was, and the row took step after step for them. */
@@ -401,11 +403,12 @@
       if (!gauge || !gauge.isConnected) {
         const host = document.createElement('div');
         host.setAttribute('aria-hidden', 'true');
+        host.inert = true;
         host.style.cssText = 'position: fixed; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none;';
         gauge = document.createElement('span');
         gauge.style.cssText = 'position: absolute; left: 0; top: 0; white-space: pre; padding: 0; border: 0; margin: 0;';
         host.attachShadow({ mode: 'open' }).append(gauge);
-        document.body.append(host);
+        (document.documentElement || document.body).append(host);
       }
       const s = getComputedStyle(e);
       for (const k of FONT) if (gauge.style[k] !== s[k]) gauge.style[k] = s[k];
@@ -418,7 +421,7 @@
   /* The narrow box's rules are on: they put a break before the buttons' line. */
   const narrow = () => getComputedStyle(tools, '::before').content !== 'none';
   /* A Codex page keeps its own row in a wider box (codex-chrome.css). */
-  const squeezes = document.body.dataset.agent !== 'Codex';
+  const squeezes = document.body.dataset.look !== 'codex';
   const stageAt = (stage, squeeze) => {
     if (stage === 1) { if (tools.dataset.fit !== '1') tools.dataset.fit = '1'; } else if (tools.dataset.fit !== undefined) delete tools.dataset.fit;
     const v = stage === 1 ? squeeze.join(' ') : '';
@@ -671,12 +674,12 @@
      row is not fitted meanwhile: that would fit it to no room at all, and it would be drawn that way for a frame when
      the box returns. If the box comes back at the same width, the steps already taken are still right; a change it
      missed meanwhile (`missed`) is fitted on its return, before that frame is drawn. */
-  const outOfPage = () => !!document.body && document.body.dataset.agent === 'Codex' && composer.getClientRects().length === 0;
+  const outOfPage = () => !!document.body && document.body.dataset.look === 'codex' && composer.getClientRects().length === 0;
   let missed = false;
   /* Whether the row waits for the next animation frame to be fitted to a width only the box took (the box's observer,
      below). A change to its parts or the page's looks meanwhile waits for that fitting rather than fitting the row at
-     once: such a change is mostly made in the same round of the observers, as pick-room.js sets the mode picker's room
-     in its own observer when the box squeezes the picker, and fitted there, the row would change the box's height after
+     once: such a change is mostly made in the same round of the observers, as pick-room.js sets the channel picker's
+     room in its own observer when the box squeezes the picker, and fitted there, the row would change the box's height after
      the bottom bar's and the log's observers were told of them for the frame. The fitting comes before the next frame
      is drawn, as the change's own would. */
   let boxWait = false;
@@ -723,6 +726,10 @@
     F.fits = (F.fits || 0) + 1;
     fitRow();
   };
+  /* For codex-chrome.js: the row fitted at once, as a change to its parts is, once a Codex page's IDE context has taken
+     or given up its words in the narrow box (codex-chrome.js footerFits), which this hears of only by the part's size,
+     a frame later. */
+  F.fitNow = now;
 
   let width = -1;
   if (typeof ResizeObserver === 'function') {

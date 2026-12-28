@@ -1,0 +1,773 @@
+{
+ "module": "plan_common",
+ "calls": [
+  {
+   "function": "steward_notice",
+   "args": [
+    "Supervisor notice from Agent Tower: x"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "Supervisor notice from Agent Tower: x"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "Steward notice from y"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "Steward notice from y"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "Handoff from z"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "Handoff from z"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "  \n Handoff from z"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "  \n Handoff from z"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "\u001cHandoff from z"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "\u001cHandoff from z"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "﻿Handoff from z"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "﻿Handoff from z"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "Another Claude session sent a message: Supervisor notice from q"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "Another Claude session sent a message: Supervisor notice from q"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "Another Claude session sent a message while you were working:\n<cross-session-message from=\"x\">\nHandoff from q"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "Another Claude session sent a message while you were working:\n<cross-session-message from=\"x\">\nHandoff from q"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "A peer session sent a message while you were working:<cross-session-message from=\"x\">Handoff from q"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "A peer session sent a message while you were working:<cross-session-message from=\"x\">Handoff from q"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "<cross-session-message from=\"x\"> Supervisor notice from a"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "<cross-session-message from=\"x\"> Supervisor notice from a"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "<cross-session-messages>Handoff from x"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "<cross-session-messages>Handoff from x"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "<cross-session-messageé>Handoff from x"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "<cross-session-messageé>Handoff from x"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "<cross-session-message>Handoff from x"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "<cross-session-message>Handoff from x"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "> Supervisor notice from quoted"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "> Supervisor notice from quoted"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "Please read: Supervisor notice from x"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "Please read: Supervisor notice from x"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "Supervisor notice from x\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "Supervisor notice from x\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "Supervisor notice from x\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]\n  \n"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "Supervisor notice from x\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]\n  \n"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "Supervisor notice from x\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]\nuser words"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "Supervisor notice from x\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]\nuser words"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "Supervisor notice from x\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]\nHandoff from y\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "Supervisor notice from x\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]\nHandoff from y\n[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "Another Claude session sent a message:"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "Another Claude session sent a message:"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "　<cross-session-message from=\"x\">hi"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "　<cross-session-message from=\"x\">hi"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "another claude session sent a message: hi"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "another claude session sent a message: hi"
+   ]
+  },
+  {
+   "function": "steward_notice",
+   "args": [
+    "<cross-session-message"
+   ]
+  },
+  {
+   "function": "peer_message",
+   "args": [
+    "<cross-session-message"
+   ]
+  },
+  {
+   "function": "past_notices",
+   "args": [
+    "a[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.] b [End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]\n tail \n"
+   ]
+  },
+  {
+   "function": "past_notices",
+   "args": [
+    "no end"
+   ]
+  },
+  {
+   "function": "past_notices",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "past_notices",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "past_notices",
+   "args": [
+    "[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "^RELAY",
+    "RELAY: hi"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "^RELAY",
+    "  RELAY"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\d{4}",
+    "２０２６"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\d{4}",
+    "٢٠٢٦"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "^\\s+x$",
+    "\u001cx"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "x$",
+    "ax\n"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "x$",
+    "ax\n\n"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\bcaf\\b",
+    "café"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\bcaf\\b",
+    "caf!"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "(?i)hello",
+    "HELLO"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "(?P<w>ab)(?P=w)",
+    "abab"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "a{,2}b",
+    "aab"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "a{",
+    "a{"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "x{2",
+    "x{2"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "[",
+    "["
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "(",
+    "("
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\q",
+    "q"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "",
+    "anything"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    null,
+    "x"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "a.b",
+    "a\nb"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "(?s)a.b",
+    "a\nb"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "^b",
+    "a\nb"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "(?m)^b$",
+    "a\nb\nc"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\Aab\\Z",
+    "ab\n"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\Aab\\Z",
+    "ab"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\w+",
+    "été"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "[\\w-]+$",
+    "a-b_c"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\x41\\u0042\\U00000043",
+    "ABC"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\101",
+    "A"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "(a)\\1",
+    "aa"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "[]a]+",
+    "]a"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "[^]a]",
+    "b"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "caf\\ ",
+    "caf "
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\#\\&\\~",
+    "#&~"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "(?#c)x",
+    "x"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "(?<!a)b",
+    "cb"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "(?<n>x)",
+    "x"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\N{EM DASH}",
+    "—"
+   ],
+   "python_below": "3.8"
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "x{3,1}",
+    "x"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\W",
+    "é"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "[\\s]x",
+    " x"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "[\\d]",
+    "５"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "(?a)\\d",
+    "５"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "(?x) a b",
+    "ab"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "\\S+",
+    " "
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "a|b",
+    "zzb"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "😀+",
+    "😀😀"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "[😀-🙏]",
+    "😐"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    ".",
+    "😀"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "x",
+    "   "
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "x"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    5,
+    "5"
+   ]
+  },
+  {
+   "function": "latest_reply_matches",
+   "args": [
+    null,
+    "x"
+   ],
+   "kwargs": {
+    "reply": "x"
+   }
+  }
+ ]
+}

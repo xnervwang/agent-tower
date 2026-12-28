@@ -1,0 +1,150 @@
+{
+ "module": "tell-reply-images",
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude-home",
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "calls": [
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "{ROOT}/projects/-work-repo/5e000000-0000-0000-0000-0000000000a1.jsonl",
+     "cwd": "/work/repo",
+     "permission_mode": "default",
+     "prompt": "show me a chart"
+    },
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "{ROOT}/projects/-work-repo/5e000000-0000-0000-0000-0000000000a1.jsonl",
+     "cwd": "/work/repo",
+     "permission_mode": "default",
+     "prompt": "show me a chart"
+    },
+    ""
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "{ROOT}/projects/-work-repo/5e000000-0000-0000-0000-0000000000a1.jsonl",
+     "cwd": "/work/repo",
+     "permission_mode": "default",
+     "prompt": "show me a chart"
+    }
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "{ROOT}/projects/-work-repo/5e000000-0000-0000-0000-0000000000a1.jsonl",
+     "cwd": "/work/repo",
+     "permission_mode": "default",
+     "prompt": "show me a chart"
+    },
+    null
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": " 5e000000-0000-0000-0000-0000000000a1 "
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": "../x"
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": ""
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {},
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": 123456789
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    [],
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file"
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "{ROOT}/projects/-work-repo/5e000000-0000-0000-0000-0000000000a1.jsonl",
+     "cwd": "/work/repo",
+     "permission_mode": "default",
+     "prompt": "show me a chart"
+    },
+    "{ROOT}/d",
+    3
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "{ROOT}/projects/-work-repo/5e000000-0000-0000-0000-0000000000a1.jsonl",
+     "cwd": "/work/repo",
+     "permission_mode": "default",
+     "prompt": "show me a chart"
+    }
+   ],
+   "kwargs": {
+    "directory": "{ROOT}/k"
+   }
+  }
+ ]
+}

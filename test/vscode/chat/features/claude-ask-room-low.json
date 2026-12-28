@@ -1,0 +1,13 @@
+{
+  "id": "claude-ask-room-low",
+  "what": "A Claude Code question's card over the message box on a view under 360px, 330px and 300px, as the Claude Code panel's new look narrows its card: 8px over and under what is in it, its room counted inside that, its hint 6px under the main button; under 330px, while its questions' box scrolls, the hint left out and the box taking the room less 5.8 of its lines; under 300px 64px left around its room less what of three of the chat's lines it does not use, and the card reaching 6px less 16px nearer the message box",
+  "steps": [
+    "claude-ask-room"
+  ],
+  "looks": [
+    "claude-ask-room-03-low"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,86 @@
+{
+ "calls": [
+  {
+   "value": "No skill matched pdf among the 3 skills this conversation can use. Carry on without one, or search once more with other words."
+  },
+  {
+   "value": "No skill matched pdf tables among the 1 skill this conversation can use. Carry on without one, or search once more with other words."
+  },
+  {
+   "value": "No skill matched pdf among the 0 skills this conversation can use. Carry on without one, or search once more with other words."
+  },
+  {
+   "value": "Best matches for a b among the 1 skill this conversation can use:\n1. x:a (named a)\n   Desc here\n   {ROOT}/a/SKILL.md"
+  },
+  {
+   "value": "Best matches for a among the 2 skills this conversation can use:\n1. a\n   Desc here\n   {ROOT}/a/SKILL.md"
+  },
+  {
+   "value": "Best matches for a among the 2 skills this conversation can use:\n1. x:a\n   {ROOT}/a/SKILL.md"
+  },
+  {
+   "value": "Best matches for a among the 2 skills this conversation can use:\n1. x:a (named ['q'])\n   5\n   {ROOT}/a/SKILL.md"
+  },
+  {
+   "value": "Best matches for a among the 2 skills this conversation can use:\n1. 5 (named 5)\n   Desc here\n   {ROOT}/a/SKILL.md"
+  },
+  {
+   "value": "Best matches for a among the 2 skills this conversation can use:\n1. x:a\n   Desc here\n   {ROOT}/a/SKILL.md\n2. x:b (named b)\n   Desc here\n   {ROOT}/b/SKILL.md"
+  },
+  {
+   "value": "Best matches for a among the 1 skill this conversation can use:\n1. x:a\n   word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word...\n   {ROOT}/a/SKILL.md"
+  },
+  {
+   "value": "Best matches for a among the 1 skill this conversation can use:\n1. x:a\n   {ROOT}/a/SKILL.md"
+  },
+  {
+   "message": "'path'",
+   "raised": "KeyError"
+  },
+  {
+   "message": "'name'",
+   "raised": "KeyError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "No skill matched a b among the 1 skill this conversation can use. Carry on without one, or search once more with other words."
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "Best matches for a among the 1 skill this conversation can use:\n1. x:a (named k)\n   Desc here\n   {ROOT}/a/SKILL.md"
+  },
+  {
+   "value": "Best matches for a among the 1 skill this conversation can use:\n1. x:a (named only)\n   Desc here\n   {ROOT}/a/SKILL.md"
+  },
+  {
+   "value": "Best matches for a among the 1 skill this conversation can use:\n1. x:a\n   Desc here\n   {ROOT}/a/SKILL.md"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

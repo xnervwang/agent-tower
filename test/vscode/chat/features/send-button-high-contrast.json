@@ -1,0 +1,14 @@
+{
+  "id": "send-button-high-contrast",
+  "what": "In Default High Contrast and Default High Contrast Light, the send button on every agent's page has a 1px dashed border in the theme's contrast border colour, no fill and a dim arrow when there is nothing to send, as in the Claude Code panel's new look.",
+  "steps": [
+    "agent-logos"
+  ],
+  "looks": [
+    "agent-logos-35-send-hc-claude",
+    "agent-logos-36-send-hc-light-claude"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

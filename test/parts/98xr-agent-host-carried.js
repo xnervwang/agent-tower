@@ -4,19 +4,20 @@
 
 'use strict';
 /*
- * A conversation host that hands over to a newer build passes the messages no turn answered to the next host
+ * A conversation host that hands over to a newer build passes the messages no turn has answered yet to the next host
  * (src/agent-host/carried.js), with the fake engine of test/fake-host-queue.js acting as Codex's (no suspend(), a queue
  * its program starts by itself), in this process:
  *
- *   - fateOf() reads what a conversation's record says became of a carried message: answered, cut off before it
+ *   - fateOf() reads from a conversation's record what happened to a carried message: answered, cut off before it
  *     answered, cut off after it began to answer, failed, followed by another message, in the queue, missing, or not
  *     known for a queue that could not be read; an earlier message of the same words is not taken for it;
  *   - a host whose queued message's turn does not start within turnDueMs hands over and carries the message; the next
  *     host sends it once more, and a window that sends it again gets the end of that turn;
  *   - a message the user stopped after it was handed is not carried;
  *   - the next host continues a turn its record shows cut off: it resumes the turn where the conversation can, and
- *     otherwise sends the message once more; a turn the record shows answered, or begun with no resume, is left alone;
- *   - the next host leaves alone what an earlier host carried two minutes or more before, and a record that shows a
+ *     otherwise sends the message once more; a turn the record shows as answered, or one started without a resume, is
+ *     left alone;
+ *   - the next host leaves alone what an earlier host carried at least two minutes earlier, and a record that shows a
  *     turn cut off with nothing carried, as an older host without carried.json leaves it.
  */
 const path = require('path');
@@ -102,7 +103,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await wait(300);
       eq([said(k, s.c.id, 'the carried words'), answered(k, s.c.id, 'the carried words'), carried.exists(k.d)], [1, 1, false],
         'the next host, not finding it in the record, sends it again and it is answered once');
-      eq(k.logs.some((l) => /a message an earlier host carried over never reached the conversation; it is sent again/.test(l)), true, 'the next host logs that it sent the message again, without its words');
+      eq(k.logs.some((l) => /a message an earlier host carried over never reached the conversation; it is sent again/.test(l)), true, 'the next host logs that it sent the message again, without logging its text');
       eq(k.logs.some((l) => l.includes('the carried words')), false, 'neither host writes the message\'s words into its log');
     } catch (e) {
       bad(`a carried message sent again: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
@@ -118,7 +119,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       s.c.abort();
       await until(() => s.h1.exited, 5000);
       eq([s.h1.exited === true, k.logs.some((l) => /that no turn had answered/.test(l)), carried.exists(k.d)], [true, false, false],
-        'the user stops the turn (its queue waits paused): the host hands over without carrying the messages taken before the stop');
+        'the user stops the turn (its queue stays paused): the host hands over without carrying the messages taken before the stop');
     } catch (e) {
       bad(`a stopped turn at a hand-over: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
     } finally { await k.tearDown(); }
@@ -149,7 +150,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const k = setUpCase('carry-cut');
     try {
       const r = await nextHost(k, cutTurn, carriedCut);
-      eq([r.said, r.answered], [2, 1], 'a turn cut off with its program before it answered: the next host sends the message once more, and it is answered once');
+      eq([r.said, r.answered], [2, 1], 'a turn cut off with its program before it answered: the next host sends the message again, and it gets one answer');
       const again = await Promise.race([remote.askHost('send', { d: k.d, params: { key: `opencode:${r.id}`, text: 'the cut words', op: 'op-cut', again: true } }), wait(3000).then(() => 'unanswered')]);
       eq([again && again.end && again.end.type, again && again.taken, said(k, r.id, 'the cut words')], ['turnEnd', true, 2],
         'a window that sends it again under its operation id gets that turn\'s end, and nothing is sent');

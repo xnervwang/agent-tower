@@ -1,0 +1,130 @@
+{
+ "note": "request_message with nobody to take it: withdrawn after `wait`, or after `live_wait` (held to wait + claimed_wait) while an Agent Tower window or the conversation host runs; the seconds rounded as Python rounds them",
+ "module": "messaging",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "test:box-1"
+ },
+ "files": {
+  "live/attention/w1.json": "{\"format\": 1, \"at\": 99999999999999}",
+  "hosted/host-modules/test-box-1.json": "{\"format\": 1, \"by\": \"host\", \"pid\": 1, \"domain\": \"test:box-1\"}",
+  "gone/attention/w1.json": "{\"format\": 1, \"at\": 1}"
+ },
+ "calls": [
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "wait": 0.3,
+    "claimed_wait": 0.2
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "wait": 1.5,
+    "claimed_wait": 0.1
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "send",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "to": "claude-code:22222222-0000-4000-8000-222222222222",
+    "text": "Please rebase.",
+    "via": "tool",
+    "wait": 0.2,
+    "claimed_wait": 0.2
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111",
+    "",
+    "",
+    "{ROOT}/live",
+    "command",
+    0.2,
+    0.4,
+    0.5
+   ]
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "home": "{ROOT}/live",
+    "wait": 1,
+    "claimed_wait": 1.5,
+    "live_wait": 9
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "home": "{ROOT}/live",
+    "wait": 0.3,
+    "claimed_wait": 1,
+    "live_wait": 0.1
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "home": "{ROOT}/hosted",
+    "wait": 0.2,
+    "claimed_wait": 1,
+    "live_wait": 0.6
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "home": "{ROOT}/gone",
+    "wait": 0.2,
+    "claimed_wait": 1,
+    "live_wait": 0.6
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "home": "{ROOT}/live",
+    "wait": 0,
+    "claimed_wait": 0,
+    "live_wait": 0
+   }
+  }
+ ]
+}

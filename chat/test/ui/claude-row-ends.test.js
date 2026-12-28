@@ -22,8 +22,9 @@ const EFAIL = require('../../media/claude-edit-failure.js');
 const P = require('../../media/chat.js');
 const vm = require('../../src/ui/view-model');
 const files = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const tool = (over) => ({ kind: 'tool', state: 'error', name: 'Bash', input: '{"command":"ls"}', result: 'x', ...over });
 
 function pageLine(has) {

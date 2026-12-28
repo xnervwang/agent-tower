@@ -382,8 +382,9 @@ function turnEnd(got, keep = () => true) {
 
 /*
  * What each step shares: for each theme and width, the page laid out, settled and read through one turn that
- * `turn(k, phase, f)` plays (k counts the turns; phase(name, ms, shows) names the readings that follow and waits `ms`,
- * after the log shows the words `shows` where they are given; f the page's frame), then judged. `d` is the page's
+ * `turn(k, phase, f)` plays (k counts the turns; phase(name, ms, shows, within) names the readings that follow and waits
+ * `ms`, after the log shows the words `shows` where they are given, in a row that `within` picks when it is given; f the
+ * page's frame), then judged. `d` is the page's
  * driver: { f() the page's frame now, again() finds the page again, turn, shot(label) the step's picture on the first
  * page read, working(label) its picture while the working line stands at the end of the first page's status phase }.
  */
@@ -442,11 +443,11 @@ async function eachPage(t, d, name) {
       await d.f().evaluate(startSteady);
       await JW.begin(d.f(), 'tower', 'rest').catch(() => false);
       const phases = [];
-      const phase = async (p, ms = 0, shows = '') => {
+      const phase = async (p, ms = 0, shows = '', within = '') => {
         const f = d.f();
         if ((await f.evaluate(phaseIs, p).catch(() => -1)) < 0) return false;
         const from = Date.now();
-        const ok = !shows || !!(await until(() => f.evaluate((x) => (document.getElementById('log').textContent.includes(x) ? true : null), shows).catch(() => null), 20000));
+        const ok = !shows || !!(await until(() => f.evaluate(([x, sel]) => ((sel ? [...document.querySelectorAll(sel)] : [document.getElementById('log')]).some((n) => n.textContent.includes(x)) ? true : null), [shows, within]).catch(() => null), 20000));
         const left = ms - (Date.now() - from);
         if (left > 0) await sleep(left);
         phases.push([p, ok]);
@@ -637,8 +638,12 @@ async function runOpenCode(t) {
       again: () => c.again(),
       async turn(k, phase) {
         const id = `o${k}`;
-        /* The played turn: a wait, the reply in deltas of OC_WORDS words, another wait, then the end. */
-        const words = Array.from({ length: WORDS }, (_, i) => TURN.wordOf(id, i, WORDS));
+        /* The played turn: a wait, the reply in deltas of OC_WORDS words, another wait, then the end. The reply's last
+           paragraph ends with a blank line, as each of its others does: by paragraphs, the page's default, a paragraph
+           is drawn once the blank line after it comes, and OpenCode says nothing when a reply's words are done, so a last
+           paragraph without one would be drawn only as the turn ends (src/opencode/mapper.js textEnd), in the same frame
+           as the working line goes, moving the rows over it by its height. */
+        const words = Array.from({ length: WORDS }, (_, i) => TURN.wordOf(id, i, WORDS) + (i === WORDS - 1 ? '\n\n' : ''));
         const steps = [{ wait: RUNNING_MS + 300 }];
         for (let i = 0; i < WORDS; i += OC_WORDS) steps.push({ type: 'text', delta: words.slice(i, i + OC_WORDS).join('') }, { wait: TURN.DELTA_MS * OC_WORDS });
         steps.push({ wait: 2500 });
@@ -646,13 +651,14 @@ async function runOpenCode(t) {
         if (!(await c.f.evaluate(sendThroughForm, `Hold steady, turn ${k}\nPlay: ${JSON.stringify(steps)}`).catch(() => false))) return false;
         if (!(await statusIs(until, () => c.f, 'busy'))) return false;
         await phase('running', RUNNING_MS);
-        await phase('streaming', 300, TURN.wordOf(id, WORDS - 1, WORDS));
+        /* The last word drawn in the reply: your message shows the played script, the reply's words among them. */
+        await phase('streaming', 300, TURN.wordOf(id, WORDS - 1, WORDS), '#log .msg.reply');
         await phase('status', 1500);
         await phase('ending');
         return statusIs(until, () => c.f, 'idle');
       },
       working: (label) => shot('opencode-page-steady-02-working', { features: ['page-steady'], part: EDITOR,
-        expect: `An OpenCode chat tab (${label}) while a turn runs: your message "Hold steady, turn 1", the reply's rows of words ending with "done-o1.", the reply's time line under them, and a line under that the working line, its blue dots and "Working…", its words clear of the faded strip over the message box and not touching the time line.` }),
+        expect: `An OpenCode chat tab (${label}) while a turn runs: your message "Hold steady, turn 1", the reply's time line over its rows of words ending with "done-o1.", and a line under them the working line, its blue dots and "Working…", its words clear of the faded strip over the message box and not touching the reply's words.` }),
       shot: (label) => shot('opencode-page-steady-01', { features: ['page-steady'], part: EDITOR,
         expect: `An OpenCode chat tab (${label}) after a turn: your message "Hold steady, turn 1", the reply's lines of text such as "word0 word1" ending with "done-o1.", and the empty message box under them; nothing is cut off at the page's right edge.` }),
     };

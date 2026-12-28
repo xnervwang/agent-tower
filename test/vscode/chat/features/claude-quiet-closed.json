@@ -1,0 +1,18 @@
+{
+  "id": "claude-quiet-closed",
+  "what": "A Claude Code conversation in the conversation host whose tab is closed while a turn runs and opened again from the session list: a reply that comes with its tab closed marks its row unread within seconds, a turn that answers [[quiet]] with its tab closed leaves the row read and puts up no finished notification, and a reply after it that comes with its tab behind another marks the row unread within seconds and puts the envelope on its tab",
+  "steps": [
+    "claude-quiet-closed"
+  ],
+  "looks": [
+    "qc1-reply-after-quiet"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

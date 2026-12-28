@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": [
+    "{ROOT}/d/client-time-zone/linux-{MACHINE_ID}-{PID_NS}.json",
+    "{ROOT}/d/client-time-zone.json"
+   ]
+  }
+ ]
+}

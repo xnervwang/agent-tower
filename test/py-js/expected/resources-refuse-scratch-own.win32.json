@@ -1,0 +1,8 @@
+{
+ "files": {
+  "config/scratch/p/AA000000-0000-4000-8000-0000000000A1/keep.txt": "x"
+ },
+ "status": 2,
+ "stderr": "Not registered: {ROOT}\\config\\scratch\\p\\AA000000-0000-4000-8000-0000000000A1 is this conversation's scratch folder or a folder above it; Agent Tower offers to remove the scratch folder anyway.\n",
+ "stdout": ""
+}

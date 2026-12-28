@@ -1041,7 +1041,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await list.refresh();
     const order = (l = list) => l.model().sections.find((x) => x.key === 'ungrouped').rows.map((r) => r.title);
     eq(order(), ['C', 'B', 'A', 'In a terminal', 'Runs', 'D', 'Pinned'],
-      'rows open in a tab or in a terminal come first, and the closed ones follow by last activity, whether running or pinned');
+      'rows open in a tab come first, then the one open only in a terminal, and the closed ones follow by last activity, whether running or pinned');
     set('a', { lastActiveAt: older + 240e3 });
     await list.refresh({ relist: true });
     eq(order(), ['C', 'B', 'A', 'In a terminal', 'Runs', 'D', 'Pinned'], 'a new message in the same 15-minute slot moves no row');
@@ -1051,17 +1051,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(order(), ['B', 'C', 'A', 'In a terminal', 'Runs', 'D', 'Pinned'], 'a new message in a newer slot moves its row to the top of that slot');
     tabs(['a', 'b', 'c', 'd']);
     await list.refresh();
-    eq(order(), ['B', 'C', 'A', 'In a terminal', 'D', 'Runs', 'Pinned'], 'a conversation just opened goes to the end of its slot');
+    eq(order(), ['B', 'C', 'A', 'D', 'In a terminal', 'Runs', 'Pinned'], 'a conversation just opened in a tab goes to the end of its slot among the rows open in a tab');
     await list.act('pin', ['["codex","b"]']);
     await list.refresh();
-    eq(order(), ['B', 'C', 'A', 'In a terminal', 'D', 'Runs', 'Pinned'], 'pinning a row does not move it');
+    eq(order(), ['B', 'C', 'A', 'D', 'In a terminal', 'Runs', 'Pinned'], 'pinning a row does not move it');
     tabs(['b', 'c', 'd']);
     await list.refresh();
     eq([order(), list.model().sections.find((x) => x.key === 'closed').rows.map((r) => r.title)],
-      [['B', 'C', 'In a terminal', 'D', 'Runs', 'A', 'Pinned'], ['A']], 'closing a conversation moves it down among the closed rows by its last activity, and into Recently closed');
+      [['B', 'C', 'D', 'In a terminal', 'Runs', 'A', 'Pinned'], ['A']], 'closing a conversation moves it down among the closed rows by its last activity, and into Recently closed');
     tabs(['a', 'b', 'c', 'd']);
     await list.refresh();
-    eq(order(), ['B', 'C', 'In a terminal', 'D', 'A', 'Runs', 'Pinned'], 'a conversation opened again goes last in its slot');
+    eq(order(), ['B', 'C', 'D', 'A', 'In a terminal', 'Runs', 'Pinned'], 'a conversation opened again goes last in its slot among the rows open in a tab');
     list.dispose();
     const fresh = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
     await fresh.refresh();
@@ -1104,6 +1104,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         [['claude-code', 'codex', 'opencode', 'other', 'zeta'], ['claude-code', 'codex', 'opencode', 'other', 'zeta']],
         "the three agents come first in all three places, in that order, then the others");
       eq(L.byAgent([{ id: 'opencode-plus' }, { id: 'x' }, { id: 'codex' }]).map((x) => x.id), ['codex', 'opencode-plus', 'x'], "OpenCode's earlier id goes in OpenCode's place");
+      eq([L.NEW_ORDER, L.byAgent([{ id: 'opencode' }, { id: 'x' }, { id: 'antigravity' }, { id: 'claude-code' }]).map((x) => x.id)],
+        [['claude-code', 'codex', 'antigravity', 'opencode', 'opencode-plus'], ['claude-code', 'antigravity', 'opencode', 'x']],
+        'Antigravity comes after Codex and before OpenCode, the order auto looks for the programs in (chat/src/host/new-engine.js)');
       l2.dispose();
     }
 
@@ -1156,7 +1159,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     dl.onDidChangeNewAgent((id) => told.push(id));
     await dl.refresh();
     eq([dl.model().newSource, dl.newAgent(), told], ['codex', 'codex', ['codex']],
-      'with no agent picked in the bar, the bar and new conversations use the agent the settings pick, announced once');
+      'with no agent picked in the bar, the bar and new conversations use the agent set in the settings, and the source hears of it once');
     given = 'opencode';
     dl.newDefaultChanged();
     await dl.refresh();
@@ -1184,13 +1187,123 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     dl.dispose();
   }
 
+  /* ── The agents agentTower.sessions.newConversationAgents turns off ── */
+  {
+    const t = setup();
+    const made = {};
+    for (const id of ['claude-code', 'codex', 'opencode-plus']) {
+      made[id] = source(id, [conv(`${id}-n`)]);
+      t.entries.push({ id, source: made[id] });
+    }
+    let value = {}, given = '';
+    t.host.settings = () => ({ newConversationAgents: value });
+    t.host.newDefault = () => given;
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    const told = [];
+    list.onDidChangeNewAgent((id) => told.push(id));
+    const bar = async () => { await list.refresh(); const m = list.model(); return [m.newSource, m.newSources]; };
+    const all = ['claude-code', 'codex', 'opencode-plus'];
+    eq(await bar(), ['claude-code', all], 'with the setting as it comes, every agent that can start conversations is offered, and the New bar starts as before');
+    list.chooseNew('codex', 'tab');
+    eq(await bar(), ['codex', all], 'and the agent picked in the bar is the bar\'s');
+    value = { codex: false };
+    eq([await bar(), list.newAgent(), told[told.length - 1], t.host.globalMemento.get(L.LAST_NEW_KEY).agent],
+      [['claude-code', ['claude-code', 'opencode-plus']], 'claude-code', 'claude-code', 'codex'],
+      'with the agent picked turned off, it is offered nowhere and the bar shows the first agent still on, telling the chat pages; the pick itself is kept');
+    const group = await list.groupAct('newGroup');
+    await list.groupAct('newInGroup', group.renameGroup);
+    eq([made['claude-code'].calls.filter((c) => c[0] === 'create').length, made.codex.calls.filter((c) => c[0] === 'create').length], [1, 0],
+      'New Conversation in This Group with no agent named starts one in the agent the bar shows now');
+    given = 'opencode';
+    list.newDefaultChanged();
+    eq(await bar(), ['opencode-plus', ['claude-code', 'opencode-plus']], 'the agent the chat pages\' settings give comes before the order, as without the setting');
+    given = '';
+    value = {};
+    eq(await bar(), ['codex', all], 'turned on again, the agent picked is back on the bar');
+    value = { codex: false, claude: false };
+    eq(await bar(), ['opencode-plus', ['opencode-plus']], 'with two agents off, the one left is the bar\'s');
+    value = { claude: false, codex: false, antigravity: false, opencode: false };
+    eq([await bar(), t.host.globalMemento.get(L.LAST_NEW_KEY).agent], [['opencode-plus', ['opencode-plus']], 'codex'],
+      'with every agent off, the bar keeps the agent it shows rather than going back to the one picked, and only that one is offered');
+    const later = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await later.refresh();
+    eq([later.model().newSource, later.model().newSources], ['codex', ['codex']], 'a window opened then shows the agent picked, and offers only it');
+    later.dispose();
+    value = {};
+    eq(await bar(), ['codex', all], 'and with them on again, everything is as it was');
+    list.dispose();
+
+    const o = setup();
+    for (const id of ['claude-code', 'other']) o.entries.push({ id, source: source(id, [conv(`${id}-o`)]) });
+    o.host.settings = () => ({ newConversationAgents: { claude: false, codex: false, antigravity: false, opencode: false } });
+    const ol = L.createSessionList(o.host, { now, since: now0 - 300 * DAY });
+    await ol.refresh();
+    eq([ol.model().newSource, ol.model().newSources], ['other', ['other']], 'an agent the setting does not name is never turned off');
+    ol.dispose();
+  }
+
+  /* ── An agent whose program is not installed here: its source gives the New bar its grey icon (rowIcons `missing`) ── */
+  {
+    const t = setup();
+    const icon = { light: { fsPath: '/icons/a.svg' }, dark: { fsPath: '/icons/a.svg' } };
+    const made = {};
+    for (const id of ['claude-code', 'codex', 'opencode-plus']) {
+      const s = source(id, [conv(`${id}-i`)]);
+      s.notInstalled = false;
+      Object.defineProperty(s, 'rowIcons', { get: () => Object.assign({ stopped: icon, working: icon, waiting: icon, background: icon }, s.notInstalled ? { missing: icon } : {}) });
+      made[id] = s;
+      t.entries.push({ id, source: s });
+    }
+    let value = {};
+    t.host.settings = () => ({ newConversationAgents: value });
+    const looks = [];
+    t.host.lookForAgents = () => { looks.push(1); return Promise.resolve(); };
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    const bar = async () => { await list.refresh(); const m = list.model(); return [m.newSource, m.newSources]; };
+    const notInstalled = (ids) => { for (const id of Object.keys(made)) made[id].notInstalled = ids.includes(id); };
+    const all = ['claude-code', 'codex', 'opencode-plus'];
+    list.chooseNew('codex', 'tab');
+    eq(await bar(), ['codex', all], 'with every agent installed, every one is offered and the New bar shows the one picked');
+    notInstalled(['codex']);
+    eq([await bar(), list.newAgent(), typeof list.missingAgents === 'function' ? list.missingAgents() : null],
+      [['claude-code', ['claude-code', 'opencode-plus']], 'claude-code', ['codex']],
+      'an agent whose program is not installed is offered nowhere though the setting leaves it on, the bar moves to the first agent installed, and the window can tell which agents are not installed');
+    const group = await list.groupAct('newGroup');
+    await list.groupAct('newInGroup', group.renameGroup);
+    eq([made['claude-code'].calls.filter((c) => c[0] === 'create').length, made.codex.calls.filter((c) => c[0] === 'create').length], [1, 0],
+      'New Conversation in This Group with no agent named starts one in the agent the bar shows then, not in the one not installed');
+    notInstalled([]);
+    eq([await bar(), t.host.globalMemento.get(L.LAST_NEW_KEY).agent], [['codex', all], 'codex'],
+      'once it is installed it is offered again and the bar is back on the agent picked, which was kept');
+    notInstalled(['claude-code', 'opencode-plus']);
+    value = { codex: false };
+    eq(await bar(), ['codex', ['codex']], 'with every agent installed turned off, the bar keeps the agent it shows, and only that one is offered');
+    notInstalled(['codex', 'opencode-plus']);
+    value = { claude: false };
+    eq(await bar(), ['claude-code', ['claude-code']],
+      'with the bar\'s agent not installed either, the bar moves to the first agent installed, though it is turned off, and only that one is offered');
+    notInstalled(all);
+    value = {};
+    eq(await bar(), ['claude-code', ['claude-code']],
+      'with no agent installed, the bar keeps the agent it shows, whose New says how to install it, and only that one is offered');
+    const later = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await later.refresh();
+    eq([later.model().newSource, later.model().newSources], ['codex', ['codex']], 'a window opened then shows the agent picked, and offers only it');
+    later.dispose();
+    notInstalled([]);
+    eq(await bar(), ['codex', all], 'installed again, everything is as it was');
+    if (typeof list.wantAgents === 'function') await list.wantAgents();
+    eq(looks.length, 1, 'asked for the agents, as a menu of them opens, the list has the window look for their programs again');
+    list.dispose();
+  }
+
   /* ── A source's sessions and actions, cut to the protocol's limits ── */
   const s = L.sessionOf({ sessionId: 'x', title: 'T', kind: 'nope', parentId: 'x', elsewhere: Array.from({ length: 12 }, () => ({ kind: 'weird', label: 'L'.repeat(200), detail: ['d'.repeat(500)] })),
     badges: [{ text: 'goal' }, { text: '' }, { text: 'c' }, { text: 'd' }], processes: 3, hover: ['a', 5, '', 'b'], actions: ['x', 3] });
   eq([s.kind, s.parentId, s.elsewhere.length, s.elsewhere[0].kind, s.elsewhere[0].label.length, s.elsewhere[0].detail[0].length, s.badges.map((b) => b.text), s.processes, s.hover, s.actions, s.detail],
     ['user', '', 8, 'other', 80, 200, ['goal', 'c'], 3, ['a', 'b'], ['x'], true], 'a session is held to the protocol: kinds, places, lengths and counts');
   eq(L.capsOf({ sessionActions: () => ({ open: ['tab', 'window'], rename: 1, own: [{ id: 'g', title: 'Go' }, { id: '' }] }) }),
-    { open: ['tab'], create: [], temporary: [], rename: false, delete: false, close: false, own: [{ id: 'g', title: 'Go' }] }, 'sessionActions is taken as given, with no actions added');
+    { open: ['tab'], create: [], temporary: [], rename: false, delete: false, close: false, stop: false, own: [{ id: 'g', title: 'Go' }] }, 'sessionActions is taken as given, with no actions added');
 
   /* ── archive(): the record of every project whose list in an open window shows the conversation ── */
   {
@@ -1219,7 +1332,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ta.control.state.trusted = false;
     eq((await la.archiveFor('codex', ['a-only'])).map((r) => r.outcome), ['refused'], 'in Restricted Mode nothing is archived');
     lb.dispose();
-    eq(fs.existsSync(path.join(shared, 'session-list', 'windows', `${process.ppid}.json`)), false, "a closed window's entry is removed");
+    eq(fs.readdirSync(path.join(shared, 'session-list', 'windows')).filter((n) => n.startsWith(`${process.ppid}.`) || n.startsWith(`${process.ppid}-`)), [],
+      "a closed window's entry is removed");
     la.dispose();
     const tr = setup({ trusted: false, folder: tmp('arch-r'), shared: tmp('arch-r-shared') });
     tr.entries.push({ id: 'codex', source: source('codex', [conv('r1')]) });
@@ -1243,7 +1357,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       unreadable('999993.json', 20 * 60e3);
       unreadable('999994.json', 0);
     };
-    const left = () => fs.readdirSync(wdir).filter((n) => n.endsWith('.json') && n !== `${process.pid}.json`).sort();
+    /* The entries but this window's own, <pid>-<machine>.json. */
+    const left = () => fs.readdirSync(wdir).filter((n) => n.endsWith('.json') && !n.startsWith(`${process.pid}.`) && !n.startsWith(`${process.pid}-`)).sort();
     lay();
     const tr = setup({ trusted: false, folder: tmp('left-r'), shared });
     tr.entries.push({ id: 'codex', source: source('codex', [conv('x')]) });
@@ -1264,6 +1379,43 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([list.listingWindows('codex', 'x'), list.listingWindows('codex', 'y'), restrictedBy], [[process.ppid], [], []],
       'listingWindows() gives the process ids of the other open windows whose list has the conversation, and nothing for a conversation no list has or in Restricted Mode');
     list.dispose();
+  }
+
+  /* ── Two machines sharing the home folder (a home on NFS): each window's entry names its machine ── */
+  {
+    const HERE = 'linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]', THERE = 'linux:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:pid:[4026531836]';
+    const { fileName } = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
+    const S = require(path.join(root, 'src', 'session-store.js'));
+    const shared = tmp('machines-shared');
+    const wdir = path.join(shared, 'session-list', 'windows');
+    const ta = setup({ folder: tmp('machines-a'), shared }), tb = setup({ folder: tmp('machines-b'), shared });
+    ta.entries.push({ id: 'codex', source: source('codex', [conv('both'), conv('a-only')]) });
+    tb.entries.push({ id: 'codex', source: source('codex', [conv('both'), conv('b-only')]) });
+    /* One process id on both machines. */
+    const la = L.createSessionList(ta.host, { now, since: now0 - 300 * DAY, domain: HERE });
+    const lb = L.createSessionList(tb.host, { now, since: now0 - 300 * DAY, domain: THERE });
+    await la.refresh();
+    await lb.refresh();
+    const ours = [fileName(process.pid, HERE), fileName(process.pid, THERE)];
+    eq(ours.filter((n) => fs.existsSync(path.join(wdir, n))), ours, 'two windows of one process id on two machines keep an entry each, named for its machine');
+    eq([la.listedElsewhere('codex', 'b-only'), la.listedElsewhere('codex', 'a-only')], [[lb.project().label], []],
+      "the other machine's window counts as open by its time, though its process id is this window's own here");
+    eq([la.listingWindows('codex', 'b-only'), la.listingProjects('codex', 'b-only')], [[], []],
+      'a window of another machine is not given by its process id, which names nothing on this one');
+    const got = await la.archiveFor('codex', ['b-only']);
+    eq([got.map((r) => r.outcome), S.createStore({ dir: path.join(shared, 'session-list'), key: lb.project().key }).record('codex', 'b-only').archived], [['archived'], true],
+      "archive() reaches the record of a project another machine's window shows");
+    const GONE = 2147483000;
+    const put = (pid, domain, at, label) => fs.writeFileSync(path.join(wdir, fileName(pid, domain)),
+      JSON.stringify({ format: 1, at, domain, project: `p-${label}`, label, keys: [['codex', 'x']] }));
+    put(GONE, THERE, clock, 'There');
+    put(GONE, HERE, clock, 'Here');
+    put(GONE - 1, THERE, clock - 3 * 60e3, 'Stale');
+    eq(la.listedElsewhere('codex', 'x'), ['There'],
+      "another machine's window whose process id runs nothing here is open while its entry is current; one of this machine is closed once its process is gone");
+    lb.dispose();
+    eq(ours.filter((n) => fs.existsSync(path.join(wdir, n))), [fileName(process.pid, HERE)], 'a window that closes removes its own entry, not the other machine\'s of its process id');
+    la.dispose();
   }
 
   /* ── Opening a row this window shows: its source brings it to the front, and a source that does not is logged ── */
@@ -1308,7 +1460,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
-  /* ── The rows inside the page's view, told to the sources that ask ── */
+  /* ── The rows inside the page's view, reported to the sources that ask for them ── */
   {
     const t = setup();
     const cc = source('claude-code', [conv('a'), conv('b')]);
@@ -1324,7 +1476,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.inView([key('codex', 'z')]);
     list.inView([]);
     eq(told, [['x', 'y'], ['z'], []],
-      'a source with sessionsInView is told its own rows in the view, each once, only when they differ from what it was told last, and none once there are none; a source without it is not asked');
+      'a source with sessionsInView is told its own rows in the view, each once and only when they changed since it was last told, and an empty list once there are none; a source without it is not asked');
     list.dispose();
   }
 };

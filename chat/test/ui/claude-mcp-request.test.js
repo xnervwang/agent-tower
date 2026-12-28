@@ -13,10 +13,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { el, fire } = require('./codex-fake-page.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 /* The page's function `name`, up to the closing brace at its own indent. */
 const fnSrc = (name) => {
   const m = new RegExp(`\\n( *)function ${name}\\([^)]*\\) \\{\\n[\\s\\S]*?\\n\\1\\}\\n`).exec(PAGE);
@@ -194,5 +195,5 @@ test('on a Claude Code or OpenCode page a reply\'s table box starts 0.6em under 
   assert.match(CSS, /body \.md p \+ \.md-table\.boxed \{\n\s*margin-top: 0\.6em;/);
   assert.match(CSS, /body \.md :is\(h1, h2, h3, h4, h5, h6\) \+ \.md-table\.boxed \{\n\s*margin-top: 0\.45em;/);
   assert.match(CSS, /body \.md \.md-table\.boxed \{[^}]*margin: 0\.85em 0 4px;/, 'after anything else as before');
-  assert.match(PAGE, /const box = el\('div', AGENT !== 'Codex' \? 'md-table boxed' : 'md-table'\);/, 'a Claude Code or OpenCode page\'s table is in that box, not a Codex one\'s');
+  assert.match(PAGE, /const box = el\('div', LOOK === 'panel' \? 'md-table boxed' : 'md-table'\);/, 'a Claude Code or OpenCode page\'s table is in that box, not a Codex one\'s');
 });

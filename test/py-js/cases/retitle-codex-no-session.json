@@ -1,0 +1,17 @@
+{
+  "script": "retitle",
+  "agent": "codex",
+  "env": {
+    "CLAUDE_CODE_SESSION_ID": "",
+    "CODEX_THREAD_ID": "",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": "",
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "CODEX_HOME": "{ROOT}/codexhome",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared"
+  },
+  "args": [
+    "{ROOT}/data"
+  ],
+  "stdin": "Port the parser"
+}

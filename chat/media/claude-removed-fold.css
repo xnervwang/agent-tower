@@ -12,7 +12,7 @@
    height with no room above or below them, 7px past the hairlines at each side and a pixel over the row at its top and
    bottom, its words wrapping in balanced lines when they are wider than the row; the pointer finds it 4px over and
    under them. */
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed {
+body[data-look="panel"] .tool-diff.cc-row .diff-row.d-removed {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -23,16 +23,16 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed {
   white-space: nowrap;
   user-select: none;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed::before,
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed::after {
+body[data-look="panel"] .tool-diff.cc-row .diff-row.d-removed::before,
+body[data-look="panel"] .tool-diff.cc-row .diff-row.d-removed::after {
   content: "";
   flex: 0 1 12px;
   border-top: 1px solid var(--at-hairline);
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed::after {
+body[data-look="panel"] .tool-diff.cc-row .diff-row.d-removed::after {
   flex: 1;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed > .diff-fold-more {
+body[data-look="panel"] .tool-diff.cc-row .diff-row.d-removed > .diff-fold-more {
   flex: none;
   max-width: 100%;
   margin: -1px -7px;
@@ -42,6 +42,6 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed > .diff-fol
   white-space: normal;
   text-wrap: balance;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed > .diff-fold-more::before {
+body[data-look="panel"] .tool-diff.cc-row .diff-row.d-removed > .diff-fold-more::before {
   inset: min(-4px, 50% - 12px) 0;
 }

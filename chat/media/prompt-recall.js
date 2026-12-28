@@ -6,7 +6,7 @@
 /*
  * What Up and Down go through on a Claude Code or an OpenCode page: the conversation's own messages, and before them the
  * messages typed in other conversations of the same kind (src/host/prompt-recall.js), as the claude and opencode
- * programs' terminal UIs go on to the prompts of their other sessions once those of the session have been gone through.
+ * programs' terminal UIs go on to the prompts of their other sessions after the current session's.
  * One the conversation has of its own is not listed twice, and a slash command the page does not have is left out.
  *
  *   slashName(text)              the command a text starts with ("/name …"), '' for other text
@@ -14,7 +14,7 @@
  *                                the slash commands `known(name)` does not take, then `own`
  *   create({ post, later })      the list the host gives: list() (null until it has come), ask(then) posts
  *                                'promptHistory' { seq } and runs `then` once the list has come, or once ASK_MS have
- *                                gone by without it (the list is then empty until it comes), and take(m) takes a
+ *                                gone by without it (with an empty list until it arrives), and take(m) takes a
  *                                'promptHistory' message: true when `m` is one
  *
  * No DOM of its own, so the tests can require it. The pages load it as window.PromptRecall.

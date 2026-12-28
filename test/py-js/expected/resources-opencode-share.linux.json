@@ -1,0 +1,8 @@
+{
+ "files": {
+  "chat/resources/opencode-plus/ses_0123456789abcdefABCD.json": "{\"format\": 1, \"resources\": [{\"path\": \"{ROOT}/data\", \"kind\": \"dir\", \"added\": \"<masked>\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"<masked>\", \"ino\": \"<masked>\"}}]}\n"
+ },
+ "status": 1,
+ "stderr": "opencode-plus:ses_0123456789abcdefABCD is this conversation; give another conversation's key.\n",
+ "stdout": ""
+}

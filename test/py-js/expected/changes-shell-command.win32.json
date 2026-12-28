@@ -1,0 +1,196 @@
+{
+ "calls": [
+  {
+   "value": "rm -rf x"
+  },
+  {
+   "value": "ls"
+  },
+  {
+   "value": "a"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "bash -lc echo hi"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "echo 1 2.5 -3 None True False [1, 'a', [None]] {'k': 'v', 'n': {'m': []}} {}"
+  },
+  {
+   "value": "[\"it's\", 'a\"b', 'both \\' and \"', 'back\\\\slash', 'tab\\there', 'nl\\n', 'cr\\r', '\\x00\\x1f\\x7f', '\\xa0é\\xad', '\\u0378\\u200b\\u2028\\u3000\\ue000', '😀𝐚\\U000e0001', '\\ud800']"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "{\"cmd\": \"nested\"}"
+  },
+  {
+   "value": "a b"
+  },
+  {
+   "value": "ok"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "not json at all"
+  },
+  {
+   "value": "git push"
+  },
+  {
+   "value": "x"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "  "
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "rm x"
+  },
+  {
+   "value": "rm x"
+  },
+  {
+   "value": "sleep 1.0 2.5e-07 1e+16 inf -inf 0 -0.0 12345678901234567890 0.1 100.0 0.0001 9.999e-05 123456789012345678 9999999999999998.0 1e+22 5000.0 5.0"
+  },
+  {
+   "value": "{'2': 1, '1': [True, None], 'b': {'a': False}} -inf nan it's"
+  },
+  {
+   "value": "{\"a\": 1,}"
+  },
+  {
+   "value": "{\"cmd\": \"x\"} extra"
+  },
+  {
+   "value": "﻿{\"cmd\": \"x\"}"
+  },
+  {
+   "value": "tab\tqé😀 \"q\" / \b\f\n\r\\"
+  },
+  {
+   "value": "lone \ud800 \udc00"
+  },
+  {
+   "value": "{\"cmd\": \"bad \\x escape\"}"
+  },
+  {
+   "value": "{\"cmd\": \"bad \\u12 escape\"}"
+  },
+  {
+   "value": "{\"cmd\": \"ctl \u0001 char\"}"
+  },
+  {
+   "value": "del  char"
+  },
+  {
+   "value": "b"
+  },
+  {
+   "value": "01"
+  },
+  {
+   "value": "1."
+  },
+  {
+   "value": "-"
+  },
+  {
+   "value": "tru"
+  },
+  {
+   "value": "1e"
+  },
+  {
+   "value": "[1,]"
+  },
+  {
+   "value": "{\"a\" 1}"
+  },
+  {
+   "value": "{1: 2}"
+  },
+  {
+   "value": "[\"a\""
+  },
+  {
+   "value": "{\"cmd\": \"x\""
+  },
+  {
+   "value": "spaced"
+  },
+  {
+   "value": "ws"
+  },
+  {
+   "value": " {\"cmd\": \"nbsp\"}"
+  },
+  {
+   "value": "ok"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "rm -rf b"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  }
+ ]
+}

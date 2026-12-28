@@ -1,0 +1,19 @@
+{
+  "module": "proc_alive",
+  "calls": [
+    { "function": "alive", "args": [1] },
+    { "function": "alive", "args": [2147483000] },
+    { "function": "alive", "args": [2147483647] },
+    { "function": "alive", "args": [2147483648] },
+    { "function": "alive", "args": [4294967296] },
+    { "function": "alive", "args": [0] },
+    { "function": "alive", "args": [-1] },
+    { "function": "alive", "args": [1.5] },
+    { "function": "alive", "args": [true] },
+    { "function": "alive", "args": [false] },
+    { "function": "alive", "args": [null] },
+    { "function": "alive", "args": ["1"] },
+    { "function": "alive", "args": [[1]] },
+    { "function": "alive", "args": [{ "pid": 1 }] }
+  ]
+}

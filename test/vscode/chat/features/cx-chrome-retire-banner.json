@@ -1,0 +1,13 @@
+{
+  "id": "cx-chrome-retire-banner",
+  "what": "The banner of a retiring model over a Codex conversation's message box with a ChatGPT sign-in, naming both models as Codex's composer names them (GPT-5.6 Sol retires on ..., This conversation will automatically switch to GPT-6.2 Sol)",
+  "steps": [
+    "cx-chrome-settings"
+  ],
+  "looks": [
+    "cxt4-codex-retire-banner"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

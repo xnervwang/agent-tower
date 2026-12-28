@@ -1,0 +1,15 @@
+{
+  "id": "codex-own-rows",
+  "what": "In a Codex conversation on a Codex page, Codex's own warning is a row with its time and dot, a whole turn's diff a card of its changed files, the image it looked at the row Viewed an image after the icon of a photo, a command automatic review let run its row named without its shell with no row of the review's own, its proposed plan the row Codex's plan with its title, which opens the plan's tab, and a review a line across the log; the warning a turn's hooks gave is above the message box, with the turn's Hook stats; a hook's feedback is a folded grey line and an Agent Tower notice a small centred line of the program's; a wake-up's message has its badge; a plan update shows its explanation; a permission request offers Codex's answers in its order, answered with a number key",
+  "steps": [
+    "codex-own"
+  ],
+  "looks": [
+    "cx1-codex-rows",
+    "cx1b-codex-turn-end",
+    "cx2-codex-answers"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

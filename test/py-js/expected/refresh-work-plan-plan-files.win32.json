@@ -1,0 +1,76 @@
+{
+ "calls": [
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  }
+ ]
+}

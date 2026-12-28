@@ -1,0 +1,13 @@
+{
+  "id": "claude-wrapper-and-sign-in-page",
+  "what": "Starting Claude Code through a process wrapper (agentTower.chat.claude.processWrapper, else Claude Code's own claudeCode.claudeProcessWrapper) and keeping the sign-in page away (agentTower.chat.claude.disableLoginPrompt, else claudeCode.disableLoginPrompt), with or without Claude Code's extension installed",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.claude.processWrapper",
+    "agentTower.chat.claude.disableLoginPrompt"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The window test's only claude program is a stand-in that plays one turn of three calls (claude-tool-rows), so no step checks which setting gives the engine its wrapper or turns the page off. chat/test/host/claude-settings-only-tower.test.js covers which setting gives the engine its wrapper and turns the page off, and test/parts/96zzn-engine-claude-wrapper.js how the engine starts the wrapper."
+}

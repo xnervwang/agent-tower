@@ -1,0 +1,35 @@
+{
+  "module": "tell-skill-search",
+  "calls": [
+    {
+      "function": "told_file",
+      "args": [
+        "{ROOT}/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "told_file",
+      "args": [
+        "{ROOT}/plan"
+      ]
+    },
+    {
+      "function": "told_file",
+      "args": [
+        "{ROOT}/a.b.json"
+      ]
+    },
+    {
+      "function": "told_file",
+      "args": [
+        "{ROOT}/.hidden"
+      ]
+    },
+    {
+      "function": "told_file",
+      "args": [
+        "{ROOT}/dir.d/plan"
+      ]
+    }
+  ]
+}

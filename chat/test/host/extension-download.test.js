@@ -20,7 +20,6 @@ process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(__dirname, 'missing-opencode-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const dl = require('../../src/opencode/download');
-const { DOWNLOAD_HINT } = require('../../src/opencode/server');
 const extension = require('../../index');
 
 const fetched = [];
@@ -50,7 +49,7 @@ fs.writeFileSync(path.join(HOME, 'fake-backend.json'), JSON.stringify({ sessions
 let restored = null;
 
 let api;
-test('no OpenCode: with OpenCode the agent of new conversations the list says how to install it at once; the download is offered once an OpenCode conversation is started, as the only notification', async () => {
+test('no OpenCode: with OpenCode the agent of new conversations the list says how to install it at once; a new conversation asks in a dialog that offers the download, the only thing said', async () => {
   control.state.answers.push([OFFER, undefined]);
   api = extension.activate(context);
   await api.test.registered;
@@ -58,25 +57,26 @@ test('no OpenCode: with OpenCode the agent of new conversations the list says ho
   assert.deepStrictEqual((await source.listSessions({ folders: [HOME] })).sessions, []);
   await settle();
   const early = source.sessionsNotice();
-  assert.match((early && early.text) || '', /^OpenCode was not found\. Install OpenCode 2 with/,
+  assert.match((early && early.text) || '', /^OpenCode was not found\. Download it with the button here/,
     'agentTower.chat.engine names OpenCode here: a list read in the background says it is missing (src/host/opencode-wanted.js)');
   assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 0, 'and offers no download');
   assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), false);
   await source.listSessions({ folders: [HOME] });
   await settle();
   const notice = source.sessionsNotice();
-  assert.ok(notice, 'once one has been started, the list says OpenCode is missing');
-  assert.match(notice.text, /^OpenCode was not found\. Install OpenCode 2 with/);
+  assert.ok(notice, 'once one has been asked for, the list says OpenCode is missing');
+  assert.match(notice.text, /^OpenCode was not found\. Download it with the button here/);
   assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command]), [['Download OpenCode', 'agentTower.chat.downloadOpenCode'], ['Show Logs', 'agentTower.chat.showLogs']]);
-  const offers = control.state.said.filter((s) => s.message.startsWith(OFFER));
-  assert.strictEqual(offers.length, 1);
-  assert.deepStrictEqual(offers[0].buttons, ['Download OpenCode']);
+  /* The dialog of an agent not installed (src/host/agent-install.js) has the download among its buttons. */
+  const dialogs = () => control.state.said.filter((s) => s.message === 'OpenCode is not installed.');
+  assert.strictEqual(dialogs().length, 1);
+  assert.deepStrictEqual(dialogs()[0].buttons, ['Download OpenCode', 'Installed, Check Again', 'Copy Install Command', 'How to Install']);
+  assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 0, 'no notification offers it besides');
   const notFound = () => control.state.said.filter((s) => s.kind === 'error' && s.message.startsWith('OpenCode was not found.'));
-  assert.strictEqual(notFound().length, 0, 'the offer is the one notification that OpenCode was not found');
-  assert.strictEqual(api.test.downloadOffered(), true);
+  assert.strictEqual(notFound().length, 0, 'nothing was started to fail');
+  assert.strictEqual(api.test.downloadOffered(), false);
   assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), false);
-  assert.ok(notFound().length === 1 && notFound()[0].message.endsWith(DOWNLOAD_HINT), 'once the offer was turned down, the next start says OpenCode was not found and names the download command');
-  assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 1, 'and offers no second download');
+  assert.deepStrictEqual([dialogs().length, notFound().length], [2, 0], 'the next start asks again');
   assert.deepStrictEqual(fetched, [], 'dismissed: nothing fetched');
   assert.notStrictEqual(control.state.context['agentTower.chat.canRename'], true, 'no Rename entries without OpenCode');
 });
@@ -113,12 +113,12 @@ test('the command downloads OpenCode, and the list and a new conversation work w
   assert.doesNotMatch(restored.webview.html, /could not be opened/);
 });
 
-test('the download command shows in the Command Palette only in a trusted workspace', () => {
+test('the download command is left out of the Command Palette: Download OpenCode in the notice, the dialog and the Conversations sidebar\'s OpenCode note runs it', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   assert.deepStrictEqual(pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.downloadOpenCode'),
     { command: 'agentTower.chat.downloadOpenCode', title: 'Download OpenCode 2.4.1', category: 'Agent Tower' });
   assert.deepStrictEqual(pkg.contributes.menus.commandPalette.find((c) => c.command === 'agentTower.chat.downloadOpenCode'),
-    { command: 'agentTower.chat.downloadOpenCode', when: 'isWorkspaceTrusted' });
+    { command: 'agentTower.chat.downloadOpenCode', when: 'false' });
   assert.strictEqual(pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.downloadOpenCode').title.endsWith(dl.VERSION), true);
 });
 

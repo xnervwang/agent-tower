@@ -1,0 +1,111 @@
+{
+ "note": "_read_json: a dict, anything else, a file that is not JSON, one with a BOM, one missing, a folder",
+ "module": "messaging",
+ "files": {
+  "good.json": "{\"a\": 1, \"b\": [true, null], \"c\": \"\\u00e9\"}",
+  "list.json": "[1, 2]",
+  "bad.json": "{",
+  "bom.json": "﻿{\"a\": 1}",
+  "float.json": "{\"a\": 1.0, \"b\": 2.5e3}",
+  "dup.json": "{\"a\": 1, \"b\": 2, \"a\": 3}",
+  "num.json": "1.5",
+  "empty.json": "",
+  "space.json": " \n {\"a\": 1} \r\n",
+  "extra.json": "{\"a\": 1} x",
+  "ctrl.json": "{\"a\": \"x\ty\"}",
+  "crlf.json": "{\"a\":\r\n1}",
+  "dir/x": "x"
+ },
+ "calls": [
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/good.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/list.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/bad.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/bom.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/float.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/dup.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/num.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/empty.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/space.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/extra.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/ctrl.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/crlf.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/missing.json"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    "{ROOT}/dir"
+   ]
+  },
+  {
+   "function": "_read_json",
+   "args": [
+    null
+   ]
+  }
+ ]
+}

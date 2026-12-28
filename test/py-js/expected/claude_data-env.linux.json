@@ -1,0 +1,28 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/config/"
+  },
+  {
+   "value": "{ROOT}/config/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}/shared"
+  },
+  {
+   "value": "{ROOT}/named"
+  },
+  {
+   "value": "{ROOT}/named"
+  },
+  {
+   "value": "{ROOT}/named"
+  },
+  {
+   "value": "{ROOT}/config/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "/given/data"
+  }
+ ]
+}

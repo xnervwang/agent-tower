@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 0,
+ "startedAt": 12,
+ "at": 1,
+ "conversations": {
+  "codex:zeropid1": {
+   "engine": "codex",
+   "id": "zeropid1",
+   "state": "working",
+   "title": "zeropid1",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}

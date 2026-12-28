@@ -1,0 +1,106 @@
+{
+ "calls": [
+  {
+   "value": "linux-host-build-7.example-4026532001"
+  },
+  {
+   "value": "linux-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-4026531836"
+  },
+  {
+   "value": "linux-host-build-7.example-4026532001"
+  },
+  {
+   "value": "darwin-macbook.local"
+  },
+  {
+   "value": "win32-desk-01"
+  },
+  {
+   "value": "linux-abc-"
+  },
+  {
+   "value": "odd_domain-_x"
+  },
+  {
+   "value": "linux-a-pid-_1_-2"
+  },
+  {
+   "value": "linux-a_b-12"
+  },
+  {
+   "value": "linux-a_b_c-12"
+  },
+  {
+   "value": "linux-a_b-pid-_12_"
+  },
+  {
+   "value": "linux-abc-12"
+  },
+  {
+   "value": "linux-abc-pid-_12___"
+  },
+  {
+   "value": "linux-abc-pid-_12___"
+  },
+  {
+   "value": "linux-abc-__"
+  },
+  {
+   "value": "linux-abc-__"
+  },
+  {
+   "value": "linux-abc-pid-__"
+  },
+  {
+   "value": "LINUX-abc-pid-_1_"
+  },
+  {
+   "value": "linux-host--7"
+  },
+  {
+   "value": "x_y"
+  },
+  {
+   "value": "_t_"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "5"
+  },
+  {
+   "value": "-3"
+  },
+  {
+   "value": "1.5"
+  },
+  {
+   "value": "5e-05"
+  },
+  {
+   "value": "123456.789"
+  },
+  {
+   "value": "True"
+  },
+  {
+   "value": "False"
+  },
+  {
+   "value": "__"
+  },
+  {
+   "value": "__a___1_"
+  },
+  {
+   "value": "__a_-__b__"
+  },
+  {
+   "value": "_None__True__2.5_"
+  },
+  {
+   "value": "__k_-___n_-__1___"
+  }
+ ]
+}

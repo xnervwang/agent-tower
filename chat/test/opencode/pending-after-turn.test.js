@@ -5,9 +5,9 @@
 'use strict';
 /*
  * An OpenCode conversation sends its `pending` list once its turn is over, empty when nothing is left, and gives it
- * to a listener that comes while no turn runs (src/engines/contract.js reportsPending): the conversation host closes
- * one only after such a list, so one that never sent it kept its `opencode acp` running, and the host with it, with no
- * window left. The stand-in for `opencode acp` answers session/prompt when the test says so.
+ * to a listener that comes while no turn runs (src/engines/contract.js reportsPending): the conversation host goes by
+ * the latest such list to close a conversation no window shows, and the list names what still runs that keeps it open.
+ * The stand-in for `opencode acp` answers session/prompt when the test says so.
  */
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 15000 }, fn);

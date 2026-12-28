@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
@@ -20,7 +21,7 @@ const CU = read('context-usage.css');
 const LOOK = read('claude-look.css');
 const EX = read('claude-extras.css');
 const FOOT = read('claude-composer-footer.css');
-const SCOPE = 'body:not([data-agent="Codex"]) ';
+const SCOPE = 'body[data-look="panel"] ';
 
 /* Every rule of `css` whose selector is exactly `sel`, outside any at-rule or inside one whose head starts with
    `within` (only outside when `within` is empty), with their declarations merged in order into a map from property to
@@ -71,7 +72,7 @@ test('the table starts 12px under the bar and its counts take the width of their
 
 test('the space kept for compacting is in the dialog\'s quiet text colour, and the Free space swatch in the stronger hairline colour', () => {
   assert.equal(rule(CU, `${SCOPE}.cu-box .sw-buffer`).background, 'var(--at-ink-quiet)');
-  assert.equal(rule(CU, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cu-box .sw-buffer').background, 'color-mix(in srgb, var(--vscode-foreground) 55%, var(--at-bg))');
+  assert.equal(rule(CU, 'body.vscode-high-contrast[data-look="panel"] .cu-box .sw-buffer').background, 'color-mix(in srgb, var(--vscode-foreground) 55%, var(--at-bg))');
   assert.equal(rule(CU, `${SCOPE}.cu-row:not(.cu-head) .cu-sw:not([class*="sw-"])`).background, 'var(--at-hairline-strong)');
 });
 
@@ -99,10 +100,14 @@ test('Rewind\'s rows reach into the box\'s padding, at least 28px high, the curr
 });
 
 test('Rewind keeps the focus on the dialog and marks its latest message current', () => {
-  const src = read('claude-extras.js');
-  const at = src.indexOf('function drawRewind()');
-  const body = src.slice(at, src.indexOf('\n    }\n', at));
-  assert.ok(!/first\.focus\(\)/.test(body), 'no row takes the focus when it opens');
+  const extras = read('claude-extras.js');
+  const own = extras.slice(extras.indexOf('function drawRewind()'), extras.indexOf('\n    }\n', extras.indexOf('function drawRewind()')));
+  assert.match(own, /Rewind\.draw\(\{ el, content: dialog\.content, box: dialog\.box, list, time: at\(\), ids: `cl-rewind-\$\{dialog\.seq\}`,/,
+    "a Claude Code page's dialog draws the list every page draws it with (rewind-list.js)");
+  const src = read('rewind-list.js');
+  const at = src.indexOf('function draw(');
+  const body = src.slice(at, src.indexOf('\n  }\n', at));
+  assert.ok(at > 0 && !/first\.focus\(\)/.test(body), 'no row takes the focus when it opens');
   assert.match(body, /classList\.toggle\('cl-current', j === now\)/);
   assert.match(body, /aria-activedescendant/);
   assert.match(body, /mark\(0\)/);
@@ -126,7 +131,7 @@ test('the look of the box over the ring and its breakdown', () => {
 });
 
 test('the box over the ring starts at the message box in a view under 520px and ends where the panel\'s box would', () => {
-  const src = read('chat.js');
+  const src = chatText.script();
   const at = src.indexOf('function placeCtxBox()');
   const body = src.slice(at, src.indexOf('\n  }\n', at));
   assert.match(body, /window\.innerWidth < 520 \? c\.left : r\.left/);
@@ -168,7 +173,7 @@ test('a server\'s page: the title 2px larger than the chat text, Scope\'s value 
 });
 
 test('Customize\'s five dialogs share the secondary size, the title bar buttons at 500, and the 8px scroll bar', () => {
-  const BOXES = 'body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) ';
+  const BOXES = 'body[data-look="panel"] .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) ';
   assert.equal(rule(EX, `${BOXES}:is(.cl-help, .cl-option-desc, .cl-hook-event-summary, .cl-hook-badge, .cl-hook-disabled, .cl-memory-desc, .cl-rule-desc, .cl-plugin-from)`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) - 1px)');
   const btn = rule(EX, `${BOXES}:is(.cl-dialog-head-slot .cl-text-btn, .cl-text-btn.cl-rule-add)`);
   assert.deepEqual([btn['font-weight'], btn.color], ['500', 'var(--cc-primary)']);

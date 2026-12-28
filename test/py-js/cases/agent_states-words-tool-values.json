@@ -1,0 +1,134 @@
+{
+  "module": "agent_states",
+  "calls": [
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": [
+              1,
+              "x"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": {
+              "a": 1,
+              "b": [
+                null,
+                true
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": 0.00001
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": 2.5e-7
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": 10000000000000000
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": 1e+21
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": true
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": false
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": null
+          }
+        }
+      ]
+    }
+  ]
+}

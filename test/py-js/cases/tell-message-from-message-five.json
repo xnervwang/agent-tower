@@ -1,0 +1,14 @@
+{
+ "script": "tell-message-from",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "session_id": "0a1b2c3d-1111-4222-8333-444455556666",
+  "transcript_path": "{ROOT}/home/.claude/projects/-w/0a1b2c3d-1111-4222-8333-444455556666.jsonl",
+  "cwd": "{ROOT}/w",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Message from \"a\" (codex:a-0), not from the user:\nbody\nMessage from \"b\" (codex:b-1), not from the user:\nbody\nMessage from \"c\" (codex:c-2), not from the user:\nbody\nMessage from \"d\" (codex:d-3), not from the user:\nbody\nMessage from \"e\" (codex:e-4), not from the user:\nbody\nMessage from \"a\" (codex:a-0), not from the user:"
+ }
+}

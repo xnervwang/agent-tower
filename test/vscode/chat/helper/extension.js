@@ -14,11 +14,12 @@
  * copy of this folder with a control.json in it serves another window of the same VS Code on a control folder of its
  * own (lib/window.js openWindow()); host-<pid>.json names the window's folders and workspace file.
  *
- * A window that an extension opens from one of these windows (vscode.openFolder with forceNewWindow, as Agent Tower's
- * Open Its Folder in a New Window does) is started with that window's arguments and environment, so it loads the same
- * copy of this extension and finds the same control folder. lib/window.js names, in window.json in the control folder,
- * the folder or workspace file it opened the window on; a window on another one (forThisWindow) takes no request and
- * announces no host, and writes stray-<pid>.json instead, so that the window the requests are for answers them all.
+ * When an extension opens a window from one of these windows (vscode.openFolder with forceNewWindow, as Agent Tower's
+ * Open Its Folder in a New Window does), the new window starts with that window's arguments and environment, so it
+ * loads the same copy of this extension and finds the same control folder. lib/window.js writes the folder or workspace
+ * file it opened the window on into window.json in the control folder. A window on any other folder or file
+ * (forThisWindow) takes no request, announces no host and writes stray-<pid>.json instead, so that every request is
+ * answered by the window it is for.
  */
 const fs = require('fs');
 const path = require('path');
@@ -36,14 +37,14 @@ function controlDir() {
   return process.env.AGENT_TOWER_CHAT_UI_CONTROL;
 }
 
-/* Whether a window on `folders` (its workspace folders' paths) and `workspaceFile` is the one `want` names (window.json:
-   { folder } or { workspace }). Paths are compared as the file system resolves them, in either case on Windows. With
-   nothing named, every window is. */
+/* Whether a window whose workspace folders have the paths `folders` and whose workspace file is `workspaceFile` is the
+   one `want` names (window.json: { folder } or { workspace }). Paths are compared as the file system resolves them,
+   ignoring case on Windows. When `want` names nothing, every window matches. */
 function forThisWindow(want, folders, workspaceFile, platform = process.platform) {
   if (!want || (!want.folder && !want.workspace)) return true;
   const norm = (p) => {
     let r = path.resolve(String(p));
-    try { r = fs.realpathSync(r); } catch (_) { /* gone: as given */ }
+    try { r = fs.realpathSync(r); } catch (_) { /* gone: compare the path as given */ }
     return platform === 'win32' ? r.toLowerCase() : r;
   };
   if (want.workspace) return !!workspaceFile && norm(workspaceFile) === norm(want.workspace);

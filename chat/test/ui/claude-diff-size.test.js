@@ -15,10 +15,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = chatText.style();
+const PAGE = chatText.script();
 
 /* The declarations of the first rule of the sheet whose selector list is `sel`, or of the first one inside `within`, the
    text of an at-rule's block, whose rules are indented by two spaces; as a map of property to value, null when there is
@@ -119,7 +120,7 @@ test("the space around the lines is the panel's: 6px above and below them, 10px 
 });
 
 test("only a Claude Code or an OpenCode page's call rows are given cc-row", () => {
-  assert.match(PAGE, /const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
+  assert.match(PAGE, /const CD = LOOK === 'panel' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('cc-row', !!CD\);/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('not-applied', !!CD && !!change && CD\.rowNotApplied\(item\)\);/);
   assert.match(PAGE, /entry\.cardDiff = el\('div', 'tool-diff perm-diff'\);/, 'the request card is a .tool-diff without cc-row, sized as before');

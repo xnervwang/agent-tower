@@ -21,6 +21,7 @@ const { createFakeVscode } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -250,7 +251,7 @@ test("the command menu's Export session opens the dialog at once on a Claude Cod
   const claude = C.slashItems([], commands, 'export', { agentName: 'Claude Code' })[0];
   assert.deepEqual([claude.label, claude.action, ex.opensAtOnce(claude)], ['Export session', 'export-conversation', true]);
   assert.equal(ex.opensAtOnce({ name: 'export', page: true }), false, 'only the panel\'s action');
-  const PAGE_JS = read('media', 'chat.js');
+  const PAGE_JS = chatText.script();
   assert.match(PAGE_JS, /const EX = AGENT === 'Claude Code' && window\.ClaudeExport \? window\.ClaudeExport\.create\(/, 'only a Claude Code page has it');
   assert.match(PAGE_JS, /if \(menu\.kind === 'slash' && EX && EX\.opensAtOnce\(it\)\) \{\n(?:.*\n){4}\s*it\.run\(\);\n\s*return;\n\s*\}\n(?:\s*\/\*.*\*\/\n)\s*if \(menu\.kind === 'slash' && it\.page && !X\.takesWords\(it\.name, hostCommands\) && !fillsAfterWords\) \{/,
     'it runs at once, before a command that takes words is put in the box');

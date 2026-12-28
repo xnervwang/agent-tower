@@ -1,0 +1,16 @@
+{
+  "id": "claude-whole-file",
+  "what": "A Write of a new file on Claude Code's request card and on its row once answered, as the Claude Code panel's new look draws a new file: each line with its number in the file, in the panel's quiet ink on the row and its text colour on the card, right-aligned in a column as wide as the widest number and two characters at the least, no plus sign before it and no green fill, the line starting 10px in, its code in the colours of its kinds; never side by side; in a dark, a light and a high contrast theme",
+  "steps": [
+    "claude-whole-file"
+  ],
+  "looks": [
+    "whole-file-01-card-dark",
+    "whole-file-02-row-dark",
+    "whole-file-03-row-light",
+    "whole-file-04-row-high-contrast"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -6,10 +6,14 @@
 'use strict';
 /*
  * The two files the work plan plugin's hooks read from the plugin's data directory, since they run as processes of
- * their own and cannot ask the editor: config.json (settings, read by plan_path.py) and client-time-zone.json (the
- * reader's zone, read by tell-time-zone.py). Every window writes them from the same settings, so a write is skipped
- * when the file already has the same content, and a changed file is replaced atomically because a hook can read it at
- * any moment. Both return whether they wrote.
+ * their own and cannot ask the editor: config.json (settings, read by plan_path.py) and the reader's zone (read by
+ * tell-time-zone.py). Every window writes them from the same settings, so a write is skipped when the file already has
+ * the same content, and a changed file is replaced atomically because a hook can read it at any moment. Both return
+ * whether they wrote.
+ *
+ * What one window writes must be what any other would write from the same settings, or windows of two editors, or of
+ * two machines sharing the home folder, rewrite it in turn: the markers are kept in the order of their names, and each
+ * machine keeps its reader's zone in a file of its own (zoneFile).
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,9 +28,9 @@ function writeIfChanged(file, text) {
 
 /*
  * `values` holds only keys the hooks know. `marker` is this editor's global storage directory for the extension. Each
- * editor that shares the data directory adds its own to extensionMarkers, and markers whose directory is gone are
- * dropped. VS Code deletes that directory when the extension is uninstalled from that editor, not on an update; when
- * every listed directory is gone, plan_path.py treats the extension as uninstalled everywhere.
+ * editor that shares the data directory adds its own to extensionMarkers, sorted by name, and markers whose directory
+ * is gone are dropped. VS Code deletes that directory when the extension is uninstalled from that editor, not on an
+ * update; when every listed directory is gone, plan_path.py treats the extension as uninstalled everywhere.
  */
 function writeHookSettings(dir, values, { marker = '' } = {}) {
   const file = path.join(dir, 'config.json');
@@ -35,16 +39,33 @@ function writeHookSettings(dir, values, { marker = '' } = {}) {
     fs.mkdirSync(marker, { recursive: true });
     let before = [];
     try { const v = JSON.parse(fs.readFileSync(file, 'utf8')).extensionMarkers; if (Array.isArray(v)) before = v; } catch (_) { /* none yet */ }
-    out.extensionMarkers = before.filter((d) => typeof d === 'string' && path.isAbsolute(d) && d !== marker && fs.existsSync(d))
-      .concat(marker);
+    out.extensionMarkers = [...new Set(before.filter((d) => typeof d === 'string' && path.isAbsolute(d) && d !== marker && fs.existsSync(d))
+      .concat(marker))].sort();
   }
   return writeIfChanged(file, JSON.stringify(out, null, 2) + '\n');
 }
 
-/* Nothing is written for an empty zone: a window that has not heard from a page yet leaves the last one in place. */
-function writeClientZone(dir, zone) {
-  if (!zone) return false;
-  return writeIfChanged(path.join(dir, 'client-time-zone.json'), JSON.stringify({ timeZone: zone }) + '\n');
+/* The one file of the zone for every machine, which a writer that names no machine writes, and the folder of the
+   machines' own files. */
+const ZONE_FILE = 'client-time-zone.json';
+const ZONE_DIR = 'client-time-zone';
+/* A machine's name as a file name: what pythons.js machineName() gives, never a path. */
+const MACHINE = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+
+/*
+ * Where the zone of the reader on machine `machine` is kept in the data directory `dir`:
+ * client-time-zone/<machine>.json, named as Agent Tower's chat/src/claude-workplan/pythons.js machineName() and the
+ * plugin's proc_alive.py machine_name() name a machine, or ZONE_FILE without a machine. tell-time-zone.py reads its machine's file, and
+ * ZONE_FILE when there is none.
+ */
+function zoneFile(dir, machine = '') {
+  return machine && MACHINE.test(machine) ? path.join(dir, ZONE_DIR, `${machine}.json`) : path.join(dir, ZONE_FILE);
 }
 
-module.exports = { writeIfChanged, writeHookSettings, writeClientZone };
+/* Nothing is written for an empty zone: a window that has not heard from a page yet leaves the last one in place. */
+function writeClientZone(dir, zone, { machine = '' } = {}) {
+  if (!zone) return false;
+  return writeIfChanged(zoneFile(dir, machine), JSON.stringify({ timeZone: zone }) + '\n');
+}
+
+module.exports = { writeIfChanged, writeHookSettings, writeClientZone, zoneFile, ZONE_FILE, ZONE_DIR };

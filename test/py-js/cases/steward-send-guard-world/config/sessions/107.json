@@ -1,0 +1,7 @@
+{
+  "pid": 4194311,
+  "sessionId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "name": "gone",
+  "messagingSocketPath": "/run/cc/gone.sock",
+  "status": "idle"
+}

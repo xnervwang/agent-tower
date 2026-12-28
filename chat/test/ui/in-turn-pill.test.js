@@ -15,8 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const C = require('../../media/composer');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const codex = () => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
 const run = (events, s = codex()) => vm.reduceAll(events, s, 1000);
 const map = (o) => ({ shown: true, me: { title: 'T', dot: 'working' }, background: [], detached: [], runs: [], subagents: [], ...o });

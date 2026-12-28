@@ -14,11 +14,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
 const MODE = css.rulesOf(read('claude-permission-mode.css'));
-const CHAT = css.rulesOf(read('chat.css'));
+const CHAT = css.rulesOf(chatText.style());
 
 const HC = 'body.vscode-high-contrast';
 const BOX_RING = `${HC} #composer:focus-within`;

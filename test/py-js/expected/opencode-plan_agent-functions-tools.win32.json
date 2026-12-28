@@ -1,0 +1,389 @@
+{
+ "calls": [
+  {
+   "value": "the set_row or add_row tool"
+  },
+  {
+   "value": "the set_row or add_row tool"
+  },
+  {
+   "value": "the set_row or add_row tool"
+  },
+  {
+   "value": "the set_row or add_row tool"
+  },
+  {
+   "value": [
+    "To change a row, call the set_row tool (row, and any of state, note, detail, waiting_on, question, awaits and awaits_title); to add one, add_row (state and title, and any of under, note, waiting_on, question, awaits and awaits_title). Both work on this conversation's plan, read the clock themselves and need no approval. Send them in the same reply as the tool call they go with, not in a reply of their own: a reply that holds only a plan call costs a whole model call."
+   ]
+  },
+  {
+   "value": [
+    "To change a row, call the set_row tool (row, and any of state, note, detail, waiting_on, question, awaits and awaits_title); to add one, add_row (state and title, and any of under, note, waiting_on, question, awaits and awaits_title). Both work on this conversation's plan, read the clock themselves and need no approval. Send them in the same reply as the tool call they go with, not in a reply of their own: a reply that holds only a plan call costs a whole model call."
+   ]
+  },
+  {
+   "value": [
+    "To change a row, call the set_row tool (row, and any of state, note, detail, waiting_on, question, awaits and awaits_title); to add one, add_row (state and title, and any of under, note, waiting_on, question, awaits and awaits_title). Both work on this conversation's plan, read the clock themselves and need no approval. Send them in the same reply as the tool call they go with, not in a reply of their own: a reply that holds only a plan call costs a whole model call."
+   ]
+  },
+  {
+   "value": [
+    "To change a row, call the set_row tool (row, and any of state, note, detail, waiting_on, question, awaits and awaits_title); to add one, add_row (state and title, and any of under, note, waiting_on, question, awaits and awaits_title). Both work on this conversation's plan, read the clock themselves and need no approval. Send them in the same reply as the tool call they go with, not in a reply of their own: a reply that holds only a plan call costs a whole model call."
+   ]
+  },
+  {
+   "value": [
+    "To change a row, call the set_row tool (row, and any of state, note, detail, waiting_on, question, awaits and awaits_title); to add one, add_row (state and title, and any of under, note, waiting_on, question, awaits and awaits_title). Both work on this conversation's plan, read the clock themselves and need no approval. Send them in the same reply as the tool call they go with, not in a reply of their own: a reply that holds only a plan call costs a whole model call."
+   ]
+  },
+  {
+   "value": "If you move a row during this turn, write the status before your final reply."
+  },
+  {
+   "value": "If you move a row during this turn, write the status before your final reply."
+  },
+  {
+   "value": "If you move a row during this turn, write the status before your final reply."
+  },
+  {
+   "value": "If you move a row during this turn, write the status before your final reply."
+  },
+  {
+   "value": "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"hello\"}"
+  },
+  {
+   "value": "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"h\\u00e9llo \\\"q\\\"\\n\\ud83d\\ude00\"}"
+  },
+  {
+   "value": "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": null}"
+  },
+  {
+   "value": "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": [1, {\"a\": true}]}"
+  },
+  {
+   "value": "{\"type\": \"tool_call\", \"timestamp\": \"2026-01-01T00:00:01Z\", \"name\": \"bash\", \"input\": {}}"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 1234, \"window\": 200000}"
+  },
+  {
+   "value": "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": null, \"window\": 200000}"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": [
+    [
+     "bash",
+     {
+      "command": "ls"
+     }
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "",
+     null
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "7",
+     null
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "",
+     [
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "True",
+     null
+    ]
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": {
+    "hookSpecificOutput": {
+     "additionalContext": "x",
+     "hookEventName": "Stop"
+    }
+   }
+  },
+  {
+   "value": {
+    "hookSpecificOutput": {
+     "additionalContext": "x",
+     "hookEventName": "Stop"
+    }
+   }
+  },
+  {
+   "value": {
+    "hookSpecificOutput": {
+     "additionalContext": [
+      "y"
+     ],
+     "hookEventName": null
+    }
+   }
+  },
+  {
+   "value": {
+    "hookSpecificOutput": {
+     "additionalContext": null,
+     "hookEventName": "SubagentStop"
+    }
+   }
+  },
+  {
+   "message": "'int' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": [
+    [
+     "bash",
+     {
+      "command": "ls"
+     }
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "bash",
+     null
+    ]
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    [
+     [
+      1
+     ],
+     2
+    ]
+   ]
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": "{ROOT}/chat\\scratch\\ses_df3c20000ffeFakeSession016"
+  },
+  {
+   "value": "{ROOT}/chat\\scratch\\ses_df3c20000ffeFakeSession016"
+  },
+  {
+   "value": "{ROOT}/chat\\scratch\\ses_abcdefgh"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{ROOT}/chat\\scratch\\ses_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": "/scratch/ses_x"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "start one now with the add_row tool"
+  },
+  {
+   "value": "Use the set_row tool."
+  },
+  {
+   "value": "set_row with waiting_on user and question, or add_row for a new row."
+  },
+  {
+   "value": "with the set_row tool (state doing), or add_row with state doing if this is new work the user asked for or something they asked you to look into. "
+  },
+  {
+   "value": "If you move a row to another state during this turn, call set_status (doing, progress and next) before your final reply, in the same reply as your last other tool call if there is one."
+  },
+  {
+   "value": "If you move a row to another state during this turn, call set_status (doing, progress and next) before your final reply, in the same reply as your last other tool call if there is one."
+  },
+  {
+   "value": "If you move a row to another state during this turn, call set_status (doing, progress and next) before your final reply, in the same reply as your last other tool call if there is one."
+  },
+  {
+   "value": "Use the set_summary tool (text). No approval is needed."
+  },
+  {
+   "value": "Use the set_status tool (doing, progress and next). No approval is needed."
+  },
+  {
+   "value": "Use the set_summary tool (text) and the set_status tool (doing, progress and next). No approval is needed."
+  },
+  {
+   "value": "Use the set_status tool (doing, progress and next) and the set_summary tool (text). No approval is needed."
+  },
+  {
+   "value": "Use . No approval is needed."
+  },
+  {
+   "message": "'other'",
+   "raised": "KeyError"
+  },
+  {
+   "message": "'s'",
+   "raised": "KeyError"
+  },
+  {
+   "message": "5",
+   "raised": "KeyError"
+  },
+  {
+   "message": "True",
+   "raised": "KeyError"
+  },
+  {
+   "value": "Use the set_summary tool (text). No approval is needed."
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

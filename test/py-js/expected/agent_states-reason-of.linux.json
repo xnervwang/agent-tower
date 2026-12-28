@@ -1,0 +1,95 @@
+{
+ "calls": [
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "kind": "permission"
+   }
+  },
+  {
+   "value": {
+    "kind": "permission",
+    "tool": "Bash ls -l x y"
+   }
+  },
+  {
+   "value": {
+    "kind": "permission",
+    "tool": "﻿Bash﻿ ​"
+   }
+  },
+  {
+   "value": {
+    "kind": "permission"
+   }
+  },
+  {
+   "value": {
+    "kind": "permission"
+   }
+  },
+  {
+   "value": {
+    "kind": "permission"
+   }
+  },
+  {
+   "value": {
+    "kind": "permission",
+    "tool": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   }
+  },
+  {
+   "value": {
+    "kind": "permission",
+    "tool": "a😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀"
+   }
+  },
+  {
+   "value": {
+    "kind": "question"
+   }
+  },
+  {
+   "value": {
+    "kind": "plan"
+   }
+  },
+  {
+   "value": {
+    "kind": "choice"
+   }
+  },
+  {
+   "value": {
+    "kind": "planQuestion"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

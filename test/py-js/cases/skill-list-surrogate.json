@@ -1,0 +1,81 @@
+{
+ "script": "skill-list",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/config.json": "{}\n",
+  "home/.claude/skills/blind-review/SKILL.md": "---\nname: blind-review\ndescription: Read a text the way a stranger would\n---\n\nBody.\n",
+  "home/.claude/skills/on-purpose/SKILL.md": "---\nname: on-purpose\ndescription: Ends on purpose…\n---\n\nBody.\n",
+  "home/.claude/settings.json": {
+   "enabledPlugins": {
+    "tools@local": true,
+    "docs@gh": true
+   }
+  },
+  "home/.claude/plugins/installed_plugins.json": {
+   "version": 2,
+   "plugins": {
+    "tools@local": [
+     {
+      "scope": "user",
+      "installPath": "{ROOT/}/cache/tools/1.0"
+     }
+    ],
+    "docs@gh": [
+     {
+      "scope": "user",
+      "installPath": "{ROOT/}/cache/docs/2.0"
+     }
+    ]
+   }
+  },
+  "home/.claude/plugins/known_marketplaces.json": {
+   "local": {
+    "source": {
+     "source": "directory",
+     "path": "{ROOT/}/market"
+    },
+    "installLocation": "{ROOT/}/market"
+   },
+   "gh": {
+    "source": {
+     "source": "github",
+     "repo": "someone/docs"
+    },
+    "installLocation": "{ROOT/}/gh"
+   }
+  },
+  "home/work/app/.git/HEAD": "ref: refs/heads/main\n",
+  "home/work/app/.claude/skills/build-it/SKILL.md": "---\nname: build-it\ndescription: Builds the app and runs its tests\n---\n\nBody.\n",
+  "home/work/.claude/skills/outside/SKILL.md": "---\nname: outside\ndescription: Above the git root\n---\n\nBody.\n",
+  "market/.claude-plugin/marketplace.json": {
+   "plugins": [
+    {
+     "name": "tools",
+     "source": "./tools"
+    }
+   ]
+  },
+  "market/tools/skills/deploy/SKILL.md": "---\nname: deploy\ndescription: Deploy the service\n---\n\nBody.\n",
+  "market/tools/skills/db/migrate/SKILL.md": "---\nname: migrate\ndescription: Run the migrations\n---\n\nBody.\n",
+  "cache/tools/1.0/skills/deploy/SKILL.md": "---\nname: deploy\ndescription: An older copy\n---\n\nBody.\n",
+  "cache/docs/2.0/.claude-plugin/plugin.json": {
+   "name": "docs",
+   "skills": [
+    "./extra"
+   ]
+  },
+  "cache/docs/2.0/extra/write/SKILL.md": "---\nname: write\ndescription: Write the docs\n---\n\nBody.\n",
+  "t.jsonl": "{\"type\": \"attachment\", \"isSidechain\": false, \"attachment\": {\"type\": \"skill_listing\", \"isInitial\": true, \"content\": \"- blind-review: Read a text the way a stranger would\\n- odd: Half\\ud800 a pair\\u2026\", \"names\": [\"blind-review\", \"odd\"]}}\n"
+ },
+ "stdin": {
+  "session_id": "5e000000-0000-4000-8000-0000000000a1",
+  "transcript_path": "{ROOT}/t.jsonl",
+  "cwd": "{ROOT}/home/work/app/src",
+  "hook_event_name": "Stop"
+ },
+ "mask": [
+  "20[2-9][0-9]-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9]Z"
+ ]
+}

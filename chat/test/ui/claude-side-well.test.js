@@ -104,8 +104,8 @@ const ALL = SHEETS.flatMap((f) => wellRules(f, fs.readFileSync(path.join(MEDIA, 
 /* On a Codex page only a shell call's row and a request card have the well: these rules set it on the row or the card
    rather than on the body, and the card takes the row's values (codex-panel-cx101shared4.test.js checks the card). */
 const SHELL = ' .tool.cc-shell';
-const inShell = (r) => r.selector.endsWith(SHELL) && r.selector.includes('[data-agent="Codex"]');
-const inCard = (r) => r.selector.endsWith(' .permission') && r.selector.includes('[data-agent="Codex"]');
+const inShell = (r) => r.selector.endsWith(SHELL) && /\[data-look="(?:codex|panel)"\]/.test(r.selector);
+const inCard = (r) => r.selector.endsWith(' .permission') && /\[data-look="(?:codex|panel)"\]/.test(r.selector);
 const RULES = ALL.filter((r) => !inShell(r) && !inCard(r));
 const SHELL_RULES = ALL.filter(inShell).map((r) => ({ ...r, selector: r.selector.slice(0, -SHELL.length) }));
 
@@ -113,7 +113,7 @@ const SHELL_RULES = ALL.filter(inShell).map((r) => ({ ...r, selector: r.selector
    agent `agent`: the value the rule that wins sets, or null when none sets it. */
 function valueOn(prop, { place, classes, agent }, rules = RULES) {
   const root = { tag: 'html', classes: [], attrs: { 'data-place': place, lang: 'en' } };
-  const body = { tag: 'body', classes, attrs: { 'data-agent': agent } };
+  const body = { tag: 'body', classes, attrs: { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel' } };
   const order = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
   let best = null;
   for (const r of rules) {
@@ -180,5 +180,5 @@ test('the colours of code are weighed against the page\'s well wherever the page
 
 test('a switch, while off, is drawn on the page\'s well, the model menu\'s and the command menu\'s alike', () => {
   const css = fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8');
-  assert.match(css, /\nbody:not\(\[data-agent="Codex"\]\) \.switch-track:not\(\.on\) \{\n {2}background: var\(--cc-well\);/);
+  assert.match(css, /\nbody\[data-look="panel"\] \.switch-track:not\(\.on\) \{\n {2}background: var\(--cc-well\);/);
 });

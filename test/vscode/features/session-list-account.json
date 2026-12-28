@@ -1,0 +1,26 @@
+{
+  "id": "session-list-account",
+  "what": "Every fixed section's header with an icon of one style before its name, Archived sessions by that name, in four themes; Account & usage, collapsed at first: each agent's rows, limits and links in a block of its own, with a line between two blocks; the conversation stays in front while the section is expanded and collapsed; an agent not signed in has one line; the section is absent when no agent has anything for it; its header's label lines up with the other sections', with or without an icon; and the sections folded as they were, Account & usage too, after a reload",
+  "steps": [
+    "sessions-account",
+    "sessions-search-reload"
+  ],
+  "looks": [
+    "sessions-account-folded",
+    "sessions-account-open",
+    "sessions-account-lines",
+    "sessions-account-lines-light",
+    "sessions-account-closed",
+    "sessions-account-not-signed-in",
+    "sessions-folds-reload",
+    "sessions-heads-dark",
+    "sessions-heads-light",
+    "sessions-heads-high-contrast",
+    "sessions-heads-high-contrast-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

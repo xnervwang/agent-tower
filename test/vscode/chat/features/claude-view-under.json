@@ -1,0 +1,18 @@
+{
+  "id": "claude-view-under",
+  "what": "Claude Code's command card on a low view, as the Claude Code panel's new look narrows its card under each step of its view, its page 346 pixels wide: over 600 and under 600, 480, 400, 360, 330 and 300 the card lists the steps its view is under, as worked out from its view and its text size, 360 too for a view under 400 alone as its held command scrolls; its room leaves 118px, then 90px, 82px, 74px and 64px under 300, and the card is at most that room high with its padding, 8px over and under under 360 rather than 10px; under 360 the command's box is 1px over and under its lines and 2px higher, and the fold button 2px higher; under 400 the row under the box keeps 2px under it and the description, the last block before the answers, none; the same in Dark Modern and Light Modern; a write's card over 400 shows at most the folder's last four lines and keeps 6px under its change, the last block; under 400 the folder over the change at most its last two lines, the change keeping 3.4 em of the panel's box and no margin under it",
+  "steps": [
+    "claude-view-under"
+  ],
+  "looks": [
+    "claude-view-under-01-dark",
+    "claude-view-under-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

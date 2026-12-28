@@ -18,10 +18,11 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
@@ -75,7 +76,7 @@ test("a code block's Wrap button says what a click does, pressed or not", () => 
 
 test("each of a Codex page's code blocks gets a Wrap button left of its copy button, pressed, and keeps it let go when the reply is drawn again", () => {
   const draw = fn('renderMarkdown');
-  assert.match(draw, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/, 'the other pages have the copy button alone');
+  assert.match(draw, /if \(LOOK === 'codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/, 'the other pages have the copy button alone');
   assert.ok(draw.indexOf('unwrappedCodeBlocks(target)') < draw.indexOf('target.innerHTML ='), 'the blocks let go are read before the reply is drawn again');
   assert.ok(draw.indexOf('addWrapButton(wrap, !unwrappedBlocks.has(block++))') < draw.indexOf("el('button', 'copy')"), 'ahead of the copy button, so the focus reaches it first');
   const add = fn('addWrapButton');
@@ -84,7 +85,7 @@ test("each of a Codex page's code blocks gets a Wrap button left of its copy but
   const set = fn('setCodeWrap');
   assert.match(set, /wrap\.classList\.toggle\('wrapped', on\)/);
   assert.match(set, /aria-pressed/);
-  assert.match(set, /X\.codeWrapTitle\(on, AGENT === 'Codex'\)/);
+  assert.match(set, /X\.codeWrapTitle\(on, LOOK === 'codex'\)/);
   assert.match(PAGE, /const wrapCode = target\.closest\('button\.wrap-code'\);\n {4}if \(wrapCode\) \{\n {6}setCodeWrap\(wrapCode\.parentElement, wrapCode, !wrapCode\.parentElement\.classList\.contains\('wrapped'\)\);\n {6}return;/,
     'a click flips the block it is on');
   assert.ok(PAGE.indexOf("target.closest('button.wrap-code')") < PAGE.indexOf("target.closest('button.copy')"), 'a click on it is not taken for Copy');
@@ -133,8 +134,10 @@ test('a reply gets no Fork from here while a turn runs, or where its agent canno
 
 test("a Codex reply's button sits after Copy, Bookmark and …, and a click forks the whole conversation or before the next message", () => {
   const acts = fn('replyActions');
-  assert.match(acts, /if \(AGENT === 'Codex'\) \{\n {8}host\.moreBtn = [^\n]*\n(?: {8}[^\n]*\n)*? {8}host\.acts\.append\(host\.moreBtn\);\n {8}addBranchButton\(host\);\n {6}\}\n/, 'on a Codex page only');
-  assert.equal((acts.match(/addBranchButton\(host\)/g) || []).length, 1, "a Claude Code or OpenCode reply has no fork button: those pages fork from your messages, as the Claude Code panel does");
+  assert.match(acts, /const cxMore = hook\('replyMore'\);\n {6}if \(cxMore\) cxMore\(host\);\n/, 'on a Codex page only (codex-chat.js replyMore)');
+  const more = (chatText.script().match(/\n {2}function replyMore\(host\) \{\n[\s\S]*?\n {2}\}\n/) || [''])[0];
+  assert.match(more, /host\.acts\.append\(host\.moreBtn\);\n {4}addBranchButton\(host\);\n/, 'Branch in new chat after …');
+  assert.equal((acts.match(/addBranchButton\(host\)/g) || []).length, 0, "a Claude Code or OpenCode reply has no fork button: those pages fork from your messages, as the Claude Code panel does");
   const add = fn('addBranchButton');
   assert.match(add, /actButton\('reply-branch', 'repo-forked', X\.BRANCH_TITLE\)/, 'the icon of Fork from here on your messages');
   assert.match(add, /hidden = true/);
@@ -251,8 +254,8 @@ test('on Codex\'s page a code block keeps its Wrap button, Codex\'s own, which s
   assert.equal(X.codeWrapTitle(false, true), 'Enable word wrap');
   assert.equal(X.codeWrapTitle(true, true), 'Disable word wrap');
   assert.equal(X.codeLangName.length, 1, 'no name of Codex\'s own for a language');
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/, 'the Wrap button on a Codex page only');
+  const PAGE = chatText.script();
+  assert.match(PAGE, /if \(LOOK === 'codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/, 'the Wrap button on a Codex page only');
   assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', code \? code\.textContent : ''\);\n\s+if \(langName\) wrap\.appendChild\(el\('span', 'code-lang', langName\)\);/,
     'the head named as the Claude Code panel\'s new look names it, a Codex page\'s too');
 });
@@ -272,5 +275,5 @@ test("on every agent's page a code block's head names its language as the Claude
   assert.match(head, /^\n\.code > \.code-lang \{\n  top: 6px;\n  left: 10px;\n  right: auto;\n  font-family: var\(--at-page-font\);\n  font-weight: 500;/);
   assert.match(head, /\n\.code:has\(> \.code-lang\) > pre \{\n  padding-top: calc\(11px \+ var\(--small\) \* 1\.4\);/, 'the code starts under it');
   assert.match(head, /\ndetails \.code > \.code-lang \{\n  display: none;/, 'a thinking row draws none');
-  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .code > .code-lang'), 'a Codex page too');
+  assert.ok(!CSS.includes('body[data-look="panel"] .code > .code-lang'), 'a Codex page too');
 });

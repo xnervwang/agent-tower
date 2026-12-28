@@ -116,6 +116,7 @@ async function effortPart({ eq, tmp, root }) {
   eq(E.shown(opts, 'low'), [{ id: 'effort', name: 'Effort', value: '', values: [{ value: '', name: 'Low (CLAUDE_CODE_EFFORT_LEVEL)' }], fixedBy: 'CLAUDE_CODE_EFFORT_LEVEL' }, opts[1]],
     'with a fixed level the Effort option shows only that level, named after the variable');
   eq(E.shown(opts, ''), opts, 'without one the options are as they were');
+  eq(E.shown([{ ...opts[0], value: '', pending: true }], 'low')[0].pending, undefined, 'a fixed level is known before the program says it: the option is not pending');
 
   const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
   const config = tmp('claude-effort-config');

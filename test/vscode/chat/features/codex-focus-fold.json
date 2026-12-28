@@ -1,0 +1,14 @@
+{
+  "id": "codex-focus-fold",
+  "what": "Focus view on a Codex page folds a turn's work as Codex's panel groups it: the steps between two of Codex's messages (thoughts, reads, searches, commands, file changes, web searches) are one folded line in Codex's words, such as Edited 2 files, ran a command, with no count of calls after it, the narrations between them staying in view and a thought with no step by it not shown, and a click on a line shows each step; the turn's time line (its time, duration, context share, cost and model) shows once, over its last reply's words, folded or opened, and no step has one; with Focus view off too each reply has its time line before its words and its Copy and Bookmark after them",
+  "steps": [
+    "cx-tl-focus"
+  ],
+  "looks": [
+    "cx-tl-focus-folded",
+    "cx-tl-focus-open"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

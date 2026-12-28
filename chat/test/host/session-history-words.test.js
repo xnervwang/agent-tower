@@ -26,12 +26,14 @@ test('the history commands are Session History and Hide Session History', () => 
 
 test('the places that name the command call it Session History', () => {
   const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
-  for (const rel of ['chat/media/history-list.js', 'chat/src/host/history-list.js', 'chat/src/host/chat-sidebar.js', 'test/vscode/chat/ui-features.json',
+  for (const rel of ['chat/media/history-list.js', 'chat/src/host/history-list.js', 'chat/src/host/chat-sidebar.js',
     'chat/test/host/extension-history.test.js']) {
     assert.equal(read(rel).includes(BEFORE), false, `${rel} has the name it had before`);
   }
+  const features = require(path.join(REPO, 'test', 'vscode', 'chat', 'lib', 'features.js')).load();
+  assert.equal(JSON.stringify(features).includes(BEFORE), false, 'test/vscode/chat/features/ has the name it had before');
   assert.match(read('chat/src/host/chat-sidebar.js'), /Hide Session History\n\s*in place of Session History/);
-  const feature = JSON.parse(read('test/vscode/chat/ui-features.json')).find((f) => f.id === 'history-list');
+  const feature = features.find((f) => f.id === 'history-list');
   assert.match(feature.what, /^Session History: /);
 });
 

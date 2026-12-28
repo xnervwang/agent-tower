@@ -22,11 +22,13 @@ const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { STYLES } = require('../../src/ui/page-files');
 const { el, fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
-const CHAT_CSS = read('chat.css');
+const PAGE = chatText.script();
+const CHAT_CSS = chatText.style();
 const CARD_CSS = read('claude-card-diff.css');
 const CSS = read('claude-diff-colors.css');
 const LOOK_CSS = read('claude-look.css');
@@ -107,7 +109,7 @@ const OFFICIAL = Object.freeze({
   lightDel: 'oklab(from var(--vscode-diffEditor-removedLineBackground, #ff000033) l a b / max(alpha * .4, min(alpha * 999, .4, .034 / hypot(l - .98, a, b))))',
 });
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const ADD_SIGN = `${P} .tool-diff:not(.not-applied) .d-add .diff-sign`;
 const DEL_SIGN = `${P} .tool-diff:not(.not-applied) .d-del .diff-sign`;
 const NOT_APPLIED = `${P} .tool-diff.not-applied .diff-sign`;
@@ -132,18 +134,18 @@ test("an added and a removed line take the fills the panel's new look works out 
 
 test("a Codex page's call rows keep the fills of the theme's inserted and removed lines; its request card takes the other pages' fills", () => {
   const chat = rulesOf(CHAT_CSS);
-  const codex = setBy(chat, 'body[data-agent="Codex"]');
+  const codex = setBy(chat, 'body[data-look="codex"]');
   assert.deepEqual([codex['--at-diff-add-bg'], codex['--at-diff-del-bg']],
     ['var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2))', 'var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2))']);
   const at = (sel) => chat.findIndex((r) => r.selector === sel && r.decl['--at-diff-add-bg']);
-  assert.ok(at('body[data-agent="Codex"]') > at('body.vscode-light') && at('body[data-agent="Codex"]') > at('body.vscode-high-contrast'),
+  assert.ok(at('body[data-look="codex"]') > at('body.vscode-light') && at('body[data-look="codex"]') > at('body.vscode-high-contrast'),
     "its fills come after the light and the high contrast themes' fills, which have the same specificity");
-  assert.equal(specificity('body[data-agent="Codex"]').join(), specificity('body.vscode-light').join());
+  assert.equal(specificity('body[data-look="codex"]').join(), specificity('body.vscode-light').join());
   /* On a Codex request card the fills are the other pages' (claude-look.css), with the same order and specificity, so a
      light high contrast theme leaves its lines unfilled there too. */
   const look = rulesOf(LOOK_CSS);
-  const card = [['body[data-agent="Codex"] .permission', OFFICIAL.add, OFFICIAL.del], ['body.vscode-light[data-agent="Codex"] .permission', OFFICIAL.lightAdd, OFFICIAL.lightDel],
-    ['body.vscode-high-contrast[data-agent="Codex"] .permission', 'transparent', 'transparent']];
+  const card = [['body[data-look="codex"] .permission', OFFICIAL.add, OFFICIAL.del], ['body.vscode-light[data-look="codex"] .permission', OFFICIAL.lightAdd, OFFICIAL.lightDel],
+    ['body.vscode-high-contrast[data-look="codex"] .permission', 'transparent', 'transparent']];
   for (const [sel, add, del] of card) {
     const set = setBy(look, sel);
     assert.deepEqual([flat(set['--at-diff-add-bg']), flat(set['--at-diff-del-bg'])], [flat(add), flat(del)], sel);
@@ -165,26 +167,26 @@ test("the marks of a change's lines and a row's counts are in the panel's green 
   assert.equal(setBy(RULES, NOT_APPLIED).color, 'var(--cc-quiet)', 'a change not applied marks its lines in the quiet ink');
   /* On a Codex page the rules apply only to a request card: through the card's own rules, and through Codex items added
      beside the row and card rules. */
-  const codex = RULES.filter((r) => !r.selector.includes(':not([data-agent="Codex"])'));
+  const codex = RULES.filter((r) => !r.selector.includes('[data-look="panel"]'));
   assert.ok(RULES.length > 0 && RULES.every((r) => r.selector.startsWith('body')));
-  assert.ok(codex.length > 0 && codex.every((r) => /^body(\.[\w-]+)*\[data-agent(="Codex")?\] (:where\()?\.(permission|perm-diff)\b/.test(r.selector)), codex.map((r) => r.selector).join('\n'));
-  for (const [codexItem, other] of [['body[data-agent="Codex"] .perm-diff:not(.not-applied) .d-add .diff-sign', ADD_SIGN], ['body[data-agent="Codex"] .perm-diff:not(.not-applied) .d-del .diff-sign', DEL_SIGN],
-    ['body[data-agent="Codex"] .perm-diff.not-applied .diff-sign', NOT_APPLIED]]) {
+  assert.ok(codex.length > 0 && codex.every((r) => /^body(\.[\w-]+)*(?:\[data-agent\]|\[data-look="codex"\]) (:where\()?\.(permission|perm-diff)\b/.test(r.selector)), codex.map((r) => r.selector).join('\n'));
+  for (const [codexItem, other] of [['body[data-look="codex"] .perm-diff:not(.not-applied) .d-add .diff-sign', ADD_SIGN], ['body[data-look="codex"] .perm-diff:not(.not-applied) .d-del .diff-sign', DEL_SIGN],
+    ['body[data-look="codex"] .perm-diff.not-applied .diff-sign', NOT_APPLIED]]) {
     assert.deepEqual(setBy(RULES, codexItem), setBy(RULES, other), codexItem);
     assert.equal(specificity(codexItem).join(), specificity(other).join(), `${codexItem} weighs as ${other}`);
   }
 });
 
 test("in a dark theme a removed line's mark is drawn lighter and less vivid, and in a light theme every mark darker", () => {
-  const dark = setBy(RULES, 'body.vscode-dark:not([data-agent="Codex"]) .tool-diff:not(.not-applied) .d-del .diff-sign', FILL);
+  const dark = setBy(RULES, 'body.vscode-dark[data-look="panel"] .tool-diff:not(.not-applied) .d-del .diff-sign', FILL);
   assert.equal(flat(dark['-webkit-text-fill-color']), flat('oklab(from currentColor max(l, .78) calc(a * min(1, .15 / hypot(a, b))) calc(b * min(1, .15 / hypot(a, b))) / alpha)'));
   /* In a light theme the marks are in the change's lines, whose box draws all it holds darker, as the panel's one rule
      for them does (claude-card-diff.css); the marks inherit it and have no rule of their own. */
-  const box = setBy(rulesOf(read('claude-card-diff.css')), 'body.vscode-light:not([data-agent="Codex"]) .tool-diff .diff-rows', FILL);
+  const box = setBy(rulesOf(read('claude-card-diff.css')), 'body.vscode-light[data-look="panel"] .tool-diff .diff-rows', FILL);
   assert.equal(flat(box['-webkit-text-fill-color']), flat('oklab(from currentColor min(l, .48) a b / alpha)'));
   assert.ok(!RULES.some((r) => /vscode-light/.test(r.selector) && r.decl['-webkit-text-fill-color']), 'no light rule of the marks\' own');
   assert.equal(RULES.filter((r) => r.decl['-webkit-text-fill-color']).length, 2, 'only the removed line\'s mark in a dark theme is drawn this way, on a Codex card through its own item too');
-  assert.ok(RULES.some((r) => r.selector === 'body.vscode-dark[data-agent="Codex"] .perm-diff:not(.not-applied) .d-del .diff-sign' && r.at === FILL), 'a Codex card\'s item');
+  assert.ok(RULES.some((r) => r.selector === 'body.vscode-dark[data-look="codex"] .perm-diff:not(.not-applied) .d-del .diff-sign' && r.at === FILL), 'a Codex card\'s item');
   assert.ok(RULES.filter((r) => r.decl['-webkit-text-fill-color']).every((r) => r.at === FILL), 'only where forced colours are off and the colour can be worked out');
 });
 
@@ -204,7 +206,7 @@ test("on a request card the marks are held to a lightness that reads on the card
 });
 
 test('in a high contrast theme the marks are semibold; the size of a row\'s counts is that of its other words', () => {
-  assert.equal(setBy(RULES, `body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff .diff-sign`)['font-weight'], '600');
+  assert.equal(setBy(RULES, `body.vscode-high-contrast[data-look="panel"] .tool-diff .diff-sign`)['font-weight'], '600');
   assert.ok(RULES.every((r) => !r.decl['font-size'] && !r.decl['font-variant-numeric']), 'the sheet sizes no words of a row (claude-row-look.css does)');
 });
 
@@ -227,7 +229,7 @@ function labelOf(agent, change) {
   const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function countRole(', from)) + 4;
   assert.ok(from > 0 && to > from, 'the page has changeLabel');
   const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text = String(t); return n; } };
-  const changeLabel = new Function('document', 'el', 'AGENT', 'MARKS', `${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, agent !== 'Codex' ? RC : null);
+  const changeLabel = new Function('document', 'el', 'AGENT', 'MARKS', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, agent !== 'Codex' ? RC : null, pageHook({ AGENT: agent }));
   const target = el('span', 'tool-state');
   changeLabel(target, change);
   return { text: target.textContent, parts: target.children.filter((c) => c.tagName !== '#TEXT').map((c) => [c.className, c.textContent]) };

@@ -13,10 +13,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const CM_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.css'), 'utf8');
 const T = require('../../media/codex-turn.js');
 const M = require('../../media/codex-messages.js');
@@ -265,7 +266,7 @@ test('a plugin you named in a message is its icon and its name in the link colou
   plain.el.append(plain.box);
   cm.userEntry(plain);
   assert.equal(words.querySelector('.cx-plugin-mention'), null, 'words the message did not name a plugin by stay words');
-  const at = CM_CSS.indexOf('body[data-agent="Codex"] .msg.user .cx-plugin-mention {');
+  const at = CM_CSS.indexOf('body[data-look="codex"] .msg.user .cx-plugin-mention {');
   assert.ok(at >= 0, 'its rule');
   assert.match(CM_CSS.slice(at, CM_CSS.indexOf('}', at)), /color: var\(--vscode-textLink-foreground\);/);
 });

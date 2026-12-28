@@ -1,0 +1,14 @@
+{
+  "id": "restored-tab-waiting",
+  "what": "A conversation in the conversation host that waits at a permission request, its tab behind another after a reload: the tab gets no page until it is clicked, the session list and the status bar say it needs you, and its page then shows the request to answer",
+  "steps": [
+    "host-behind"
+  ],
+  "looks": [
+    "hb1-behind-needs-you",
+    "hb2-clicked-request"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

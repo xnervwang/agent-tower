@@ -1,0 +1,21 @@
+{
+ "format": 1,
+ "agent": "claude",
+ "model": "claude-opus-5-5",
+ "label": "Opus 5.5",
+ "effort": "high",
+ "writtenAt": 1700000000000,
+ "choices": [
+  {
+   "model": "claude-sonnet-5-5",
+   "label": "Sonnet 5.5",
+   "efforts": [
+    "low",
+    "high"
+   ]
+  },
+  {
+   "model": "claude-haiku-5-5"
+  }
+ ]
+}

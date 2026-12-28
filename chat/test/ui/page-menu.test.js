@@ -17,10 +17,11 @@ const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('the context names the conversation, a web link or a link to a file, and words selected in a reply', () => {
   assert.deepEqual(P.menuContext({ session: 'ses_1' }), { agentTowerChatSession: 'ses_1' });
@@ -103,7 +104,7 @@ test('words selected in a reply as the right button went down are in the context
   const reply = { nodeType: 1, closest: (s) => (s === '.msg.reply' ? {} : null) };
   let words = '';
   const window = { getSelection: () => ({ rangeCount: words ? 1 : 0, getRangeAt: () => ({ commonAncestorContainer: reply }), toString: () => words }) };
-  new Function('document', 'window', 'P', 'Element', 'menuSession', 'asksAside', PAGE.slice(from, to))(document, window, P, Element, 's', () => false);
+  new Function('document', 'window', 'P', 'Element', 'menuSession', 'asksAside', 'LOOK', PAGE.slice(from, to))(document, window, P, Element, 's', () => false, 'panel');
   const context = () => JSON.parse(document.body.dataset.vscodeContext);
   words = 'describes the project';
   fire('pointerdown', { button: 2 });
@@ -121,4 +122,30 @@ test('words selected in a reply as the right button went down are in the context
   fire('pointerdown', { button: 2 });
   fire('contextmenu', { target: new Element() });
   assert.equal(context().text, 'holds notes', 'words still selected are read as they are');
+});
+
+test('a right-click on the plan bar or one of its lists offers Archive Closed Rows for the page\'s conversation; a link there keeps its own items', () => {
+  assert.deepEqual(P.menuContext({ session: 's', planBar: true }), { agentTowerChatSession: 's', agentTowerChatPlanBar: true });
+  assert.equal(P.menuContext({ session: 's', planBar: true, link: 'https://example.com/a' }).agentTowerChatPlanBar, undefined);
+  const from = PAGE.indexOf("  /* The words selected in a reply, or ''. */");
+  const to = PAGE.indexOf('  /* Words put into the message box as a quote', from);
+  assert.ok(from > 0 && to > from, 'the page has its menu block');
+  class Element { constructor(on) { this.on = on; } closest(s) { return this.on && s.includes(`[${this.on}]`) ? {} : null; } }
+  const listeners = {};
+  const document = { body: { dataset: {} }, addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); } };
+  const fire = (type, ev) => { for (const fn of listeners[type] || []) fn({ type, ...ev }); };
+  const window = { getSelection: () => ({ rangeCount: 0 }) };
+  new Function('document', 'window', 'P', 'Element', 'menuSession', 'asksAside', 'LOOK', PAGE.slice(from, to))(document, window, P, Element, 's', () => false, 'panel');
+  const context = () => JSON.parse(document.body.dataset.vscodeContext);
+  fire('contextmenu', { target: new Element('data-agent-tower-plan-bar') });
+  assert.equal(context().agentTowerChatPlanBar, true, 'on the bar');
+  fire('contextmenu', { target: new Element('data-agent-tower-plan-bar-list') });
+  assert.equal(context().agentTowerChatPlanBar, true, 'on one of its lists');
+  fire('contextmenu', { target: new Element('') });
+  assert.equal(context().agentTowerChatPlanBar, undefined, 'and not elsewhere on the page');
+  const item = PKG.contributes.menus['webview/context'].find((e) => e.command === 'agentTower.chat.archiveClosedRows');
+  assert.equal(item && item.when, "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatPlanBar");
+  assert.equal(PKG.contributes.commands.find((c) => c.command === 'agentTower.chat.archiveClosedRows').title, 'Archive Closed Rows');
+  assert.ok(PKG.contributes.menus.commandPalette.some((e) => e.command === 'agentTower.chat.archiveClosedRows' && e.when === 'false'),
+    'not in the Command Palette, which names no conversation');
 });

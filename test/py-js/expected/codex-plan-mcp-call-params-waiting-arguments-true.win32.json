@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"The arguments are not an object.\"}], \"isError\": true}}\n"
+}

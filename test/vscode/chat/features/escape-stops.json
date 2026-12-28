@@ -1,0 +1,13 @@
+{
+  "id": "escape-stops",
+  "what": "Esc in a chat page stops the turn while the agent works, and only closes menus and boxes with agentTower.chat.escapeStops off, when a request's hint no longer names it; the context meter hidden until agentTower.chat.contextUsageThreshold of the window is in use",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.escapeStops",
+    "agentTower.chat.contextUsageThreshold"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The window tests stop turns with Esc under the default. chat/test/ui/escape-stops.test.js covers both settings from package.json to the page."
+}

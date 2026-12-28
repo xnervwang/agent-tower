@@ -1,0 +1,24 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 1,
+ "startedAt": 1,
+ "at": 1,
+ "conversations": {
+  "a": {
+   "engine": [],
+   "id": 5
+  },
+  "b": {
+   "engine": "codex",
+   "id": "badkey id",
+   "state": [
+    "x"
+   ],
+   "title": "badkey id",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}

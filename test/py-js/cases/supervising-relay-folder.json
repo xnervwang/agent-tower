@@ -1,0 +1,191 @@
+{
+ "module": "supervising",
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:case-machine:pid:[1]"
+ },
+ "files": "supervising-relay-folder",
+ "calls": [
+  {
+   "function": "next_seq",
+   "args": [
+    "{ROOT}/r",
+    "k1"
+   ]
+  },
+  {
+   "function": "next_seq",
+   "args": [
+    "{ROOT}/r",
+    "k2"
+   ]
+  },
+  {
+   "function": "next_seq",
+   "args": [
+    "{ROOT}/r",
+    "nobody"
+   ]
+  },
+  {
+   "function": "next_seq",
+   "args": [
+    "{ROOT}/r2",
+    "k3"
+   ]
+  },
+  {
+   "function": "next_seq",
+   "args": [
+    "{ROOT}/missing",
+    "k1"
+   ]
+  },
+  {
+   "function": "next_seq",
+   "args": [
+    "{ROOT}/r/b.json",
+    "k1"
+   ]
+  },
+  {
+   "function": "next_seq",
+   "args": [
+    "{ROOT}/r/",
+    "k1"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/1.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/2.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/3.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/4.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/5.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/6.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/7.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/8.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/9.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/10.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/11.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/12.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans/missing.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/ans"
+   ]
+  },
+  {
+   "function": "wait_for",
+   "args": [
+    "{ROOT}/wf/a.v4.json",
+    "{ROOT}/wf/a.result.json",
+    5,
+    5
+   ]
+  },
+  {
+   "function": "wait_for",
+   "args": [
+    "{ROOT}/wf/b.v4.json",
+    "{ROOT}/wf/b.result.json",
+    5,
+    0.2
+   ]
+  },
+  {
+   "function": "wait_for",
+   "args": [
+    "{ROOT}/wf/c.v4.json",
+    "{ROOT}/wf/c.result.json",
+    0.2,
+    5
+   ]
+  },
+  {
+   "function": "wait_for",
+   "args": [
+    "{ROOT}/wf/d.v4.json",
+    "{ROOT}/wf/d.result.json",
+    0,
+    5
+   ]
+  },
+  {
+   "function": "wait_for",
+   "args": [
+    "{ROOT}/wf/e.v4.json",
+    "{ROOT}/wf/e.result.json",
+    0,
+    0
+   ]
+  }
+ ]
+}

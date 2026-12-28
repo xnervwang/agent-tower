@@ -54,6 +54,16 @@
  *                    width with its title and both buttons inside it, and a file of it opening the diff of the turn's
  *                    files; an answered question's time with no seconds after the message beside its two times; and a
  *                    conversation opened again from its id whose page is not seen before its rows are drawn
+ *   cx-tl-focus      Focus view on a turn of some twenty-five steps (thoughts, reads, searches, commands, file changes
+ *                    and a web search) with a reply and narrations among them: the steps between two of Codex's
+ *                    messages are one folded line in Codex's words ("Edited 2 files, ran a command"), as Codex's panel
+ *                    has one row there, the narrations staying in view and a thought with no step by it not shown; a
+ *                    click shows each of its steps; the turn's time line shows once, over its last reply, folded and
+ *                    opened alike, the reply's Copy and Bookmark under its words
+ *   cx-tl-skill      a command that reads a skill's SKILL.md (in ~/.agents/skills, and a relative path in the folder the
+ *                    command ran in) is the row "Read" and the skill in Codex's words ("Release Notes skill"), a read of any
+ *                    other file its path; in Focus view the line of a turn whose one step read the skill says "Read
+ *                    Release Notes skill", and while a read of a skill runs "Reading Release Notes skill"
  *   cx-tl-gallery-live  the images a running turn looks at from one code-mode script stay one row, Viewed 2 images with
  *                    its chevron and the images under it, from the moment the script ends (the usage of the call that
  *                    ran it comes, and the looks' rows are drawn again) to the reply, with no row of each image's own;
@@ -543,6 +553,54 @@ function readWords() {
       return out.sort((a, c) => a.mid - c.mid).map((l) => l.parts.sort((a, c) => a.left - c.left).map((x) => x.what));
     })() };
 }
+/* In the page: whether the row under a message box wider than the narrow box fits on one line with every one of Codex's
+   own buttons showing its icon alone, as codex-chrome.js rowLayout tries before it gives the row the line under it:
+   every part whole, those in the row's own order on its first line, the last inside the row's padding, and at least
+   ROW_KEEP (8px) between its two groups. The row's marks are set so and put back in the same task, so that no frame is
+   drawn and no fitting is set off with them (neither script's observers watch those marks). */
+function oneLineWithIcons() {
+  const tools = document.getElementById('tools');
+  if (!tools) return null;
+  const was = { icons: tools.dataset.cxIcons, line: tools.dataset.cxLine };
+  const px = (v) => parseFloat(v) || 0;
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+  /* Words cut short in `e`, as codex-chrome.js counts them: not what is out of the flow, set inline, held to a width
+     of its own in pixels, or the model pill's loading bar. */
+  const cut = (e) => [e, ...e.querySelectorAll('*')].some((x) => {
+    if (!(x instanceof HTMLElement) || x.classList.contains('cx-model-shimmer')) return false;
+    const c = getComputedStyle(x);
+    if (c.position === 'absolute' || c.position === 'fixed' || c.display === 'inline' || c.display === 'none') return false;
+    if (/px$/.test(c.maxWidth) && x.clientWidth >= parseFloat(c.maxWidth) - 1) return false;
+    return x.scrollWidth - x.clientWidth > 1;
+  });
+  try {
+    tools.dataset.cxIcons = 'ide plan mode';
+    delete tools.dataset.cxLine;
+    const s = getComputedStyle(tools);
+    const edge = tools.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
+    const spacer = tools.querySelector(':scope > .spacer');
+    let end = -Infinity, first = null, oneLine = true;
+    const cutParts = [];
+    for (const e of tools.children) {
+      if (!shown(e) || e.classList.contains('spacer')) continue;
+      const c = getComputedStyle(e);
+      if (c.position === 'absolute' || c.position === 'fixed') continue;
+      if (cut(e)) cutParts.push(e.id || e.classList[0] || e.tagName);
+      const b = e.getBoundingClientRect();
+      if (Number(c.order) === 0) {
+        if (!first) first = b;
+        else if (b.top >= first.bottom - 1 || b.bottom <= first.top + 1) oneLine = false;
+      }
+      end = Math.max(end, b.right + px(c.marginRight));
+    }
+    const room = spacer ? spacer.getBoundingClientRect().width : 0;
+    const past = Math.round((end - edge) * 10) / 10;
+    return { fits: oneLine && !cutParts.length && end <= edge + 0.05 && room >= 8 - 0.05, oneLine, cutParts, past, room: Math.round(room * 10) / 10 };
+  } finally {
+    if (was.icons === undefined) delete tools.dataset.cxIcons; else tools.dataset.cxIcons = was.icons;
+    if (was.line === undefined) delete tools.dataset.cxLine; else tools.dataset.cxLine = was.line;
+  }
+}
 /* Codex's own buttons as wordsOff leaves them (media/codex-chrome.js): each shown one with its words whole ("IDE
    context", "Plan", "Ask for approval") or none, never cut short; the model's name and every other part whole unless
    all of them show their icons alone; the send button in the box. Which of them keeps its words is wordsOff's, held by
@@ -670,8 +728,9 @@ const GROUP_ROOM = 4;
    cut to a letter ("I.") and to half of them and an ellipsis ("IDE cont..."), and the others the official footer was
    read at. */
 const TAB_WIDTHS = [541, 500, ...ROW_WIDTHS.filter((w) => w !== 541 && w !== 500)];
-/* Pages wider than the narrow box at which the row is read for one line, and those of them at which a pill comes into
-   it: at 440, even with every word given up, the row has no room for one more part. */
+/* Pages wider than the narrow box at which the row is read for one line, or for the line under it only where one line
+   has no room even with every word given up, and those of them at which a pill comes into it: at 440 the row has
+   no room for one more part. */
 const ONE_LINE_WIDTHS = [440, 541, 786];
 const PILL_WIDTHS = [541, 786];
 
@@ -739,7 +798,8 @@ async function tabWords(t) {
       if (want === 541) await shot('cx-tl-plan-tab-541', look); else await shot('cx-tl-plan-tab-500', look);
     }
     /* Wider than the narrow box the row stays on one line, as Codex's composer footer does from 1074 down to 274 pixels:
-       Codex's own buttons give up their words before any part takes a line under the row. A pill the agent map shows
+       Codex's own buttons give up their words before any part takes a line under the row, which this extension's own
+       buttons take only where one line has no room for them even then. A pill the agent map shows
        of its own ("1 agent") coming into the row leaves it on one line and the message box as high as it was. */
     const boxHigh = () => chat.evaluate(() => Math.round(document.getElementById('composer').getBoundingClientRect().height * 10) / 10);
     const mapOf = (subs) => chat.evaluate((list) => window.postMessage({ type: 'agentMap', shown: list.length > 0, me: { title: 'This one', dot: 'stopped' },
@@ -753,10 +813,18 @@ async function tabWords(t) {
       await toWidth(want);
       await pointerAway(chat);
       const laid = (r) => r && Math.abs(r.page - want) <= 3 && rowClean(r) && wordsWhole(r);
-      const one = (await until(async () => { const r = await chat.evaluate(readWords); return laid(r) && r.layout === 'row' ? r : null; }, 8000)) || await chat.evaluate(readWords);
-      check(!!one && laid(one) && one.layout === 'row',
-        `a Codex conversation's page ${want} pixels wide in an editor tab: the row under the message box on one line, Codex's own buttons showing only their icons where their labels do not fit`,
-        one && { page: one.page, layout: one.layout, lines: one.lines, icons: one.icons, room: one.room });
+      /* On one line, or on two only where one line has no room even with every one of Codex's own buttons as its icon
+         alone (oneLineWithIcons): the line under the row comes after the icons, never before them. */
+      const read = async () => {
+        const r = await chat.evaluate(readWords);
+        return r && r.layout === 'line' ? { ...r, iconsLine: await chat.evaluate(oneLineWithIcons).catch(() => null) } : r;
+      };
+      const right = (r) => laid(r) && (r.layout === 'row' || (r.layout === 'line' && !!r.iconsLine && !r.iconsLine.fits));
+      const one = (await until(async () => { const r = await read(); return right(r) ? r : null; }, 8000)) || await read();
+      check(right(one),
+        `a Codex conversation's page ${want} pixels wide in an editor tab: the row under the message box on one line, Codex's own buttons showing only their icons where their labels do not fit, and on two lines only where even with all of them as their icons the row has no room on one`,
+        one && { page: one.page, layout: one.layout, lines: one.lines, icons: one.icons, room: one.room, iconsLine: one.iconsLine, widths: one.widths });
+      if (one && one.layout === 'line') console.log(`  note  editor tab ${one.page}px: the line under the row, as one line with every icon alone would ${one.iconsLine ? `end ${one.iconsLine.past}px past the row, ${one.iconsLine.room}px between its groups` : 'not be read'}`);
       if (!PILL_WIDTHS.includes(want)) continue;
       const high = await boxHigh();
       await mapOf([{ key: 'subagent:cl-explorer', kind: 'subagent', id: 'cl-explorer', title: 'Explorer', dot: 'running', ended: false }]);
@@ -825,8 +893,11 @@ function readSideRow() {
   const b = box.getBoundingClientRect(), s = send.getBoundingClientRect();
   const cs = getComputedStyle(tools);
   const tip = document.querySelector('.cx-tip[role="tooltip"]');
+  /* This extension's own buttons the page has, and those of them in the … button's menu (composer-fit.js fold). */
+  const own = ['infoBtn', 'focusBtn', 'sound'].filter((id) => { const e = document.getElementById(id); return !!e && !e.hidden && e.parentElement === tools; });
+  const folded = own.filter((id) => document.getElementById(id).hasAttribute('data-folded'));
   return { page: innerWidth, tools: Math.round((tools.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 100) / 100,
-    lowered: tools.dataset.lowered || '', lines: lines.map((l) => l.parts.map((p) => p.what)),
+    lowered: tools.dataset.lowered || '', lines: lines.map((l) => l.parts.map((p) => p.what)), own, folded,
     tops: lines.map((l) => l.parts.map((p) => `${p.what} ${p.top}+${p.height}`)),
     mode: { words: shown(words) ? words.textContent : '', cut: shown(words) && words.scrollWidth > words.clientWidth + 1, icon: shown(icon), mark: shown(icon) && svg ? svg.outerHTML : '', markBox: shown(icon) ? [Math.round(icon.getBoundingClientRect().width), Math.round(icon.getBoundingClientRect().height)] : null,
       width: Math.round(mode.getBoundingClientRect().width * 10) / 10, height: Math.round(mode.getBoundingClientRect().height * 10) / 10, label: mode.getAttribute('aria-label') || '',
@@ -842,12 +913,16 @@ function readSideRow() {
     past: parts.filter((p) => p.right > b.right + 1 || p.left < b.left - 1).map((p) => p.what) };
 }
 
+/* `three`: the page has this extension's own buttons (information, Focus view and sound), each in the
+   row or, where the row has no room for them, in the … button's menu with the … button in the row, none left out
+   without a place in it (composer-fit.js fold). */
 function sideRowClean(r, three = false) {
   if (!r || !r.lines.length) return false;
   const down = r.lines[r.lines.length - 1];
+  const inRow = (x) => r.lines.some((l) => l.includes(x));
   return rowClean({ ...r, pageScroll: false }) && !r.past.length && down[0] === 'attach' && down.slice(-2).join(' ') === 'mode send'
     && (r.mode.words === '' ? r.mode.icon : r.mode.words === WHOLE.mode && !r.mode.cut)
-    && (!three || ['infoBtn', 'focusBtn', 'sound'].every((x) => r.lines.some((l) => l.includes(x))));
+    && (!three || ((r.own || []).length >= 3 && r.own.every((x) => inRow(x) || ((r.folded || []).includes(x) && inRow('toolsMore')))));
 }
 
 /* The side bar's new Codex conversation, SIDE_WIDE and SIDE_NARROW pixels wide: one line of buttons under the model's
@@ -902,6 +977,8 @@ async function sideFoot(t) {
   await setEngine('codex');
   await call(`await vscode.commands.executeCommand("${where.viewId}.focus"); return true;`).catch(() => {});
   const f = await inSide('#input', 45000);
+  /* The width a closed side bar opens at, which VS Code keeps for it: the one it gets back before it is closed again. */
+  const openedAt = widthWas ? 0 : await page.evaluate(() => { const e = document.getElementById('workbench.parts.auxiliarybar'); return e ? Math.round(e.getBoundingClientRect().width) : 0; });
   try {
     if (!check(!!f, 'with Codex for new conversations, the side bar shows a new Codex conversation\'s page', await state())) return;
     const ready = await until(() => f.evaluate(() => {
@@ -918,8 +995,8 @@ async function sideFoot(t) {
       const r = (await until(async () => { const x = await f.evaluate(readSideRow); return x && Math.abs(x.page - want) <= 4 && sideRowClean(x, three) ? x : null; }, 10000))
         || await f.evaluate(readSideRow);
       check(sideRowClean(r, three),
-        `${want} pixels wide, no two parts of the new Codex conversation's row touch, all stay inside the box, each line is level and no button is on a line by itself; the last line starts with + and ends with the approval mode and then the send button; the approval mode shows its words whole or its icon alone, and the send button is in the box${three ? '; the information, Focus view and sound buttons are in the row' : ''}`, r);
-      if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): lines ${JSON.stringify(r.lines)}, lowered "${r.lowered}"`);
+        `${want} pixels wide, no two parts of the new Codex conversation's row touch, all stay inside the box, each line is level and no button is on a line by itself; the last line starts with + and ends with the approval mode and then the send button; the approval mode shows its words whole or its icon alone, and the send button is in the box${three ? '; each of the information, Focus view and sound buttons is in the row or in the … button\'s menu with the … button in the row' : ''}`, r);
+      if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): lines ${JSON.stringify(r.lines)}, lowered "${r.lowered}", in the … menu ${JSON.stringify(r.folded || [])}`);
       const hand = r && r.mode && { ...ICONS.against(r.mode.mark, 'hand'), box: r.mode.markBox };
       check(!!hand && hand.same && !!hand.box && Math.abs(hand.box[0] - hand.box[1]) <= 1,
         `${want} pixels wide, the approval mode's icon is Codex's hand for Ask for approval, in a square box`, hand);
@@ -976,10 +1053,19 @@ async function sideFoot(t) {
       if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): ${r.layout}, lines ${JSON.stringify(r.lines)}, model "${r.model ? r.model.words : ''}", approval "${r.mode ? r.mode.words : ''}", IDE context "${r.ide ? r.ide.words : ''}", room ${r.room}, approval button ${JSON.stringify(r.modeBox)}, widths ${JSON.stringify(r.widths)}`);
     }
   } finally {
-    /* The side bar as wide as it was, or closed again where it was not open: a wide one left open would squeeze the
-       editor area of the steps after this one. */
-    if (widthWas) await widthTo(widthWas);
-    else await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+    /* The side bar as wide as it was, or, where it was not open, back at the width it opened at and closed again: a wide
+       one left open would squeeze the editor area of the steps after this one, and so would a closed one that VS Code
+       opens at the widest width dragged here. */
+    const back = widthWas || openedAt;
+    if (back) {
+      const got = await widthTo(back);
+      check(Math.abs(got - back) <= 2, `the secondary side bar is dragged back to the ${back} pixels it ${widthWas ? 'had' : 'opened at'}`, got);
+    }
+    if (!widthWas) {
+      await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+      const shut = await until(async () => (!(await page.locator(AUX).first().isVisible().catch(() => false)) ? true : null), 5000);
+      check(!!shut, 'and closed again, as it was before the step');
+    }
     await setEngine(engineWas);
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
   }
@@ -1750,6 +1836,22 @@ const MCP_ASK = { serverName: 'ledger', mode: 'form', message: 'Allow the ledger
     tool_params_display: [{ name: 'month', value: 'April', display_name: 'Month' }, { name: 'currency', value: 'EUR', display_name: 'Currency' }] } };
 const LINK = { mode: 'url', serverName: 'importer', message: 'Sign in to the bank portal to allow the import.', url: 'https://example.com/bank/sign-in?from=importer' };
 
+/* The most room, in pixels, between the foot of a request's card that takes the message box's place and the top of
+   Work locally under it: the bar's own room over that strip. */
+const FOOT_GAP = 40;
+
+/* Where the open request's card ends over Work locally: the card's bottom, the strip's top and the room between them
+   (`gap`), with the message's bottom for the picture. Null without both. */
+function readFoot() {
+  const cards = [...document.querySelectorAll('#log > .permission')].filter((c) => !c.hidden && !c.classList.contains('settled') && c.getBoundingClientRect().height > 0);
+  const card = cards.pop(), where = document.querySelector('.cx-where');
+  if (!card || !where || !where.getClientRects().length) return null;
+  const c = card.getBoundingClientRect(), w = where.getBoundingClientRect();
+  const msg = [...document.querySelectorAll('#log .msg.user')].pop();
+  return { card: { top: Math.round(c.top), bottom: Math.round(c.bottom) }, where: Math.round(w.top), gap: Math.round(w.top - c.bottom),
+    message: msg ? Math.round(msg.getBoundingClientRect().bottom) : null };
+}
+
 /* The open request's card: its words, the parts shown, its answers. */
 function readRequest() {
   const cards = [...document.querySelectorAll('.permission')].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
@@ -1787,6 +1889,10 @@ async function requests(t) {
   const p1 = await until(() => chat.evaluate(readRequest), 8000);
   check(!!p1 && p1.label === PERMISSIONS.title && !p1.what && p1.desc === PERMISSIONS.detail && !p1.detail && p1.words.split(PERMISSIONS.title).length === 2,
     'a request for permissions asks its question once, with Codex\'s reason in grey under it and no box of it', p1);
+  /* In the message box's place: in a conversation of one message the card still ends right over Work locally, with
+     the log's spare room above it, not under the message with that room between it and Work locally. */
+  const foot = await chat.evaluate(readFoot);
+  check(!!foot && foot.gap >= -1 && foot.gap <= FOOT_GAP, `in a short conversation the card ends right over Work locally, at most ${FOOT_GAP}px above it, the log's spare room over the card`, foot);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-permissions', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
@@ -2165,6 +2271,227 @@ async function live(t) {
 
 /* ---------- cx-tl-gallery-live ---------- */
 
+/* ---------- cx-tl-focus ---------- */
+
+/* A Codex turn of some twenty-five steps, a reply after twelve of them: the events the extension would reduce, from
+   `t0` on, a second apart. */
+function focusTurn(t0) {
+  let k = 0;
+  const at = () => t0 + (k += 1000);
+  const think = (text) => ({ type: 'reasoning', delta: text, at: at() });
+  const call = (id, name, input) => [{ type: 'toolCall', id, name, input, at: at() }, { type: 'toolResult', id, content: 'ok', isError: false, at: at() }];
+  const read = (id, file) => call(id, 'shell', { command: `sed -n 1,80p ${file}`, commandActions: [{ type: 'read', command: `sed -n 1,80p ${file}`, name: path.basename(file), path: file }] });
+  const search = (id, q) => call(id, 'shell', { command: `rg ${q} src`, commandActions: [{ type: 'search', command: `rg ${q} src`, query: q, path: 'src' }] });
+  const run = (id, cmd) => call(id, 'shell', { command: cmd, commandActions: [{ type: 'unknown', command: cmd }] });
+  const patch = (id, file) => call(id, 'apply_patch', { patchText: `*** Begin Patch\n*** Update File: ${file}\n@@\n-a\n+b\n*** End Patch`, path: file });
+  return [
+    { type: 'userMessage', text: 'Fix the refund importer.', at: at() },
+    { type: 'turnStart', turnId: 'fo1', at: at() },
+    { type: 'text', delta: 'I will look at the importers first.', phase: 'commentary', at: at() },
+    think('**Finding the importers**\n\nThe importers live under src/import.'),
+    ...read('fo-r1', 'src/import/csv.js'), ...read('fo-r2', 'src/import/json.js'), ...search('fo-s1', 'refund'),
+    think('**Reading the refund path**'),
+    ...read('fo-r3', 'src/refunds.js'), ...run('fo-c1', 'npm test -- refunds'),
+    think('**Checking the failing case**'),
+    ...read('fo-r1b', 'src/import/csv.js'), ...run('fo-c2', 'node scripts/check.js'),
+    think('**Planning the fix**'), ...search('fo-s2', 'parseAmount'),
+    { type: 'text', delta: FOCUS_MID, at: at() },
+    think('**Editing the parser**'),
+    ...patch('fo-p1', 'src/import/csv.js'), ...run('fo-c3', 'npm test -- refunds'),
+    think('**Fixing the second file**'),
+    ...patch('fo-p2', 'src/refunds.js'), ...patch('fo-p1b', 'src/import/csv.js'),
+    { type: 'text', delta: FOCUS_NOTE, phase: 'commentary', at: at() },
+    think('**Looking up the format**'), ...call('fo-w1', 'websearch', { query: 'RFC 4180 negative numbers' }),
+    ...read('fo-r4', 'docs/format.md'), ...run('fo-c4', 'npm test'),
+    think('**Running everything**'), ...run('fo-c5', 'npm run lint'), ...read('fo-r5', 'CHANGELOG.md'),
+    { type: 'text', delta: 'Checking the result once more.', phase: 'commentary', at: at() },
+    think('**Reviewing the diff**'),
+    { type: 'text', delta: FOCUS_LAST, phase: 'final_answer', at: at() },
+    { type: 'turnEnd', turnId: 'fo1', reason: 'endTurn', at: at() },
+  ];
+}
+const FOCUS_MID = 'The CSV importer drops the sign of a refund. I will fix it there.';
+const FOCUS_LAST = 'The refunds keep their sign now, and the tests and the linter pass.';
+/* A narration between the steps after the reply, which Codex's panel keeps as a row of its own. */
+const FOCUS_NOTE = 'Both files are fixed; now the format notes.';
+/* What Codex's panel writes on its rows of the steps: those before the reply, then those either side of the narration
+   after it. The thought after the last narration has no step by it, and no row. */
+const FOCUS_WORDS = ['Read 3 files, searched files 2 times, ran 2 commands', 'Edited 2 files, ran a command', 'Read 2 files, ran 2 commands, searched the web'];
+
+/* In the page: Focus view's lines with their words and whether open; the replies, and for each its time line, words and
+   buttons; the step rows shown between the two replies; and every time line shown in the turn (a row's own line, a
+   thought's time and model), with the reply it belongs to when it is one's. */
+function readFocusFold(mid) {
+  const log = document.getElementById('log');
+  const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const box = (n) => { const b = n.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom) }; };
+  const kids = [...log.children];
+  const replies = kids.filter((n) => n.matches('.msg.reply') && shown(n));
+  const midAt = kids.findIndex((n) => n.matches('.msg.reply') && text(n.querySelector(':scope > .md')).startsWith(mid));
+  const lines = kids.filter((n) => n.matches('.focus-line') && shown(n)).map((n) => ({ words: text(n.querySelector('.focus-words')), rest: text(n.querySelector('.focus-rest')),
+    open: n.getAttribute('aria-expanded') === 'true', at: kids.indexOf(n) }));
+  const steps = kids.filter((n, i) => i > midAt && n.matches('.tool.tl, details.reasoning') && shown(n)).length;
+  const times = [...log.querySelectorAll(':scope > :is(.tool.tl, .msg.reply) > .meta, :scope > details.reasoning > summary > :is(.time, .call-figures)')]
+    .filter((n) => shown(n) && text(n)).map((n) => ({ text: text(n), reply: n.parentElement.matches('.msg.reply') ? text(n.parentElement.querySelector(':scope > .md')).slice(0, 40) : '' }));
+  return { on: document.body.classList.contains('focus-view'), midAt, lines, steps, times,
+    replies: replies.map((r) => {
+      const meta = r.querySelector(':scope > .meta');
+      const md = r.querySelector(':scope > .md');
+      const btns = [...r.querySelectorAll(':scope > .reply-acts > :is(.reply-copy, .reply-mark)')].filter(shown);
+      /* The time line comes before the words, with only the heading a screen reader reads between them
+         (codex-messages.js roleHeading; chat.js markLines keeps the line before that heading). */
+      const next = meta && meta.nextElementSibling;
+      const heading = next && next !== md && next.hasAttribute('data-conversation-role') ? next : null;
+      return { words: text(md).slice(0, 40), metaFirst: !!meta && (next === md || (!!heading && heading.nextElementSibling === md)), meta: meta && shown(meta) ? box(meta) : null, md: md ? box(md) : null,
+        buttons: btns.map(box) };
+    }) };
+}
+
+async function focus(t) {
+  const { call, check, shot, until } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for Focus view on a long turn')) return;
+  const { chat } = opened;
+  await pageSettled(t, chat);
+  const now = Date.now();
+  await post(chat, viewOf(focusTurn(now - 120000), now));
+  const drawn = await until(async () => { const r = await chat.evaluate(readFocusFold, FOCUS_MID); return r.replies.length >= 2 && r.midAt >= 0 ? r : null; }, 15000);
+  if (!check(!!drawn, 'the Codex page draws the long turn with its two replies', await chat.evaluate(readFocusFold, FOCUS_MID))) return;
+  /* With Focus view off each reply has its time line over its words and its buttons, where it has them, under them. */
+  check(drawn.replies.every((r) => r.metaFirst && (!r.meta || r.meta.bottom <= r.md.top + 4)) && drawn.replies.some((r) => r.buttons.length === 2)
+    && drawn.replies.every((r) => r.buttons.every((b) => b.top >= r.md.bottom - 4)),
+    'each reply has its time line before its words, and its Copy and Bookmark after them', drawn.replies);
+  /* Focus view on, from the page's own button. */
+  await chat.click('#focusBtn', { timeout: 10000 }).catch(() => {});
+  const folded = await until(async () => { const r = await chat.evaluate(readFocusFold, FOCUS_MID); return r.on && r.lines.length >= 2 && r.steps === 0 ? r : null; }, 10000)
+    || await chat.evaluate(readFocusFold, FOCUS_MID);
+  const between = folded.lines.filter((l) => l.at > folded.midAt);
+  check(folded.on && between.length === 2 && folded.lines.length === 3,
+    'in Focus view the steps between two of Codex\'s messages are one line: one before the reply, and one either side of the narration after it, as Codex\'s panel has one row each', folded.lines);
+  check(folded.replies.some((r) => r.words.startsWith(FOCUS_NOTE.slice(0, 30))) && folded.replies.some((r) => r.words.startsWith('Checking the result')),
+    'the narrations stay in view, as Codex\'s panel keeps each of its messages', folded.replies.map((r) => r.words));
+  check(folded.lines.map((l) => l.words).join(' | ') === FOCUS_WORDS.join(' | ') && folded.lines.every((l) => !l.open && !l.rest),
+    `the lines say what was done in Codex's words, folded, with no count of calls after them: "${FOCUS_WORDS.join('" and "')}"`, folded.lines);
+  const last = folded.replies[folded.replies.length - 1];
+  check(folded.times.length === 1 && folded.times[0].reply === FOCUS_LAST.slice(0, 40) && !!last && last.metaFirst && !!last.meta && last.meta.bottom <= last.md.top + 4,
+    'the turn\'s time line shows once, over its last reply\'s words', folded.times);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-focus-folded', { features: ['codex-focus-fold'], part: '#workbench\\.parts\\.editor',
+    expect: `A Codex conversation in Focus view: the message "Fix the refund importer.", the line "I will look at the importers first.", one line "${FOCUS_WORDS[0]}" with a chevron, the reply "${FOCUS_MID}", one line "${FOCUS_WORDS[1]}" with a chevron, the line "${FOCUS_NOTE}", one line "${FOCUS_WORDS[2]}" with a chevron, the line "Checking the result once more.", then the last reply "${FOCUS_LAST}" with one small grey time line right over its words and the copy and bookmark icons under them. No thinking row, no command row and no other grey time line shows.` });
+  /* A click on the line between the replies shows its steps; the time line still shows once. */
+  await chat.evaluate((mid) => {
+    const kids = [...document.getElementById('log').children];
+    const at = kids.findIndex((n) => n.matches('.msg.reply') && (n.querySelector(':scope > .md') || {}).textContent.trim().startsWith(mid));
+    const line = kids.slice(at + 1).find((n) => n.matches('.focus-line'));
+    if (line) line.click();
+  }, FOCUS_MID);
+  const open = await until(async () => { const r = await chat.evaluate(readFocusFold, FOCUS_MID); return r.steps >= 6 ? r : null; }, 8000) || await chat.evaluate(readFocusFold, FOCUS_MID);
+  check(open.steps === 6 && open.lines.some((l) => l.at > open.midAt && l.open), 'a click on that line shows each of its steps under it: four calls and the two thoughts among them', { steps: open.steps, lines: open.lines });
+  check(open.times.length === 1 && open.times[0].reply === FOCUS_LAST.slice(0, 40), 'opened, the steps show no time line of their own: the turn\'s still shows once, over its last reply', open.times);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-focus-open', { features: ['codex-focus-fold'], part: '#workbench\\.parts\\.editor',
+    expect: `The same Codex conversation in Focus view with the line under the reply "${FOCUS_MID}" opened: under it its steps, two thinking rows, the command row "npm test -- refunds", file change rows for src/import/csv.js and src/refunds.js, then a Collapse row. None of these rows has a grey time line with a time, ctx or a model; the only one is over the last reply "${FOCUS_LAST}".` });
+  await chat.click('#focusBtn', { timeout: 10000 }).catch(() => {});
+}
+
+
+/* ---------- cx-tl-skill ---------- */
+
+/* The skill the step's turns read, where Codex keeps a user's skills, and its name in Codex's words. */
+const SKILL_FILE = '/home/someone/.agents/skills/release-notes/SKILL.md';
+const SKILL_WORDS = 'Release Notes skill';
+/* A command reading `file` in folder `cwd`, as Codex reports one it read as a read, and its result. */
+const readOf = (id, file, cwd, at, done = true) => [
+  { type: 'toolCall', id, name: 'shell', input: { command: `/bin/bash -lc 'sed -n 1,200p ${file}'`, cwd, commandActions: [{ type: 'read', command: `sed -n 1,200p ${file}`, name: path.basename(file), path: file }] }, at },
+  ...(done ? [{ type: 'toolResult', id, content: '---\nname: release-notes\n---\n', isError: false, at: at + 500 }] : []),
+];
+/* The rows and Focus view's lines of the log: each row's name and words, each line's words. */
+function readSkillRows() {
+  const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const log = document.getElementById('log');
+  return { on: document.body.classList.contains('focus-view'),
+    rows: [...log.querySelectorAll('.tool.tl')].filter(shown).map((r) => ({ name: text(r.querySelector('.tool-name')), summary: text(r.querySelector('.tool-summary')) })),
+    lines: [...log.children].filter((n) => n.matches('.focus-line') && shown(n)).map((n) => text(n.querySelector('.focus-words'))) };
+}
+async function skill(t) {
+  const { call, check, shot, until } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for the rows of the skills a turn reads')) return;
+  const { chat, uri } = opened;
+  await pageSettled(t, chat);
+  const now = Date.now();
+  const at = (sec) => now - 60000 + sec * 1000;
+  const done = [
+    { type: 'userMessage', text: 'Write the release notes.', at: at(1) }, { type: 'turnStart', turnId: 'sk1', at: at(1) },
+    ...readOf('sk-read', SKILL_FILE, '/work/app', at(2)),
+    { type: 'text', delta: 'Following the release notes skill.', at: at(4) }, { type: 'turnEnd', turnId: 'sk1', reason: 'endTurn', at: at(5) },
+    { type: 'userMessage', text: 'And the deploy check.', at: at(6) }, { type: 'turnStart', turnId: 'sk2', at: at(6) },
+    ...readOf('sk-rel', '.agents/skills/deploy-check/SKILL.md', '/work/app', at(7)), ...readOf('sk-plain', '/work/app/CHANGELOG.md', '/work/app', at(9)),
+    { type: 'text', delta: 'The changelog is up to date.', at: at(11) }, { type: 'turnEnd', turnId: 'sk2', reason: 'endTurn', at: at(12) },
+  ];
+  await post(chat, viewOf(done, now));
+  const drawn = await until(async () => { const r = await chat.evaluate(readSkillRows); return r.rows.length >= 3 ? r : null; }, 10000) || await chat.evaluate(readSkillRows);
+  const [read, relative, plain] = drawn.rows;
+  check(!!read && read.name === 'Read' && read.summary === SKILL_WORDS,
+    `the command that read the skill's SKILL.md is the row "Read ${SKILL_WORDS}", as Codex's panel names it`, drawn.rows);
+  check(!!relative && relative.name === 'Read' && relative.summary === 'Deploy Check skill', 'a skill read by its path in the folder the command ran in too', drawn.rows);
+  check(!!plain && plain.name === 'Read' && /CHANGELOG\.md$/.test(plain.summary) && !/skill/i.test(plain.summary), 'a read of any other file keeps its path', drawn.rows);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-skill', { features: ['codex-skill-rows'], part: '#workbench\\.parts\\.editor',
+    expect: `A Codex conversation with two turns. Under "Write the release notes." one row "Read ${SKILL_WORDS}" and the reply "Following the release notes skill.". Under "And the deploy check." the rows "Read Deploy Check skill" and "Read" followed by a path ending in CHANGELOG.md, then the reply. Not: a row naming SKILL.md or a .agents folder, words cut off or overlapping.` });
+  /* Focus view on, from the page's own button: the first turn's one step is its line's words. */
+  await chat.click('#focusBtn', { timeout: 10000 }).catch(() => {});
+  const folded = await until(async () => { const r = await chat.evaluate(readSkillRows); return r.on && r.lines.length >= 2 ? r : null; }, 10000) || await chat.evaluate(readSkillRows);
+  check(folded.on && folded.lines[0] === `Read ${SKILL_WORDS}`, `in Focus view the line of the turn whose one step read the skill says "Read ${SKILL_WORDS}"`, folded.lines);
+  /* A read of a skill still running: its line says which skill it reads. */
+  const running = [...done.slice(0, 2), ...readOf('sk-live', SKILL_FILE, '/work/app', at(2), false)];
+  await post(chat, viewOf(running, now));
+  const live = await until(async () => { const r = await chat.evaluate(readSkillRows); return r.lines.some((l) => /^Reading/.test(l)) ? r : null; }, 10000) || await chat.evaluate(readSkillRows);
+  check(live.lines.includes(`Reading ${SKILL_WORDS}`), `while a read of the skill runs, its line says "Reading ${SKILL_WORDS}"`, live.lines);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-skill-reading', { features: ['codex-skill-rows'], part: '#workbench\\.parts\\.editor',
+    expect: `A Codex conversation in Focus view: the message "Write the release notes." and under it one line "Reading ${SKILL_WORDS}" with the shimmer or ring of work under way. Not: "Reading SKILL.md", words cut off or overlapping.` });
+  await chat.click('#focusBtn', { timeout: 10000 }).catch(() => {});
+  await closeTab(call, uri);
+}
+
+/* ---------- turn-skills-codex ---------- */
+
+/* A Codex turn that reads two skills' SKILL.md, one by its whole path and one by its path in the folder the command ran
+   in, and a file, then replies: under the reply, after its Copy, Bookmark and …, the line "Skills: release-notes ·
+   deploy-check", each name a link to the SKILL.md the command read (lib/turn-skills.js). */
+const TURN_SKILLS_REPLY = 'Release notes written; the deploy check passed.';
+async function turnSkills(t) {
+  const { call, check, shot, until } = t;
+  const { readLines, checkLine } = require('./turn-skills');
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for the line of the skills a turn read')) return;
+  const { chat, uri } = opened;
+  await pageSettled(t, chat);
+  const now = Date.now();
+  const at = (sec) => now - 60000 + sec * 1000;
+  await post(chat, viewOf([
+    { type: 'userMessage', text: 'Write the release notes and check the deploy.', at: at(1) }, { type: 'turnStart', turnId: 'ts1', at: at(1) },
+    ...readOf('ts-a', SKILL_FILE, '/work/app', at(2)), ...readOf('ts-b', '.agents/skills/deploy-check/SKILL.md', '/work/app', at(4)),
+    ...readOf('ts-c', '/work/app/CHANGELOG.md', '/work/app', at(6)),
+    { type: 'text', delta: TURN_SKILLS_REPLY, at: at(8) }, { type: 'turnEnd', turnId: 'ts1', reason: 'endTurn', at: at(9) },
+  ], now));
+  const lines = await until(async () => { const l = await chat.evaluate(readLines).catch(() => []); return l.length ? l : null; }, 10000, 200) || await chat.evaluate(readLines);
+  const line = checkLine(check, lines, [['release-notes', SKILL_FILE], ['deploy-check', '/work/app/.agents/skills/deploy-check/SKILL.md']], 'Codex');
+  check(!!line && line.lines === 1, 'Codex: the line has room on one line after the buttons', line);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('turn-skills-codex', { features: ['turn-skills-line'], part: '#workbench\\.parts\\.editor',
+    expect: `A Codex conversation in a dark theme: the message "Write the release notes and check the deploy.", the rows "Read Release Notes skill", "Read Deploy Check skill" and "Read CHANGELOG.md", the reply "${TURN_SKILLS_REPLY}", and under it on the left the Copy, Bookmark and … icons followed by "Skills:" in grey and "release-notes · deploy-check" in the blue of a link. Not: the names over the icons, cut off, or on a line of their own away from the icons.` });
+  await closeTab(call, uri);
+}
+
 /* The rows the looks of the last turn are drawn in (each with the photo icon a look's row has): its words, whether it is
    the gallery's row (cx-gallery), open (cx-gallery-open), put away (cx-gallery-more) and shown, the images in its
    gallery, the figures over it and whether its head says it is open; and whether the reply has come. */
@@ -2294,4 +2621,4 @@ const standInDropped = (run) => async (t) => {
    goes back to its default (standInDropped), which a step that returned early left on its stand-in. */
 module.exports = { plan: standInDropped(ownTabsClosed(plan, closePlanTabs)), cards: standInDropped(ownTabsClosed(cards)),
   commands: standInDropped(ownTabsClosed(commands)), requests: standInDropped(ownTabsClosed(requests)), thinking: standInDropped(ownTabsClosed(thinking)),
-  live: standInDropped(ownTabsClosed(live)), galleryLive: standInDropped(ownTabsClosed(galleryLive)), handle, codexPage, closeTab, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
+  live: standInDropped(ownTabsClosed(live)), galleryLive: standInDropped(ownTabsClosed(galleryLive)), focus: standInDropped(ownTabsClosed(focus)), skill: standInDropped(ownTabsClosed(skill)), turnSkills: standInDropped(ownTabsClosed(turnSkills)), handle, codexPage, closeTab, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };

@@ -1,0 +1,494 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Scheduled tasks view, a webview alone in a tab of its own in the bottom panel (package.json's container
+ * agentTowerScheduledTasks), shown while agentTower.chat.scheduledTasks is on, as it is by default. It lists the tasks the conversation host's scheduler keeps (every project's on
+ * this machine), grouped by the folder each runs in, the folders of this window first; each task's number (#3, the
+ * scheduler's, schedules.list `number`) before its name, which keeps its room in a narrow view where the name gives
+ * way, and none for a task that holds none yet; under each task the conversation
+ * it sends its prompt to, its next time in the task's own zone, how often it runs (words.js frequencyOf), and how its
+ * last run ended; a one-time task that has run, or was missed, says how long it stays before the scheduler removes it
+ * (schedules.list removeAt; agentTower.chat.scheduledTasksRemoveOneTimeAfterDays). Each task can be run now,
+ * paused or resumed, edited and deleted; Pause All at the top pauses every one. A task that waits for the user's
+ * approval, as one a model asked for does, has Approve and Reject under it. A task's arrow shows its latest runs,
+ * and showing them marks them seen. Runs nobody has seen yet are counted on the task, and a run that failed, was
+ * skipped or whose end is not known, or a task the scheduler paused by itself, is drawn in the theme's warning or error
+ * colour.
+ *
+ * A task's Show All Runs, with its other buttons, opens the tab of its whole history (history.js), which draws each run
+ * as the arrow does (runOf, runHtml); a window that is not trusted shows it too, and a task this build leaves alone.
+ *
+ * A task that starts a new conversation each time names the folder and the agent in place of a conversation, and each of
+ * its runs that started one has Open Conversation, which opens that one (its record's conversationKey). One whose new
+ * conversations are temporary names them so; a run says how long its conversation has left while it counts down, and
+ * once it was deleted says so in place of Open Conversation, its result and summary kept (the run's `temporary`, which
+ * schedules.list and schedules.history add, src/agent-host/schedule-temps.js). While the host says those tasks are off (schedules.list
+ * newConversations, agentTower.chat.scheduledNewConversations) such a task is shown only, and can be deleted.
+ *
+ * Above the list, while agentTower.chat.runInBackground is off, the view says that no task runs. While no host answers
+ * it says so, and why when it knows: the user stopped the background conversations, or the host runs a build with no
+ * scheduler; the tasks it listed last stay on the page with their buttons greyed out.
+ *
+ * The top row has, after New Task and Pause All, the toggle button Run While Closed (closedToggle): pressed while the
+ * user allows Agent Tower to have the system start the host while VS Code is closed (src/agent-host/autostart.js), the
+ * answer the window keeps; a click gives the other answer. Its hover text says how the system starts the host there.
+ * While a task wants that entry and it could not be made, a line of its own right under the row says why, with Try
+ * Again (entryLine); there is no line otherwise. In a view too narrow for the row the button shows an icon in place of
+ * its words. The button's words, its hover text, how often a task runs and how long a one-time task stays follow VS
+ * Code's display language (text.js); the rest of the view is English.
+ *
+ * What it draws comes from model(), which the tests read too; body() makes the page's HTML from it; create() registers
+ * the view and hands each click to its owner (src/scheduled-tasks/window.js).
+ */
+const crypto = require('crypto');
+const path = require('path');
+const words = require('./words');
+const { textFor } = require('./text');
+const { FORMAT, nextRuns } = require('./from-core');
+
+const VIEW = 'agentTower.scheduledTasks';
+/* How many of a task's runs its arrow shows (the scheduler gives the latest five). */
+const RUNS_SHOWN = 5;
+
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function agoOf(ms, at) {
+  if (!at) return '';
+  const m = Math.floor(Math.max(0, ms) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  return h < 48 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+}
+
+const realish = (p) => path.resolve(String(p || ''));
+const inside = (child, parent) => { const c = realish(child), p = realish(parent); return c === p || c.startsWith(p.endsWith(path.sep) ? p : p + path.sep); };
+/* How many of a task's runs are not seen: the scheduler's count, else the latest runs it gave that are not. */
+const unseenOf = (item, runs) => (Number.isInteger(item.unseen) && item.unseen >= 0 ? item.unseen
+  : item.unseen === true ? Math.max(1, runs.filter((r) => r.seen === false).length) : runs.filter((r) => r && r.seen === false && r.outcome !== 'dispatched').length);
+
+/* When task `item` (an entry of schedules.list) runs next, at `now`: the scheduler's next run, else its next slot with the
+   task's offset, else worked out here; 0 for a task that is not active. */
+function dueOf(item, now) {
+  const task = item.task, state = item.state || {};
+  if (String(state.status || 'active') !== 'active') return 0;
+  const given = Array.isArray(item.next) && item.next[0] && Number(item.next[0].at) > 0 ? Number(item.next[0].at)
+    : Number(state.nextDueAt) > 0 ? Number(state.nextDueAt) + (Number(state.offsetMs) || 0) : 0;
+  return given || nextRuns(task, { from: now, count: 1 })[0] || 0;
+}
+
+/* The name of the conversation `target` sends to: `live`, the title the lists give it by its session id now, else the
+   title the task keeps (the one it had when the task was made, or last renamed to), else its id. Every place that
+   names a task's conversation (the view's row, the chat pages' approval card, the approval dialog, the history tab)
+   names it so. */
+function conversationName(target, live = '') {
+  const t = target && typeof target === 'object' ? target : {};
+  return String(live || '').trim() || String(t.title || '').trim() || (t.sessionId ? `Conversation ${String(t.sessionId).slice(0, 8)}` : 'No conversation');
+}
+
+/* A host key's conversation, as the view opens it: { sourceId, sessionId }, null for a key of no agent known here. */
+function conversationOf(key) {
+  const k = String(key || ''), i = k.indexOf(':');
+  const sourceId = i > 0 ? require('../engines/registry').sourceIdOf(k.slice(0, i)) : '';
+  return sourceId ? { sourceId, sessionId: k.slice(i + 1) } : null;
+}
+
+/* Run record `r` of `task` as a line of its runs shows it at `now`: { runId, when, text, tone, why, summary, catchUp,
+   unseen, conversation, temporary, gone }, `conversation` the one a run of a task that starts new ones started, which
+   Open Conversation opens, else null; `temporary` what became of it when it is temporary (words.js tempRunText of the
+   run's `temporary`), '' else, and `gone` whether it was deleted, which leaves no conversation to open. The runs under a
+   task's arrow and those of its history's tab (history.js) are drawn so alike. */
+function runOf(r, task, now) {
+  const o = words.outcomeOf(r);
+  const at = Number(r.dispatchedAt || r.claimedAt || r.endedAt || 0);
+  const fresh = !!task.target && task.target.kind === 'new';
+  const gone = fresh && !!r.temporary && r.temporary.state === 'deleted';
+  return { runId: String(r.runId || ''), when: words.timeText(at, task.tz, now), text: o.text, tone: o.tone, why: o.why,
+    summary: String(r.summary || '').slice(0, 300), catchUp: r.catchUp === true, unseen: r.seen === false,
+    conversation: fresh && !gone ? conversationOf(r.conversationKey) : null,
+    temporary: fresh ? words.tempRunText(r.temporary, now) : '', gone };
+}
+
+/*
+ * The view's content for `list` (the scheduler's last answer to schedules.list, or null before one came) and `ctx`:
+ *   now, folders (this window's folders), machine (this machine's id, when the list does not give it), trusted,
+ *   background (runInBackground on),
+ *   host: { state, reason }, state one of 'ok', 'loading', 'gone', 'stopped', 'unsupported', 'failed'
+ *   titleOf(target) -> { title, sourceId, sessionId } of the conversation a task sends to ('' title when not known)
+ *   open: the ids of the tasks whose runs are shown
+ *   platform: the system the window runs on, which says when the host is started (entryLine)
+ *   entry: the system's entry as it was last made ({ state, reason, needed, consent }: autostart.js reconcile's state and
+ *          reason, whether a task wants it, the user's answer), or null
+ *   consent: the user's answer about that entry (true, false, or null before one), else the entry's
+ *   lang: VS Code's display language as text.js langOf() gives it ('en' when not given)
+ * Returns { host, background, trusted, loaded, active, unseen, attention, entry, closed, groups: [{ key, name, folder, here,
+ * rows }] }, `entry` the line about an entry that failed ({ tone, text, act, label }) or null, `closed` the toggle button
+ * ({ pressed, act, label, title }).
+ * A row: { id, number (0 for none), name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, freq: { text, title },
+ * removal: { text, title } or null, last: { text, tone, why, ago } or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove, approve, reject, history }, open,
+ * runs: [runOf()] }.
+ */
+/* The setting that says how many days a one-time task stays once it has run or was missed. */
+const REMOVE_SETTING = 'agentTower.chat.scheduledTasksRemoveOneTimeAfterDays';
+
+/*
+ * The line about the system's entry that starts the host while VS Code is closed, for a task that wants it: only when
+ * it could not be made, with Try Again. An entry the user turned off in the system (Login Items, Task Scheduler) fails
+ * with the reason word 'disabled' and is left off, so its line says it is off rather than that it could not be written.
+ * The line's words are the same on every system; `platform` is taken for the callers that pass it.
+ */
+function entryLine(e, platform = process.platform) {
+  void platform;
+  if (!e || e.needed !== true || e.state !== 'failed') return null;
+  const why = String(e.reason || '');
+  const said = why.includes(':') ? why.slice(why.indexOf(':') + 1).trim() : why;
+  const word = (why.includes(':') ? why.slice(0, why.indexOf(':')) : why).trim();
+  const detail = why.includes(':') ? said : '';
+  if (word === 'disabled') return { tone: 'bad', text: `Tasks run only while VS Code is open: ${detail || 'the entry that starts the background process is turned off in the system'}.`, act: 'entryRetry', label: 'Try Again' };
+  return { tone: 'bad', text: `Tasks run only while VS Code is open: the entry that starts the background process could not be written (${said || 'no reason given'}).`, act: 'entryRetry', label: 'Try Again' };
+}
+
+/*
+ * The toggle button Run While Closed in language `lang`: pressed while the user's answer (`consent`, else the entry's) is
+ * yes. Pressed, a click is onlyOpen, which runs the tasks only while VS Code is open; not pressed, allowClosed, the
+ * answer yes, the window's question asked the first time aside. Its hover text says how the system starts the host on
+ * `platform` (any other than macOS and Windows as on Linux), and whether it is on.
+ */
+function closedToggle(e, consent, platform = process.platform, lang = 'en') {
+  const t = textFor(lang);
+  const answer = typeof consent === 'boolean' ? consent : e && typeof e.consent === 'boolean' ? e.consent : null;
+  const pressed = answer === true;
+  const starts = t.closedStarts[platform] || t.closedStarts.linux;
+  return { pressed, act: pressed ? 'onlyOpen' : 'allowClosed', label: t.closedLabel, title: `${starts}${t.gap}${pressed ? t.closedOn : t.closedOff}` };
+}
+
+function model(list, ctx = {}) {
+  const now = Number.isFinite(ctx.now) ? ctx.now : Date.now();
+  const host = ctx.host && ctx.host.state ? { state: ctx.host.state, reason: String(ctx.host.reason || '') } : { state: list ? 'ok' : 'loading', reason: '' };
+  const platform = ctx.platform || process.platform;
+  const lang = typeof ctx.lang === 'string' && ctx.lang ? ctx.lang : 'en';
+  const out = { host, background: ctx.background !== false, trusted: ctx.trusted !== false, loaded: !!list, active: 0, unseen: 0, attention: 0, entry: entryLine(ctx.entry, platform),
+    closed: closedToggle(ctx.entry, ctx.consent, platform, lang), groups: [] };
+  /* The days a one-time task stays, as the scheduler counts them. */
+  const keepDays = list && Number.isInteger(list.removeOneTimeAfterDays) && list.removeOneTimeAfterDays > 0 ? list.removeOneTimeAfterDays : 3;
+  const items = list && Array.isArray(list.tasks) ? list.tasks.filter((x) => x && x.task && typeof x.task.id === 'string') : [];
+  /* This machine as the scheduler names it, else as this window works it out. */
+  const here = (list && typeof list.machine === 'string' && list.machine) || ctx.machine || '';
+  const folders = (Array.isArray(ctx.folders) ? ctx.folders : []).filter(Boolean);
+  const open = ctx.open instanceof Set ? ctx.open : new Set(ctx.open || []);
+  const titleOf = typeof ctx.titleOf === 'function' ? ctx.titleOf : () => ({ title: '', sourceId: '', sessionId: '' });
+  const live = host.state === 'ok' && out.trusted;
+  /* Whether the tasks that start a new conversation run. */
+  const newOn = !!list && list.newConversations === true;
+  const registry = require('../engines/registry');
+  const groups = new Map();
+  for (const item of items) {
+    const task = item.task, state = item.state || {};
+    const target = task.target || {};
+    const runs = (Array.isArray(item.lastRuns) ? item.lastRuns : []).filter((r) => r && typeof r === 'object').slice(0, RUNS_SHOWN);
+    const last = state.lastRun && state.lastRun.outcome ? state.lastRun : runs[0] || null;
+    const status = words.statusOf(task, state, here);
+    const newer = item.readOnly === 'format-newer' || Number(task.format) > FORMAT || String(state.pausedReason || '').split(':')[0] === 'format-newer';
+    const elsewhere = item.readOnly === 'machine-other' || !!(task.machine && here && task.machine !== here);
+    /* Of an agent this build does not know (src/engines/registry.js), which no other agent runs in its place. */
+    const unknown = item.readOnly === 'agent-unknown' || (!!target.engine && !require('../engines/registry').isEngine(target.engine));
+    const readOnly = newer ? 'A newer Agent Tower made this task; update Agent Tower to change it'
+      : elsewhere ? `It runs on ${task.machineLabel || 'another machine'}, which keeps its schedule`
+        : unknown ? 'Its agent is not one this version of Agent Tower knows; update Agent Tower to run or change it'
+          : target.kind === 'new' && !newOn ? 'It starts a new conversation each time, which runs only while agentTower.chat.scheduledNewConversations is on'
+            : target.kind && target.kind !== 'conversation' && target.kind !== 'new' ? 'It starts a new conversation each time, which this version of Agent Tower shows but does not run' : '';
+    const st = String(state.status || 'active');
+    const can = {
+      run: live && !readOnly && (st === 'active' || (st === 'paused' && String(state.pausedReason || 'user').split(':')[0] === 'user')),
+      pause: live && !readOnly && st === 'active',
+      resume: live && !readOnly && st === 'paused',
+      edit: live && !readOnly,
+      remove: live && !newer && !elsewhere && !unknown,
+      approve: live && !readOnly && st === 'pending',
+      reject: live && !readOnly && st === 'pending',
+      /* Reading the history changes nothing: a window that is not trusted shows it, and a task left alone here. */
+      history: host.state === 'ok',
+    };
+    const named = titleOf(target) || {};
+    const lastOut = last ? words.outcomeOf(last) : null;
+    const unseen = unseenOf(item, runs);
+    const due = dueOf(item, now);
+    const attention = (unseen > 0 && runs.some((r) => r.seen === false && words.unsuccessful(r))) || status.auto;
+    if (st === 'active' && !readOnly) out.active++;
+    out.unseen += unseen;
+    if (attention) out.attention++;
+    const row = {
+      id: task.id, number: Number.isSafeInteger(item.number) && item.number > 0 ? item.number : 0, name: String(task.name || '').trim() || 'Untitled task', revision: Number(task.revision) || 0,
+      target: target.kind === 'new'
+        ? { title: `New ${target.temporary === true ? 'temporary ' : ''}conversation in ${path.basename(String(target.cwd || '')) || String(target.cwd || '') || 'no folder'} — ${registry.labelOf(String(target.engine || '')) || String(target.engine || 'an agent')}`, sourceId: '', sessionId: '' }
+        : { title: conversationName(target, named.title),
+          sourceId: String(named.sourceId || ''), sessionId: String(named.sessionId || target.sessionId || '') },
+      next: { text: due ? words.timeText(due, task.tz, now) : '', zone: String(task.tz || '') },
+      freq: words.frequencyOf(task.schedule, task.tz, { lang, now }),
+      removal: Number(item.removeAt) > 0 && !readOnly ? { text: words.removalText(Number(item.removeAt), now, lang),
+        title: textFor(lang).removalTitle(words.timeText(Number(item.removeAt), task.tz, now), keepDays, REMOVE_SETTING) } : null,
+      last: lastOut ? { ...lastOut, ago: agoOf(now - Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0), Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0)) } : null,
+      status, unseen, attention, readOnly, can, open: open.has(task.id), due,
+      runs: runs.map((r) => runOf(r, task, now)),
+    };
+    const folder = String(target.cwd || '');
+    const key = folder ? realish(folder) : '';
+    if (!groups.has(key)) groups.set(key, { key, name: folder ? path.basename(key) || key : 'No folder', folder: key, here: !!folder && folders.some((f) => inside(key, f)), rows: [] });
+    groups.get(key).rows.push(row);
+  }
+  for (const g of groups.values()) {
+    g.rows.sort((a, b) => (!!b.due - !!a.due) || (a.due - b.due) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    for (const r of g.rows) delete r.due;
+    out.groups.push(g);
+  }
+  out.groups.sort((a, b) => (b.here - a.here) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+  return out;
+}
+
+/* Icons at 16px in the colour of the text around them, drawn rather than taken from a font the page does not load. */
+const ICON = {
+  run: '<path d="M5 3.2v9.6L12.6 8z" fill="currentColor" stroke="none"/>',
+  pause: '<path d="M5 3.5h2v9H5zM9 3.5h2v9H9z" fill="currentColor" stroke="none"/>',
+  resume: '<path d="M5 3.2v9.6L12.6 8z" fill="currentColor" stroke="none"/>',
+  edit: '<path d="M10.8 2.7l2.5 2.5-7.6 7.6-3.1.6.6-3.1z"/><path d="M9.6 3.9l2.5 2.5"/>',
+  remove: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
+  arrow: '<path d="M6 4l4 4-4 4"/>',
+  history: '<path d="M3.3 8a4.7 4.7 0 1 0 1.4-3.3"/><path d="M3 2.7v2.5h2.5"/><path d="M8 5.3V8l2 1.3"/>',
+};
+const icon = (name) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[name]}</svg>`;
+const ACTS = { run: 'Run now', pause: 'Pause', resume: 'Resume', edit: 'Edit', remove: 'Delete', history: 'Show All Runs' };
+/* The buttons under a task that waits for approval, as words. */
+const DECIDE = { approve: 'Approve…', reject: 'Reject' };
+
+const lockWhy = (m) => (!m.trusted ? 'Trust this workspace to change scheduled tasks'
+  : m.host.state === 'ok' ? '' : 'The background process does not answer, so the task cannot be changed now');
+
+function banners(m) {
+  const out = [];
+  if (!m.background) {
+    out.push('<div class="banner warn"><b>Scheduled tasks do not run.</b> Background running is off (<code>agentTower.chat.runInBackground</code>), '
+      + 'and only the background process runs them. <button data-act="openBackground">Open the Setting</button></div>');
+  }
+  const h = m.host;
+  if (h.state === 'stopped') {
+    out.push('<div class="banner warn">The background conversations are stopped (Stop Background Conversations), so no task runs and the list cannot be read. '
+      + 'The background process starts again when you open a conversation.</div>');
+  } else if (h.state === 'gone') {
+    out.push('<div class="banner warn">The background process is not running, so no task runs and the list cannot be read. It starts when a conversation opens. '
+      + '<button data-act="retry">Try Again</button></div>');
+  } else if (h.state === 'unsupported') {
+    out.push('<div class="banner warn">The background process runs an earlier build of Agent Tower, which has no scheduled tasks. '
+      + '<button data-act="restartHost">Restart Background Process</button></div>');
+  } else if (h.state === 'failed') {
+    out.push(`<div class="banner bad">The scheduled tasks could not be read: ${esc(h.reason || 'no reason given')}. <button data-act="retry">Try Again</button></div>`);
+  }
+  if (!m.trusted) out.push('<div class="banner">This workspace is not trusted, so the tasks are shown but cannot be changed from this window.</div>');
+  return out.join('');
+}
+
+/* The line under the top row about an entry that failed, or ''. */
+function entryBanner(m) {
+  const e = m.entry;
+  return e ? `<div class="banner${e.tone ? ` ${e.tone}` : ''}">${esc(e.text)}${e.act ? ` <button data-act="${esc(e.act)}"${m.trusted ? '' : ' disabled'}>${esc(e.label)}</button>` : ''}</div>` : '';
+}
+
+/* Run `x` (runOf()) of task `id` as a line of its runs. */
+const runHtml = (x, id) => `<li class="run${x.unseen ? ' unseen' : ''}"><span class="when">${esc(x.when || '—')}</span>`
+  + `<span class="what ${x.tone}">${esc(x.text)}${x.catchUp ? ' <span class="tag">caught up</span>' : ''}</span>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}`
+  + `${x.temporary ? `${x.gone ? '<span class="temp gone">' : '<span class="temp">'}${esc(x.temporary)}</span>` : ''}`
+  + `${x.conversation ? `<a href="#" class="open-run" data-run="${esc(x.runId)}" data-id="${esc(id)}" title="Open the conversation this run started">Open Conversation</a>` : ''}`
+  + `${x.summary ? `<div class="summary">${esc(x.summary)}</div>` : ''}</li>`;
+
+/* Why Show All Runs cannot be used: only while no host answers, as it changes nothing. */
+const HISTORY_OFF = 'The background process does not answer, so the runs cannot be read now';
+
+function row(m, r) {
+  const why = lockWhy(m) || r.readOnly;
+  const btn = (act) => {
+    const on = r.can[act];
+    const title = on ? ACTS[act] : `${ACTS[act]}: ${(act === 'history' ? HISTORY_OFF : why) || 'not for this task now'}`;
+    return `<button class="icon" data-act="${act}" data-id="${esc(r.id)}" title="${esc(title)}" aria-label="${esc(title)}"${on ? '' : ' disabled'}>${icon(act)}</button>`;
+  };
+  const acts = [btn('run'), r.can.resume ? btn('resume') : btn('pause'), btn('history'), btn('edit'), btn('remove')].join('');
+  const unseen = r.unseen ? `<span class="new" title="${r.unseen} run result${r.unseen === 1 ? '' : 's'} not seen yet">${r.unseen > 99 ? '99+' : r.unseen}</span>` : '';
+  const next = r.next.text ? `<span class="next" title="Next run, in ${esc(r.next.zone)}">${esc(r.next.text)}</span>` : '';
+  const target = r.target.sourceId && r.target.sessionId
+    ? `<a href="#" class="target" data-open="${esc(r.id)}" title="Go to the conversation">${esc(r.target.title)}</a>` : `<span class="target">${esc(r.target.title)}</span>`;
+  const last = r.last ? `<span class="last ${r.last.tone}"${r.last.why ? ` title="${esc(r.last.why)}"` : ''}>${esc(r.last.text)}</span>`
+    + `${r.last.why && r.last.tone !== 'ok' ? `<span class="why">${esc(r.last.why)}</span>` : ''}${r.last.ago ? `<span class="ago">${esc(r.last.ago)}</span>` : ''}` : '<span class="last none">Not run yet</span>';
+  const status = r.status.text ? `<span class="status ${r.status.tone}">${esc(r.status.text)}</span>` : '';
+  const freq = r.freq && r.freq.text ? `<div class="l2 when"><span class="freq" title="${esc(r.freq.title)}">${esc(r.freq.text)}</span></div>` : '';
+  const removal = r.removal ? `<span class="sep">·</span><span class="removal" title="${esc(r.removal.title)}">${esc(r.removal.text)}</span>` : '';
+  const ro = r.readOnly ? `<span class="ro">${esc(r.readOnly)}</span>` : '';
+  const decide = r.can.approve || r.can.reject ? `<div class="l3 decide">${['approve', 'reject'].filter((a) => r.can[a])
+    .map((a) => `<button class="${a === 'approve' ? 'primary' : ''}" data-act="${a}" data-id="${esc(r.id)}">${DECIDE[a]}</button>`).join('')}</div>` : '';
+  const runs = r.open ? (r.runs.length ? `<ol class="runs">${r.runs.map((x) => runHtml(x, r.id)).join('')}</ol>` : '<p class="runs none">No runs yet.</p>') : '';
+  return `<li class="task${r.attention ? ' attention' : ''}${r.unseen ? ' unseen' : ''}" data-task="${esc(r.id)}">`
+    + `<div class="l1"><button class="twist${r.open ? ' open' : ''}" data-toggle="${esc(r.id)}" aria-expanded="${r.open}" title="${r.open ? 'Hide' : 'Show'} the latest runs">${icon('arrow')}</button>`
+    + `${r.number ? `<span class="num" title="Task #${r.number}">#${r.number}</span>` : ''}<span class="name" title="${esc(r.name)}">${esc(r.name)}</span>${unseen}<span class="acts">${acts}</span></div>`
+    + `<div class="l2">${target}${next ? '<span class="sep">·</span>' : ''}${next}</div>${freq}`
+    + `<div class="l3">${status || last}${status && r.last ? `<span class="sep">·</span>${last}` : ''}${removal}</div>${ro ? `<div class="l3">${ro}</div>` : ''}${decide}${runs}</li>`;
+}
+
+/* The toggle's icon: a clock, the tasks' times kept with no window open. */
+const CLOSED_ICON = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.8V8l2.3 1.6"/></svg>';
+
+function body(m) {
+  const lock = lockWhy(m);
+  const c = m.closed;
+  const toggle = c ? `<button class="toggle" data-act="${esc(c.act)}" aria-pressed="${c.pressed ? 'true' : 'false'}" aria-label="${esc(c.label)}" title="${esc(c.title)}"${m.trusted ? '' : ' disabled'}>`
+    + `${CLOSED_ICON}<span class="label">${esc(c.label)}</span></button>` : '';
+  const head = `<div class="top"><button class="primary" data-act="new"${m.trusted ? '' : ' disabled'} title="${esc(m.trusted ? 'New Scheduled Task' : lock)}">New Task</button>`
+    + `<button data-act="pauseAll"${m.active && !lock ? '' : ' disabled'} title="${esc(lock || (m.active ? 'Pause every active task' : 'No task is active'))}">Pause All</button>${toggle}</div>`
+    + entryBanner(m);
+  if (!m.loaded) {
+    const wait = m.host.state === 'loading' ? '<p class="empty">Reading the scheduled tasks…</p>' : '';
+    return head + banners(m) + wait;
+  }
+  if (!m.groups.length) {
+    return `${head}${banners(m)}<p class="empty">No scheduled tasks yet. A task sends a prompt to one of your conversations at the times you choose, also while no VS Code window is open.</p>`;
+  }
+  const group = (g) => `<div class="group"><div class="ghead" title="${esc(g.folder || 'Tasks whose conversation has no folder')}"><span class="gname">${esc(g.name)}</span>`
+    + `${g.here ? '<span class="here">this window</span>' : ''}<span class="count">${g.rows.length}</span></div><ul>${g.rows.map((r) => row(m, r)).join('')}</ul></div>`;
+  return head + banners(m) + m.groups.map(group).join('');
+}
+
+/* VS Code's look: its fonts and colours, its secondary and primary buttons, icon buttons as a view's toolbar draws them,
+   the badge colours for a count. The buttons have the border VS Code draws round its own, with the padding a pixel
+   smaller for it: Dark Modern gives a secondary button no background of its own, only that border, and a high-contrast
+   theme marks a button only with its contrast border. A task's buttons show while the pointer is over it or it has the
+   focus, as a tree row's actions do; a narrow view keeps them on the name's line, which gives way first. The toggle
+   button is drawn as VS Code draws a toggle that is on (its input option colours) while pressed; in a view narrower than
+   the top row needs with its words, about 25 times the font size, it shows its icon alone, and its hover text and
+   accessible name stay. */
+const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px 8px;container-type:inline-size}
+p{margin:.3em 0}ul,ol{list-style:none;margin:0;padding:0}code{font-family:var(--vscode-editor-font-family);font-size:.92em}
+button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:1px solid var(--vscode-button-secondaryBorder,var(--vscode-button-border,transparent));padding:1px 7px;cursor:pointer;border-radius:2px}
+button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:1px}
+button.primary{color:var(--vscode-button-foreground);background:var(--vscode-button-background);border-color:var(--vscode-button-border,transparent)}button.primary:hover{background:var(--vscode-button-hoverBackground)}
+.top{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+button.toggle{display:inline-flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap}
+.toggle .ico{display:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+.toggle[aria-pressed="true"]{color:var(--vscode-inputOption-activeForeground,var(--vscode-button-secondaryForeground));background:var(--vscode-inputOption-activeBackground,var(--vscode-button-secondaryBackground));border-color:var(--vscode-inputOption-activeBorder,var(--vscode-focusBorder))}
+@container (max-width: 25em){.toggle .label{display:none}.toggle .ico{display:inline-block}}
+.banner{margin:0 0 8px;padding:6px 8px;border-radius:2px;border:1px solid var(--vscode-widget-border,transparent);background:var(--vscode-editorWidget-background);overflow-wrap:anywhere}
+.banner.warn{background:var(--vscode-inputValidation-warningBackground,var(--vscode-editorWidget-background));border-color:var(--vscode-inputValidation-warningBorder,var(--vscode-editorWarning-foreground,#cca700))}
+.banner.bad{background:var(--vscode-inputValidation-errorBackground,var(--vscode-editorWidget-background));border-color:var(--vscode-inputValidation-errorBorder,var(--vscode-errorForeground,#f14c4c))}
+.banner button{margin-left:6px}
+.group{margin-bottom:8px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600;font-size:.92em;text-transform:none;opacity:.85}
+.ghead .gname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ghead .here{font-weight:normal;opacity:.7;font-size:.92em}.ghead .count{margin-left:auto;font-weight:normal;opacity:.6}
+.task{padding:3px 0 4px 2px;border-left:2px solid transparent}.task.attention{border-left-color:var(--vscode-editorWarning-foreground,#cca700)}
+.task:hover,.task:focus-within{background:var(--vscode-list-hoverBackground)}
+.l1{display:flex;align-items:center;gap:4px;min-width:0}.l2,.l3{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding-left:22px;min-width:0;font-size:.92em}
+.l2{opacity:.9}.l3{opacity:.85}
+.num{flex:0 0 auto;opacity:.7;font-variant-numeric:tabular-nums;white-space:nowrap}
+.name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.task.unseen .name{color:var(--vscode-list-highlightForeground,var(--vscode-foreground))}
+.new{flex:0 0 auto;min-width:16px;box-sizing:border-box;padding:0 5px;border-radius:9px;font-size:.8em;line-height:16px;text-align:center;
+color:var(--vscode-badge-foreground);background:var(--vscode-badge-background)}
+.acts{flex:0 0 auto;display:inline-flex;gap:1px;visibility:hidden}.task:hover .acts,.task:focus-within .acts{visibility:visible}
+button.icon{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:none;background:transparent;color:var(--vscode-icon-foreground,var(--vscode-foreground))}
+button.icon:hover{background:var(--vscode-toolbar-hoverBackground)}button.icon:disabled:hover{background:transparent}
+button.icon svg,button.twist svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+button.twist{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:none;background:transparent;color:var(--vscode-icon-foreground,var(--vscode-foreground))}
+button.twist svg{transition:transform .1s}button.twist.open svg{transform:rotate(90deg)}
+.target{color:var(--vscode-textLink-foreground);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+a.target:hover{text-decoration:underline}span.target{color:inherit}
+.sep{opacity:.5}.next{white-space:nowrap}.freq{overflow-wrap:anywhere}.removal{opacity:.85}.ago{opacity:.7;white-space:nowrap}.why{opacity:.85;overflow-wrap:anywhere}.ro{opacity:.75;font-style:italic}
+.ok{color:var(--vscode-testing-iconPassed,var(--vscode-charts-green,#89d185))}.busy{color:var(--vscode-charts-blue,#3794ff)}
+.warn{color:var(--vscode-editorWarning-foreground,#cca700)}.bad{color:var(--vscode-errorForeground,#f14c4c)}.none{opacity:.7}
+.banner.warn,.banner.bad{color:var(--vscode-foreground)}
+.status{font-weight:600}
+.runs{margin:4px 0 2px 22px;padding-left:8px;border-left:1px solid var(--vscode-tree-indentGuidesStroke,var(--vscode-widget-border,#585858))}
+.runs.none{opacity:.7;font-size:.92em}
+.run{display:flex;flex-wrap:wrap;gap:0 6px;padding:2px 0;font-size:.92em}.run .when{opacity:.8;white-space:nowrap}.run .what{font-weight:600}
+.run.unseen .when::before{content:'';display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;vertical-align:.1em;background:var(--vscode-badge-background)}
+.run .summary{flex-basis:100%;opacity:.85;white-space:pre-wrap;overflow-wrap:anywhere}
+.open-run{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-run:hover{text-decoration:underline}
+.run .temp{opacity:.85}.run .temp.gone{font-style:italic}
+.tag{font-weight:normal;font-size:.85em;opacity:.8;border:1px solid currentColor;border-radius:2px;padding:0 3px;margin-left:2px}
+.empty{opacity:.75}
+.decide{gap:6px;margin-top:3px}.decide button{font-size:.92em;padding:0 7px}`;
+
+function shell(content, nonce, cspSource) {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<style>${STYLE}</style></head><body><div id="body">${content}</div>
+<script nonce="${nonce}">
+const vscode = acquireVsCodeApi();
+/* The button or link that has the focus is found again in a new body by what it is for, and given the focus back, so
+   that a body drawn while one goes through it with the keyboard does not send the focus to the page. */
+const FOCUS_KEYS = [['data-toggle'], ['data-open'], ['data-run', 'data-id'], ['data-act', 'data-id']];
+const focusOf = () => { const a = document.activeElement, b = document.getElementById('body'); if (!a || !b || a === b || !b.contains(a)) return null; for (const ks of FOCUS_KEYS) if (a.hasAttribute(ks[0])) return [a.tagName.toLowerCase(), ks, ks.map((k) => a.getAttribute(k))]; return null; };
+const refocus = (f) => { if (!f) return; for (const n of document.getElementById('body').querySelectorAll(f[0] + '[' + f[1][0] + ']')) if (f[1].every((k, i) => n.getAttribute(k) === f[2][i])) { n.focus({ preventScroll: true }); return; } };
+const apply = (html) => { const f = focusOf(); document.getElementById('body').innerHTML = html; refocus(f); };
+/* A body that arrives while a press on it is under way waits until the press ends, as a button or link replaced
+   between its press and its release gets no click; it is drawn after the click, the last one to arrive. */
+let held = null, pressing = false;
+const release = () => { if (held !== null && !pressing) { const h = held; held = null; apply(h); } };
+window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body') { if (pressing) held = e.data.html; else apply(e.data.html); } });
+document.addEventListener('pointerdown', (e) => { if (e.target && e.target.closest && e.target.closest('#body')) pressing = true; }, true);
+const unpress = () => { if (!pressing) return; pressing = false; setTimeout(release, 0); };
+document.addEventListener('pointerup', unpress, true);
+document.addEventListener('pointercancel', unpress, true);
+window.addEventListener('blur', unpress);
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-open]');
+  if (a) { e.preventDefault(); vscode.postMessage({ type: 'open', id: a.dataset.open }); return; }
+  const o = e.target.closest('a[data-run]');
+  if (o) { e.preventDefault(); vscode.postMessage({ type: 'openRun', id: o.dataset.id, runId: o.dataset.run }); return; }
+  const t = e.target.closest('button');
+  if (!t || t.disabled) return;
+  if (t.dataset.toggle) vscode.postMessage({ type: 'toggle', id: t.dataset.toggle });
+  else if (t.dataset.act) vscode.postMessage({ type: 'act', act: t.dataset.act, id: t.dataset.id || '' });
+});
+</script></body></html>`;
+}
+
+/* deps: vscode, model() (the current model()), onMessage(msg) (what the page asks), say(line). Returns { paint,
+   visible(), onDidShow(fn), badge(n, tooltip), dispose }. */
+function create({ vscode, model: current, onMessage, say = () => {} }) {
+  let view = null, shown = null, badge = null;
+  const showListeners = new Set();
+  const paint = () => {
+    if (!view || !view.visible) return;
+    let html = '';
+    try { html = body(current()); } catch (e) { say(`scheduled tasks view: ${(e && e.message) || e}`); return; }
+    if (shown === null) {
+      view.webview.html = shell(html, crypto.randomBytes(16).toString('hex'), view.webview.cspSource);
+      shown = html;
+    } else if (html !== shown) {
+      shown = html;
+      view.webview.postMessage({ type: 'body', html });
+    }
+  };
+  const setBadge = () => { if (view) { try { view.badge = badge; } catch (_) { /* an editor without badges */ } } };
+  const provider = {
+    resolveWebviewView(v) {
+      view = v;
+      shown = null;
+      v.webview.options = { enableScripts: true };
+      v.webview.onDidReceiveMessage((msg) => { Promise.resolve().then(() => onMessage(msg)).catch((e) => say(`scheduled tasks view: ${(e && e.message) || e}`)); });
+      v.onDidChangeVisibility(() => { shown = null; paint(); if (v.visible) for (const fn of [...showListeners]) fn(); });
+      v.onDidDispose(() => { view = null; });
+      setBadge();
+      paint();
+      for (const fn of [...showListeners]) fn();
+    },
+  };
+  let reg = null;
+  try { reg = vscode.window.registerWebviewViewProvider(VIEW, provider, { webviewOptions: { retainContextWhenHidden: false } }); } catch (e) { say(`scheduled tasks view: ${(e && e.message) || e}`); }
+  return {
+    paint,
+    visible: () => !!view && view.visible === true,
+    onDidShow(fn) { showListeners.add(fn); return { dispose: () => showListeners.delete(fn) }; },
+    badge(n, tooltip) { badge = n > 0 ? { value: n, tooltip } : undefined; setBadge(); },
+    dispose() { if (reg) reg.dispose(); view = null; showListeners.clear(); },
+  };
+}
+
+module.exports = { entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, esc, VIEW, RUNS_SHOWN, STYLE, REMOVE_SETTING };

@@ -1,0 +1,14 @@
+{
+ "files": {
+  "chat/plans/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}",
+  "chat/plans/config.json": "{\"enabled\": true, \"brief\": true, \"tellTimeZone\": true, \"replyImages\": true, \"skillSearch\": \"on\"}",
+  "chat/plans/ses_df3c20000ffeFakeSession016.compacted": "<masked><masked>",
+  "chat/plans/ses_df3c20000ffeFakeSession016.images-told": "{\"told\": true, \"folder\": \"{ROOT}/chat/scratch/ses_df3c20000ffeFakeSession016\"}",
+  "chat/plans/ses_df3c20000ffeFakeSession016.json": "{\n \"format\": 1,\n \"nodes\": [\n  {\n   \"title\": \"Port the reader\",\n   \"state\": \"doing\"\n  },\n  {\n   \"title\": \"Merge it?\",\n   \"state\": \"waiting\",\n   \"waitingOn\": \"user\",\n   \"question\": \"Merge it?\"\n  }\n ]\n}\n",
+  "chat/plans/ses_df3c20000ffeFakeSession016.skill-search-told": "{\"told\": true, \"command\": \"<run skill-search> ses_df3c20000ffeFakeSession016\"}",
+  "t.jsonl": "{\"type\": \"usage\", \"timestamp\": \"<masked><masked>\", \"tokens\": 20000, \"window\": 200000}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"texts\": {<masked>\"The context was just compacted, so it is now at its smallest, not near a limit. Anything the summary above reports as pending because a compaction was approaching has been overtaken by it: the compaction is done.\\nThis conversation's work plan, a row per task: {ROOT}/chat/plans\\\\ses_df3c20000ffeFakeSession016.json\\nRead it with a tool before doing anything else. The summary above retells the stretch in document order; the plan says what is still open, and the `detail` of a row that is `doing` was written for this moment - the next concrete step and what not to do, which a retelling flattens. The summary also turned every tool call into prose, and that first call is what puts this conversation back into using tools.\\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question.\", <masked>\"\", <masked>\"This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {ROOT}/chat/scratch/ses_df3c20000ffeFakeSession016 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link.\", <masked>\"\", <masked>\"To find a skill for a new task, or for a procedure you do not know well, run `<run skill-search> ses_df3c20000ffeFakeSession016 <keywords>` with the shell tool: it lists the skills here that match best; pick the one that fits and load it with the skill tool. The skill-search skill says how to pick keywords.\"}}\n"
+}

@@ -1,0 +1,14 @@
+{
+ "nodes": [
+  {
+   "title": "Find the failing step",
+   "state": "doing"
+  },
+  {
+   "title": "Ask about the cache",
+   "state": "discussing",
+   "waitingOn": "user",
+   "question": "Keep the cache?"
+  }
+ ]
+}

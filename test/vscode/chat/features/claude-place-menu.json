@@ -1,0 +1,19 @@
+{
+  "id": "claude-place-menu",
+  "what": "Where the second answer of Claude Code's request for a command keeps its rule: a click on the underlined place opens a menu of This session, This project (just you), This project (shared) and All projects, the place in use checked, and Esc closes it without an answer, the second answer, which the click lit, staying the highlighted one; Enter with the message box empty presses the highlighted answer, keeping its grant where the place says; This session picked makes the second answer \"… for this session, and access to …\" and the highlighted one, the place's hover naming its settings file alone",
+  "steps": [
+    "cards-bash"
+  ],
+  "looks": [
+    "cards-bash-01-places",
+    "cards-bash-02-enter",
+    "cards-bash-03-session"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

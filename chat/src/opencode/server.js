@@ -23,16 +23,18 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const childProcess = require('child_process');
-const brand = require('../brand');
 const download = require('./download');
 
-/* Each use of OpenCode looks for it again (findOpenCode), so one installed meanwhile needs no reload. */
-const INSTALL_HINT = 'Install OpenCode 2 with `npm install -g @opencode/cli`, then try again. OpenCode 1 also works for '
-  + 'chatting: `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai` installs it. If OpenCode is '
+/* Each use of OpenCode looks for it again (findOpenCode), so one installed meanwhile needs no reload. How to install it
+   is how src/engines/registry.js gives it. */
+const STEPS = require('../../../src/engines/registry').byId('opencode').install;
+const INSTALL_HINT = `Install OpenCode with \`${STEPS.posix}\` on macOS and Linux, or \`${STEPS.win32}\` on Windows, then try again. If OpenCode is `
   + 'installed somewhere else, set its path in your user settings, or in the remote machine\'s settings over Remote-SSH.';
 
-/* Added to the notFound message where an archive is published for the machine (download.js). */
-const DOWNLOAD_HINT = `Or run "${brand.displayName}: Download OpenCode ${download.VERSION}" from the Command Palette.`;
+/* Added to the notFound message where an archive is published for the machine (download.js). The command is not in the
+   Command Palette; the Conversations sidebar shows its button in the OpenCode note once a conversation has failed to
+   find OpenCode (src/host/session-source.js). */
+const DOWNLOAD_HINT = `Or download OpenCode ${download.VERSION} with the Download OpenCode button in the OpenCode note of the Conversations sidebar.`;
 
 class OpenCodeError extends Error {
   constructor(code, message) {
@@ -122,7 +124,9 @@ function readVersion(bin) {
 /*
  * The configured path when one is set, else the first match in PATH and then in the places the installers use, and
  * only then a downloaded copy, so that the user's own installation wins: the first of `downloaded` (a path or a list,
- * by default download.js executables(): this extension's download, then OpenCode Agent Plus's) that is there. A match
+ * by default download.js executables(): this machine's build in this extension's folder, the copy an earlier build
+ * unpacked, then OpenCode Agent Plus's) that is there, a copy in a folder not named for its build only when it gives
+ * its version. A match
  * too old to list the conversations with (tooOld) is passed over for a later match or the download that is not, and
  * used when there is none. A configured path is used even when too old, and one that is not there is an error, not a
  * reason to use the download.
@@ -161,14 +165,24 @@ function findOpenCode(opts = {}) {
     if (!tooOld(found.version)) return found;
     if (!old) old = found;
   }
-  const downloads = opts.downloaded !== undefined ? [].concat(opts.downloaded) : download.executables(home, platform);
-  const at = downloads.find((p) => p && executable(p));
-  const d = at ? { path: at, version: version(at) } : null;
+  const downloads = opts.downloaded !== undefined ? [].concat(opts.downloaded) : download.executables(home, platform, undefined, undefined, { arch });
+  /* A copy in a folder not named for its build may be another machine's, on a home folder machines of two processors
+     share, so it counts only once it gives its version here. */
+  let d = null;
+  for (const p of downloads) {
+    if (!p || !executable(p)) continue;
+    const v = version(p);
+    if (v || download.namesBuild(p)) { d = { path: p, version: v }; break; }
+  }
   if (d && !(old && tooOld(d.version))) return d;
   if (old) return old;
   const more = download.available(platform, arch) ? ` ${DOWNLOAD_HINT}` : '';
   const passed = script ? ` ${script} was skipped: it is a script that does not start an opencode.exe.` : '';
-  throw new OpenCodeError('notFound', `OpenCode was not found.${passed} ${INSTALL_HINT}${more}`);
+  /* The search found none: OpenCode is not installed, which Agent Tower offers to install (chat/src/host/agent-install.js). */
+  const e = new OpenCodeError('notFound', `OpenCode was not found.${passed} ${INSTALL_HINT}${more}`);
+  e.notInstalled = true;
+  e.engine = 'opencode';
+  throw e;
 }
 
 /* The first OpenCode its question tool's forms were seen to work with: 2.4.1 asks them as elicitation/create once the

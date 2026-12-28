@@ -1,0 +1,9 @@
+{
+  "agent": "antigravity",
+  "module": "plan_agent",
+  "env": {"USERPROFILE": "{ROOT}/home", "AGENT_TOWER_CHAT_HOME": "{ROOT}//chat", "PYTHONIOENCODING": "utf-8"},
+  "calls": [
+    {"function": "chat_home"},
+    {"function": "scratch_dir", "args": [{"session_id": "a9000000-0000-4000-8000-000000000000"}]}
+  ]
+}

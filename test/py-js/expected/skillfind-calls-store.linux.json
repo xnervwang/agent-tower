@@ -1,0 +1,65 @@
+{
+ "calls": [
+  {
+   "value": false
+  },
+  {
+   "value": "{ROOT}/cache"
+  },
+  {
+   "value": "{ROOT}/config.json"
+  },
+  {
+   "value": {
+    "exclude": [
+     "hidden-one",
+     "5",
+     "None",
+     "True"
+    ]
+   }
+  },
+  {
+   "value": [
+    {
+     "keywords": [
+      "a"
+     ],
+     "results": [
+      [
+       "x",
+       1.25
+      ]
+     ],
+     "time": 1700000000.25
+    },
+    {
+     "keywords": [
+      "c",
+      "去"
+     ],
+     "results": [],
+     "time": 1700007200
+    }
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": []
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": 1000
+  },
+  {
+   "value": "SKILLFIND_NO_LOG"
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "bookmarks-reopened",
+  "what": "A conversation's bookmarks are kept with the conversation, one file of it in the extension's global storage, as the Claude Code panel keeps its own: on a Codex, a Claude Code and an OpenCode page, a reply bookmarked, its tab closed and the conversation opened again still shows its bookmark, once, and the conversation keeps that one bookmark; none of it goes into VS Code's global or workspace state. On a Claude Code or OpenCode page a bookmark on a block in the middle of a reply, or one put on while the turn runs, is kept and found on that block too, and a bookmark on a turn's error moves no reply's bookmark along (held by chat/test/host/extension-bookmarks-reopen.test.js, chat/test/host/bookmark-store.test.js and chat/test/host/bookmark-keep-rows.test.js)",
+  "steps": [
+    "cx-reopentime",
+    "focus-per-conversation",
+    "opencode-memory"
+  ],
+  "looks": [
+    "cxrt2-bookmark-reopened"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

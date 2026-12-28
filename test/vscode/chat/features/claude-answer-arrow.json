@@ -1,0 +1,19 @@
+{
+  "id": "claude-answer-arrow",
+  "what": "The arrow at the end of the second answer of Claude Code's request card, as the Claude Code panel's new look draws it: a mark drawn in lines rather than the icon font's chevron, the panel's small icon, 12px square at the chat's 13px, in the middle of the 25px strip at the answer's right end, in the answer's own colour; a caret about 8px wide and 4px high whose line, 1.67 of a 16-unit square with round ends, reaches the answer's colour; the card 262 pixels wide in Dark Modern, Light Modern and Dark High Contrast",
+  "steps": [
+    "claude-answer-arrow"
+  ],
+  "looks": [
+    "claude-answer-arrow-01-dark",
+    "claude-answer-arrow-02-light",
+    "claude-answer-arrow-03-high-contrast"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -23,6 +23,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const G = require(path.join(ROOT, 'media', 'claude-card-gap.js'));
 const M = require(path.join(REPO, 'src', 'engines', 'claude', 'mapper.js'));
 const P = require(path.join(ROOT, 'media', 'chat.js'));
+const chatText = require('./page-text');
 
 const CC = 'body[data-agent="Claude Code"]';
 const CARD = `${CC} #log > .permission:not(.settled)`;
@@ -163,7 +164,7 @@ test('any other grant names its rule', () => {
 });
 
 test('the answer draws "this tool" as a span of its own with its tooltip, in the answer\'s weight', () => {
-  const page = read('chat.js');
+  const page = chatText.script();
   const start = page.indexOf('function putGrant(entry, grant)');
   const body = page.slice(start, page.indexOf('\n  }\n', start));
   /* A piece that is not bold, the place or a count is a plain span with the piece's title. */
@@ -177,7 +178,7 @@ test('the answer draws "this tool" as a span of its own with its tooltip, in the
 test('when folded, the question card\'s fold button has no space after it where the cancel button was', () => {
   const look = rulesOf(read('claude-look.css'));
   const sheet = rulesOf(read('claude-folded-ask.css'));
-  const OPEN = 'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-card-fold';
+  const OPEN = 'body[data-look="panel"] .question.cc-ask.cc-tabs .q-card-fold';
   assert.equal(of(look, OPEN)['margin-right'], '6px', 'open, 6px between it and the cancel button');
   const FOLDED = `${CC} .question.cc-ask.cc-tabs.q-folded .q-card-fold`;
   assert.deepEqual(of(sheet, FOLDED), { 'margin-right': '0' });

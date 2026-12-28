@@ -10,7 +10,7 @@
  * turn. A question answered in the page still has its answer picked after the next reload, the page drawn again from
  * the events the host kept. A reply that streams for several seconds is under way when the window reloads again: afterwards the page has it
  * whole, each word once. Through both reloads one host process runs, and it holds the conversation once; the session
- * list has one row of it and the host's state file one entry. Restart Background Host with nothing busy asks nothing;
+ * list has one row of it and the host's state file one entry. Restart Background Process with nothing busy asks nothing;
  * another host process takes over and the open page goes on with it, and Show Logs brings in the host's lines for the
  * message the page sent it, its length and not its words, and when the conversation took it. With the conversation's tab closed, after a
  * reload the same host still holds it once with no window on it, and the list still has one row of it besides Recently
@@ -43,6 +43,30 @@ function hostProcesses(base) {
     lines = String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n');
   }
   return lines.map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && /agent-host[\\/]+main\.js/.test(m[2]) && m[2].includes(base)).map((m) => ({ pid: Number(m[1]), args: m[2] }));
+}
+
+/* The lines of the host's log `file` from byte `from` on, each { at, pid, text }. */
+function hostLines(file, from) {
+  let s = '';
+  try { const b = fs.readFileSync(file); s = b.subarray(Math.min(from, b.length)).toString('utf8'); } catch (_) { s = ''; }
+  return s.split('\n').map((l) => /^(\S+Z) \[(\d+)\] (.*)$/.exec(l)).filter(Boolean).map((m) => ({ at: Date.parse(m[1]), pid: Number(m[2]), text: m[3] }));
+}
+
+/*
+ * The host that runs for the folder `base` once it runs alone, as the one that took over gives it: the one process
+ * hostProcesses() lists, not one of `not` (a pid or pids), that `ok(proc)` takes, and the latest to say in the host's
+ * log (from byte `from` on) that it listens on the host's entry ("listening on ..."). After a host was killed,
+ * restarted or handed over, each window that finds none answering may start one: the one that gets the entry stays and
+ * the others exit a moment on ("another conversation host answers already"), one of them perhaps after it took the
+ * earlier host's stale lock, and for that moment it may be the only one listed. [proc] or null, for until().
+ */
+function soleHost(base, { not = [], ok = () => true, from = 0 } = {}) {
+  const now = hostProcesses(base);
+  if (now.length !== 1 || [].concat(not).includes(now[0].pid) || !ok(now[0])) return null;
+  const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
+  const listening = hostLines(path.join(dirs(base).run, 'host.log'), from).filter((l) => /^listening on /.test(l.text));
+  const last = listening[listening.length - 1];
+  return last && last.pid === now[0].pid ? now : null;
 }
 
 /* The processes whose command line holds `word`: [{ pid, args }]. On Windows they are read from Win32_Process, as
@@ -192,12 +216,12 @@ async function run(t) {
   await shot('ah1-after-reload', { part: EDITOR, features: ['background conversations', 'reload'],
     expect: `The chat tab in front (tabs of earlier steps may be beside it). Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), the question "Do you prefer red or blue?" answered with Blue, then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
 
-  // H3b. Restart Background Host with nothing busy: no question, a new host process, and the open page goes on. The
+  // H3b. Restart Background Process with nothing busy: no question, a new host process, and the open page goes on. The
   //      window counts the host it starts (H4 counts on that).
   const startsThen = await ext('return api.test.hostStarts();');
   call('return vscode.commands.executeCommand("agentTower.chat.restartBackgroundHost");', undefined, 60000).catch(() => {});
   const restarted = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== still[0].pid ? now : null; }, 30000);
-  check(!!restarted, 'Restart Background Host with no conversation busy ends the host process, and the open chat tab starts another one by itself', hostProcesses(base));
+  check(!!restarted, 'Restart Background Process with no conversation busy ends the host process, and the open chat tab starts another one by itself', hostProcesses(base));
   const startsNow = await ext('return api.test.hostStarts();');
   check(Number.isInteger(startsThen) && Number.isInteger(startsNow) && startsNow > startsThen, 'the window counts the host it started', { startsThen, startsNow });
   if (f) {
@@ -245,8 +269,12 @@ async function run(t) {
   /* The host keeps it idle, so the list counts it closed from when its tab closed, as the Claude Code panel's
      conversation is once its process leaves with the tab (src/session-list.js closedAt). */
   const liveRows = await list.wait((r) => r.some((x) => x.id === id && x.section === 'closed') && r.some((x) => x.id === id && x.section !== 'closed' && x.stripe === 'closed'), 20000);
-  check(!!liveRows, 'and though the host keeps it, idle, it is in Recently closed and its row has the closed stripe',
-    (liveRows || await list.rows().catch(() => [])).filter((x) => x.id === id).map((x) => [x.section, x.stripe]));
+  check(!!liveRows, 'and though the host keeps it, idle, it is in Recently closed and its row is placed as closed',
+    liveRows ? liveRows.filter((x) => x.id === id).map((x) => [x.section, x.stripe]) : {
+      rows: (await list.rows().catch(() => [])).filter((x) => x.id === id).map((x) => [x.section, x.stripe]),
+      hover: await list.hoverOf(id),
+      backend: ((await ext('return api.test.sessions();').catch(() => null)) || []).filter((r) => r.id === id)
+        .map((r) => ({ status: r.status, open: r.open, live: r.live, elsewhere: r.elsewhere })) });
 
   // H4. Stop Background Conversations asks, then stops the host. The chat tabs of earlier steps opened in the host too
   //     when the window came back, so the count is the host's. Afterwards the window starts no other host by itself:
@@ -313,7 +341,7 @@ async function run(t) {
         await fb.fill('#input', 'Say: after the stop');
         await fb.press('#input', 'Enter');
       }
-      const up = await until(() => (hostProcesses(base).length === 1 ? hostProcesses(base) : null), 30000);
+      const up = await until(() => soleHost(base), 30000);
       const sent2 = await b.ext('return api.test.hostStarts();');
       check(!!fb && !!up && sent2 === 1 && !fs.existsSync(d.stopped), 'a message the user sends there starts the host, once, and the mark goes',
         { page: !!fb, hosts: hostProcesses(base), starts: sent2, mark: fs.existsSync(d.stopped) });
@@ -326,7 +354,7 @@ async function run(t) {
       const from = up ? up[0] : null;
       c = await second({ 'agentTower.chat.runInBackground': true }, '3', { ownBuild: true });
       await c.ext('return api.test.sessions();').catch(() => null);
-      const moved = from ? await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== from.pid ? now : null; }, 30000) : null;
+      const moved = from ? await until(() => soleHost(base, { not: from.pid }), 30000) : null;
       const was = copyOf(from), last = copyOf(moved && moved[0]);
       check(!!moved && !!was.build && !!last.build && last.build !== was.build && last.installed > was.installed && (readClaim(d) || {}).build === last.build,
         'a window of the build installed last, opened since, has the host hand over to that build once nothing is busy', { from, was, now: hostProcesses(base), last, claim: readClaim(d) });
@@ -351,14 +379,14 @@ async function run(t) {
       check(!!answered7 && (await held(after7)).length === 1 && !!moved && still7.length === 1 && still7[0].pid === moved[0].pid,
         'a conversation started in this window afterwards runs in that host: its message is answered, the host holds it once, and the host is still the one on the build installed last',
         { after7, answered: !!answered7, held: await held(after7), still7, moved });
-      /* Read in front, its reply leaves no envelope on its session list row once the list has seen it shown a moment. */
+      /* Read in front, its reply leaves no bell on its session list row once the list has seen it shown a moment. */
       const rowUnread = () => list.sl.evaluate((id) => {
         const r = ['opencode', 'opencode-plus'].map((src) => document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify([src, id])}']`)).find(Boolean);
         return r ? !!r.querySelector('.sl-unread') : null;
       }, after7).catch(() => null);
       await list.show().catch(() => null);
       const read7 = after7 ? await until(async () => ((await rowUnread()) === false ? true : null), 20000) : null;
-      check(!!read7, 'and with its reply read in front, its session list row has no envelope', { unread: await rowUnread() });
+      check(!!read7, 'and with its reply read in front, its session list row has no bell', { unread: await rowUnread() });
       await page.mouse.move(2, 450);
       await shot('ah3-after-handover', { part: EDITOR, features: ['background conversations', 'host handover'],
         expect: 'A chat tab in front (tabs of earlier steps may be beside it), its page holding the user\'s "Say: after the handover" and under it the reply "after the handover". No error notice and no notification.' });
@@ -387,4 +415,4 @@ async function stopHostFirstOnWindows({ askHost, d, base, until }) {
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
 }
 
-module.exports = { run, hostProcesses, processesWith, stopHostFirstOnWindows };
+module.exports = { run, hostProcesses, processesWith, stopHostFirstOnWindows, hostLines, soleHost };

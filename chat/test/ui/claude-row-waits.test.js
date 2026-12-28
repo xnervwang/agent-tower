@@ -18,9 +18,10 @@ const path = require('path');
 const vm = require('../../src/ui/view-model');
 const HR = require('../../media/claude-row-waits.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-waits.css'), 'utf8');
 
 const FILE = '/w/proj/rates.py';
@@ -126,7 +127,7 @@ test('held, the head is no button, takes no focus, says nothing of opening and h
 });
 
 test('the page holds a change row while its card is open, draws it again as the card changes, and a click on a held head opens nothing', () => {
-  assert.match(PAGE, /const HR = AGENT !== 'Codex' && window\.ClaudeRowWaits \? window\.ClaudeRowWaits : null;/, "on a Claude Code or OpenCode page, not on Codex's");
+  assert.match(PAGE, /const HR = LOOK === 'panel' && window\.ClaudeRowWaits \? window\.ClaudeRowWaits : null;/, "on a Claude Code or OpenCode page, not on Codex's");
   const fillAt = PAGE.indexOf('if (HR) HR.paint(entry, HR.holds(item, card), freed);');
   assert.ok(fillAt > 0, "a call's row is painted with the facts of the card it waits on");
   const headAria = PAGE.lastIndexOf("else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');", fillAt);
@@ -143,8 +144,8 @@ test('the page holds a change row while its card is open, draws it again as the 
 
 test("its style: the pointer over a held head is the page's own, not the hand, and the row's change is not drawn, on a Claude Code or OpenCode page", () => {
   const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-card > \.tool-head \{\s*cursor: auto;\s*\}/, 'as over the text around it, as the panel\'s head of such a row has it');
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-card > \.tool-body \{\s*display: none;\s*\}/, 'even on a row opened before its request came');
+  assert.match(rules, /body\[data-look="panel"\] \.tool\.waits-card > \.tool-head \{\s*cursor: auto;\s*\}/, 'as over the text around it, as the panel\'s head of such a row has it');
+  assert.match(rules, /body\[data-look="panel"\] \.tool\.waits-card > \.tool-body \{\s*display: none;\s*\}/, 'even on a row opened before its request came');
   assert.equal(HR.HELD, 'waits-card', 'the class the style sheet names');
   assert.ok(at('claude-row-waits.css') > at('chat.css'), "after chat.css, whose pointer for a call's head it replaces");
   assert.ok(at('claude-row-waits.js') >= 0 && at('claude-row-waits.js') < at('chat.js'), 'the page loads the script before chat.js');
@@ -156,6 +157,6 @@ test('a command\'s row shows its command while its request waits folded to its t
   assert.equal(RW.waitsFolded({ decided: false, folded: false }), false);
   assert.equal(RW.waitsFolded({ decided: true, folded: true }), false);
   assert.equal(RW.waitsFolded(null), false);
-  const page = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const page = require('./page-text').script();
   assert.match(page, /const heldShut = waiting && !\(HR && HR\.waitsFolded\(card\)\);/);
 });

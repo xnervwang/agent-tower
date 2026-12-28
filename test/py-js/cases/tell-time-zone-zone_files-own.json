@@ -1,0 +1,14 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "zone_files",
+   "args": [
+    "{ROOT}/d"
+   ]
+  }
+ ]
+}

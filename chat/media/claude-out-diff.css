@@ -18,62 +18,62 @@
    words take the colour too, with the changed characters underlined, as on the panel. */
 /* The box's text set out to the edges of a command's box (claude-row-look.css pads it 6px) and in again by as much,
    so that its words stay where they were and a line reaching the edges leaves nothing to scroll sideways. */
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body > .tool-out.out-lined pre.out-diff {
+body[data-look="panel"] .tool.cc-shell > .tool-body > .tool-out.out-lined pre.out-diff {
   margin-inline: -6px;
   padding-inline: 10px;
 }
-body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line="about"] {
+body[data-look="panel"] .tool-out .out-line[data-diff-line="about"] {
   color: var(--cc-quiet, var(--at-ink-quiet));
 }
-body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line]:not([data-diff-line="about"]) {
+body[data-look="panel"] .tool-out .out-line[data-diff-line]:not([data-diff-line="about"]) {
   margin-inline: -10px;
   padding-inline: calc(10px + var(--hang)) 10px;
   text-indent: calc(-1 * var(--hang));
   tab-size: 2;
 }
-body:not([data-agent="Codex"]) .tool-out .out-line:is([data-diff-line="added"], [data-diff-line="removed"]):not(.out-wraps) {
+body[data-look="panel"] .tool-out .out-line:is([data-diff-line="added"], [data-diff-line="removed"]):not(.out-wraps) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line="added"] {
+body[data-look="panel"] .tool-out .out-line[data-diff-line="added"] {
   --sign: var(--cc-added-text);
   --word: var(--cc-word-add);
   background: var(--at-diff-add-bg);
 }
-body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line="removed"] {
+body[data-look="panel"] .tool-out .out-line[data-diff-line="removed"] {
   --sign: var(--cc-removed-text);
   --word: var(--cc-word-del);
   background: var(--at-diff-del-bg);
 }
-body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line] > .diff-sign {
+body[data-look="panel"] .tool-out .out-line[data-diff-line] > .diff-sign {
   color: var(--sign, inherit);
   letter-spacing: 2ch;
 }
-body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line] > .diff-sign::after {
+body[data-look="panel"] .tool-out .out-line[data-diff-line] > .diff-sign::after {
   content: "a" / "";
   letter-spacing: 0;
   font-size: 0;
 }
-body.vscode-light:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line]:not([data-diff-line="about"]) {
+body.vscode-light[data-look="panel"] .tool-out .out-line[data-diff-line]:not([data-diff-line="about"]) {
   -webkit-text-fill-color: oklab(from currentColor min(l, 0.48) a b / alpha);
 }
-body.vscode-dark:not([data-agent="Codex"]) .tool-out .out-line:is([data-diff-line="added"], [data-diff-line="removed"]) {
+body.vscode-dark[data-look="panel"] .tool-out .out-line:is([data-diff-line="added"], [data-diff-line="removed"]) {
   -webkit-text-fill-color: oklab(from currentColor max(l, 0.78) calc(a * min(1, 0.15 / hypot(a, b))) calc(b * min(1, 0.15 / hypot(a, b))) / alpha);
 }
-body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line] > .diff-word {
+body[data-look="panel"] .tool-out .out-line[data-diff-line] > .diff-word {
   border-radius: 2px;
   background: var(--word, none);
   color: var(--at-ink-strong);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line] > .diff-word {
+body.vscode-high-contrast[data-look="panel"] .tool-out .out-line[data-diff-line] > .diff-word {
   text-decoration: underline 2px var(--sign);
   text-decoration-skip-ink: none;
   text-underline-offset: 3px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-out .out-line:is([data-diff-line="added"], [data-diff-line="removed"]) {
+body.vscode-high-contrast[data-look="panel"] .tool-out .out-line:is([data-diff-line="added"], [data-diff-line="removed"]) {
   border-left: 3px solid var(--sign);
   padding-left: calc(7px + var(--hang));
   color: var(--sign);

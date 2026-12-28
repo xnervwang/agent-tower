@@ -1,0 +1,18 @@
+{
+  "id": "work-plan-file",
+  "what": "Open the Work Plan File in the view's title bar and on a row's right-click menu, and Refresh, which reads every plan afresh",
+  "steps": [
+    "plan-file",
+    "plan-refresh"
+  ],
+  "looks": [
+    "plan-file",
+    "plan-file-menu"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.openWorkPlanFile",
+    "agentTower.refreshWorkPlan"
+  ],
+  "views": []
+}

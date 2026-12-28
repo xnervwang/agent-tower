@@ -106,7 +106,7 @@ test('package.json: the chat pages\' only view is the sidebar\'s, in the seconda
   const button = (id) => { const cmd = c.commands.find((x) => x.command === id); const m = c.menus['view/title'].find((x) => x.command === id); return [cmd.title, cmd.icon, m.group, m.when.includes(' && agentTower.chat.sidebarHistory == open'), m.when.includes(' && agentTower.chat.sidebarHistory != open')]; };
   assert.deepStrictEqual([button('agentTower.chat.showHistory'), button('agentTower.chat.hideHistory')],
     [['Session History', '$(history)', 'navigation@0', false, true], ['Hide Session History', '$(history)', 'navigation@0', true, false]]);
-  assert.deepStrictEqual(c.menus.commandPalette.find((x) => x.command === 'agentTower.chat.hideHistory').when, 'agentTower.chat.sidebarHistory == open && isWorkspaceTrusted');
+  assert.deepStrictEqual(c.menus.commandPalette.find((x) => x.command === 'agentTower.chat.hideHistory').when, 'false', 'left out of the Command Palette: the history button runs it');
   assert.ok((c.menus['view/title'] || []).filter((m) => chat(m.command)).every((m) => m.when.includes('view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary')));
   assert.deepStrictEqual((c.menus['view/item/context'] || []).map((m) => m.command).filter(chat), []);
   for (const id of ['agentTower.chat.findConversation', 'agentTower.chat.clearRecentlyClosed', 'agentTower.chat.deleteConversation']) {

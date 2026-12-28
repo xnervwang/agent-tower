@@ -1,0 +1,18 @@
+{
+  "id": "turn-extras",
+  "what": "A reply showing a local image, as its words and path with agentTower.chat.replyImages off, a shell command moved to the background on the background pill until it ends, and Esc stopping a turn",
+  "steps": [
+    "replies"
+  ],
+  "looks": [
+    "18-reply-image",
+    "18c-reply-image-off",
+    "19-background",
+    "20-esc-stopped"
+  ],
+  "settings": [
+    "agentTower.chat.replyImages"
+  ],
+  "commands": [],
+  "views": []
+}

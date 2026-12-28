@@ -16,8 +16,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 /* Claude Code 2.1.347's list on Bedrock with no model in the settings: Default resolves to the profile Opus is listed by. */
 const OPUS = 'claude/us.anthropic.claude-opus-5-5';

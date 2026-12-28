@@ -1,0 +1,13 @@
+{
+  "id": "cx-chrome-local-hover",
+  "what": "The \"Work locally\" menu opens above the message box in a Codex conversation, \"Continue in\" over Local, where hovering shows Codex's tooltip naming the branch (\"Work on main\"), aligned with the row and to its right without overlap. The entire tooltip fits inside the page. It is read out with the row and disappears when the menu closes; the row's laptop and check are the same size, and both line up with its name.",
+  "steps": [
+    "cx-chrome"
+  ],
+  "looks": [
+    "cxc2-codex-local-hover"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

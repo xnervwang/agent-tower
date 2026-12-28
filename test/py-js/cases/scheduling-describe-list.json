@@ -1,0 +1,14 @@
+{
+  "module": "scheduling",
+  "calls": [
+    {"function":"describe","args":[{"outcome":"listed"},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":null},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[]},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[1,"a",null,[],true]},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":"abc"},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":{"name":"x"}},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[{"name":"Nightly build","id":"0123456789ab","revision":2,"status":"active","approval":"approved","schedule":"cron \"0 9 * * 1-5\"","tz":"Europe/Paris","next":"2027-01-04T08:00:00Z","expiresAt":"2027-01-10T08:00:00Z","lastRun":{"outcome":"sent","at":"2027-01-03T08:00:00Z"},"madeBy":"this conversation","prompt":"  Check the\nnightly\tbuild,\u001cthen\u0085report\u2028back.\u3000\ufeffDone\u180e "}]},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[{}]},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[{"name":"Waiting","id":"a1","revision":1,"status":"active","approval":"pending","schedule":"every 30 minutes","tz":"UTC","prompt":"p"},{"name":"Pending status","id":"a2","revision":1,"status":"pending","approval":"rejected","prompt":"p"},{"name":"Rejected","id":"a3","revision":4,"status":"paused","approval":"rejected","madeBy":""},{"name":"No approval","id":"a4","revision":1},{"name":"No approval, status","id":"a5","status":"ended"},{"name":"Paused with reason","id":"a6","status":"paused","approval":"approved","pausedReason":"the user paused it"},{"name":"Paused no reason","id":"a7","status":"paused","approval":"approved","pausedReason":""},{"name":"Ended","id":"a8","status":"ended","approval":"approved","next":null,"expiresAt":"","lastRun":{}},{"name":0,"id":"a9","approval":"approved","lastRun":{"outcome":"missed"},"prompt":42},{"name":"","approval":["approved"],"status":5,"schedule":{"type":"at","at":"2027-01-04T09:00"},"tz":"","next":7,"expiresAt":[1],"prompt":["a","b c"]},{"name":"Values","id":1.5,"revision":1e-7,"approval":"approved","status":"active","next":1e+21,"expiresAt":12345678901,"prompt":{"k":"a\u0001\u00e9\u200b\u00a0"}},{"name":"Quotes","id":"it's","revision":"say \"hi\"","approval":"approved","prompt":["it's","both ' and \"","back\\slash","\ud83d\ude00","\ud800"]}]},"list"]}
+  ]
+}

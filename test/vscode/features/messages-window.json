@@ -1,0 +1,15 @@
+{
+  "id": "messages-window",
+  "what": "The limit of messages between two conversations in ten minutes: thirty messages go, the 31st is refused with how long until the two can message each other again, the lead of the sender gets a notice naming the two, how many they sent and when they can message each other again, and once the clock the pairs go by is ten minutes on the next message goes with nobody writing in either conversation",
+  "steps": [
+    "messages-window"
+  ],
+  "looks": [
+    "messages-window-log"
+  ],
+  "settings": [
+    "agentTower.messages.maxPerTenMinutes"
+  ],
+  "commands": [],
+  "views": []
+}

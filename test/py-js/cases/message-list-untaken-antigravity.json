@@ -1,0 +1,13 @@
+{
+  "script": "message",
+  "agent": "antigravity",
+  "args": [
+    "list"
+  ],
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+    "CLAUDE_CODE_SESSION_ID": "",
+    "ANTIGRAVITY_CONVERSATION_ID": "a9000000-0000-4000-8000-00000000a6d2",
+    "CODEX_THREAD_ID": ""
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "module": "peeking",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "files": "peeking-peek-claude",
+  "mask": [
+    "not to be renamed again before [0-9-]+ [0-9:]+ UTC unless the user asks"
+  ],
+  "calls": [
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa",
+        "11111111-0000-4000-8000-111111111111"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "11111111-0000-4000-8000-111111111111",
+        true
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "11111111-0000-4000-8000-111111111111"
+      ],
+      "kwargs": {
+        "data": "{ROOT}/data"
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "11111111-0000-4000-8000-111111111111",
+        false,
+        "{ROOT}/data"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "22222222-0000-4000-8000-222222222222"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "22222222-0000-4000-8000-222222222222"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "33333333-0000-4000-8000-333333333333"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "33333333-0000-4000-8000-333333333333"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "claude-code:11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "nothing here"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        ""
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        null
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        5
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        [
+          "a",
+          1
+        ]
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        {
+          "k": null
+        }
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        true
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [],
+      "kwargs": {
+        "caller": "",
+        "key": "22222222-0000-4000-8000-222222222222",
+        "own": "{ROOT}/own"
+      }
+    }
+  ]
+}

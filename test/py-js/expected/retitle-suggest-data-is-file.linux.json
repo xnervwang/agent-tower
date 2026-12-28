@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data": "a file\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not noted: the titling record could not be written ([Errno 17] File exists: '{ROOT}/data').\n"
+}

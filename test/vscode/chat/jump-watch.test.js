@@ -97,6 +97,17 @@ test('a page made shorter from the top keeps its shape as the box moves up with 
   assert.deepStrictEqual(JW.shapes(got), []);
 });
 
+test('what floats over the box is no part of the shape, while a bar over it in the page\'s flow is', () => {
+  /* At 259px the context ring's box opens over the box after the width has settled, and a bar in the flow comes a
+     frame late at 300px. */
+  const got = { ...watch(30, [[1, 'row.height', 63], [1, 'over>cx-where.height', 30], [4, 'over>cx-where.height', null], [5, 'over>cx-where.height', 30],
+    [12, 'over>ctxBox.top', 650], [12, 'over>ctxBox.height', 51]], [[4, ['size']], [10, ['size']], [12, ['over']]]),
+  sizes: [{ f: 1, w: 343, h: 800 }, { f: 4, w: 300, h: 800 }, { f: 10, w: 259, h: 800 }], floats: ['over>ctxBox'] };
+  assert.deepStrictEqual(JW.shapes(got).map((x) => [x.w, x.key, x.now, x.settled, x.frames]), [[300, 'over>cx-where.height', null, 30, 1]]);
+  assert.deepStrictEqual(JW.shapes({ ...got, floats: undefined }).map((x) => [x.w, x.key]), [[300, 'over>cx-where.height'], [259, 'over>ctxBox.height']],
+    'a watch that names no floating part reads every part over the box');
+});
+
 test('crossing a width and coming back gives one shape per width', () => {
   const got = { ...watch(12, [[1, 'row.height', 33], [3, 'row.height', 63], [8, 'row.height', 33]], [[3, ['size']], [8, ['size']]]),
     sizes: [{ f: 1, w: 262, h: 800 }, { f: 3, w: 236, h: 800 }, { f: 8, w: 262, h: 800 }] };

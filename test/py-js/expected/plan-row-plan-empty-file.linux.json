@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": ""
+ },
+ "status": 1,
+ "stderr": "The plan at {ROOT}/data/5e000000-0000-0000-0000-0000000000a1.json does not parse (Expecting value: line 1 column 1 (char 0)). Fix it by hand rather than through this.\n",
+ "stdout": ""
+}

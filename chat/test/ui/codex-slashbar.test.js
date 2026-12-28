@@ -28,7 +28,8 @@ const composer = require('../../src/host/codex-composer');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'codex-chrome.css');
+/* codex-chrome.css and the model popup's sheet after it, as a conversation's page loads them. */
+const CSS = read('media', 'codex-chrome.css') + read('media', 'codex-model-popup.css');
 const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, `no rule ${sel}`); return CSS.slice(i, CSS.indexOf('}', i)); };
 const settle = () => new Promise((r) => setImmediate(r));
 

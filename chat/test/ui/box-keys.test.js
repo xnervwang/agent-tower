@@ -13,8 +13,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const H = ['first', 'second\nwith two lines', 'third'];
 
 test('Up in an empty box brings back the last message, then the ones before; Down goes back to the newest and the empty box', () => {
@@ -52,7 +53,8 @@ test('Shift+Tab moves the permission mode on to the next one, round to the first
   assert.equal(C.nextMode(['default', 'acceptEdits', 'plan'], 'plan'), 'default');
   assert.equal(C.nextMode(['default', 'acceptEdits'], 'gone'), 'default');
   assert.equal(C.nextMode(['default'], 'default'), null, 'one mode, Shift+Tab moves the focus as usual');
-  assert.match(PAGE, /const next = sel && !sel\.hidden && !sel\.disabled \? C\.nextMode\(\[\.\.\.sel\.options\]\.filter\(\(o\) => !o\.disabled\)\.map\(\(o\) => o\.value\), sel\.value\) : null;/);
+  assert.match(PAGE, /const agreed = opt\.bypassAgreed === true \|\| \(!!sel && sel\.value === 'bypassPermissions'\);\n\s*const ring = sel \? \[\.\.\.sel\.options\]\.filter\(\(o\) => !o\.disabled && \(agreed \|\| o\.value !== 'bypassPermissions'\)\)\.map\(\(o\) => o\.value\) : \[\];\n\s*const next = sel && !sel\.hidden && !sel\.disabled \? C\.nextMode\(ring, sel\.value\) : null;/,
+    'the modes the menu offers, Bypass permissions among them only once the conversation has been in it');
   assert.match(PAGE, /const step = \(value\) => \{\n\s*sel\.value = value;\n[^\n]*\n\s*try \{ sel\.dispatchEvent\(new Event\('change'\)\); \} finally/, 'as if picked in the pill');
   assert.match(PAGE, /if \(!next\) return '';\n\s*step\(next\);\n\s*return 'set';/, 'the next mode, set that way');
 });
@@ -64,8 +66,8 @@ test('a mode the requirements or config.toml keep from being picked (its disable
 });
 
 test("Backspace with the caret at the start of a Codex conversation's box turns plan mode off, as Codex's composer does", () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex' && e\.key === 'Backspace' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\n\s*&& input\.selectionStart === 0 && input\.selectionEnd === 0 && !planBtn\.hidden && T\.planOn\(lastOptions\)\) \{\n\s*e\.preventDefault\(\);\n\s*planBtn\.click\(\);\n\s*return;\n\s*\}/);
-  const at = PAGE.indexOf("if (AGENT === 'Codex' && e.key === 'Backspace'");
+  assert.match(PAGE, /if \(LOOK === 'codex' && e\.key === 'Backspace' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\n\s*&& input\.selectionStart === 0 && input\.selectionEnd === 0 && !planBtn\.hidden && T\.planOn\(lastOptions\)\) \{\n\s*e\.preventDefault\(\);\n\s*planBtn\.click\(\);\n\s*return;\n\s*\}/);
+  const at = PAGE.indexOf("if (LOOK === 'codex' && e.key === 'Backspace'");
   assert.ok(at > PAGE.indexOf("input.addEventListener('keydown', (e) => {"), 'in the box\'s own keys');
 });
 

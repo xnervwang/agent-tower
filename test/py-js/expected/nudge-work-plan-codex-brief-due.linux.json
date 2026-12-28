@@ -1,0 +1,13 @@
+{
+ "calls": [
+  {
+   "value": "This turn did work, and the status was last written before the turn began. It says in three parts what you are doing (at most 80 wide), the latest progress (100), and who it waits on or the next step (60); write none in a part with nothing to say. Write for someone who stepped away and has to pick up the moment they are back: in the language this conversation is held in, with no names coined during it, the gist and not the details. A width counts a CJK character as 2 and any other as 1. Use the `work_plan` MCP server's set_status with doing, progress and next (plan={ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json). No approval is needed."
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "This turn did work, and the status was last written before the turn began. It says in three parts what you are doing (at most 80 wide), the latest progress (100), and who it waits on or the next step (60); write none in a part with nothing to say. Write for someone who stepped away and has to pick up the moment they are back: in the language this conversation is held in, with no names coined during it, the gist and not the details. A width counts a CJK character as 2 and any other as 1. Use the `work_plan` MCP server's set_status with doing, progress and next (plan={ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json). No approval is needed."
+  }
+ ]
+}

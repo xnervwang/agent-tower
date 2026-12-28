@@ -1,0 +1,17 @@
+{
+  "id": "claude-copy-nbsp",
+  "what": "A copy of words holding no-break spaces on a Claude Code page, as the Claude Code panel copies them: a reply's paragraph, its block of code, the added line of an Edit's row and that row's box whole each copy their no-break spaces as plain spaces",
+  "steps": [
+    "claude-copy-nbsp"
+  ],
+  "looks": [
+    "claude-copy-nbsp-01-reply"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

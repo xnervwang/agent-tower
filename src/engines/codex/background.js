@@ -36,9 +36,10 @@
  * verdicts on whose work each detached leader is, so a verdict holds while the program runs, whichever window reads
  * next. One reading serves every open conversation for KEEP_MS, and each process's environment is read once while it
  * keeps its start time and name. A reading goes through every process on the machine, tens of milliseconds where
- * thousands run, so it runs in a worker thread (this file, started with WORKER_MARK), and in the extension host only
- * where no worker can start. A process whose environment cannot be read (another user's) is skipped. Other systems have
- * no such list.
+ * thousands run, and a read of a process's environment or command line can sleep in the kernel for as long as another
+ * holds that process's memory lock, so it runs in a child process with a time limit (src/proc-scan.js says why; a
+ * worker thread stuck so cannot be ended, nor can the process it runs in exit): one that does not finish in time gives
+ * no reading, and the last one stays. Only this user's processes are read. Other systems have no such list.
  *
  * When a reading no longer finds a detached command that an earlier one listed, and notices are on
  * (ctx.codexSettings().detachedEndNotices, which the token mode decides), its end is written down for its conversation
@@ -64,6 +65,8 @@
  * A listed row gets `hover`, one line for each kind of thing its conversation left running (HOVER_WORDS, in KINDS
  * order), and a row of a conversation not open here, from the last reading, also `leftRunning`, { detached, codexExec,
  * workers, sessions, commands }, how many of each still run (commands: those another Codex process still runs for it).
+ * The session list is told ({}) when a reading changes what its rows of conversations not open here show; the work of
+ * a conversation it has no row of, such as another project's command, changes none of them.
  *
  * stopDetached() signals one of them: SIGTERM to its whole process group when it leads one (a command started with
  * setsid), else to the process alone; a `claude --bg` session is stopped with
@@ -73,12 +76,11 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const owner = require('./detached-owner');
 const claude = require('./claude-left');
 const { createEnds } = require('./left-ends');
-
-const WORKER_MARK = 'agent-tower-codex-left-running';
+const procScan = require('../../proc-scan');
+const { writeAtomic } = require('../../files');
 
 const THREAD_KEY = 'CODEX_THREAD_ID=';
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -117,6 +119,8 @@ const MAX_TREE = 200;
 /* The rollouts read for launches and verdicts: the open conversations' and those of the listed rows written lately. */
 const ROLLOUTS_MAX = 100;
 const ROLLOUT_RECENT_MS = 2 * 24 * 3600e3;
+/* The conversations the session list's rows were last given of that are kept (sessionInfo), the oldest let go first. */
+const SHOWN_MAX = 5000;
 /* The kinds in the order a row's hover lists them, and what it says of each, one line each. */
 const KINDS = Object.freeze(['subagent', 'command', 'detached', 'codexExec', 'claudeWorker', 'claudeBg']);
 const HOVER_WORDS = Object.freeze({
@@ -162,7 +166,9 @@ function bootMs(proc) {
 }
 
 const startMsOf = (st, boot) => (boot && st && st.start ? Math.round(boot + (Number(st.start) / TICKS) * 1000) : 0);
-const argvOf = (proc, pid) => (readText(path.join(proc, String(pid), 'cmdline')) || '').split('\0').filter((a, i, all) => a || i < all.length - 1);
+/* Process `pid`'s command line, [] when it cannot be read or `may(pid)` says it is not to be (src/proc-scan.js
+   readable()). */
+const argvOf = (proc, pid, may = () => true) => (may(pid) ? (readText(path.join(proc, String(pid), 'cmdline')) || '') : '').split('\0').filter((a, i, all) => a || i < all.length - 1);
 
 /* The value of `key` in a NUL-separated environment, or ''. */
 function envValue(env, key) {
@@ -205,7 +211,8 @@ const anyLock = (dirs) => (dirs || []).some((d) => { try { return fs.readdirSync
  * `checked` the verdicts of the last reading; `sessionsDir` and `jobsDir` Claude Code's folders of process records and
  * job states; `cache` keeps how far each rollout has been read for launches.
  */
-function scanThreads({ proc = '/proc', want = null, environs = null, rollouts = {}, checked = {}, sessionsDir = '', jobsDir = '', cache = null, lockDirs = [] } = {}) {
+function scanThreads({ proc = '/proc', want = null, environs = null, rollouts = {}, checked = {}, sessionsDir = '', jobsDir = '', cache = null, lockDirs = [], uid, ownerOf, skip } = {}) {
+  const may = (pid) => procScan.readable(proc, pid, { uid, ownerOf, skip });
   let names;
   try { names = fs.readdirSync(proc).filter((n) => /^\d+$/.test(n)); } catch (_) { return null; }
   const all = new Map();
@@ -235,7 +242,7 @@ function scanThreads({ proc = '/proc', want = null, environs = null, rollouts = 
     if (!st) return '';
     const kept = environs ? environs.get(pid) : null;
     if (kept && kept.start === st.start && kept.comm === st.comm) return kept.id;
-    const id = envValue(readText(path.join(proc, String(pid), 'environ')), THREAD_KEY).toLowerCase();
+    const id = may(pid) ? envValue(readText(path.join(proc, String(pid), 'environ')), THREAD_KEY).toLowerCase() : '';
     if (environs) environs.set(pid, { start: st.start, comm: st.comm, id });
     return id;
   };
@@ -254,8 +261,8 @@ function scanThreads({ proc = '/proc', want = null, environs = null, rollouts = 
     const id = threadOf(pid);
     if (!THREAD_ID.test(id) || (want && !want.has(id))) continue;
     /* A process whose codex parent carries the same id got it from that codex, a `codex exec`: its own command. */
-    if (kind === 'command') { if (threadOf(st.ppid) !== id) commands.push([pid, id, argvOf(proc, pid)]); continue; }
-    const argv = argvOf(proc, pid);
+    if (kind === 'command') { if (threadOf(st.ppid) !== id) commands.push([pid, id, argvOf(proc, pid, may)]); continue; }
+    const argv = argvOf(proc, pid, may);
     if (kind === 'codexExec') { if (isCodexExec(argv)) execs.push([pid, id, argv]); continue; }
     const leader = !STARTERS.has(path.basename(argv[0] || ''));
     if (leader && st.sid !== pid) continue;
@@ -296,7 +303,7 @@ function scanThreads({ proc = '/proc', want = null, environs = null, rollouts = 
     if (!claude.isWorker(r)) continue;
     const id = threadOf(r.pid);
     if (!THREAD_ID.test(id) || (want && !want.has(id))) continue;
-    bucket(id).workers.push({ ...entry(r.pid, argvOf(proc, r.pid)), name: r.name, sessionId: r.sessionId, state: r.status });
+    bucket(id).workers.push({ ...entry(r.pid, argvOf(proc, r.pid, may)), name: r.name, sessionId: r.sessionId, state: r.status });
   }
   /* Each rollout is read for launches only while Claude Code keeps a job, so a machine that runs no claude --bg session
      reads none. */
@@ -364,16 +371,17 @@ function noticeText(ends) {
 /*
  * The process stopping `pid` signals, { pid, start, pgrp }, or null when `pid` is not that conversation's process now:
  * it must carry `threadId`, have the start time `startedAt` (0 skips that check) and be none of `protect`, this process
- * and its parents.
+ * and its parents (in the child process of src/proc-scan.js that runs this as its job `codexOwned`, its parent is the
+ * extension host). `uid`, `ownerOf` and `skip` are src/proc-scan.js readable()'s.
  */
-function ownedProcess({ proc = '/proc', pid, threadId, startedAt = 0, protect = [] }) {
+function ownedProcess({ proc = '/proc', pid, threadId, startedAt = 0, protect = [], uid, ownerOf, skip }) {
   const root = Math.floor(Number(pid));
   const id = String(threadId || '').toLowerCase();
   if (!THREAD_ID.test(id) || !(root > 1)) return null;
   const guarded = new Set([process.pid, process.ppid, ...protect].map(Number).filter((p) => p > 0));
   for (let p = process.ppid, hops = 0; p > 1 && hops < MAX_DEPTH; hops++) { guarded.add(p); const s = statOf(proc, p); p = s ? s.ppid : 0; }
   const st = statOf(proc, root);
-  if (!st || st.state === 'Z' || guarded.has(root)) return null;
+  if (!st || st.state === 'Z' || guarded.has(root) || !procScan.readable(proc, root, { uid, ownerOf, skip })) return null;
   if (envValue(readText(path.join(proc, String(root), 'environ')), THREAD_KEY).toLowerCase() !== id) return null;
   const at = startMsOf(st, bootMs(proc));
   if (Number(startedAt) > 0 && at && Math.abs(at - Number(startedAt)) > START_SLACK_MS) return null;
@@ -384,9 +392,11 @@ function ownedProcess({ proc = '/proc', pid, threadId, startedAt = 0, protect = 
  * The processes Codex runs for thread `threadId` under the app-servers `roots` (their pids): each child of a codex
  * process of those trees that carries the thread's CODEX_THREAD_ID, as [{ pid, start, startedAt, argv }], oldest first.
  * The trees are walked through codex processes and what starts them (a launcher), not into the commands. [] where /proc
- * cannot be read.
+ * cannot be read. Read here at once: what the child process of src/proc-scan.js runs (its job `codexCommands`); `uid`,
+ * `ownerOf` and `skip` are its readable()'s.
  */
-function commandProcesses({ proc = '/proc', roots = [], threadId }) {
+function commandProcesses({ proc = '/proc', roots = [], threadId, uid, ownerOf, skip }) {
+  const may = (pid) => procScan.readable(proc, pid, { uid, ownerOf, skip });
   const id = String(threadId || '').toLowerCase();
   const tops = [...new Set((Array.isArray(roots) ? roots : []).map((p) => Math.floor(Number(p))).filter((p) => p > 1))];
   if (!THREAD_ID.test(id) || !tops.length) return [];
@@ -414,8 +424,8 @@ function commandProcesses({ proc = '/proc', roots = [], threadId }) {
       const st = all.get(k);
       if (st.state === 'Z' || st.state === 'X') continue;
       if (fromCodex && st.comm !== 'codex') {
-        if (envValue(readText(path.join(proc, String(k), 'environ')), THREAD_KEY).toLowerCase() === id) {
-          out.push({ pid: k, start: st.start, startedAt: startMsOf(st, boot), argv: argvOf(proc, k) });
+        if (may(k) && envValue(readText(path.join(proc, String(k), 'environ')), THREAD_KEY).toLowerCase() === id) {
+          out.push({ pid: k, start: st.start, startedAt: startMsOf(st, boot), argv: argvOf(proc, k, may) });
         }
         continue;
       }
@@ -425,13 +435,24 @@ function commandProcesses({ proc = '/proc', roots = [], threadId }) {
   return out.sort((a, b) => a.startedAt - b.startedAt || a.pid - b.pid);
 }
 
-const NOT_OURS = 'It has already ended, or it is no longer a process of this conversation.';
+/* Promise of commandProcesses() for `opts`, read in a child process by `runner` (src/proc-scan.js, this process's by
+   default); [] when the reading did not finish in time or could not be made. */
+async function commandProcessesAway({ proc = '/proc', roots = [], threadId, runner = procScan.runner() } = {}) {
+  const r = await runner.run('codexCommands', { proc, roots, threadId });
+  return r.ok && Array.isArray(r.value) ? r.value : [];
+}
 
-/* Stops ownedProcess()'s process: SIGTERM to its process group when it leads one and this process is not in it, else to
-   the process alone, and nothing more: { ok, signalled, killed, group, said }, `said` a sentence for the user when
-   nothing was stopped. `kill(pid, signal)` is process.kill, which the checks replace. */
-async function stopProcess({ proc = '/proc', kill = (p, sig) => process.kill(p, sig), ...rest }) {
-  const p = ownedProcess({ proc, ...rest });
+const NOT_OURS = 'It has already ended, or it is no longer a process of this conversation.';
+const NOT_READ = 'Its processes could not be read in time, so nothing was stopped.';
+
+/* Stops ownedProcess()'s process, which a child process finds (src/proc-scan.js, `runner`): SIGTERM to its process group
+   when it leads one and this process is not in it, else to the process alone, and nothing more: { ok, signalled,
+   killed, group, said }, `said` a sentence for the user when nothing was stopped, as when the processes could not be
+   read in time. `kill(pid, signal)` is process.kill, which the checks replace. */
+async function stopProcess({ proc = '/proc', kill = (p, sig) => process.kill(p, sig), runner = null, pid, threadId, startedAt = 0, protect = [] }) {
+  const r = await (runner || procScan.runner()).run('codexOwned', { proc, pid, threadId, startedAt, protect });
+  if (!r.ok) return { ok: false, signalled: [], killed: [], group: false, said: NOT_READ };
+  const p = r.value;
   if (!p) return { ok: false, signalled: [], killed: [], group: false, said: NOT_OURS };
   const own = statOf(proc, process.pid);
   if (p.pgrp === p.pid && !(own && own.pgrp === p.pid)) {
@@ -468,52 +489,47 @@ function supported(proc) {
 
 const timeOf = (ms) => new Date(ms).toISOString().slice(11, 19);
 
-/* Readings of `proc` in a worker thread, or here where none can start: read(opts) resolves with scanThreads()'s
-   answer. */
-function createReader(proc, log) {
-  const environs = new Map();
-  const cache = new Map();
-  const waiting = new Map();
-  let worker = null;
-  let broken = false;
-  let seq = 0;
-  const here = (o) => scanThreads({ ...o, proc, environs, cache });
-  const start = () => {
-    try {
-      worker = new Worker(__filename, { workerData: { mark: WORKER_MARK } });
-      worker.unref();
-      worker.on('message', (m) => {
-        const w = waiting.get(m && m.seq);
-        if (w) { waiting.delete(m.seq); w(m.reading ? { ...m.reading, found: new Map(m.reading.found) } : null); }
-      });
-      const fail = (e) => {
-        if (e && e.message) log(`left running reader: ${e.message}`);
-        worker = null;
-        broken = true;
-        for (const w of waiting.values()) w(undefined);
-        waiting.clear();
-      };
-      worker.on('error', fail);
-      worker.on('exit', () => fail(null));
-    } catch (e) { log(`left running reader: ${e.message}`); worker = null; broken = true; }
-  };
+/* The rollout cache of claude-left.js launches() as plain values, and back: each file's state with its Sets as
+   { set: [...] }. */
+const plainCache = (cache) => [...cache].map(([file, c]) => [file, Object.fromEntries(Object.entries(c || {}).map(([k, v]) => [k, v instanceof Set ? { set: [...v] } : v]))]);
+const cacheOf = (list) => new Map((Array.isArray(list) ? list : []).map(([file, c]) => [file,
+  Object.fromEntries(Object.entries(c || {}).map(([k, v]) => [k, v && typeof v === 'object' && Array.isArray(v.set) ? new Set(v.set) : v]))]));
+
+/*
+ * scanThreads() with what is kept from one reading to the next as plain values, for the child process of
+ * src/proc-scan.js (its job `codexThreads`): `environs` as [[pid, kept]], `cache` as plainCache() gives it and `want` as
+ * an array. The answer has `found` as [[id, work]] and the `environs` and `cache` to keep; null where /proc cannot be
+ * read.
+ */
+function scanThreadsPlain({ environs = [], cache = [], want = null, ...rest } = {}) {
+  const kept = new Map(Array.isArray(environs) ? environs : []);
+  const rolled = cacheOf(cache);
+  const r = scanThreads({ ...rest, want: Array.isArray(want) ? new Set(want) : null, environs: kept, cache: rolled });
+  return r ? { ...r, found: [...r.found], environs: [...kept], cache: plainCache(rolled) } : null;
+}
+
+/* Readings of `proc` in a child process with a time limit (src/proc-scan.js, `runner`): read(opts) resolves with
+   scanThreads()'s answer, or null when /proc could not be read or the reading did not finish in time. What scanThreads()
+   keeps from one reading to the next (each process's thread id, how far each rollout has been read) is kept here and
+   given to the next. */
+function createReader(proc, log, { runner = null } = {}) {
+  let environs = [];
+  let cache = [];
+  let disposed = false;
   return {
-    read(o = {}) {
-      if (!worker && !broken) start();
-      if (!worker) return Promise.resolve(here(o));
-      return new Promise((resolve) => {
-        const n = ++seq;
-        waiting.set(n, (r) => resolve(r === undefined ? here(o) : r));
-        worker.postMessage({ seq: n, proc, ...o, want: o.want ? [...o.want] : null });
-      });
+    async read(o = {}) {
+      if (disposed) return null;
+      const r = await (runner || procScan.runner()).run('codexThreads', { proc, ...o, want: o.want ? [...o.want] : null, environs, cache });
+      if (!r.ok) { log(`left running reader: ${r.timedOut ? 'the reading did not finish in time' : r.error}`); return null; }
+      if (!r.value) return null;
+      environs = Array.isArray(r.value.environs) ? r.value.environs : [];
+      cache = Array.isArray(r.value.cache) ? r.value.cache : [];
+      const reading = { ...r.value, found: new Map(r.value.found) };
+      delete reading.environs;
+      delete reading.cache;
+      return reading;
     },
-    dispose() {
-      broken = true;
-      const w = worker;
-      worker = null;
-      waiting.clear();
-      if (w) w.terminate().catch(() => {});
-    },
+    dispose() { disposed = true; },
   };
 }
 
@@ -589,6 +605,9 @@ function create(api) {
   /* Rows listed lately: id → { path, at }; and the open conversations' asked of their app-server once. */
   const rows = new Map();
   const asked = new Map();
+  /* The conversations the session list was given rows of (sessionInfo), in lower case, the latest last: what a reading
+     finds of any other conversation is on no row (rowsKey). */
+  const rowsShown = new Map();
   function rolloutOf(id) {
     const conv = convOf(id);
     const own = conv && typeof conv.rolloutPath === 'function' ? String(conv.rolloutPath() || '') : '';
@@ -645,10 +664,8 @@ function create(api) {
     if (!shareFile) return;
     try {
       fs.mkdirSync(shareDir, { recursive: true });
-      const tmp = `${shareFile}.${process.pid}`;
-      fs.writeFileSync(tmp, JSON.stringify({ format: SHARE_FORMAT, at: r.at, found: [...r.found], foreign: r.foreign, checked: r.checked,
+      writeAtomic(shareFile, JSON.stringify({ format: SHARE_FORMAT, at: r.at, found: [...r.found], foreign: r.foreign, checked: r.checked,
         launched: r.launched, live: r.live, locks: r.locks }));
-      fs.renameSync(tmp, shareFile);
       shared = { checkedAt: now(), reading: r };
     } catch (e) { api.log(`left running: the shared reading could not be written: ${e.message}`); }
   }
@@ -742,9 +759,7 @@ function create(api) {
     if (!bgSeenFile) { bgSeenHere = next; return; }
     try {
       fs.mkdirSync(shareDir, { recursive: true });
-      const tmp = `${bgSeenFile}.${process.pid}`;
-      fs.writeFileSync(tmp, JSON.stringify(next));
-      fs.renameSync(tmp, bgSeenFile);
+      writeAtomic(bgSeenFile, JSON.stringify(next));
     } catch (e) { api.log(`left running: the claude --bg states could not be written: ${e.message}`); }
   }
 
@@ -786,12 +801,15 @@ function create(api) {
     }, () => { reading = null; return null; });
     return reading;
   }
-  /* The pids of the work a reading found for the conversations not open here, as one string to compare; no reading yet
-     gives what a reading that found nothing gives. */
+  /* What the session list's rows of the conversations not open here show of the work reading `r` found for them
+     (rowFields), as one string to compare; no reading yet gives what a reading that found nothing gives. Work of a
+     conversation the list has no row of, and other processes doing the same work of one it has, change nothing the
+     list shows: a window then gives its rows again with no app-server (index.js quietRows). */
   const rowsKey = (r) => {
     if (!r) return '[]';
     const open = openIds();
-    return JSON.stringify([...r.found].filter(([id]) => !open.has(id)).map(([id, b]) => [id, ...Object.keys(NO_WORK()).map((k) => (b[k] || []).map((e) => e.pid))]));
+    return JSON.stringify([...r.found].filter(([id]) => rowsShown.has(id) && !open.has(id)).map(([id, b]) => [id, rowFields(b)])
+      .filter(([, f]) => f.hover).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)));
   };
 
   /* Notes what each open conversation has and what ended: from this window's reading younger than KEEP_MS, or the
@@ -904,6 +922,14 @@ function create(api) {
   const kindsOf = (b) => [
     ...(b.commands.length ? ['command'] : []), ...(b.detached.length ? ['detached'] : []), ...(b.codexExec.length ? ['codexExec'] : []),
     ...(b.workers.length ? ['claudeWorker'] : []), ...(b.sessions.length ? ['claudeBg'] : [])];
+  /* What the row of a conversation not open here shows of `b`, what a reading found of its work: a hover line for each
+     kind, and how many of each still run; {} for none. */
+  const rowFields = (b) => {
+    const kinds = b ? kindsOf(b) : [];
+    if (!kinds.length) return {};
+    return { hover: KINDS.filter((k) => kinds.includes(k)).map((k) => HOVER_WORDS[k]),
+      leftRunning: { detached: b.detached.length, codexExec: b.codexExec.length, workers: b.workers.length, sessions: b.sessions.length, commands: b.commands.length } };
+  };
 
   return {
     engine: {
@@ -999,17 +1025,18 @@ function create(api) {
         rows.set(key, { path: t.path, at: (Number(t.updatedAt) || 0) * 1000 });
         while (rows.size > 2 * ROLLOUTS_MAX) rows.delete(rows.keys().next().value);
       }
+      if (key) {
+        rowsShown.delete(key);
+        rowsShown.set(key, true);
+        while (rowsShown.size > SHOWN_MAX) rowsShown.delete(rowsShown.keys().next().value);
+      }
       const conv = key ? convOf(key) : null;
       const lines = (kinds) => KINDS.filter((k) => kinds.includes(k)).map((k) => HOVER_WORDS[k]);
       if (!conv) {
         if (!can || !key) return {};
         const r = latest();
         if ((!r || now() - r.at > (Number.isFinite(ctx.leftRowMs) ? ctx.leftRowMs : ROW_MS)) && !disposed) readNow();
-        const b = r && r.found.get(key);
-        const kinds = b ? kindsOf(b) : [];
-        if (!kinds.length) return {};
-        return { hover: lines(kinds), leftRunning: { detached: b.detached.length, codexExec: b.codexExec.length, workers: b.workers.length, sessions: b.sessions.length,
-          commands: b.commands.length } };
+        return rowFields(r && r.found.get(key));
       }
       const kinds = [];
       if ((children.get(key) || new Map()).size) kinds.push('subagent');
@@ -1066,20 +1093,5 @@ function create(api) {
   };
 }
 
-/* In the worker thread: each message { seq, proc, want, ... } is answered with { seq, reading }, the reading as
-   scanThreads() gives it with `found` in entries, or null. */
-if (!isMainThread && workerData && workerData.mark === WORKER_MARK) {
-  const environs = new Map();
-  const cache = new Map();
-  parentPort.on('message', (m) => {
-    let r = null;
-    try {
-      r = scanThreads({ proc: m.proc, want: Array.isArray(m.want) ? new Set(m.want) : null, environs, cache, rollouts: m.rollouts || {}, checked: m.checked || {},
-        sessionsDir: m.sessionsDir || '', jobsDir: m.jobsDir || '', lockDirs: m.lockDirs || [] });
-    } catch (_) { r = null; }
-    parentPort.postMessage({ seq: m.seq, reading: r ? { ...r, found: [...r.found] } : null });
-  });
-}
-
-module.exports = { create, scanThreads, commandProcesses, HOVER_WORDS, KINDS, ownedProcess, stopProcess, stopSession, noticeText, isCodexExec, envValue,
+module.exports = { create, createReader, scanThreads, scanThreadsPlain, commandProcesses, commandProcessesAway, HOVER_WORDS, KINDS, ownedProcess, stopProcess, stopSession, noticeText, isCodexExec, envValue,
   LEFT_EVERY_MS, SHARE_MS, IDLE_SHARE_MS, QUIET_MS, BATCH_MS, BATCH_QUIET_MS, BATCH_MAX_MS, KEEP_MS };

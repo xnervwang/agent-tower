@@ -15,11 +15,12 @@ const fs = require('fs');
 const path = require('path');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn, findAll } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
-const SHARED_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const SHARED_CSS = chatText.style();
+const PAGE = chatText.script();
 
 /* The style sheet's rules as [context, selectors, declarations]: the context is the @-rule a rule sits in ('' at the top). */
 function rules(css) {
@@ -116,7 +117,7 @@ test('Continued from chat has a branch icon before it on a Codex page, once, the
   assert.equal(entry.link.textContent, 'Continued from chat');
   assert.equal(entry.link.dataset.session, 'thr_src', 'the link still opens the conversation it came from');
   /* A Claude Code or OpenCode page has no page part of Codex's, so no icon. */
-  assert.match(PAGE, /const CT = AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.create\(/);
+  assert.match(PAGE, /const CT = LOOK === 'codex' && window\.CodexTimeline \? window\.CodexTimeline\.create\(/);
   assert.match(PAGE, /if \(CT\) CT\.paintItem\(entry, item\);/);
 });
 

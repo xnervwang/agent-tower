@@ -1,0 +1,18 @@
+{
+  "module": "source_ids",
+  "env": { "AGENT_WORK_PLAN_HOME": "{ROOT}/shared", "AGENT_TOWER_OPENCODE_ID": "" },
+  "calls": [
+    { "get": "OPENCODE_IDS" }, { "get": "FILE" }, { "get": "FORMAT" }, { "get": "ENV" },
+    { "function": "shared_home" },
+    { "function": "opencode_id" },
+    { "function": "canonical_source", "args": ["opencode"] },
+    { "function": "canonical_source", "args": ["codex"] },
+    { "function": "canonical_key", "args": ["opencode:ses_AbC"] },
+    { "function": "canonical_key", "args": ["claude-code:1234"] },
+    { "function": "canonical_key", "args": [42] },
+    { "function": "file_names", "args": ["opencode__ses_x.json"] },
+    { "function": "file_names", "args": ["opencode-plus__ses_x.json"] },
+    { "function": "file_names", "args": ["codex__x.json"] },
+    { "function": "newest", "args": [["{ROOT}/missing-a", "{ROOT}/missing-b"]] }
+  ]
+}

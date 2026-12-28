@@ -33,11 +33,12 @@
  *              second in the background (listed as a background task, its call answered at once), the others in the
  *              foreground; the first reads SUBROWS.read, and progress messages give the first, second and fourth
  *              their tokens (SUBROWS.usage) and the second its summary. Once gate `subrows-0` opens the last three
- *              end; once `subrows-1` opens the command and the first end and the turn ends with SUBROWS.closing while
- *              the second runs on; it ends once `subrows-2` opens, the notice of its end giving its usage
- *              (SUBROWS.awayUsage). `[turn:cc-probe] subrows ends` starts the two of SUBROWS.endings in the foreground
- *              after the five: the first runs a command (SUBROWS.lint) that fails once `subrows-0` opens, and then
- *              its call fails of itself (SUBROWS.failed); the second runs a command (SUBROWS.rebuild) and the user
+ *              end; once `subrows-1` opens, the command and the first subagent end, and the turn ends with
+ *              SUBROWS.closing while the second runs on; it ends once `subrows-2` opens, the notice of its end
+ *              giving its usage (SUBROWS.awayUsage). `[turn:cc-probe] subrows ends` starts the two subagents of
+ *              SUBROWS.endings in the foreground after the five: the first runs a command (SUBROWS.lint) that
+ *              fails once `subrows-0` opens, and then its call fails on its own (SUBROWS.failed); the second runs
+ *              a command (SUBROWS.rebuild) and the user
  *              stops it then, as Claude Code 2.1.351 ends a subagent stopped alone: its task killed, its command
  *              declined, its call ended with the program's line for a stop (SUBROWS.stopped) marked interrupted.
  *              Once the background one has ended, the program takes up the notice of its end in a turn of its own,
@@ -50,6 +51,25 @@
  *              the same way; once `bgcmds-2` opens the third is stopped as the app's stop_task stops it, with no record
  *              of its notice and no turn. Each notice says how long its command ran (BGCMDS.ran), as Claude Code
  *              2.1.351 gives it
+ *   midnotices the model runs MIDNOTICES.background in the background, starts MIDNOTICES.monitor and runs
+ *              MIDNOTICES.wait in the foreground; while that command runs the background one completes and the monitor
+ *              sees its lines and its stream ends, and once its result is in the program takes up the notices that came
+ *              meanwhile into the turn, as Claude Code 2.1.357 does: each on its output as a replayed user message of
+ *              origin task-notification (the command's end, each of the monitor's events, the end of its stream) and
+ *              in its transcript as a queued_command attachment. The model then runs MIDNOTICES.after and ends the turn
+ *              with MIDNOTICES.done
+ *   thinkhold  the model opens its answer with a thinking block that shows no words, as the program streams one when
+ *              the model's thinking is not shown, and goes on thinking, with no call and no request, until gate
+ *              `thinkhold` opens, the program giving its running count of the block's tokens as it goes (a
+ *              thinking_tokens system message every THINKHOLD.stepMs); then the block closes, the model says
+ *              THINKHOLD.done and the turn ends. Each page shows its working line, with the word for thinking, as
+ *              long as the gate stays shut
+ *   deny       the model runs a command, then another that asks for permission; declined, it ends the turn with
+ *              ASKROWS.denied
+ *   ask        the model runs a command, then asks with AskUserQuestion the questions of one of ASKROWS' cases and
+ *              waits for the answer; answered, it runs another command, held until gate `ask-after` opens, and ends
+ *              the turn; declined, it ends the turn with a reply. Its records are in Claude Code 2.1.358's shapes
+ *              (ASKROWS, below)
  * Each gate is a file in the folder T7_BG_GATES names (t7-bg-kit.js gate()).
  */
 const crypto = require('crypto');
@@ -111,9 +131,9 @@ const BGBUTTON = Object.freeze({
   closing: 'The integration tests pass and the docs are up to date.',
   gates: Object.freeze(['bgbutton-0', 'bgbutton-1']),
 });
-/* The words, calls and gates of the subrows turn. The subagents in the order of their calls: the first in the
-   foreground, reading a file, with its tokens counted; the second in the background, with a summary and its tokens;
-   the last three in the foreground, the fourth with its tokens counted and nothing said of what it does. */
+/* The words, calls and gates of the subrows turn. Its subagents, in the order of their calls: the first runs in the
+   foreground, reads a file and has its tokens counted; the second runs in the background, with a summary and its
+   tokens; the last three run in the foreground, and the fourth has its tokens counted but no summary. */
 const SUBROWS = Object.freeze({
   opening: 'I will run the unit tests and ask five helpers to look the project over meanwhile.',
   command: Object.freeze({ command: 'npm test -- --runInBand', description: 'Run the unit tests' }),
@@ -147,16 +167,17 @@ const SUBROWS = Object.freeze({
   lint: Object.freeze({ command: 'npm run lint:docs', description: 'Lint the docs' }),
   lintOutput: 'Exit code 1\ndocs/guide.md: 3 warnings',
   failed: 'Agent stopped: the subagent ran out of turns',
-  /* The command the subagent the user stops runs until then. */
+  /* The command that the subagent the user stops is running when it is stopped. */
   rebuild: Object.freeze({ command: 'npm run build:index', description: 'Rebuild the index' }),
   stopped: '[Request interrupted by user for tool use]',
   /* What the program says the background subagent used, on the notice of its end. */
   awayUsage: Object.freeze({ total_tokens: 22400, tool_uses: 3, duration_ms: 3400 }),
   takenUp: 'The changelog check is done: every tag is named.',
 });
-/* The words, calls and gates of the bgcmds turn: three commands the model runs in the background in one answer, each
-   ending at a gate of its own, as Claude Code 2.1.351 ends them: the first completes, the second fails with exit code 1
-   and the third is stopped by the app (a stop_task request). `ran` is how long each ran, as the program says it. */
+/* The words, calls and gates of the bgcmds turn: the model runs three commands in the background in one answer. Each
+   ends when its own gate opens, the way Claude Code 2.1.351 ends them: the first completes, the second fails with exit
+   code 1 and the third is stopped by the app (a stop_task request). `ran` is each command's run time as the program
+   reports it. */
 const BGCMDS = Object.freeze({
   opening: 'I will build the docs, check the links and watch the logs in the background.',
   commands: Object.freeze([
@@ -170,12 +191,123 @@ const BGCMDS = Object.freeze({
   answers: Object.freeze(['The docs build finished.', 'The link check failed with exit code 1.']),
   gates: Object.freeze(['bgcmds-0', 'bgcmds-1', 'bgcmds-2']),
 });
+/* The calls and words of the midnotices turn: a command in the background and a monitor, whose notices come while a
+   command in the foreground runs. */
+/* The words, gate and token count of the thinkhold turn: a thought that lasts until its gate opens. */
+const THINKHOLD = Object.freeze({
+  stepMs: 1500,
+  tokensPerStep: 120,
+  done: 'The reader can stream each file a line at a time.',
+  gate: 'thinkhold',
+});
+const MIDNOTICES = Object.freeze({
+  background: Object.freeze({ command: 'npm run docs:build', description: 'Build the docs', run_in_background: true }),
+  monitor: Object.freeze({ command: 'tail -f logs/app.log | grep --line-buffered ERROR', description: 'Errors in the app log', timeout_ms: 300000 }),
+  events: Object.freeze(['ERROR upload timed out', 'ERROR retry failed', 'ERROR disk full']),
+  wait: Object.freeze({ command: 'npm test', description: 'Run the tests' }),
+  waitOutput: 'All 12 tests passed.',
+  after: Object.freeze({ command: 'git status --short', description: 'Show the changes' }),
+  afterOutput: ' M src/retry.js',
+  done: 'The tests pass, and the app log shows three errors.',
+});
+const BRANCH = Object.freeze({ question: 'Which branch should the release notes cover?', header: 'Branch', multiSelect: false,
+  options: Object.freeze([Object.freeze({ label: 'main', description: 'Everything merged since the last release' }),
+    Object.freeze({ label: 'release/2.4', description: 'Only the fixes picked for the next patch' }),
+    Object.freeze({ label: 'Both', description: 'One section for each branch' })]) });
+const PLACE = Object.freeze({ question: 'Where should the release notes go?', header: 'Place', multiSelect: false,
+  options: Object.freeze([Object.freeze({ label: 'CHANGELOG.md', description: 'At the top of the changelog' }),
+    Object.freeze({ label: 'docs/releases/', description: 'A page of their own' })]) });
+const CHECKS = Object.freeze({ question: 'Which checks should pass before the release?', header: 'Checks', multiSelect: true,
+  options: Object.freeze([Object.freeze({ label: 'Unit tests', description: 'npm test' }), Object.freeze({ label: 'Lint', description: 'npm run lint' }),
+    Object.freeze({ label: 'Docs build', description: 'npm run docs:build' }), Object.freeze({ label: 'End-to-end tests', description: 'npm run test:e2e' })]) });
+const LAYOUT = Object.freeze({ question: 'Which layout should the release page use?', header: 'Layout', multiSelect: false,
+  options: Object.freeze([Object.freeze({ label: 'Table', description: 'One row per change', preview: '| Change | PR |\n|---|---|\n| Split each file once | #41 |' }),
+    Object.freeze({ label: 'List', description: 'One line per change', preview: '- Split each file once (#41)' })]) });
+/* BRANCH in other words, so that each case's question is found by its words alone. */
+const branchAs = (question) => Object.freeze({ ...BRANCH, question });
+/*
+ * `[turn:cc-probe] ask <case>`: the model runs ASKROWS.first, then asks with AskUserQuestion the questions of
+ * ASKROWS.cases[<case>] (one, two, multi, notes, other, esc, wait), and waits for the page's answer. With
+ * CLAUDE_STAND_IN_LOG set, the answer goes to that log as a line { pid, askrows, case, answered }. The program's records
+ * come as Claude Code 2.1.358 writes them, with the transcript on: the kinds only its transcript has (mode, atis-latch,
+ * agent-name, api-request-route, api-request) before each request, a call-started record before each command's call
+ * and none before the question's. An answer with answers gets the result 2.1.358 gives: its words ASKROWS.head, each
+ * `"<question>"="<answer>"` (with ` notes: <notes>` after one the user wrote notes on, `annotations` of the answer, or
+ * ASKROWS.notes on the notes case's option when the page sent none), and
+ * ASKROWS.tail, with the parts of those words on its output (tool_result_meta parts) and in its transcript
+ * (toolResultParts), its account { questions, answers, annotations? } and the user's decision; the model then runs
+ * ASKROWS.after, whose result comes once gate ASKROWS.gate opens, and ends the turn with ASKROWS.done. A denial ends the
+ * call in an error in the denial's words, and the model ends the turn with ASKROWS.refused.
+ */
+const ASKROWS = Object.freeze({
+  opening: 'I will check the branch first.',
+  first: Object.freeze({ command: 'git branch --show-current', description: 'Show the current branch' }),
+  firstOutput: 'main',
+  cases: Object.freeze({ one: [BRANCH], two: [branchAs('Which branch should the summary cover?'), PLACE], multi: [CHECKS], notes: [LAYOUT],
+    other: [branchAs('Which branch should the hotfix notes cover?')], esc: [branchAs('Which branch should the patch notes cover?')],
+    wait: [branchAs('Which branch should the upgrade notes cover?'), PLACE] }),
+  /* The notes of the notes case's answer, which the program keeps when the user wrote them where its questions allow
+     notes (its terminal); a page that sends none gets them in the result, so that each page shows notes it reads. */
+  notes: 'Keep the PR column narrow.',
+  after: Object.freeze({ command: 'git log --oneline -3', description: 'Show the latest commits' }),
+  afterOutput: 'c41e2a1 Split each file once\n9b07d3f Stream files over 5 MB\n2a5f0c8 Update the docs',
+  done: 'Noted, I will write the release notes that way.',
+  refused: 'No answer, so I left the release notes as they are.',
+  gate: 'ask-after',
+  /* `[turn:cc-probe] deny`: a command that asks for permission, which the probe declines. */
+  deny: Object.freeze({ command: 'rm -rf build/output', description: 'Clear the build output' }),
+  denied: 'Left the build output as it is.',
+  head: 'The user answered: ',
+  tail: '. Read the answers carefully \u2014 they may request clarification, changes, or that you not proceed \u2014 and follow what they actually say.',
+});
+/* Appends `rec` as it stands, with the session's id, to the transcript the stand-in keeps (CLAUDE_STAND_IN_TRANSCRIPT=1):
+   a record of a kind the program writes without a uuid or a parent. */
+function rawRecord(ctx, rec) {
+  if (process.env.CLAUDE_STAND_IN_TRANSCRIPT !== '1') return;
+  const { transcriptOf } = require('../claude-stand-in');
+  const sessionId = ctx.base().session_id;
+  const file = transcriptOf(sessionId, ctx.cwd);
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.appendFileSync(file, `${JSON.stringify({ ...rec, sessionId })}\n`); } catch (_) { /* no transcript */ }
+}
+/* The records 2.1.358 writes before each request to the model, made up but in its shapes. */
+function requestRecords(ctx) {
+  rawRecord(ctx, { type: 'mode', mode: 'normal' });
+  rawRecord(ctx, { type: 'atis-latch', atis: '' });
+  rawRecord(ctx, { type: 'agent-name', agentName: 'release-notes' });
+  rawRecord(ctx, { type: 'api-request-route', provider: 'bedrock', credential: 'cloud' });
+  rawRecord(ctx, { type: 'api-request', id: crypto.randomUUID(), timestamp: new Date().toISOString(), version: '2.1.358', querySource: 'sdk',
+    shapeHash: crypto.randomBytes(8).toString('hex'), params: { model: ctx.model, max_tokens: 128000 }, thread: { type: 'none' }, echoWireToolInputs: false,
+    base: crypto.randomBytes(8).toString('hex'), keep: 12 });
+}
+/* The call-started record 2.1.358 writes as a command's call begins. */
+function callStarted(ctx, toolUseId, name, input) {
+  rawRecord(ctx, { type: 'call-started', timestamp: new Date().toISOString(), toolUseId, name, input, promptUuid: crypto.randomUUID(), lastRowUuid: crypto.randomUUID() });
+}
+/* The result words of an answer, as 2.1.358 writes them, and their parts: [{ kind, length }]. */
+function answerWords(questions, answers, annotations) {
+  const parts = [];
+  let words = '';
+  const put = (kind, text) => { if (text) { parts.push({ kind, length: text.length }); words += text; } };
+  put('wording', ASKROWS.head);
+  questions.filter((q) => typeof answers[q.question] === 'string').forEach((q, i) => {
+    if (i) put('wording', ', ');
+    put('wording', '"');
+    put('question', q.question);
+    put('wording', '"="');
+    put('answer', answers[q.question]);
+    put('wording', '"');
+    const notes = annotations && annotations[q.question] && typeof annotations[q.question].notes === 'string' ? annotations[q.question].notes : '';
+    if (notes) put('wording', ` notes: ${notes}`);
+  });
+  put('wording', ASKROWS.tail);
+  return { words, parts };
+}
 /* The notice the program gives the model once a command it ran in the background (task `taskId`, call `toolId`,
    output in `file`) has ended with `status` and `summary`, as its transcript writes it. */
 const commandNotice = (taskId, toolId, file, status, summary) => ['<task-notification>', `<task-id>${taskId}</task-id>`, `<tool-use-id>${toolId}</tool-use-id>`,
   `<output-file>${file}</output-file>`, `<status>${status}</status>`, `<summary>${summary}</summary>`, '</task-notification>'].join('\n');
 /* The notice the program gives the model once subagent `title` that ran in the background (task `taskId`, call
-   `toolId`) has finished with `report`, having used `usage`, as its transcript writes it. */
+   `toolId`) has finished with `report` and usage `usage`, as its transcript writes it. */
 const agentNotice = (taskId, toolId, title, report, usage) => ['<task-notification>', `<task-id>${taskId}</task-id>`, `<tool-use-id>${toolId}</tool-use-id>`,
   '<status>completed</status>', `<summary>Agent "${title}" finished</summary>`, `<result>${report}</result>`,
   `<usage><subagent_tokens>${usage.total_tokens}</subagent_tokens><tool_uses>${usage.tool_uses}</tool_uses><duration_ms>${usage.duration_ms}</duration_ms></usage>`,
@@ -315,7 +447,7 @@ async function play(ctx, words) {
         totalDurationMs: 4000, totalTokens: 3000, totalToolUseCount: 1 });
     };
     /* Call `i` of the turn's own ends with error `text`, as the program sends it and keeps it; `meta` its
-       tool_result_meta entry, `kept` what the transcript keeps of that. */
+       tool_result_meta entry, `kept` the part of it the transcript keeps. */
     const failedCall = (i, text, meta = null, kept = {}) => {
       const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: calls[i], content: text, is_error: true }] };
       ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: `Error: ${text}`, ...(meta ? { tool_result_meta: [{ id: calls[i], ...meta }] } : {}) });
@@ -351,9 +483,9 @@ async function play(ctx, words) {
         parent_tool_use_id: calls[5], ...ctx.base(), tool_use_result: `Error: ${R.lintOutput}` });
       kit.sys(ctx, 'task_updated', { task_id: tasks[5], patch: { status: 'failed', end_time: Date.now() } });
       failedCall(5, R.failed);
-      /* The user stops the second subagent alone (stop_task), as Claude Code 2.1.351 ends it: its task killed, the
-         command it ran declined, and its call ended with the program's line for a stop and the mark that it was
-         interrupted; the turn goes on. */
+      /* The user stops the second subagent alone (stop_task), and the program ends it as Claude Code 2.1.351 does: its
+         task is killed, the command it ran is declined, and its call ends with the program's stop line
+         (SUBROWS.stopped), marked interrupted. The turn goes on. */
       kit.sys(ctx, 'task_updated', { task_id: tasks[6], patch: { status: 'killed', end_time: Date.now() } });
       kit.sys(ctx, 'task_notification', { task_id: tasks[6], tool_use_id: calls[6], status: 'stopped', summary: agents[6].description });
       ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: rebuild, content: DECLINED, is_error: true }] },
@@ -376,9 +508,9 @@ async function play(ctx, words) {
         usage: R.awayUsage });
       kit.sys(ctx, 'background_tasks_changed', { tasks: [] });
       if (!ends) return;
-      /* The program takes up the notice in a turn of its own, as Claude Code 2.1.351 does: it starts again (its init)
-         and answers, with no message for the notice on its output; its transcript keeps the notice as a record nobody
-         typed, made by the task. */
+      /* The program takes up the notice in a turn of its own, as Claude Code 2.1.351 does: it starts again, sending its
+         init, and answers. Its output has no message for the notice, while its transcript keeps the notice as a record
+         nobody typed, made by the task. */
       const notice = agentNotice(tasks[away], calls[away], agents[away].description, R.awayReport, R.awayUsage);
       const recordedAt = new Date().toISOString();
       ctx.keep({ type: 'user', uuid: crypto.randomUUID(), timestamp: recordedAt, origin: { kind: 'task-notification', producer: 'session-task' }, promptSource: 'system',
@@ -406,10 +538,10 @@ async function play(ctx, words) {
     });
     ctx.answer([{ type: 'text', text: B.started }], 'end_turn');
     ctx.end(B.started);
-    /* Command `i` ends with `status` (the task's: 'completed', 'failed' or 'killed') and `summary`, the notice's status
-       `told`; with `answer`, the program then takes up the notice in a turn of its own, with no message for it on its
-       output and the notice kept in its transcript. A command the app stopped is told to the model with no record of
-       its notice and no turn, as Claude Code 2.1.351 does. */
+    /* Ends command `i`: its task gets `status` ('completed', 'failed' or 'killed'), and its notice gets status `told`
+       and `summary`. With `answer`, the program then takes up the notice in a turn of its own, with no message for it
+       on its output and the notice kept in its transcript. For a command the app stopped, the model is told, but no
+       record of the notice is kept and no turn runs, as in Claude Code 2.1.351. */
     const ended = (i, status, told, summary, answer) => {
       kit.sys(ctx, 'task_updated', { task_id: tasks[i], run_id: runs[i], patch: { status, end_time: Date.now() } });
       kit.sys(ctx, 'task_notification', { task_id: tasks[i], run_id: runs[i], tool_use_id: calls[i], status: told, output_file: files[i], summary, duration_ms: B.ran[i] });
@@ -430,10 +562,156 @@ async function play(ctx, words) {
       if ((await kit.gate(B.gates[2])) === null) return;
       ended(2, 'killed', 'stopped', B.commands[2].description, '');
     })();
+  } else if (what === 'thinkhold') {
+    /* A thinking block that shows no words, as the program streams one when it does not show the model's thinking, with
+       its running count of the block's tokens (a thinking_tokens system message) every THINKHOLD.stepMs. */
+    const close = kit.thinking(ctx, '');
+    let open = true;
+    const ended = kit.gate(THINKHOLD.gate).then(() => { open = false; });
+    for (let n = 1; open; n++) {
+      ctx.out({ type: 'system', subtype: 'thinking_tokens', estimated_tokens: n * THINKHOLD.tokensPerStep, ...ctx.base() });
+      await Promise.race([ended, wait(THINKHOLD.stepMs)]);
+    }
+    close([{ type: 'text', text: THINKHOLD.done }], 'end_turn');
+    ctx.end(THINKHOLD.done);
+  } else if (what === 'midnotices') {
+    const N = MIDNOTICES;
+    const [bgCall, monCall, waitCall, afterCall] = [0, 1, 2, 3].map(() => ctx.id('toolu'));
+    const [bgTask, monTask, waitTask] = [0, 1, 2].map(() => ctx.id('task'));
+    const [bgRun, monRun] = [0, 1].map(() => ctx.id('run'));
+    const bgFile = kit.fileOf(`${bgTask}.output`);
+    const monFile = kit.fileOf(`${monTask}.output`);
+    try { fs.writeFileSync(bgFile, 'built 12 pages\n'); fs.writeFileSync(monFile, `${N.events.join('\n')}\n`); } catch (_) { /* no file */ }
+    const away = new Map();
+    const listed = () => kit.sys(ctx, 'background_tasks_changed', { tasks: [...away.values()] });
+    const ran = (id, out) => ctx.result(id, out, { stdout: out, stderr: '', interrupted: false, isImage: false, noOutputExpected: false });
+    ctx.answer([{ type: 'tool_use', id: bgCall, name: 'Bash', input: N.background }], 'tool_use');
+    away.set(bgTask, { task_id: bgTask, run_id: bgRun, task_type: 'local_bash', description: N.background.description, start_time: Date.now() });
+    listed();
+    kit.sys(ctx, 'task_started', { task_id: bgTask, run_id: bgRun, tool_use_id: bgCall, description: N.background.description, is_backgrounded: true, task_type: 'local_bash' });
+    kit.backgroundResult(ctx, bgCall, bgTask, bgFile);
+    ctx.answer([{ type: 'tool_use', id: monCall, name: 'Monitor', input: N.monitor }], 'tool_use');
+    away.set(monTask, { task_id: monTask, run_id: monRun, task_type: 'local_bash', description: N.monitor.description, start_time: Date.now() });
+    listed();
+    kit.sys(ctx, 'task_started', { task_id: monTask, run_id: monRun, tool_use_id: monCall, description: N.monitor.description, is_backgrounded: true, task_type: 'local_bash' });
+    ctx.result(monCall, `Monitor started (task ${monTask}, expires in 5m unless the source ends first; you get one notice at expiry \u2014 re-arm if you still need the watch). `
+      + 'You will be notified on each event. Keep working \u2014 do not poll or sleep. Events may arrive while you are waiting for the user \u2014 an event is not their reply.',
+    { taskId: monTask, timeoutMs: N.monitor.timeout_ms, persistent: false });
+    ctx.answer([{ type: 'tool_use', id: waitCall, name: 'Bash', input: N.wait }], 'tool_use');
+    kit.sys(ctx, 'task_started', { task_id: waitTask, run_id: ctx.id('run'), tool_use_id: waitCall, description: N.wait.description, is_backgrounded: false, task_type: 'local_bash' });
+    await new Promise((r) => setTimeout(r, 800));
+    /* While the command runs: the background command completes, and the monitor's stream ends. */
+    const bgSummary = `Background command "${N.background.description}" completed (exit code 0)`;
+    kit.sys(ctx, 'task_updated', { task_id: bgTask, run_id: bgRun, patch: { status: 'completed', end_time: Date.now() } });
+    kit.sys(ctx, 'task_notification', { task_id: bgTask, run_id: bgRun, tool_use_id: bgCall, status: 'completed', output_file: bgFile, summary: bgSummary, duration_ms: 5020 });
+    away.delete(bgTask);
+    listed();
+    await new Promise((r) => setTimeout(r, 800));
+    const monSummary = `Monitor "${N.monitor.description}" stream ended`;
+    kit.sys(ctx, 'task_updated', { task_id: monTask, run_id: monRun, patch: { status: 'completed', end_time: Date.now() } });
+    kit.sys(ctx, 'task_notification', { task_id: monTask, run_id: monRun, tool_use_id: monCall, status: 'completed', output_file: monFile, summary: monSummary, duration_ms: 9022 });
+    away.delete(monTask);
+    listed();
+    await new Promise((r) => setTimeout(r, 800));
+    kit.sys(ctx, 'task_notification', { task_id: waitTask, status: 'completed', output_file: '', summary: N.wait.description, duration_ms: 2400 });
+    ran(waitCall, N.waitOutput);
+    /* The notices the program takes up after that result, in the order they came: replayed on its output and kept as
+       queued_command attachments. */
+    const notices = [
+      { run: bgRun, text: commandNotice(bgTask, bgCall, bgFile, 'completed', bgSummary) },
+      ...N.events.slice(0, -1).map((e) => ({ run: '', text: ['<task-notification>', `<task-id>${monTask}</task-id>`, `<summary>Monitor event: "${N.monitor.description}"</summary>`, `<event>${e}</event>`, '</task-notification>'].join('\n') })),
+      { run: monRun, text: ['<task-notification>', `<task-id>${monTask}</task-id>`, `<tool-use-id>${monCall}</tool-use-id>`, `<output-file>${monFile}</output-file>`, '<status>completed</status>',
+        `<summary>${monSummary}</summary>`, `<event>${N.events[N.events.length - 1]}</event>`, '</task-notification>'].join('\n') },
+    ];
+    for (const n of notices) {
+      const uuid = crypto.randomUUID();
+      const at = new Date().toISOString();
+      const origin = { kind: 'task-notification', producer: 'session-task', ...(n.run ? { runId: n.run } : {}) };
+      ctx.out({ type: 'user', message: { role: 'user', content: n.text }, parent_tool_use_id: null, ...ctx.base(), uuid, timestamp: at, isReplay: true, origin });
+      ctx.keep({ type: 'attachment', attachment: { type: 'queued_command', prompt: n.text, source_uuid: uuid, delivery_id: crypto.randomUUID(), commandMode: 'task-notification', origin,
+        rowSource: 'recorded', timestamp: at }, timestamp: at });
+    }
+    ctx.answer([{ type: 'tool_use', id: afterCall, name: 'Bash', input: N.after }], 'tool_use');
+    ran(afterCall, N.afterOutput);
+    ctx.answer([{ type: 'text', text: N.done }], 'end_turn');
+    ctx.end(N.done, { num_turns: 5 });
+  } else if (what === 'deny') {
+    const A = ASKROWS;
+    const first = ctx.id('toolu');
+    ctx.answer([{ type: 'text', text: A.opening }, { type: 'tool_use', id: first, name: 'Bash', input: A.first }], 'tool_use');
+    ctx.result(first, A.firstOutput, { stdout: A.firstOutput, stderr: '', interrupted: false, isImage: false, noOutputExpected: false });
+    const call = ctx.id('toolu');
+    ctx.answer([{ type: 'tool_use', id: call, name: 'Bash', input: A.deny }], 'tool_use');
+    const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input: A.deny, tool_use_id: call });
+    if (answer && answer.behavior === 'allow') ctx.result(call, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
+    else {
+      const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : "The user doesn't want to proceed with this tool use.";
+      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: said, is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
+    }
+    ctx.answer([{ type: 'text', text: A.denied }], 'end_turn');
+    ctx.end(A.denied);
+  } else if (what === 'ask') {
+    const A = ASKROWS;
+    const which = String(words || '').trim().split(/\s+/)[1] || 'one';
+    const questions = A.cases[which] || A.cases.one;
+    const first = ctx.id('toolu');
+    requestRecords(ctx);
+    callStarted(ctx, first, 'Bash', A.first);
+    ctx.answer([{ type: 'text', text: A.opening }, { type: 'tool_use', id: first, name: 'Bash', input: A.first }], 'tool_use');
+    ctx.result(first, A.firstOutput, { stdout: A.firstOutput, stderr: '', interrupted: false, isImage: false, noOutputExpected: false });
+    requestRecords(ctx);
+    const call = ctx.id('toolu');
+    const input = { questions };
+    ctx.answer([{ type: 'tool_use', id: call, name: 'AskUserQuestion', input }], 'tool_use');
+    const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input, tool_use_id: call });
+    if (process.env.CLAUDE_STAND_IN_LOG) {
+      try { fs.appendFileSync(process.env.CLAUDE_STAND_IN_LOG, `${JSON.stringify({ pid: process.pid, askrows: true, case: which, at: Date.now(), answered: answer })}\n`); } catch (_) { /* no log */ }
+    }
+    const given = answer && answer.behavior === 'allow' && answer.updatedInput && answer.updatedInput.answers && typeof answer.updatedInput.answers === 'object' ? answer.updatedInput : null;
+    /* Interrupted while it waited (the request withdrawn, { cancelled }): the call ends stopped and the turn with the
+       interrupt's mark, as the program ends a turn the user stopped. Stopped outright, the program writes nothing more,
+       and the call stays without a result. */
+    if (answer && answer.cancelled === true) {
+      const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: INTERRUPT, is_error: true }] };
+      ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base() });
+      ctx.keep({ type: 'user', message, toolUseResult: `Error: ${INTERRUPT}` });
+      const mark = { role: 'user', content: [{ type: 'text', text: INTERRUPT }] };
+      ctx.out({ type: 'user', message: mark, parent_tool_use_id: null, ...ctx.base() });
+      ctx.keep({ type: 'user', message: mark });
+      ctx.end('', { subtype: 'error_during_execution', is_error: true, stop_reason: 'tool_use', terminal_reason: 'aborted_tools' });
+      return;
+    }
+    if (!given) {
+      const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : "The user doesn't want to proceed with this tool use.";
+      const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: said, is_error: true }] };
+      ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: `Error: ${said}` });
+      ctx.keep({ type: 'user', message, toolUseResult: `Error: ${said}` });
+      requestRecords(ctx);
+      ctx.answer([{ type: 'text', text: A.refused }], 'end_turn');
+      ctx.end(A.refused);
+      return;
+    }
+    const sent = given.annotations && typeof given.annotations === 'object' && !Array.isArray(given.annotations) ? given.annotations : null;
+    const picked = which === 'notes' ? questions[0].options.find((o) => o.label === given.answers[questions[0].question]) : null;
+    const annotations = sent || (picked ? { [questions[0].question]: { notes: A.notes, ...(picked.preview ? { preview: picked.preview } : {}) } } : null);
+    const account = { questions, answers: given.answers, ...(annotations ? { annotations } : {}) };
+    const { words: said, parts } = answerWords(questions, given.answers, annotations);
+    const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: said, is_error: false }] };
+    ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: account, tool_result_meta: [{ id: call, parts }] });
+    ctx.keep({ type: 'user', message, toolUseResult: account, toolResultParts: parts, permissionDecision: { decision: 'accept', source: 'user_temporary', grantScope: 'once', reasonCode: 'unknown' } });
+    requestRecords(ctx);
+    const after = ctx.id('toolu');
+    callStarted(ctx, after, 'Bash', A.after);
+    ctx.answer([{ type: 'tool_use', id: after, name: 'Bash', input: A.after }], 'tool_use');
+    await kit.gate(A.gate);
+    ctx.result(after, A.afterOutput, { stdout: A.afterOutput, stderr: '', interrupted: false, isImage: false, noOutputExpected: false });
+    requestRecords(ctx);
+    ctx.answer([{ type: 'text', text: A.done }], 'end_turn');
+    ctx.end(A.done, { num_turns: 3 });
   } else {
     for (const p of PARAGRAPHS) await slowAnswer(ctx, p);
     ctx.end(PARAGRAPHS[PARAGRAPHS.length - 1]);
   }
 }
 
-module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS, BGCMDS };
+module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON, SUBROWS, BGCMDS, MIDNOTICES, THINKHOLD, ASKROWS, answerWords };

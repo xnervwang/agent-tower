@@ -1,0 +1,8 @@
+{"type": "attachment", "timestamp": "2026-12-05T10:00:00Z", "attachment": {"type": "queued_command", "prompt": "hi", "timestamp": "2026-12-05T10:00:00Z", "source_uuid": "y1"}}
+{"type": "user", "timestamp": "2026-12-05T10:00:00Z", "message": {"role": "user", "content": "hi"}, "uuid": "y1"}
+{"type": "user", "timestamp": "2026-12-05T10:00:00Z", "message": {"role": "user", "content": "zz"}, "uuid": "z1"}
+{"type": "user", "timestamp": "2026-12-05T10:00:00Z", "message": {"role": "user", "content": "hi"}, "uuid": "x1"}
+{"type": "user", "timestamp": "2026-12-05T09:00:00Z", "message": {"role": "user", "content": "first of all"}}
+{"type": "user", "timestamp": "2026-12-05T09:30:00Z", "message": {"role": "user", "content": "no id"}}
+{"type": "user", "uuid": 5, "timestamp": 1700000000, "message": {"content": "numeric time"}}
+{"type": "user", "uuid": "f1", "timestamp": 1.5e3, "message": {"content": "float time"}}

@@ -19,8 +19,9 @@
  *                        `supervises` whether its source gives it the supervisor's tools
  *   actsFor(key)         whether this place acts for supervisor `key`: takes its requests, sends its notices and keeps
  *                        its switches; in a window, whether the window shows it
+ *   send(key, text)      optional: as src/supervisors/relay.js takes it, for a lead's own message; notices go through deliver()
  *   deliver(key, text), rename(key, title, by), close(key, confirmed), resume(key, text, opts), open(asker, folder, text, opts),
- *   setModel(key, args), draft(key, row, text, from), archive(asker, keys), confirm(sourceId, sessionId, kind, text, details)
+ *   setModel(key, args), draft(key, row, text, from, asker), archive(asker, keys), confirm(sourceId, sessionId, kind, text, details)
  *                        as src/supervisors/relay.js takes them; archive() is not given a conversation that is working,
  *                        waiting for the user or running background work
  *   lastTyped(key), latestOf(key, before), typedAt(key, at), knows(key, at)
@@ -28,9 +29,12 @@
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
  *                        (typed.js createLastTyped)
  *   arrivedFrom(key)     optional: { s, at }, that supervisor's key and the same time, as typed.js keeps it on disk,
- *                        for a message another place relayed; or null
+ *                        for a message another place relayed, with `messages`, { <key>: at }, when the conversations
+ *                        that sent it a message through Agent Tower or with SendMessage last did so; or null
  *   limits()             optional: the refusal records of conversation pairs at their message limit
  *                        (src/messages.js limitNotices()), as notices.js takes them
+ *   overlaps             optional: the reader of the files each conversation changed (overlap.js create()), as
+ *                        notices.js takes it
  *   pid, now(), log(line)
  *
  * The panel's actions (tick, setSwitch, selectAll, clear, leadFromHere, untickClosed) are those the user takes in the
@@ -40,6 +44,7 @@ const table = require('./table');
 const leads = require('./leads');
 const keys = require('./keys');
 const relay = require('./relay');
+const fs = require('fs');
 const notices = require('./notices');
 const { withEnd } = require('../../chat/src/notices');
 
@@ -47,9 +52,14 @@ const { withEnd } = require('../../chat/src/notices');
 const DEAD_AFTER_MS = 10 * 60000;
 /* How long a conversation that All put on a list stays there once no window shows it. */
 const GONE_MS = 10 * 60000;
-/* A conversation keeps its place on a full list for this long after it joined. */
+/* A conversation on a list is active for this long after it joined, and for this long after its last activity. */
 const JUST_TICKED_MS = 60 * 60000;
+const RECENT_MS = 60 * 60000;
+/* How many plan files the answer to "does it ask the user a question" is kept for, by size and modification time. */
+const ASKS_KEPT = 2000;
 const MAX_TITLE = 200;
+/* How many of the conversations a title names a refusal lists, when more than one has it. */
+const TITLE_HITS = 20;
 /* Why a conversation in each of these states is not archived. */
 const BUSY_NOW = Object.freeze({ working: 'it is working', waiting: 'it is waiting for the user', background: 'it is running background work' });
 
@@ -99,32 +109,71 @@ function create(deps) {
     gone: goneNow,
   });
 
-  /* The conversations on supervisor `s`'s list that may give up their place, the longest idle first. A conversation keeps
-     its place while it is open, at work, waiting for the user or running background work, while
-     background work it started (`work`, as its engine reports it) runs, while its plan asks the user a question (read
-     from its plan, or from the list's record of it for one the session table does not have), and for an hour after it
-     joined. Another agent's conversation (Codex, OpenCode) keeps its place whether it is open or not: only
-     Claude Code ones give theirs up. With All on, no conversation gives up its place. */
-  const asksUser = (file) => { try { return !!file && notices.planOf(file).asks.length > 0; } catch (_) { return false; } };
+  /* Whether the plan at `file` asks the user a question; the answer is kept while the file keeps its size and
+     modification time, since the panel asks for every conversation on a list each time it draws. */
+  const asked = new Map();
+  const asksUser = (file) => {
+    if (!file) return false;
+    let st = null;
+    try { st = fs.statSync(file, { throwIfNoEntry: false }) || null; } catch (_) { st = null; }
+    if (!st) return false;
+    const seen = `${st.size}:${st.mtimeMs}`, hit = asked.get(file);
+    if (hit && hit.seen === seen) return hit.asks;
+    let asks = false;
+    try { asks = notices.planOf(file).asks.length > 0; } catch (_) { asks = false; }
+    if (asked.size >= ASKS_KEPT && !asked.has(file)) asked.clear();
+    asked.set(file, { seen, asks });
+    return asks;
+  };
+  /* Whether conversation `k` on supervisor entry `t` is active at `at`: open (a window shows it, or its agent goes on in
+     the conversation host), at work, waiting for the user or running background work, running background work it
+     started (`work`, as its engine reports it), asking the user a question in its plan (read from its plan, or from the
+     list's record of it for one the session table does not have), for JUST_TICKED_MS after it joined the list, and for
+     RECENT_MS after its last activity as its source gives it (`lastActiveAt`): a Codex or OpenCode conversation that runs
+     outside Agent Tower, in its own extension or on the command line, shows only that way. Every agent's conversation
+     alike. Only the active ones count toward a list's table.MAX_ACTIVE, and only an inactive one leaves a list that
+     holds table.MAX_MANAGED to make room. */
+  const isActive = (t, k, at = now()) => {
+    if (at - ((t && t.since && t.since[k]) || 0) < JUST_TICKED_MS) return true;
+    const c = byKey.get(k);
+    if (c && (c.open || BUSY_NOW[c.activity])) return true;
+    if (c && Array.isArray(c.work) && c.work.some((w) => w && w.running !== false)) return true;
+    if (c && at - (Number(c.lastActiveAt) || 0) < RECENT_MS) return true;
+    return asksUser((c && c.plan) || (t && t.paths && t.paths[k]) || '');
+  };
+  /* The active conversations on supervisor `s`'s list, in its order. */
+  const activeOf = (s) => {
+    const t = table.read(dir)[s];
+    if (!t) return [];
+    const at = now();
+    return t.manages.filter((k) => isActive(t, k, at));
+  };
+  /* The conversations on supervisor `s`'s list that may give up their place on it once it holds table.MAX_MANAGED: the
+     inactive ones, the longest idle first. With All on, no conversation gives up its place. */
   const roomOf = (s) => {
     const t = table.read(dir)[s];
     if (!t || t.all) return [];
     const at = now();
-    return t.manages.filter((k) => {
-      if (!keys.isClaude(k) || at - (t.since[k] || 0) < JUST_TICKED_MS) return false;
-      const c = byKey.get(k);
-      if (c && (c.open || BUSY_NOW[c.activity])) return false;
-      if (c && Array.isArray(c.work) && c.work.some((w) => w && w.running !== false)) return false;
-      return !asksUser((c && c.plan) || (t.paths && t.paths[k]) || '');
-    }).map((k) => ({ k, at: Number((byKey.get(k) || {}).lastActiveAt) || 0 })).sort((a, b) => a.at - b.at).map((x) => x.k);
+    return t.manages.filter((k) => !isActive(t, k, at))
+      .map((k) => ({ k, at: Number((byKey.get(k) || {}).lastActiveAt) || 0 })).sort((a, b) => a.at - b.at).map((x) => x.k);
   };
+  /* Why supervisor `s`'s list takes no more conversations now, or '': it has table.MAX_ACTIVE active ones, or it holds
+     table.MAX_MANAGED and none of them is inactive. */
+  const fullFor = (s) => {
+    const t = table.read(dir)[s];
+    if (!t) return '';
+    if (activeOf(s).length >= table.MAX_ACTIVE) return table.ACTIVE_FULL;
+    return table.fullReason(t) && !roomOf(s).length ? `${table.fullReason(t)}, and ${table.ROOMLESS}` : '';
+  };
+  /* isActive as table.js takes it, over the session table read last. */
+  const activeNow = (t, k) => isActive(t, k);
   const who = (k) => { const n = titleOf(k); return n && n !== k ? `"${n}" (${k})` : k; };
 
   /* Ticks `key` for `s`: the panel, a supervisor's own --take, "New conversations" (`byNew`) or a conversation it opened. */
   const tick = (s, key, opts = {}) => {
     const t = table.read(dir)[s];
     const r = table.tick(dir, s, key, { names: Object.assign(namesOf(t ? t.manages : []), namesOf([key])), paths: pathsOf([key]), title: titleOf(s),
-      room: t && table.fullReason(t) ? roomOf(s) : undefined, now: now(), opened: !!opts.opened, byNew: !!opts.byNew });
+      room: t && table.fullReason(t) ? roomOf(s) : undefined, active: activeNow, now: now(), opened: !!opts.opened, byNew: !!opts.byNew });
     if (r.outcome === 'ticked') changed();
     return r;
   };
@@ -189,7 +238,13 @@ function create(deps) {
     if (!key) {
       const hits = sessions.filter((c) => c.title === named).map((c) => c.key).concat(me.manages.filter((k) => me.names[k] === named));
       const found = [...new Set(hits)];
-      if (found.length !== 1) return refuse(found.length ? `${found.length} conversations have the title "${named}"; name one by its key` : `no conversation has the title "${named}"`);
+      if (!found.length) return refuse(`no conversation has the title "${named}"`);
+      /* Each by its key and folder: a supervisor has no other way to learn the key of one that is not on its list. */
+      if (found.length > 1) {
+        const each = found.slice(0, TITLE_HITS).map((k) => { const c = byKey.get(k); return c && c.cwd ? `${k} (in ${c.cwd})` : `${k} (folder not known)`; });
+        const more = found.length > TITLE_HITS ? `, and ${found.length - TITLE_HITS} more` : '';
+        return refuse(`${found.length} conversations have the title "${named}": ${each.join(', ')}${more}; name one by its key`);
+      }
       key = found[0];
     }
     const label = who(key);
@@ -202,8 +257,9 @@ function create(deps) {
       if (me.all && !(me.allSkip || []).includes(key)) return { outcome: 'submitted', reason: `All, including new ones, is on, so this supervisor manages ${label} already` };
       const r = tick(s, key);
       if (r.outcome === 'already') return { outcome: 'submitted', reason: `${label} was already ticked for this supervisor` };
-      if (r.outcome !== 'ticked') return refuse(`${label} was not ticked: ${r.reason}${r.outcome === 'full' ? '; untick one first' : ''}`);
-      return { outcome: 'submitted', reason: `${label} is now ticked for this supervisor in the Supervisor panel${r.unticked ? `; to make room, ${who(r.unticked)}, the conversation on the list idle longest, was unticked` : ''}` };
+      /* The room is the user's to make: a --drop of the supervisor's own needs the user's request as this one did. */
+      if (r.outcome !== 'ticked') return refuse(`${label} was not ticked: ${r.reason}${r.outcome === 'full' ? '; ask the user to untick one in the Supervisor panel first, or wait until one is no longer active' : ''}`);
+      return { outcome: 'submitted', reason: `${label} is now ticked for this supervisor in the Supervisor panel${r.unticked ? `; to make room, ${who(r.unticked)}, the inactive conversation on the list idle longest, was unticked` : ''}` };
     }
     if (me.all) return refuse('All, including new ones, is on, so this supervisor manages every conversation; turn it off first');
     if (!me.manages.includes(key)) return refuse(`${label} is not on this supervisor's list`);
@@ -245,9 +301,9 @@ function create(deps) {
     const how = c.why === 'handover' ? 'it was moved to you' : c.why === 'panel' ? 'the user chose you in the Supervisor panel'
       : c.why === 'takeover' ? 'the user agreed that you take it over' : c.why === 'opened' ? 'you opened it'
         : c.from ? 'its lead supervisor is no longer open or no longer manages it' : 'it had no lead supervisor';
-    const tools = keys.isOther(c.to);
+    const tools = keys.usesTools(c.to);
     notice(c.to, `${table.NOTICE_HEAD}, not a message from the user: you now lead ${who(c.key)}, as ${how}. `
-      + `Before you go on with what the user asked, send it a message with ${tools ? 'supervise_relay' : 'steward-relay.py'}; Agent Tower starts that `
+      + `Before you go on with what the user asked, send it a message with ${tools ? 'supervise_relay' : keys.relayScript(c.to)}; Agent Tower starts that `
       + 'message with a line saying how you came to lead it.');
   };
   const leadChanges = table.onLeadChange((list2) => { for (const c of list2) tellLead(c); changed(); });
@@ -256,7 +312,8 @@ function create(deps) {
    * Moves the conversations in `ids` that supervisor `asker` leads, or that have no lead, to conversation `to`, which
    * relay.js has checked the user asked for in `asker` (with `auto`, the one conversation `asker` moves on its own, its
    * reason `reason`), through table.js transfer: `to` leads them, becoming a supervisor if it was not one,
-   * and is told in one notice that lists them; a full list of `to` makes room as a tick does (roomOf). Answers as
+   * and is told in one notice that lists them; none is moved while `to`'s list has table.MAX_ACTIVE active ones, and a list
+   * of `to` that holds table.MAX_MANAGED makes room as a tick does (roomOf). Answers as
    * steward-relay.py --transfer reads it: { outcome: 'submitted', results: [{ key, title, outcome, reason }], targetLine }.
    */
   const transferFor = async (asker, to, ids, { auto = false, reason = '' } = {}) => {
@@ -265,7 +322,7 @@ function create(deps) {
     moving = to;
     let out;
     try {
-      out = table.transfer(dir, asker, to, ids, { names: namesOf(ids), paths: pathsOf(ids), title: titleOf(to), now: now(), label: who, room, auto, reason });
+      out = table.transfer(dir, asker, to, ids, { names: namesOf(ids), paths: pathsOf(ids), title: titleOf(to), now: now(), label: who, room, active: activeNow, auto, reason });
     } finally { moving = ''; }
     const results = out.results.map((r) => ({ key: r.key, title: titleOf(r.key), outcome: r.outcome, reason: r.reason }));
     const moved = results.filter((r) => r.outcome === 'moved');
@@ -275,9 +332,9 @@ function create(deps) {
       const how = auto ? `${who(asker)} moved ${them} to you without the user's request${reason ? `, giving its reason: ${reason}` : ''}`
         : `the user asked ${who(asker)} to move ${them} to you`;
       notice(to, `${table.NOTICE_HEAD}, not a message from the user: you now lead ${moved.map((r) => who(r.key)).join(', ')}, as ${how}. `
-        + `Before you go on with what the user asked, send each a message with steward-relay.py; Agent Tower starts that message with a line saying how you came to lead it.`);
+        + `Before you go on with what the user asked, send each a message with ${keys.relayScript(to)}; Agent Tower starts that message with a line saying how you came to lead it.`);
     }
-    const made = out.unticked.length ? ` Its list was full, so ${out.unticked.length === 1 ? 'the conversation idle longest on it was' : `the ${out.unticked.length} conversations idle longest on it were`} `
+    const made = out.unticked.length ? ` Its list held ${table.MAX_MANAGED} conversations, so ${out.unticked.length === 1 ? 'the inactive conversation idle longest on it was' : `the ${out.unticked.length} inactive conversations idle longest on it were`} `
       + `unticked to make room: ${out.unticked.map(who).join(', ')}.` : '';
     return { outcome: 'submitted', reason: '', results,
       targetLine: moved.length ? `${who(to)} ${out.supervisor ? '' : 'is a supervisor now and '}leads ${moved.length === 1 ? 'it' : 'them'}; Agent Tower sent it one notice that lists ${moved.length === 1 ? 'it' : 'them'}.${made}` : '' };
@@ -304,26 +361,41 @@ function create(deps) {
     latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),
     typedAt: (k, at) => (deps.typedAt ? deps.typedAt(k, at) : null),
     knows: (k, at) => (deps.knows ? deps.knows(k, at) === true : false),
-    room: (s) => roomOf(s), transfer: (asker, to, ids, o) => transferFor(asker, to, ids, o),
-    deliver: (k, text) => deps.deliver(k, text), rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
+    full: (s) => fullFor(s), transfer: (asker, to, ids, o) => transferFor(asker, to, ids, o),
+    deliver: (k, text) => deps.deliver(k, text), send: (k, text) => (deps.send || deps.deliver)(k, text),
+    rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
     resume: (k, text, o) => deps.resume(k, text, o), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
-    draft: (k, row, text, from) => deps.draft(k, row, text, from), archive: archiveIdle, list, tickOpened, notice,
+    draft: (k, row, text, from, asker) => deps.draft(k, row, text, from, asker), archive: archiveIdle, list, tickOpened, notice,
     sent: (s, k, at) => { if (k) lastSent.set(k, { s, at }); },
   });
   const noticer = notices.create({
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
+    /* How long the changes that wait for a batch wait (notice-batch.js); a unit test gives 0 to see each one at once. */
+    ...(Number.isFinite(deps.noticeBatchMs) ? { batchMs: deps.noticeBatchMs } : {}),
+    /* The reader of the files each conversation changed (overlap.js); a unit test gives its own to wait on its reads. */
+    ...(deps.overlaps ? { overlaps: deps.overlaps } : {}),
     limits: () => (deps.limits ? deps.limits() : []),
     /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
        turn it started is not taken for one the user started by typing after it. One that another place relayed, or
-       this one before a restart, is known from the record of its arrival. */
+       this one before a restart, is known from the record of its arrival. A message the conversation's lead sent it
+       through Agent Tower or with SendMessage (arrivedFrom's `messages`) is the lead's latest message when it came
+       later; such a message from anyone else, an observing supervisor's too, is no supervisor's. */
     started: (k) => {
       const e = lastSent.get(k);
       let from = null;
       try { from = deps.arrivedFrom ? deps.arrivedFrom(k) : null; } catch (_) { from = null; }
-      if (!e) return from && from.s && Number(from.at) > 0 ? { s: String(from.s), at: Number(from.at) } : '';
-      let came = 0;
-      try { came = deps.arrivedAt ? Number(deps.arrivedAt(k)) || 0 : 0; } catch (_) { came = 0; }
-      return came > e.at ? { s: e.s, at: came } : e;
+      let by = '';
+      if (!e) by = from && from.s && Number(from.at) > 0 ? { s: String(from.s), at: Number(from.at) } : '';
+      else {
+        let came = 0;
+        try { came = deps.arrivedAt ? Number(deps.arrivedAt(k)) || 0 : 0; } catch (_) { came = 0; }
+        by = came > e.at ? { s: e.s, at: came } : e;
+      }
+      const sentBy = from && from.messages && typeof from.messages === 'object' ? from.messages : null;
+      if (!sentBy) return by;
+      const st = table.state(dir), lead = leads.leadNow(st.table, st.leads, k, leads.candidates(st.table, k));
+      const asked = lead ? Number(sentBy[lead]) || 0 : 0;
+      return asked > (by ? Number(by.at) || 0 : 0) ? { s: lead, at: asked } : by;
     },
     /* A notice whose delivery is uncertain may have reached the supervisor, and is not sent again. */
     send: async (s, text) => { const r = await notice(s, text); return !!r && (r.outcome === 'submitted' || r.outcome === 'uncertain'); },
@@ -374,12 +446,21 @@ function create(deps) {
       return { outcome: table.read(dir)[s] ? 'ticked' : 'refused', reason: '' };
     },
     setSwitch,
-    /* Past the list's limit the rest are ticked one by one, each in the place of a conversation that gives up its own
-       (roomOf), until none can; { outcome: 'ticked' } or 'full' with how many were left out. */
+    /* Each one ticked joins the list, so it is active for an hour: past the list's limit of active ones, or past what it
+       holds, the rest are ticked one by one, as tick() takes them, until one is refused as full; { outcome: 'ticked' }
+       or 'full' with how many were left out and why. */
     selectAll: (s, list2) => {
       const t = table.read(dir)[s];
-      const all = [...new Set((t ? t.manages : []).concat(list2))];
-      if (!t || all.length <= table.MAX_MANAGED) {
+      if (!t) {
+        const take = [...new Set(list2)];
+        const first = take.slice(0, table.MAX_ACTIVE);
+        table.setManaged(s, first, namesOf(first), { dir, paths: pathsOf(first), title: titleOf(s), now: now() });
+        changed();
+        return first.length < take.length ? { outcome: 'full', left: take.length - first.length, reason: table.ACTIVE_FULL } : { outcome: 'ticked', left: 0, reason: '' };
+      }
+      const all = [...new Set(t.manages.concat(list2))];
+      const adding = all.length - t.manages.length;
+      if (all.length <= table.MAX_MANAGED && activeOf(s).length + adding <= table.MAX_ACTIVE) {
         table.setManaged(s, all, namesOf(all), { dir, paths: pathsOf(all), title: titleOf(s), now: now() });
         changed();
         return { outcome: 'ticked', left: 0, reason: '' };
@@ -414,7 +495,7 @@ function create(deps) {
   };
 
   return {
-    pass, take: () => relayer.take(), refresh, sessions: () => sessions, titleOf, roomOf, stewardsOf, managedBy, list, tickOpened, panel, now,
+    pass, take: () => relayer.take(), refresh, sessions: () => sessions, titleOf, isActive, activeOf, roomOf, fullFor, stewardsOf, managedBy, list, tickOpened, panel, now,
     /* A notice to supervisor `s` from Agent Tower, not from the user. */
     tell: (s, text) => notice(s, `${table.NOTICE_HEAD}, not a message from the user: ${text}`),
     /* A message from Agent Tower to conversation `k`, `text` saying it is not from the user. */
@@ -427,4 +508,4 @@ function create(deps) {
   };
 }
 
-module.exports = { create, DEAD_AFTER_MS, GONE_MS, JUST_TICKED_MS };
+module.exports = { create, DEAD_AFTER_MS, GONE_MS, JUST_TICKED_MS, RECENT_MS };

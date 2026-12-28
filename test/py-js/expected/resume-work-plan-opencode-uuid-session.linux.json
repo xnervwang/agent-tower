@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"Fix the bug\", \"state\": \"doing\"}]}\n",
+  "t.jsonl": "{\"type\":\"assistant_text\",\"timestamp\":\"2026-01-01T00:00:00Z\",\"text\":\"an ordinary reply\"}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

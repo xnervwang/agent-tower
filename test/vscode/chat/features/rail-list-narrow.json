@@ -1,0 +1,20 @@
+{
+  "id": "rail-list-narrow",
+  "what": "The rail on the right edge of a Claude Code and an OpenCode page in the chat's side bar, the page 300, 360, 399 and 400 pixels wide, where no room is kept for the rail while it is at rest: with the list of your messages open from its handle the rail is drawn and takes clicks, and no word of the log meets it, with your message, a reply, a shell call's row and a block of code, each running to the end of its lines, brought level with it in turn; closed by a click in the log, the log's column is as it was before the list was opened and the rail is not drawn",
+  "steps": [
+    "rail-list-narrow"
+  ],
+  "looks": [
+    "rail-list-01-claude-300-message",
+    "rail-list-02-claude-300-code",
+    "rail-list-03-claude-400-message",
+    "rail-list-04-opencode-300-message",
+    "rail-list-05-opencode-300-code",
+    "rail-list-06-opencode-400-message"
+  ],
+  "settings": [
+    "agentTower.chat.conversationNavigation"
+  ],
+  "commands": [],
+  "views": []
+}

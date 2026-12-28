@@ -313,7 +313,8 @@ function fakeProgram() {
       ok({ still_queued: waiting.map((w) => w.uuid).filter(Boolean) });
     } else if (req.subtype === 'get_settings' && !process.env.FAKE_NO_SETTINGS) {
       /* A program before get_settings (FAKE_NO_SETTINGS) answers it as any request it does not know. */
-      ok({ effective: {}, sources: [], applied: { model, effort: effortLevel || 'medium' } });
+      /* FAKE_NO_EFFORT: a program that names no effort it applies, as for a model that takes none. */
+      ok({ effective: {}, sources: [], applied: { model, ...(process.env.FAKE_NO_EFFORT ? {} : { effort: effortLevel || 'medium' }) } });
     } else if (req.subtype === 'apply_flag_settings') {
       const s = req.settings || {};
       if (Object.prototype.hasOwnProperty.call(s, 'effortLevel')) effortLevel = s.effortLevel || '';
@@ -1069,9 +1070,9 @@ async function launchPart({ eq, root }) {
     'with no claude on PATH the first of those places that has one is used, and when none has, the error says which setting names the program');
   }
   const a = L.argsFor({ session: { id: SID }, model: 'sonnet', effort: 'high', permissionMode: 'acceptEdits' });
-  eq(a.slice(L.STREAM_ARGS.length), ['--session-id', SID, '--model', 'sonnet', '--effort', 'high', '--permission-mode', 'acceptEdits'],
-    'a new conversation starts with its session id, the model, effort and permission mode');
-  eq(L.argsFor({ session: { resume: SID, id: SID }, effort: 'huge', permissionMode: 'yolo' }).slice(L.STREAM_ARGS.length), ['--resume', SID],
+  eq(a.slice(L.STREAM_ARGS.length), ['--session-id', SID, '--model', 'sonnet', '--effort', 'high', '--permission-mode', 'acceptEdits', '--allow-dangerously-skip-permissions'],
+    'a new conversation starts with its session id, the model, effort and permission mode, allowing a switch to Bypass permissions');
+  eq(L.argsFor({ session: { resume: SID, id: SID }, effort: 'huge', permissionMode: 'yolo' }).slice(L.STREAM_ARGS.length), ['--resume', SID, '--allow-dangerously-skip-permissions'],
     'an existing conversation is resumed, and an unknown effort or permission mode is left out');
   eq(['--include-partial-messages', '--permission-prompt-tool=stdio', '--setting-sources=user,project,local', '--replay-user-messages'].every((x) => L.STREAM_ARGS.includes(x)), true,
     'the program streams partial messages, asks permission over stdio, reads the user\'s, project\'s and local settings, and echoes messages back');
@@ -1081,7 +1082,7 @@ async function launchPart({ eq, root }) {
     'only the variables of a parent conversation are dropped');
   const l = launchOf({ name: 'Mine', program: '/opt/wrap', args: ['--aws-profile', 'test'], env: { AWS_REGION: 'us-west-2', AWS_PROFILE: 'other' } },
     { program: '/found/claude', args: L.argsFor({ session: { resume: SID } }), baseEnv: clean });
-  eq([l.command, l.args.slice(0, 3), l.args.slice(-2), l.env.AWS_REGION, l.env.AWS_PROFILE], ['/opt/wrap', ['--aws-profile', 'test', '--output-format'], ['--resume', SID], 'us-west-2', 'other'],
+  eq([l.command, l.args.slice(0, 3), l.args.slice(-3), l.env.AWS_REGION, l.env.AWS_PROFILE], ['/opt/wrap', ['--aws-profile', 'test', '--output-format'], ['--resume', SID, '--allow-dangerously-skip-permissions'], 'us-west-2', 'other'],
     'a channel\'s program, arguments (before the engine\'s) and variables (over the extension\'s) are used');
 }
 
@@ -1098,8 +1099,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   let chans = [channel('Fake')];
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config, CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: '99999999-9999-4999-8999-999999999999' };
   const storageDir = tmp('claude-storage');
-  /* Bypass permissions is allowed, as the window's settings allow it, so that its mode can be checked. */
-  const engine = createEngine({ env, storageDir, channels: () => chans, log: () => {}, claudeSettings: () => ({ allowDangerouslySkipPermissions: true }) });
+  const engine = createEngine({ env, storageDir, channels: () => chans, log: () => {}, claudeSettings: () => ({}) });
   const cwd = tmp('claude-conv-cwd');
   const records = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : []);
   const starts = () => records().filter((r) => r.args);
@@ -1115,7 +1115,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   const events = [];
   c.on((ev) => events.push(ev));
   const since = (n) => events.slice(n);
-  const shape = (evs) => evs.filter((e) => !['usage', 'text', 'reasoning'].includes(e.type)).map((e) => (e.type === 'userMessage' ? `user:${e.text}` : e.type));
+  const shape = (evs) => evs.filter((e) => !['usage', 'text', 'textEnd', 'reasoning'].includes(e.type)).map((e) => (e.type === 'userMessage' ? `user:${e.text}` : e.type));
   const replyOf = (evs) => evs.filter((e) => e.type === 'text').map((e) => e.delta).join('');
   try {
     {
@@ -1365,13 +1365,15 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
         ], 'a folder under the home folder, given by its path or its real path, is written from ~ in its own separators, Windows matching either case and either slash; one beside it, outside it, or under a home that is a root, as it is');
       }
       const fromInit = c.runsUnasked();
-      await c.setOption('mode', 'bypassPermissions');
+      await c.setOption('mode', 'plan');
+      const planBefore = c.runsUnasked();
+      await c.setOption('mode', 'bypassPermissions', { confirmed: true });
       const bypass = c.runsUnasked();
       await c.setOption('mode', 'plan');
       const plan = c.runsUnasked();
       await c.setOption('mode', 'acceptEdits');
-      eq([fromInit, bypass, plan, c.runsUnasked()], [false, true, true, false],
-        'runsUnasked() follows the permission mode: the init message\'s default asks, bypassPermissions does not, plan counts as not asking while Bypass permissions is allowed, acceptEdits asks');
+      eq([fromInit, planBefore, bypass, plan, c.runsUnasked()], [false, false, true, true, false],
+        'runsUnasked() follows the permission mode: the init message\'s default asks, plan counts as not asking only once Bypass permissions was confirmed in the conversation, bypassPermissions does not ask, acceptEdits asks');
       const err = await c.setOption('effort', 'huge').then(() => '', (e) => e.message);
       eq([c.options().find((o) => o.id === 'mode').value, err], ['acceptEdits', 'Unknown effort: huge'], 'the permission mode changes, and an unknown effort is refused');
       await c.setModel('claude/default');
@@ -1538,7 +1540,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     eq([await texts(), await texts({ upTo: u(5) }), (await H.userMessagesOf(branched)).map((m) => m.text)], [['ONE', 'FOUR'], ['ONE'], ['ONE', 'FOUR']],
       'a transcript a rewind branched replays the branch it went on with, and upTo ends the replay before that record');
     const L = require(path.join(root, 'src', 'engines', 'claude', 'launch.js'));
-    eq([L.argsFor({ session: { id: u(99), at: u(2) } }).slice(-2), L.argsFor({ session: { resume: sid, at: u(2) } }).slice(-4)],
+    eq([L.argsFor({ session: { id: u(99), at: u(2) } }).slice(-3, -1), L.argsFor({ session: { resume: sid, at: u(2) } }).slice(-5, -1)],
       [['--session-id', u(99)], ['--resume', sid, '--resume-session-at', u(2)]],
       'a rewind goes on from the record before the message; a new conversation has no record to go on from');
     const e9 = createEngine({ env, storageDir: tmp('claude-rewind-store'), channels: () => [channel('Fake')] });
@@ -2016,7 +2018,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const e15 = engineOf();
     eq(typeof e15.keepSupervisorChoice === 'function' && await e15.keepSupervisorChoice(sid, { model: 'claude/default', effort: 'low' }), true, 'a supervisor\'s choice is kept for a conversation not open here');
     const r2 = await argsAfter(e15, 'and again');
-    eq([r2.model, r2.effort, r2.mode], ['', 'low', 'acceptEdits'], 'and used when it starts, the program\'s own model as no --model at all');
+    eq([r2.model, r2.effort, r2.mode], ['default', 'low', 'acceptEdits'],
+      'and used when it starts, the program\'s own model as its default alias, so that a model the user settings name since does not replace it');
     await e15.dispose();
   }
 

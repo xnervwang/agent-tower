@@ -27,7 +27,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const paths = require('../paths');
-const { writeAtomic } = require('../shared/files');
+const { writeAtomic } = require('../../../src/files');
 
 const FILE = 'claude-limit-warnings.json';
 const KEY = /^(?:five_hour|seven_day):(\d{1,12}):(?:early|late)$/;

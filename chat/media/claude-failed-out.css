@@ -11,48 +11,48 @@
    two and a line with an error four, a line that sets its own --out-rows that many; one row more with out-spare. The
    exit code, where the row does not say it at its end, is the box's first line in the quiet ink. A Codex page keeps
    its own box. */
-body:not([data-agent="Codex"]) .tool-out.out-failed pre {
+body[data-look="panel"] .tool-out.out-failed pre {
   max-height: none;
 }
-body:not([data-agent="Codex"]) .tool-out.out-failed .out-fail {
+body[data-look="panel"] .tool-out.out-failed .out-fail {
   display: block;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   text-indent: max(var(--hang, 2ch), 2ch) hanging;
 }
-body:not([data-agent="Codex"]) .tool-out.out-failed .out-exit {
+body[data-look="panel"] .tool-out.out-failed .out-exit {
   display: block;
   color: var(--cc-quiet);
 }
-body:not([data-agent="Codex"]) .tool-out.out-failed .out-error {
+body[data-look="panel"] .tool-out.out-failed .out-error {
   color: var(--cc-error-text);
 }
 /* The spaces a line starts with and its first character, on one row with it. */
-body:not([data-agent="Codex"]) .tool-out.out-failed .out-word {
+body[data-look="panel"] .tool-out.out-failed .out-word {
   white-space: pre;
 }
-body:not([data-agent="Codex"]) .tool-out.out-held .out-fail {
+body[data-look="panel"] .tool-out.out-held .out-fail {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: calc(var(--out-rows, 2) + var(--out-spare, 0));
   line-clamp: calc(var(--out-rows, 2) + var(--out-spare, 0));
   overflow: hidden;
 }
-body:not([data-agent="Codex"]) .tool-out.out-held .out-fail.out-erring,
-body:not([data-agent="Codex"]) .tool-out.out-held .out-fail.out-near {
+body[data-look="panel"] .tool-out.out-held .out-fail.out-erring,
+body[data-look="panel"] .tool-out.out-held .out-fail.out-near {
   -webkit-line-clamp: calc(var(--out-rows, 4) + var(--out-spare, 0));
   line-clamp: calc(var(--out-rows, 4) + var(--out-spare, 0));
 }
-body:not([data-agent="Codex"]) .tool-out.out-held .out-fail.out-first {
+body[data-look="panel"] .tool-out.out-held .out-fail.out-first {
   -webkit-line-clamp: calc(var(--out-rows, 6) + var(--out-spare, 0));
   line-clamp: calc(var(--out-rows, 6) + var(--out-spare, 0));
 }
-body:not([data-agent="Codex"]) .tool-out.out-held pre.out-spare {
+body[data-look="panel"] .tool-out.out-held pre.out-spare {
   --out-spare: 1;
 }
 
 /* In a high contrast theme the box of a command whose row ends in its exit code has the error ink for its edge, which
    claude-row-look.css draws in --cc-well-border; the line between the command and its output keeps its own. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell:has(> .tool-head > .exit-code:not([hidden])) {
+body.vscode-high-contrast[data-look="panel"] .tool.cc-shell:has(> .tool-head > .exit-code:not([hidden])) {
   --cc-well-border: var(--cc-error-text);
 }

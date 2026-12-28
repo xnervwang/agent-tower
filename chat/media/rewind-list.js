@@ -1,0 +1,165 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The list of your messages to go back to before ("Rewind to before…"), as the Claude Code panel's new look draws it
+ * for /rewind and for Esc pressed twice in the empty box: your messages (typedMessages()), newest first, each on up to
+ * two lines with how long ago it was sent (agoText()); the latest is the current one, the arrows move the current one,
+ * Enter or a click picks it, and picking one goes back to before it.
+ *
+ * Any page can use it. draw() fills a dialog's content with the list and is what a Claude Code page's own dialog
+ * (claude-extras.js) draws; create() is the whole dialog, in the look of a Claude Code page's dialogs (the cl-cover and
+ * cl-dialog-box classes of claude-extras.css, the cl-rewind ones for the list), for a page without that part: chat.js
+ * makes one for an OpenCode page. The page loads it as window.RewindList, before claude-extras.js, which takes it as
+ * it starts, and after claude-signs.js, whose cross the dialog's close button draws.
+ */
+(function (root, factory) {
+  const node = typeof module === 'object' && module.exports;
+  const api = factory();
+  if (node) module.exports = api;
+  else root.RewindList = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  const TITLE = 'Rewind to before\u2026';
+  const EMPTY = 'No messages to rewind to yet';
+
+  /* The messages the list holds, the last of which a Claude Code page's Edit prompt and retry takes ({ id, text, at,
+     wakeup, origin, sender, sending, hidden }, chat.js), as the Claude Code panel picks them: messages typed into the
+     conversation that have words, including those a supervisor or Agent Tower passed on, whose records the panel takes
+     for typed ones; not a scheduled prompt, what another conversation or a subagent sent (its report and a task's end
+     notice among them), a message not sent yet or one taken back. */
+  const NOT_TYPED = new Set(['peer', 'subagent-message', 'subagent-report', 'task-notification']);
+  function typedMessages(list) {
+    return (Array.isArray(list) ? list : []).filter((m) => m && m.wakeup !== true && !NOT_TYPED.has(m.origin) && m.sender !== 'subagent'
+      && m.sending !== true && m.hidden !== true && String(m.text || '').trim());
+  }
+
+  /* How long ago, as the panel's list says it: just now, 30m ago, 2h ago, 3d ago. */
+  function agoText(ms) {
+    const m = Math.floor(Math.max(0, Number(ms) || 0) / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+  }
+
+  /*
+   * Fills `content`, the content of dialog box `box`, with the list of `list` (typedMessages(), oldest first), or says
+   * there is nothing to go back to. `el(tag, cls, text)` makes its parts; `time` is the host's time, which each
+   * message's `at` is told against; `ids` starts each row's id; `pick(id)` takes the message picked. The focus stays
+   * on the box, as the panel's new look keeps it there: the latest message is the current one, on the list's hover
+   * fill, the arrows pressed on the box move the current one and Enter picks it, and the pointer makes the row under it
+   * current. With the focus on a row, which a click gives it, the arrows move the focus from row to row.
+   */
+  function draw({ el, content, box, list, time, ids, pick }) {
+    const doc = content.ownerDocument || document;
+    if (!list.length) { content.replaceChildren(el('p', 'cl-dialog-message', EMPTY)); return; }
+    const ul = el('div', 'cl-rewind-list');
+    ul.setAttribute('role', 'listbox');
+    ul.setAttribute('aria-label', 'Messages');
+    for (const m of list.slice().reverse()) {
+      const row = el('button', 'cl-rewind-row');
+      row.type = 'button';
+      row.addEventListener('click', () => pick(m.id));
+      row.setAttribute('role', 'option');
+      row.dataset.itemId = m.id;
+      row.append(el('span', 'cl-rewind-text', String(m.text || '').trim()), el('span', 'cl-rewind-ago', agoText(time - Number(m.at || 0))));
+      ul.append(row);
+    }
+    ul.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const rows = [...ul.querySelectorAll('.cl-rewind-row')];
+      const i = rows.indexOf(doc.activeElement);
+      const next = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+      if (next) next.focus();
+    });
+    content.replaceChildren(ul);
+    const rows = [...ul.querySelectorAll('.cl-rewind-row')];
+    let now = 0;
+    const mark = (i) => {
+      now = Math.max(0, Math.min(rows.length - 1, i));
+      rows.forEach((r, j) => r.classList.toggle('cl-current', j === now));
+      ul.setAttribute('aria-activedescendant', rows[now].id);
+      if (typeof rows[now].scrollIntoView === 'function') rows[now].scrollIntoView({ block: 'nearest' });
+    };
+    rows.forEach((r, j) => {
+      r.id = `${ids}-${j}`;
+      r.addEventListener('mousemove', () => { if (now !== j) mark(j); });
+    });
+    mark(0);
+    box.addEventListener('keydown', (e) => {
+      if (e.target !== box || !box.contains(ul)) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(now + (e.key === 'ArrowDown' ? 1 : -1)); }
+      else if (e.key === 'Enter') { e.preventDefault(); rows[now].click(); }
+    });
+  }
+
+  /* The cross a Claude Code page's dialog draws (claude-signs.js), loaded on every page. */
+  const signs = () => (typeof module === 'object' && module.exports ? require('./claude-signs.js')
+    : typeof self !== 'undefined' && self.ClaudeSigns ? self.ClaudeSigns : null);
+
+  /*
+   * The dialog. deps: el(tag, cls, text); userMessages() the page's messages of yours ({ id, text, at, wakeup, origin,
+   * sender, sending, hidden }, oldest first), read each time it opens; now() the host's time; rewindTo(id) goes back to
+   * before message `id`; input, the message box, focused again when the dialog closes; before(), run as it opens, to
+   * close the page's other boxes. Esc, the close button and a press outside the box close it; picking a message closes
+   * it and then goes back.
+   */
+  function create(deps) {
+    const { el } = deps;
+    let dialog = null;
+    let seq = 0;
+    const onKey = (e) => {
+      if (!dialog || e.key !== 'Escape' || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    };
+    function close() {
+      if (!dialog) return;
+      dialog.cover.remove();
+      dialog = null;
+      document.removeEventListener('keydown', onKey, true);
+      if (deps.input && typeof deps.input.focus === 'function') deps.input.focus();
+    }
+    function open() {
+      if (typeof deps.before === 'function') deps.before();
+      close();
+      const cover = el('div', 'cl-cover');
+      const box = el('div', 'cl-dialog-box cl-rewind-box');
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', TITLE);
+      box.tabIndex = -1;
+      const head = el('div', 'cl-dialog-head');
+      const x = el('button', 'cl-icon-btn');
+      x.type = 'button';
+      x.title = 'Close';
+      x.setAttribute('aria-label', 'Close');
+      const S = signs();
+      x.append(S ? S.sign('close') : el('span', '', '\u00d7'));
+      x.addEventListener('click', close);
+      /* The same parts as the title bar of a Claude Code page's dialogs: a page's step and the title's slot, both
+         empty here, around the title. */
+      head.append(el('span', 'cl-dialog-step'), el('h2', 'cl-dialog-title', TITLE), el('span', 'cl-dialog-head-slot'), x);
+      const content = el('div', 'cl-dialog-content');
+      box.append(head, content);
+      cover.append(box);
+      cover.addEventListener('mousedown', (e) => { if (e.target === cover) close(); });
+      document.addEventListener('keydown', onKey, true);
+      document.body.append(cover);
+      const d = { cover, box, seq: ++seq };
+      dialog = d;
+      box.focus();
+      const list = typedMessages(typeof deps.userMessages === 'function' ? deps.userMessages() : []);
+      const time = typeof deps.now === 'function' ? deps.now() : Date.now();
+      draw({ el, content, box, list, time, ids: `cl-rewind-${d.seq}`,
+        pick: (id) => { close(); if (typeof deps.rewindTo === 'function') deps.rewindTo(id); } });
+    }
+    return { open, close, dialogOpen: () => !!dialog };
+  }
+
+  return { typedMessages, agoText, draw, create, TITLE, EMPTY, NOT_TYPED };
+}));

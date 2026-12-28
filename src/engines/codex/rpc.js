@@ -83,8 +83,9 @@ function createRpc(child, opts = {}) {
     if (!p) return;
     pending.delete(msg.id);
     if (p.timer) clearTimeout(p.timer);
-    if (p.onAnswer) { try { p.onAnswer(lineStart); } catch (e) { log(`codex answer to ${p.method}: ${(e && e.message) || e}`); } }
-    if (msg.error) p.reject(new CodexRpcError(msg.error, p.method)); else p.resolve(msg.result);
+    const error = msg.error ? new CodexRpcError(msg.error, p.method) : null;
+    if (p.onAnswer) { try { p.onAnswer(lineStart, error); } catch (e) { log(`codex answer to ${p.method}: ${(e && e.message) || e}`); } }
+    if (error) p.reject(error); else p.resolve(msg.result);
   }
 
   /* A line can be several megabytes (a long history) and arrive in many chunks, so only each new chunk is searched for
@@ -125,8 +126,10 @@ function createRpc(child, opts = {}) {
   if (child.stdin && typeof child.stdin.on === 'function') child.stdin.on('error', (e) => log(`codex app-server stdin: ${e.message}`));
 
   return {
-    /* timeoutMs 0 means no time limit. onId(id) is called with the request's id before it is written, and onAnswer(at)
-       with the byte where its answer's line starts, before the answer is given. */
+    /* timeoutMs 0 means no time limit. onId(id) is called with the request's id before it is written, and
+       onAnswer(at, error) with the byte where its answer's line starts and the error the request fails with (null for
+       a result), before the answer is given: as that line is read, ahead of the lines after it in the same chunk, which
+       are read before anything awaiting the answer goes on. */
     request(method, params, { timeoutMs = 60000, onId, onAnswer } = {}) {
       if (closed) return Promise.reject(new CodexRpcError({ code: CLOSED, message: 'codex app-server is not running' }, method));
       const id = nextId++;

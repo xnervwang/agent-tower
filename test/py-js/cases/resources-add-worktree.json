@@ -1,0 +1,31 @@
+{
+ "script": "resources",
+ "args": [
+  "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+  "add",
+  "{ROOT}/wt",
+  "--kind",
+  "worktree",
+  "--note",
+  "the fix"
+ ],
+ "files": {
+  "main/.git/HEAD": "ref: refs/heads/main\n",
+  "main/.git/objects/.keep": "",
+  "main/.git/refs/heads/.keep": "",
+  "main/.git/worktrees/wt/HEAD": "ref: refs/heads/wt\n",
+  "main/.git/worktrees/wt/commondir": "../..\n",
+  "main/.git/worktrees/wt/gitdir": "{ROOT}/wt/.git\n",
+  "wt/.git": "gitdir: {ROOT}/main/.git/worktrees/wt\n",
+  "wt/a.txt": "a",
+  "main/a.txt": "a"
+ },
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

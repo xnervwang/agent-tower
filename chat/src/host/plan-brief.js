@@ -10,10 +10,11 @@
  * Claude Code's plugin keeps one while the token mode gives it the plan and the brief (claude-work-plan.js values()).
  * Codex's plugin is written its config.json from the same switches (src/engines/codex/plugin.js settingsValues), and
  * keeps one while that turns both on; while another extension's copy of the plugin keeps the plans (plansFrom), that
- * copy's own settings decide, which this window does not read, so it says none.
+ * copy's own settings decide, which this window does not read, so it says none. Antigravity's plugin keeps one while
+ * the values the window writes for it (antigravity-work-plan.js values()) turn both on.
  */
 
-function keepsBrief(engine, { claudePlan, codexPlan, settingsValues } = {}) {
+function keepsBrief(engine, { claudePlan, codexPlan, settingsValues, antigravityPlan } = {}) {
   if (engine === 'claude') {
     const v = claudePlan.values();
     return v.enabled === true && v.brief === true;
@@ -21,6 +22,10 @@ function keepsBrief(engine, { claudePlan, codexPlan, settingsValues } = {}) {
   if (engine === 'codex') {
     if ((codexPlan.plansFrom() || []).length) return false;
     const v = settingsValues(codexPlan.settings());
+    return v.enabled === true && v.brief === true;
+  }
+  if (engine === 'antigravity' && antigravityPlan) {
+    const v = antigravityPlan.values();
     return v.enabled === true && v.brief === true;
   }
   return false;

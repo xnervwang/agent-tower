@@ -1,0 +1,18 @@
+{
+  "id": "focus-back",
+  "what": "Where the focus goes once a chat page has it back with nothing on it focused, as VS Code gives it back after another part of the window had it, as each agent's own panel puts it: on a Claude Code or OpenCode page with a request waiting and the focus last on its card, the answer it was last on or the one the card lights (the second answer after the menu of places closed as the focus left), the message box when the focus was last there, and the message box once nothing waits; on a Codex page nothing while a request waits unless the focus was last in the message box this page keeps under it, and the message box once nothing does. Back by a click on the log's empty room, as back by the tab on a Claude Code or OpenCode page, on the log on a Codex page; a click there with the page keeping the focus gives the log the focus, the answer lit staying lit, and Enter on the log answers the request with it. An OpenCode request card lights the answer the focus is on, as Claude Code's does",
+  "steps": [
+    "claude-place-menu-close",
+    "diff-answers",
+    "cx-tl-requests"
+  ],
+  "looks": [
+    "focus-back-01-claude-light",
+    "focus-back-02-opencode",
+    "focus-back-03-codex",
+    "focus-back-04-opencode-log"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

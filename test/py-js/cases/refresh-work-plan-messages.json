@@ -1,0 +1,18 @@
+{
+  "module": "refresh-work-plan",
+  "calls": [
+    { "function": "what_to_write", "args": ["{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"] },
+    { "function": "what_to_write", "args": ["{ROOT}/da ta/it's.json"] },
+    { "function": "message", "args": [170000, 171234, "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json", false] },
+    { "function": "message", "args": [960000, 961000, "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json", true] },
+    { "function": "message", "args": [170000, -1234567, "{ROOT}/p.json", 0] },
+    { "function": "message", "args": [-17000, 999, "{ROOT}/p.json", ""] },
+    { "function": "message", "args": [170000, 1234.5, "{ROOT}/p.json", [1]] },
+    { "function": "message", "args": [170000, 0.5, "{ROOT}/p.json", {}] },
+    { "function": "message", "args": [1000, 123456789012, "{ROOT}/p.json", "x"] },
+    { "function": "nag", "args": [195000, 196500, "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json", false] },
+    { "function": "nag", "args": [960000, 962000, "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json", true] },
+    { "function": "nag", "args": [170000, 170000, "{ROOT}/p.json", null] },
+    { "function": "nag", "args": [170000, 12.25, "{ROOT}/p.json", 1] }
+  ]
+}

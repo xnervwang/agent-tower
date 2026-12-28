@@ -298,4 +298,66 @@ async function run(t) {
   }
 }
 
-module.exports = { run, CLAUDE };
+/* In a page: the menu Codex's composer has open for "+" or "/", read from its Sketch row: { lines, sketch, icon }, the
+   lines of words in the list that holds the row, the row's own words, and whether the row shows an icon (an image or a
+   drawing); null while no row shows "Draw a sketch". The row is the largest element around those words no taller
+   than 40 pixels, and the list the first one around the row taller than 60. */
+function menuRows() {
+  const words = (e) => (e.innerText || '').replace(/\s+/g, ' ').trim();
+  const leaf = [...document.querySelectorAll('body *')].find((e) => e.getClientRects().length > 0 && words(e) === 'Draw a sketch');
+  if (!leaf) return null;
+  let row = leaf;
+  while (row.parentElement && row.parentElement.getBoundingClientRect().height <= 40) row = row.parentElement;
+  let list = row;
+  while (list.parentElement && list.parentElement !== document.body && list.getBoundingClientRect().height <= 60) list = list.parentElement;
+  return { lines: (list.innerText || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 40), sketch: words(row), icon: !!row.querySelector('img, svg') };
+}
+
+/*
+ * Codex's own side bar on a new chat's page, for the step side-sketch-official, in a VS Code with only that extension
+ * and its view about 320px wide, as run() has it: its "+" (Add files and more) opened, and "/ske" typed in its box,
+ * each with the rows its menu lists and a picture of the side bar, beside those of the chat sidebar's Sketch
+ * (lib/side-sketch.js). What was seen goes to <out>/side-sketch-official/codex.json.
+ */
+async function runSketch(t) {
+  const { check, shot, until, sleep, out, instance, note } = t;
+  const dir = path.join(out, 'side-sketch-official');
+  fs.mkdirSync(dir, { recursive: true });
+  let v = null;
+  const seen = { extension: cx.official() };
+  try {
+    const home = path.join(dir, 'codex-home');
+    fs.mkdirSync(home, { recursive: true });
+    fs.writeFileSync(path.join(home, 'config.toml'), CONFIG);
+    v = await instance('side-sketch-official', { install: [cx.official()], tower: false, extra: { CODEX_HOME: home } });
+    seen.version = await v.call('const x = vscode.extensions.getExtension("openai.chatgpt"); return x ? x.packageJSON.version : "";').catch(() => '');
+    await v.call('await vscode.commands.executeCommand("chatgpt.openSidebar"); return true;').catch(() => {});
+    await cc.internals.sideWidth(v, 320).catch(() => {});
+    const f = await until(() => sideFrame(v.page, 'openai.chatgpt'), 60000, 300);
+    if (!check(!!f, "side-sketch-official: Codex's side bar shows a new chat's page", f ? undefined : 'no page with a message box in 60 s')) return;
+    await cx.dismissDialogs(v.page).catch(() => {});
+    await cx.settled(f).catch(() => {});
+    const sketchRow = (m) => !!m && /^Sketch\b/.test(m.sketch) && m.icon;
+    await f.getByRole('button', { name: 'Add files and more' }).first().click({ timeout: 10000 }).catch(() => {});
+    seen.plus = await until(async () => { const r = await f.evaluate(menuRows).catch(() => null); return sketchRow(r) ? r : null; }, 10000) || await f.evaluate(menuRows).catch(() => null);
+    check(sketchRow(seen.plus), "side-sketch-official: Codex's \"+\" on its blank page lists Sketch with its icon", seen.plus);
+    await shot('side-sketch-official-01-codex', { on: v.page, part: SIDE, features: ['side-sketch-official'],
+      expect: "Codex's own view in the secondary side bar, in a VS Code where only Codex is installed, on a new chat's page with the menu of its + open; among its rows Sketch with its icon." });
+    await v.page.keyboard.press('Escape').catch(() => {});
+    await sleep(300);
+    await f.locator(BOX).last().click({ timeout: 8000 }).catch(() => {});
+    await v.page.keyboard.type('/ske').catch(() => {});
+    seen.slash = await until(async () => { const r = await f.evaluate(menuRows).catch(() => null); return sketchRow(r) ? r : null; }, 10000) || await f.evaluate(menuRows).catch(() => null);
+    check(sketchRow(seen.slash), "side-sketch-official: Codex's \"/\" finds Sketch for \"ske\", with its icon", seen.slash);
+    await shot('side-sketch-official-02-codex', { on: v.page, part: SIDE, features: ['side-sketch-official'],
+      expect: "Codex's own view in the secondary side bar on a new chat's page, \"/ske\" typed in its box and its menu showing Sketch with its icon." });
+    note(`side-sketch-official: "+" ${JSON.stringify(seen.plus)}; "/ske" ${JSON.stringify(seen.slash)}`);
+  } catch (e) {
+    check(false, "side-sketch-official: Codex's side bar was used without an error", (e && e.stack) || String(e));
+  } finally {
+    fs.writeFileSync(path.join(dir, 'codex.json'), JSON.stringify(seen, null, 1));
+    if (v) await v.close().catch(() => {});
+  }
+}
+
+module.exports = { run, runSketch, CLAUDE };

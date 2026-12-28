@@ -1,0 +1,60 @@
+{
+ "calls": [
+  {
+   "value": [
+    {
+     "description": "a plain value that continues on more lines test",
+     "name": "d-multi-again",
+     "title": "unclosed"
+    },
+    "Body.\n",
+    [
+     "frontmatter line 1 is indented but follows no key",
+     "frontmatter key 'name' appears more than once; the last one is used",
+     "frontmatter line 8 is not 'key: value'",
+     "frontmatter key 'title' has an unclosed quote"
+    ]
+   ]
+  },
+  {
+   "value": [
+    {
+     "description": "Folded block across lines with a test",
+     "name": "b-block",
+     "notes": "kept\nliteral"
+    },
+    "Body.\n",
+    []
+   ]
+  },
+  {
+   "value": [
+    {
+     "description": "Café \"quoted\" path\\x\ttab test",
+     "name": "it's quoted"
+    },
+    "Quoted body.\n",
+    []
+   ]
+  },
+  {
+   "value": [
+    {
+     "description": "Windows line endings test",
+     "name": "f-crlf"
+    },
+    "# Heading\nLone CR test\n",
+    []
+   ]
+  },
+  {
+   "value": [
+    {},
+    "---\nname: e-noclose\ndescription: never closed test\n",
+    [
+     "frontmatter has no closing '---' line"
+    ]
+   ]
+  }
+ ]
+}

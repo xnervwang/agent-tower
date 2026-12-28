@@ -1,0 +1,25 @@
+{
+ "agent": "codex",
+ "script": "mark-waiting",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "hook_event_name": "PermissionRequest",
+  "session_id": "01a2fa4e-0000-7000-8000-000000000003",
+  "turn_id": "t1",
+  "tool_name": "Edit",
+  "tool_input": {
+   "file_path": "/aé",
+   "old": 1.5,
+   "description": "x",
+   "z": [
+    null,
+    true
+   ]
+  }
+ },
+ "mask": [
+  "\"at\": \\d+"
+ ]
+}

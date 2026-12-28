@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * shared/host/text-width.js against plan_common.width in Python: the same count for a few titles, and, when a Python on
- * the table's Unicode version is here, the same count for every assigned code point.
+ * shared/host/text-width.js: the count for a few titles, and, when a Python on the table's Unicode version is here, the
+ * count Python's unicodedata gives every assigned code point (2 where east_asian_width is W or F, else 1), which is how
+ * the plugin's scripts counted width when they ran on Python and how build/width-table.py makes the table.
  */
 const cp = require('child_process');
 const path = require('path');
@@ -17,19 +18,16 @@ module.exports = async ({ eq, note, root }) => {
   eq(width(42), 2, 'text-width counts a number by its digits');
 
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: text-width was not compared with plan_common.width'); return; }
+  if (!python) { note('no Python 3.7 or later here: text-width was not compared with unicodedata'); return; }
   const script = [
-    'import sys, unicodedata',
-    'sys.path.insert(0, sys.argv[1])',
-    'import plan_common as C',
+    'import unicodedata',
     'print(unicodedata.unidata_version)',
-    "print(''.join(str(C.width(chr(c))) if unicodedata.category(chr(c)) != 'Cn' else '-'",
+    "print(''.join(str(2 if unicodedata.east_asian_width(chr(c)) in ('W', 'F') else 1) if unicodedata.category(chr(c)) != 'Cn' else '-'",
     '              for c in range(0x110000) if not 0xd800 <= c <= 0xdfff))',
   ].join('\n');
-  const hooks = path.join(root, 'shared', 'plugin', 'hooks');
-  const env = { ...process.env, PYTHONPATH: [hooks, path.join(root, 'shared', 'plugin', 'claude')].join(path.delimiter) };
-  const run = cp.spawnSync(python, ['-B', '-c', script, hooks], { encoding: 'utf8', env, maxBuffer: 8 << 20 });
-  if (run.status !== 0) { note(`plan_common did not load here (${(run.stderr || '').trim().split('\n').pop()})`); return; }
+  const run = cp.spawnSync(python, ['-B', '-c', script], { encoding: 'utf8', maxBuffer: 8 << 20 });
+  eq([run.status, (run.stderr || '').trim()], [0, ''], 'Python reads every code point\'s width from unicodedata');
+  if (run.status !== 0) return;
   const [version, counts] = run.stdout.split('\n');
   if (version !== UNICODE) {
     note(`this Python's Unicode is ${version}, the table's ${UNICODE}: the comparison over every code point was skipped`);
@@ -42,5 +40,5 @@ module.exports = async ({ eq, note, root }) => {
     const py = counts[i++];
     if (py !== '-' && py !== String(width(String.fromCodePoint(c)))) differ.push(c.toString(16));
   }
-  eq(differ.slice(0, 5), [], 'text-width and plan_common.width count every assigned code point the same');
+  eq(differ.slice(0, 5), [], 'text-width and unicodedata count every assigned code point the same');
 };

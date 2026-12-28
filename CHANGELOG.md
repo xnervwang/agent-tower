@@ -1,5 +1,837 @@
 # Changelog
 
+## 2.19.0 - 2026-12-28
+
+### New
+
+- In the **Scheduled tasks** view, each task shows its full number (for example, `#3`) before its name, even when the view is narrow. The runs tab and edit form use the number in their titles (`Runs of #3 "Morning triage"` and `Edit #3 "Morning triage"`), and the **Delete**, **Resume**, **Approve** and **Reject** dialogs, their failure notices and the task's card in a chat page's **Agent map** show it too. A new task gets the lowest unused number on the machine, which can be a deleted task's number, and tasks from earlier versions are numbered in the order they were made. When a model lists its conversation's scheduled tasks, each line starts with the task's number, and you can ask it to change or stop a task by number.
+
+### Changes
+
+- When VS Code's panel shows tabs as icons, the **Scheduled tasks** tab now uses a calendar in the same style as Agent Tower's other icons instead of VS Code's built-in one.
+
+### Fixes
+
+- On a Codex request card, a placeholder too wide for its box, such as "Tell Codex what to do instead", now ends in an ellipsis instead of stopping mid-word.
+- Hover text in the dependency graph and the **Agent map** now says "1 row waits", "1 subagent running" and "1 message" instead of the plural.
+- The status bar messages shown while background conversations move to a new version of Agent Tower now fit in a narrow window instead of being cut off mid-word.
+- In a narrow **Conversations** list, a setting name in a note now breaks only after one of its dots, as in `agentTower.chat.opencode.path`.
+- An OpenCode conversation whose tab this window has closed, while the background process keeps it, is no longer shown as open in another window, and it now goes to **Recently closed**, where **Delete Now** deletes it.
+- Reopening a Claude Code conversation no longer shows a message that no effort setting was saved for it.
+- The **Slash commands** dialog no longer shows "Unsupported: get_skills_dialog".
+- In the **Conversations** list, a row's hover now lists each process once.
+- On a Codex page, a request that takes the message box's place now sits right above **Work locally** in a short conversation too, instead of under the last message with empty space below it.
+- OpenCode pages no longer turn the message box and **Send** button red in **Bypass permissions**, which is their default for new conversations.
+- With forced colours on, the message box's **+**, **/**, **Send** and **Stop** buttons and a reply's **Copy** icon are now drawn.
+- When the **Agent map** is open, its shade now covers the scroll buttons at the right edge of the page too.
+- On the plan bar, the supervisor's label is now readable in light themes, including High Contrast Light.
+- On a blue status bar, as in the Dark+ and Light+ themes, "N conversations need you" now uses the bar's own text colour when its blue would be too faint to read, unless you set a colour in `agentTower.statusBar.attentionForeground`.
+- In the **New Scheduled Task** form, an error such as "Give the task a name." after **Create** now changes as you edit the form to name what is still missing, and clears when nothing is. The form's two checkboxes line up with their labels.
+- A scheduled task's approval card now shows its permission mode as the chat page's menu labels it, such as **Bypass permissions**, instead of the stored setting.
+
+## 2.18.1 - 2026-12-27
+
+### Changes
+
+- In VS Code's activity bar, the **Agent Files** view's icon is now a row of books instead of the built-in library icon, the same size as Agent Tower's other icons.
+
+### Fixes
+
+- In the **New Scheduled Task** form, the conversation list omits temporary and sub-agent conversations as well as those archived in the session list, even when another VS Code window still lists them. Previously, the form could offer `<title> — Antigravity` for a conversation that was no longer there, so a task created for that conversation was paused on the first run.
+
+## 2.18.0 - 2026-12-27
+
+### New
+
+- When Claude Code offers a fix, the **Account and usage** dialog shows a Fix button, labeled as in Claude Code (such as **Fix this**), under the current period's advice in **What's contributing to your limits usage?**. The button stays hidden while a permission request is pending, the conversation is read-only or another program has it open. Clicking the button closes the dialog and sends the fix to the conversation with any effort change applied, but the page shows Claude Code's warning if it can't send the whole fix. In **View details** for a conversation in the **Conversations** list, **Open session to fix** takes you from the same advice to that conversation's **Account and usage** dialog.
+
+## 2.17.0 - 2026-12-27
+
+### New
+
+- On all chat pages, a "Skills: a · b" line appears under the turn's last reply, to the right of **Copy** and **Bookmark**, only if the agent reads a skill during that turn: each skill's first read adds its name as a link to its `SKILL.md`. On Codex pages, including **Focus** view, a command that reads `SKILL.md` uses the official Codex panel's labels: **Reading \<skill name\> skill** while it runs and **Read \<skill name\> skill** when it finishes. When `agy` reads a skill's `SKILL.md` on an Antigravity page, a **Skill** row shows the skill's name. On Claude Code pages, the **Account and usage** dialog shows the Claude Code panel's **What's contributing to your limits usage?** breakdown by skill, subagent, plugin and MCP server only for accounts that aren't signed in through a cloud provider.
+
+### Changes
+
+- `agentTower.chat.rememberModelPerConversation` and `agentTower.chat.rememberEffortPerConversation` are removed from your configuration.
+- In a supervisor conversation, the supervisor checks what you're asking before passing a message on, and assigns work only when you ask it to. If your intent is unclear, the supervisor treats the message as discussion. For questions and discussion, it answers directly or shows a plan. When the supervisor passes either kind of message to another conversation, it sends the message as a question and asks that conversation to answer without changing anything.
+
+### Fixes
+
+- Each agent's existing conversations reopen with their last model and effort, even if you change either elsewhere or update the defaults. When Agent Tower has no record for a Claude Code conversation, it uses the model from its last reply. If it can't read that model, it uses the settings for new conversations and says so on the chat page.
+
+## 2.16.0 - 2026-12-27
+
+### New
+
+- **Archive Closed Rows** moves closed rows to the plan's archive now instead of a day after they close. The command is in the **Work plan** view's title bar and in the plan bar's right-click menu on chat pages. In the **Supervisor** panel's heading, the command applies to every conversation the supervisor leads. The confirmation dialog shows how many rows will move and where.
+
+## 2.15.1 - 2026-12-27
+
+### Fixes
+
+- After an Agent Tower update, a conversation page no longer comes up empty if its history arrives while the page is still opening.
+
+## 2.15.0 - 2026-12-27
+
+### New
+
+- For Claude Code, Codex, OpenCode and Antigravity, new conversations start with the model and effort set for that agent, or the last-used values where the settings are empty. **Set as default for new conversations**, the last item in the model menu, saves both current values to the agent's settings.
+
+### Changes
+
+- In the **Conversations** sidebar, an archived conversation stays in **Archived sessions** when it receives a message or runs again. **Unarchive** moves it back to **Ungrouped**.
+- On update, Agent Tower uses the value of `agentTower.chat.model` to set the default model for new conversations with the agent named in that value, then removes the old setting.
+
+## 2.14.3 - 2026-12-26
+
+### Changes
+
+- On OpenCode pages, `agentTower.chat.opencode.askPermissions` is now off by default, as in OpenCode's own app. Your OpenCode permission rules govern file edits, commands, web fetches, and reads or writes outside the project. Without those rules, OpenCode runs these actions without asking and prompts only before reading `.env` files.
+- On OpenCode pages, messages waiting behind a turn stay queued when you stop it with Esc or the stop button, as in OpenCode's own app. They go first, in order, when you send your next message.
+- On a supervisor's request, a conversation's tab now opens in the VS Code window whose workspace holds the conversation's folder most closely.
+- On Claude Code, OpenCode and Antigravity pages, the mode button under the message box is only as wide as its label, as in the Claude Code panel.
+- Long Claude Code conversations open faster because Agent Tower no longer reads the transcript once for each `claude --bg` session started by another conversation.
+
+### Fixes
+
+- On OpenCode pages, the turn's error says when OpenCode loses its connection to its own server, without the **Model unavailable** label. Agent Tower restarts OpenCode once no turn is running.
+- On OpenCode pages, each message is limited to 7 MB of text, files and images combined. The page refuses a file that would go over the limit and shows why; if the message is still too large, it stays in the message box.
+- On OpenCode pages, keyboard focus stays in a file you open from `/instructions`, `/skills` or `/mcp` instead of sometimes going back to the conversation.
+- When a supervisor asks for a conversation's tab and no VS Code window opens it, the answer to the supervisor now says that no tab opened and why.
+- In a long Claude Code conversation, the **Agent map** keeps listing `claude --bg` sessions started long ago while they run, also after the conversation is opened again.
+- Renewing the Amazon Bedrock API key now restarts OpenCode even when the new key is as long as the old one.
+
+## 2.14.2 - 2026-12-26
+
+### Fixes
+
+- A conversation page reloads the full history from the agent if the background process cannot read the log, if no log was written, or if the history fails to load when the conversation opens.
+
+## 2.14.1 - 2026-12-26
+
+### Fixes
+
+- The full history now appears when you open a conversation during the new background process's takeover after an update. Since Agent Tower 2.0.0, cleanup at the end of the takeover could delete the conversation's log and leave the page empty. That cleanup now keeps every log a background process is still writing.
+- Agent Tower now accepts a supervisor's request to start a conversation in a new Git worktree, with or without a base. Claude Code and Antigravity supervisors use `steward-relay.js --open … --worktree <name>`; Codex and OpenCode supervisors use `supervise_open` with `worktree`. Agent Tower previously refused the request, saying the supervisor had not confirmed the call.
+- After creating a scheduled task, a conversation no longer asks whether you approved it. Agent Tower's reply and instructions tell the conversation to check its task list, which now shows whether you approved each task.
+
+## 2.14.0 - 2026-12-26
+
+### New
+
+- In the **Conversations** sidebar, right-click a running conversation's row and choose **Stop...** to open a dialog that lists what stops and what keeps running before you confirm. For Claude Code, stopping ends the turn, background commands, Monitors and background sub-agents, then the conversation's `claude` process; for Codex, OpenCode and Antigravity, it ends the turn and any background work the agent can stop on its own, while the program shared by other conversations keeps running. Work started outside the agent's program keeps running, including detached commands, `claude -p` workers and `claude --bg` sessions. If messages you sent during the turn are still waiting, the dialog lists them and lets you choose **Stop and Keep Messages** (the default) or **Stop and Discard Messages**.
+
+### Fixes
+
+- When Antigravity or OpenCode is not running, Agent Tower's background process logs a failure to list its conversations only once. Previously, the same log line could appear about every 20 seconds.
+
+## 2.13.3 - 2026-12-26
+
+### Fixes
+
+- Each Codex supervisor receives one notice when Codex asks you to trust Agent Tower's hooks again, regardless of how many VS Code windows are open.
+
+## 2.13.2 - 2026-12-26
+
+### Fixes
+
+- After an update, Agent Tower's old background process hands over the conversation and exits even when the current turn runs in a process started outside the conversation. Previously, if another tool kept that process running, the old background process never exited and blocked the handover. The new background process follows the still-running process. Agent Tower reports any messages still waiting for that turn as not delivered.
+- Listing conversations for the first time after an Agent Tower update no longer stalls the VS Code window or delays message delivery for several seconds.
+- When a supervisor's relayed message or a message from another conversation reaches a Claude Code conversation whose turn is running in another Claude Code process, the sender sees that delivery failed because the other process must release the conversation first. This matches the notice on the direct background route; messages sent through a VS Code window or a newer background process during an update used to be reported as delivered.
+
+## 2.13.1 - 2026-12-26
+
+### Changes
+
+- When a supervisor sends a message to a conversation it leads, the background process restarts the conversation's program if it has stopped. No tab opens, and the conversation receives the message. For archived conversations, temporary conversations with closed tabs, and conversations open in another program, the supervisor's reply explains why the program stays stopped. The supervisor decides on its own whether to reopen a conversation it leads; for a conversation outside its list, you have to name it.
+
+### Fixes
+
+- On Windows, Agent Tower treats a folder's short name (such as `RUNNER~1`) and its long name as the same folder. A supervisor that asks for a tab finds the VS Code window for that folder, and the folder list for a new scheduled task shows it once.
+- On a conversation page, a turn could still appear to be running if it ended while the VS Code window was disconnected from Agent Tower's unresponsive background process. The page now shows missed replies and the turn's current status when the window reconnects.
+- Agent Tower's background process now rereads `~/.claude.json` only after the file changes. It used to read the whole file, which can be several megabytes, each time it checked whether Claude Code trusts a folder. Those reads no longer make the VS Code window sluggish or delay messages when several conversations write output at once.
+- When Antigravity is not installed, Agent Tower's background process logs that only once.
+
+## 2.13.0 - 2026-12-25
+
+### New
+
+- A supervisor can start a conversation in any folder on this machine with `steward-relay.js --open` or `supervise_open`. Agent Tower's background process runs it without a tab even when no VS Code window is open. If the supervisor requests a tab with `--tab` or `--show`, or with the tool's `tab` or `show` parameter, the conversation starts only if the requested folder is the first folder of a VS Code window.
+
+### Changes
+
+- When a temporary conversation opened by a supervisor has finished its last turn and has no open tab, the background process starts a grace period. It deletes the conversation once the grace period in `agentTower.temporaryConversations.deleteAfterMinutes` has passed (10 minutes by default). A new message or turn cancels the pending deletion. If the conversation already has no tab, `--close` starts the grace period immediately without asking you.
+- A supervisor opens a temporary conversation for a one-off task without asking you. For an ordinary conversation, it asks whether you want to start it and whether you want a tab.
+- A conversation cannot join a supervisor's list while 100 on the list are active. A conversation already on the list stays there when it becomes active again. This behavior is described in the tooltip on the active count in the **Supervisor** panel, the handbook and the supervisor skill.
+- A running supervisor gets a notice when Agent Tower updates its skill, with the path of the skill file; a Claude Code supervisor uses its Read tool for it, because its Skill tool returns the copy it loaded before. After context compaction, Agent Tower reminds a Claude Code or Codex supervisor to reread the file if its loaded copy is older than the installed skill. If an OpenCode or Codex supervisor's plugin process is older than the installed version, Agent Tower warns the supervisor that its tools may lack parameters and its conversation process needs a restart.
+- A Codex supervisor gets a notice directly from Agent Tower when Codex waits for you to trust Agent Tower's hooks again, for example after an upgrade. The notice says the supervisor's list will not arrive and its skill may have changed. It tells the supervisor to ask you to trust the hooks.
+- When a lead's message starts a turn in a conversation it leads, the lead gets a `finished its turn` notice at the end. This applies to messages sent through Agent Tower or `SendMessage`, as well as relayed messages.
+- The background process places a supervisor's suggested answer in the window showing the supervisor. If there is no such window, it uses the conversation's window when available and another window otherwise. The supervisor's reply says where the suggestion went.
+- A supervisor cannot take or drop a conversation by title if more than one matches. The refusal lists the key and folder of each match. When its list is full, the supervisor asks you to untick a conversation in the **Supervisor** panel or wait until one is no longer active. On Windows, an Antigravity supervisor gets a notice each turn naming the Node program to use for its scripts.
+- The supervisor skill for Claude Code, Codex, OpenCode and Antigravity now matches the scripts' short form for an unchanged list, lead and observer lines, notice to a new lead, and wait time for each request.
+- The background process stops a conversation's program after 30 minutes with no window showing it and nothing pending. To deliver a message from another conversation, it starts the program again without opening a tab. Exceptions are archived conversations, temporary conversations whose tabs have closed, messages that Claude Code's `crossSessionInbound` setting refuses or holds, and Claude Code conversations open in another program such as a terminal. In those cases, the sender is told why the message cannot be delivered.
+
+### Fixes
+
+- In the conversation list, an OpenCode conversation held by the background process used to show as closed as soon as the list appeared. It now counts as open and stays out of **Recently closed**, as Claude Code and Codex conversations do.
+- If the first message fails after a supervisor starts a conversation, the reply confirms that the conversation opened and gives its key. The supervisor uses the key to resume the conversation. If nothing accepts an `--open` request, the reply says so and tells the supervisor what would handle the request.
+- A supervisor's list tells the supervisor when it gains or loses the lead of a conversation, even when the list omits that row. Under **New conversations**, Codex, OpenCode and Antigravity supervisors now get the plan summary and folder for each conversation, as Claude Code supervisors do. Both the list and the **Supervisor** panel count a Claude Code conversation whose process has exited as active for one hour after its last message.
+- When you ask a supervisor to move or rename a conversation, its reply includes the time and your words from the message it acted on.
+- A Codex conversation started without wake-up support omits `set_wakeup` from its tools and gives the reason if a caller tries to use it. Previously, the tool reported that it had set a wake-up that never arrived.
+- OpenCode handoff and wait-for-you reports end with a closing line so the supervisor can tell where the text you typed begins. When a supervisor reads a Codex, OpenCode or Antigravity conversation with `--said`, the output includes messages received during the current turn so the supervisor does not send them again.
+- `steward-relay.js --model <key> --effort <effort>` changes only the effort when a supervisor runs it with no model in Windows PowerShell. Previously, PowerShell 5.1 dropped the empty model argument and the script returned its usage.
+- On Windows, deleting a conversation removes its Git worktrees and their local branches even when the temporary folder's path uses a short name such as `RUNNER~1`. Agent Tower previously missed these worktrees because Git lists them by their long names.
+
+## 2.12.0 - 2026-12-25
+
+### New
+
+- On OpenCode pages, new conversations start with the model you last picked across those pages, whether you used the model menu, a **Recent models** row, the picker before the first message, or **Choose Model for New Conversations**. A new conversation uses the effort you last picked for that model, and switching back to a model restores its last effort. Previously, only the last two choices set the model for new conversations, and neither saved the effort.
+- On Claude Code pages, picking an effort other than **Max** sets the default effort for new conversations that use that model. Agent Tower saves it in the same settings Claude Code's own panel uses. With `agentTower.chat.rememberEffortPerConversation` on (the default), each conversation reopens with its own effort.
+
+### Changes
+
+- On chat pages, picking a model updates `agentTower.chat.model` in its current scope (user or workspace) if the setting already names a model for the same agent. For Claude Code and Codex, **Choose Model for New Conversations** also sets `model` in Claude Code's `settings.json` or Codex's `config.toml`. For OpenCode, it saves the choice to the **Recent models** list.
+- On Claude Code pages, hovering over the context ring shows `Click to see what fills the context. You can compact from there.`; only the first sentence appears when the conversation cannot be compacted. The ring's percentage and the first line of the hover both use the auto-compact point, as Claude Code's panel does. Until the context window is known, hovering over the empty ring shows the number of tokens in context.
+- On OpenCode pages, a retry after a rate limit shows the provider's message, as it does in the terminal interface. **Server overloaded** appears only for a 529 response.
+
+### Fixes
+
+- On Claude Code pages, reopening a conversation could show 266% context usage because the page assumed a 200k window for a 1M-token model such as `global.anthropic.claude-opus-5-5[1m]`. The page now uses the window Claude Code reports, or 1M for a model marked `[1m]`, and shows no percentage while the window is unknown.
+- On Claude Code pages, if context usage does not load within 40 seconds, the hover shows a timeout message in place of **Loading context usage…**. Hover again to retry. If Agent Tower's background process hands over to a newer one, any pending context usage request ends immediately.
+- On OpenCode and Antigravity pages, account usage and spend limits appear as notices that offer **Switch model**. Previously, the page showed **Model unavailable** and offered **Try again**. These limits include Anthropic's monthly spend limit, OpenAI's quota, ChatGPT and OpenCode Go limits, free or workspace limits, and a model's spend limit. Claude Code pages use notices without **Try again** for Claude subscription limits such as `You've hit your limit`.
+- On OpenCode pages, a sign-in failure shows the provider's message instead of just `provider authentication required`, and **Model not enabled** appears when you lack access to the model. **Switch model** replaces **Try again** for OpenAI's `The model does not exist` on OpenCode pages and for Bedrock's `on-demand throughput isn't supported` on both OpenCode and Claude Code pages.
+- On Claude Code pages, Agent Tower takes over a conversation after an update when it can, even if the previous version's background process started `claude`. Otherwise, messages wait on the page below the process name, and **Switch now** stops that process. Supervisors and other conversations now get a report that the message was not sent; previously, Agent Tower reported that it had sent the message while it was waiting.
+- On OpenCode pages, a new conversation keeps the model you picked even if the window reloads before you send the first message.
+- On Codex pages, a new conversation uses the model in `config.toml` even after another window, Codex's own panel, or the `codex` command changes the model in that file.
+- On Claude Code pages, messages no longer wait many minutes when a new background process takes over from one running the same version of Agent Tower. Each conversation moves immediately with its `claude` process still running. It can move mid-turn or with background work still running, without waiting for an answer to a pending permission request or question. The old process exits after the last conversation moves, and Agent Tower removes leftover folders from stopped background processes.
+
+## 2.11.1 - 2026-12-25
+
+### Changes
+
+- The daily tip now also covers features added in 2.3.0 to 2.11.0, such as the **Scheduled** filter, the **Table** view of **Agent map** and the **Agent Files** view; there are 47 tips in all.
+
+### Fixes
+
+- The daily tip about **Agent map** says to open it from the background pill under the message box. It used to point to the button after **Focus**, which 2.9.2 removed.
+- On OpenCode and Antigravity pages, Bedrock's rate-limit errors, such as `Too many tokens, please wait before trying again.`, were shown as **Conversation too long for this model**. They now show as **Throttled**.
+- After an update with **Restart Extensions**, VS Code shows the views and menus of the earlier version until the window reloads. Agent Tower now says when a view is missing and offers **Reload Window**.
+
+## 2.11.0 - 2026-12-25
+
+### New
+
+- In the activity bar, the library icon (a row of books) opens **Agent Tower - Agent Files**, where you can browse the skills, rules, agents, commands and prompts your agents read. When you open the view or select **Refresh**, it reads the folders listed in `docs/agent-files.md` and groups them under **User** for your home folder, **Workspace** for each workspace folder, and **Plugins** for installed plugins. **New Skill** makes a skill folder with a `SKILL.md`, and **New Rule** makes a rule file. Outside **Plugins**, you can use **Rename...** and **Delete**; opening an item under **Plugins** warns you that a plugin update overwrites it.
+
+### Changes
+
+- On its chat pages and in its background process, Agent Tower delivers messages from other conversations directly, even in Claude Code's **Bypass permissions** mode, in Codex's **Full access** mode or when OpenCode runs tools without asking. These messages skip the message box and still start with `Message from "<title>" (<key>), not from the user:`. The sender gets the message back with a reason only when the receiving Claude Code conversation has `crossSessionInbound` set to `"hold"` or is waiting for you to trust its folder.
+- In Claude Code conversations, the **Mode** menu always lists **Bypass permissions** in red; the option used to appear only when `agentTower.chat.claude.allowDangerouslySkipPermissions` was on, but that setting is gone and any saved value has no effect. If the conversation has never used **Bypass permissions**, Shift+Tab skips it and choosing it from the menu shows the warning "Enter Bypass permissions?": the conversation will run every command without asking, including editing or deleting files, running scripts and accessing the internet, and will carry out requests from other conversations. Once the conversation has used **Bypass permissions**, both the menu and Shift+Tab switch to it without the warning, including when the conversation starts in that mode through `agentTower.chat.claude.initialPermissionMode` or Claude Code's `permissions.defaultMode`, reopens in that mode, or is copied from a conversation in that mode.
+
+### Fixes
+
+- When Agent Tower cannot write VS Code's `service-worker.js` to raise the request limit, its notice tells macOS users to turn on **Terminal** in **System Settings** > **Privacy & Security** > **App Management**, then run the command in **Terminal**. Without that permission, macOS returns `Operation not permitted` even with `sudo`. On Windows, the notice tells you to run the command in **PowerShell** opened with **Run as administrator**. In a local desktop window, **Change It in an Editor** now tells you to choose **Retry as Sudo** on macOS and Linux or **Retry as Admin** on Windows; on macOS, this works without App Management permission because VS Code writes the file itself. VS Code cannot use your password from a remote window to retry a save on your local computer, so the notice offers only **Copy the command** there. For read-only snap installations of VS Code, Agent Tower skips the notice and writes only a line to its output channel.
+- The day's tip on a new conversation's page now fits in two lines in a 260px-wide sidebar: 12 tips (11 in English and one in Simplified Chinese) that took three lines are shorter.
+- **Developer: Reload Webviews** no longer leaves a Codex conversation on `Opening… Drawing the conversation` when its first message was sent from a new conversation's page in a chat tab or the **Agent Tower Chat** sidebar view.
+
+## 2.10.0 - 2026-12-25
+
+### New
+
+- When a Codex channel names no program, Agent Tower searches Codex's VS Code extension, then `PATH`, then the installers' folders for `codex`; on macOS and Windows, it now tries OpenAI's ChatGPT desktop app last. On macOS, Agent Tower checks `ChatGPT.app` before `Codex.app` (the app's earlier name) and checks `/Applications` before `~/Applications` for each. On Windows, each time Agent Tower starts Codex from the desktop app, it runs `codex.exe` from the most recently changed folder under `%LOCALAPPDATA%\OpenAI\Codex\bin` to pick up app updates. In **Agent Tower: Show Status**, the `Codex program` line now lists the installers' folders when Agent Tower cannot find `codex`; on macOS and Windows, it also lists the desktop app, as does the missing-Codex message, or says `in the ChatGPT desktop app` when Agent Tower finds `codex` there.
+
+### Changes
+
+- On Claude Code pages, Agent Tower remembers the first permission mode shown for each conversation. The page shows the saved mode as soon as you reopen the conversation, and Agent Tower starts Claude Code in that mode with `--permission-mode`, even if you have since changed `permissions.defaultMode`.
+
+### Fixes
+
+- When you reopen a Claude Code conversation, the buttons under the message box stay in place. Until Claude Code reports its effort, the model button shows the effort text it last displayed for that model.
+- In an open OpenCode conversation, Agent Tower keeps only the newest 2000 tool calls. Each call retains its full input while it runs and drops inputs longer than 2000 characters when it finishes. Previously, every call and its full input stayed in memory until the conversation closed.
+
+## 2.9.3 - 2026-12-24
+
+### Changes
+
+- On the plan bar above the message box, the bubble with the arrow-out-of-a-box icon counts work plan rows waiting for another conversation. The bubble now uses the solid doing bubble's blue for its outline, icon and count, with no fill.
+
+## 2.9.2 - 2026-12-24
+
+### Changes
+
+- On Claude Code, Codex and OpenCode chat pages, the **Show the agent map** button after **Focus** is gone. The background pill under the message box opens the **Agent map**. Clicking it again or choosing **Back to conversation** returns you to the conversation. Esc does the same only when the message box does not have focus.
+
+## 2.9.1 - 2026-12-24
+
+### Changes
+
+- On Claude Code, Codex and OpenCode chat pages, an open tab keeps roughly the last 600 conversation rows plus any rows you bring back with **Show older messages**; closing and reopening the tab or reloading the window resets the count. At 100 rows over the limit, the tab moves the oldest whole turns behind **Show older messages** at the top, until it is back within the limit; on Codex pages, scrolling near the top brings those turns back. The row you are reading stays in place: the page waits if you have scrolled up to a turn it would hide, and it keeps a turn visible while the turn or one of its subagents is running or while the turn waits for your answer. A bookmarked reply stays in **Bookmarks** when the page hides it, and both **Show in session** and **Remove bookmark** bring it back first.
+- On Claude Code and OpenCode pages, the status line (`Working` by default) stays above queued messages while a turn runs. Each message you queue appears at the end of the queue, between the status line and the message box, as in the **Claude Code** panel.
+
+### Fixes
+
+- Closing a temporary conversation's tab just after sending its first message could delete the conversation, its running program and its reply if the conversation list had not yet picked up the message. When the list may be out of date, Agent Tower waits for it to refresh after you close the tab. A message in the list triggers a notification and a countdown to deletion (10 minutes by default) measured from when you closed the tab. Agent Tower deletes a conversation that has never had a message immediately without a notification.
+- In the **Agent Tower Chat** view in the sidebar, switching conversations could leave `Opening…` on screen indefinitely if VS Code did not display the new page. If a page has not received its conversation 3 seconds after requesting it, Agent Tower rebuilds the page, up to twice.
+- In the same view, the previous conversation's page stays on screen while the next page loads. The previous page saves its draft, including anything you type in the last 300 ms before switching, to its own conversation and sends messages only there. Pressing Enter leaves your text, pictures, files and selections in the message box until the conversation accepts the message. After 3 seconds without a response, you can press Enter again without sending the message twice.
+- When conversations send each other messages, each agent accepts messages only for its own conversations. If the receiver key (such as `claude-code:<id>`, `codex:<id>` or `opencode:<id>`) names a different agent than the window lists for that conversation, Agent Tower refuses the message and tells the sender which key the window lists. Previously, Agent Tower's OpenCode side could apply OpenCode's settings and submit a message addressed to a Claude Code or Codex conversation with an `opencode:` key, even when the receiver skipped permission prompts or was set to hold incoming messages in its input box. The wrong key also started a separate count for the same pair of conversations, letting the sender bypass `agentTower.messages.maxPerTenMinutes`.
+
+## 2.9.0 - 2026-12-24
+
+### New
+
+- In the **Supervisor** panel, a conversation's row shows two stacked sheets beside the eye icon, with a number showing how many other conversations active in the past hour have changes that overlap its own. The count includes all current overlaps, even those a supervisor notice has already reported. The dependency graph and the **Agent map** show the same mark as a badge at the bottom right of the conversation's card. Hover over the mark or badge to see each conversation, the files that overlap, and whether it works on another branch or in the same working tree, where edits and commits can pick up each other's changes.
+- Claude Code and Antigravity supervisors can start a conversation in its own new Git worktree with `steward-relay.js --open <folder> --worktree <name> [--base <ref>]`; Codex and OpenCode supervisors can use the `worktree` and optional `base` parameters of `supervise_open`. In a VS Code window whose first folder can be any working tree of the repository of `<folder>`, Agent Tower starts the conversation in `.claude/worktrees/<name>`, which it creates in the repository's main work tree on a new branch `<name>` from the given ref or, by default, the folder's `HEAD`. If the repository does not already ignore `.claude/worktrees/`, Agent Tower adds `**/.claude/worktrees/` to `.git/info/exclude`, as Claude Code does for its own worktrees. Agent Tower registers the worktree as the conversation's own, so deleting the conversation offers to remove the worktree and its branch. If the conversation fails to start, Agent Tower removes the worktree.
+
+### Fixes
+
+- In Agent Tower's background process, a conversation that never reports what it is waiting for (for example, because its program never starts) now closes once no window has shown it for 30 minutes and none of its background commands or subagents are running. The same rule already applies to conversations that report an empty list; those that never reported a list used to stay open until the background process stopped.
+- Agent Tower's background process keeps only the newest events from each conversation in memory, up to 1 MiB per conversation. The process reads older events from the conversation's journal on disk as needed.
+- In Claude Code conversations, Agent Tower frees the conversation object once its tab is closed or the background process closes the conversation, provided its Claude Code program has also exited. Previously the object stayed in memory until the window or background process ended. Reopening the conversation rebuilds it from its transcript.
+- On Codex pages, `/persistent` uses the new model as soon as you change models. Before the fix, `/persistent` followed the previous model until Agent Tower refreshed Persistent mode's model list, so it could show the list unnecessarily or skip it when needed.
+- In the **Agent Tower Chat** view in the sidebar, your first message's row stays in place when you send it from the view's page for a new Codex conversation. Previously the row disappeared and reappeared as the new conversation took over the page.
+- On Linux, when a process stops answering and Agent Tower's time limit for reading its details expires, lookups on the window's own thread now skip that process. This avoids a second read when looking up a Claude Code conversation's program or terminal, or Codex's background process.
+
+## 2.8.1 - 2026-12-24
+
+### Fixes
+
+- After an Agent Tower update on a busy machine, a VS Code window running the new version could miss a note from a window still running the older version saying that it was behind, leaving the background process that runs conversations on the older version. The new window now sees the note regardless of when the older window writes it, and the background process switches to the new version.
+- When the new background process takes over conversations still running in the older process after an update, it reads their histories from the older process. A very long history could break the connection between the two processes on each reconnect and leave the conversation without its earlier messages until the older process exited. After a reconnect, the new process reads one history at a time, and each conversation shows its full history.
+- In an OpenCode conversation, if the background process and OpenCode both stopped unexpectedly while a turn waited for permission, the replacement background process could resend the user's message to a new OpenCode process, which asked for the same permission again. The window now receives confirmation that OpenCode accepted the message before anything else from that turn.
+
+## 2.8.0 - 2026-12-24
+
+### New
+
+- Codex and OpenCode supervisors can now use their `supervise_*` tools to do what Claude Code and Antigravity supervisors already could: start a conversation, open a conversation with no open tab, close its tab, archive it, move it to another supervisor, or suggest an answer in the **Answer** view. Any supervisor can start a conversation with any of the four agents. It can name a starting model and optionally specify a thinking effort for that model. If the agent does not list the requested model or thinking effort where the conversation will start, Agent Tower refuses the request and shows what the agent offers.
+- When two conversations in the same Git repository change the same files, the supervisor gets a notice listing those files. In a shared working tree, the notice lists files both conversations changed in the last hour. For separate worktrees, it lists files with edits from both branches that will meet at merge time. Later notices for the same two conversations list only newly shared files, and if the conversations have different supervisors, each gets a notice naming the other supervisor. The notice does not stop either conversation from editing.
+- If a conversation ends a turn with an error, Agent Tower waits 2 minutes for another turn to start. If none starts and the conversation's work plan has a row in progress, the supervisor that leads it gets one notice for the failed turn. Errors include a model call that times out or is refused, expired credentials, or the agent's program exiting. If a message from the supervisor starts the failed turn, the supervisor's usual notice that the turn is done quotes the error instead, with no second notice.
+
+### Changes
+
+- On Claude Code pages, a running turn shows a separate line among its steps whenever Claude Code passes it a background command's completion, a monitor event, or a monitor's completion, as in the **Claude Code** panel. Each monitor event has its own line, with its text in a box below. The same lines appear when you reopen the conversation.
+
+### Fixes
+
+- In Claude Code conversations, forking and rewinding work with transcripts too large to read in one piece (larger than about 512 MiB) and use much less memory on long transcripts. Agent Tower writes the copied transcript under a temporary name and renames it when complete. A failed copy leaves nothing behind.
+- When an OpenCode conversation runs in the background with no tab open, it receives a notice when a command it left running ends. Claude Code and Codex conversations already receive these notices.
+
+## 2.7.0 - 2026-12-24
+
+### New
+
+- In the conversation deletion confirmation, if a registered worktree is on a local branch, you can select `branch <name>` below the worktree. The item is ticked by default if the default branch or its upstream already has the same content for every file the local branch changed since the two diverged. Squash merges and cherry-picks count. Otherwise, the item is unticked and shows why, for example `1 file differs from main`. The worktree is removed before the selected local branch is deleted. Remote branches are never deleted. When there is no confirmation list, as with a temporary conversation deleted when its countdown ends or the cleanup of old archived conversations, the local branch is deleted only if the item would be ticked by default.
+
+### Changes
+
+- In the **Conversations** sidebar, a coloured alarm clock appears before the conversation title when a scheduled task is set to send its prompt there. It replaces a small, thin outline in the text colour that was easy to miss among the row's other marks, matches the size of the agent's letter icon at the start of the row and looks the same in light and dark themes. **Session History** shows the same clock beside conversation titles.
+- On Claude Code pages, the line joining a turn's tool calls and step dots matches the line in the **Claude Code** panel. When a reply comments on the next tool call in a single line, that part of the reply has its own step dot again. Between steps, the line continues through a notice that a background task has ended or through a message folded to one line, such as a subagent's report. The line uses a faint text colour, or the contrast border colour in a high contrast theme.
+- In Focus view on a Claude Code page, a call counts as blocked whenever its row says **Blocked**, whether a hook, a settings rule, Don't ask mode or auto mode refuses it. A blocked, declined or stopped call puts the panel's warning dot on the folded line of its run of calls and on that run's **Collapse** row, unless another call in the run fails.
+
+### Fixes
+
+- In an open Claude Code conversation, Agent Tower now stops keeping each model call's token usage figures once the turn ends. Previously, it held those figures until the conversation closed.
+
+## 2.6.0 - 2026-12-23
+
+### New
+
+- A supervisor conversation gets a notice when a conversation it leads works for 30 minutes in one turn without a change to its plan rows, their states or the status text in its brief. The notice gives the time work began on the turn and the time the plan last changed, and suggests reading the conversation's latest reply to see whether it is stuck. It repeats 1, 2 and 4 hours after the first one, and the fourth says it is the last. Notices stop when the plan changes, the conversation waits for you or the turn ends.
+
+### Changes
+
+- When a conversation marks a plan row done or dropped, its supervisor is told at the interval set by `agentTower.supervisors.noticeBatchMinutes`, together with whatever else changed in that time. Rows nested under another row are left out. Previously, closed rows waited for the next notice sent for another reason.
+- Before a supervisor assigns work to a conversation it leads, it checks that the work fits the purpose described in that conversation's title and brief. Prior work on the same code is not enough. If the work does not fit, the supervisor suggests starting a new conversation and gives its folder and purpose.
+- When you say you are leaving or going to sleep, the supervisor waits for work it can check with a background command. Instead of waking every few minutes, the supervisor conversation sets a 15- to 30-minute alarm to wake itself only when a plan row is waiting on a build or other work it cannot check.
+
+### Fixes
+
+- In the **Supervisor** panel, each conversation's title stays on one line, and a supervisor's gold icon stays beside its title. When space is tight, the panel shortens the state or latest notice first to keep the title wide enough to read. A title that still does not fit ends with an ellipsis and appears in full on hover. In a narrow panel, the **Lead it from here** button stays beside the state on the indented line under the title, and when a conversation has two processes running, their count and the **Stop the old process** button no longer run past the panel's edge.
+
+## 2.5.1 - 2026-12-23
+
+### Fixes
+
+- In the **Scheduled tasks** view, the list updates whenever a task changes, and at least once a minute as the time since each task last ran and the time left to its next run change. When you click a button or link in the list, the list waits until you release the mouse button and handles the click before it redraws, and the keyboard focus stays on the same button or link of the same task.
+
+## 2.5.0 - 2026-12-23
+
+### New
+
+- In a conversation's **Agent map**, items in both the **Graph** and **Table** views show their full title and details on hover, as do column headers. In the **Table** view, if a work plan row is waiting for your answer, hovering over one of its cells shows the conversation's question and when the wait began. Relative times and durations keep updating while the tooltip is open.
+- In the dependency graph, hovering over any conversation card shows its full title, current state and latest message. The graph opens in its own editor tab from **Dependencies** in the **Agent map** and shows a conversation in the center with connected conversations around it. The **N more** box stands for the connected conversations the graph does not draw as cards and lists their titles on hover.
+
+### Changes
+
+- In a supervisor conversation, the supervisor checks that the plan and any changes you based your approval on still match what you saw before it acts on that approval or passes it to a conversation it leads. If anything it checks has changed, the supervisor tells you what changed and asks for approval again.
+
+### Fixes
+
+- In the **Supervisor** panel, the list of supervisor conversations and the conversations they lead waits until you release the mouse button to redraw. Previously, a redraw between mouse press and release could drop a checkbox or button click and move keyboard focus back to the page. A focused checkbox, menu or button now keeps focus when the list redraws.
+
+## 2.4.1 - 2026-12-23
+
+### Changes
+
+- On chat pages, a circuit-board icon now marks the **Show the agent map** button just after **Focus**. **Graph** in the **Agent map** uses the same icon. **Dependencies** and the dependency graph's tab keep the hierarchy icon the chat-page button used before.
+
+### Fixes
+
+- In a conversation's **Agent map**, **Back to conversation**, the **Graph** and **Table** switch, and **Dependencies** stay halfway down the map's right edge when you change views. When you narrow the page, the buttons move into the map's top bar in both views.
+- In the **Graph** view of a conversation's **Agent map**, lines connected to a card stay bright and the other lines dim only after the pointer rests on the card for a moment. Moving across cards and gaps no longer makes all the lines flicker. The lines return to full brightness when the pointer leaves the drawing.
+- In the **Table** view of the **Agent map**, only cells and buttons that change are updated. Each work item's time since it started updates every second without replacing the row under the pointer or rebuilding the tables.
+- In the dependency graph, new data triggers a redraw only for cards and lines that have changed. The drawing stays steady during updates, even where the pointer rests.
+- In the **Conversations** sidebar, list updates no longer redraw unchanged rows or their buttons under the **New** bar. Their buttons keep the keyboard focus, and a click is no longer lost when the list changes partway through it.
+
+## 2.4.0 - 2026-12-23
+
+### New
+
+- In a conversation's **Agent map**, a **Graph** and **Table** switch takes the place of **List** among the buttons halfway down the right edge. **Table** shows one table for each section of the map that has something in it. **Graph** brings back the drawing. Each conversation remembers the view you chose when you reopen its tab or reload the window.
+- In the **Agent map** tables, each row shows the item's name, the details from its card's second line, its state and badges, and the count on its line in the drawing. **Under way** rows also show what each item waits on. **Subagents** and **Background tasks** show how long each item has run; **Subagents** also shows token counts, and **Background tasks** has a **PID** column and a **Started** column with the start time and, for tasks started on another day, the date. Tables wider than the view scroll sideways.
+- At the right end of an **Agent map** table row, use **Open** for another conversation, **Stop agent** for a running subagent and **Stop** for running background work. When the conversation contains the call that started the item, **Show in conversation** closes the map and takes you to that call. In **Timers**, use **Remove** for a wake-up and **Pause** or **Resume** for a scheduled task; when **Pause** is greyed out, hover over it to see why the task can't be paused yet, for example if it needs your approval. **Show ended** adds ended items to their tables.
+
+### Changes
+
+- On Codex and OpenCode pages, the **Agent map** tables show what the conversation started. On OpenCode pages, click a scheduled task, a wake-up or a command left running detached to see the list beside the drawing or tables. In the Codex drawing, clicking the conversation's own card opens it.
+
+### Fixes
+
+- On all chat pages, **Focus view**, the subagent filter and the **Agent map** stay as you set them when you turn them on or off. Previously, your change could be undone a moment later.
+
+## 2.3.2 - 2026-12-22
+
+### Changes
+
+- On Claude Code pages, completed narration between steps appears in reply type with a grey dot on the line joining the steps, like a tool call. Its text lines up with the tool call names. A running subagent's row appears at the end of the conversation if no folded line contains the call that started it.
+- In the **Agent map**, a box for someone outside Agent Tower now reads "someone else" ("别人" in Chinese) instead of "someone" ("某个人"). Hovering over a box for a wait outside Agent Tower shows the number, title and note of each work plan row waiting on it.
+- **Supervised by**, **Waiting on this**, **Messages**, **Manages** and **Waits on** in the **Agent map** list conversations without a cutoff. This also applies to running work and timers in **Started here** and to work plan rows doing work or waiting under the open conversation's card. The chips that counted hidden items are gone. A map larger than the page shrinks as needed to a minimum of 75% of its size. If it still extends beyond the page, you can scroll.
+
+### Fixes
+
+- On OpenCode pages, a file you select from the **instruction files** menu no longer reopens if you close its tab or all editors within a couple of seconds.
+
+## 2.3.1 - 2026-12-22
+
+### Changes
+
+- In the **Conversation dependencies** tab, conversations appear in columns as in the **Agent map**, with this window's conversations in the middle. Moving outward, the left side shows their supervisors and then anyone waiting on them; the right side shows the conversations they manage and then the ones they wait on. A side with many cards uses two columns, with the second half a row lower so lines to its cards pass through gaps in the first column. Clicking **N more** below the right column shows the remaining conversations as cards in columns farther right.
+- A supervisor line goes straight across the gap between two columns and crosses a waiting line once if avoiding it would take a long detour.
+
+## 2.3.0 - 2026-12-22
+
+### New
+
+- In each editor's title bar, a hierarchy icon follows the **Agent Tower** and **Codex** buttons. It runs **Agent Tower: Show Conversation Dependencies**, which opens the dependency graph in an editor tab. The icon is hidden when `agentTower.chat.tabBarButton` is `off` or the workspace is untrusted.
+- In a conversation's **Agent map**, **Back to conversation**, **List** and **Dependencies** form a vertical stack about halfway down the map's right edge. On pages narrower than 480px, the buttons move to the right end of the map's top bar. **Dependencies** opens the dependency graph with the conversation's card selected and centered. While the map is open, the **Agent map** button after **Focus** and the background pill under the message box look pressed.
+- For Claude Code, Codex, OpenCode and Antigravity conversations, an alarm clock (⏰) marks a conversation that a scheduled task will send its prompt to. The clock comes before the title in the **Conversations** sidebar and starts the chat tab's title; in the bottom panel's **Conversations** view, it sits at the end of the row before the unread reply bell (🔔). Hovering over the clock shows `A scheduled task sends its prompt to this conversation`; the saved title does not include the clock. The clock updates as soon as you create, pause, resume or delete a task. Paused, expired and unapproved tasks do not count. Turning off either `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` hides all clocks.
+- In the **Conversations** sidebar's filter menu, **Scheduled** follows **Pinned** and shows only conversations with the alarm clock.
+- In the bottom panel's **Conversations** tab, select a conversation in the **Conversations** view to see what it registered in **Resources**. You can also choose one of its question or plan rows to see the same resources. Pressing Escape in the **Conversations** view clears the selection; with nothing selected, **Resources** lists the resources of the conversation in front. **Remove Now** and **Unregister** act on the conversation whose resources are shown.
+
+### Changes
+
+- In the **Conversations** sidebar, hovering over a conversation row shows a tooltip with one line for each count at the right of the row. Each line matches the tooltip for that count. The line for rows waiting on you says it also counts rows asked before you last wrote in the conversation. The status dot on a conversation's icon is 10px across, up from 8px.
+- In the **Agent map**, when VS Code is in Chinese, the heading above the conversations a supervisor leads reads 监督 instead of 管着.
+
+## 2.2.0 - 2026-12-22
+
+### New
+
+- **Try again** (**Retry** on Codex pages) now appears on a chat tab whose conversation didn't open, and after 10 seconds on one that is still opening. The tab also tries once more on its own when Agent Tower's background process comes back or another VS Code window lets go of the conversation. See [While a conversation opens](docs/chat.md#while-a-conversation-opens).
+- There are 10 new daily tips, 34 in all, about features added since 2.0, such as the dependency graph, the **Agent map** and **Try again**.
+
+### Changes
+
+- **Sign In to an Agent** no longer opens a sign-in terminal for Antigravity when `agy` is already signed in on the channel. A notification with a **Sign In Again** button appears instead.
+
+## 2.1.2 - 2026-12-22
+
+### Fixes
+
+- When Agent Tower can't find OpenCode, its log message now points to the **Download OpenCode** button above the **Conversations** list instead of a command the **Command Palette** no longer lists.
+
+### Changes
+
+- The extension no longer includes the Python versions of the work plan plugin's scripts, so the package has 154 fewer files and is about 0.8 MB smaller.
+
+## 2.1.1 - 2026-12-22
+
+### Fixes
+
+- Long setting names in the notes above the **Conversations** list now move to the next line instead of being cut off in the middle of a word.
+- After you reload the window with the side bar closed, the activity bar now shows how many conversations need you.
+- In the **Conversations** list, the status or agent filter menu stays next to its button even if picking an item makes the scroll bar disappear.
+
+### Changes
+
+- VS Code's **Command Palette** now lists 33 Agent Tower commands, down from 94.
+  - The **Command Palette** still lists commands for settings, model selection, agent installation, sign-in and logout, plus commands to start a conversation, open one or reopen the one you just closed. It also keeps **Show Status**, **Next Conversation** and **Previous Conversation**, which have no button, menu item or keybinding.
+  - Most of the other 61 commands run from buttons, menu items, status bar entries or slash commands, and existing keybindings still work for all 61.
+  - **Close the Sidebar's Conversation**, one of the 61, shows in the **Command Palette** only while the **Agent Tower Chat** view is narrower than 400 pixels, when its title bar has no close button.
+  - [Commands](docs/settings.md#commands) lists where to find each command.
+
+## 2.1.0 - 2026-12-22
+
+### Fixes
+
+- A scheduled task now shows the same title as the **Conversations** list as soon as you rename its conversation. You see the new title in the **Scheduled tasks** row, on the card above the message box when a task waits for your approval, in the approval dialog, in the edit form and in the new `Runs of "<task name>"` tab that **Show All Runs** opens.
+  - Previously, the title updated the next time the **Scheduled tasks** view read the task list, up to 30 seconds later. A window without the conversation in its **Conversations** list kept showing the title from when you created the task.
+  - Agent Tower stores the new title with the task so every window shows it. Because this isn't counted as a task edit, an edit form you already have open can still be saved.
+- When Agent Tower's background process can't start or its connection drops, starting a new conversation no longer tells you the agent isn't installed. The **New** bar no longer greys out the agent or switches to OpenCode when `agentTower.chat.engine` is set to `auto`.
+- On Windows, you can now start a new Claude Code conversation right after reloading the window without seeing `Claude Code is not installed.` or getting stuck.
+- When Agent Tower's background process takes over Codex conversations after an update, turns now start in the order you requested them, whether the process takes a message back or it's still in Codex's queue.
+- The handoff note now gives you a command that works in PowerShell when a supervisor leads an Antigravity conversation on Windows.
+- On Windows, when the work plan tools are unavailable, the fallback command an Antigravity conversation uses now works in `cmd.exe`, Windows PowerShell and PowerShell 7.
+- When Agent Tower can't reach its background process, the error now reads `The background process could not be reached: …` and gives the reason without showing a path on your machine. If the connection succeeds but the process doesn't reply, a new conversation no longer waits forever.
+- On Windows, if you start VS Code from Git Bash, **Install Codex** no longer fails while unpacking Codex with `tar`.
+- While a turn is running, replies now stay visible when you choose **Show older messages** or the page redraws its layout.
+- On Codex pages, the time and `Thought` no longer run together when no model name follows the thought row.
+
+### New
+
+- You can see every run that Agent Tower keeps for a scheduled task in the `Runs of "<task name>"` editor tab. In **Scheduled tasks**, click **Show All Runs**, the clock button on the task's row.
+  - Runs appear newest first, 50 per page. A new run appears at the top of the first page as soon as it starts. See [Manage scheduled tasks](docs/scheduled-tasks-manage.md#see-all-of-a-tasks-runs).
+  - Agent Tower's background process now keeps every run. Once a run has ended and is no longer among the task's latest 200, the process moves it into a monthly file in `~/.agent-tower/schedules/tasks/<task id>.history/`. A task that runs every 5 minutes adds about 40 MB of history per year. Deleting the task deletes its history files. See [Where run records are kept](docs/scheduled-tasks-runs.md#where-run-records-are-kept).
+  - If the Agent Tower 2.0.0 background process is running your tasks, it still deletes the runs that fall out of each task's latest 200.
+- Agent Tower installs an agent that isn't on your machine. When it can't find Claude Code, Codex or the Antigravity CLI, its dialog's **Install <Agent>** runs the maker's install script in a VS Code terminal named `Install <Agent>`, where you can see what it does. For OpenCode, **Download OpenCode** downloads it from GitHub.
+  - When the command ends, Agent Tower looks for the program again and goes on with what you started, such as the new conversation or the tab that couldn't open. Then Antigravity signs in, and OpenCode connects a model provider if it has none. If the command fails, the dialog shows its exit code and how to install the agent yourself. **How to Install** opens [Install the agents](docs/install-agents.md).
+  - The same install starts from **Install** under a conversation's error, from a tab that can't open its conversation, from the note above the **Conversations** list and from **Agent Tower: Install an Agent…**, which lists the four agents and which are installed.
+  - Agent Tower finds a `codex` that OpenAI's install script put in `~/.local/bin` or `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` without a restart of VS Code, and also looks in npm's global folder, `/opt/homebrew/bin` and `/usr/local/bin`.
+- A scheduled task can now start a [temporary conversation](docs/scheduled-tasks-new-conversations.md#temporary-conversations) in the folder you choose and send it your prompt on each run. Claude Code, Codex and OpenCode support this choice; Antigravity can't start temporary conversations.
+  - In the **New Scheduled Task** form, look under **Each time** at the end of the **Conversation** list. Choose **Start a new temporary conversation** beside **Start a new conversation**.
+  - The conversation stays out of the **Conversations** list. Agent Tower deletes it after its turn ends, even if no VS Code window is open. `agentTower.temporaryConversations.deleteAfterMinutes` sets the delay (default: 10 minutes). Agent Tower keeps the conversation while its turn runs or waits for your approval or an answer.
+  - In the **Scheduled tasks** tab, the run shows how long the conversation has left. After deletion, the run shows `The temporary conversation was deleted` and keeps its result and summary.
+  - **Open Conversation** under the run opens the conversation in a tab. From then on, it works like a temporary conversation you started yourself. After you close it, choose **Keep** in the notice to make it an ordinary conversation.
+- Each scheduled task's row in the **Scheduled tasks** tab and its card in the **Agent map** say how often it runs, such as `Every day at 09:00 · 0 9 * * *`. Hover over that text for the full schedule and its time zone.
+  - A one-time task is deleted 3 days after it runs or is missed, with its run history. `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` sets the days, and `0` keeps one-time tasks until you delete them. Choosing **Run now** uses up a one-time task's scheduled run.
+  - Use **Run While Closed** at the top of the tab to choose whether tasks run while VS Code is closed. The button replaces the line that showed whether tasks would run with VS Code closed.
+- See which conversations wait on each other with **Agent Tower: Show Conversation Dependencies** or the button in the **Conversations** list's title bar. Each window has one graph tab. The conversations the window shows appear in the middle, surrounded by the conversations they connect to. **Show all** expands the **N more** box into cards for the remaining conversations.
+  - Each dependency line shows how many work plan rows in one conversation are waiting on another; two red lines mean the conversations wait on each other.
+  - **Supervisor links** shows or hides dashed lines between supervisors and the conversations they lead.
+  - On a card, a yellow badge counts rows waiting on you, **?: n** counts rows waiting on an unnamed conversation, and the border shows whether the conversation is open in this window, in another window, in Agent Tower's background process, or not open.
+  - Click a card to see the conversation's latest line, what it waits on and its sub-agents, or use **Open conversation** or **Show agent map**.
+  - Drag cards to arrange them on an 8-pixel grid; a guide line appears when a card lines up with a nearby card, and a card dropped on another moves to the nearest free spot.
+  - Cards you move keep their positions in the workspace after you close the tab or reload the window; **Reset layout** restores the automatic layout.
+  - In the **Conversations** list, a yellow number shows how many work plan rows are waiting on you. For rows waiting on another conversation, **→n** gives the number in this conversation's plan; **←n** shows how many rows elsewhere are waiting on this conversation.
+- On a chat page, open the conversation's **Agent map** from the background pill under the message box or the button after **Focus**. The map takes the place of the conversation, with the message box still below it. Return with **Back to conversation**, the same button, or Esc when you're outside the message box.
+  - The map uses cards and lines across three columns, with conversations that supervise this one, wait on it or send it messages on the left.
+  - The middle shows this conversation and its work plan rows that are in progress or waiting.
+  - The right shows the sub-agents, background work and scheduled prompts this conversation started, the conversations it manages and what its rows wait on.
+  - **List** at the top shows everything the conversation started, with **Stop** buttons; in a Claude Code conversation, `/tasks` and `/workflows` open the same list.
+  - When you reopen a conversation tab or reload its window, the tab returns to whichever view you last used: the conversation or its map.
+- Choose which agents appear when you start a conversation. `agentTower.sessions.newConversationAgents` has one check box per agent (`claude`, `codex`, `antigravity`, `opencode`), all on by default. Turning an agent off hides it from the **New** bar's agent menu in the **Conversations** sidebar, **New Conversation in This Group** in a group's menu, and the **Agent** list for a scheduled task that starts a new conversation.
+  - If Agent Tower can't find an agent's program on your machine, it leaves that agent out of all three lists even if its box is checked. In 2.0.0, the **New** bar's menu showed it with a grey icon.
+  - If you turn off the agent shown on the **New** bar or its program isn't installed, the bar switches to the first agent that's on and installed. The bar shows the original agent again once it's on and installed.
+  - Agent Tower checks for installed agents when you return to the VS Code window, when VS Code's extensions change, and when you open any of the three lists. A newly installed agent can appear without a window reload. **Agent Tower: Install an Agent…** shows which agents are installed. See [Choose which agents are offered](docs/conversations.md#choose-which-agents-are-offered).
+
+### Changes
+
+- `agentTower.chat.scheduledNewConversations` is now on by default, so the **New Scheduled Task** form offers both **Start a new conversation** and **Start a new temporary conversation** under **Each time** without a settings change. Turning the setting off still stops tasks that use either choice from running.
+- Each supervisor's list now holds up to 1000 conversations, and only active conversations count toward the limit of 100, whether you tick a row, the supervisor opens a conversation, or **New conversations** adds it. See [Conversation limits](docs/supervisor.md#conversation-limits).
+  - A Claude Code, Codex, Antigravity or OpenCode conversation counts as active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after joining the list or after its last activity.
+  - When one more conversation joins a list of 1000, Agent Tower unticks the inactive conversation that has been idle longest to make room.
+  - While some conversations on the list are inactive, the **Supervisor** heading shows `, <A> active` after the list count, and hovering over `<A> active` shows what counts as active.
+  - At the start of each turn, the supervisor gets one line per active conversation on its list, up to 30 lines, and one sentence counting the others. That sentence names the command that prints the whole list, inactive conversations included: `steward-relay.js --list` for a Claude Code or Antigravity supervisor and `supervise_list` for a Codex or OpenCode one.
+- In Claude Code, Codex, OpenCode and Antigravity conversations, the work plan plugin's hooks and scripts now run on the Node.js that comes with VS Code, so you no longer need to install Python 3 for them. Conversations already running when you update keep using their existing hooks, and Agent Tower removes the old Python files once those conversations have ended. The startup prompt to download Python and the **Download Python for Work Plans** and **Look for Python Again for Work Plans** commands are gone.
+
+## 2.0.0 - 2026-12-20
+
+### Fixes
+
+- If Agent Tower's background process ends without handing over its conversations, its replacement takes over the Claude Code and Codex programs that are still running. Steps, replies and token counts the agents sent before the takeover appear once instead of twice, and a permission request you already answered is not asked again.
+- If Agent Tower's background process stops responding for about 30 seconds, the next VS Code window that needs it starts another. The new process leaves conversations with the earlier process instead of reopening them with a second agent program. Each tab says its conversation is still open in the earlier process and shows the earlier process's process ID. The **End the Earlier Background Process** button below the message lets you end that process. After you confirm, the new process takes over the conversation. If the earlier process responds again, it hands over conversations one at a time and exits.
+- As in Claude Code's own panel, **Jump to bottom** hides on all chat pages when the message box is less than 100px below the top of the log. A request shown over the message box counts as part of the box. In a short window the button no longer covers the last lines of the log or rises over the page's header, and the rail of buttons beside the scrollbar hides instead of covering the message box and its send button.
+- On OpenCode pages, **Jump to bottom** stands 8px above a pending request or question; on Codex pages, above an approval or plan card.
+- On all chat pages, a pending permission request or question (or, on Codex pages, an approval or plan card) stays just above the message box as the log scrolls. Queued messages, the status line of the running turn and new rows in the log appear above the request, as they do in Claude Code's own panel. Previously, the request's bottom edge covered the first queued message, and three queued messages on a narrow page could push the request under the page header.
+- On all chat pages, two requests waiting for an answer no longer overlap. The later request used to cover the lower part of the earlier one on Claude Code pages, hiding the earlier request's **Expand** button if that request was folded.
+- On Claude Code and OpenCode chat pages, a sentence's full stop stays with its word, and short file names such as `README.md` stay on one line. Even in reply paragraphs over 500 characters, words of 25 to 500 characters can wrap.
+- A model can set a wake-up timer to continue its own conversation later without you. When the timer fires, it sends a prompt to that conversation. The prompt starts a turn, and no chat page pins that prompt over the top of the log.
+- On narrow Codex pages, step rows no longer reserve space for an empty status, so more of the preceding text (such as **Update plan**) fits on the row. The line above each reply shows when it came. On the turn's last reply, it also shows how much of the context window is used, the cost and the model. The line wraps before a ` · ` separator. As in Codex's own panel, the **IDE context** label appears whenever it fits on the row below the message box, even in a box narrower than 325px, where it used to drop.
+- On Codex pages, the rail's buttons beside the scrollbar have a border on every side and no longer look cut off.
+- If another client changes the approval mode right after Codex accepts your choice, the Codex page shows the new mode.
+- The **Conversations** sidebar reports that it can't read an agent's list only if three reads in a row fail and the rows it shows were read more than 3 minutes ago. Until then it keeps the rows it read last.
+- In the **Conversations** sidebar, slow OpenCode reads no longer trigger the notice `OpenCode did not list its conversations in time`, which used to appear above the rows after 10 seconds. The **OpenCode** group displays any conversations previously listed for the same folders and refreshes the rows when the response arrives. Each row shows whether the conversation is running, waiting for an answer or open somewhere. Only titles and times can be one update behind.
+- In a narrow **Conversations** sidebar, the agent's mark on a notice row stays beside the first line of its text.
+- In the **Supervisor** panel, buttons now use VS Code's standard button border. Without it, buttons looked like plain text in two cases: secondary buttons in Dark Modern have no background color of their own, and high-contrast themes mark buttons only by their borders.
+- On Windows, Agent Tower accepts messages to other conversations and a supervisor's requests when an agent sends them through PowerShell. It reads the command the same way PowerShell does and omits the line ending PowerShell adds to the message.
+- On Windows, Agent Tower used to take about 10 seconds longer than on Linux or macOS to pick up each message between Claude Code, Codex or OpenCode conversations. If no VS Code window was open and the background process took a few seconds longer than usual to pick up a message, Agent Tower dropped it and told the sender it had not been sent. Agent Tower now picks up these messages as quickly as on Linux and macOS and still delivers them if the background process takes those extra seconds with no VS Code window open.
+- The work plan tools `set_row` and `add_row` no longer offer an empty `waiting_on` value in OpenCode conversations or in Codex conversations that use a Gemini provider. Gemini models reject empty values.
+- On Claude Code and Codex chat pages, you could see a connection error when opening a conversation or waiting for a reply if the background process had an incomplete copy of Agent Tower's files. Agent Tower now checks the copy against its file list and replaces it before startup if any files are missing.
+- Uninstalling Agent Tower removes its work plan plugin from Claude Code and Codex when VS Code uses `--extensions-dir` or runs in portable mode. Previously, `claude plugin list` still showed `agent-work-plan@agent-tower` with the error `Marketplace agent-tower failed to load`.
+- On Windows, a `CLAUDE.md` file you opened from Claude Code's **Memory** or **Instructions** could be replaced on disk by a new file. **Restart Claude** could overwrite the replacement with the editor's old text. It now leaves the replacement alone, as Claude Code's own panel does.
+- If you opened the window's folder through a symbolic link or a Windows junction, a new Claude Code conversation showed a project name badge as if it belonged to another project. Agent Tower now recognizes the linked folder as the window's own: the badge is gone, **Review PR** appears after `/clear`, and the Up arrow recalls the same message history whether you open the folder through the link or by its real path.
+- After a window reload, a restored chat tab you selected could open behind the other tabs and stay blank. It now opens in front.
+- In a standard VS Code desktop installation on Windows, Agent Tower started a second copy of VS Code the first time in each session you tried to open a conversation already open in another window; the new copy opened an extra window on the same folder in front of the conversation. Later attempts brought the extra window to the front. Agent Tower now brings the conversation's window to the front without launching another copy when you select a row in the **Conversations** sidebar, open the conversation from **Find Conversation**, follow a link in a conversation, or choose **Show** on the notice that a supervisor opened the conversation's tab.
+- Choosing **+** in the **Agent Tower Chat** view's title bar could open a conversation that ignored keystrokes until you clicked its page. The message box now has focus when the conversation opens.
+
+### New
+
+- Agent Tower now supports Google's Antigravity alongside Claude Code, Codex and OpenCode. Agent Tower runs Antigravity's command line program as `agy acp`, the program's Agent Client Protocol server. Antigravity conversations open on their own chat page, where a magenta icon with an **A** marks the agent. Sign in with a Google account or an API key; see [Antigravity](docs/antigravity.md).
+  - Pick **Antigravity** on the **New** bar, or run **New Antigravity Conversation**. `agentTower.chat.engine` accepts `antigravity`. With `auto`, Agent Tower looks for the programs of Claude Code, Codex, Antigravity and OpenCode in that order.
+  - With `agentTower.chat.antigravity.channels`, you can list ways to start `agy` and choose the program, arguments and environment variables (such as a Gemini API key) for each. Antigravity conversations use the first entry. On Windows, Agent Tower also finds `agy.exe` in `%LOCALAPPDATA%\agy\bin`, where Google's installer puts it.
+  - Antigravity conversations keep a work plan, can supervise other conversations and can message them. Agent Tower installs its work plan plugin in Antigravity's plugins folder, and its token mode controls whether the plugin is on. **Interface features** turns it off. A plugin you turned off with `agy plugin disable` stays off when you change the token mode. Agent Tower removes the plugin when you uninstall Agent Tower.
+  - `agentTower.chat.tellAntigravityYourTimeZone` applies only in the **Custom** token mode. When it's on, Agent Tower tells Antigravity's model your time zone if it differs from the time zone of the machine running `agy`. Turn it off to skip that note.
+  - You can't rename, delete or rewind an Antigravity conversation, or make one temporary. If you ask an Antigravity supervisor for a temporary conversation, it doesn't start any conversation.
+  - With an Antigravity conversation active, **Show MCP Servers** runs `agy mcp list` in the conversation's folder and shows its output. `agy mcp list` reports only the servers of `agy`'s global configuration. **Show MCP Servers** then lists MCP servers from enabled plugins reported by `agy plugin list --json` and from the workspace configuration at `.agents/mcp_config.json`. Skill search skips Antigravity conversations because `agy` loads its own skills.
+- A scheduled task sends a prompt you write to one of your conversations once, hourly, daily, on weekdays, weekly or on a cron schedule. [Scheduled tasks](docs/scheduled-tasks.md) are on by default and appear in the bottom panel's **Scheduled tasks** tab.
+  - Create a task with **New Task** in the **Scheduled tasks** tab or with **Agent Tower: New Scheduled Task**. **Agent Tower: Show Scheduled Tasks** opens the tab. **Agent Tower: Pause All Scheduled Tasks** pauses every task. `agentTower.chat.scheduledTasks` turns scheduled tasks off.
+  - Agent Tower's background process runs the tasks. With **Run while VS Code is closed** and your permission, the system starts it when the machine starts on Linux and when you log in on macOS and Windows, so tasks run with no window open. On Linux and macOS it uses your login shell's environment. Tasks that send a prompt to an Antigravity conversation or start a new Antigravity conversation are the exception: they run only while a VS Code window is open.
+  - The first time a task is set to run while VS Code is closed, Agent Tower asks before adding the system entry that starts its background process. If you answer **Only While VS Code Is Open**, tasks run only while a VS Code window is open.
+  - A model can use scheduling tools to request a task that sends a prompt to its own conversation. The task waits until you choose **Approve**. `agentTower.chat.scheduleTools` turns these tools off in the **Custom** token mode.
+  - A conversation's tasks are listed in its **Agent map**.
+  - With `agentTower.chat.scheduledNewConversations` on, a task can start a new conversation each time it runs. Agent Tower keeps the conversations from each task's latest 20 runs and archives older ones.
+- `agentTower.supervisors.noticeBatchMinutes` sets how long Agent Tower collects a supervisor's routine notices before sending them as one notice (0 to 60 minutes, default 10). `0` sends each change at once.
+- The plan bar has a bubble with an arrow out of a box for the rows that wait for another conversation. Hover over it for a list that pairs each row with the conversation it needs. The clock bubble counts the other waiting rows.
+- When Agent Tower can't find an agent's program, the **New** bar and its menu show that agent's letter in white on a grey square, and the icon's hover text says the agent is not installed.
+  - Starting a conversation with that agent opens a dialog with the install command from the agent's makers. Choose **Copy Install Command** and run the command. You can also choose **Open Install Page** or, for OpenCode, **Download OpenCode**. After installation, choose **Installed, Check Again**. If Agent Tower finds the program, it starts the conversation.
+- On a new conversation's page, the line under the agent's mark gives a daily tip about an Agent Tower feature and ends with a **Learn more** link to the handbook section on that feature. Each page shows the same tip that day. The tip follows VS Code's display language: English, Simplified Chinese or Traditional Chinese. `agentTower.chat.dailyTip` turns it off.
+
+### Changes
+
+- In letter icons, the rounded square fills the whole icon. Both the letter and the status dot are larger, and the dot sits on the square's top right corner. A supervisor's icon has a white letter with a gold outline and a gold frame around the square.
+- The Marketplace icon's three blocks are larger, with less empty space around them. Agent Tower's mark, drawn from that icon, is larger too. It appears on Agent Tower's notices in chat pages and on a conversation's opening page when the agent isn't known yet.
+- The **Agent Tower: Open** button on the editor title bar shows the Marketplace icon's figure scaled down, instead of a version redrawn on a pixel grid.
+- An unread reply is marked with a bell: 🔔 after a chat tab's title and in the **Conversations** panel, and a bell icon in the **Conversations** sidebar, where it replaces the orange dot, and in the **Supervisor** panel and the **Agent map**, where it replaces the envelope.
+- With `agentTower.chat.engine` set to `auto`, the **New** bar shows the first detected agent as soon as the window opens.
+- The **Conversations** sidebar lists Claude Code conversations faster. Agent Tower watches the folder where Claude Code keeps its transcripts and rereads only changed transcripts. It keeps transcript data on disk so it doesn't have to reread every transcript when the background process or the VS Code window restarts.
+- In each group of the **Conversations** sidebar, the conversations you have open in this window come first. Next come conversations open in another VS Code window, a terminal or another program, along with conversations their agents still run in the background. Conversations that aren't open anywhere come last.
+- A turn started by a subagent's report counts as yours, just like a turn that begins when a background task ends. When the turn ends, you get the finished notification and the page chimes. If a subagent sends a message while it's still running, a turn started by that message still doesn't count as yours.
+- **Show Status** shows the version and build id of the Agent Tower build that installed the work plan plugin for Claude Code, OpenCode and Codex. The **Agent Tower Chat** output channel names the same build.
+- **Agent Tower: Restart Background Host** is now **Agent Tower: Restart Background Process**, and the docs, setting descriptions and messages all call it the background process. Keybindings bound to its command id, `agentTower.chat.restartBackgroundHost`, keep working.
+- **Agent Tower: Sign In to Claude Code or Codex** is now **Agent Tower: Sign In to an Agent**, because it also signs in Antigravity. Keybindings bound to its command id, `agentTower.chat.signIn`, keep working.
+- In 1.6.0, the earlier background process finished turns in progress and handed conversations over one at a time. Now, after you update Agent Tower and reload the window or restart VS Code, the new background process tells the earlier one to stop all conversations still running there.
+  - This stops turns in progress and any commands or subagents left running in the background, and denies pending permission requests and questions in stopped turns.
+  - The new process then reopens each conversation from its saved transcript, and its chat tab reloads with the whole conversation. Reopening a Codex conversation can take up to a minute.
+  - Messages queued behind a stopped turn are sent once after the conversation reopens, and any message you send during the switch arrives exactly once. A Codex queue you paused before the update stays paused. To continue a stopped turn's work, send a new message.
+- When you update from 1.6.0 to 2.0.0, a Codex conversation loses any messages that Agent Tower hasn't yet sent to Codex. Later updates carry them over.
+
+## 1.6.0 - 2026-12-19
+
+### Fixes
+
+- On all chat pages, log rows no longer clip a button's hover fill or focus ring at their edge. A tip that overlaps a row is no longer cut off either.
+- On Codex pages, the first button under a reply and the end of **Hook feedback** are no longer cut off. If automatic review declines a command, the page shows that command's whole shield icon.
+- On all chat pages, a message from another conversation or a subagent that the log shows as one line is no longer pinned at the top of the log, where it covered your own message.
+- On all chat pages, pressing `Up` in the message box right after Agent Tower saves your message history now brings back your latest messages. VS Code can briefly return the saved history without them, which happened most often on Windows.
+- On Claude Code and OpenCode pages:
+  - Long lists show their full item numbers.
+  - The fill behind inline code stays visible when the code wraps.
+- On Claude Code pages, a subagent's step dots are fully visible and line up with the subagent call's dot. They used to sit 4px to its left.
+- On Codex pages, the **Dismiss** menu on a reply held for a safety check now shows its top border and corners. You can move through the menu with `Up`/`Down` or `Tab` and close it with `Esc`. The menu also closes when you click outside it or move focus away.
+- On OpenCode pages, `/instructions`, `/skills` and `/mcp` open the selected file after the quick pick closes. Focus stays in the file's editor.
+- Saving `AGENTS.md` in Codex settings now writes through a symbolic link and leaves the link in place. If the target file is missing, Agent Tower creates it.
+- When two windows change skill settings concurrently in the same Codex home (`CODEX_HOME`), each applies its changes one skill at a time using the latest saved settings. Previously, one window could overwrite the other's settings and leave a skill permanently disabled.
+- Agent Tower now accepts messages from external Claude Code conversations when the transcript contains the matching messaging tool call. These include terminal conversations and background sessions started in another folder. Agent Tower used to refuse their messages with `Claude Code found no record that this conversation asked to send this message`.
+- If a Codex turn starts as one Agent Tower background process hands the conversation to another, the next process keeps the turn running and records that you started it. It used to mark the turn as started by the agent, or lose it. Messages queued in Codex by the earlier process stay listed under the same conversation.
+- Changing Claude Code launch settings in one VS Code window no longer stops idle `claude` processes for conversations in another. Agent Tower checks each conversation against its own window's settings and leaves its process running if the configured program path is missing from disk.
+- On Claude Code, Codex and OpenCode pages, once the log passes 200 rows, the page groups older rows into blocks of about 50 (at most 100). As you type in the message box, the page lays out and paints the blocks in view, skipping entire off-screen blocks it has already drawn. Rows stay ungrouped while a screen reader is on. **Find in session** still finds and reveals rows inside blocks, including calls folded in **Focus view** (see **New**).
+- A Claude Code supervisor uses `steward-peek.py --said` to find when you asked it to rename a conversation, change a model or transfer conversations. The command now lists messages you typed into the supervisor conversation during a turn, whether in Claude Code's panel or in `claude` running in a terminal. Earlier versions missed those messages and could list a message from another conversation as yours.
+
+### New
+
+- Conversations can register files, folders and Git worktrees they create on this machine. When you delete a conversation, **Delete...** lists its registered items and scratch folder so you can choose which to remove.
+  - In the **Conversations** panel, the **Resources** view has a row for each registered item, with **Remove Now** and **Unregister** buttons. The view is hidden while nothing is registered.
+  - `agentTower.chat.resources` defaults to on and applies when `agentTower.tokenMode` is `Custom`. Resources are on under `All features` and off under `Essential features`.
+- On Claude Code, Codex and OpenCode pages, `agentTower.chat.replyStreaming` controls when text appears during a reply:
+  - `paragraphs` (default) matches the Claude Code panel. The first paragraph streams as the agent writes it, while each later paragraph appears after its closing blank line. Lists appear a few items at a time.
+  - `lines` shows a line when it ends, or after a second if it is still being written.
+  - With `asItArrives`, the page shows incoming text without waiting for a line or paragraph to end.
+  - In `paragraphs` and `lines`, the rest of the text appears as soon as the agent stops writing it. It no longer waits for the next tool call's row.
+- On Claude Code and OpenCode pages, **Focus view** folds all thoughts and tool calls between two replies into one row with one time line. The row shows the current step while the turn runs and uses the Claude Code panel's labels, including `N tool calls · N failed`, `Thinking…`, `Thought for Ns` and `N hidden steps`. Click the row to see the steps. Claude Code's narration, the model's words to you between steps, stays visible outside the fold.
+- On a Codex page, the steps between replies share one line in **Focus view**, with the same wording as the Codex panel. Narration stays visible and splits the steps around it onto separate lines. While the model thinks, only the last thought's title is visible. A command on a line by itself includes its run time. Only the final reply of a turn has a time line above it.
+- All chat pages use cards for Agent Tower notices, messages from other conversations and hand-offs. Cards appear both before and after delivery, including while the page or Codex has the item queued or the agent has it on hold. A notice's mark and title appear with a one-line description of what changed. Open the notice to follow the linked titles of the conversations it mentions. Each title appears with the conversation's letter and colour. Long notices show the first lines until you choose **Show all**. Cards for messages and hand-offs use the sending conversation's message style.
+- Queued messages on all chat pages show the same pictures and chips as the sent message.
+- On the sidebar home page, you can paste or drop pictures into your first message, add them with **+** or open **Sketch**, as on Codex's blank page. Files dragged from VS Code's **Explorer** are added the same way as files you pick. If the agent does not accept images, the conversation page shows the pictures from your first message and says they were not sent.
+- On OpenCode pages:
+  - **Rewind to before...** lets you rewind both the files and the conversation. With the conversation idle and the message box empty, press `Esc` twice within 800 ms to open **Rewind to before...**. You can also use `/rewind` under **Session** in the command menu. Searching for `/undo` or `/checkpoint` finds it too.
+  - `/help` opens the **Slash commands** dialog.
+
+### Changes
+
+- Chat tabs, session list rows and the **New** bar's agent button and menu use letter icons, a letter in a square: `C` for Claude Code, `X` for Codex and `O` for OpenCode. Once the conversation has started, and whenever it is open in a tab, the square is filled with the agent's colour and the letter is white. Otherwise, as on the **New** bar, the square is outlined and the letter is in the agent's colour. A dot in a black ring at the top right is green while a turn or background work runs. When the conversation is waiting for you, the dot turns red in place of the old red square. The rows of the **Conversations** panel use the same icons, and the **Account & usage** blocks, the sidebar's notices and its other menus that list the agents show the outlined icon, as the **New** bar does.
+- Supervisors no longer have a crown after their title. In their chat tabs, session list rows and **Supervisor** panel rows, the letter is gold (`#FFC83D`) edged in black instead of white or the agent's colour, and a gold frame surrounds the square.
+- In the sidebar, a hollow stripe marks a conversation running in the background with no tab open. Its muted blue outline runs the full height of the row along the left edge.
+- **Delete Group** now asks `Delete group "<name>"?` when the group holds conversations. Choose **Delete** to remove only the group and move its conversations to **Ungrouped**. An empty group is deleted at once.
+- In the **Supervisor** panel, an unticked row's dot stays at full strength.
+- When the **Supervisor** panel is 420px or narrower, a row's second line lines up with its title.
+- The plan bar's supervisor label uses the lead supervisor's agent colour: orange for Claude Code, green for Codex and blue for OpenCode.
+- On Claude Code, Codex and OpenCode pages, a reply's time line moves above the reply. **Copy** and **Bookmark** stay below the text.
+- On Claude Code pages:
+  - Pressing **Restart** in the **Plugins** dialog closes the dialog at once and stops a running turn the same way **Stop** does. You can also restart with messages in the queue; the restarted `claude` gets them in the order you sent them. **Restart** is still unavailable while background work runs.
+  - **Report a problem** closes as soon as you send the report. If sending fails, a notification tells you and the dialog keeps your text for next time.
+  - Disabled dialog buttons, the ring on a busy plugin and loading text in dialogs match the Claude Code panel's current look.
+- Agent Tower skips the finished notification (`agentTower.notifications.finished`) in the following cases. The reply counts as unread even without the finished notification.
+  - No VS Code window on this machine shows the conversation in a tab or in the **Agent Tower Chat** sidebar.
+  - A supervisor manages the conversation.
+  - The conversation is temporary.
+  - A supervisor's message started the turn, and you typed nothing in it.
+- Routine notices to a supervisor arrive in one batch at most every 10 minutes. Notices that a conversation needs your input or has a new plan question go straight to its supervisor, up to once a minute.
+- Chat page notifications for the work plan Python download and the OpenCode download no longer start with `Agent Tower:`. The prefix is also gone from chat page notifications when the extensions Agent Tower replaces had different values for a setting or the page cannot find a supervisor. Notifications about the Codex context window, about an invalid message colour and about Codex work plans omit it too. Status bar lines keep it.
+- When older and newer builds run on the same machine, windows from one build no longer overwrite the other build's copy of the work plan plugin. If another build keeps no record of the plugin, this build's Claude Code token mode stops switching it on and off, and a one-time notice names the windows running the other build.
+- Agent Tower preserves session list records, **Recently closed** entries and `pairs.json` if they use a newer build's format. It used to read such a record as empty and overwrite it.
+- If a window running an earlier build resends a message, it is delivered only once.
+- A supervisor's records stay readable by builds back to 1.1.0.
+- **Show Status**, the core's start line and the chat pages' activation line now show a build ID after the version.
+- On Claude Code pages, some thinking blocks contain words the model writes to you between steps. Claude Code marks those words as narration. Narration streams into a thinking row. When the block ends, the narration replaces that row and uses the same text colour and size as a reply. As in the Claude Code panel, the reply's time line appears above the narration and `· summary` follows the narration in smaller grey text.
+  - Narration has no `Thinking…` or `Thought for` label, **Copy response** button or bookmark button. You can't open or close it, even with `Ctrl+O`.
+  - `/copy` skips narration. **Export session** writes it as one of the model's replies.
+- At the right end of the status bar, a reply streaming item replaces the **Agent Tower** item. It shows a quotation mark icon followed by **By paragraphs**, **By lines** or **As it arrives** for the current value of `agentTower.chat.replyStreaming`. Click the item to run **Choose How Replies Stream**. All three values appear with their descriptions from the **Settings** editor. The value in use is marked **current**. Choosing a value saves it in your user settings. To bring the last-used chat tab to the front, click **Open** in the editor title bar.
+- With resource registration off, new Claude Code and Codex conversations omit the `resources` skill. On Codex, those conversations also omit the `resources` tool. Registration is off under **Essential features** and **Interface features**, or when `agentTower.chat.resources` is off in **Custom** token mode.
+  - Agent Tower adds a `[[skills.config]]` entry with `name = "agent-work-plan:resources"` and `enabled = false` to Codex's `config.toml`. The entry applies to every Codex session that uses that `CODEX_HOME`. Turning registration back on removes the entry.
+  - To keep the skill off in every mode, add `agent-work-plan:resources` to `agentTower.chat.codex.disabledSkills`.
+
+## 1.5.0 - 2026-12-19
+
+### Fixes
+
+- In Claude Code conversations, the **Agent map** lists the session-only scheduled prompts the next `claude` process takes up, including after a rewind. Agent Tower used to read only the last 8 MB of the transcript. It now follows the branch `claude` resumes from, reads it in full back to the last compaction and adds the prompts that compaction carried over. With Claude Code 2.1.351 or later, the map uses the list `claude` reports at startup.
+- The **Agent map** clock no longer replaces a scheduled prompt card's hover text within a second. The card keeps text such as `Not delivered while no Claude Code process runs this conversation: its next process takes it up again.`
+- On Claude Code pages:
+  - Turns from Agent Tower and another program, such as Claude Code's panel, can split a transcript into two branches. When Agent Tower adds the other program's turn, it redraws the tab from the transcript so turns from the branch `claude` left behind disappear.
+  - On a split transcript, **Fork Conversation** copies the branch `claude` resumes from instead of the branch with the newest record.
+  - Starting a conversation with the chat sidebar's **+** or another sidebar entry resets the empty page's permission mode to the one set by `agentTower.chat.claude.initialPermissionMode`. If the setting is `last used`, the mode you picked on that page stays.
+  - In the **Conversations** sidebar, **View details** in the Claude Code block of `Account & usage` opens the `Account and usage` dialog over the list instead of in a chat page.
+- If your Codex cannot accept settings changes between turns, the page saves your model, effort, plan mode and approval mode along with your speed choice, which previously never reached Codex. It sends them with the next turn, even after Agent Tower's background process closes an idle conversation and you reopen it.
+- Agent Tower reopens temporary OpenCode tabs that were open when VS Code closed but did not restore, as it does for Claude Code and Codex. The deletion countdown starts when you close the tab instead of about a minute after the window opens.
+- If VS Code closes without saving its tabs, for example after a forced quit or shutdown, it can restore a closed conversation, even a deleted temporary one, as an empty `New conversation` tab in front. Agent Tower remembers the last 50 conversations it saw you close. When the window reopens, it closes any restored tabs for those conversations before reopening tabs VS Code left out. It ignores records of closed conversations that earlier versions of Agent Tower wrote and takes no action while `agentTower.chat.reopenDroppedTabs` is off.
+- When a reply names a Claude Code or Codex conversation by its title in corner brackets, the title now links to the conversation even if only another project's VS Code window shows it.
+- Chat pages keep their layout while opening and as replies arrive:
+  - New Claude Code, OpenCode and Codex conversations in the chat sidebar reserve space for the header. It appears in place with the first message, avoiding a 28-pixel shift on Claude Code and OpenCode pages.
+  - Reloading a webview or window, or reopening a conversation from a new tab's **Recent sessions**, could briefly show the message box before the buttons beneath it. The opening block now waits for the buttons, up to its time limit. This also prevents a frame or two without buttons when you send a message immediately on a new, empty page.
+  - After a window reload, you now see the opening block once as the restored `New conversation` tab gives way to the titled conversation tab. Previously it appeared twice, with an empty editor in between.
+  - When a Codex turn ends with a reply, the working line keeps its 24 pixels until the next row arrives, so a conversation scrolled to the end stays in place.
+  - Streaming replies keep visible images and Mermaid diagrams in place without redrawing them for each new piece of text.
+  - In long conversations, rows hidden on arrival and shown later off screen keep their own height. Scrolling to them no longer shifts the conversation by replacing a 40-pixel placeholder.
+  - When VS Code is zoomed out, for example at zoom level -2, Claude Code and OpenCode pages no longer treat the mode name under the message box as cut off. Agent Tower's buttons, the context ring and the **/** button stay in their row instead of moving one by one onto the model's line and sometimes leaving `3 lines selected` on its own line.
+  - When an image in a reply finishes loading, a conversation scrolled to the end stays at its end.
+  - When a command's row grows just as it is first drawn, for example as a long command's output arrives, a conversation scrolled to the end no longer stops about 200 pixels above its end.
+- On the Codex page, the card that lists a turn's edited files is no longer cut off at its right edge.
+- Codex conversations from an older Codex keep their commands and file edits on Agent Tower's page after Codex's own panel opens them. A newer Codex rewrites the conversation's record when it resumes it, and Agent Tower used to skip every command and file edit in a rewritten turn.
+- The chat sidebar's empty page no longer adds an empty `New conversation` row to the **Conversations** sidebar and to the supervisor's list of conversations. The conversation it prepares is listed once you send its first message.
+- When a window lists conversations before Agent Tower's background process is ready, the list is read again as soon as the process answers, instead of up to a minute later, so Codex conversations no longer go missing from the **Conversations** sidebar in the meantime.
+
+### New
+
+- OpenCode conversations now support scheduled wake-ups and, on Linux, notices when detached commands end, as Claude Code and Codex conversations do.
+  - With OpenCode 2, the model uses the work plan plugin's `set_wakeup` tool to set a prompt that repeats every 1 to 1440 minutes (5 by default). The **Agent map** shows when it's due. **Remove** or `clear_wakeup` cancels it. It expires seven days after the model sets it or when you delete the conversation.
+  - When the conversation is idle, 10 seconds after a turn ends, Agent Tower sends the prompt marked `Scheduled wake-up` if a VS Code window shows the conversation in a chat tab or the chat sidebar. Otherwise, wake-ups pause; reopening the conversation sends one message for all missed intervals. Stopping a turn pauses wake-ups until another turn starts.
+  - On Linux, Agent Tower sends a notice in a separate turn when a command left running with `nohup` or `setsid` ends while a window shows the conversation. Only commands named by the conversation's own shell commands qualify. Commands ending within 15 seconds of each other share a notice.
+  - **Custom** token mode defaults `agentTower.chat.opencode.wakeUps` and `agentTower.chat.opencode.detachedEndNotices` to on. The latter has no effect on macOS or Windows. Outside **Custom**, both features are on in **All features** (the default) and off in **Interface features** and **Essential features**.
+- With OpenCode 2.0.10 or later, **Review changes** appears after the conversation's first turn. It's the first button at the top right of the chat tab's header.
+  - Click to open the multi-file diff `Changes: <title>`. For each file, it compares the current version with the one just before the conversation first changed it. It includes shell edits and covers only the conversation's folder. If the folder is outside a Git repository or OpenCode's `snapshot` setting is `false`, a notification explains why no changes can be shown.
+  - The button starts as an icon. Each click runs OpenCode for about a second to count lines added and removed and shows `+N −M`. Counts update only on click. After a later turn ends, the counts fade and the tooltip says they predate the latest turn.
+- On OpenCode pages, **Customize** in the `/` menu offers **Permissions**, **MCP servers** and **Instructions**, as on Claude Code pages. Each opens VS Code's quick pick for the conversation's folder, as does `/skills`.
+  - **Permissions** (`/permissions`) lists project rules saved with **Allow in this project**. Click a rule's trash button and confirm to remove it; OpenCode then asks again, even in open conversations.
+  - **MCP servers** (`/mcp`) lists configured servers with their command or URL and configuration file, without connection state. **Add server…** asks for a name, folder or global configuration, and command or URL, then runs `opencode mcp add`. With OpenCode 2.0.29 or later, **Show MCP Servers** in the Command Palette shows the same servers, with no status beside them.
+  - `/skills` groups the folder's skills by source. Select one to open its `SKILL.md`.
+  - **Instructions** (`/instructions`) lists `AGENTS.md` in the folder, its parent folders and the global location, or `CLAUDE.md` wherever OpenCode reads it instead. Missing files open unsaved.
+  - **Permissions**, **MCP servers** and `/skills` require OpenCode 2.0.29 or later. Earlier OpenCode 2 versions show that requirement. On OpenCode 1, only **Instructions** is available; `/mcp` shows `opencode mcp list` output.
+- On OpenCode pages:
+  - `/export` without a file name and **Export session** under **Session** in the `/` menu now open the **Export session** dialog of Claude Code pages instead of a quick pick: **Copy to clipboard** or **Save to file**. `/export <file name>` saves `<file name>.md` in the conversation's folder after confirming any replacement. The Markdown follows OpenCode's export, with each tool call's input and output or error, plus the page's attachments, permission requests and errors.
+  - A **Plan** turn ending in a reply shows `Implement this plan?` above the message box. Choose **Yes** to switch to **Build** and send `Please implement the plan.`, or **No** to dismiss the prompt. The prompt stays hidden if you stop the turn or it ends in an error.
+  - Use `/bookmarks` to find your messages and bookmarked replies. In the message box, `/mention` puts `@` at the start; for effort levels, `/effort` takes you straight to that part of the model list. `/help` opens the `/` menu with page and OpenCode commands, using OpenCode's when names match.
+  - **Recent models**, below **Connect a provider…** and **Reload the model list**, shows up to three model and effort combinations you picked across OpenCode conversations, newest first, with their providers. It hides while you type in the filter box.
+  - **Open a New opencode Session in Terminal** (Command Palette), **Open new opencode session in Terminal** (`/` menu) and `/terminal` start a separate `opencode` session in a terminal named `opencode` beside the editor. From a page, it starts in the conversation's folder. It uses `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment` and the Bedrock settings, with `--standalone` for OpenCode 2.
+- Press `Up` in an empty Claude Code or OpenCode message box to recall your messages from this conversation, newest first. Keep pressing `Up` to recall messages you sent in other conversations with the same agent, also newest first. A new conversation starts with that history. Claude Code uses the same folder; OpenCode covers all folders, then your OpenCode terminal UI prompts. Both skip slash commands the page lacks.
+- In a new Codex conversation, `Up` recalls only messages you typed in Codex conversations, skipping those sent by wake-ups, supervisors or other conversations. Messages from another VS Code window appear within a minute or when it closes.
+- On Codex request cards, **Tell Codex what to do instead** is the next numbered option below the answers, except on subagent requests and MCP server requests to open a link.
+  - Type your message and press `Enter` or choose **Deny** to deny the request and send the message in the same turn, or a new turn if that turn has ended. **Deny and stop the turn** sends your message in a new turn. `Esc` returns focus to the card without answering.
+- **Open new Codex session in Terminal** in the `/` menu and `/terminal` start a separate `codex` session in a terminal named `Codex` at the bottom of the window, using the conversation's folder and channel. **Open a New Codex Session in Terminal** in the Command Palette opens it beside the editor and asks which channel to use if there are several. Agent Tower passes `--no-daemon` if `codex` lists it in help.
+- **Show Typing Delay** in the Command Palette reports the key count, median, 95th percentile and slowest time to appear for the latest 300 keys in the front chat tab's message box. It tells you if no chat page is open or timing is off.
+  - `agentTower.chat.typingDelay` (on by default) times each key from key down to the end of the frame that shows it. The latest 300 times stay in memory only; with the setting off, the page times no keys.
+  - For delays above `agentTower.chat.typingDelayLogAbove` (1 to 10000 ms, default `50`), the **Agent Tower Chat** log records the conversation, the conversation log's row count and the key kind, such as `letter`, `Shift+Enter` or `Backspace`. It omits the typed character.
+- Set `agentTower.chat.commentCodeLens` to `claude`, `codex` (default) or `opencode` to choose the agent for the link above TODO comments. With `off`, Agent Tower reads no files for TODO comments.
+  - **Implement with Claude Code**, **Implement with Codex** or **Implement with OpenCode** appears only when Agent Tower finds that agent's program. The link starts a conversation in the sidebar's **Agent Tower Chat** with the same request as the Codex extension's link.
+  - Agent Tower copies the old `agentTower.chat.codex.commentCodeLens` value once in user and workspace settings: on becomes `codex`, off becomes `off`. The command previously named **Implement with Codex** is now **Implement TODO Comment**.
+
+### Changes
+
+- Claude Code pages and the matching block in the **Conversations** sidebar now follow the agent's own panel:
+  - Picking a model saves it as `model` in Claude Code's user settings (`settings.json` in `~/.claude` or the folder named by `CLAUDE_CONFIG_DIR`), so new conversations start with it. **Default** removes the key. If Claude Code refuses or undoes your choice, Agent Tower restores the file unless it has changed since. With `agentTower.chat.rememberModelPerConversation` on (the default), conversations keep their own choices; with it off, they reopen with the model from user settings. A supervisor's choice affects only its target conversation.
+  - The Claude Code block of `Account & usage` shows a bar for each 5-hour, weekly and Fable limit Claude Code reports. Bars turn amber at Claude Code's warning level and red at the limit. Amber and red bars stay visible when you fold `Account & usage`.
+  - In `Account and usage`, the bars are named `5-hour limit`, `Weekly limit`, `Weekly Sonnet limit` and `Fable limit`, and each reset line shows how long until the reset. Warnings and limits show bold figures in warning and error colours, respectively. `Usage credits` shows credits spent against a monthly cap, `Unlimited`, or the amount spent.
+  - Opened from a page with `/usage` or **Claude Code Account and Usage**, the dialog shows your account at once, with `Loading usage data…` and a spinning ring until the figures arrive. From **View details** in the sidebar, the dialog shows the block's 5-hour and weekly bars while loading.
+  - Loading lines in **Status**, **Plugins**, **Hooks**, **Permission rules**, **Memory** and **MCP servers** show the spinning ring in Claude Code's orange. It also appears beside `Loading skills…` and `Loading context usage…` and on busy buttons and switches such as `Saving…`, `Installing…` and `Stopping…`. Dialogs keep their height on reload. **Memory** no longer shows `Saving…` after you change a switch. **Hooks** disables **Save hook** while saving.
+  - The **Learn Claude Code** list appears as soon as Agent Tower knows how Claude Code signs in.
+  - When a message waits because another program has the conversation open, the waiting line shows Claude Code's notice after two seconds, for example `This conversation is open in Claude Code's panel. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.` **Open here anyway** starts Agent Tower's `claude` and sends the waiting messages.
+- When a supervisor starts a conversation with `--open`, resumes it with `--resume` or sends it a message, no tab opens by default. The conversation handles the supervisor's message as if you had sent it, whether it runs in the background process or without a page in the window that lists it. When you open the conversation, `Sent by <supervisor>` appears beneath messages the supervisor passed on.
+  - `--tab` opens the tab behind your current tab without taking focus. A notification in your current window names the conversation and its window. **Show** switches to it.
+  - `--show` brings the tab and its window to the front.
+  - `--resume` starts a stopped conversation in the background process. Opening its tab later continues that conversation without restarting its program.
+- Once the background process runs this release, later updates move background conversations one by one. After an update, reloaded windows connect to the new background process, where new conversations start. The earlier process exits when its last conversation moves.
+  - A conversation with no turn or background work running moves at once. Running turns, including those waiting for approval or an answer, finish in the earlier process along with queued messages. Tabs stay usable and redraw when their conversations move.
+  - Conversations with background work still running after a turn move together once they're the only ones left. Their work continues through the move. An OpenCode conversation with a background command stays in the earlier process until the command ends.
+  - The status bar shows `Agent Tower: background conversations move to this version one by one, each once its turn is over.` A Codex conversation can take up to about a minute to open if it moves while the earlier process still runs other Codex conversations.
+  - If the earlier version cannot move conversations one at a time, it waits until no conversation is busy and then moves them all together.
+- Chat tabs replace the agent's logo with Agent Tower's three blocks, all orange for Claude Code, green for Codex or blue for OpenCode. The icon has a thin grey edge and a status dot at the top right.
+- The information button's box no longer has a token mode row. It still shows the session ID, process ID, folder, transcript locations and sizes, and the OpenCode version on OpenCode pages.
+- The **Conversations** sidebar reads Codex goals only for visible rows. A moment after you scroll a row into view, its badge (such as `goal paused`) and **Pause Goal**, **Resume Goal** and **Clear Goal** commands appear.
+
+## 1.4.1 - 2026-12-19
+
+### Fixes
+
+- On the Codex page, adding a line with `Shift+Enter` or removing one with `Backspace` is faster in long conversations. When the message box changes height, the page now updates one attribute to keep the scrollbar track above the bottom bar; it used to rewrite a whole style sheet, forcing the browser to restyle the page. In a 10,000-message conversation on a Linux test machine, `Shift+Enter` fell from about 220 ms to about 115 ms and `Backspace` from about 210 ms to about 100 ms. Typing a character is unchanged.
+- On the **Sketch** canvas, an arrow key now moves a selected item one screen pixel, or ten screen pixels with `Shift`, at any scale. The distance an arrow key moved a selected item used to depend on the canvas's display scale, for example when you reopened it at a different size.
+- An older Agent Tower window and a newer one on the same machine used to take turns reinstalling the work plan plugin in Codex's configuration about every five seconds; one of them could be a disconnected remote window that VS Code kept for its reconnection period. Builds with this fix leave a newer build's plugin in place.
+  - If a build without the fix writes the plugin back, the newer window waits 1, 2, 4, 8, 16, then 30 minutes between tries.
+  - In a 180-second test with a real 1.1.0 window and this build sharing one home folder, writes to Codex's `config.toml` fell from 69 to 3.
+- On the Codex page, the message box used to take keyboard focus 100 ms after a request (such as a permission request) closed. The page now leaves focus where it was put. If nothing else has taken it, focus returns to the message box. Pressing `Esc` in a reply's **Auto-review stats** box now keeps focus on the button that opened it.
+
+## 1.4.0 - 2026-12-19
+
+### Fixes
+
+- Adding a line with `Shift+Enter` or removing one with `Backspace` no longer makes the page lay out every message again when the message box changes height. In a 600-message conversation on a Linux test machine, time per key fell from about 120 ms (Codex), 170 ms (Claude Code) and 230 ms (OpenCode) to about 20 ms on all three.
+- In long conversations, Claude Code, Codex and OpenCode pages no longer lay out or paint most rows outside the visible area. On a Linux test machine with a 10,000-message conversation fully drawn, time per typed character fell from about 120 ms to about 60 ms on Claude Code, from about 130 ms to about 70 ms on OpenCode and from about 80 ms to about 30 ms on Codex. On all three pages, adding a line with `Shift+Enter` or removing one with `Backspace` is about a third faster, and a long conversation takes about half as long to draw when you open it.
+- In the active chat tab, **Undo** and **Redo** from VS Code's **Edit** menu or Command Palette now edit the message box instead of the tab's own undo history. VS Code handles both as usual when no chat page has focus.
+- With `agentTower.chat.runInBackground` off, closing or reloading the window used to leave `claude` waiting indefinitely for approval, an answer or an MCP server's form. The turn now stops without running the tool call it was waiting on, and Agent Tower cancels any open form. With no turn running, `claude`, its background commands and its subagents stop within two seconds of the window closing.
+- When Agent Tower's background process restarts or hands over to another process:
+  - Answering a permission request or question while no process was reachable used to make the request reappear unanswered; Agent Tower now keeps your answer and delivers it once to the next process.
+  - Messages already received in the conversation no longer appear as unsent or return to the message box. If you send a message just as handover begins, the next process receives it without cutting the turn short.
+  - If the process is killed, open windows start a new one and reconnect without waiting for your next action.
+- When a conversation is open in both Agent Tower and the agent's own extension:
+  - An Agent Tower Codex tab shows turns from Codex's page as they happen, within about a second. It used to keep the history it opened with and could show a finished turn as still running.
+  - On macOS and Windows, the tab opens the conversation when Codex releases it, without waiting for you to choose **Retry** on the banner above the log.
+  - If Claude Code's panel and Agent Tower write to a conversation at the same time, Agent Tower shows only the branch that `claude` resumes from. The page used to mix in messages from the other branch.
+- Agent Tower no longer refuses a Claude Code supervisor's request when its command runs `steward-relay.py` through `timeout` or `nice` with options. A refusal now says to run the script by its full path instead of through a variable.
+- On Codex pages and the Codex home page in the chat sidebar, tooltips disappear with their buttons, including when `Backspace` hides the **Plan** pill or the log redraws the buttons under a reply.
+- Clicking a plan's title brings its tab to the front instead of sometimes leaving it behind the conversation.
+- A narrow chat sidebar could cut off the mode name and send button, for example at 240 pixels with OpenCode in **Ask before edits** and the subagent filter shown. The **/** button now moves into **More actions** (**…**) to make room.
+- A Codex reply containing only `[[quiet]]` no longer marks the conversation unread if the **Conversations** list refreshes while the reply streams in.
+
+### New
+
+- In Claude Code, Codex and OpenCode conversations that accept images, **Sketch** opens a drawing canvas over the page. Choose **Sketch** (`Draw a sketch`) from the **+** or `@` menu, or type `/sketch`.
+  - Choose **Pen**, **Shapes** or **Eraser**; stylus pressure sets the pen's width. **Shapes** draws lines, arrows, rectangles, ellipses, triangles, diamonds, stars and hearts. The canvas also has a width slider, **Undo**, **Redo**, 13 preset colours and the system colour picker. On pages at least 640 pixels wide, **Text** adds text and **Select** lets you move, resize, copy or delete items.
+  - **Attach sketch** adds `Sketch.png` to your message. Click its thumbnail to edit it until you send the message. If you close the canvas with unattached changes, choose **Keep editing** or **Discard changes** at the `Discard changes?` prompt.
+- Claude Code pages now show these notices from Claude Code's panel:
+  - The usage band above the message box shows `You've used N% of your <limit>` with **View usage** and, if your plan allows, **Get more usage**. It shows `Usage limit reached · wrapping up` during a grace period and `Your 5-hour limit has reset`. Closing a 5-hour or weekly warning hides it across conversations until its window resets.
+  - `Authenticating…` shows the output of `awsAuthRefresh` while the command runs. If it fails, the page shows `Sign-in command failed: <error>`.
+  - When a model refuses a message and Claude Code answers with a fallback model, `Switched to <model>` offers **Why?**. Notices also show when Claude Code reverses your model choice, disables fast mode for lack of usage credits or changes its hybrid connection.
+
+### Changes
+
+- A supervisor gets one notice when the first turn after its message ends. Neither turns you start directly nor conversations merely named in its plan trigger notices. Background work is reported only after 5 minutes without a follow-up turn from the conversation. Closing a top-level plan row is reported whoever started the turn. Managed conversations return finished work to their lead in one message.
+- On a supervisor's page, consecutive notice turns answered only with `-` or `[[quiet]]` fold into one line with Agent Tower's mark and `N updates`. Click the line to expand it in place.
+- Once the background process runs this release, Codex turns keep running when that process restarts, crashes or updates. The tab shows the running turn from its start and restores open requests with their countdowns still running. **Agent Tower: Restart Background Host** no longer asks for confirmation because a Codex turn is running. An update waits only for a message queued behind an OpenCode turn.
+- If **Agent Tower Chat** already shows a new Claude Code or Codex conversation with no messages yet, starting another for the same agent keeps that page open and focuses its message box. Choose **+** in the title bar, **New Conversation in the Sidebar** or **New in sidebar** on the **Conversations** view's **New** bar, or press `Ctrl+N` (`Cmd+N` on macOS) on a Claude Code page in the chat view. As in their own extensions, Codex keeps your draft and Claude Code clears it.
+- `Alt+Enter` (`Option+Enter` on macOS) inserts a new line outside the message box too: in side questions, plan comments, message edits, dialog text boxes, the **Answer** view's box and the **Work plan** answer box.
+- On Claude Code and OpenCode pages, `Ctrl+O` opens or closes thinking rows even when the message box has focus. New thinking rows open or stay closed according to your last `Ctrl+O`. A row you open or close yourself stays that way. Opening the last thinking row while the model works also opens the rows that follow.
+- On macOS, `Ctrl+F` moves the caret forward one character and `Ctrl+P` moves it up one line in text boxes, except on Codex pages.
+- On Claude Code pages:
+  - **Focus view** shows each running subagent's current activity, tokens, tool calls and elapsed time, with `+N more agents` past four. The folded line includes subagents' calls and failures in its counts.
+  - A failed background command shows `Failed` on its row, while a subagent's failed command shows its exit code, such as `Exit code 1`. A stopped, declined or interrupted subagent call has a grey ring instead of a red dot. A finished background subagent shows the run time Claude Code reports.
+  - If another process added to the conversation and your message is held as `Queued`, choose **Remove from queue** to take it back.
+  - Session-only scheduled prompts stay on the **Agent map** with a grey dot while no `claude` process runs the conversation.
+- On Codex pages:
+  - A question card or `Implement this plan?` replaces the message box and the row beneath it while an answer is pending. The box returns with your text, attachments and cursor position.
+  - A new card takes focus even while you type in the message box, unless you're typing in another field such as **Find**. Number keys answer only when the card has focus. With no turn running, `Esc` focuses the message box.
+  - `Implement this plan?` shows Codex's up and down arrows beside the selected answer. The model's question cards now offer **Dismiss**.
+- On Claude Code and OpenCode pages 400 pixels wide or narrower, the rail for your message list stays visible while the list is open. The conversation, pinned message and **Find** bar narrow so the rail covers no text. Opening or closing the list keeps the message you're reading in place.
+
 ## 1.3.0 - 2026-12-19
 
 ### Fixes

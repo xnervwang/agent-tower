@@ -1,0 +1,17 @@
+{
+  "id": "scheduled-map",
+  "what": "Agent Tower's scheduled tasks on a chat page while agentTower.chat.scheduledTasks is on: the pill counts the tasks that send to the conversation with the timers, and the Agent map's Scheduled tasks section lists them, each with its next run in its zone and in yours, its state and Run now, Pause or Resume, Edit and Delete, then Schedule a task for this conversation, which opens the form with the conversation chosen; a task a model made waits in a card over the message box with Approve and Reject, which goes once it is answered; a task's message folds to a line naming the task, as a wake-up's prompt does (what each part shows and sends, on every agent's page, is held by the unit checks test/parts/66h-scheduled-chat-page.js, test/parts/66i-scheduled-core-api.js, chat/test/host/scheduled-page.test.js and chat/test/ui/scheduled-tasks-page.test.js)",
+  "steps": [
+    "scheduled-map"
+  ],
+  "looks": [
+    "scheduled-map-00-map",
+    "scheduled-map-01-ask",
+    "scheduled-map-02-message"
+  ],
+  "settings": [
+    "agentTower.chat.scheduledTasks"
+  ],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,30 @@
+{
+  "format": 2,
+  "max": 2,
+  "pairs": [
+    {
+      "a": "claude-code:66666666-6666-4666-8666-666666666666",
+      "b": "claude-code:cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "sent": [
+        9999999999998,
+        9999999999999
+      ],
+      "notice": null
+    },
+    {
+      "a": "claude-code:cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "b": "claude-code:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "sent": [
+        9999999999990,
+        9999999999991
+      ],
+      "notice": {
+        "at": 9999999999992,
+        "n": 2,
+        "until": 10000000599990,
+        "from": "claude-code:cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "titles": {}
+      }
+    }
+  ]
+}

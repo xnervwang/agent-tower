@@ -1,0 +1,13 @@
+{
+  "id": "first-turn-keeps-page",
+  "what": "When a new conversation's first turn ends and it gets its title, the tab in front shows the title on the page it had, with the words typed in its box meanwhile; after a reload that tab, behind another, is named by its title before it is shown, and once shown keeps its tab and builds its page once, not opened again under the title",
+  "steps": [
+    "first-turn"
+  ],
+  "looks": [
+    "first-turn-01-titled"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

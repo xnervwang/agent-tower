@@ -61,21 +61,21 @@ body[data-off~="timestamps"][data-agent] .msg.user .user-box > .user-att[hidden]
    20px wide and one line high floats at that line's right. When pictures or files were sent with the message, their row
    comes first and the box, as high as a chip, floats at that row's right instead. Another conversation's message
    (.peer), whose box is only as wide as its words, has the button outside them. */
-body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att[hidden] + .fold > .fold-clip::before,
-body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att:not([hidden])::before {
+body[data-look="panel"] .msg.user:not(.peer) .user-box > .user-att[hidden] + .fold > .fold-clip::before,
+body[data-look="panel"] .msg.user:not(.peer) .user-box > .user-att:not([hidden])::before {
   content: "";
   float: right;
   width: 20px;
   height: 1lh;
 }
-body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att:not([hidden])::before {
+body[data-look="panel"] .msg.user:not(.peer) .user-box > .user-att:not([hidden])::before {
   height: calc(var(--vscode-chat-font-size, 13px) + 11px);
 }
 /* While the list of your messages is open over the log's right side, the button is at the box's left instead
    (claude-own-message.css), so the space it needs moves there too: the box floats at the first line's left (or the
    attachments' row's), and the time and the words start after it. */
-body.outline-open:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att[hidden] + .fold > .fold-clip::before,
-body.outline-open:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att:not([hidden])::before {
+body.outline-open[data-look="panel"] .msg.user:not(.peer) .user-box > .user-att[hidden] + .fold > .fold-clip::before,
+body.outline-open[data-look="panel"] .msg.user:not(.peer) .user-box > .user-att:not([hidden])::before {
   float: left;
 }
 /* The fences take no room: their characters are of no size, and those that end a line float out of the lines. */

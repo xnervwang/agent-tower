@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The working line while OpenCode retries a model call: the engine gives the reason, as the Claude Code panel's new look
- * does (src/opencode/mapper.js retryReason), so the row says "Server overloaded" or "Server error"; for an error with no
- * named reason, the view model keeps the error's text (`cause`) and the note under the row ends with it, cut to a line
- * (media/retry-note.js).
+ * The working line while OpenCode retries a model call: the engine names an overloaded or a failing server
+ * (src/opencode/mapper.js retryReason), so the row says "Server overloaded" or "Server error"; for any other error, a
+ * rate limit among them, the view model keeps the error's text (`cause`) and the note under the row ends with it, cut
+ * to a line (media/retry-note.js), as OpenCode's TUI shows a retry.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,15 +25,22 @@ function retryState(error, engine = 'opencode') {
   return vm.head(s).retry;
 }
 
-test('a rate limit or a server\'s failure is named on the row, and the note leaves out the error text', () => {
-  const limited = retryState({ type: 'provider.rate-limit', message: 'Too many requests', status: 429 });
-  assert.equal(limited.reason, 'overloaded');
-  assert.equal('cause' in limited, false);
-  assert.deepEqual(RN.reasonOf(limited, AT), { words: 'Server overloaded', warns: false, still: true });
-  assert.equal(RN.noteWords(limited, AT), 'Retrying in 4s · attempt 2');
+test('an overloaded or a failing server is named on the row, and the note leaves out the error text', () => {
+  const overloaded = retryState({ type: 'provider.unknown', message: 'Overloaded', status: 529 });
+  assert.equal(overloaded.reason, 'overloaded');
+  assert.equal('cause' in overloaded, false);
+  assert.deepEqual(RN.reasonOf(overloaded, AT), { words: 'Server overloaded', warns: false, still: true });
+  assert.equal(RN.noteWords(overloaded, AT), 'Retrying in 4s · attempt 2');
   const failed = retryState({ type: 'provider.internal', message: 'The upstream is overloaded, try again', status: 503 });
   assert.deepEqual(RN.reasonOf(failed, AT), { words: 'Server error', warns: false, still: true });
   assert.equal(RN.noteWords(failed, AT), 'Retrying in 4s · attempt 2');
+});
+
+test('a rate limit puts no reason on the row, and the note ends with its words, as OpenCode\'s TUI shows them', () => {
+  const limited = retryState({ type: 'provider.rate-limit', message: 'Too many tokens, please wait before trying again.', status: 429 });
+  assert.equal('reason' in limited, false);
+  assert.equal(RN.reasonOf(limited, AT), null);
+  assert.equal(RN.noteWords(limited, AT), 'Retrying in 4s · attempt 2 · Too many tokens, please wait before trying again.');
 });
 
 test('an error with no named reason puts no reason on the row, and the note ends with the error\'s text', () => {

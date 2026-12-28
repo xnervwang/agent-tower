@@ -218,6 +218,8 @@ test('the made-up long conversation is the same each time: mostly shell commands
 });
 
 test('run.js takes typing-lag-long only when the run\'s list of steps names it, with the window\'s folder', () => {
-  const run = require('fs').readFileSync(require('path').join(__dirname, 'run.js'), 'utf8');
-  assert.match(run, /if \(!real && picked && picked\.has\('typing-lag-long'\) && step\('typing-lag-long'\)\) await require\('\.\/lib\/typing-lag'\)\.run\(\{[^}]*folder: p\.folder, root,[^}]*long: true \}\);/);
+  const file = require('path').join(__dirname, 'steps', 'typing-lag-long.js');
+  const step = require(file);
+  assert.deepStrictEqual([step.runs, step.onlyPicked], [['fake'], true], 'it runs on the fake backend, only where AGENT_TOWER_CHAT_UI_STEPS picks it');
+  assert.match(require('fs').readFileSync(file, 'utf8'), /run: \(\{[^}]*\}\) => require\('\.\.\/lib\/typing-lag'\)\.run\(\{[^}]*folder: p\.folder, root,[^}]*long: true \}\),/);
 });

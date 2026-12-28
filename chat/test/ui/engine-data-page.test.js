@@ -14,9 +14,10 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const T0 = Date.UTC(2026, 11, 14, 12, 0, 0);
 const MODEL = { id: 'claude/opus-5-5', name: 'Opus 5.5', contextWindow: 0 };
 

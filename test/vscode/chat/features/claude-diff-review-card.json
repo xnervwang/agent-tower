@@ -1,0 +1,20 @@
+{
+  "id": "claude-diff-review-card",
+  "what": "A Claude Code write reviewed one change at a time in its diff: once Reject this change has rejected one of two, its card says \"You rejected 1 of 2 changes in the diff tab. Choosing Yes applies the rest.\", counts what is left and offers Show Claude's version, which shows Claude's change again without colour; Yes then writes the rest only. A change accepted there gets a green border down the left of its lines and a green check in the line number gutter, the mouse on that line shows the hover Accepted, and an accepted removal ends its line in \"Accepted · N lines removed\"",
+  "steps": [
+    "cards-file"
+  ],
+  "looks": [
+    "cards-file-02-rejected-one",
+    "cards-file-03-claudes-version",
+    "cards-file-05-accepted"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.rejectChange",
+    "agentTower.chat.acceptChange"
+  ],
+  "views": []
+}

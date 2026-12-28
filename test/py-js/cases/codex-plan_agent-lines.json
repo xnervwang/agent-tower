@@ -1,0 +1,529 @@
+{
+ "agent": "codex",
+ "module": "plan_agent",
+ "calls": [
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":\"hello\"}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"a\"},\"not a part\",{\"type\":\"output_text\"},{\"text\":null},{\"text\":7},{\"text\":\"b\"}]}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "plain words"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "\"assistant\""
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "[\"assistant\"]"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":\"assistant\"}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\"}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":0}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":false}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":[]}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":5}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":5.0}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":2.5e-7}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":1e400}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":123456789012345678901234567890}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":true}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":[\"a\",1,2.0,null,true,{\"k\":\"v'\"},\"\\u00e9\\u00a0\\u200b\\ud83d\\ude00\\ud800'\\\"\\\\\\t\\u0001\\u007f\"]}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":{\"x\":[1,{\"y\":\"it's\"}]}}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":\"caf\\u00e9 � \\ud800 truncated é\"}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"text\":\"x\"}]},\"note\":\"assistant\"}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":\"assistant\"}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[]}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "  {\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":\"padded\"}}  "
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":\"dup\"},\"payload\":{\"type\":\"agent_message\",\"message\":\"last\"}}"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":\"x\"}} trailing"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":1200},\"model_context_window\":258400}}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":1200},\"model_context_window\":258400}}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":1200},\"model_context_window\":258400}}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":0},\"model_context_window\":0}}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":0},\"model_context_window\":0}}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":0},\"model_context_window\":0}}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":-3},\"model_context_window\":-1}}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":-3},\"model_context_window\":-1}}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":-3},\"model_context_window\":-1}}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":true},\"model_context_window\":true}}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":true},\"model_context_window\":true}}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":true},\"model_context_window\":true}}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":\"12\"},\"model_context_window\":\"9\"}}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":\"12\"},\"model_context_window\":\"9\"}}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":\"12\"},\"model_context_window\":\"9\"}}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{},\"model_context_window\":null}}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{},\"model_context_window\":null}}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{},\"model_context_window\":null}}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":[1]}}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":[1]}}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":[1]}}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{}}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{}}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{}}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":[]}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":[]}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":[]}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":null}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":null}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"timestamp\":\"t\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":null}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":5.0},\"model_context_window\":2.58e5}}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":5.0},\"model_context_window\":2.58e5}}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":5.0},\"model_context_window\":2.58e5}}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":12E1},\"model_context_window\":1.5}}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":12E1},\"model_context_window\":1.5}}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":12E1},\"model_context_window\":1.5}}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":9007199254740993},\"model_context_window\":-0}}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":9007199254740993},\"model_context_window\":-0}}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":9007199254740993},\"model_context_window\":-0}}}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"other\",\"info\":{\"last_token_usage\":{\"input_tokens\":1}}},\"x\":\"token_count\"}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"other\",\"info\":{\"last_token_usage\":{\"input_tokens\":1}}},\"x\":\"token_count\"}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"other\",\"info\":{\"last_token_usage\":{\"input_tokens\":1}}},\"x\":\"token_count\"}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":\"token_count\"}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":\"token_count\"}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":\"token_count\"}"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "\"token_count\""
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "\"token_count\""
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "\"token_count\""
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"payload\":{\"type\":\"token_count\",\"info\":{\"model_context_window\":"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"payload\":{\"type\":\"token_count\",\"info\":{\"model_context_window\":"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"payload\":{\"type\":\"token_count\",\"info\":{\"model_context_window\":"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "token_count no quotes"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "token_count no quotes"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "token_count no quotes"
+   ]
+  },
+  {
+   "function": "token_count",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":\"hello\"}}"
+   ]
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":\"hello\"}}"
+   ]
+  },
+  {
+   "function": "window_of",
+   "args": [
+    "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":\"hello\"}}"
+   ]
+  },
+  {
+   "function": "reply_text"
+  },
+  {
+   "function": "usage_of",
+   "args": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "kwargs": {
+    "line": "{\"type\":\"event_msg\",\"payload\":{\"type\":\"agent_message\",\"message\":\"hello\"}}"
+   }
+  }
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

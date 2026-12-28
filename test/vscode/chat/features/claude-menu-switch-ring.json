@@ -1,0 +1,19 @@
+{
+  "id": "claude-menu-switch-ring",
+  "what": "The row of Ultracode's switch in a Claude Code page's model menu and command menu as the Claude Code panel's new look draws a menu's row, in Dark Modern, Light Modern, Default High Contrast and Default High Contrast Light: under the pointer and after a press on the menu's fill, the text colour 8% over nothing (6% in a light theme), and in a high contrast theme no fill and a dashed ring of the focus colour 1px inside it; the model menu's row with the keys on it ringed 2px inside it in the theme's accent, 2px wide in a high contrast theme",
+  "steps": [
+    "claude-menu-switch-ring"
+  ],
+  "looks": [
+    "claude-menu-switch-ring-01-model-dark",
+    "claude-menu-switch-ring-02-model-hc",
+    "claude-menu-switch-ring-03-command-hc"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

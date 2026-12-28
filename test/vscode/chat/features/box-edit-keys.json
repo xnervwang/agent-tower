@@ -1,0 +1,20 @@
+{
+  "id": "box-edit-keys",
+  "what": "The message box's editing keys on a Claude Code, a Codex and an OpenCode page, each pressed with the system's own shortcut: Select All selects all the text (also on a Mac, where the window passes Cmd+A to VS Code to carry out); moving the caret back or forward a word, to the start or end of the line or of the box, and deleting the word before it (Option, Cmd, Cmd+Backspace on a Mac; Ctrl, Home and End elsewhere), each with Shift selecting as it goes; a Mac's Emacs keys Ctrl+A, E, B, N, D, H and K, and Ctrl+F and P except on the Codex page, where they move nothing, as on Codex's own page; Undo and Redo of typed text, which the box handles itself because VS Code sends those commands to the chat tab's own history (Redo also with Ctrl+Y off a Mac, and with Cmd+Y on a Codex page on a Mac); cut, copy and paste through the clipboard; after a file is selected from the @ list, Undo restores the typed words and places the caret after them; and on the Claude Code page, Undo removes the Pasted text card created by a long paste. The next Undo restores the selection the paste replaced. chat/test/ui/box-edit-keys.test.js covers the page's side",
+  "steps": [
+    "box-edit-keys"
+  ],
+  "looks": [
+    "bek1-claude-select-all"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

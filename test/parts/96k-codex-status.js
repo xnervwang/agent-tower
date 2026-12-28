@@ -161,7 +161,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     } finally { await engine.dispose(); }
   }
 
-  /* ── the plugin's line: the version shipped, the Python found now, and the token mode ── */
+  /* ── the plugin's line: the version shipped, the launcher its hooks start, and the token mode ── */
   {
     const plugin = require(path.join(dir, 'plugin.js'));
     const names = require(path.join(dir, 'plugin-names.js'));
@@ -173,10 +173,18 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     fs.cpSync(path.join(stage, 'agent-work-plan'), cache, { recursive: true });
     fs.writeFileSync(path.join(home, 'config.toml'), `[plugins."${ID}"]\nenabled = true\n`);
     const at = { platform: 'linux', machine: 'machine-one' };
-    eq([status.pluginLine(home, { ...at, python: null }), status.pluginLine(home, { ...at, python: plugin.SHIPPED_PYTHON })],
+    const fitFile = path.join(cache, plugin.DIGEST_FILE);
+    const fitted = fs.readFileSync(fitFile, 'utf8');
+    const lines = [status.pluginLine(home, { ...at, python: null }), status.pluginLine(home, { ...at, python: plugin.SHIPPED_PYTHON })];
+    /* As an earlier build fitted its copy, to start Python. */
+    fs.writeFileSync(fitFile, `${fitted.split('\n')[0]}\nrun-python.sh\n`);
+    lines.push(status.pluginLine(home, { ...at, python: plugin.SHIPPED_PYTHON }));
+    fs.writeFileSync(fitFile, fitted);
+    eq(lines,
       [`Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); the same as the copy Agent Tower ships (${shipped})`,
-        `Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); NOT the copy Agent Tower ships (files fitted to another Python than the one found now, reinstall to update it: Agent Tower ships ${shipped})`],
-      'Codex\'s copy names the version Agent Tower ships when it is that copy, and a copy fitted with no Python is not current once a Python is found');
+        `Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); the same as the copy Agent Tower ships (${shipped})`,
+        `Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); NOT the copy Agent Tower ships (hooks that start another program than this build's launcher, reinstall to update it: Agent Tower ships ${shipped})`],
+      'Codex\'s copy names the version Agent Tower ships when it is that copy, with or without a Python found, and one an earlier build fitted to start Python is not current');
     const e2 = createEngine({ channels: () => [{ name: 'P', program: path.join(tmp('codex-status-plugin-none'), 'codex'), args: [], env: { CODEX_HOME: home } }],
       env: { PATH: '' }, home: tmp('codex-status-plugin-user'), platform: 'linux', findPython: () => plugin.SHIPPED_PYTHON });
     try {
@@ -194,6 +202,28 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       'a plugin config.toml does not load is a fault to fix, unless the token mode unloaded it, which the line says');
   }
 
+  /* ── the plugin's line names the build that staged the copy Codex installs from ── */
+  {
+    const plugin = require(path.join(dir, 'plugin.js'));
+    const names = require(path.join(dir, 'plugin-names.js'));
+    const home = tmp('codex-status-stager-home');
+    const stage = path.join(tmp('codex-status-stager-stage'), 'codex');
+    plugin.stageMarketplace(stage, { python: null, platform: 'linux' });
+    const cache = path.join(names.cacheDir(home), shipped);
+    fs.mkdirSync(path.dirname(cache), { recursive: true });
+    fs.cpSync(path.join(stage, 'agent-work-plan'), cache, { recursive: true });
+    fs.writeFileSync(path.join(home, 'config.toml'), `[marketplaces.agent-tower]\nsource = ${JSON.stringify(stage)}\n\n[plugins."${ID}"]\nenabled = true\n`);
+    const line = () => status.pluginLine(home, { platform: 'linux', machine: 'machine-one', python: null });
+    const base = `Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); the same as the copy Agent Tower ships (${shipped})`;
+    const none = line();
+    fs.writeFileSync(path.join(stage, plugin.STAGED_BY), `${JSON.stringify({ version: '1.5.0', installed: 0, digest: 'd' })}\n`);
+    const old = line();
+    const id = '34db0a2da164.20261220T031512345Z';
+    fs.writeFileSync(path.join(stage, plugin.STAGED_BY), `${JSON.stringify({ version: '1.6.0', installed: 0, id, digest: 'd' })}\n`);
+    eq([none, old, line()], [base, `${base}; staged by Agent Tower 1.5.0`, `${base}; staged by Agent Tower 1.6.0 (build ${id})`],
+      'with no record beside the staged copy the line is as it was; a record names the build that staged it, and its package\'s build id where it has one');
+  }
+
   /* ── starting the default channel's app-server for the lines ── */
   {
     const missing = path.join(tmp('codex-status-missing'), 'codex');
@@ -201,8 +231,10 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     try {
       const quiet = await engine.statusRows();
       const asked = await engine.statusRows({ start: true });
+      const desktop = process.platform === 'darwin' || process.platform === 'win32';
       eq([quiet[0], /^Codex channel "Gone" \(default\): no app-server started/.test(quiet[1])],
-        ['Codex program: none on PATH or in Codex\'s VS Code extension', true], 'without start nothing is started');
+        [`Codex program: none on PATH, in Codex's VS Code extension${desktop ? ', where its installers put it or in the ChatGPT desktop app' : ' or where its installers put it'}`, true],
+        'without start nothing is started, and the line says where a codex was looked for');
       if (asked[1] === `Codex channel "Gone" (default): Codex could not be started: ${missing} does not exist. Set "program" in the Gone channel of the agentTower.chat.codex.channels setting to the path of the codex program, or remove it to use the one Agent Tower finds.`) {
         ok('with start, a channel whose app-server cannot start says why, once');
       }
@@ -282,23 +314,26 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     try { eq((await alone.show()).filter((l) => l.startsWith('Codex')), [], 'without the chat pages Show Status has no Codex lines'); }
     finally { alone.close(); }
     const es = require(path.join(root, 'src', 'engine-status.js'));
-    eq(es.ENGINES.map((e) => [e.id, e.label]), [['claude', 'Claude Code'], ['codex', 'Codex']], 'Claude Code\'s engine and Codex\'s, in that order');
+    eq(es.ENGINES.map((e) => [e.id, e.label]), [['claude', 'Claude Code'], ['codex', 'Codex'], ['antigravity', 'Antigravity']], 'Claude Code\'s engine, Codex\'s and Antigravity\'s, in that order');
     const noClaude = 'Claude Code: the chat pages run no Claude Code engine in this window';
+    const noAgy = 'Antigravity: the chat pages run no Antigravity engine in this window';
     const codexOnly = (stub) => (id) => (id === 'codex' ? stub : null);
     eq(await es.engineLines({ engine: codexOnly({ statusRows() { return this === undefined ? ['no this'] : ['Codex one', 7, 'Codex two\nCodex three']; } }) }),
-      [noClaude, 'Codex one', 'Codex two', 'Codex three'], 'statusRows is called as the engine\'s method, and only its strings are kept, split at line breaks');
+      [noClaude, 'Codex one', 'Codex two', 'Codex three', noAgy], 'statusRows is called as the engine\'s method, and only its strings are kept, split at line breaks');
     const asked = [];
     eq(await es.engineLines({ engine: codexOnly({ statusRows: () => ['Codex program: /bin/codex (on PATH)'] }),
       lines(id) { asked.push([id, this !== undefined]); return Promise.resolve(id === 'codex' ? ['Codex work plan: one', 3, 'Codex plans: /p\nmore'] : []); } }),
-    [noClaude, 'Codex program: /bin/codex (on PATH)', 'Codex work plan: one', 'Codex plans: /p', 'more'], 'the chat pages\' own lines about the engine follow its lines, only strings, split');
-    eq(asked, [['claude', true], ['codex', true]], 'asked once for each engine, with its id, as the part\'s method');
+    [noClaude, 'Codex program: /bin/codex (on PATH)', 'Codex work plan: one', 'Codex plans: /p', 'more', noAgy], 'the chat pages\' own lines about the engine follow its lines, only strings, split');
+    eq(asked, [['claude', true], ['codex', true], ['antigravity', true]], 'asked once for each engine, with its id, as the part\'s method');
     eq(await es.engineLines({ engine: () => null, started: () => true, lines: (id) => (id === 'codex' ? ['Codex work plan: kept'] : []) }),
-      [noClaude, 'Codex: the chat pages run no Codex engine in this window', 'Codex work plan: kept'], 'they come with no engine loaded as well');
+      [noClaude, 'Codex: the chat pages run no Codex engine in this window', 'Codex work plan: kept', noAgy], 'they come with no engine loaded as well');
     eq(await es.engineLines({ engine: () => null, lines: () => new Promise(() => {}) }, { waitMs: 30 }),
       [noClaude, 'Claude Code: the chat pages gave no status of their own: no answer within 30 ms',
-        'Codex: the chat pages run no Codex engine in this window', 'Codex: the chat pages gave no status of their own: no answer within 30 ms'],
+        'Codex: the chat pages run no Codex engine in this window', 'Codex: the chat pages gave no status of their own: no answer within 30 ms',
+        noAgy, 'Antigravity: the chat pages gave no status of their own: no answer within 30 ms'],
       'lines that do not come in time give a line saying so');
-    eq(await es.engineLines({ engine: (id) => ({ statusRows: () => (id === 'claude' ? ['Claude Code: program /bin/claude, on PATH; version 2.1.346 (checked)'] : ['Codex program: /bin/codex (on PATH)']) }) }),
-      ['Claude Code: program /bin/claude, on PATH; version 2.1.346 (checked)', 'Codex program: /bin/codex (on PATH)'], 'Claude Code\'s lines come before Codex\'s');
+    const rows = { claude: ['Claude Code: program /bin/claude, on PATH; version 2.1.346 (checked)'], codex: ['Codex program: /bin/codex (on PATH)'], antigravity: ['Antigravity program: /bin/agy, version 1.5.32'] };
+    eq(await es.engineLines({ engine: (id) => ({ statusRows: () => rows[id] }) }),
+      [...rows.claude, ...rows.codex, ...rows.antigravity], 'Claude Code\'s lines come before Codex\'s, and Antigravity\'s after them');
   }
 };

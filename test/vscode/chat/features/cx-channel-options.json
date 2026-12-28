@@ -1,0 +1,17 @@
+{
+  "id": "cx-channel-options",
+  "what": "The channel button under the message box of a Codex conversation follows agentTower.chat.codex.channels while the conversation stays open, with no reload and the tab not opened again: a second channel added puts the button up on the channel the conversation runs on, its app-server going on and none started for the other; one channel left takes the button away, and the next message is answered by the same app-server",
+  "steps": [
+    "cx-channel-options"
+  ],
+  "looks": [
+    "cx-channel-options-01-two"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

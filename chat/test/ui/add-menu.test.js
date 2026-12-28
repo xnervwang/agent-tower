@@ -16,9 +16,10 @@ const path = require('path');
 const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 /* Waits until `done()` holds, at most 3 s: the picked files are read on a loaded machine too. */
 const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await settle(30); };
@@ -37,7 +38,7 @@ test('the menu has Attach file where the agent takes images, PDF or text files, 
 test('on the page "+" opens that menu; Attach file asks the extension, Mention file puts an @ in the box', () => {
   assert.match(PAGE, /if \(!CX\) \{\n\s*if \(menu && menu\.kind === 'add'\) closeMenu\(\); else openAdd\(\);\n\s*return;\n\s*\}/);
   assert.match(PAGE, /attachBtn\.hidden = CX \? !caps\.images : !C\.addMenu\(takes\(\)\)\.length;/);
-  assert.match(PAGE, /const takes = \(\) => \(\{ images: caps\.images, files: caps\.files, pdf: caps\.pdf, text: caps\.text, anyFile: caps\.anyFile \}\);/);
+  assert.match(PAGE, /const takes = \(\) => \(\{ images: caps\.images, files: caps\.files, pdf: caps\.pdf, text: caps\.text, anyFile: caps\.anyFile, attachBytes: caps\.attachBytes, agent: AGENT \}\);/);
   assert.match(PAGE, /if \(menu\.kind === 'add'\) \{\n\s*closeMenu\(\);\n\s*if \(it\.id === 'upload'\) api\.postMessage\(\{ type: 'attachPick' \}\);\n\s*else startMention\(\);/);
   assert.match(PAGE, /input\.setRangeText\(`\$\{before && !\/\\s\$\/\.test\(before\) \? ' ' : ''\}@`, at, input\.selectionEnd, 'end'\);/);
   assert.match(PAGE, /\} else if \(m\.type === 'attachPicked'\) \{\n\s*addPicked\(m\);/);

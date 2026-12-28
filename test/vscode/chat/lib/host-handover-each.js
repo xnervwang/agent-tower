@@ -4,26 +4,26 @@
 
 'use strict';
 /*
- * A hand-over one conversation at a time (src/agent-host/host.js retire(), relay.js), for test/vscode/chat/run.js
- * (step host-handover-each) on the stand-in claude program. A window of its own, with agentTower.chat.runInBackground
- * on, runs a build of its own of the package under test (lib/own-build.js), so that both hosts are of builds that hand
- * over this way.
+ * An update installed over a build of the same package that hands its conversations over one at a time
+ * (src/agent-host/host.js retire(), relay.js), for test/vscode/chat/run.js (step host-handover-each) on the stand-in
+ * claude program. A window of its own, with agentTower.chat.runInBackground on, runs a build of its own of the package
+ * under test (lib/own-build.js), so that both hosts are of builds that hand over this way, and the newer host has the
+ * earlier one stop all it has (host.js stopEarlier()).
  *
- * In its host two Claude Code conversations: one runs a turn whose command is held until the step writes a file, one is
- * idle. The package under test is installed over that build with --force and the window only reloaded. Then:
+ * In its host two Claude Code conversations: one runs a turn whose command is held until the step writes a file, with a
+ * message queued behind it; one is idle. The package under test is installed over that build with --force and the
+ * window only reloaded. Then, with nothing clicked:
  *
- *   - the idle conversation goes to the newer host at once, while the busy one stays in the earlier host, both hosts
- *     running;
- *   - a message is sent to each: the idle one answers it through the newer host; the busy one queues it behind its
- *     turn in the earlier host;
- *   - the step ends the held command: the turn ends with its reply, then the queued message's turn, and the busy
- *     conversation goes to the newer host; the earlier host exits;
- *   - each message reached a claude program once (the stand-in's log of what it read), and the busy conversation
- *     answers one more message through the newer host.
+ *   - the earlier host stops both conversations and exits, within MOVE_MS, and the host of the newer build runs alone;
+ *   - each conversation opens in the newer host; the held command's turn was stopped, not ended (its command never
+ *     finishes there), and the message queued behind it is answered once there;
+ *   - each conversation answers a message there;
+ *   - each message reached a claude program once (the stand-in's log of what it read), the one queued behind the
+ *     stopped turn a program of the newer host (the earlier program read it as it queued it, and was stopped with it),
+ *     and each was answered once on its page, counted again a few seconds on.
  *
- * While both hosts run, and before and after, it prints the hosts', runners' and claude programs' count and resident
- * memory (on Linux, from /proc), for what the overlap costs. It takes the picture he1-after-handover of the busy
- * conversation's page once the newer host runs alone.
+ * Before and after the update it prints the hosts', runners' and claude programs' count and resident memory (on Linux,
+ * from /proc). It takes the picture he1-after-handover of the busy conversation's page once the newer host runs alone.
  *
  * The step prints a timeline of what it did and what the hosts logged, and copies the host log and the window's logs
  * into the run's folder.
@@ -31,15 +31,17 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
-const { hostProcesses, processesWith, stopHostFirstOnWindows } = require('./agent-host');
+const { hostProcesses, processesWith, stopHostFirstOnWindows, soleHost } = require('./agent-host');
 const { hostLines } = require('./host-handover');
 const { HOLD } = require('../helper/stand-in-turns/host-mix');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const EDITOR = '#workbench\\.parts\\.editor';
 const TRANSCRIPT = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
-/* How long the hosts may take to move a conversation, and the earlier host to exit once the last one has gone. */
-const MOVE_MS = 90000;
+/* How long the earlier host may take to stop its conversations and exit, and each conversation to open in the newer
+   host: a host stopped waits up to 5 s for the turns it stops (host.js STOP_TURNS_MS) and the programs to exit, which
+   takes longer on a slow machine. */
+const MOVE_MS = 120000;
 
 /* The build id in the path of the host copy a host process runs from (src/agent-host/install.js names each copy after
    its build). */
@@ -109,7 +111,7 @@ async function run(t) {
   const opened = [];
   let out = null;
   try {
-    // E1. In the host of the window's own build: a turn held, and an idle conversation.
+    // E1. In the host of the window's own build: a turn held with a message queued behind it, and an idle conversation.
     check(await w.ext('return api.test.usesHost();') === true, `${label}: the window runs its conversations in the conversation host`);
     const tOf = { page: w.page, call: w.call, check, until, folder: t.folder, root: t.root };
     const busy = await common.open(tOf, name, TRANSCRIPT);
@@ -119,6 +121,8 @@ async function run(t) {
     const idle = await common.open(tOf, name, TRANSCRIPT);
     if (idle) { opened.push(idle); await idle.send('Say the single word idlebefore'); }
     check(!!idle && !!(await idle.ended('idlebefore')), `${label}: another answers and is idle`);
+    check(!!busy && !!(await say(busy.id, 'Say the single word busyqueued')) && !!(await working(busy.id)), `${label}: a message is sent to the busy one while its turn runs`);
+    await sleep(1500);
     const first = hostProcesses(base);
     const oldBuild = buildOfProc(first[0]);
     const oldPid = first.length ? first[0].pid : 0;
@@ -126,7 +130,8 @@ async function run(t) {
     const before = cost();
     mark(`before the update: ${JSON.stringify(before)}`);
 
-    // E2. The package under test installed over it, the window only reloaded: the idle one goes at once.
+    // E2. The package under test installed over it, the window only reloaded: the earlier host stops all it has and
+    // exits, and each conversation opens in the newer host.
     mark('installing the package under test');
     const r1 = install(t.vsix);
     check(r1.status === 0, `${label}: the package under test installs over the window's own build, in the same folders`, r1.out);
@@ -135,57 +140,50 @@ async function run(t) {
     const claim = await until(() => { const c = readClaim(d); return c && c.build && c.build !== oldBuild ? c : null; }, 30000) || readClaim(d);
     const newBuild = (claim && claim.build) || '';
     check(!!newBuild && newBuild !== oldBuild, `${label}: the newer build is claimed`, { claim, oldBuild });
-    const both = await until(() => { const now = hostProcesses(base); return now.length === 2 && now.some((p) => p.pid === oldPid) && now.some((p) => buildOfProc(p) === newBuild) ? now : null; }, MOVE_MS);
-    const idleKey = `claude:${idle ? idle.id : ''}`;
-    const busyKey = `claude:${busy ? busy.id : ''}`;
-    const movedOut = (key) => hostLogLines().some((l) => l.pid === oldPid && l.text.startsWith(`${key} moves to the newer host`));
-    const idleWent = await until(() => movedOut(idleKey) || null, MOVE_MS);
-    mark(`two hosts run ${!!both}; the idle conversation went ${!!idleWent}`);
-    check(!!both, `${label}: the host of the newer build runs beside the earlier one`, { hosts: hostProcesses(base), newBuild });
-    check(!!idleWent && !movedOut(busyKey) && !!(await working(busy.id)),
-      `${label}: the idle conversation goes to the newer host at once, and the busy one stays in the earlier host with its turn running`, { idleWent: !!idleWent });
-    const during = cost();
-    mark(`while both hosts run: ${JSON.stringify(during)}`);
-    console.log(`  note  ${label} overlap cost: before ${JSON.stringify(before)}; while both hosts run ${JSON.stringify(during)}`);
+    const alone = await until(() => soleHost(base, { not: oldPid, ok: (p) => buildOfProc(p) === newBuild, from: logFrom }), MOVE_MS);
+    const newPid = alone ? alone[0].pid : 0;
+    const stopsLogged = hostLogLines().some((l) => l.pid === newPid && /it stops its \d+ conversation\(s\) and lets go of them/.test(l.text));
+    mark(`the newer host runs alone ${!!alone}`);
+    check(!!alone && stopsLogged, `${label}: the earlier host stops its conversations and exits, and the host of the newer build runs alone`, { hosts: hostProcesses(base), newBuild, stopsLogged });
+    const here = (c) => !!c && hostLogLines().some((l) => l.pid === newPid && (l.text.startsWith(`claude:${c.id}: the earlier host let go of it; it goes on here`) || l.text === `opened claude:${c.id}`));
+    const bothHere = await until(() => (here(busy) && here(idle) ? true : null), MOVE_MS);
+    check(!!bothHere, `${label}: each conversation opens in the newer host`, { busy: here(busy), idle: here(idle) });
 
-    // E3. A message to each meanwhile.
-    check(!!(await say(idle.id, 'Say the single word idlenew')) && !!(await replied(idle.id, 'idlenew', 1)), `${label}: the idle conversation answers a message through the newer host`);
-    check(!!(await say(busy.id, 'Say the single word busyqueued')), `${label}: a message is sent to the busy one while its turn runs`);
-    await sleep(2000);
-    check(!movedOut(busyKey) && !!(await working(busy.id)), `${label}: the busy one is still in the earlier host, its turn running`);
-
-    // E4. The command ends: its turn and the queued message's turn end there, then it goes, and the earlier host exits.
-    mark('ending the held command');
-    fs.writeFileSync(hold, 'go');
-    const heldEnded = !!(await replied(busy.id, HOLD.done, 1, 60000));
-    const queuedEnded = !!(await replied(busy.id, 'busyqueued', 1, 60000));
-    check(heldEnded && queuedEnded, `${label}: the held turn ends with its reply, then the queued message's turn`, { heldEnded, queuedEnded });
-    const busyWent = await until(() => movedOut(busyKey) || null, MOVE_MS);
-    const alone = await until(() => { const now = hostProcesses(base); return now.length === 1 && buildOfProc(now[0]) === newBuild ? now : null; }, MOVE_MS);
-    mark(`the busy conversation went ${!!busyWent}; the newer host runs alone ${!!alone}`);
-    check(!!busyWent && !!alone, `${label}: then the busy conversation goes to the newer host, and the earlier host exits`, { hosts: hostProcesses(base) });
+    // E3. The held turn was stopped there; the message queued behind it is answered once here.
+    const queuedEnded = await replied(busy.id, 'busyqueued', 1, 90000);
+    const heldDone = await replied(busy.id, HOLD.done, 1, 3000);
+    check(queuedEnded === 1 && !heldDone, `${label}: the held command's turn was stopped, not ended, and the message queued behind it is answered once in the newer host`, { queuedEnded, heldDone });
     const after = cost();
     mark(`after the earlier host exits: ${JSON.stringify(after)}`);
-    console.log(`  note  ${label} after the earlier host exits: ${JSON.stringify(after)}`);
+    console.log(`  note  ${label} before the update ${JSON.stringify(before)}; after the earlier host exits ${JSON.stringify(after)}`);
+
+    // E4. Each answers a message in the newer host.
+    check(!!(await say(idle.id, 'Say the single word idlenew')) && !!(await replied(idle.id, 'idlenew', 1)), `${label}: the idle conversation answers a message through the newer host`);
     check(!!(await say(busy.id, 'Say the single word busyafter')) && !!(await replied(busy.id, 'busyafter', 1)), `${label}: the busy conversation answers a message through the newer host`);
 
-    // E5. Each message reached a claude program once.
-    await sleep(1500);
+    // E5. Each message reached a claude program once, and was answered once, counted again a few seconds on.
+    await sleep(3000);
     const read = (busy ? busy.received() : []).filter((x) => typeof x.received === 'string');
     const times = (words) => read.filter((x) => x.received.includes(words)).length;
-    const counts = { idlenew: times('Say the single word idlenew'), busyqueued: times('Say the single word busyqueued'), busyafter: times('Say the single word busyafter'), hold: times('[turn:host-mix] hold') };
+    /* The earlier host's program of the busy conversation, which read the message queued behind its turn as Claude Code
+       queues it; a program that can take it back (cancel_async_message) has it taken back before the stop, and one that
+       cannot, as the stand-in by default, is stopped with it. */
+    const earlier = (read.find((x) => x.received.includes('[turn:host-mix] hold')) || {}).pid;
+    const counts = { idlenew: times('Say the single word idlenew'), busyafter: times('Say the single word busyafter'), hold: times('[turn:host-mix] hold'),
+      busyqueued: read.filter((x) => x.received.includes('Say the single word busyqueued') && x.pid !== earlier).length, busyqueuedThere: read.filter((x) => x.received.includes('Say the single word busyqueued') && x.pid === earlier).length };
     mark(`messages read by the claude programs: ${JSON.stringify(counts)}`);
-    check(counts.idlenew === 1 && counts.busyqueued === 1 && counts.busyafter === 1 && counts.hold === 1, `${label}: each message reached a claude program once`, counts);
-    const repliesOnce = { idle: await replied(idle.id, 'idlenew', 1, 15000), busy: await replied(busy.id, 'busyqueued', 1, 15000) };
-    check(repliesOnce.idle === 1 && repliesOnce.busy === 1, `${label}: and each was answered once on its page`, repliesOnce);
+    check(counts.idlenew === 1 && counts.busyqueued === 1 && counts.busyafter === 1 && counts.hold === 1 && counts.busyqueuedThere <= 1,
+      `${label}: each message reached a claude program once, the one queued behind the stopped turn a program of the newer host`, counts);
+    const repliesOnce = { idle: await replied(idle.id, 'idlenew', 1, 15000), busy: await replied(busy.id, 'busyqueued', 1, 15000), after: await replied(busy.id, 'busyafter', 1, 15000) };
+    check(repliesOnce.idle === 1 && repliesOnce.busy === 1 && repliesOnce.after === 1, `${label}: and each was answered once on its page`, repliesOnce);
     await front(busy.id);
     await w.page.mouse.move(2, 450);
     await t.shot('he1-after-handover', { on: w.page, part: EDITOR, features: ['host handover each'],
-      expect: `A Claude Code chat tab in front: its page has the message "[turn:host-mix] hold" and a path, the reply "Running a long command.", a Bash call of "${HOLD.command}" shown finished, the reply "${HOLD.done}", then the message "Say the single word busyqueued" with the reply "busyqueued", then "Say the single word busyafter" with the reply "busyafter", each reply once; its message box at the foot is empty and idle. No blank page, no error notice, no note that a turn was stopped.` });
-    out = { before, during, after, counts };
+      expect: `A Claude Code chat tab in front: its page has the message "[turn:host-mix] hold" and a path, the reply "Running a long command.", a Bash call of "${HOLD.command}" that did not finish, no reply "${HOLD.done}", then the message "Say the single word busyqueued" with the reply "busyqueued", then "Say the single word busyafter" with the reply "busyafter", each reply once; its message box at the foot is empty and idle. No blank page, no error notice.` });
+    out = { before, after, counts };
   } finally {
     const lines = hostLogLines();
-    for (const l of lines.filter((x) => /hands its conversations over|handing the conversations over|moves to the newer host|takes the conversations over|goes on here|relaying|every conversation has gone|listening on|stopped/.test(x.text))) {
+    for (const l of lines.filter((x) => /hands its conversations over|handing the conversations over|moves to the newer host|takes the conversations over|goes on here|relaying|every conversation has gone|listening on|stopped|stops its|waited|took back/.test(x.text))) {
       marks.push({ at: l.at, what: `host ${l.pid}: ${l.text.replace(/ on \S+host\.sock/, '')}` });
     }
     const t0 = marks.length ? Math.min(...marks.map((m) => m.at)) : 0;

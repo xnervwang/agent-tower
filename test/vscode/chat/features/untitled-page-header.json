@@ -1,0 +1,13 @@
+{
+  "id": "untitled-page-header",
+  "what": "Before a conversation has a title its page's header has no heading, empty or not, and Bookmarks, its one button, ends 7px past the column's right edge at any width of the editor; the send button is named and hovered Send message, as in the Claude Code panel's new look",
+  "steps": [
+    "shared-page"
+  ],
+  "looks": [
+    "pt01-untitled-header"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

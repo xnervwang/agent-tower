@@ -6,11 +6,11 @@
 /* A profile of the stand-in claude program (../claude-stand-in.js) for the probe of Claude Code's own side bar,
    test/vscode/chat/lib/side-plus-official.js: the lifecycle reports of claude-midturn.js, and two models, a Default
    that resolves to the stand-in's own model and a second one, Stand-in 2, so that a new conversation's page has another
-   model to switch to. It applies a model as the program does: the one --model names, set_model picks, or the flag
-   settings (apply_flag_settings, whose `model` null hands it back) name, the latest of those; else the `model` of the
-   user settings (settings.json in CLAUDE_CONFIG_DIR, else in ~/.claude), read again at each get_settings; else Default.
+   model to switch to. It applies a model as the program does: the latest of the one --model names, the one set_model
+   picks and the one the flag settings name (apply_flag_settings with a null `model` gives the choice back); else the
+   `model` of the user settings (settings.json in CLAUDE_CONFIG_DIR, else in ~/.claude), read again at each get_settings; else Default.
    Claude Code's panel saves a model picked in it to those settings and applies it with apply_flag_settings. After a
-   set_model it prints what Claude Code prints after a switch, as cc-probe-models.js does. model() names the model for
+   set_model it prints Claude Code's message for a switch, as cc-probe-models.js does. model() names the model for
    each turn and get_settings says it is applied, with the settings' model as the effective one. Each control request it
    gets is appended to CLAUDE_STAND_IN_LOG as { pid, control, model, settings, userModel } (the request's model and
    flag settings, and the settings' model as it is then), beside the line the stand-in writes as it starts, so that the
@@ -45,7 +45,7 @@ function userModel() {
   } catch (_) { return ''; }
 }
 
-/* The model asked for last by --model, set_model or the flag settings, '' for none. */
+/* The model asked for last, '' for none. */
 let asked = arg('--model');
 let seq = 0;
 const model = () => listed(asked || userModel() || 'default').resolvedModel;

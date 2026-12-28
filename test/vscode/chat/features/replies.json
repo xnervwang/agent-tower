@@ -1,0 +1,15 @@
+{
+  "id": "replies",
+  "what": "A turn on its line of dots: thinking, tool rows, the reply with its time and the turn's figures on a line of their own, spaced as in Claude Code, and a log at its end following the rows that come",
+  "steps": [
+    "fake-chat",
+    "opencode"
+  ],
+  "looks": [
+    "04-reply",
+    "04-answer"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

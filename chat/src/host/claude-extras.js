@@ -13,6 +13,8 @@
  *     "Changes: <title>". Its title bar's Show Latest Changes (the refreshSessionChanges command) counts them again, and
  *     Review Session Changes opens them for the conversation in front;
  *   - the prompt cache's record ('claudeCache'), from which the page tells how long the cache stays warm;
+ *   - a new program for the conversation, once the page is up ('claudeProgram', when the engine's programRun() has
+ *     changed), on which the page forgets what the program before needed to take plugin changes up;
  *   - the slash commands Claude Code's panel runs itself (COMMANDS), by their names and its aliases:
  *     the Hooks, Permission rules, Status, Sandbox, Memory, Plugins, Output styles and Tags dialogs and the Slash
  *     commands dialog with the skills first: /hooks, /permissions (/allowed-tools), /status, /sandbox, /skills,
@@ -69,8 +71,10 @@
  *     ('claudeAlwaysDeliver' { scope, paused }, scope '' once it is off), and the page's answers: 'claudeAnswerHeld'
  *     { seq, holdId, choice, confirmed? } and 'claudeStopAlwaysDeliver' { seq }, answered with 'claudeAnswerHeldDone' and
  *     'claudeStopAlwaysDeliverDone' { seq, ok, data, error }; "Switch to bypass permissions?" answered with
- *     'claudeBypassSwitch' { seq, answer } ('claudeBypassSwitchDone'); and the MCP servers dialog's 'claudeOp' mcpToggle
- *     { name, enabled } and mcpReconnect { name }, which the Status dialog offers ({ mcpActions: true } with its data).
+ *     'claudeBypassSwitch' { seq, answer } ('claudeBypassSwitchDone'), an answer that switches back to Bypass
+ *     permissions only once its warning is confirmed (claude-bypass-ask.js), Stay otherwise; and the MCP servers
+ *     dialog's 'claudeOp' mcpToggle { name, enabled } and mcpReconnect { name }, which the Status dialog offers
+ *     ({ mcpActions: true } with its data).
  *     The MCP servers dialog ('claudeDialog' { kind: 'status', page: 'mcp' }) reads the servers alone (the
  *     conversation's mcpServers(), which starts the program as the panel's dialog does), with what it can do to them
  *     ({ mcpPage, mcpActions, mcpAuth, mcpRemove, mcpAdd }), and reads them again with 'claudeOp' mcpServers; its
@@ -97,7 +101,7 @@
  *   - the sign-in page over the conversation while Claude Code finds no sign-in, or after a turn it ended for want of
  *     one ('claudeSignIn' { needed, failed, forced }, `forced` the way in a forceLoginMethod of the managed settings
  *     leaves, the engine's accountInfo() forcedLogin), never while the variables say the sign-in is left to something else
- *     (claude-account.js signInSkipped); its Claude.ai subscription ('claudeSignIn') runs Sign In to Claude Code in a
+ *     (claude-account.js signInSkipped); its Claude.ai subscription ('claudeSignIn') runs Sign In to an Agent in a
  *     terminal, and its Anthropic Console ('claudeSignIn' { method: 'console' }) asks that command for Console's
  *     sign-in; the page hears 'claudeSignInState' { state: 'pending' } while that terminal runs and { state: 'idle' } once
  *     none opened or the account was read again after it, and its Cancel ('claudeSignInClose') puts it away until a turn
@@ -110,14 +114,15 @@
  *     Code's panel does; for /export <name> (`typed`) a line in the conversation says how that went.
  */
 const childProcess = require('child_process');
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const url = require('url');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
+const { writeAtomic } = require('../../../src/files');
 const { openPlan: openPlanText } = require('./codex-timeline');
 const { loginPromptOff, loginPromptAffected, launchAffected } = require('./claude-settings');
+const { askBypass } = require('./claude-bypass-ask');
 const page = require('../../media/claude-extras');
 
 const CHANGES_SCHEME = 'agenttowerchat-changes';
@@ -218,6 +223,10 @@ let users = 0;
 const instances = new Set();
 /* Sign-ins through a cloud provider. Their usage limits are not a Claude plan's, so no usage banner shows for them. */
 const CLOUD_SIGN_INS = new Set(['bedrock', 'vertex', 'foundry']);
+/* What Claude Code's panel says when the Account and usage dialog's Fix did not send all its messages. */
+const FIX_UNSENT = 'The usage fix wasn\u2019t fully sent. Open usage and try again.';
+/* The engine's Account & usage, for the most messages a fix sends and the longest (fixOf). */
+const engineAccount = () => require('../../../src/engines/claude/account');
 /* The notifications already shown, keyed by the program message each came from, so that a conversation open in two
    pages shows each one once. */
 const notified = new Set();
@@ -275,6 +284,10 @@ function skippedLine(skipped) {
 const messageOf = (e) => String((e && e.message) || e || 'unknown').slice(0, MAX_ERROR);
 /* The most of an error's `result` that goes to the page, as JSON. */
 const RESULT_MAX = 20000;
+/* The most of the engine's Account and usage details that goes to the page, as JSON: more than the engine makes at
+   most (src/engines/claude/account.js detailsOf, with each list of behaviorsOf as long as it keeps), so that the dialog
+   is not left empty for an account that uses many skills or a fix with long messages. */
+const USAGE_MAX = 300000;
 /* A plain object's JSON copy at most `max` long, or undefined. */
 const plainOf = (v, max) => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
@@ -405,6 +418,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* Whether the page has said it is up ('claudeReady'); ready() then sends it the auto mode message in full. */
   let pageUp = false;
   let opened = 0;
+  /* The conversation's programRun() as the page last heard of it, null before the page is up. */
+  let lastRun = null;
 
   acquire(vscode);
   const self = {};
@@ -453,6 +468,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const auth = read('authStatus');
     if (auth && typeof auth === 'object' && auth.state) say({ type: 'claudeAuth', status: plainOf(auth, RESULT_MAX) });
     pageUp = true;
+    lastRun = has('programRun') ? read('programRun') : null;
     postAuto(true);
     tellDialogs();
     postHeld();
@@ -602,7 +618,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (seq > 0) usageSeq = seq;
       const e = eng();
       const kept = () => { try { return e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { return null; } };
-      const detailsOf = (i) => (i && typeof i === 'object' && typeof i.then !== 'function' ? plainOf(i.details, RESULT_MAX) : undefined);
+      const detailsOf = (i) => (i && typeof i === 'object' && typeof i.then !== 'function' ? plainOf(i.details, USAGE_MAX) : undefined);
       let info = null;
       if (e && typeof e.refreshUsage === 'function') {
         const before = detailsOf(kept());
@@ -691,7 +707,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       case 'mcpAdd':
         if (typeof addMcpServer !== 'function') throw Object.assign(new Error('Claude Code does not add servers here.'), { code: 'unavailable' });
         return addMcpServer({ name: str(m.name, 200), scope: str(m.scope, 20), config: plainOf(m.config, RESULT_MAX) || {}, cwd: typeof conv.cwd === 'string' ? conv.cwd : '', channel: channelNow() });
-      case 'feedbackSubmit': own('submitFeedback'); return submitReport(str(m.text, FEEDBACK_MAX));
+      case 'feedbackSubmit': return submitReport(str(m.text, FEEDBACK_MAX));
       case 'feedbackShow': own('feedbackFolder'); return showReport(str(m.bundlePath, 4096));
       case 'restart': own('restartProgram'); return conv.restartProgram();
       case 'sandbox': own('setSandboxSetting'); return conv.setSandboxSetting(m.edit && typeof m.edit === 'object' ? m.edit : {});
@@ -755,10 +771,19 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /*
    * Report a problem, as Claude Code's panel sends the feedback box's words and then says how it went in a notification:
    * the panel's error; or, for a report saved on this machine, where it is, with Show folder; or the thanks with the
-   * report's id. Resolves to submitFeedback()'s answer, { feedbackId, notice, bundlePath? }; rejects with its error.
+   * report's id. The page's box has closed by then, as the panel's closes once Send is pressed, so a report the
+   * conversation cannot be asked for, or whose call fails, is said in an error notification as well, worded as the
+   * panel words a report that was to be sent or saved. Resolves to submitFeedback()'s answer, { feedbackId, notice,
+   * bundlePath? }; rejects with its error.
    */
   async function submitReport(text) {
-    const r = await conv.submitFeedback(text);
+    let r;
+    try {
+      own('submitFeedback');
+      r = await conv.submitFeedback(text);
+    } catch (e) {
+      r = { error: `${savesHere() ? "Couldn't save the report to this computer" : "Couldn't send feedback"}: ${messageOf(e)}` };
+    }
     if (!r || typeof r !== 'object' || r.error || typeof r.notice !== 'string') {
       const why = String((r && r.error) || "Couldn't send feedback: Claude Code did not answer.").slice(0, MAX_ERROR);
       Promise.resolve(noticeTime.error(vscode, why)).catch(() => {});
@@ -772,6 +797,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     } else Promise.resolve(noticeTime.info(vscode, r.notice)).catch(() => {});
     return r;
   }
+  /* Whether this conversation's reports are saved on this machine rather than sent, as its feedback() field says. */
+  const savesHere = () => {
+    try { const f = has('feedback') ? conv.feedback() : null; return !!(f && f.savesLocally); } catch (_) { return false; }
+  };
   /* A saved report's folder shown in a file manager (Show folder): resolves to { folder }; rejects with the panel's words
      for a file that is not a report of this conversation's Claude Code folder, or a folder no file manager here shows. */
   async function showReport(file) {
@@ -785,8 +814,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* The memory files this conversation opened in the editor, by path, with the file each was (as Claude Code's panel
      keeps them): the ones Restart Claude saves first. */
   const openedMemory = new Map();
-  /* A file as the panel tells one from another: a plain file of one link, by its device and inode. */
-  const identityOf = (p) => { try { const s = fs.lstatSync(p); return s.isFile() && s.nlink === 1 ? `${s.dev}:${s.ino}` : ''; } catch (_) { return ''; } };
+  /* A file as the panel tells one from another: a plain file of one link, by its device and inode, read as bigints as
+     the panel reads them. An NTFS file id passes 2^53 once its record has been reused often, and as Numbers two
+     neighbouring ids are equal. */
+  const identityOf = (p) => { try { const s = fs.lstatSync(p, { bigint: true }); return s.isFile() && s.nlink === 1n ? `${s.dev}:${s.ino}` : ''; } catch (_) { return ''; } };
   async function openMemory(p) {
     if (typeof p !== 'string' || !path.isAbsolute(p)) throw Object.assign(new Error(`${p} is not an absolute memory file path`), { code: 'invalid' });
     const id = identityOf(p);
@@ -861,6 +892,33 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     return true;
   };
   const note = (text) => say({ type: 'note', text });
+  /*
+   * The Account and usage dialog's Fix, as Claude Code's panel sends it: get_usage asked again (refreshUsage, else what
+   * the engine keeps), and while it still gives a fix for the day or the week, the `messages` of the one the dialog
+   * showed sent in their order, each once the one before it is in the conversation. Each goes as `send` hands on the
+   * page's text: `/effort <level>` as the message box's /effort <level> goes on (run() below), which the engine takes as
+   * the effort command, and the others as a message handed to the conversation, which waits behind a running turn.
+   * A fix gone by then, a message not taken, or any that fails says so in the panel's warning (FIX_UNSENT).
+   */
+  async function usageFix(messages) {
+    try {
+      const e = eng();
+      let info = null;
+      if (e && typeof e.refreshUsage === 'function') info = await e.refreshUsage(conv.id);
+      if (!info || typeof info !== 'object') info = e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null;
+      const b = info && info.details && info.details.behaviors;
+      if (!b || !((b.day && b.day.fix) || (b.week && b.week.fix))) throw new Error('the fix was withdrawn');
+      if (typeof send !== 'function') throw new Error('messages cannot be sent from here');
+      for (const text of messages) {
+        if (disposed) throw new Error('the page was closed');
+        const r = await send(text);
+        if (r && r.taken === false) throw new Error(String(r.reason || 'the conversation did not take a message'));
+      }
+    } catch (err) {
+      log(`the usage fix was not fully sent: ${messageOf(err)}`);
+      Promise.resolve(noticeTime.warning(vscode, FIX_UNSENT)).catch(() => {});
+    }
+  }
 
   /* ---------- the sign-in page ---------- */
 
@@ -993,7 +1051,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (accountSub || !e || typeof e.onDidChangeAccountInfo !== 'function') return;
     try { accountSub = e.onDidChangeAccountInfo(() => { if (!disposed) { accountRead(); followRows(); } }); } catch (_) { accountSub = null; }
   }
-  /* The page's Claude.ai subscription signs in as Sign In to Claude Code does; its Anthropic Console asks that command
+  /* The page's Claude.ai subscription signs in as Sign In to an Agent does; its Anthropic Console asks that command
      for Console's sign-in (`method`). The page hears whether a terminal opened for it ('claudeSignInState'): 'pending'
      while it runs there, 'idle' when none opened. */
   function signIn(method) {
@@ -1030,7 +1088,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       let info = null;
       try { info = e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { info = null; }
       Promise.resolve(info).then((i) => {
-        const details = i && typeof i === 'object' ? plainOf(i.details, RESULT_MAX) : undefined;
+        const details = i && typeof i === 'object' ? plainOf(i.details, USAGE_MAX) : undefined;
         if (details && !disposed && seq === usageSeq) say({ type: 'claudeDialog', kind: 'usage', seq, state: 'ready', again: true, data: details });
       }, () => {});
     }, 0);
@@ -1201,16 +1259,16 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (level === 'project' && (linked(path.join(cwd, '.claude')) || linked(dir))) throw new Error(STYLE_LINKED);
     fs.mkdirSync(dir, { recursive: true });
     if (level === 'project') {
-      const inside = fs.realpathSync(dir);
-      const root = fs.realpathSync(cwd);
+      const inside = fs.realpathSync.native(dir);
+      const root = fs.realpathSync.native(cwd);
       if (!(inside + path.sep).startsWith(root.endsWith(path.sep) ? root : root + path.sep) || linked(dir)) throw new Error(STYLE_LINKED);
     }
     const file = path.join(dir, `${name}.md`);
     const body = styleFile({ ...draft, name, description, instructions: str(draft.instructions, MEMORY_MAX) });
     if (replace) {
-      const tmp = path.join(dir, `.${crypto.randomUUID()}.tmp`);
-      fs.writeFileSync(tmp, body, { flag: 'wx' });
-      try { fs.renameSync(tmp, file); } catch (e) { try { fs.unlinkSync(tmp); } catch (_) { /* gone */ } throw e; }
+      /* Under a name with a leading dot and without .md while it is written, which no reader of the folder takes for a
+         style. */
+      writeAtomic(file, body, undefined, { tmp: (_, unique) => path.join(dir, `.${unique}.tmp`) });
     } else {
       try { fs.writeFileSync(file, body, { flag: 'wx' }); } catch (e) { if (e && e.code === 'EEXIST') return { kind: 'exists' }; throw e; }
     }
@@ -1334,6 +1392,17 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       }
       if (pageUp && (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage')) postAuto(false);
       if (ev.type === 'turnStart' || ev.type === 'turnEnd') followRows();
+      /* The conversation runs a program started since the page last heard ('claudeProgram'), so that the page forgets
+         what it kept for the one before, as Claude Code's panel clears its session's need to restart as it starts a
+         program anew. */
+      if (pageUp && has('programRun')) {
+        const run = read('programRun');
+        if (typeof run === 'number' && run !== lastRun) {
+          const was = lastRun;
+          lastRun = run;
+          if (typeof was === 'number') say({ type: 'claudeProgram' });
+        }
+      }
     },
     /* True for a message of this part's, which it takes. */
     onMessage(msg) {
@@ -1358,6 +1427,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       if (msg.type === 'claudeDialog') {
         const kind = String(msg.kind || '');
         if (FILLED.includes(kind)) fill(kind, Number(msg.seq) || 0, msg.again === true, { start: msg.start !== false, page: msg.page === 'mcp' ? 'mcp' : '' });
+        return true;
+      }
+      /* Account and usage's Fix pressed: its messages, as many and as long as the engine keeps of a fix. */
+      if (msg.type === 'claudeUsageFix') {
+        const { FIX_MESSAGES, FIX_TEXT } = engineAccount();
+        const messages = (Array.isArray(msg.messages) ? msg.messages : []).filter((m) => typeof m === 'string' && m.trim()).slice(0, FIX_MESSAGES).map((m) => m.slice(0, FIX_TEXT));
+        if (messages.length) usageFix(messages);
         return true;
       }
       if (msg.type === 'claudeAutoAnswer') {
@@ -1419,9 +1495,16 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         answerWith('claudeStopAlwaysDeliverDone', Number(msg.seq) || 0, () => { own('stopAlwaysDeliver'); return conv.stopAlwaysDeliver(); });
         return true;
       }
-      /* "Switch to bypass permissions?" answered with one of its choices' ids: { outcome, line }. */
+      /* "Switch to bypass permissions?" answered with one of its choices' ids: { outcome, line }. The two that switch back
+         to Bypass permissions ask its warning first, and are Stay when it is cancelled. */
       if (msg.type === 'claudeBypassSwitch') {
-        answerWith('claudeBypassSwitchDone', Number(msg.seq) || 0, () => { own('answerBypassSwitch'); return conv.answerBypassSwitch(str(msg.answer, 40)); });
+        const answer = str(msg.answer, 40);
+        answerWith('claudeBypassSwitchDone', Number(msg.seq) || 0, async () => {
+          own('answerBypassSwitch');
+          if (answer !== 'bypass_now' && answer !== 'bypass_always') return conv.answerBypassSwitch(answer);
+          if (!(await askBypass(vscode)) || disposed) return conv.answerBypassSwitch('stay');
+          return conv.answerBypassSwitch(answer, { confirmed: true });
+        });
         return true;
       }
       return false;

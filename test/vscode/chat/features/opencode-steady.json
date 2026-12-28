@@ -1,0 +1,17 @@
+{
+  "id": "opencode-steady",
+  "what": "On an OpenCode page what a turn brings leaves what was drawn before in its place: a reply's one line keeps its words and its time line where they are when a call of its reply comes after it, staying a reply with no dot; a code block being written names its fence's language in its head as soon as it has one and its first line of code does not move from its second line on, nor when it closes; a Mermaid block changes its height at most once, from its code to its picture, and a log at its end stays at its end once the picture is in; a shell command that exited with a non-zero code is a failed call whose row names the code; and a thinking row says how long the model thought, still once the conversation is opened again; with Focus view on, a turn's texts all stay, those between its calls too, its calls go and the grey line the host writes into the conversation stays (held by chat/test/ui/mermaid-view.test.js, chat/test/ui/chat-features.test.js, chat/test/opencode/mapper.test.js and chat/test/opencode/thought-times.test.js)",
+  "steps": [
+    "opencode-steady"
+  ],
+  "looks": [
+    "os1-line-before-call",
+    "os3-diagram"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversation",
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

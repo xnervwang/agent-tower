@@ -14,11 +14,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { ORDER } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
 const SHEET = read('tool-file-row.css');
-const CHAT = read('chat.css');
+const CHAT = chatText.style();
 
 /* Each rule of a sheet: its selectors, split at top-level commas, and its declarations. */
 function rules(css) {
@@ -36,7 +37,7 @@ const declared = (body, prop) => {
   return m ? m[1].trim() : null;
 };
 
-const NAME = 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-name';
+const NAME = 'body[data-look="panel"] .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-name';
 
 test('the name of a file\'s row that shows its folder has 3px after it, not 6px', () => {
   const own = rules(SHEET).filter((r) => r.selectors.includes(NAME));
@@ -64,7 +65,7 @@ test('the space stays on the name\'s line: the name does not wrap, and nothing l
 
 test('every rule of these is for a Claude Code or OpenCode page, none for a Codex page', () => {
   for (const r of rules(SHEET).filter((x) => x.selectors.some((s) => s.startsWith(NAME)))) {
-    for (const s of r.selectors) assert.ok(s.startsWith('body:not([data-agent="Codex"])'), s);
+    for (const s of r.selectors) assert.ok(s.startsWith('body[data-look="panel"]'), s);
   }
 });
 

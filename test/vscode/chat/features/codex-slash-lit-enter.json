@@ -1,0 +1,14 @@
+{
+  "id": "codex-slash-lit-enter",
+  "what": "Enter in a Codex page's \"/\" menu takes the row that is lit, the best match with no arrow key pressed: \"/stat\" opens Status and \"/ren\" renames the conversation, and the words typed are not sent",
+  "steps": [
+    "cx-composer-menu",
+    "cx-composer-turn"
+  ],
+  "looks": [
+    "cx-composer-slash-stat"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

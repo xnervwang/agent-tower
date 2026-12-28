@@ -1,0 +1,13 @@
+{
+  "id": "codex-hidden-model",
+  "what": "A Codex conversation on a model Codex's model list marks hidden: the model pill names that model and the effort it runs at, as Codex's composer does, not Custom; the model popup's list has no row for it and its efforts' row has the model's own efforts",
+  "steps": [
+    "cx-hiddenmodel"
+  ],
+  "looks": [
+    "cxh1-hidden-model"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

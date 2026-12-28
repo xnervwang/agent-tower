@@ -6,7 +6,8 @@
 /*
  * A Claude Code conversation's Agent map, for test/vscode/chat/run.js on the fake backend. Before the conversation has
  * anything in the background, /tasks typed and sent with Enter opens the map with this conversation's card alone
- * ("Main agent"), and no pill stays under the box once it closes. The stand-in claude program's turn t7-bg-map then
+ * ("Main agent"), and after it, while agentTower.chat.scheduledTasks is on, as by default, Agent Tower's Scheduled tasks
+ * section with only its entry (lib/map-schedule-entry.js); no pill stays under the box once it closes. The stand-in claude program's turn t7-bg-map then
  * leaves a command running in the background and a `claude --bg` session: the pill counts them, and /tasks picked from
  * the command menu with the mouse opens the map and keeps it open (the click that follows the pick does not shut it).
  * The map lists the command under Background tasks and the session under claude --bg sessions. A click on the command
@@ -14,10 +15,12 @@
  * output goes to, which grows as the file does; the back arrow goes back to the list, and a click on the session's card
  * opens it on what the session is doing, its task and the commands that reach it from a terminal. While the session
  * runs, its card's dot has the green of the command's row, the map's mark for work that runs. Then the work ends, and
- * the session's card shows its result.
+ * the session's card shows its result. The step starts with every editor closed, so that no file an earlier step left
+ * open goes with its messages.
  */
 const kit = require('./t7-bg-kit');
 const { MAP } = require('../helper/stand-in-turns/t7-bg-map');
+const SE = require('./map-schedule-entry');
 
 const ASK = '[turn:t7-bg-map] Leave a build log and a docs review running.';
 
@@ -48,6 +51,10 @@ const menuRows = () => [...document.querySelectorAll('#menu .menu-item')].map((r
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { check, shot, until, sleep } = t;
+  /* A file an earlier step left open would go with this step's messages (<ide_opened_file>), and the stand-in would
+     then not play the turn a message names: the step starts with no editor open. */
+  await t.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+  const sched = await SE.scheduledOn(t.call).catch(() => null);
   const c = await kit.conversation(t, 'map');
   if (!c) return;
   const read = () => c.f.evaluate(readMap);
@@ -59,12 +66,15 @@ async function run(t) {
     const solo = await until(async () => { const m = await read(); return m.open && m.solo ? m : null; }, 15000, 200);
     const s0 = solo || await read();
     const me = section(s0, 'map-me');
-    check(!!solo && s0.sections.length === 1 && !!me && me.cards.length === 1 && /^Main agent\b/.test(me.cards[0].meta),
+    check(!!solo && SE.others(s0.sections, (s) => s.cls).length === 1 && !!me && me.cards.length === 1 && /^Main agent\b/.test(me.cards[0].meta),
       '/tasks sent while nothing runs in the background opens the Agent map with this conversation\'s card alone, "Main agent"', s0);
+    const tail = await until(async () => { const x = await c.f.evaluate(SE.readSchedule); return SE.bare(x, sched) ? x : null; }, 5000, 200);
+    check(!!tail, sched ? `and after it, as ${SE.SETTING} is on, Agent Tower's Scheduled tasks section with no count and no card, only "${SE.ENTRY}"`
+      : `and, as ${SE.SETTING} is off, no Scheduled tasks section`, tail || { on: sched, sections: await c.f.evaluate(SE.readSchedule) });
     check(!!me && me.head === '' && s0.intro === 'Agents and tasks show here while they run.',
       'with no section heading over it, under the line the Claude Code panel writes while nothing runs', { head: me && me.head, intro: s0.intro });
     await shot('t7-bg-map-01-solo', { features: ['claude-agent-map-work'], part: kit.EDITOR,
-      expect: 'A Claude Code chat tab with the Agent map open near its top: the title "Agent map" and a close cross, the quiet line "Agents and tasks show here while they run.", then with no section heading one row "This session" whose second line starts with "Main agent". No other row, no "Nothing is running in the background" text.' });
+      expect: `A Claude Code chat tab with the Agent map open near its top: the title "Agent map" and a close cross, the quiet line "Agents and tasks show here while they run.", then with no section heading one row "This session" whose second line starts with "Main agent".${sched ? ` Under it a section headed "SCHEDULED TASKS" with no count, holding only a "${SE.ENTRY}" button.` : ''} No other row, no "Nothing is running in the background" text.` });
     await c.f.click('#background .map-close');
     const gone = await until(async () => { const m = await read(); return !m.open && m.pill === null ? m : null; }, 10000, 200);
     check(!!gone, 'once that map closes, no pill is left under the box', gone || await read());

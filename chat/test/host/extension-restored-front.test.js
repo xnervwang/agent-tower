@@ -7,8 +7,9 @@
  * Through extension.js: after a reload, the chat tab VS Code restored in front, whose resource says "New conversation"
  * while the record of the window's chat tabs (src/host/tab-record.js) has its conversation's title, is reopened under
  * a resource that has the title before its page is made (src/host/restored-front.js). The restored tab gets only a
- * short page that reads the state VS Code saved for it; a tab under the title opens in its place and in front, the
- * restored one closes, and the new tab opens the conversation, once. The saved state for the conversation goes to that
+ * short page that reads the state VS Code saved for it; a tab under the title opens right behind it, the restored one
+ * closes, which puts the new one in front in its place, and the new tab opens the conversation, once. The saved state
+ * for the conversation goes to that
  * tab's page. (The conversation is not one the fake backend has, so the new tab's page says it could not be opened; the
  * window step reload-page-once reads real pages.)
  */
@@ -78,30 +79,50 @@ test('the restored tab in front gets no chat page: a tab under the conversation\
   const api = extension.activate(context);
   await api.test.registered;
   const provider = control.state.editors[VIEW].provider;
+  /* As VS Code: a tab gets its page once it is in front; closing the tab in front puts up the one to its right. */
+  const front = (tab) => {
+    for (const t of group.tabs) t.isActive = t === tab;
+    group.activeTab = tab;
+    const uri = tab.input.uri;
+    if (tab.input instanceof vscode.TabInputCustom && !panels.has(String(uri))) {
+      const panel = countedPanel();
+      panels.set(String(uri), panel);
+      Promise.resolve().then(() => provider.resolveCustomEditor({ uri }, panel));
+    }
+  };
   control.state.handlers['_workbench.openWith'] = (uri, viewType, [column, opts]) => {
     opened.push({ name: uri.path.split('/').slice(2).join('/'), column, opts });
-    const tab = { label: uri.path.split('/').slice(2).join('/'), input: new vscode.TabInputCustom(uri, viewType), isActive: !opts.inactive, isPinned: !!opts.sticky, group };
-    if (tab.isActive) { for (const t of group.tabs) t.isActive = false; group.activeTab = tab; }
-    group.tabs.splice(opts.index, 0, tab);
-    const panel = countedPanel();
-    panels.set(String(uri), panel);
+    let tab = group.tabs.find((t) => String(t.input.uri) === String(uri));
+    if (!tab) {
+      tab = { label: uri.path.split('/').slice(2).join('/'), input: new vscode.TabInputCustom(uri, viewType), isActive: false, isPinned: !!opts.sticky, group };
+      group.tabs.splice(opts.index, 0, tab);
+    }
+    if (!opts.inactive) front(tab);
     control.tabsChanged();
-    Promise.resolve().then(() => provider.resolveCustomEditor({ uri }, panel));
   };
-  vscode.window.tabGroups.close = async (tabs) => { control.closeTabs([].concat(tabs)); return true; };
+  vscode.window.tabGroups.close = async (tabs) => {
+    for (const t of [].concat(tabs)) {
+      const i = group.tabs.indexOf(t);
+      const up = i >= 0 && t.isActive ? group.tabs[i + 1] || group.tabs[i - 1] : null;
+      control.closeTabs([t]);
+      t.isActive = false;
+      if (up) { front(up); control.tabsChanged(); }
+    }
+    return true;
+  };
   const restoredPanel = countedPanel();
   await provider.resolveCustomEditor({ uri: restoredUri }, restoredPanel);
   assert.ok(await until(() => /restoredState/.test(restoredPanel.webview.html)), 'the restored tab gets a page that reads its saved state');
   restoredPanel.fromPage({ type: 'restoredState', state: { views: { [OC]: { outline: true } }, draft: 'Half a thought', draftOf: OC } });
   const made = await until(() => panels.get(String(chatUri(OC, 'Docs for the parser'))));
   assert.ok(made, 'a tab under the conversation\'s title opens');
-  assert.deepStrictEqual(opened.map((o) => [o.name, o.column, o.opts.index, o.opts.inactive, o.opts.preserveFocus]), [['Docs for the parser', 0, 1, false, false]],
-    'in the restored tab\'s group and position, in front and focused');
+  assert.deepStrictEqual(opened.map((o) => [o.name, o.column, o.opts.index, o.opts.inactive, o.opts.preserveFocus]), [['Docs for the parser', 0, 2, true, true]],
+    'in the restored tab\'s group, right behind it, leaving the front and the focus alone');
   assert.ok(await until(() => !group.tabs.some((t) => String(t.input.uri) === String(restoredUri))), 'the restored tab closes');
   assert.ok(await until(() => made.htmlSets === 1), 'the new tab opens the conversation');
   await new Promise((r) => setTimeout(r, 300));
   assert.deepStrictEqual([made.htmlSets, restoredPanel.htmlSets], [1, 1], 'the new tab\'s page and the restored tab\'s short page are each set once');
-  assert.deepStrictEqual(group.tabs.map((t) => t.label), ['notes.txt', 'Docs for the parser']);
+  assert.deepStrictEqual(group.tabs.map((t) => [t.label, t.isActive]), [['notes.txt', false], ['Docs for the parser', true]], 'the new tab in front, in the restored one\'s place');
   /* The conversation does not open on the fake backend, so no page picks up the state kept for it. */
   assert.deepStrictEqual(require('../../src/ui/views-carry').take(OC), { outline: true }, 'the saved state for the conversation waits for its next page');
 });

@@ -1,0 +1,18 @@
+{
+  "id": "claude-crash-resume",
+  "what": "With agentTower.chat.runInBackground on, the conversation host killed outright (no hand-over) while Claude Code conversations have work going: a command that has not ended, a permission waiting, an idle conversation and a turn writing its reply line by line. The window starts the next host, which takes each claude program on from the checkpoint its conversation kept while it ran, the same process throughout; the reply goes on with each line on its page once, in order, none missing; the command's turn and the permission's turn, answered there, end with their replies once; the idle one answers its next message; and the next host's log says it took each program on from a host that stopped without handing over",
+  "steps": [
+    "claude-crash-resume"
+  ],
+  "looks": [
+    "cr1-after-crash"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

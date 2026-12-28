@@ -1,0 +1,21 @@
+{
+  "id": "claude-ask-always",
+  "what": "The second answer of a question card on a Claude Code page, as the Claude Code panel's card has it when the program's request suggests something to keep: \"Yes, and don't ask again\" on its own row right under Submit answer, as wide as it, its words starting where the main button's do and not cut off, over Esc to cancel, in Dark Modern, Light Modern, Default High Contrast, Default High Contrast Light and on a page 300px wide; it can be pressed before an answer is picked. A click on it or Enter with the focus on it tells the program to allow, with the answers picked so far, if any, and the request's suggestion as the permission update; Submit answer sends no permission update; a request that suggests nothing, as the program's own questions are, has no such button",
+  "steps": [
+    "claude-ask-always"
+  ],
+  "looks": [
+    "claude-ask-always-01-dark",
+    "claude-ask-always-02-light",
+    "claude-ask-always-03-hc",
+    "claude-ask-always-04-hcl",
+    "claude-ask-always-05-narrow"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

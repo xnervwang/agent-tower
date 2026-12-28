@@ -81,8 +81,8 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   fixture.turns[U1] = [turn(1797000290, 1797000300), turn(1797000200, 1797000210)];
   const file = path.join(top, 'threads.json');
   /* Written whole and then put in place, since the fake app-server may be reading it: on Windows that can refuse the
-     rename for a moment, so it is put in place as the engine puts its own files (replace-file.js). */
-  const { renameSync } = require(path.join(root, 'src', 'engines', 'codex', 'replace-file.js'));
+     rename for a moment, so it is put in place with those refusals tried again (test/fake-codex/replace-file.js). */
+  const { renameSync } = require(path.join(root, 'test', 'fake-codex', 'replace-file.js'));
   const save = (d) => { fs.writeFileSync(`${file}.new`, JSON.stringify(d)); renameSync(`${file}.new`, file); };
   const load = () => JSON.parse(fs.readFileSync(file, 'utf8'));
   save(fixture);

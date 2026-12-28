@@ -1,0 +1,13 @@
+{
+  "id": "claude-bash-row-run",
+  "what": "A Claude Code or OpenCode shell call's row, as the Claude Code panel's new look writes a Bash row: its name and what the command does as one run of words from the row's start, 3px and a space apart, so that a second line of them starts under the name rather than under the words; the row's state and buttons stay at its right on its first line",
+  "steps": [
+    "claude-call-marks"
+  ],
+  "looks": [
+    "claude-call-marks-04-wrapped"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

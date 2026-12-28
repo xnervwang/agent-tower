@@ -1,0 +1,27 @@
+{
+ "calls": [
+  {
+   "value": "Images in replies are no longer shown; give the file's path instead."
+  },
+  {
+   "value": ".images-told"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": "{ROOT}/chat-home/scratch/ses_df3c20000ffeFakeSession0a1"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in /f (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link."
+  }
+ ]
+}

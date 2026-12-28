@@ -1,0 +1,19 @@
+{
+  "id": "opencode-terminal",
+  "what": "Open a New opencode Session in Terminal, as OpenCode's extension opens opencode: the command, and Open new opencode session in Terminal in an OpenCode conversation's command menu (/terminal), whose tooltip says it starts a new session and not this conversation, start a new opencode beside the editor in a terminal named opencode with that extension's icon, the program agentTower.chat.opencode.path names and the environment agentTower.chat.opencode.environment gives, in the conversation's folder, closed once it ends with exit code 0",
+  "steps": [
+    "opencode-terminal"
+  ],
+  "looks": [
+    "opencode-terminal-01-menu",
+    "opencode-terminal-02-terminal"
+  ],
+  "settings": [
+    "agentTower.chat.opencode.path",
+    "agentTower.chat.opencode.environment"
+  ],
+  "commands": [
+    "agentTower.chat.openOpenCodeInTerminal"
+  ],
+  "views": []
+}

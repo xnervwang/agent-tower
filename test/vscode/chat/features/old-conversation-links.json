@@ -1,0 +1,13 @@
+{
+  "id": "old-conversation-links",
+  "what": "A link to a conversation under Claude Code Plus's id, which older replies hold, opens that conversation through Agent Tower when clicked in a reply and in the Bookmarks panel, and VS Code asks nothing about installing Claude Code Plus",
+  "steps": [
+    "old-links"
+  ],
+  "looks": [
+    "04x-old-links"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

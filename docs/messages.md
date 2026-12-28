@@ -1,16 +1,18 @@
 # Messages between conversations
 
-Your conversations on this machine can message each other whether they run Claude Code, Codex or OpenCode. Agent Tower adds a first line naming the sender, and the receiving conversation gets the message as input from the VS Code window that shows it.
+Your conversations on this machine can message each other whether they run Claude Code, Codex, Antigravity or OpenCode. Agent Tower adds a first line naming the sender, and the receiving conversation gets the message as input from the VS Code window that shows it.
 
 ## How a message arrives
 
-An idle conversation starts a new turn with the message unless it's [held for you](#messages-held-for-you-to-review). Codex adds the message to a turn already in progress. OpenCode keeps it for the next turn.
+An idle conversation starts a new turn with the message. Codex adds the message to a turn already in progress. OpenCode keeps it for the next turn.
 
 Claude Code uses the message in the running turn only while it waits for a tool. If it arrives while the model is writing, Claude Code keeps the message until the turn ends, then starts the next turn with it.
 
+Tool permissions don't change how a conversation receives a message. Claude Code in **Bypass permissions** mode, Codex in **Full access**, and OpenCode configured to run tools without asking all receive it the same way. The first line still reads `Message from "<title>" (<key>), not from the user:`. Agent Tower never puts a message from another conversation in the recipient's message box.
+
 ![A conversation's page with a message from another conversation, its first line naming the sender](../images/shots/messages.png)
 
-The first line reads `Message from "<title>" (<key>), not from the user:`. The message text starts on the next line. The sender's `<key>` is `<source id>:<session id>`, where the source id is `claude-code`, `codex` or `opencode`.
+The first line reads `Message from "<title>" (<key>), not from the user:`. The message text starts on the next line. The sender's `<key>` is `<source id>:<session id>`, where the source id is `claude-code`, `codex`, `antigravity` or `opencode`.
 
 Only the whole first line marks a message as coming from another conversation. A message you type that starts with `Message from` is still yours.
 
@@ -22,9 +24,9 @@ In the **Interface features** [token mode](token-costs.md#choose-a-token-mode), 
 
 Your conversation can list up to 100 other conversations on this machine that are running or shown in a VS Code window. Conversations shown in a window are listed before the others, and each group starts with the most recently active. Each entry shows the conversation's title, agent and key, and whether it's open in a window. It also says how to send it a message or why it can't receive one.
 
-To receive a message, a conversation must be running in a VS Code window or in Agent Tower's background process. With `agentTower.chat.runInBackground` on (the default), you can close a conversation's tab and it keeps running in the background and receiving messages. If the conversation isn't open in a window or running in the background, Agent Tower doesn't open it or keep the message for later.
+A conversation can receive messages in a VS Code window or in Agent Tower's background process, which can restart a conversation to deliver a message. With `agentTower.chat.runInBackground` on (the default), you can close a conversation's tab and it keeps running in the background and receiving messages. Agent Tower's background process stops a conversation's program after 30 minutes with no window showing the conversation and no pending turn, background command, subagent, monitor or scheduled prompt. When one conversation sends a message to another, the background process handles the request if it is running. If the conversation is not running, the process starts it again in the background without opening a tab, then delivers your message. It skips the restart and does not deliver your message if the conversation is archived or if it is a temporary conversation whose tab has closed. The same applies if Claude Code's `crossSessionInbound` is set to refuse or hold messages from other conversations, or if another program, such as a terminal, has the Claude Code conversation open. The reply tells the sending conversation why the message was not delivered. When the background process is not running, a VS Code window handles your request. If the conversation is not running, the window does not start it or send your message.
 
-Claude Code, Codex and OpenCode conversations in Agent Tower's own chat pages can send and receive messages. The list tells the sending agent to send through Agent Tower to every conversation running in its chat pages or background process. This also applies when both conversations use Claude Code, which has its own `SendMessage` tool. A conversation added by another extension through Agent Tower's protocol can take part only if that extension supports messaging. See [Known limits](known-limits.md#what-depends-on-the-agents-extension).
+Claude Code, Codex, Antigravity and OpenCode conversations in Agent Tower's own chat pages can send and receive messages. The list tells the sending agent to send through Agent Tower to every conversation running in its chat pages or background process. This also applies when both conversations use Claude Code, which has its own `SendMessage` tool. A Claude Code conversation running in a terminal or as a Claude Code background session (`claude --bg`) loads Agent Tower's work plan plugin and can send messages when it uses the same Claude Code configuration folder as the chat pages. Such a conversation can't receive messages. The environment variable `CLAUDE_CONFIG_DIR` names the configuration folder, `~/.claude` if it isn't set. A conversation added by another extension through Agent Tower's protocol can take part only if that extension supports messaging. See [Known limits](known-limits.md#what-depends-on-the-agents-extension).
 
 ### When a conversation can't receive a message
 
@@ -34,41 +36,37 @@ If a Claude Code or Codex conversation's work plan has asked you a question sinc
 
 You need to send the first message in a new Codex conversation yourself. Until then, the sender sees `it has had no message yet, and Codex keeps no thread of it until its user sends the first one`.
 
+A Claude Code conversation doesn't take messages from other conversations while its [`crossSessionInbound` setting](#claude-codes-own-setting-for-incoming-messages) is `"hold"`, but a supervisor's messages still reach it. The sender sees `its user set Claude Code's "crossSessionInbound" to "hold", so it takes no messages from other conversations; its user, or a supervisor that leads it, can pass this one on`. While Claude Code waits for you to [trust its folder](claude.md#folder-trust), nothing reaches the conversation until you answer in its chat page, even if the sender is a supervisor. If the message box is empty, Agent Tower puts an answer you write in the **Answer** view there for you to send. The sender sees `Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page`.
+
+In both cases, Agent Tower doesn't deliver the message or put it in the conversation's message box, so what you've typed there stays as it was. An undelivered message doesn't count toward the [limit](#limit-messages-between-two-conversations) of messages between two conversations. Agent Tower's work plan plugin tells the sending agent not to resend or reword the message. It asks the agent to say in its reply or work plan that the other conversation didn't get the message and why.
+
+A message reaches a conversation only through that conversation's own agent, so the key has to be the one the list gives. If this window lists the conversation under a different agent than the key names, the sender sees `"<title>" is <agent>'s conversation: send to <key>, the key the list gives`.
+
 ## A conversation can only send as itself
 
-Before sending a message, Agent Tower checks the sender's own events for a call that sends this text to this recipient. Only events seen by the VS Code window or background process since it opened the sending conversation count. A call from one of its subagents doesn't count.
+Before sending a message, Agent Tower checks the sender's own events for a call that sends this text to this recipient. If the sender runs in a VS Code window or the background process, only events seen there since the conversation opened count. For terminal and `claude --bg` sessions, Agent Tower checks the Claude Code transcript for the work plan plugin's `message.js send` command with the same text and recipient. The command has up to 5 minutes from the time of the call in the transcript to run and ask Agent Tower to send the message. This gives you time to approve the command at its permission prompt. Each matching command or call lets one message through. A call from one of the sender's subagents doesn't count.
 
 If it finds no such call within 10 seconds, Agent Tower refuses the message with `<agent> found no record that this conversation asked to send this message`.
 
-## Messages held for you to review
-
-You'll see the message waiting in the receiving conversation's message box if that conversation runs tools without permission prompts. It also waits there while Agent Tower doesn't yet know whether the conversation prompts before running tools. For a Claude Code conversation, Agent Tower applies Claude Code's `crossSessionInbound` setting before it checks for permission prompts. Until Claude Code trusts the conversation's folder, any message it accepts waits in the box, even with `"accept"`. `"refuse"` still turns messages away.
-
-If the conversation has no tab in that window, Agent Tower opens one. A Codex tab comes to the front without taking focus. If you've already got text in the message box, Agent Tower doesn't deliver the message and tells the sender `its message box already has text in it`.
-
-You get the notification `"<title>" has a message from another conversation for you to review.` See [What the notification says](notifications.md#what-the-notification-says). The sender sees `Not sent yet: the message is in the input box of "<title>" (<key>), and its user decides whether to send it.`
-
-For a conversation that runs tools without permission prompts and has no tab in any VS Code window, Agent Tower opens a tab so you can review a message delivered by its background process. The tab opens in a window whose first folder is the conversation's folder. If no window can open the tab, Agent Tower doesn't deliver the message.
-
-### Claude Code's own setting for incoming messages
+## Claude Code's own setting for incoming messages
 
 Agent Tower reads `crossSessionInbound` only for Claude Code conversations. You can set it to one of three values:
 
-- `"hold"`: Leave each message in the box for review, even when tools ask for permission.
+- `"hold"`: Turn away each message and tell the sender why. See [When a conversation can't receive a message](#when-a-conversation-cant-receive-a-message).
 - `"refuse"`: Turn away each message and tell the sender `its user set Claude Code's "crossSessionInbound" to "refuse", so it takes no messages from other conversations`.
-- `"accept"`: Send messages straight into the conversation, even when tools run without prompts.
+- `"accept"`: Send messages straight into the conversation.
 
-With no value set, the rule at the start of [Messages held for you to review](#messages-held-for-you-to-review) applies. Agent Tower reads the managed drop-in files in `managed-settings.d`, `managed-settings.json`, the project's `.claude/settings.local.json` and `.claude/settings.json`, and `settings.json` in Claude Code's configuration folder.
+With no value set, messages go straight into the conversation, as with `"accept"`. Agent Tower reads the managed drop-in files in `managed-settings.d`, `managed-settings.json`, the project's `.claude/settings.local.json` and `.claude/settings.json`, and `settings.json` in Claude Code's configuration folder.
 
 An unrecognized value counts as `"hold"`, or as `"refuse"` in managed settings. `"refuse"` in any file takes precedence, then `"hold"` in any file, and `"accept"` counts only in managed or user settings.
 
-A Claude Code conversation running only in the background can receive messages directly if it asks before running tools. For that delivery, the background process skips `crossSessionInbound`.
+Agent Tower's background process applies the same setting to a Claude Code conversation it runs with no window showing it.
 
 ## Limit messages between two conversations
 
 `agentTower.messages.maxPerTenMinutes` sets how many messages two conversations can send each other in any 10 minutes. The default is 30, and `0` sets no limit. Both directions count toward the same limit.
 
-The count includes messages left in the receiving conversation's message box and messages whose delivery is unclear, but not messages Agent Tower couldn't deliver. If a Claude Code conversation calls its `SendMessage` tool anyway to message another session, the call counts toward the same limit as soon as the agent makes it.
+The count includes messages whose delivery is unclear, but not messages Agent Tower couldn't deliver. If a Claude Code conversation calls its `SendMessage` tool anyway to message another session, the call counts toward the same limit as soon as the agent makes it.
 
 When two conversations reach the message limit for the last 10 minutes, Agent Tower refuses the next message between them, including a `SendMessage` call. The sender sees `this conversation and "<title>" have sent each other <n> messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now <max>). They can message each other again in about <m> minutes`. With less than a minute left, the message ends `in <s> seconds`. The wait ends when the earliest of those messages is 10 minutes old.
 

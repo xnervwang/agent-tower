@@ -1,0 +1,20 @@
+{
+  "id": "claude-switch-reload",
+  "what": "The line across a Claude Code page's log on a switch of model reads the same after the window reloads, and after the page alone reloads, as it did before: a model the program lists by its alias, as Claude Code lists a model its settings name for the family, reads \"Switched to Sonnet 5.5\" and not \"Switched to sonnet\", the page naming a line drawn before the model list came by what the program said it set and then by the list's row, and Default picked again reads \"Switched to Opus 5.5\", in a dark and a light theme, the lines' colour and size the same as before the reload",
+  "steps": [
+    "claude-switch-reload"
+  ],
+  "looks": [
+    "claude-switch-reload-01-before-dark",
+    "claude-switch-reload-02-after-dark",
+    "claude-switch-reload-03-after-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

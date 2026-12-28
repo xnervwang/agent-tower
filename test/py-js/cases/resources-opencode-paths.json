@@ -1,0 +1,33 @@
+{
+ "module": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "calls": [
+  {
+   "function": "own_file",
+   "args": [
+    "{ROOT}/plans/ses_0123456789abcdefABCD.json"
+   ]
+  },
+  {
+   "function": "scratch_parts",
+   "args": [
+    "{ROOT}/plans/ses_0123456789abcdefABCD.json"
+   ]
+  },
+  {
+   "function": "file_for",
+   "args": [
+    "opencode-ai",
+    "ses_x"
+   ]
+  }
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ],
+ "agent": "opencode"
+}

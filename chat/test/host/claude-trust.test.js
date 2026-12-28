@@ -7,9 +7,11 @@
  * Tests for src/host/claude-trust.js: when a Claude Code command stops because Claude Code has not trusted its folder,
  * the page offers to trust that folder. Trusting it writes the folder into the Claude Code config that the
  * conversation's claude process reads, keyed by the root of the folder's repository; a trusted folder above that root
- * does not count. The host reads and
- * writes the trust as the engine does (src/engines/claude/trust.js); `platform` is linux here on any system, where a
- * folder has one key (on Windows the engine writes more, see claude-trust-windows.test.js).
+ * does not count. The host reads and writes the trust as the engine does (src/engines/claude/trust.js), on this
+ * system's own file system: a folder has one key, except on Windows, where it is keyed with forward slashes under
+ * either case of its drive letter, as Claude Code's Windows program reads a folder that VS Code (lower case) or its
+ * real path (upper case) starts it in. The Windows keys of other spellings (8.3 names, junctions) are checked with a
+ * made-up file system in claude-trust-windows.test.js and test/parts/96zzz-engine-claude-trust-windows.js.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,13 +24,25 @@ const { repositoryRoot } = require('../../../src/engines/claude/trust');
 
 const FAILED = (dir) => `Can't start a background session: Workspace not trusted. Run \`claude\` in ${dir} once and accept the trust prompt, then retry.`;
 
+const WIN = process.platform === 'win32';
 const real = (p) => fs.realpathSync.native(p);
-/* The key Claude Code writes a folder under: its repository's root, else its real path. A folder made in the temporary
-   folder may be in a repository above it, as Claude Code counts any .git there, an empty folder's too. */
-const keyOf = (p) => repositoryRoot(real(p)) || real(p);
+/* The folders are made in the temporary folder; on Windows in its real path, where a folder is spelled as on disk, so
+   that its keys are those of its real path alone. */
+const TMP = WIN ? real(os.tmpdir()) : os.tmpdir();
+/* A path as Claude Code spells a project key: with forward slashes on Windows. */
+const spelled = (p) => (WIN ? p.replace(/\\/g, '/') : p);
+const both = (k) => (WIN ? [k, (k[0] === k[0].toUpperCase() ? k[0].toLowerCase() : k[0].toUpperCase()) + k.slice(1)] : [k]);
+/* The keys Claude Code reads a folder's trust under: its repository's root, else its real path. A folder made in the
+   temporary folder may be in a repository above it, as Claude Code counts any .git there, an empty folder's too.
+   ownKeys() are the keys of the folder's own real path, repository or not. */
+const keysOf = (p) => both(spelled(repositoryRoot(real(p)) || real(p)));
+const ownKeys = (p) => both(spelled(real(p)));
+const YES = { hasTrustDialogAccepted: true };
+const under = (projects, keys) => keys.map((k) => projects[k]);
+const each = (keys, value) => keys.map(() => value);
 
 function setup({ answer = TRUST, config = { numStartups: 3, projects: { '/elsewhere': { allowedTools: ['x'] } } }, idle = true, env = () => ({}) } = {}) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'at-trust-'));
+  const home = fs.mkdtempSync(path.join(TMP, 'at-trust-'));
   const dir = path.join(home, 'work', 'proj');
   fs.mkdirSync(dir, { recursive: true });
   const conf = path.join(home, '.claude.json');
@@ -38,7 +52,7 @@ function setup({ answer = TRUST, config = { numStartups: 3, projects: { '/elsewh
   const waits = [];
   const vscode = { window: { showWarningMessage: async (text, ...buttons) => { shown.push({ text, buttons }); return typeof answer === 'function' ? answer(text) : answer; } } };
   const t = createClaudeTrust({ vscode, env, home, send: (id, text) => sent.push([id, text]), idle: () => idle,
-    onIdle: (id, fn) => { waits.push(fn); return { dispose() {} }; }, platform: 'linux' });
+    onIdle: (id, fn) => { waits.push(fn); return { dispose() {} }; } });
   const read = () => JSON.parse(fs.readFileSync(conf, 'utf8'));
   return { t, home, dir, conf, shown, sent, waits, read };
 }
@@ -58,7 +72,7 @@ test('trusting the folder from the notice writes it as Claude Code does, keeps t
   assert.deepEqual(shown[0].buttons, [TRUST, DONT]);
   assert.match(shown[0].text, /Claude Code has not trusted .*proj\. Trust this folder in Claude Code\? .*hooks, environment variables, helper commands, and MCP servers/);
   const c = read();
-  assert.deepEqual([c.numStartups, c.projects['/elsewhere'], c.projects[keyOf(dir)]], [3, { allowedTools: ['x'] }, { hasTrustDialogAccepted: true }]);
+  assert.deepEqual([c.numStartups, c.projects['/elsewhere'], under(c.projects, keysOf(dir))], [3, { allowedTools: ['x'] }, each(keysOf(dir), YES)]);
   assert.equal(sent.length, 1);
   assert.equal(sent[0][0], 'ses_a');
   assert.match(sent[0][1], /^Agent Tower notice, not a message from the user: The user trusted .*proj in Claude Code\. A `claude --bg` or `claude -p` that stopped/);
@@ -76,7 +90,7 @@ test('the conversation is told once its turn is over; Don\'t Trust writes nothin
   assert.equal(busy.sent.length, 1);
   const no = setup({ answer: DONT });
   assert.equal(await no.t.heard('ses_a', { type: 'toolResult', id: 'toolu_1', content: FAILED(no.dir) }, no.dir), false);
-  assert.deepEqual([no.read().projects[keyOf(no.dir)], no.sent.length], [undefined, 0]);
+  assert.deepEqual([under(no.read().projects, keysOf(no.dir)), no.sent.length], [each(keysOf(no.dir), undefined), 0]);
   const closed = setup({ answer: () => undefined });
   assert.equal(await closed.t.heard('ses_a', { type: 'toolResult', id: 'toolu_1', content: FAILED(closed.dir) }, closed.dir), false, 'nor does closing the notice');
 });
@@ -84,7 +98,7 @@ test('the conversation is told once its turn is over; Don\'t Trust writes nothin
 test('a message without a folder means the conversation\'s; the home folder, other events and unreadable config are left alone', async () => {
   const { t, dir, shown, read } = setup();
   assert.equal(await t.heard('ses_a', { type: 'toolResult', id: 'toolu_1', content: 'Workspace not trusted. Run `claude` in that directory first to accept the trust dialog.' }, dir), true);
-  assert.equal(read().projects[keyOf(dir)].hasTrustDialogAccepted, true);
+  assert.deepEqual(under(read().projects, keysOf(dir)), each(keysOf(dir), YES));
   const home = setup();
   assert.equal(await home.t.heard('ses_a', { type: 'toolResult', id: 'toolu_1', content: FAILED(home.home) }, home.dir), false);
   assert.match(home.shown[0].text, /keeps no trust for the home folder/);
@@ -94,7 +108,7 @@ test('a message without a folder means the conversation\'s; the home folder, oth
   assert.equal(shown.length, 1);
   const none = setup({ config: null });
   assert.equal(await none.t.heard('ses_a', { type: 'toolResult', id: 'toolu_1', content: FAILED(none.dir) }, none.dir), true, 'no config yet: one is written');
-  assert.equal(none.read().projects[keyOf(none.dir)].hasTrustDialogAccepted, true);
+  assert.deepEqual(under(none.read().projects, keysOf(none.dir)), each(keysOf(none.dir), YES));
   const bad = setup({ config: null });
   fs.writeFileSync(bad.conf, '{ not json');
   assert.equal(await bad.t.heard('ses_a', { type: 'toolResult', id: 'toolu_1', content: FAILED(bad.dir) }, bad.dir), false, 'a config that cannot be read is not overwritten');
@@ -116,17 +130,18 @@ test('a conversation that says and marks its folder\'s trust is asked and marks 
 
 test('a folder in a repository is read and marked under the repository\'s root', async () => {
   const { t, home, dir, conf, shown, read } = setup();
-  fs.writeFileSync(conf, JSON.stringify({ projects: { [real(path.join(home, 'work'))]: { hasTrustDialogAccepted: true } } }));
+  const work = ownKeys(path.join(home, 'work'));
+  fs.writeFileSync(conf, JSON.stringify({ projects: Object.fromEntries(work.map((k) => [k, YES])) }));
   assert.equal(await t.heard('ses_u', { type: 'toolResult', id: 'toolu_1', content: FAILED(dir) }, dir), true);
   assert.equal(shown.length, 1, 'the trust notice is shown');
-  assert.deepEqual(Object.keys(read().projects).sort(), [real(path.join(home, 'work')), keyOf(dir)].sort(), 'and the folder itself is written');
+  assert.deepEqual(Object.keys(read().projects).sort(), [...work, ...keysOf(dir)].sort(), 'and the folder itself is written');
   const repo = path.join(home, 'repo');
   const sub = path.join(repo, 'src', 'deep');
   fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
   fs.mkdirSync(sub, { recursive: true });
   assert.equal(await t.heard('ses_u', { type: 'toolResult', id: 'toolu_2', content: FAILED(sub) }, dir), true);
   assert.equal(shown.length, 2);
-  assert.deepEqual([read().projects[real(repo)], read().projects[real(sub)]], [{ hasTrustDialogAccepted: true }, undefined]);
+  assert.deepEqual([under(read().projects, ownKeys(repo)), under(read().projects, ownKeys(sub))], [each(ownKeys(repo), YES), each(ownKeys(sub), undefined)]);
   const other = path.join(repo, 'src');
   assert.equal(await t.heard('ses_u', { type: 'toolResult', id: 'toolu_3', content: FAILED(other) }, dir), true);
   assert.equal(shown.length, 2, 'another folder in that repository now counts as trusted, with no notice of its own');
@@ -143,11 +158,11 @@ test('a linked work tree is marked under the main repository its .git file point
   fs.writeFileSync(path.join(entry, 'gitdir'), `${path.join(tree, '.git')}\n`);
   fs.writeFileSync(path.join(entry, 'commondir'), '../..\n');
   assert.equal(await t.heard('ses_l', { type: 'toolResult', id: 'toolu_1', content: FAILED(tree) }, dir), true);
-  assert.deepEqual([read().projects[real(main)], read().projects[real(tree)]], [{ hasTrustDialogAccepted: true }, undefined]);
+  assert.deepEqual([under(read().projects, ownKeys(main)), under(read().projects, ownKeys(tree))], [each(ownKeys(main), YES), each(ownKeys(tree), undefined)]);
 });
 
 test('a conversation on another channel reads and writes its trust in that channel\'s Claude Code config', async () => {
-  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'at-trust-channel-'));
+  const other = fs.mkdtempSync(path.join(TMP, 'at-trust-channel-'));
   const asked = [];
   const env = (conv) => { asked.push(conv ? conv.name : null); return conv && conv.name === 'other' ? { CLAUDE_CONFIG_DIR: other } : {}; };
   const { t, dir, conf, shown, sent } = setup({ env });
@@ -157,7 +172,7 @@ test('a conversation on another channel reads and writes its trust in that chann
   const conv = { name: 'other' };
   assert.equal(await t.heard('ses_e', { type: 'toolResult', id: 'toolu_1', content: FAILED(elsewhere) }, dir, conv), true);
   assert.deepEqual([shown.length, sent.length], [1, 1]);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(other, '.claude.json'), 'utf8')).projects, { [keyOf(elsewhere)]: { hasTrustDialogAccepted: true } },
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(other, '.claude.json'), 'utf8')).projects, Object.fromEntries(keysOf(elsewhere).map((k) => [k, YES])),
     'written in the channel\'s config');
   assert.equal(fs.readFileSync(conf, 'utf8'), before, 'and not in the window\'s');
   assert.equal(asked.every((n) => n === 'other'), true, 'the environment asked for is the conversation\'s');

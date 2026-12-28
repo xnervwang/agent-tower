@@ -1,0 +1,28 @@
+{
+ "script": "record-background",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PID": "4321",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux-host:other-machine:pid:[4026531836]"
+ },
+ "mask": [
+  "\"at\": \\d+"
+ ],
+ "stderr": "exact",
+ "files": {},
+ "stdin": {
+  "session_id": "5e000000-0000-0000-0000-000000000044",
+  "hook_event_name": "Stop",
+  "background_tasks": [
+   {
+    "id": "t1",
+    "type": "shell",
+    "status": "running"
+   }
+  ]
+ }
+}

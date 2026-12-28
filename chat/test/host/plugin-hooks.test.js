@@ -11,10 +11,10 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-test('the plugin\'s hooks folder has the work plan hooks, and a plan_agent.py that takes OpenCode session ids', () => {
+test('the plugin\'s hooks folder has the work plan hooks, and a plan_agent.js that takes OpenCode session ids', () => {
   const hooks = path.join(ROOT, 'opencode-plugin', 'agent-work-plan', 'hooks');
-  for (const name of ['plan_common.py', 'inject-work-plan.py', 'nudge-work-plan.py', 'plan-row.py', 'resume-work-plan.py', 'plan_agent.py']) {
+  for (const name of ['plan_common.js', 'inject-work-plan.js', 'nudge-work-plan.js', 'plan-row.js', 'resume-work-plan.js', 'plan_agent.js']) {
     assert.ok(fs.existsSync(path.join(hooks, name)), name);
   }
-  assert.match(fs.readFileSync(path.join(hooks, 'plan_agent.py'), 'utf8'), /SESSION_ID = r"ses_\[0-9A-Za-z\]\{8,64\}"/);
+  assert.match(fs.readFileSync(path.join(hooks, 'plan_agent.js'), 'utf8'), /^const SESSION_ID = 'ses_\[0-9A-Za-z\]\{8,64\}';$/m);
 });

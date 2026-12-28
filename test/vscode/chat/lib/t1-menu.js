@@ -98,7 +98,7 @@ const sentIn = (log) => linesOf(log).filter((l) => typeof l.received === 'string
 /* The page's note of the Enters in its message box (watchEnters), under this name on its window. */
 const ENTERS = '__agentTowerTestEnters';
 /* In the page: from now on, notes each Enter that reaches the message box, with the words the box held as the key
-   came and, once the page is done with the key, whether it took them (they are no longer in the box). An Enter the
+   came and, once the page is done with the key, whether it took them then (they are no longer in the box). An Enter the
    page holds back until it has heard from its host (media/early-send.js) is noted when the page does it again. Gives
    how many Enters are noted so far; a page loaded again starts a note of its own. */
 function watchEnters(key) {
@@ -115,12 +115,26 @@ function watchEnters(key) {
   }
   return window[key].length;
 }
+/* In the page: Enter in the message box, given only while the box holds `words`, in the same task that finds them
+   there, so that it cannot land on a box the page emptied in between (its panel took the message, media/chat.js
+   sendTaken), where Enter answers a request waiting over the box (P.enterAnswers). Gives whether it was given. */
+function enterIfHolds(words) {
+  const box = document.getElementById('input');
+  if (!box || box.value !== words) return false;
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+  return true;
+}
 /* In the page: of the Enters noted after the first `from`, how many found `words` in the box and the page took them,
-   and how many found them and the page is not done with yet. */
+   and how many found them and the page is not done with yet. The box keeps the words it sent until its panel says it
+   took the message (media/chat.js sendTaken), which comes after the key: the last Enter that found them counts as
+   taken too once the box no longer holds them. */
 function entersSince({ key, from, words }) {
   const seen = Array.isArray(window[key]) ? window[key] : [];
   const mine = seen.slice(seen.length < from ? 0 : from).filter((x) => x.words === words);
-  return { taken: mine.filter((x) => x.taken === true).length, pending: mine.filter((x) => x.taken === null).length };
+  const box = document.getElementById('input');
+  const last = mine[mine.length - 1];
+  const gone = !!box && box.value !== words;
+  return { taken: mine.filter((x) => x.taken === true || (x === last && x.taken === false && gone)).length, pending: mine.filter((x) => x.taken === null).length };
 }
 
 /* `t` as run.js gives it: { page, call, check, shot, until, sleep, folder, root }. */
@@ -183,7 +197,8 @@ function kit(t) {
       return got || null;
     },
     /* Sends `words` from the box of page `f`, the conversation's stand-in writing to `log`, and resolves whether it
-       went: the stand-in read it, or the page draws it as a message. One the page gave back to the box is sent again.
+       went: the stand-in read it, or the page draws it as a message. One the page gave back to the box is sent again,
+       by an Enter given only while the box still holds it (enterIfHolds), never to a box its panel has emptied since.
        An empty box is typed into again only when the box had lost the words before an Enter could take them: one the
        page took is on its way, to be drawn once the host has it (or given back), however long that takes, and typing
        it again would send it twice. */
@@ -197,7 +212,7 @@ function kit(t) {
         if (went()) return true;
         const x = await f.evaluate(readMenu);
         if (x.log.includes(words)) return true;
-        if (x.input === words) { await f.press('#input', 'Enter'); return null; }
+        if (x.input === words) { await f.evaluate(enterIfHolds, words); return null; }
         if (!x.input) {
           await f.evaluate(watchEnters, ENTERS);
           const e = await f.evaluate(entersSince, { key: ENTERS, from, words });
@@ -270,7 +285,7 @@ async function run(t) {
     check(Math.abs(max - want) <= 1 && max > 260 && m.scrolls && m.height >= max - 1 && m.height <= max + 12,
       `the menu is as high as Claude Code's panel draws it: min(max(24em, 50vh), 32em, 100vh - 180px), ${Math.round(want)}px on this page, and scrolls`, { maxHeight: m.maxHeight, height: m.height, em, view, scrolls: m.scrolls });
     await shot('t1-menu-01-panel', { features: ['claude-menu-model'], part: EDITOR,
-      expect: 'A Claude Code chat tab with the command menu open just above the message box, which holds "/"; the menu has a scroll bar at its right and no icons. Under the small grey heading "Context" are "Attach file" and "Mention file from this project"; under "Session" "Rewind", "Bookmarks", "Export session" and "Clear session", each with grey words at its right ("Start a new session" for the last); under "Model" first "Switch model" with only the word "Default" in grey at the right end of the row, the model menu\'s name for the model, which the model button gives it too; then "Effort (Medium)", "(Medium)" in grey, with a slider of five dots at the right end of the row, blue up to its knob on the second dot; then "Thinking" with a switch, then "Switch models when a message is flagged" with a switch. The headings are in sentence case, each after the first with a thin line over it.' });
+      expect: 'A Claude Code chat tab with the command menu open just above the message box, which holds "/"; the menu has a scroll bar at its right and no icons. Under the small grey heading "Context" are "Attach file" and "Mention file from this project"; under "Session" "Rewind", "Bookmarks", "Export session" and "Clear session", each with grey words at its right ("Start a new session" for the last); under "Model" first "Switch model" with only the word "Default" in grey at the right end of the row, the model menu\'s name for the model, which the model button gives it too; then "Effort (Medium)", "(Medium)" in grey, with a slider of five dots at the right end of the row, in Claude\'s orange up to its knob on the second dot; then "Thinking" with a switch, then "Switch models when a message is flagged" with a switch. The headings are in sentence case, each after the first with a thin line over it.' });
 
     // TM2. A level of the slider is taken; the row clicked moves to the next level; the menu stays open.
     const steps = f.locator('#menu .menu-item.menu-effort .effort-step[data-effort="high"]');
@@ -280,7 +295,7 @@ async function run(t) {
     check(!!high && high.focused && high.pill.effort === 'High' && high.input === '/',
       'a click on the slider\'s High takes it: Effort (High), the menu still open, the keyboard still in the box, the model button naming High', { menu: rowOf(afterHigh, 'Model', 'Effort'), focused: afterHigh.focused, pill: afterHigh.pill, open: afterHigh.open });
     await shot('t1-menu-02-effort-high', { features: ['claude-menu-model'], part: EDITOR,
-      expect: 'The same command menu, still open over the message box that holds "/": its Model section\'s Effort row now reads "Effort (High)", the slider at its right blue up to its knob on the third dot. The model button under the message box reads "Default High". Nothing else changed.' });
+      expect: 'The same command menu, still open over the message box that holds "/": its Model section\'s Effort row now reads "Effort (High)", the slider at its right in Claude\'s orange up to its knob on the third dot. The model button under the message box reads "Default High". Nothing else changed.' });
     await f.locator('#menu .menu-item.menu-effort .menu-name').click({ timeout: 5000 });
     const next = await until(async () => { const x = await f.evaluate(readMenu); return x.open && (rowOf(x, 'Model', 'Effort') || {}).effort === '(Extra high)' ? x : null; }, 10000);
     check(!!next && next.pill.effort === 'Extra high', 'a click on the Effort row itself moves to the next level, Extra high, and the menu stays open',
@@ -311,6 +326,9 @@ async function run(t) {
 
     // TM4. A program's command lit by the words typed goes with Enter; one clicked goes too; the box is left empty.
     const turnsDone = () => f.evaluate((w) => (document.getElementById('log').textContent.split(w).length - 1), TURN.closing);
+    /* The box once a command sent from it is taken: it keeps the words until the panel says it took the message
+       (media/chat.js sendTaken), at once. */
+    const emptied = async () => (await until(async () => { const x = await f.evaluate(readMenu); return x.input === '' ? x : null; }, 2000, 20)) || f.evaluate(readMenu);
     const sentThen = async (before, ends) => {
       const went = await until(() => (sentIn(log).length > before ? sentIn(log) : null), 15000);
       const idle = await until(async () => { const x = await f.evaluate(readMenu); return x.status === 'idle' && (await turnsDone()) > ends ? x : null; }, 60000, 500);
@@ -320,7 +338,7 @@ async function run(t) {
     const lit = await k.menuFor(f, '/ini', (x) => x.open && (litRow(x) || {}).name === '/init', 5000);
     check(!!lit, '"/ini" lights /init, the program\'s command', lit || await f.evaluate(readMenu));
     await f.press('#input', 'Enter');
-    const box1 = await f.evaluate(readMenu);
+    const box1 = await emptied();
     let r = await sentThen(before, ends);
     check(!!r.went && r.went[r.went.length - 1] === '/init' && box1.input === '' && !box1.open,
       'Enter on the lit row sends /init to the program at once and leaves the box empty, as Claude Code\'s panel sends the command picked', { sent: r.went || sentIn(log), box: box1.input, open: box1.open });
@@ -328,7 +346,7 @@ async function run(t) {
     before = sentIn(log).length; ends = await turnsDone();
     await k.menuFor(f, '/ini', (x) => x.open && !!rowOf(x, 'Slash commands', '/init'), 5000);
     await f.locator('#menu .menu-item', { hasText: '/init' }).first().click({ timeout: 5000 });
-    const box2 = await f.evaluate(readMenu);
+    const box2 = await emptied();
     r = await sentThen(before, ends);
     check(!!r.went && r.went.length === before + 1 && r.went[r.went.length - 1] === '/init' && box2.input === '' && !box2.open,
       'a click on /init sends it at once too, and leaves the box empty', { sent: r.went || sentIn(log), box: box2.input });
@@ -340,7 +358,7 @@ async function run(t) {
     const tabbed = await until(async () => { const x = await f.evaluate(readMenu); return x.input === '/init ' && !x.open ? x : null; }, 5000);
     check(!!tabbed && sentIn(log).length === before, 'Tab puts "/init " in the box, the menu closed, and sends nothing', { box: (tabbed || await f.evaluate(readMenu)).input, sent: sentIn(log).slice(before) });
     await shot('t1-menu-04-tab', { features: ['claude-menu-send'], part: EDITOR,
-      expect: 'The Claude Code chat tab, titled "/init" on its tab and in its header, with no menu open: the message box holds "/init", nothing sent. Above it the conversation shows the ends of the two turns the earlier picks of /init started, the last whole: the message "/init" in a blue band, the line "I will list the source folder, read the README and ask a subagent to look around.", the rows "Bash List the source folder" open on "$ ls src" and "sum.js", "Read README.md", "Agent Look around" on one line with how long it took or "Finished" and a small scroll icon at its right, and the reply "All three calls ran." No red error card.' });
+      expect: 'The Claude Code chat tab, titled "/init" on its tab and in its header, with no menu open: the message box holds "/init", nothing sent. Above it the conversation shows the ends of the two turns the earlier picks of /init started, the last whole: the message "/init" in a band of Claude\'s orange, a bar down its left edge and a faint orange fill, the line "I will list the source folder, read the README and ask a subagent to look around.", the rows "Bash List the source folder" open on "$ ls src" and "sum.js", "Read README.md", "Agent Look around" on one line with how long it took or "Finished" and a small scroll icon at its right, and the reply "All three calls ran." No red error card.' });
 
     // TM6. A slash typed after words opens the menu with no row lit; Down lights the command and Enter puts it in the
     // box after the words.
@@ -423,4 +441,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, kit, readMenu, rowOf, sectionOf, litRow, linesOf, startsIn, sentIn, watchEnters, entersSince, ENTERS, STAND_IN, EDITOR };
+module.exports = { run, kit, readMenu, rowOf, sectionOf, litRow, linesOf, startsIn, sentIn, watchEnters, entersSince, enterIfHolds, ENTERS, STAND_IN, EDITOR };

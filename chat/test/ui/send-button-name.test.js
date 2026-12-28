@@ -14,9 +14,10 @@ const path = require('path');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CODEX_CMDS = fs.readFileSync(path.join(ROOT, 'media', 'codex-cmds.js'), 'utf8');
 
 const sendOf = (engine) => {
@@ -41,6 +42,6 @@ test("a Codex page is built with the same button, and names it as Codex's own pa
 });
 
 test('the page keeps "Send message" whichever key sends, and lets the Codex page name its own', () => {
-  assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{\n\s*sendBtn\.title = 'Send message';\n\s*sendBtn\.setAttribute\('aria-label', 'Send message'\);\n\s*\}/);
+  assert.match(PAGE, /if \(LOOK === 'panel'\) \{\n\s*sendBtn\.title = 'Send message';\n\s*sendBtn\.setAttribute\('aria-label', 'Send message'\);\n\s*\}/);
   assert.doesNotMatch(PAGE, /sendBtn\.title = `Send \(/, 'no key in its hover');
 });

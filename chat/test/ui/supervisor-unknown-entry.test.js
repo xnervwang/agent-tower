@@ -16,6 +16,7 @@ const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SUP = 'fa4efa4e-0000-4000-8000-000000000015';
@@ -37,7 +38,7 @@ test('the plan bar\'s supervisor label says where the click came from, and the n
   const posted = [];
   P.planBarCalls((m) => posted.push(m)).onSupervisor({ sourceId: 'claude-code', sessionId: SUP, title: 'Lead' });
   assert.deepEqual(posted, [{ type: 'openSupervisor', sourceId: 'claude-code', sessionId: SUP, title: 'Lead', from: 'planBar' }]);
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /const relay = target\.closest\('a\.relay-name'\);[\s\S]{0,160}api\.postMessage\(\{ type: 'openSupervisor', sourceId: relay\.dataset\.source \|\| '', sessionId: relay\.dataset\.session, title: relay\.dataset\.title \|\| '' \}\);/);
 });
 
@@ -50,8 +51,8 @@ test('a supervisor Agent Tower does not know of is named in the words of the pla
     await settle();
     assert.equal(t.opened.length, 2, 'both open the supervisor\'s conversation');
     assert.deepEqual([t.vscode.rec.infos, t.vscode.rec.errors], [[
-      "Agent Tower: this conversation's supervisor is not among the conversations Agent Tower knows of.",
-      "Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.",
+      "This conversation's supervisor is not among the conversations Agent Tower knows of.",
+      "The supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.",
     ], []]);
   } finally { t.chat.dispose(); }
 });

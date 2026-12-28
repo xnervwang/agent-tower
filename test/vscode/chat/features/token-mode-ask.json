@@ -1,0 +1,26 @@
+{
+  "id": "token-mode-ask",
+  "what": "A first install's token mode is asked for on the chat pages, never in a notification: nothing asks as a Claude Code, a Codex and an OpenCode page open; the first message one of them sends goes in and is answered while every chat page of the window asks over its message box Choose which Agent Tower features run, with Learn More, Not now and Choose a Mode..., taking no focus; Choose a Mode... opens the list of modes, closing it leaves the card, and a mode picked there or Not now puts the card away on every page for good, a later message asking nothing. chat/test/ui/token-ask.test.js and test/parts/76-token-mode.js cover the rest",
+  "steps": [
+    "token-ask"
+  ],
+  "looks": [
+    "tka1-claude-card",
+    "tka2-codex-card",
+    "tka3-opencode-card",
+    "tka4-answered",
+    "tka5-codex-approval-narrow",
+    "tka6-codex-question-narrow"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newConversation",
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

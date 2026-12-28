@@ -54,8 +54,19 @@ function readCard() {
   const firstTop = lines.length ? Math.min(...lines.map((r) => r.top)) : 0;
   const first = lines.filter((r) => Math.abs(r.top - firstTop) < 2);
   const count = new Set(lines.map((r) => Math.round(r.top))).size;
+  /* The box for other words while it shows its placeholder: how wide the placeholder's words are, the room the box
+     gives them, and how the box ends words that do not fit. */
+  const deny = card.querySelector('.perm-deny');
+  let other = null;
+  if (deny && deny.offsetWidth > 0 && deny.placeholder && !deny.value) {
+    const ds = getComputedStyle(deny);
+    const cv = document.createElement('canvas').getContext('2d');
+    cv.font = `${ds.fontStyle} ${ds.fontWeight} ${ds.fontSize} ${ds.fontFamily}`;
+    other = { placeholder: deny.placeholder, need: Math.round(cv.measureText(deny.placeholder).width),
+      room: Math.round(deny.clientWidth - parseFloat(ds.paddingLeft) - parseFloat(ds.paddingRight)), overflow: ds.textOverflow };
+  }
   return {
-    innerWidth, card: box(card), title: box(title), label: box(label), fold: box(fold),
+    innerWidth, card: box(card), title: box(title), label: box(label), fold: box(fold), other,
     chevron: caret.content !== 'none' ? { w: parseFloat(caret.width) || 0, h: parseFloat(caret.height) || 0, room: [fold.clientWidth, fold.clientHeight],
       centred: fs.display.includes('flex') && fs.alignItems === 'center' && fs.justifyContent === 'center' } : null,
     foldOwn: !!atMiddle && (atMiddle === fold || fold.contains(atMiddle)),
@@ -106,10 +117,13 @@ async function run(t) {
       check(Math.abs(got.title.height - got.line * got.lineCount) <= 1.5, `${at}: the title is only as tall as the question's ${got.lineCount} line(s), with no line for the button`,
         { title: got.title.height, line: got.line, lines: got.lineCount });
       if (width === 400) check(got.lineCount === 1, `${at}: "Allow this command?" is one line`, got);
+      /* Whether the placeholder fits depends on the font; where it does not, it ends in an ellipsis. */
+      check(!!got.other && got.other.placeholder === 'Tell Codex what to do instead' && got.other.overflow === 'ellipsis',
+        `${at}: the box for other words shows "Tell Codex what to do instead", and a placeholder too wide for the box ends in an ellipsis, not in the middle of a word`, got.other);
       if (width === 262) {
         await cx.pointerAway(chat);
         await shot('cx-cardfold-01-262', { features: ['codex own rows'], part: EDITOR,
-          expect: 'A Codex conversation in a narrow tab at the left of the editor area. The open request "Allow this command?" is at the foot of the page in bold, in place of the hidden message box and right above Work locally, with the fold arrow at the right end of its line. Under it are "$ touch approval-test.txt" in a box, the reason "Create the approval test file", and the numbered answers "Allow once", "Deny" and "Deny and stop the turn".' });
+          expect: 'A Codex conversation in a narrow tab at the left of the editor area. The open request "Allow this command?" is at the foot of the page in bold, in place of the hidden message box and right above Work locally, with the fold arrow at the right end of its line. Under it are "$ touch approval-test.txt" in a box, the reason "Create the approval test file", and the numbered answers "Allow once", "Deny" and "Deny and stop the turn", then the numbered box for other words, its placeholder "Tell Codex what to do instead" whole or, where the box is too narrow for it, ending in "…". Not: the placeholder stopping in the middle of a word at the box\'s edge.' });
       }
       console.log(`    measured ${at}: ${JSON.stringify({ card: Math.round(got.card.height * 10) / 10, title: got.title.height, line: got.line, lines: got.lineCount, foldTop: Math.round((got.fold.top - got.title.top) * 10) / 10, foldRightGap: Math.round((got.title.right - got.fold.right) * 10) / 10 })}`);
     }

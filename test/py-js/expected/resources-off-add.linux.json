@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/keep.txt": "x",
+  "plans/config.json": "{\"resources\": false}"
+ },
+ "status": 1,
+ "stderr": "Registering resources is switched off for this editor (by the agentTower.tokenMode token mode, or by agentTower.chat.resources when that mode is Custom), so nothing was registered.\n",
+ "stdout": ""
+}

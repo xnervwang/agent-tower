@@ -5,12 +5,17 @@
 'use strict';
 /* Before anything reads the home folder: tests that start the chat pages must not reach the real one. */
 require('../../../test/lib/real-home').isolate();
+/* A test process whose main thread is stuck in a synchronous call is ended, saying what it is stuck in
+   (../hang-guard.js watch). */
+const { within, watch, WAIT_MS } = require('../hang-guard');
+watch();
 /*
  * The parts of the VS Code API that src/host/ touches, enough to run it in Node: events, URIs, tab inputs, a tab model
  * the test drives, commands, settings, secrets, messages, quick picks (also one made with createQuickPick, which the
  * test answers through state.quickPick), webview panels, webview views (control.view(), the providers in state.views)
  * workspace trust (control.grantTrust()), file watchers (control.fileEvent()) and workspace folders
- * (control.setFolders()). install() makes
+ * (control.setFolders()). A setting is read from state.workspaceConfig when that names it, else from state.config, the
+ * user settings: inspect() gives both, and update() with ConfigurationTarget.Workspace writes the first. install() makes
  * require('vscode') return it. With state.strictCommands set, registering a command id that is still registered throws,
  * as VS Code does.
  */
@@ -95,10 +100,10 @@ function create() {
   /* The chat checks drive the engines in this process; the conversation host has checks of its own
      (test/parts/98-agent-host.js). New conversations are OpenCode's, the fake backend's, rather than whichever agent's
      program auto would find on the machine running the checks. */
-  const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: { 'agentTower.chat.runInBackground': false, 'agentTower.chat.engine': 'opencode' }, configWrites: [], secrets: new Map(),
+  const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: { 'agentTower.chat.runInBackground': false, 'agentTower.chat.engine': 'opencode' }, workspaceConfig: {}, configWrites: [], secrets: new Map(),
     picks: [], pickAnswer: null, inputs: [], inputAnswer: undefined, extensions: new Map(), context: {}, progress: [],
     editors: {}, views: {}, trees: {}, log: [], closedTabs: [], treeProviders: {}, live: new Map(), unregistered: [], strictCommands: false, saves: 0, watchers: [] };
-  /* Records each notification without the time src/shared/notice-time.js puts before it; the time goes in `stamp`. */
+  /* Records each notification without the time ../src/notice-time.js puts before it; the time goes in `stamp`. */
   const say = (kind) => async (raw, ...rest) => {
     const buttons = rest.filter((b) => typeof b === 'string');
     const m = typeof raw === 'string' ? /^\[([^\]]+)\] /.exec(raw) : null;
@@ -129,10 +134,17 @@ function create() {
       createOutputChannel: (name) => ({ name, info: (l) => state.log.push(l), appendLine: (l) => state.log.push(l), clear() {}, show() { state.shownChannel = name; }, dispose() {} }),
       /* VS Code shows a chat tab's page once resolveCustomEditor resolves, which is before its conversation has opened
          (chat/src/host/chat-editor.js resolveShown). The tests take the tab up once it has opened, as before, so the
-         provider they are given resolves then too (whenOpened); `raw` is the provider as registered. */
+         provider they are given resolves then too (whenOpened); `raw` is the provider as registered. Either wait that
+         has not ended after WAIT_MS fails the call with an error naming it (../hang-guard.js within), without keeping
+         the process alive for a caller that does not wait. */
       registerCustomEditorProvider: (viewType, provider, opts) => {
+        const tabOf = (doc) => String((doc && doc.uri) || 'a document with no resource');
         const settled = typeof provider.whenOpened === 'function'
-          ? Object.assign(Object.create(provider), { resolveCustomEditor: async (doc, panel, token) => { const r = await provider.resolveCustomEditor(doc, panel, token); await provider.whenOpened(doc); return r; } })
+          ? Object.assign(Object.create(provider), { resolveCustomEditor: async (doc, panel, token) => {
+            const r = await within(provider.resolveCustomEditor(doc, panel, token), WAIT_MS, `resolving the chat tab of ${tabOf(doc)} (resolveCustomEditor)`, { unref: true });
+            await within(provider.whenOpened(doc), WAIT_MS, `the opening of the conversation of the chat tab of ${tabOf(doc)} (whenOpened)`, { unref: true });
+            return r;
+          } })
           : provider;
         state.editors[viewType] = { provider: settled, raw: provider, opts };
         return { dispose() {} };
@@ -192,10 +204,14 @@ function create() {
       isTrusted: true,
       workspaceFolders: [],
       getConfiguration: (section) => ({
-        get: (k, d) => { const full = section ? `${section}.${k}` : k; return full in state.config ? state.config[full] : d; },
+        get: (k, d) => { const full = section ? `${section}.${k}` : k; return full in state.workspaceConfig ? state.workspaceConfig[full] : full in state.config ? state.config[full] : d; },
+        inspect: (k) => {
+          const full = section ? `${section}.${k}` : k;
+          return { key: full, globalValue: state.config[full], workspaceValue: state.workspaceConfig[full] };
+        },
         update: async (k, v, target) => {
           const full = section ? `${section}.${k}` : k;
-          state.config[full] = v;
+          if (target === 2) state.workspaceConfig[full] = v; else state.config[full] = v;
           state.configWrites.push([full, v, target]);
           configChanged.fire({ affectsConfiguration: (s) => full === s || full.startsWith(s + '.') });
         },

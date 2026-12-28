@@ -1,0 +1,20 @@
+{
+  "id": "todo-lens",
+  "what": "The link over TODO comments for the agent agentTower.chat.commentCodeLens picks: with claude or opencode a file's TODO comment shows Implement with Claude Code or Implement with OpenCode while that agent's program is found, and selecting it starts that agent's conversation in the chat sidebar whose first message is Codex's request naming the file, the line and the comment; with off no link shows. Codex's link and the carrying over of agentTower.chat.codex.commentCodeLens are covered by chat/test/host/codex-cmds.test.js and chat/test/host/renamed-settings.test.js",
+  "steps": [
+    "todo-lens"
+  ],
+  "looks": [
+    "todo-lens-claude",
+    "todo-lens-claude-sidebar",
+    "todo-lens-opencode",
+    "todo-lens-opencode-sidebar"
+  ],
+  "settings": [
+    "agentTower.chat.commentCodeLens"
+  ],
+  "commands": [
+    "agentTower.chat.implementTodo"
+  ],
+  "views": []
+}

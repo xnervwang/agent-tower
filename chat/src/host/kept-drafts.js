@@ -16,8 +16,10 @@
  * its own box when the sidebar shows its conversation again, and no other conversation's box gets it (media/chat.js
  * keeps the draft it saves for its own conversation).
  *
- * keepClosedDraft({ chat, chats, drafts, engine }): chat is the closing ChatPanel, chats the window's pages, drafts the
- * window's Map of conversation id to draft, engine the conversation's engine. Returns whether a draft was kept.
+ * keepClosedDraft({ chat, chats, drafts, engine, text }): chat is the closing ChatPanel, chats the window's pages, drafts
+ * the window's Map of conversation id to draft, engine the conversation's engine, and text, when given, the draft in
+ * place of the last one the page told its panel, as one the page sends after its panel closed (followDrafts). Returns
+ * whether a draft was kept.
  *
  * The extension host can stop and start again while the window stays (Developer: Restart Extension Host, the window's
  * first folder added, a remote connection that drops): VS Code then keeps each chat tab's page but the new host cannot
@@ -39,14 +41,18 @@ const MAX_KEPT = 50;
 const MAX_TEXT = 200000;
 /* How long a page that has loaded is given to say what its box holds. */
 const ASK_MS = 1500;
+/* How long the page of a panel that closed while its webview stays is listened to for its draft. The sidebar's page of
+   the conversation it left stays on the screen until the next one's page is shown, which src/ui/page-rebuild.js makes
+   happen within 3 seconds of that page's ask, built again twice at most. */
+const LATE_MS = 10000;
 
-function keepClosedDraft({ chat, chats, drafts, engine }) {
+function keepClosedDraft({ chat, chats, drafts, engine, text: given }) {
   const inSidebar = !!(chat && chat.panel && chat.panel.inSidebar === true);
   if ((engine !== 'codex' && !inSidebar) || !chat || !chat.conversation || !drafts) return false;
   const id = String(chat.conversation.id || '');
   if (!id) return false;
   for (const c of chats || []) if (c !== chat && !c.disposed && c.conversation && c.conversation.id === id) return false;
-  const text = typeof chat.keptDraft === 'string' ? chat.keptDraft : '';
+  const text = typeof given === 'string' ? given : typeof chat.keptDraft === 'string' ? chat.keptDraft : '';
   if (!text.trim()) { drafts.delete(id); return false; }
   drafts.set(id, text);
   return true;
@@ -100,10 +106,15 @@ function createDraftRecord({ memo, max = MAX_KEPT, now = Date.now } = {}) {
 /*
  * Follows the drafts of `chat`'s page in `record`: what the page saves goes into the record, and once the page has
  * loaded with an empty box, while no other page of the conversation is open in `chats`, the record's draft goes into
- * it. close(kept) is for when the page closes, with what keepClosedDraft answered for it: a draft not kept is taken out
- * of the record, unless another page of the conversation stays open.
+ * it. close(kept, keep) is for when the page closes, with what keepClosedDraft answered for it: a draft not kept is
+ * taken out of the record, unless another page of the conversation stays open.
+ *
+ * The panel asks its page to save its draft as it closes (src/ui/chat-panel.js dispose), and where the webview stays,
+ * as the sidebar's does when it goes to another conversation, the page is still there a while and may be typed into:
+ * for `lateMs` the drafts that page sends, by its own id (chat.pageId), are taken as keepClosedDraft would take them as
+ * it closes, keep(text) saying whether the draft is kept, and go into this conversation's record, never another's.
  */
-function followDrafts({ chat, panel, record, chats, askMs = ASK_MS }) {
+function followDrafts({ chat, panel, record, chats, askMs = ASK_MS, lateMs = LATE_MS, setTimer = setTimeout, clearTimer = clearTimeout }) {
   const id = String((chat && chat.conversation && chat.conversation.id) || '');
   const others = () => [...(chats || [])].some((c) => c !== chat && !c.disposed && c.conversation && c.conversation.id === id);
   let asking = false;
@@ -121,17 +132,39 @@ function followDrafts({ chat, panel, record, chats, askMs = ASK_MS }) {
   let sub = null;
   if (id && record && panel && panel.webview && typeof panel.webview.onDidReceiveMessage === 'function') {
     sub = panel.webview.onDidReceiveMessage((m) => {
-      if (!m || typeof m.type !== 'string') return;
+      /* Not the draft of a page another panel built in the same webview, as the sidebar's page of the conversation shown
+         before (src/ui/chat-panel.js ownsMessage). */
+      if (!m || typeof m.type !== 'string' || (typeof chat.ownsMessage === 'function' && !chat.ownsMessage(m))) return;
       if (m.type === 'draftKept') record.set(id, typeof m.text === 'string' ? m.text : '');
       else if (m.type === 'ready') restore();
     });
   }
+  let late = null, lateTimer = null;
+  const offLate = () => {
+    if (lateTimer) clearTimer(lateTimer);
+    lateTimer = null;
+    if (late) { try { late.dispose(); } catch (_) { /* gone */ } late = null; }
+  };
   return {
-    close(kept) {
+    close(kept, keep) {
       if (sub) { try { sub.dispose(); } catch (_) { /* gone */ } sub = null; }
       if (record && id && kept !== true && !others()) record.set(id, '');
+      const own = chat && typeof chat.pageId === 'string' ? chat.pageId : '';
+      if (!record || !id || !own || typeof keep !== 'function' || late) return;
+      /* A tab's webview has gone with the tab. */
+      try {
+        late = panel.webview.onDidReceiveMessage((m) => {
+          if (!m || m.type !== 'draftKept' || m.pageId !== own || others()) return;
+          const text = typeof m.text === 'string' ? m.text : '';
+          let k = false;
+          try { k = keep(text) === true; } catch (_) { k = false; }
+          record.set(id, k ? text : '');
+        });
+      } catch (_) { late = null; return; }
+      lateTimer = setTimer(offLate, lateMs);
+      if (lateTimer && typeof lateTimer.unref === 'function') lateTimer.unref();
     },
   };
 }
 
-module.exports = { keepClosedDraft, createDraftRecord, followDrafts, KEY, MAX_KEPT };
+module.exports = { keepClosedDraft, createDraftRecord, followDrafts, KEY, MAX_KEPT, LATE_MS };

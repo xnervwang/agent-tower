@@ -1,0 +1,261 @@
+{
+ "calls": [
+  {
+   "value": "Message from \""
+  },
+  {
+   "value": "\" ("
+  },
+  {
+   "value": "), not from the user:"
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": 19000
+  },
+  {
+   "value": {
+    "pattern": "^[A-Za-z0-9._-]{1,64}$"
+   }
+  },
+  {
+   "value": {
+    "pattern": "(?:👑|🛎|🔔|📩|✉|⏳)[︎️]?"
+   }
+  },
+  {
+   "value": "messages"
+  },
+  {
+   "value": "pairs.json"
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": {
+    "pattern": "^[0-9a-z]{12,40}$"
+   }
+  },
+  {
+   "value": 15
+  },
+  {
+   "value": 50
+  },
+  {
+   "value": 45
+  },
+  {
+   "value": 0.2
+  },
+  {
+   "value": "attention"
+  },
+  {
+   "value": 60
+  },
+  {
+   "value": "host-modules"
+  },
+  {
+   "value": 2
+  },
+  {
+   "value": 30
+  },
+  {
+   "value": 1000
+  },
+  {
+   "value": 600000
+  },
+  {
+   "value": 10
+  },
+  {
+   "value": 2
+  },
+  {
+   "value": 1000
+  },
+  {
+   "value": ".lock"
+  },
+  {
+   "value": {
+    "pattern": "^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  },
+  {
+   "value": {
+    "kind": "function"
+   }
+  }
+ ]
+}

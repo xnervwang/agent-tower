@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data": "not a folder\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: the request could not be written ([Errno 20] Not a directory: '{ROOT}/data/retitle').\n"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "notification-settings",
+  "what": "agentTower.notifications.waiting and .finished each turning off their kind of notification, and agentTower.notifications.enabled turning off all of them, while the count stays the same",
+  "steps": [
+    "notify-settings"
+  ],
+  "looks": [
+    "notify-settings"
+  ],
+  "settings": [
+    "agentTower.notifications.enabled",
+    "agentTower.notifications.finished",
+    "agentTower.notifications.waiting"
+  ],
+  "commands": [],
+  "views": []
+}

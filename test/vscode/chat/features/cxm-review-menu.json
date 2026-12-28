@@ -1,0 +1,14 @@
+{
+  "id": "cxm-review-menu",
+  "what": "/review's menu on a Codex page as Codex's own page draws it: Review uncommitted changes alone with no branch to compare with, the heading Review against a base branch only over branches, Loading branches… or Unable to load branches with Retry, and each row its words alone",
+  "steps": [
+    "cx-messages-review"
+  ],
+  "looks": [
+    "cxm10-review-menu",
+    "cxm11-review-branches"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,15 @@
+{
+  "id": "codex-slash-goal-title",
+  "what": "In a Codex page's / menu \"/goo\" and \"/gooal\" title the Goal row Gooal, as Codex's composer titles it for the words typed, and \"/go\" Goal (held by the unit check chat/test/ui/codex-panel-cx101shared.test.js)",
+  "steps": [
+    "cx-cx101shared"
+  ],
+  "looks": [
+    "cxs5-goal-row"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

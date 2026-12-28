@@ -1,0 +1,61 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000a1"
+  },
+  {
+   "value": "{ROOT}/claude-home/scratch/-/5e000000-0000-0000-0000-0000000000a1"
+  },
+  {
+   "value": "{ROOT}/claude-home/scratch/-a-b-c/5e000000-0000-0000-0000-0000000000a1"
+  },
+  {
+   "value": "{ROOT}/claude-home/scratch/proj name/5e000000-0000-0000-0000-0000000000a1"
+  },
+  {
+   "value": "{ROOT}/claude-home/scratch/-a--/5e000000-0000-0000-0000-0000000000a1"
+  },
+  {
+   "value": "{ROOT}/claude-home/scratch/-/5e000000-0000-0000-0000-0000000000a1"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "{ROOT}/claude-home/scratch/-/12345678"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "{ROOT}/claude-home/scratch/-/5e000000-0000-0000-0000-0000000000a1"
+  },
+  {
+   "value": ""
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "{ROOT}/claude-home/scratch/-k/5e000000-0000-0000-0000-0000000000a1"
+  }
+ ]
+}

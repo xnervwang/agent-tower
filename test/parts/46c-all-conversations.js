@@ -53,7 +53,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([told, list.map((c) => [c.sourceId, c.label, c.sessionId, c.title, c.cwd, c.lastActiveAt]), Object.isFrozen(list), Object.isFrozen(list[0])],
     [[['bbbb', 'aaaa', '0199']], [['claude-code', 'Claude Code', C, 'Tidy the import script', '/w/a', 5000],
       ['claude-code', 'Claude Code', D, 'A stopped one with a plan', '/w/b', 1000],
-      ['codex', 'Codex', X, 'Fix the login redirect \u{1F451}', '/w/c', 9000]], true, true],
+      ['codex', 'Codex', X, 'Fix the login redirect', '/w/c', 9000]], true, true],
     'when something starts to listen, a pass runs right away and lists each source\'s conversations, machine-wide and in this window, each one a single time with its agent\'s label');
   eq(list.map((c) => c.color || ''), ['purple', '', ''],
     'each conversation has the colour last given to it in any project\'s session list; one cleared there later, or never coloured, has none');
@@ -68,7 +68,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   here[1].title = 'Renamed';
   claudeChanged.fire();
   await until(() => told.length > 2);
-  eq([told.length, b.api.allConversations().map((c) => c.title)], [3, ['Tidy the import script', 'Another window', 'Renamed', 'Fix the login redirect \u{1F451}']],
+  eq([told.length, b.api.allConversations().map((c) => c.title)], [3, ['Tidy the import script', 'Another window', 'Renamed', 'Fix the login redirect']],
     'a new conversation and a renamed one each fire a change');
   fs.writeFileSync(path.join(storeDir, 'fedcba9876543210.json'), record({ [key('claude-code', C)]: { c: ['cyan', 400] } }));
   claudeChanged.fire();
@@ -77,7 +77,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   const codex = b.api.allConversations().find((c) => c.sourceId === 'codex');
   await b.control.state.handlers['agentTower.openConversation']({ sourceId: codex.sourceId, sessionId: codex.sessionId, title: codex.title, cwd: codex.cwd });
-  eq(opened, [[X, 'Fix the login redirect \u{1F451}', '/w/c']],
+  eq(opened, [[X, 'Fix the login redirect', '/w/c']],
     'a link built from the list opens its conversation with agentTower.openConversation, which calls the source\'s own open()');
 
   sub.dispose();

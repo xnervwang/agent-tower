@@ -164,7 +164,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   {
     const here = await resume('r-here', { text: 'Go on.' });
     eq([b.api.features.includes('resumeConversation'), here, Object.isFrozen(here), opensOf('r-here'), typed],
-      [true, { outcome: 'alreadyOpen', reason: 'a VS Code window shows it already; send it a message instead', opened: false }, true, [], []],
+      [true, { outcome: 'alreadyOpen', reason: 'a VS Code window already shows it; a plain send reaches it there', opened: false }, true, [], []],
       'a conversation this window shows is already open, so nothing is opened or sent');
     eq([await resume('r-open'), opensOf('r-open'), typed], [{ outcome: 'opened', reason: '', opened: true }, [['open', ['r-open'], { where: 'tab' }]], []],
       'one in this window\'s session list that no window shows is opened here as a click on its row would');
@@ -205,7 +205,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq([await resume('x-far', { text: 'Rebase first.' }), theirs, typed.some((x) => x[0] === 'x-far')],
         [{ outcome: 'submitted', reason: '', opened: true }, ['Rebase first.'], false],
         'the window that can open it takes the request, and the text goes to that window');
-      eq([await resume('x-shown', { text: 'Go on.' }), theirs.length], [{ outcome: 'alreadyOpen', reason: 'a VS Code window shows it already; send it a message instead', opened: false }, 1],
+      eq([await resume('x-shown', { text: 'Go on.' }), theirs.length], [{ outcome: 'alreadyOpen', reason: 'a VS Code window already shows it; a plain send reaches it there', opened: false }, 1],
         'when the window that took the request already showed it, the outcome is alreadyOpen');
       eq(await resume('x-old'), { outcome: 'opened', reason: '', opened: true }, 'a window of an earlier build that only says it is ready counts as having opened it');
     } finally { clearInterval(t); courier.dispose(); other.dispose(); }

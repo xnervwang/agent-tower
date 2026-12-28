@@ -1,0 +1,17 @@
+{
+ "agent": "codex",
+ "module": "plan_agent",
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "CODEX_HOME": "",
+  "HOME": "{ROOT}/home//"
+ },
+ "calls": [
+  {
+   "get": "FALLBACK"
+  },
+  {
+   "function": "codex_home"
+  }
+ ]
+}

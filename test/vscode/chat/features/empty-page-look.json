@@ -1,0 +1,18 @@
+{
+  "id": "empty-page-look",
+  "what": "Each agent's empty page at the width the Claude Code panel's was measured at, in the eight themes it was measured in: the wordmark's name in the strong ink of the panel's wordmark, Claude Code's wordmark the official 172 by 24 drawing at its height and another agent's logo and name where the official one has its starburst and its name, and Recent sessions at most 26em wide and centred, its heading and times at 12/13 of the chat's text in the quiet ink worked out from the colour shown under the page, its titles in the reading ink, its rows of 4px 8px with 6px corners one under another at a line height of 1.6, each ink the same on the three agents' pages; the wordmark at the height the panel puts its own at, which a taller message box does not change; on a Claude Code or OpenCode page the Focus view button, off, has its glyph at 0.6 of its opacity while the button itself, and so its focus ring, is drawn as whole as the About button beside it (held by the unit check chat/test/ui/claude-focus-dim.test.js)",
+  "steps": [
+    "agent-logos"
+  ],
+  "looks": [
+    "agent-logos-17-empty-look-claude-dark",
+    "agent-logos-18-empty-look-codex-dark",
+    "agent-logos-19-empty-look-opencode-dark",
+    "agent-logos-20-empty-look-claude-light",
+    "agent-logos-21-empty-look-claude-hc",
+    "agent-logos-22-empty-look-codex-monokai"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

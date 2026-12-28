@@ -1,0 +1,449 @@
+{
+  "module": "peeking",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "files": "peeking-peek-other",
+  "calls": [
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Managed2"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Managed2"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Managed2",
+        true
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "CODEX:Managed2"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "opencode-plus:ses_Managed03"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "opencode-plus:ses_Managed03"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "antigravity:agManaged4"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Gone5"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Gone5"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Later6"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Later6"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Float7"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Float7"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Bad8"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Big9"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:NotListed"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Me1",
+        "codex:Me1"
+      ],
+      "kwargs": {
+        "own": "{ROOT}/own"
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Me1",
+        "codex:Me1"
+      ],
+      "kwargs": {
+        "said": true,
+        "own": "{ROOT}/own"
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Me1",
+        "codex:Me1"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Other",
+        "codex:Me1"
+      ],
+      "kwargs": {
+        "own": "{ROOT}/own"
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        null,
+        "codex:Me1"
+      ],
+      "kwargs": {
+        "own": "{ROOT}/own"
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Me1",
+        "codex:Me1"
+      ],
+      "kwargs": {
+        "own": ""
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Me1",
+        "codex:Me1",
+        null,
+        null,
+        "{ROOT}/own"
+      ]
+    },
+    {
+      "function": "other_lines",
+      "args": [
+        "codex:Managed2",
+        "{ROOT}/sup",
+        false
+      ]
+    },
+    {
+      "function": "other_lines",
+      "args": [
+        "codex:Managed2",
+        "{ROOT}/sup",
+        1
+      ]
+    },
+    {
+      "function": "other_lines",
+      "args": [
+        "codex:Me1",
+        "{ROOT}/sup",
+        false,
+        "{ROOT}/own/Me1.json"
+      ]
+    },
+    {
+      "function": "other_lines",
+      "args": [
+        "codex:Me1",
+        "{ROOT}/sup",
+        ""
+      ],
+      "kwargs": {
+        "own_plan": "{ROOT}/own/Me1.json"
+      }
+    },
+    {
+      "function": "other_lines",
+      "args": [
+        "codex:Me1",
+        "{ROOT}/nosup",
+        [],
+        "{ROOT}/own/Me1"
+      ]
+    },
+    {
+      "function": "recorded_plan",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Managed2"
+      ]
+    },
+    {
+      "function": "recorded_plan",
+      "args": [
+        "{ROOT}/sup",
+        "codex:NotListed"
+      ]
+    },
+    {
+      "function": "recorded_plan",
+      "args": [
+        "{ROOT}/nosup",
+        "codex:Managed2"
+      ]
+    },
+    {
+      "function": "recorded_plan",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Managed2",
+        {
+          "s1": {
+            "paths": {
+              "codex:Managed2": "/x/Managed2.json"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "function": "recorded_plan",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Managed2",
+        {
+          "s1": {
+            "paths": {}
+          },
+          "s2": {
+            "paths": {
+              "codex:Managed2": ""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "function": "recorded_plan",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Managed2"
+      ],
+      "kwargs": {
+        "table": {
+          "s1": {
+            "names": {}
+          }
+        }
+      }
+    },
+    {
+      "function": "recorded_plan",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Managed2",
+        {
+          "s1": [
+            "paths"
+          ]
+        }
+      ]
+    },
+    {
+      "function": "recorded_plan",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Managed2",
+        {
+          "s1": {
+            "paths": [
+              "x"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "function": "recorded_plan",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Managed2",
+        [
+          "s1"
+        ]
+      ]
+    },
+    {
+      "function": "recorded_plan",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Managed2",
+        {}
+      ]
+    },
+    {
+      "function": "reply_file",
+      "args": [
+        "{ROOT}/plans/Managed2.json"
+      ]
+    },
+    {
+      "function": "reply_file",
+      "args": [
+        "{ROOT}/plans/Managed2"
+      ]
+    },
+    {
+      "function": "reply_file",
+      "args": [
+        "{ROOT}/plans/Float7.json"
+      ]
+    },
+    {
+      "function": "reply_file",
+      "args": [
+        "{ROOT}/plans/Bad8.json"
+      ]
+    },
+    {
+      "function": "reply_file",
+      "args": [
+        "{ROOT}/plans/Big9.json"
+      ]
+    },
+    {
+      "function": "reply_file",
+      "args": [
+        "{ROOT}/plans/missing.json"
+      ]
+    },
+    {
+      "function": "reply_file",
+      "args": [
+        "{ROOT}/plans/.Managed2"
+      ]
+    },
+    {
+      "function": "reply_file",
+      "args": [
+        "{ROOT}/pl.ans/Managed2"
+      ]
+    },
+    {
+      "function": "reply_file",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "state_words",
+      "args": [
+        "codex:Managed2"
+      ]
+    },
+    {
+      "function": "state_words",
+      "args": [
+        "opencode-plus:ses_Managed03"
+      ]
+    },
+    {
+      "function": "state_words",
+      "args": [
+        "codex:Later6"
+      ]
+    },
+    {
+      "function": "state_words",
+      "args": [
+        "codex:Float7"
+      ]
+    },
+    {
+      "function": "state_words",
+      "args": [
+        "codex:Nobody"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "claude-focus-kept",
+  "what": "Focus view on a Claude Code page keeps in view, as their cards, the calls the model wrote in one record of the transcript with its words (an edit with its lines, a write, a Glob, a web fetch and a web search, an MCP call, a notebook edit and an approved plan) and folds into its lines the calls of records of their own, as the Claude Code panel keeps a record's row whole when it holds words; a conversation written one block to a record, as Claude Code writes it, has every call but the todo list folded; with Focus view off every call shows",
+  "steps": [
+    "claude-focus-kept"
+  ],
+  "looks": [
+    "claude-focus-kept-01-beside-words"
+  ],
+  "settings": [
+    "agentTower.chat.focusView",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.openConversation",
+    "agentTower.chat.toggleFocusView"
+  ],
+  "views": []
+}

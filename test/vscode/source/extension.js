@@ -34,7 +34,8 @@ function activate(context) {
   const changed = new vscode.EventEmitter();
   const focused = new vscode.EventEmitter();
   const noticeChanged = new vscode.EventEmitter();
-  context.subscriptions.push(changed, focused, noticeChanged);
+  const rowIconsChanged = new vscode.EventEmitter();
+  context.subscriptions.push(changed, focused, noticeChanged, rowIconsChanged);
 
   /* sessionId -> conversation as listed, in the order they were added. */
   const list = new Map();
@@ -46,11 +47,16 @@ function activate(context) {
     /* The session list's part (docs/protocol.md, Session list): what it was asked to do and told, what it imports, its
        Account & usage part and its note. */
     calls: [], seen: [], imported: { archived: [], groups: [], pinned: [], colors: {} }, account: null, sessionsNotice: null, made: 0,
+    /* What describeStop answers for each conversation it is asked about, { stops, keeps, held, kept }, or null for none. */
+    stopPlan: null,
     /* Conversations whose tab gets '' from sessionForTab, as a source answers before it knows which
        conversation a tab shows. */
     unknownTabs: [],
     stewards: {}, managed: {}, supervisorClicks: [], managedClicks: [], conversationClicks: [], openClicks: [],
-    modelCalls: [] };
+    modelCalls: [],
+    /* configure({ notInstalled: true }) says Codex's program is not installed here; with foundOnLook, the next look the
+       core asks for (agentTower newAgent.onDidWantAgents), counted in `looks`, finds it. */
+    notInstalled: false, foundOnLook: false, looks: 0 };
   const stewardsEv = new vscode.EventEmitter();
   context.subscriptions.push(stewardsEv);
   const closedEv = new vscode.EventEmitter(), accountEv = new vscode.EventEmitter(), sessionsNoticeEv = new vscode.EventEmitter();
@@ -139,6 +145,14 @@ function activate(context) {
         'stewardManaged', 'setModel'].concat(state.supervise ? ['supervise'] : []);
     },
     logo: { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) },
+    /* None, so that its rows draw the logo, except while its program is not installed: then the New bar's grey icon
+       (docs/protocol.md rowIcons `missing`), with the logo for the states that need one too. */
+    get rowIcons() {
+      if (!state.notInstalled) return null;
+      const logo = { light: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')), dark: vscode.Uri.file(path.join(__dirname, 'logo-codex.svg')) };
+      return { stopped: logo, working: logo, waiting: logo, background: logo, missing: logo };
+    },
+    onDidChangeRowIcons: rowIconsChanged.event,
     planPath: (id) => path.join(state.readDir || plans, `${id}.json`),
     planDir: () => plans,
     planReadDirs: () => (state.readDir ? [state.readDir] : []),
@@ -174,7 +188,8 @@ function activate(context) {
       return { sessions: all.slice(from, from + limit), cursor: from + limit < all.length ? String(from + limit) : null };
     },
     onDidChangeSessions: changed.event,
-    sessionActions: { open: ['tab'], create: ['tab'], rename: true, delete: true, close: true, own: [{ id: 'goal.pause', title: 'Pause Goal' }] },
+    sessionActions: { open: ['tab'], create: ['tab'], rename: true, delete: true, close: true, stop: true, own: [{ id: 'goal.pause', title: 'Pause Goal' }] },
+    describeStop: async (ids) => (state.stopPlan ? ids.map((id) => Object.assign({ sessionId: id }, state.stopPlan)) : []),
     runSessionAction: async (action, ids, args) => {
       state.calls.push([action, ids, args]);
       /* Closes the conversation's tab in this window; the conversation stays in the list. */
@@ -241,6 +256,12 @@ function activate(context) {
   const core = ((api && api.exports) || {}).agentTower;
   const result = core ? core.registerSource(source) : { accepted: false, reason: 'Agent Tower gave no interface' };
   if (result.registration) context.subscriptions.push(result.registration);
+  if (core && core.newAgent && typeof core.newAgent.onDidWantAgents === 'function') {
+    context.subscriptions.push(core.newAgent.onDidWantAgents(() => {
+      state.looks++;
+      if (state.foundOnLook) { state.foundOnLook = false; state.notInstalled = false; rowIconsChanged.fire(); }
+    }));
+  }
   /* After Keep, a conversation is ordinary again and its tab loses the mark. */
   if (core && typeof core.onDidChangeTemporary === 'function') {
     context.subscriptions.push(core.onDidChangeTemporary(() => {
@@ -374,7 +395,7 @@ function activate(context) {
       return true;
     },
     setProblem(text) { state.problem = text || ''; changed.fire(); return true; },
-    configure(fields) { Object.assign(state, fields); accountEv.fire(); sessionsNoticeEv.fire(); changed.fire(); return true; },
+    configure(fields) { Object.assign(state, fields); accountEv.fire(); sessionsNoticeEv.fire(); rowIconsChanged.fire(); changed.fire(); return true; },
     addOther(conversations) {
       if (other) return true;
       otherList.clear();

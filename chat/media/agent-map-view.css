@@ -1,0 +1,506 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The agent map as a view in the conversation's place (media/agent-map-view.js): while it shows, the log, the welcome
+   page, the rail and the outline are hidden and the message box stays under it. A map item's details open beside the
+   picture rather than over the page: the dialog the pill used to open stands at the right of the view, with no shade
+   over the rest, and the page's keys keep working. The view covers the log, the welcome page, the rail and the
+   outline, which chat.js makes inert meanwhile, rather than taking them out of the layout: nothing the page lays out
+   from the log's size changes as the view comes and goes (its observers would lay the page out again, which the
+   browser reports as a loop of theirs), and the log comes back where it was scrolled to. It stands under the bottom
+   bar (z-index 20), whose map dialog, menus and boxes open over it, and its bottom is the message box's top; the rail
+   and the outline, which stand over the bottom bar (21), are hidden meanwhile, as they take no room of the log's. */
+body.map-view #rail,
+body.map-view #outline,
+body.map-view #toBottom {
+  visibility: hidden !important;
+}
+/* The bottom bar's top strip, where the bar fades the log out (chat-composer.css #bottom, --fade), takes the page's
+   ground while the view shows: the view ends at the bar, and the log it covers would show through the strip. */
+body.map-view #bottom {
+  background: var(--page-bg, var(--vscode-editor-background)) !important;
+}
+/* A grid of one column: the bar at the top; under it the line of the requests, the line saying the window gives no
+   links, the picture or the tables, and the legend, one row each; the column of the view's buttons (.mv-side below)
+   stands over the picture's right end. */
+#mapView {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  background: var(--page-bg, var(--vscode-editor-background));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  min-height: 0;
+  color: var(--vscode-foreground);
+  font-size: 12px;
+}
+#mapView[hidden] {
+  display: none;
+}
+/* The cards take the page's own ground, which is the sidebar's in the sidebar (media/graph-cards.css works them out
+   from the editor's). */
+#mapView {
+  --gc-ground: var(--page-bg, var(--vscode-editor-background, #1e1e1e));
+  --gc-card: color-mix(in srgb, var(--gc-ground) 93%, var(--gc-fg) 7%);
+  --gc-card-hover: color-mix(in srgb, var(--gc-ground) 88%, var(--gc-fg) 12%);
+}
+body.vscode-light #mapView {
+  --gc-card: color-mix(in srgb, var(--gc-ground) 97%, var(--gc-fg) 3%);
+  --gc-card-hover: color-mix(in srgb, var(--gc-ground) 93%, var(--gc-fg) 7%);
+}
+body.vscode-high-contrast #mapView,
+body.vscode-high-contrast-light #mapView {
+  --gc-card: var(--gc-ground);
+}
+body.map-view #middle {
+  position: relative;
+}
+#mapView .mv-head {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 2px 12px;
+  border-bottom: 1px solid var(--vscode-widget-border, #7f7f7f33);
+}
+#mapView .mv-title {
+  font-weight: 600;
+  font-size: 12px;
+}
+#mapView .mv-spacer {
+  flex: 1;
+}
+#mapView .mv-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+}
+#mapView .mv-all input {
+  margin: 0;
+}
+/* The picture and, over its right end, the column of the view's buttons: Back to conversation, the switch between the
+   picture and the tables (.mv-mode below) and Dependencies, each a 32px button with its mark in the page's own colour
+   (palette.css --at-page-mark) and an edge as the view's cards have, lit under the pointer as a toolbar's button is.
+   The column stands where the conversation's rail stands, so that the page's buttons at its right edge do not move as
+   the page turns to the view and back: at the left of the scroll bar (--sb, the log's), its middle at the rail's
+   (--mv-side-mid, which agent-map-view.js measures on the rail, hidden but laid out while the view shows, and keeps
+   4px clear of the bar at the top and of the view's foot), or halfway down the room under that bar on a page that
+   shows no rail. The canvas and the tables run to the view's right edge, so that their
+   scroll bar is at the page's edge as the log's is, and keep the column's room at their right (agent-map-view.js
+   SIDE_ROOM) inside it, so that nothing of the picture is under a button; the line of the requests, the line saying the
+   window gives no links and the legend stop short of the column. The body is no box of its own: the canvas and the
+   tables are the grid's, in the row that takes what the others leave. In a view too narrow for that room
+   (agent-map-view.js SIDE_MIN) on a page that draws no rail at rest, the three are the page's 26px buttons at the right
+   end of the bar at the top (.mv-side-up), on a line of their own at its right where they do not fit beside the title
+   and Show ended; where the page draws its rail, the column stands at the rail's place at any width, over the
+   picture's right edge in such a view (.mv-side-over below). */
+#mapView .mv-body {
+  display: contents;
+}
+#mapView .mv-side {
+  position: absolute;
+  z-index: 1;
+  top: var(--mv-side-mid, 50%);
+  right: var(--sb, 0px);
+  transform: translateY(-50%);
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+#mapView.mv-side-right :is(.mv-canvas, .mv-tables) {
+  scrollbar-gutter: stable;
+}
+/* The scroll bars of the canvas and the tables are the log's (chat-log.css #log): 10px, no arrows, the slider's
+   colours, so that the one down the view's right edge is as wide as the log's and the column, at --sb from that edge,
+   stands right at its left. VS Code's standard scrollbar-color on the page would draw the browser's own bar instead. */
+#mapView :is(.mv-canvas, .mv-tables) {
+  scrollbar-color: auto;
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-button {
+  display: none;
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-thumb {
+  background: var(--vscode-scrollbarSlider-background);
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-thumb:hover {
+  background: var(--vscode-scrollbarSlider-hoverBackground);
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* In a view narrower than SIDE_MIN where the column stands at the rail's place (.mv-side-over, agent-map-view.js
+   placeSide), the canvas keeps no room for it: the picture's two columns take its whole width there, and the buttons
+   stand over the picture's right edge. The tables keep the room, as their columns give way to it. */
+#mapView.mv-side-right:not(.mv-side-over) .mv-canvas {
+  padding-right: 44px;
+}
+#mapView.mv-side-right .mv-tables {
+  padding-right: calc(12px + 44px);
+}
+#mapView.mv-side-right :is(.mv-asks, .mv-note, .mv-legend) {
+  margin-right: calc(var(--sb, 0px) + 44px);
+}
+#mapView .mv-side-btn {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--gc-border, #7f7f7f55);
+  border-radius: 6px;
+  color: var(--at-page-mark, var(--vscode-foreground));
+  background: transparent;
+  cursor: pointer;
+}
+#mapView .mv-side-btn[hidden] {
+  display: none;
+}
+#mapView .mv-side-btn:hover {
+  background: var(--vscode-toolbar-hoverBackground, #7f7f7f22);
+}
+/* Over the picture's right edge (.mv-side-over), the buttons and the switch's frame are on the page's ground, so that
+   no card or line shows through them; the hover's and the pressed cell's washes lie on that ground. */
+#mapView.mv-side-over .mv-side-btn,
+#mapView.mv-side-over .mv-mode {
+  background: var(--page-bg, var(--vscode-editor-background));
+}
+#mapView.mv-side-over .mv-side-btn:hover {
+  background: linear-gradient(var(--vscode-toolbar-hoverBackground, #7f7f7f22), var(--vscode-toolbar-hoverBackground, #7f7f7f22)),
+    var(--page-bg, var(--vscode-editor-background));
+}
+#mapView .mv-side.mv-side-up {
+  position: static;
+  transform: none;
+  flex-direction: row;
+  gap: 4px;
+  margin-left: auto;
+}
+#mapView .mv-side-up .mv-side-btn {
+  width: 26px;
+  height: 26px;
+}
+/* The switch between the picture and the tables: two cells in one frame, the picture's over the tables', as wide as
+   the column's buttons and framed as they are; the one showing is lit as the pill under the message box is while the
+   view shows (#background.pill below). In the bar at the top the cells stand side by side, each as high as its buttons. */
+#mapView .mv-mode {
+  box-sizing: border-box;
+  width: 32px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--gc-border, #7f7f7f55);
+  border-radius: 6px;
+  overflow: hidden;
+}
+#mapView .mv-mode-cell {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  color: var(--at-page-mark, var(--vscode-foreground));
+  background: transparent;
+  cursor: pointer;
+}
+#mapView .mv-mode-cell + .mv-mode-cell {
+  border-top: 1px solid var(--gc-border, #7f7f7f55);
+}
+#mapView .mv-mode-cell:hover {
+  background: var(--vscode-toolbar-hoverBackground, #7f7f7f22);
+}
+#mapView .mv-mode-cell[aria-pressed="true"] {
+  background: var(--vscode-inputOption-activeBackground, var(--pill));
+}
+body[data-agent]:not(.vscode-high-contrast) #mapView .mv-mode-cell[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
+}
+#mapView .mv-side-up .mv-mode {
+  width: auto;
+  height: 26px;
+  flex-direction: row;
+}
+#mapView .mv-side-up .mv-mode-cell {
+  width: 24px;
+  height: 24px;
+}
+#mapView .mv-side-up .mv-mode-cell + .mv-mode-cell {
+  border-top: 0;
+  border-left: 1px solid var(--gc-border, #7f7f7f55);
+}
+/* The tables, in the picture's place: one a section under a small heading with its count, a line for each item, its
+   words cut at the column's width with all of them on its hover, its buttons at the right; a row is lit under the
+   pointer and while its item's details show, as a list's is, and what ended is greyed as its card is. */
+#mapView .mv-tables {
+  grid-column: 1;
+  grid-row: 4;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 10px 12px 14px;
+}
+#mapView .mv-tables[hidden],
+#mapView .mv-canvas[hidden] {
+  display: none;
+}
+#mapView .mv-table-sec + .mv-table-sec {
+  margin-top: 16px;
+}
+#mapView .mv-table-head {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--vscode-descriptionForeground);
+}
+#mapView .mv-table-count {
+  margin-left: 6px;
+  font-weight: 400;
+}
+/* Narrower than its columns need, a table scrolls sideways in the view rather than cut its words to nothing. */
+#mapView .mv-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+#mapView .mv-table th,
+#mapView .mv-table td {
+  box-sizing: border-box;
+  padding: 3px 8px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid color-mix(in srgb, var(--vscode-widget-border, #7f7f7f) 35%, transparent);
+}
+#mapView .mv-table th {
+  font-weight: 600;
+  color: var(--vscode-descriptionForeground);
+  border-bottom-color: var(--vscode-widget-border, #7f7f7f55);
+}
+#mapView .mv-table .mv-col-name {
+  width: 28%;
+}
+#mapView .mv-table .mv-col-state,
+#mapView .mv-table .mv-col-waits,
+#mapView .mv-table .mv-col-rows {
+  width: 16%;
+}
+#mapView .mv-table .mv-col-count,
+#mapView .mv-table .mv-col-ran {
+  width: 76px;
+}
+#mapView .mv-table .mv-col-tokens,
+#mapView .mv-table .mv-col-started {
+  width: 104px;
+}
+#mapView .mv-table .mv-col-pid {
+  width: 64px;
+}
+/* As wide as the widest one button a row has, Stop agent, with the cell's padding. */
+#mapView .mv-table .mv-col-acts {
+  width: 88px;
+  text-align: right;
+}
+#mapView .mv-table.mv-acts-wide {
+  min-width: 720px;
+}
+#mapView .mv-table.mv-acts-wide .mv-col-acts {
+  width: 210px;
+}
+#mapView .mv-table td.mv-col-acts .map-act + .map-act {
+  margin-left: 4px;
+}
+#mapView .mv-table tr.mv-row {
+  cursor: pointer;
+}
+#mapView .mv-table tr.mv-row:hover {
+  background: var(--vscode-list-hoverBackground, #7f7f7f1a);
+}
+#mapView .mv-table tr.mv-row.gc-selected {
+  background: var(--vscode-list-inactiveSelectionBackground, #7f7f7f33);
+}
+#mapView .mv-table tr.mv-row:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+#mapView .mv-table tr.am-ended td:not(.mv-col-acts) {
+  color: var(--vscode-descriptionForeground);
+}
+#mapView .mv-tables-empty {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+}
+/* The line that says requests wait in the conversation: a thin amber edge, not a block of colour. */
+#mapView .mv-asks {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+  color: var(--vscode-foreground);
+  background: color-mix(in srgb, var(--gc-amber, #e2b340) 9%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--gc-amber, #e2b340) 40%, transparent);
+  box-shadow: inset 2px 0 0 var(--gc-amber, #e2b340);
+}
+#mapView .mv-asks[hidden],
+#mapView .mv-note[hidden] {
+  display: none;
+}
+#mapView .mv-answer {
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  font: inherit;
+  cursor: pointer;
+}
+#mapView .mv-answer:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+#mapView .mv-note {
+  grid-column: 1;
+  grid-row: 3;
+  padding: 4px 12px;
+  color: var(--vscode-descriptionForeground);
+}
+#mapView .mv-canvas {
+  grid-column: 1;
+  grid-row: 4;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  outline: 0;
+  text-align: center;
+}
+#mapView .mv-canvas > svg {
+  display: inline-block;
+  vertical-align: top;
+  overflow: visible;
+}
+#mapView .mv-legend {
+  grid-column: 1;
+  grid-row: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 6px 12px 8px;
+  border-top: 1px solid var(--vscode-widget-border, #7f7f7f33);
+}
+#mapView .mv-legend[hidden] {
+  display: none;
+}
+/* The section headings over the columns of media/agent-map-graph.js. */
+#mapView .am-head {
+  fill: var(--gc-dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+/* A row under way: its state's dot, green while doing, amber while it waits on the user, dim while it waits on
+   anything else. */
+#mapView .am-row-dot {
+  fill: var(--gc-quiet);
+}
+#mapView .gc-chip.am-doing .am-row-dot {
+  fill: var(--gc-green);
+}
+#mapView .gc-chip.am-asks .am-row-dot {
+  fill: var(--gc-amber);
+}
+#mapView .gc-chip-row .gc-frame {
+  fill: transparent;
+}
+#mapView .gc-chip-row:hover .gc-frame {
+  fill: var(--gc-card-hover);
+}
+/* A timer's line into this conversation, dotted; and what ended, quieter. */
+#mapView .gc-edge.am-timer,
+#mapView .gc-legend-sample .am-timer {
+  stroke-dasharray: 1.5 3;
+}
+#mapView .gc-card.am-ended {
+  opacity: 0.6;
+}
+#mapView .am-halo {
+  fill: none;
+  stroke: var(--gc-ground);
+  stroke-width: 5;
+  stroke-linecap: butt;
+}
+/* The dots where rows join a bus, in the colour of its line. */
+#mapView .am-join { fill: var(--gc-wait); }
+#mapView .am-join.gc-you { fill: var(--gc-amber); }
+#mapView .am-join.gc-mutual { fill: var(--gc-red); }
+#mapView .am-join.gc-row { fill: var(--gc-quiet); }
+/* The item whose details show beside the picture, or the row picked. */
+#mapView .gc-card.gc-selected .gc-frame,
+#mapView .gc-chip.gc-selected .gc-frame {
+  stroke: var(--gc-accent);
+  stroke-width: 1.6;
+}
+#mapView .gc-edge {
+  transition: opacity 0.12s;
+}
+
+/* The details of a map item, beside the picture. */
+body.map-view.map-pane #background > .bg-list {
+  inset: auto;
+  top: var(--mv-top, 0);
+  right: 0;
+  bottom: var(--mv-bottom, 0);
+  width: min(440px, 50vw);
+  align-items: stretch;
+  justify-content: stretch;
+  background-color: transparent;
+}
+body.map-view.map-pane #background > .bg-list > .map-dialog {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  border-width: 0 0 0 1px;
+  box-shadow: none;
+  left: 0 !important;
+  top: 0 !important;
+}
+body.map-view.map-pane #mapView {
+  right: min(440px, 50vw);
+}
+
+/* The pill under the message box, the way into the view, is pressed while the view shows (chat.js setMapView), and
+   lit then as the subagent filter's pill is while it filters (chat-composer.css #subBtn.filtered): in a wash of its page's own colour (palette.css --at-page-mark), and in a high contrast theme in
+   the theme's colour of an option that is on; not the element of the map /tasks opens with nothing in the background,
+   which draws nothing (#background.solo). */
+body[data-agent] #background.pill:not(.solo):has(> summary[aria-pressed="true"]) {
+  background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
+  color: var(--vscode-inputOption-activeForeground, inherit);
+}
+body[data-agent]:not(.vscode-high-contrast) #background.pill:not(.solo):has(> summary[aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
+  color: var(--vscode-foreground);
+}

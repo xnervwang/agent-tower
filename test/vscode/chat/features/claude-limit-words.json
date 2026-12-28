@@ -1,0 +1,18 @@
+{
+  "id": "claude-limit-words",
+  "what": "The usage banner on top of a Claude Code message box in the words and states of the Claude Code panel: the label of a credit offer before Get more usage; a grace period at the limit (wrapping up while the turn runs, then the window it holds to, with Learn more); the line that a window reached was reset, once the conversation is quiet; the Fable limit's warning following the model picked, and the one notification that usage credits pay for Fable; a warning closed in one conversation staying closed in another of the same account; and the offer to ask the admin for more usage, with its confirmation, sending and the program's word that it went (held by the unit check test/parts/96og-claude-limit-words.js)",
+  "steps": [
+    "claude-limit-words"
+  ],
+  "looks": [
+    "claude-limit-words-01-offer",
+    "claude-limit-words-02-grace",
+    "claude-limit-words-03-reset",
+    "claude-limit-words-04-fable",
+    "claude-limit-words-05-admin-confirm",
+    "claude-limit-words-06-admin-sent"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

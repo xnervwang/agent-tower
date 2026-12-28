@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 1,
+ "startedAt": true,
+ "at": 1,
+ "conversations": {
+  "codex:booltime": {
+   "engine": "codex",
+   "id": "booltime",
+   "state": "working",
+   "title": "booltime",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}

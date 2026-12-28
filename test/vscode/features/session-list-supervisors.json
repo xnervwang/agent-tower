@@ -1,0 +1,13 @@
+{
+  "id": "session-list-supervisors",
+  "what": "No crown after the title of a supervisor's row, whichever agent reports it: Codex, Claude Code or OpenCode; a source that gives row icons gives the supervisor's",
+  "steps": [
+    "sessions-rows"
+  ],
+  "looks": [
+    "sessions-supervisors"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

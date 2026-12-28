@@ -1,0 +1,25 @@
+{
+ "calls": [
+  {
+   "value": "win32:{hostname}"
+  },
+  {
+   "value": "win32:{hostname}"
+  },
+  {
+   "value": "win32-{hostname}"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  }
+ ]
+}

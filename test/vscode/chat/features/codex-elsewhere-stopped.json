@@ -1,0 +1,20 @@
+{
+  "id": "codex-elsewhere-stopped",
+  "what": "After Stop Background Conversations, with no Codex program running for the window, a Codex conversation the terminal interface opens is marked open there in the session list as when Codex runs: its row dimmed and its hover saying which terminal, Delete... saying it cannot be deleted yet as it is open in a terminal, and a click on it opening no tab and saying where it is open; once the terminal lets it go the row is no longer marked (Linux, where the holder is read from /proc/locks; held by the unit check test/parts/96zp-cxelsewhereidle-stopped.js)",
+  "steps": [
+    "cx-elsewhere-idle"
+  ],
+  "looks": [
+    "cx-elsewhere-idle-1-row",
+    "cx-elsewhere-idle-2-delete",
+    "cx-elsewhere-idle-3-click"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.stopBackgroundConversations"
+  ],
+  "views": []
+}

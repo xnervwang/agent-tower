@@ -1,0 +1,17 @@
+{
+  "id": "conversation-actions",
+  "what": "Closing, reopening and archiving another agent's conversation through the interface: closeConversation() closes the conversation's tab in the window that shows it, but not while the conversation is at work unless confirmed; resumeConversation() opens a conversation no window shows, sends it a message once it can take messages, and reports a conversation that is open already; archive() accepts conversations of any agent; setModel() has the conversation's source change its model in the window that shows it, or in this window with shown false when none does",
+  "steps": [
+    "conversation-actions",
+    "set-model"
+  ],
+  "looks": [
+    "conversation-actions-resumed",
+    "conversation-actions-archived"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

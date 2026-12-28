@@ -17,6 +17,7 @@ const { rank, excludeGlob, createFileSearch } = require('../../src/host/file-sea
 const { createSelectionTracker } = require('../../src/host/selection');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -191,8 +192,8 @@ test("a subagent that has ended under its call", () => {
   const P = require('../../media/chat.js');
   const fs = require('fs');
   const path = require('path');
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const PAGE = chatText.script();
+  const CSS = chatText.style();
   let s = vm.reduce(begin(), { type: 'toolCall', id: 'call_sub', name: 'task', input: { description: 'Look', prompt: 'Look around' }, at: 11 });
   s = vm.reduce(s, { type: 'subagent', childId: 'ses_c', title: 'Look', status: 'running', toolId: 'call_sub' }, 12);
   s = vm.reduce(s, { type: 'subagent', childId: 'ses_c', status: 'running', event: { type: 'text', delta: 'Found it.' } }, 15);
@@ -353,8 +354,8 @@ test("folding a permission request to its title row", () => {
   const P = require('../../media/chat.js');
   const fs = require('fs');
   const path = require('path');
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const PAGE = chatText.script();
+  const CSS = chatText.style();
   assert.deepEqual(P.foldedRequests(['a', 'b'], 'c', true), ['a', 'b', 'c']);
   assert.deepEqual(P.foldedRequests(['a', 'b'], 'a', true), ['b', 'a'], 'folded again, it moves to the end');
   assert.deepEqual(P.foldedRequests(['a', 'b'], 'a', false), ['b']);
@@ -375,7 +376,7 @@ test('the message box takes the focus back once nothing waits for an answer, and
   const P = require('../../media/chat.js');
   const fs = require('fs');
   const path = require('path');
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) assert.equal(P.inTextField({ tagName }), true, tagName);
   assert.equal(P.inTextField({ tagName: 'DIV', isContentEditable: true }), true, 'an editable element');
   for (const el of [{ tagName: 'BUTTON' }, { tagName: 'BODY' }, { tagName: 'DIV', isContentEditable: false }, null, undefined]) assert.equal(P.inTextField(el), false, String(el && el.tagName));
@@ -393,12 +394,12 @@ test('the message box takes the focus back once nothing waits for an answer, and
   assert.match(note, /if \(!was \|\| asksWaiting\) return;/, 'only when the count falls to none');
   assert.match(note, /const from = document\.activeElement;\n\s*refocusTimer = setTimeout\(\(\) => \{\n\s*refocusTimer = 0;\n\s*const at = document\.activeElement;\n\s*if \(at && at !== from && at !== document\.body && at !== document\.documentElement\) return;\n\s*refocusBox\(\);\n\s*\}, 100\);/,
     '100 ms later, unless the focus has been put on another control meanwhile (refocus-after-dialog.test.js; at once after a Codex page\'s approval, codex-track-focus.test.js)');
-  assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n(\s*refocusedAt = performance\.now\(\);\n)?\s*\}/,
+  assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| \(bgEl\.open && !paneOpen\(\)\) \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n(\s*refocusedAt = performance\.now\(\);\n)?\s*\}/,
     'and not out of another text field, an open list or box, or a page without the focus (a Codex page notes when, codex-track-focus.test.js)');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\),\n\s+\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\);\n(\s*\/\*[^*]*\*\/\n)?(\s*if \(CH && entry\.item\) fill\(entry, entry\.item\);\n)?\s*noteAsks\(true\);/, 'a click or a number key');
   assert.match(PAGE, /action: accepting \? 'accept' : 'cancel', values \}\);\n\s*entry\.sent = true;\n\s*noteAsks\(\);/, 'Submit or Cancel of a question');
   assert.match(PAGE, /entry\.cancel\.disabled = false;\n\s*entry\.sent = false;\n\s*\}\n\s*noteAsks\(\);/, 'a question sent back with errors waits again');
-  assert.match(PAGE, /if \(m\.head\) applyHead\(m\.head\);\n\s*noteAsks\(\);\n(\s*\/\*[^*]*\*\/\n)?(\s*scheduleSide\(\);\n)?\s*const at = reading/, 'a page drawn again from scratch');
+  assert.match(PAGE, /if \(m\.head\) applyHead\(m\.head\);\n(?:\s*\/\*[^*]*\*\/\n)?(?:\s*heldReply\.release\(\);\n)?\s*noteAsks\(\);\n(\s*\/\*[^*]*\*\/\n)?(\s*scheduleSide\(\);\n)?\s*const at = reading/, 'a page drawn again from scratch');
   assert.match(PAGE, /if \(\(m\.items \|\| \[\]\)\.some\(\(it\) => it && \(it\.kind === 'permission' \|\| it\.kind === 'question'\)\)\) noteAsks\(\);/, 'an update that brings a request or question, such as one answered elsewhere');
 });
 
@@ -420,9 +421,10 @@ test('the page gets the commands and what a message may carry; files and selecti
   panel.fromPage({ type: 'ready' });
   await settle();
   assert.deepEqual(posted(panel, 'commands')[0].commands.map((c) => c.name), ['compact', 'review']);
-  assert.deepEqual(posted(panel, 'caps').pop(), { type: 'caps', images: true, files: false, selection: false, pdf: false, text: false, anyFile: false, rewind: false, info: false, replyImages: false,
-    connect: false, forkFrom: false, rewindModes: [], codeRewind: '', detached: false, denyMessage: false, earlier: false, compact: false, implementPlan: false, savePlan: true, branch: false,
-    cwd: false, queue: false, editMessage: false, goal: false, reviewBranches: false, contextUsage: false, sideQuestion: false, sendBlock: null, hostOs: process.platform,
+  assert.deepEqual(posted(panel, 'caps').pop(), { type: 'caps', images: true, files: false, selection: false, pdf: false, text: false, anyFile: false, attachBytes: 0, rewind: false, info: false, replyImages: false,
+    connect: false, newDefault: false, forkFrom: false, rewindModes: [], codeRewind: '', detached: false, denyMessage: false, earlier: false, compact: false, implementPlan: false, savePlan: true, branch: false,
+    cwd: false, queue: false, editMessage: false, goal: false, reviewBranches: false, contextUsage: false, sideQuestion: false, acpRequests: false, acpCommands: false, sendBlock: null,
+    hostOs: process.platform,
     now: posted(panel, 'caps').pop().now });
   conv.fire({ type: 'commands', commands: [{ name: 'init', description: '' }] });
   assert.deepEqual(posted(panel, 'commands').pop().commands, [{ name: 'init', description: '' }]);
@@ -670,8 +672,8 @@ test('while a reply streams, the code block it is still writing stays plain unti
     assert.equal((P.markdownHtml(md, open, false).match(/hljs-keyword/g) || []).length, 2, 'drawn after the turn, both blocks are coloured');
     assert.equal(P.markdownHtml(md, `${open}\n\`\`\``, true), md.render(`${open}\n\`\`\``), 'once closed it is drawn as before');
   }
-  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-  assert.match(PAGE, /if \(streaming\(entry\)\) pace\.schedule\(entry\);\n\s*else scheduleRender\(entry\);/, 'only the reply being written is paced');
+  const PAGE = chatText.script();
+  assert.match(PAGE, /function textGrew\(entry\) \{\n\s*if \(!streaming\(entry\)\) \{ entry\.text = entry\.full; scheduleRender\(entry\); \}\n\s*else showText\(entry\);/, 'only the reply being written is paced');
   assert.match(PAGE, /const lang = closed \|\| \(code && code\.dataset && [^\n]*code\.dataset\.lang\] : null\);\n\s*const langName = X\.codeLangName\(lang \? lang\[1\] : '', code \? code\.textContent : ''\);/,
     "a code block's header shows its fence's language, whether or not the block is closed");
   assert.match(PAGE, /if \(h\.status === 'idle'\) turnEnded\(\);/);

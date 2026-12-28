@@ -1,0 +1,13 @@
+{
+  "id": "claude-filter-running",
+  "what": "The subagent filter's button 'Agents · 1' on a Claude Code page while the subagent the turn left in the background runs: its fill, 20px tall, and no margin of its own, in a dark, a light and the high contrast theme",
+  "steps": [
+    "claude-map-layout"
+  ],
+  "looks": [
+    "claude-map-layout-05-running"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

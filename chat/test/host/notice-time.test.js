@@ -5,14 +5,14 @@
 'use strict';
 /*
  * Every notification this extension shows starts with its time. The source calls the wrappers in
- * src/shared/notice-time.js, a copy of Agent Tower's, instead of vscode.window's show…Message; only a modal dialog
+ * Agent Tower's src/notice-time.js, instead of vscode.window's show…Message; only a modal dialog
  * still calls show…Message directly.
  */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const noticeTime = require('../../src/shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 
 const ROOT = path.join(__dirname, '..', '..');
 const sources = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

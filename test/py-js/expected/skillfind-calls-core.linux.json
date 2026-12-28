@@ -1,0 +1,78 @@
+{
+ "calls": [
+  {
+   "value": "abc οδος i̇"
+  },
+  {
+   "value": "skill"
+  },
+  {
+   "value": "class"
+  },
+  {
+   "value": {
+    "len": 7,
+    "terms": {
+     "0": 1,
+     "2026": 1,
+     "ai": 1,
+     "skill": 2
+    },
+    "text": "skills 2026 0 去 ai 味 skills"
+   }
+  },
+  {
+   "value": [
+    [
+     "word",
+     "pdf",
+     "pdf"
+    ],
+    [
+     "word",
+     "table",
+     "tables"
+    ],
+    [
+     "sub",
+     "去",
+     "去"
+    ],
+    [
+     "word",
+     "ai",
+     "AI"
+    ],
+    [
+     "word",
+     "a",
+     "a-b"
+    ],
+    [
+     "word",
+     "b",
+     "a-b"
+    ]
+   ]
+  },
+  {
+   "value": [
+    "name",
+    "description",
+    "headings",
+    "body"
+   ]
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": {
+    "body": 1,
+    "description": 3,
+    "headings": 2,
+    "name": 4
+   }
+  }
+ ]
+}

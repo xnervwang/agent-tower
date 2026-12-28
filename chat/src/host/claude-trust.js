@@ -32,7 +32,7 @@
 const os = require('os');
 const path = require('path');
 const { pick: channelNamed } = require('../../../src/engines/channels');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { withEnd } = require('../notices');
 
 const ASK = 'Trust this folder in Claude Code?';

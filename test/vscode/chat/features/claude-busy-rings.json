@@ -1,0 +1,17 @@
+{
+  "id": "claude-busy-rings",
+  "what": "Claude Code's dialogs while a change they asked for is on its way, as the Claude Code panel's new look draws them: the button that says what it does then (Saving…, Adding…, Removing…, Deleting…, Installing…, an MCP server's Reconnecting…, a skill's Saving…, the agent map's Stopping…) after the turning ring of the panel's dialogs and no fainter for being off, a red one's words in its error label; Permission rules' Add rule and Remove rule as wide as at rest while they say Adding… and Removing…, the row of buttons dashed and taking no press; a switch's label being saved with the ring at the end of its row, in place of the words Saving…; an option being picked with the ring in the place of its check mark; and a dialog kept at the height it last had with nothing loading while it loads again, one that opens loading seen 0.2s later and the Slash commands dialog's Loading skills… coming in 0.2s late. In the window: Permission rules' Remove rule while the program is asked, in Dark Modern (held by the unit checks test/parts/96oj-claude-busy-rings.js and chat/test/ui/claude-busy-rings.test.js)",
+  "steps": [
+    "claude-busy-rings"
+  ],
+  "looks": [
+    "claude-busy-rings-01-removing"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

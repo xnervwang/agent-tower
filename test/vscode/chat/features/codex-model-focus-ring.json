@@ -1,0 +1,13 @@
+{
+  "id": "codex-model-focus-ring",
+  "what": "The model button under a Codex page's message box, given the keyboard's focus, shows a 2px focus ring inside its rounded box that the pill around it does not hide",
+  "steps": [
+    "cx-composer-menu"
+  ],
+  "looks": [
+    "cx-composer-model-ring"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

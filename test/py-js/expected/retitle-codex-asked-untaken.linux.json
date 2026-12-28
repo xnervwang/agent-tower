@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.title.json": "{\n \"format\": 1,\n \"title\": \"Fix the build\",\n \"by\": \"user\",\n \"at\": 1\n}\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: no VS Code window took the request within 15 seconds. The title changes only through a VS Code window that shows Codex conversations.\n"
+}

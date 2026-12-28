@@ -1,0 +1,8 @@
+{
+ "files": {
+  "codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.wakeup": "{\"thread\": \"019a0000-0000-7000-8000-00000000c0d1\", \"everyMinutes\": 1440, \"prompt\": \"Once a day \\u00e9\\ud83d\\ude00\", <masked>, <masked>}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"Wake-up set: every 5 minutes, while this conversation is open in a VS Code window with Agent Tower, until <masked>. Remove it with clear_wakeup once the work it covers is done.\"}], \"isError\": false}}\n{\"jsonrpc\": \"2.0\", \"id\": 2, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"Wake-up set: every 1 minute, while this conversation is open in a VS Code window with Agent Tower, until <masked>. Remove it with clear_wakeup once the work it covers is done.\"}], \"isError\": false}}\n{\"jsonrpc\": \"2.0\", \"id\": 3, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"Wake-up set: every 1440 minutes, while this conversation is open in a VS Code window with Agent Tower, until <masked>. Remove it with clear_wakeup once the work it covers is done.\"}], \"isError\": false}}\n"
+}

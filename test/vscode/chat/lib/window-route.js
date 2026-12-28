@@ -11,7 +11,7 @@
  *   A   the run's window, on its folder, with conversation Y open in a tab
  *   B   a second window of the same VS Code on another folder, where conversation X was started
  *
- * In A, with X in no tab there, the step clicks a link to X with Claude Code Plus's id
+ * In A, where X is in no tab, the step clicks a link to X with Claude Code Plus's id
  * (vscode://xnervwang.claude-code-plus) on Y's page:
  *   shown        X open in B: B brings it to the front
  *   project      B open, X in no tab (with the host on, X working in the host): X opens in B, and A's status bar says
@@ -20,16 +20,17 @@
  *                Open Its Folder in a New Window opens a window on B's folder, and X opens there
  * Each time B or the new window comes to the front, no second VS Code starts: the command line that brings it forward is
  * given the run's user data folder (src/window-open.js bringToFront).
- * window-route also opens, from A's Find Conversation, a conversation of a worktree of A's folder (.claude/worktrees/wt)
- * while a window on that worktree is open: it opens in that window (src/session-list.js opening).
+ * From A's Find Conversation, window-route also opens a conversation of a worktree of A's folder (.claude/worktrees/wt)
+ * while a window on that worktree is open; it opens in that window (src/session-list.js opening).
  * Before it closes a window it saw brought to the front, the step waits for the command lines that did so to end: on
  * macOS that command line reaches the running VS Code through `open`, seconds later, and when the window has closed by
  * then VS Code opens it again, without the run's flags; with no keychain in the run's home folder, macOS then asks for
  * one in a dialog that holds VS Code until someone answers it. The step checks that no window comes back.
- * The window Open Its Folder in a New Window opens is started from A's extension host with A's arguments, so it loads
- * A's copy of the test's helper with A's control folder; on its own folder that copy leaves A's requests alone
- * (helper/extension.js forThisWindow). The step checks that A's calls stay A's while that window is open: answered by
- * another window, they open and close tabs there, and every step after this one looks for pages that are not in A.
+ * The window that Open Its Folder in a New Window opens is started from A's extension host with A's arguments, so it
+ * loads A's copy of the test's helper with A's control folder; on its own folder that copy leaves A's requests alone
+ * (helper/extension.js forThisWindow). The step checks that A's calls are still answered by A while that window is
+ * open: answered by another window, they would open and close tabs there, and every step after this one would look for
+ * pages that are not in A.
  */
 const fs = require('fs');
 const path = require('path');
@@ -44,14 +45,15 @@ const STAND_IN = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
 const same = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
 const holds = (text, part) => (process.platform === 'win32' ? String(text).toLowerCase().includes(String(part).toLowerCase()) : String(text).includes(part));
 
-/* Resolves as `p` does, or rejects once `ms` ms have gone by with `what` named: a page or a window that stops answering
-   ends the wait instead of holding the run, since Playwright's evaluate and keyboard calls have no time limit. */
+/* Resolves as `p` does, or, once `ms` ms have gone by, rejects with an error naming `what`: a page or a window that
+   stops answering ends the wait instead of holding the run, since Playwright's evaluate and keyboard calls have no time
+   limit. */
 function within(p, ms, what) {
   let timer;
   const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`${what}: not done in ${ms / 1000} s`)), ms); });
   return Promise.race([Promise.resolve(p), late]).finally(() => clearTimeout(timer));
 }
-/* The closing of the windows and tabs a case opened, each within a time of its own: tidy(what, fn, ms) runs `fn`, which
+/* Closes the windows and tabs a case opened, each within its own time limit: tidy(what, fn, ms) runs `fn`, which
    resolves to whether the thing is closed, and report() fails a check naming each one that did not close in time. */
 function tidier(check, what) {
   const stuck = [];
@@ -102,28 +104,57 @@ async function run(t) {
     const d = path.join(es.planDirFor(es.AGENTS.find((q) => q.engine === "claude")), "windows");
     try { return fs.readdirSync(d).map((n) => { try { const v = JSON.parse(fs.readFileSync(path.join(d, n), "utf8")); return { pid: v.pid, at: v.at, folders: v.folders || [], sessions: v.sessions || [] }; } catch (_) { return {}; } }); } catch (_) { return []; }`).catch(() => []);
   const shownNowhere = (id) => until(async () => { const e = await entries(); return Array.isArray(e) && !e.some((r) => r.sessions.includes(id) && Date.now() - r.at < 120000) ? true : null; }, 30000, 1000);
-  /* Whether window `pid`'s session list shows conversation `id`, read from session-list/windows/<pid>.json in
-     AGENT_WORK_PLAN_HOME (by default ~/.agent-work-plan). */
+  /* Whether window `pid`'s session list shows conversation `id`, read from its entry in session-list/windows/ in
+     AGENT_WORK_PLAN_HOME (by default ~/.agent-work-plan): <pid>-<machine>.json, or <pid>.json from an earlier build. */
   const listedBy = (pid, id) => until(() => call(`const fs = require("fs"), path = require("path"), os = require("os");
     const home = process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), ".agent-work-plan");
-    try { const v = JSON.parse(fs.readFileSync(path.join(home, "session-list", "windows", arg.pid + ".json"), "utf8")); return v.keys.some((k) => k[1] === arg.id) ? v.label : null; } catch (_) { return null; }`, { pid, id }).catch(() => null), 120000, 2000);
-  /* The processes whose command line names B's folder but not the run's user data folder: a command line that brought B
-     forward without --user-data-dir starts another VS Code on that folder, with the default user data folder. On Linux
-     each comes with its parent, its whole argv and its XDG_RUNTIME_DIR, by which VS Code finds the running instance. */
-  const strays = () => {
+    const d = path.join(home, "session-list", "windows");
+    try { const n = fs.readdirSync(d).find((x) => x === arg.pid + ".json" || (x.startsWith(arg.pid + "-") && x.endsWith(".json")));
+      const v = JSON.parse(fs.readFileSync(path.join(d, n), "utf8")); return v.keys.some((k) => k[1] === arg.id) ? v.label : null; } catch (_) { return null; }`, { pid, id }).catch(() => null), 120000, 2000);
+  /* Every process of the machine as { pid, ppid, cmd }, or null when they cannot be read. */
+  const processes = () => {
     try {
       if (process.platform === 'win32') {
-        return execSync('powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }"', { encoding: 'utf8', maxBuffer: 1 << 24 })
-          .split(/\r?\n/).filter((l) => holds(l, folderB) && !holds(l, t.user) && !/Get-CimInstance/.test(l)).map((l) => l.slice(0, 300));
+        return execSync('powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { [string]$_.ProcessId + [char]9 + [string]$_.ParentProcessId + [char]9 + $_.CommandLine }"',
+          { encoding: 'utf8', maxBuffer: 1 << 24 }).split(/\r?\n/).filter(Boolean)
+          .map((l) => { const [pid, ppid, ...cmd] = l.split('\t'); return { pid: Number(pid), ppid: Number(ppid), cmd: cmd.join('\t') }; });
       }
       return execSync('ps -eo pid=,ppid=,args=', { encoding: 'utf8', maxBuffer: 1 << 24 }).split('\n')
-        .filter((l) => l.includes(folderB) && !l.includes(t.user) && !/ps -eo/.test(l)).map((l) => {
-          const [pid, ppid] = l.trim().split(/\s+/);
-          const read = (f) => { try { return fs.readFileSync(`/proc/${pid}/${f}`, 'utf8'); } catch (_) { return ''; } };
-          const xdg = (read('environ').split('\0').find((e) => e.startsWith('XDG_RUNTIME_DIR=')) || '').slice(16);
-          return { pid: Number(pid), ppid: Number(ppid), argv: read('cmdline').split('\0').filter(Boolean).map((a) => a.slice(0, 200)), xdg };
-        });
-    } catch (e) { return null; }
+        .map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), cmd: m[3] }));
+    } catch (_) { return null; }
+  };
+  /* The ids of this run's processes: this one and those under it, the run's VS Code and what it started among them. */
+  const ours = (list) => {
+    const kids = new Map();
+    for (const q of list) kids.set(q.ppid, [...(kids.get(q.ppid) || []), q.pid]);
+    const seen = new Set([process.pid]);
+    for (const todo = [process.pid]; todo.length;) for (const k of kids.get(todo.pop()) || []) if (!seen.has(k)) { seen.add(k); todo.push(k); }
+    return seen;
+  };
+  /* VS Code main processes (no --type= in the command line, which every one of its helper processes has) on B's folder
+     that are not this run's: a command line that brings B forward and does not reach the run's VS Code starts another
+     one on that folder, whatever user data folder it was given, and the command line ends, which leaves it outside the
+     run's process tree. On Windows a user data folder with its drive letter in the other case names another pipe, and
+     so another VS Code. One that ends within 15 s was a command line handing its arguments to the run's VS Code. On
+     Linux each comes with its whole argv and its XDG_RUNTIME_DIR, by which VS Code finds the running instance. */
+  const strays = async () => {
+    const main = (list) => { const mine = ours(list); return list.filter((q) => !mine.has(q.pid) && holds(q.cmd, folderB) && !/(^|\s)"?--type=/.test(q.cmd)); };
+    const first = processes();
+    if (!first) return null;
+    let left = main(first);
+    const pids = new Set(left.map((q) => q.pid));
+    for (const end = Date.now() + 15000; left.length && Date.now() < end;) {
+      await sleep(1000);
+      const now = processes();
+      if (!now) return null;
+      left = main(now).filter((q) => pids.has(q.pid));
+    }
+    return left.map((q) => {
+      if (process.platform !== 'linux') return { pid: q.pid, ppid: q.ppid, cmd: q.cmd.slice(0, 300) };
+      const read = (f) => { try { return fs.readFileSync(`/proc/${q.pid}/${f}`, 'utf8'); } catch (_) { return ''; } };
+      const xdg = (read('environ').split('\0').find((e) => e.startsWith('XDG_RUNTIME_DIR=')) || '').slice(16);
+      return { pid: q.pid, ppid: q.ppid, argv: read('cmdline').split('\0').filter(Boolean).map((a) => a.slice(0, 200)), xdg };
+    });
   };
   /* The lines Agent Tower's output wrote, in this run's windows, when bringing the window on `folder` to the front. */
   const frontLines = (folder) => {
@@ -157,7 +188,7 @@ async function run(t) {
     } catch (_) { return null; }
   };
   /* Waits for the window on `folder` to have been brought to the front since its log had `before` such lines (at most
-     10 s), then for those command lines to end: none seen for 2 s, within 30 s. Resolves whether they ended. */
+     10 s), then for those command lines to end: none seen for 2 s, within 30 s. Resolves to whether they ended. */
   const settled = async (folder, before = -1) => {
     if (before >= 0) await until(() => frontLines(folder).length > before || null, 10000, 250);
     const end = Date.now() + 30000;
@@ -206,9 +237,9 @@ async function run(t) {
   const front = async (label, folder) => {
     const said = await until(() => { const l = frontLines(folder); return l.length ? l : null; }, 10000, 500);
     check(!!said && said.every((l) => holds(l, `--user-data-dir ${t.user}`) || holds(l, `--user-data-dir "${t.user}"`)),
-      `${name}: ${label} is brought to the front by a VS Code command line that is given the run's user data folder`, said || []);
+      `${name}: a VS Code command line given the run's user data folder brings ${label} to the front`, said || []);
     await sleep(4000);
-    const got = strays();
+    const got = await strays();
     if (Array.isArray(got) && got.length) {
       const hosts = await call('return { pid: process.pid, ppid: process.ppid, xdg: process.env.XDG_RUNTIME_DIR || "" };').catch(() => null);
       let main = '';
@@ -314,7 +345,7 @@ async function run(t) {
       for (let i = 0; i < 8; i++) answers.push(await pidOf(a));
       const seen = helpersIn();
       check(!seen.others.length && answers.every((x) => x === pidA),
-        `${name}: while the window ${text.OPEN_NEW} opened is open, window A's calls are answered by A's extension host alone, and no host on another folder takes them`,
+        `${name}: while the window that ${text.OPEN_NEW} opened is still open, window A's calls are answered by A's extension host alone, and no host on another folder takes them`,
         { pidA, answers: [...new Set(answers)], ...seen });
     }
     const inA = (await entries()).find((r) => r.pid === pidA) || null;
@@ -327,7 +358,7 @@ async function run(t) {
       if (opened && !await until(() => !alive(opened.pid) || null, 30000, 500)) console.log(`  note  ${name}: the extension host of the window ${text.OPEN_NEW} opened (${opened.pid}) still runs 30 s after its page closed`);
       fresh = null;
       await sleep(3000);
-      if (!check(workbenches().length === 1, `${name}: with the window ${text.OPEN_NEW} opened closed, window A is the run's only window again`,
+      if (!check(workbenches().length === 1, `${name}: once the window that ${text.OPEN_NEW} opened has closed, window A is the run's only window again`,
         workbenches().map((p) => p.url().slice(-60)))) return;
     }
     if (!t.host) {

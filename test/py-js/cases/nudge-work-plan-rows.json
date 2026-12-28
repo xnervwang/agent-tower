@@ -1,0 +1,277 @@
+{
+ "module": "nudge-work-plan",
+ "calls": [
+  {
+   "function": "doing_rows",
+   "args": [
+    [
+     {
+      "title": "A",
+      "state": "doing",
+      "since": "s"
+     },
+     "skip",
+     {
+      "title": "B",
+      "state": "todo",
+      "children": [
+       {
+        "title": "B1",
+        "state": "doing"
+       },
+       7,
+       {
+        "state": "doing",
+        "children": [
+         {
+          "title": null,
+          "state": "doing",
+          "since": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": 0,
+      "state": "doing"
+     },
+     {
+      "title": 2.5,
+      "state": "doing",
+      "since": 10
+     },
+     {
+      "title": "C",
+      "state": "DOING"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "doing_rows",
+   "args": [
+    [
+     {
+      "title": "A",
+      "state": "doing",
+      "since": "s"
+     },
+     "skip",
+     {
+      "title": "B",
+      "state": "todo",
+      "children": [
+       {
+        "title": "B1",
+        "state": "doing"
+       },
+       7,
+       {
+        "state": "doing",
+        "children": [
+         {
+          "title": null,
+          "state": "doing",
+          "since": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": 0,
+      "state": "doing"
+     },
+     {
+      "title": 2.5,
+      "state": "doing",
+      "since": 10
+     },
+     {
+      "title": "C",
+      "state": "DOING"
+     }
+    ],
+    "4"
+   ]
+  },
+  {
+   "function": "doing_rows",
+   "args": [
+    [
+     {
+      "title": "A",
+      "state": "doing",
+      "since": "s"
+     },
+     "skip",
+     {
+      "title": "B",
+      "state": "todo",
+      "children": [
+       {
+        "title": "B1",
+        "state": "doing"
+       },
+       7,
+       {
+        "state": "doing",
+        "children": [
+         {
+          "title": null,
+          "state": "doing",
+          "since": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": 0,
+      "state": "doing"
+     },
+     {
+      "title": 2.5,
+      "state": "doing",
+      "since": 10
+     },
+     {
+      "title": "C",
+      "state": "DOING"
+     }
+    ]
+   ],
+   "kwargs": {
+    "prefix": "2.1"
+   }
+  },
+  {
+   "function": "doing_rows",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "doing_rows",
+   "args": [
+    {
+     "a": 1
+    }
+   ]
+  },
+  {
+   "function": "doing_rows",
+   "args": [
+    "doing"
+   ]
+  },
+  {
+   "function": "doing_rows",
+   "args": [
+    [],
+    ""
+   ]
+  },
+  {
+   "function": "doing_rows",
+   "args": [
+    [
+     {
+      "title": "A",
+      "state": "doing",
+      "since": "s"
+     },
+     "skip",
+     {
+      "title": "B",
+      "state": "todo",
+      "children": [
+       {
+        "title": "B1",
+        "state": "doing"
+       },
+       7,
+       {
+        "state": "doing",
+        "children": [
+         {
+          "title": null,
+          "state": "doing",
+          "since": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": 0,
+      "state": "doing"
+     },
+     {
+      "title": 2.5,
+      "state": "doing",
+      "since": 10
+     },
+     {
+      "title": "C",
+      "state": "DOING"
+     }
+    ],
+    5
+   ]
+  },
+  {
+   "function": "doing_rows",
+   "args": [
+    [
+     {
+      "title": "A",
+      "state": "doing",
+      "since": "s"
+     },
+     "skip",
+     {
+      "title": "B",
+      "state": "todo",
+      "children": [
+       {
+        "title": "B1",
+        "state": "doing"
+       },
+       7,
+       {
+        "state": "doing",
+        "children": [
+         {
+          "title": null,
+          "state": "doing",
+          "since": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": 0,
+      "state": "doing"
+     },
+     {
+      "title": 2.5,
+      "state": "doing",
+      "since": 10
+     },
+     {
+      "title": "C",
+      "state": "DOING"
+     }
+    ],
+    ""
+   ]
+  },
+  {
+   "function": "doing_rows",
+   "args": []
+  }
+ ]
+}

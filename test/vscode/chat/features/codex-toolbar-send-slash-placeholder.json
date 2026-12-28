@@ -1,0 +1,16 @@
+{
+  "id": "codex-toolbar-send-slash-placeholder",
+  "what": "On a Codex page the send button with nothing to send is the green at 18% under a dimmed green mark, as the other pages' in their colours; the / button's hover is Show command menu (/); the placeholder is one line cut with an ellipsis, in the quiet ink; above the box, Codex's rail has a single row containing only \"Work locally\": the rail sits equally far inside both sides of the box and shows the full label, running on under the box's round top corners so that no notch shows there",
+  "steps": [
+    "cx-cx101toolbar"
+  ],
+  "looks": [
+    "cxtb-goal-262",
+    "cxtb-where-alone"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

@@ -13,7 +13,7 @@ const { createSessionSource, startOfDay, SCAN_MS, SLOW_SCAN_MS, RESCAN_MS } = re
 const rec = (id, extra = {}) => ({ id, title: `Title ${id}`, cwd: '/w/p', parentId: '', createdAt: 100, lastActiveAt: 300, lastReplyAt: 300, viewedAt: 0,
   archivedAt: 0, busy: false, cost: 0.25, tokens: { input: 1200, output: 30, reasoning: 0, cacheRead: 5000, cacheWrite: 0 }, model: 'amazon-bedrock/x.grok', outcome: 'succeeded', ...extra });
 
-function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, configured = false, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false, firstRead = null, isOpenCode } = {}) {
+function setup({ scratchOf = null, modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, configured = false, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false, firstRead = null, isOpenCode } = {}) {
   const calls = [];
   const timers = [];
   let readings = 0;
@@ -47,9 +47,10 @@ function setup({ modelsState = null, statsError = null, records = [], here = {},
     ...(chatTabs ? { tabbed: (id) => chatTabs.ids.has(id),
       closeTabs: async (id) => { calls.push(['closeTabs', id]); if (chatTabs.stuck && chatTabs.stuck.has(id)) return false; chatTabs.ids.delete(id); return true; } } : {}),
     open: async (id, where) => { calls.push(['open', id, where]); return true; },
-    create: async (where) => { calls.push(['create', where]); return 'ses_new'; },
+    create: async (where, how) => { calls.push(['create', where]); calls.creates = [...(calls.creates || []), how]; return 'ses_new'; },
     canRename: () => canRename, rename: async (id, t) => calls.push(['rename', id, t]),
-    remove: async (id) => calls.push(['remove', id]),
+    remove: async (id, o) => calls.push(o ? ['remove', id, o] : ['remove', id]),
+    ...(scratchOf ? { scratchOf } : {}),
     canFork: () => canFork, fork: async (id) => calls.push(['fork', id]),
     markViewed: async (id, idle) => calls.push(['view', id, idle]),
     stats: async (from, to, tz) => { calls.push(['stats', tz]); if (statsError) throw statsError; return { cost: 3.5 }; },
@@ -58,7 +59,7 @@ function setup({ modelsState = null, statsError = null, records = [], here = {},
     timeZone: () => 'America/Los_Angeles',
     canDownload: () => canDownload,
     configuredOpenCode: () => configured,
-    commands: { download: 'x.downloadOpenCode', logs: 'x.showLogs' },
+    commands: { download: 'x.downloadOpenCode', logs: 'x.showLogs', install: 'x.installAgent' },
     now: () => (clock ? clock.at : Date.UTC(2026, 10, 26, 8, 30)),
     setInterval: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearInterval: () => {},
@@ -260,6 +261,18 @@ test('a conversation this window had open is listed from what it knew until Open
   assert.deepEqual(await ids(), ['ses_old'], 'and the window\'s copy is gone: a record that goes is not brought back');
 });
 
+test('a conversation open here in the window\'s folder named through a symbolic link is not listed as another project\'s', async (t) => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-source-linked-')));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(base, 'real', 'proj'), { recursive: true });
+  fs.symlinkSync(path.join(base, 'real'), path.join(base, 'link'), 'dir');
+  const here = { ses_new: { sessionId: 'ses_new', title: 'Sleep test', named: true, cwd: path.join(base, 'link', 'proj'), activity: 'working', lastUserAt: 900, lastActiveAt: 900 } };
+  const { source } = setup({ here, withIds: true });
+  const rows = (await source.listSessions({ folders: [path.join(base, 'real', 'proj')] })).sessions;
+  assert.deepEqual(rows.map((x) => [x.sessionId, x.project || '']), [['ses_new', '']], 'Agent Tower passes the real path; the conversation is this project\'s');
+});
+
 test('the first reading of the records does not hold back the conversations this window knows; the list reads again once it is done', async () => {
   let open;
   const firstRead = { gate: new Promise((r) => { open = r; }), done: false };
@@ -448,7 +461,7 @@ test('rows: a supervisor\'s row has steward true, and each poll of the database 
   assert.equal(polled, 1);
   supervisors.clear();
   ({ sessions } = await source.listSessions({ folders: ['/w/p'] }));
-  assert.ok(sessions.every((s) => !('steward' in s)), 'off the table, no crown');
+  assert.ok(sessions.every((s) => !('steward' in s)), 'off the table, no supervisor');
   const failing = setup({ records: [rec('ses_a')], steward: () => { throw new Error('unreadable'); }, onPoll: () => { throw new Error('broken'); } });
   ({ sessions } = await failing.source.listSessions({ folders: ['/w/p'] }));
   assert.ok(!('steward' in sessions[0]));
@@ -459,7 +472,7 @@ test('actions: what the source can do, and each one carried out or refused with 
   const records = [rec('ses_a'), rec('ses_open'), rec('ses_far'), rec('ses_tui'), rec('ses_kid', { parentId: 'ses_a' })];
   const { source, calls } = setup({ records, here: { ses_open: { activity: 'stopped' } }, holders: { ses_far: { pid: 9 } },
     places: { ses_tui: [{ kind: 'terminal', label: 'terminal pts/3 in ~/p', detail: [], running: false }] } });
-  assert.deepEqual(source.sessionActions, { open: ['tab', 'sidebar'], openAsSet: true, create: ['tab', 'sidebar'], rename: true, delete: true, close: false, own: [{ id: 'fork', title: 'Fork Conversation' }] });
+  assert.deepEqual(source.sessionActions, { open: ['tab', 'sidebar'], openAsSet: true, create: ['tab', 'sidebar'], rename: true, delete: true, close: false, stop: true, own: [{ id: 'fork', title: 'Fork Conversation' }] });
   assert.deepEqual((await source.runSessionAction('create', [], { where: 'tab' })).results, [{ sessionId: 'ses_new', outcome: 'done' }]);
   assert.deepEqual((await source.runSessionAction('open', ['ses_a'], { where: 'tab' })).results, [{ sessionId: 'ses_a', outcome: 'done' }]);
   const tui = (await source.runSessionAction('open', ['ses_tui'], { where: 'tab' })).results[0];
@@ -477,7 +490,7 @@ test('actions: what the source can do, and each one carried out or refused with 
   assert.equal((await source.runSessionAction('pin', ['ses_a'], {})).results[0].outcome, 'refused', 'an action the source does not have');
   assert.equal((await source.describeDeletion(['ses_a', 'ses_kid']))[0].what, "The conversation and the sessions of its 1 subagent, from OpenCode's database");
   const old = setup({ records, canRename: false, canFork: false }).source;
-  assert.deepEqual(old.sessionActions, { open: ['tab', 'sidebar'], openAsSet: true, create: ['tab', 'sidebar'], rename: false, delete: true, close: false, own: [] });
+  assert.deepEqual(old.sessionActions, { open: ['tab', 'sidebar'], openAsSet: true, create: ['tab', 'sidebar'], rename: false, delete: true, close: false, stop: true, own: [] });
   assert.match((await old.runSessionAction('rename', ['ses_a'], { title: 'x' })).results[0].reason, /OpenCode 2/);
   assert.deepEqual((await source.runSessionAction('close', ['ses_open'], {})).results,
     [{ sessionId: 'ses_open', outcome: 'refused', reason: 'Not closed: this window cannot close conversation tabs.' }], 'no close without the tabs to close');
@@ -661,7 +674,7 @@ test('no OpenCode: no rows and a short note with a download button; another fail
   source.onDidChangeSessionsNotice(() => told++);
   assert.equal(source.sessionsNotice(), null);
   assert.deepEqual(await source.listSessions({ folders: ['/w/p'] }), { sessions: [], cursor: null }, 'nothing to list is not a failed list');
-  assert.deepEqual(source.sessionsNotice(), { text: 'OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli, or download it with the button here.',
+  assert.deepEqual(source.sessionsNotice(), { text: 'OpenCode was not found. Download it with the button here, or set the path of the one you have in agentTower.chat.opencode.path.',
     actions: [{ label: 'Download OpenCode', command: 'x.downloadOpenCode', arguments: [] }, { label: 'Show Logs', command: 'x.showLogs', arguments: [] }] });
   assert.equal(told, 1);
   listError.current = new Error('session.list was not JSON');
@@ -673,8 +686,9 @@ test('no OpenCode: no rows and a short note with a download button; another fail
   assert.equal(told, 3);
   const nowhere = setup({ listError: { current: Object.assign(new Error('OpenCode was not found.'), { code: 'notFound' }) }, canDownload: false }).source;
   await nowhere.listSessions({ folders: ['/w/p'] });
-  assert.deepEqual(nowhere.sessionsNotice().actions.map((a) => a.label), ['Show Logs'], 'no download for a platform without a build');
-  assert.equal(nowhere.sessionsNotice().text, 'OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli, or set the path of the one you have in agentTower.chat.opencode.path.');
+  assert.deepEqual(nowhere.sessionsNotice().actions, [{ label: 'Install OpenCode', command: 'x.installAgent', arguments: ['opencode'] }, { label: 'Show Logs', command: 'x.showLogs', arguments: [] }],
+    'no download for a platform without a build: Install OpenCode, Install an Agent for OpenCode, which says how to install it');
+  assert.equal(nowhere.sessionsNotice().text, 'OpenCode was not found. Install it with the button here, or set the path of the one you have in agentTower.chat.opencode.path.');
   assert.ok(nowhere.sessionsNotice().text.length <= 300, 'the note fits the 300 characters the list gives it');
 });
 
@@ -942,4 +956,52 @@ test('a conversation with no message yet that this window shows is listed as a n
   assert.deepEqual([by.ses_shown.kind, by.ses_shown.blank, by.ses_shown.title], ['user', true, 'New conversation'],
     'open in this window with no message yet, it is a new conversation of the user\'s, which the list shows');
   assert.deepEqual([by.ses_gone.kind, by.ses_gone.blank], ['empty', undefined], 'one that no page here shows stays empty, and the list leaves it out');
+});
+
+test('delete with keepScratch leaves the scratch folder, and describeDeletion names those of the conversation and its subagents', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'na-scratch-'));
+  for (const id of ['ses_a', 'ses_kid']) fs.mkdirSync(path.join(home, 'scratch', id), { recursive: true });
+  const records = [rec('ses_a'), rec('ses_kid', { parentId: 'ses_a' }), rec('ses_b')];
+  const { source, calls } = setup({ records, scratchOf: (id) => path.join(home, 'scratch', id) });
+  const said = await source.describeDeletion(['ses_a', 'ses_b']);
+  assert.deepEqual(said.map((x) => [x.sessionId, x.scratch]), [['ses_a', [path.join(home, 'scratch', 'ses_a'), path.join(home, 'scratch', 'ses_kid')]], ['ses_b', []]],
+    'the scratch folders that exist, of it and of its subagents');
+  await source.runSessionAction('delete', ['ses_b'], { keepScratch: true });
+  await source.runSessionAction('delete', ['ses_a'], {});
+  assert.deepEqual(calls.filter((c) => c[0] === 'remove'), [['remove', 'ses_b', { keepScratch: true }], ['remove', 'ses_a']],
+    'keepScratch goes to remove(), which leaves the folder to Agent Tower; without it the delete is as before');
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+test('a reading of the rows that takes SLOW_ROWS_MS or more is logged with how long each part of it took', async () => {
+  const clock = { at: 1000 };
+  const lines = [];
+  let slowHost = true;
+  const index = { list: async () => { clock.at += 7000; return [rec('ses_a')]; }, all: async () => [], stamp: async () => 's1' };
+  const elsewhere = { scan: async () => { clock.at += 500; return { at: 1, procs: [], tabs: new Map(), active: new Set() }; },
+    placesOf: () => [], kindOf: () => 'user', noteRuns: () => ({}) };
+  const source = createSessionSource({ index, elsewhere, manager: { has: () => false, snapshot: () => null }, ours: () => false, holder: () => null,
+    otherWindows: async () => [], hosted: async () => { if (slowHost) clock.at += 3000; return []; }, canRename: () => false, canFork: () => false,
+    commands: {}, platform: 'linux', now: () => clock.at, setInterval: () => 0, clearInterval: () => {}, log: (l) => lines.push(l) });
+  const { sessions } = await source.listSessions({ folders: ['/w/p'] });
+  assert.deepEqual(sessions.map((s) => s.sessionId), ['ses_a']);
+  assert.deepEqual(lines.filter((l) => l.startsWith('reading the rows')), ["reading the rows took 10500 ms: looking for OpenCode elsewhere 500 ms, the worktrees 0 ms, "
+    + "OpenCode's records 7000 ms, the other windows 0 ms, the conversation host 3000 ms (1 record)"]);
+  lines.length = 0;
+  slowHost = false;
+  index.list = async () => { clock.at += 1500; return [rec('ses_a')]; };
+  await source.listSessions({ folders: ['/w/p'] });
+  assert.deepEqual(lines.filter((l) => l.startsWith('reading the rows')), [], 'a reading under SLOW_ROWS_MS is not logged');
+});
+
+test("a supervisor's create passes its first message and the supervisor on to the window, and only a well-formed one", async () => {
+  const { source, calls } = setup();
+  const first = { text: 'Fix the parser.', supervisor: { sourceId: 'codex', sessionId: '019a0000-0000-7000-8000-000000000001' } };
+  await source.runSessionAction('create', [], { where: 'tab', unshown: true, first });
+  await source.runSessionAction('create', [], { where: 'tab', first: { text: '  ' } });
+  await source.runSessionAction('create', [], { where: 'tab', first: { text: 'Go.', supervisor: { sourceId: 7 } } });
+  assert.deepEqual(calls.creates, [{ unshown: true, first }, {}, { first: { text: 'Go.', supervisor: null } }]);
 });

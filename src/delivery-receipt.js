@@ -10,8 +10,8 @@
  * reason when it is not. send() resolves only when the turn that takes the message is over, which can be minutes
  * away; what comes before that is read here.
  *
- * receive(conv, send, { engine, text, waitMs, graceMs }) subscribes to conv's events, then calls send(), which hands
- * `text` to conv (conv.send(text, extra)) and returns what conv.send returns. It gives { result, done, end, cancel }:
+ * receive(conv, send, { engine, text, waitMs, graceMs, onDecided }) subscribes to conv's events, then calls send(), which
+ * hands `text` to conv (conv.send(text, extra)) and returns what conv.send returns. It gives { result, done, end, cancel }:
  *
  *   result   Promise of { taken: true, how } or { taken: false, reason }, decided as below, and at most waitMs late:
  *            with no sign either way by then the conversation still has the message, a turn of its own to take it in
@@ -20,6 +20,9 @@
  *            let it go before
  *   end      what send() returned, a Promise of the turn's end or null
  *   cancel(reason, { unsure })  the one that holds the conversation lets it go (below)
+ *
+ * onDecided(r), when given, gets what `done` resolves with at the moment it is known: within the conversation's event
+ * that decides it, when one does, before the conversation gives the events after that one, which `done` would come after.
  *
  * Taken (`how`):
  *   held      a userMessage of the text marked `held`, from Claude Code or OpenCode: Claude Code's engine gives it as
@@ -35,10 +38,12 @@
  *             is not that
  *   left      from such a conversation, send() ended with nothing after that userMessage and before userMessageTaken,
  *             with nothing letting the conversation go: the host hands over, leaving the program to run the message
- *   steered   from a Codex conversation that was working when it was sent, a userMessageTaken of the clientId of the
- *             userMessage of the text, where the conversation's steerSignal is true: its engine gives it once Codex
- *             answered the turn/steer of the message, which it queues or starts a turn for where Codex will not take
- *             it into the running turn; from one without steerSignal, that userMessage alone
+ *   steered   from a Codex or Antigravity conversation that was working when it was sent, a userMessageTaken of the
+ *             clientId of the userMessage of the text, where the conversation's steerSignal is true: Codex's engine
+ *             gives it once Codex answered the turn/steer of the message, which it queues or starts a turn for where
+ *             Codex will not take it into the running turn, and Antigravity's once agy answered the message's prompt;
+ *             from one without steerSignal, that userMessage alone. Antigravity's engine shows one it keeps for the
+ *             next turn, after the running turn was stopped, with no clientId, and it is `taken` as above
  *   started   a userMessage of the text, then a turnStart, from a Codex conversation: Codex began the turn, also for a
  *             message it would not take into the running turn
  *   kept      send() ended with a turnEnd of an error that says the program has the message all the same (`kept`):
@@ -78,8 +83,9 @@ const GRACE_MS = 2500;
 const CLOSE_MS = 3000;
 /* An agent's events in a turn, which only come once it has the prompt. */
 const AGENT = new Set(['text', 'reasoning', 'toolCall', 'toolResult', 'permission', 'question', 'usage', 'retry', 'compaction', 'subagent', 'foreground', 'runningInTurn']);
-/* The errors with which Claude Code's engine ends a turn whose program never got the message. */
-const NOT_STARTED = new Set(['notStarted', 'permission']);
+/* The errors with which Claude Code's engine ends a turn whose program never got the message: one that could not start,
+   one not installed, one another process has. */
+const NOT_STARTED = new Set(['notStarted', 'notInstalled', 'permission']);
 
 const flat = (s) => String(s || '').replace(/\s+/g, '');
 
@@ -97,12 +103,12 @@ function unsureOf(end) {
   return `it is not known whether the conversation took the message${said ? `: ${said.slice(0, 200)}` : ''}`;
 }
 
-function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs = GRACE_MS, closeMs = CLOSE_MS, log } = {}) {
+function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs = GRACE_MS, closeMs = CLOSE_MS, log, onDecided } = {}) {
   const want = flat(text);
   const kind = String(engine || (conv && conv.engine) || '');
-  const steering = kind === 'codex' && !!conv && conv.status === 'working';
-  /* The engine gives a userMessageTaken of the clientId of a message it steered into the running turn once Codex took
-     it there; without this, the message's userMessage says so. */
+  const steering = (kind === 'codex' || kind === 'antigravity') && !!conv && conv.status === 'working';
+  /* The engine gives a userMessageTaken of the clientId of a message it steered into the running turn once the program
+     took it there; without this, the message's userMessage says so. */
   const steerSignal = steering && conv.steerSignal === true;
   let clientId = '';
   /* An OpenCode conversation keeps a message sent while its turn runs in a queue of its own; its engine shows it held at
@@ -139,6 +145,9 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
     if (decided) return;
     decided = r;
     stop();
+    if (typeof onDecided === 'function') {
+      try { onDecided(r); } catch (e) { if (log) { try { log(`after deciding: ${(e && e.message) || e}`); } catch (_) { /* not logged */ } } }
+    }
     onResult(r);
     onDone(r);
   };
@@ -189,7 +198,10 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       if (typeof ev.messageId === 'string' && ev.messageId) messageId = ev.messageId;
       if (typeof ev.clientId === 'string' && ev.clientId) clientId = ev.clientId;
       if (ev.held === true) { takenSoon('held'); return; }
-      /* Shown, and on its way into the turn: taken once Codex says so, queues it, or starts a turn for it. */
+      /* Shown with no clientId by a conversation that also gives takenSignal: it was kept for the next turn rather than
+         steered into this one (Antigravity's, sent after the running turn was stopped), and begins that turn. */
+      if (steerSignal && !clientId && signals) { written = true; return; }
+      /* Shown, and on its way into the turn: taken once the program says so, queues it, or starts a turn for it. */
       if (steerSignal) return;
       if (steering) { takenSoon('steered'); return; }
       /* Written: the program's once the engine says it took it. */

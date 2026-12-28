@@ -1,0 +1,14 @@
+{
+ "name": "Docs window",
+ "folders": [
+  "/work/docs",
+  "/work/shared"
+ ],
+ "sessions": [
+  "a0000000-0000-4000-8000-000000000001",
+  "b0000000-0000-4000-8000-000000000002"
+ ],
+ "at": 32503680000000,
+ "pid": 1,
+ "domain": "linux-host:elsewhere:pid:[1]"
+}

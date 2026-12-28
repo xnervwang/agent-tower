@@ -1,0 +1,20 @@
+{
+  "module": "run-event",
+  "calls": [
+    {"get": "TABLE"},
+    {"get": "UNLOADED_SKIPS"},
+    {"function": "table"},
+    {"function": "table", "args": [null]},
+    {"function": "table", "args": [["run-event", "{ROOT}/data"]]},
+    {"function": "table", "args": [[]]},
+    {"function": "table", "args": ["run-event"]},
+    {"function": "table", "args": [{"run-event": 1, "{ROOT}/data": 2}]},
+    {"function": "table", "kwargs": {"argv": ["run-event", "{ROOT}/data"]}},
+    {"function": "table", "kwargs": {"argv": null}},
+    {"function": "table", "args": [5]},
+    {"function": "table", "args": [true]},
+    {"function": "table", "args": [1.5]},
+    {"function": "table", "kwargs": {"argv": 7}},
+    {"function": "table", "args": [["a"], ["b"]]}
+  ]
+}

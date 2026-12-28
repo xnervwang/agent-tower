@@ -1,0 +1,16 @@
+{
+  "id": "outside-run",
+  "what": "A conversation that an opencode run from a terminal continues with --session: its open tab is held under the banner of a page another program has open, its message box out of use, until the run ends, and then shows the turn the run added; its session list row runs there with the green dot and no detached command, and a click on the row says where it runs and opens nothing; a turn a run added while no tab was open shows once the row opens the conversation again",
+  "steps": [
+    "outside-run"
+  ],
+  "looks": [
+    "or1-held-tab",
+    "or2-row-runs-there",
+    "or3-after-run",
+    "or4-row-click-refused"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

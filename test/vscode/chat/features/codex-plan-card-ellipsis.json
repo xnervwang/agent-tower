@@ -1,0 +1,13 @@
+{
+  "id": "codex-plan-card-ellipsis",
+  "what": "Implement this plan? on a Codex conversation's page names Codex in its box to say what to do instead, \"No, and tell Codex what to do differently\", as Codex's plan card does, and in a narrow page cuts those words with an ellipsis inside the card",
+  "steps": [
+    "cx-cards"
+  ],
+  "looks": [
+    "cx-cards-plan-narrow"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

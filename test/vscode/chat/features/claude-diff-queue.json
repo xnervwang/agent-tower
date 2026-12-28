@@ -1,0 +1,20 @@
+{
+  "id": "claude-diff-queue",
+  "what": "Claude Code's request to change a file opens its diff in the group claude-diff-group picks, named \"<file> · Claude Code\", with Accept Proposed Changes and Reject Proposed Changes in its title bar; while several wait only the first one's opens by itself, the next once it is answered, and View diff opens any of them",
+  "steps": [
+    "cards-file",
+    "cards-queue"
+  ],
+  "looks": [
+    "cards-queue-01-head-only",
+    "cards-queue-02-next-opens"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.acceptProposedDiff",
+    "agentTower.chat.rejectProposedDiff"
+  ],
+  "views": []
+}

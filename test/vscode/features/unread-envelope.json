@@ -1,0 +1,15 @@
+{
+  "id": "unread-envelope",
+  "what": "The bell at the end of a conversation's row while it has a reply not seen, shown also on a row with a dot; it goes once the conversation is opened, and a row with nothing new never has one",
+  "steps": [
+    "conversation-dots",
+    "envelope-read"
+  ],
+  "looks": [
+    "conversation-dots",
+    "envelope-read"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

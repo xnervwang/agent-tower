@@ -1,0 +1,17 @@
+{
+  "id": "logs-and-saving",
+  "what": "Show Logs opens the chat pages' log; edited files are saved before a message goes unless agentTower.chat.autosave is off; the new-conversation key works in a chat tab; Reopen Closed Editor brings a chat tab back",
+  "steps": [
+    "show-logs"
+  ],
+  "looks": [
+    "10-show-logs"
+  ],
+  "settings": [
+    "agentTower.chat.autosave"
+  ],
+  "commands": [
+    "agentTower.chat.showLogs"
+  ],
+  "views": []
+}

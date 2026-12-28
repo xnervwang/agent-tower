@@ -270,10 +270,14 @@
    *   item(id)   the item a row draws (its data-id), for the words of a call's box the page has not drawn
    *   back()     where the keyboard goes when the bar closes and the element it came from is gone
    *   untilFound whether what the page hides until found is looked in, and shown when gone to
+   *   rows()     the rows in order, on a page that keeps some of them out of the log's own children (a long
+   *              conversation's earlier rows in blocks, chat.js ChatPage.logBlocks); without it, the log's children
+   *   rowOf(n)   the row node `n` is in, or null; without it, the child of the log it is in
+   *   prev(row)  the row before `row`, across blocks; without it, the element before it
    * Returns null where the page cannot light words (no CSS highlights): VS Code's find box stays the page's.
    */
-  function create({ log, item = () => null, back = () => {}, untilFound = false, doc = typeof document === 'object' ? document : null,
-    win = typeof window === 'object' ? window : null } = {}) {
+  function create({ log, item = () => null, back = () => {}, untilFound = false, rows = null, rowOf = null, prev = null,
+    doc = typeof document === 'object' ? document : null, win = typeof window === 'object' ? window : null } = {}) {
     if (!log || !doc || !win || !win.CSS || !win.CSS.highlights || typeof win.Highlight !== 'function') return null;
     const mac = /^Mac/.test((win.navigator && win.navigator.platform) || '');
     const P = win.ChatPage || null;
@@ -376,7 +380,10 @@
       if (!r) { r = readRow(row, env); cache.set(row, r); }
       return r;
     };
-    const rowOf = (n) => { for (let a = n; a; a = a.parentNode) if (a.parentNode === log) return a; return null; };
+    const rowsNow = typeof rows === 'function' ? () => Array.from(rows()) : () => Array.from(log.children);
+    const rowAt = typeof rowOf === 'function' ? rowOf
+      : (n) => { for (let a = n; a; a = a.parentNode) if (a.parentNode === log) return a; return null; };
+    const before = typeof prev === 'function' ? prev : (n) => n.previousElementSibling;
 
     /* The log's part of the page that is in view: under the pinned message, over the message box. */
     function view() {
@@ -406,19 +413,19 @@
     }
 
     function search() {
-      found = open ? matchesIn(readAll(Array.from(log.children), read), field.value) : [];
+      found = open ? matchesIn(readAll(rowsNow(), read), field.value) : [];
     }
     /* Reads the rows ahead, the latest first, a slice of time at a time once the bar opens, so that the first word typed
        in a long conversation does not wait for all of it to be read. */
     let warming = 0;
     function warm() {
-      const rows = Array.from(log.children);
+      const ahead = rowsNow();
       const clock = () => (win.performance ? win.performance.now() : Date.now());
       const slice = () => {
         warming = 0;
         const end = clock() + WARM_MS;
-        while (open && rows.length && clock() < end) read(rows.pop());
-        if (open && rows.length) warming = win.setTimeout(slice, 0);
+        while (open && ahead.length && clock() < end) read(ahead.pop());
+        if (open && ahead.length) warming = win.setTimeout(slice, 0);
       };
       warming = win.setTimeout(slice, WARM_MS);
     }
@@ -449,7 +456,7 @@
     function takeChanges(list) {
       for (const rec of list) {
         if (rec.target === doc.body) { cache = new WeakMap(); continue; }
-        const row = rowOf(rec.target);
+        const row = rowAt(rec.target);
         if (row) cache.delete(row);
       }
     }
@@ -491,8 +498,8 @@
       let did = false;
       const row = m.row;
       if (has(row, 'focus-out')) {
-        let line = row.previousElementSibling;
-        while (line && !has(line, 'focus-line')) line = line.previousElementSibling;
+        let line = before(row);
+        while (line && !has(line, 'focus-line')) line = before(line);
         if (line && !has(line, 'open')) { line.click(); did = true; }
       }
       const el = m.drawn ? m.from.node.parentElement : m.from.box;

@@ -195,7 +195,7 @@ test('Goal and plan mode are pills in the toolbar after a rule, not chips over t
   goal.click();
   assert.equal(p.home.picks('x').goal, undefined, 'Clear goal');
   assert.ok(rule.hidden);
-  const css = read('media', 'codex-composer.css');
+  const css = read('media', 'codex-feedback-dialog.css') + read('media', 'codex-composer.css');
   assert.match(css, /#homeGoal:focus-visible \.home-goal-icon,\n#homePlan:hover \.home-plan-icon,\n#homePlan:focus-visible \.home-plan-icon,\n#homeIde:hover \.home-ico,\n#homeIde:focus-visible \.home-ico \{\n\s+display: none;/, 'the icon gives way under the pointer or the keys\' focus (Goal\'s under the pointer by the page\'s own style)');
   assert.match(css, /#homeGoal:focus-visible \.home-goal-x,\n#homePlan:hover \.home-plan-x,\n#homePlan:focus-visible \.home-plan-x \{\n\s+display: inline-flex;/, 'to the round ×');
   assert.doesNotMatch(css, /home-pill-ico|home-pill-words|home-kbd/, 'no second set of names beside the page\'s');
@@ -465,7 +465,7 @@ test('the "@" menu\'s Files says the files could not be searched, and is left ou
     const img = row.querySelector('img');
     assert.ok(img && img.classList.contains('home-plugin-icon'), 'its own icon');
     assert.equal(img.getAttribute('src'), 'data:image/png;base64,AAAA');
-    assert.match(read('media', 'codex-composer.css'), /\.home-plugin-icon \{[^}]*width: 16px;[^}]*height: 16px;/);
+    assert.match(read('media', 'codex-feedback-dialog.css'), /\.home-plugin-icon \{[^}]*width: 16px;[^}]*height: 16px;/);
   } finally {
     CX.filesHint = hint;
     CX.plusItems = plus;

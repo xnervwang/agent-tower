@@ -1,0 +1,119 @@
+{
+  "module": "peeking",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "files": "peeking-transcript",
+  "calls": [
+    {
+      "function": "transcript",
+      "args": [
+        "11111111-0000-4000-8000-111111111111",
+        [
+          "/work/a"
+        ]
+      ]
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "11111111-0000-4000-8000-111111111111",
+        [
+          "/nope",
+          "/work/a"
+        ]
+      ]
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "11111111-0000-4000-8000-111111111111",
+        [
+          "/nope"
+        ]
+      ]
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "11111111-0000-4000-8000-111111111111",
+        "ab"
+      ]
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "22222222-0000-4000-8000-222222222222",
+        []
+      ]
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "22222222-0000-4000-8000-222222222222"
+      ],
+      "kwargs": {
+        "cwds": [
+          "/other",
+          ""
+        ]
+      }
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "33333333-0000-4000-8000-333333333333"
+      ]
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "44444444-0000-4000-8000-444444444444"
+      ]
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "44444444-0000-4000-8000-444444444444",
+        [
+          "/work/b"
+        ]
+      ]
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "55555555-0000-4000-8000-555555555555"
+      ]
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "11111111-0000-4000-8000-111111111111",
+        null
+      ]
+    },
+    {
+      "function": "transcript",
+      "args": [
+        "11111111-0000-4000-8000-111111111111",
+        [
+          null,
+          5,
+          "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      ]
+    }
+  ]
+}

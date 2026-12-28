@@ -1,0 +1,29 @@
+{
+ "script": "skill-search",
+ "args": [
+  "5e1f0000-0000-4000-8000-00000000aa01",
+  "pdf tables"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/cfg",
+  "SKILLFIND_CACHE_DIR": "{ROOT}/cache",
+  "SKILLFIND_CONFIG": "{ROOT}/none.json",
+  "SKILLFIND_NO_LOG": "",
+  "TZ": "UTC"
+ },
+ "files": {
+  "skills/pdf-tools/SKILL.md": "---\nname: pdf-tools\ndescription: Extract text and tables from PDF files.\n---\n# pdf-tools\n\nRun pdftotext on the file.\n",
+  "skills/log-rotate/SKILL.md": "---\nname: log-rotate\ndescription: Rotate log files and compress the old ones (回收旧日志).\n---\n# log-rotate\n\n\n",
+  "skills/skill-search/SKILL.md": "---\nname: skill-search\ndescription: Search the skills for one that fits the task.\n---\n# skill-search\n\n\n",
+  "skills/floaty/SKILL.md": "---\nname: floaty\ndescription: Split pdf tables into floats.\n---\n# floaty\n\n\n",
+  "skills/numbered/SKILL.md": "---\nname: numbered\ndescription: Number the pdf tables in a report.\n---\n# numbered\n\n\n",
+  "skills/dotted/SKILL.md": "---\nname: dotted\ndescription: Merge pdf tables across pages.\n---\n# dotted\n\n\n",
+  "skills/twice/SKILL.md": "---\nname: twice\ndescription: Compare two pdf tables.\n---\n# twice\n\n\n",
+  "data/5e1f0000-0000-4000-8000-00000000aa01.skills": "{\n \"format\": 1,\n \"agent\": \"claude-code\",\n \"writtenAt\": \"2026-01-01T00:00:00Z\",\n \"fits\": false,\n \"why\": \"made up\",\n \"skills\": [\n  {\n   \"name\": \"pdf-tools\",\n   \"path\": \"{ROOT/}/skills/pdf-tools/SKILL.md\",\n   \"invoke\": \"docs:pdf-tools\"\n  },\n  {\n   \"name\": \"log-rotate\",\n   \"path\": \"{ROOT/}/skills/log-rotate/SKILL.md\"\n  },\n  {\n   \"name\": \"skill-search\",\n   \"path\": \"{ROOT/}/skills/skill-search/SKILL.md\",\n   \"invoke\": \"agent-work-plan:skill-search\"\n  },\n  {\n   \"name\": \"gone\",\n   \"path\": \"{ROOT/}/skills/gone/SKILL.md\"\n  },\n  {\n   \"name\": 7,\n   \"path\": \"{ROOT/}/skills/numbered/SKILL.md\",\n   \"invoke\": \"plugin:numbered\"\n  },\n  {\n   \"name\": \"dotted\",\n   \"path\": \"{ROOT/}/skills/x/../dotted/./SKILL.md\",\n   \"invoke\": \"plugin:dotted\"\n  },\n  {\n   \"name\": \"twice-first\",\n   \"path\": \"{ROOT/}/skills/twice/SKILL.md\",\n   \"invoke\": \"plugin:twice\"\n  },\n  {\n   \"name\": \"twice-second\",\n   \"path\": \"{ROOT/}/skills/twice/SKILL.md\",\n   \"invoke\": \"plugin:twice-again\"\n  },\n  {\n   \"name\": \"no path\"\n  },\n  5,\n  {\n   \"name\": \"\",\n   \"path\": \"\"\n  }\n ]\n}\n"
+ },
+ "mask": [
+  "\"time\": [0-9.]+",
+  "\"stamp\":\\[[0-9]+,[0-9]+\\]"
+ ]
+}

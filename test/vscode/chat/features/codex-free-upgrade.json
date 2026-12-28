@@ -1,0 +1,17 @@
+{
+  "id": "codex-free-upgrade",
+  "what": "A Codex conversation signed in with ChatGPT on the free plan has Upgrade for higher limits in its header's Settings menu after the Personal account row, a sparkle at its left and a faint link arrow at its right, as Codex's profile menu has it; a click asks VS Code to open ChatGPT's pricing page, https://chatgpt.com/?source=unknown#pricing; the same account on the Plus plan has no such row",
+  "steps": [
+    "cx-upgrade"
+  ],
+  "looks": [
+    "cxup1-free-settings-menu"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

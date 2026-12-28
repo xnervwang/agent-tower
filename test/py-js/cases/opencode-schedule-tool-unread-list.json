@@ -1,0 +1,16 @@
+{
+ "agent": "opencode",
+ "script": "schedule-tool",
+ "args": [
+  "{ROOT}/chat/plans"
+ ],
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+  "AGENT_TOWER_OPENCODE_ID": ""
+ },
+ "stdin": [
+  "list"
+ ]
+}

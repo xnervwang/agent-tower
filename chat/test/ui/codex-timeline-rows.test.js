@@ -278,6 +278,8 @@ test("a hook's feedback folds to one dim line on the right that a click opens an
 test('a notice Agent Tower sent is folded the same way, on the right, its lines on its one line', () => {
   const text = 'Conversations you manage changed:\n- Build (codex:01234567-89ab-cdef-0123-456789abcdef) is idle\n\n- Tests finished';
   assert.equal(CT.asideFold({ label: 'Agent Tower notice', text }), 'Agent Tower notice: Conversations you manage changed: · Build is idle · Tests finished');
+  assert.equal(CT.asideFold({ label: 'Agent Tower notice', text: 'Conversations you manage changed:\n- Lint (antigravity:0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d) is idle' }),
+    'Agent Tower notice: Conversations you manage changed: · Lint is idle', "an Antigravity conversation's key is left out too");
   assert.equal(CT.asideFold({ label: 'Supervisor notice from Agent Tower', system: true, text: '"Release checks" (codex:01234567-89ab-cdef-0123-456789abcdef) finished its turn.\n  Now: idle' }),
     null, "Agent Tower's notice to a supervisor is not folded");
   assert.equal(CT.asideFold({ label: 'Codex Plus notice', text: 'work this conversation left running has ended.\n- npm run build (pid 31337) ended' }),
@@ -292,12 +294,13 @@ test('a notice Agent Tower sent is folded the same way, on the right, its lines 
   assert.ok(!findIn(entry.el, /\bcx-hook-label\b/) || findIn(entry.el, /\bcx-hook-label\b/).hidden, 'without Hook feedback');
 });
 
-test("Agent Tower's notice to a supervisor looks the same on every page, while Codex's own notices fold", () => {
+test("Agent Tower's notices, to a supervisor and to any conversation, look the same on every page, while the notices Codex Plus left fold", () => {
   const P = require('../../media/chat.js');
   const tower = [['Supervisor notice from Agent Tower', 'Conversations you manage changed:\n- "Docs pass" (claude:00000000-0000-4000-8000-0000000000a2) is waiting for the user.'],
     ['Steward notice from Agent Tower', 'Conversations you manage changed:\n- "Build" is idle']];
+  tower.push(['Agent Tower notice', 'work this conversation left running has ended.\n- npm run build (pid 31337) ended']);
   for (const [label, text] of tower) {
-    assert.ok(P.TOWER_NOTICE.test(label), `chat.js draws ${label} as Agent Tower's notice`);
+    assert.ok(P.TOWER_CARD.test(label), `chat.js draws ${label} as Agent Tower's card`);
     assert.equal(CT.asideFold({ kind: 'aside', label, text, system: true, raw: text }), null, `${label} is not folded`);
   }
   const towerEntry = { el: el('details', 'reasoning aside tl tower-notice'), body: el('div', 'aside-text', tower[0][1]),
@@ -306,7 +309,7 @@ test("Agent Tower's notice to a supervisor looks the same on every page, while C
   towerEntry.el.append(el('summary'), towerEntry.body);
   const ownText = 'work this conversation left running has ended.\n- npm run build (pid 31337) ended';
   const ownEntry = { el: el('details', 'reasoning aside tl'), body: el('div', 'aside-text', ownText),
-    item: { kind: 'aside', id: 'tn2', label: 'Agent Tower notice', text: ownText, system: true, raw: ownText } };
+    item: { kind: 'aside', id: 'tn2', label: 'Codex Plus notice', text: ownText, system: true, raw: ownText } };
   ownEntry.el.append(el('summary'), ownEntry.body);
   const { p } = page(() => [towerEntry, ownEntry]);
   p.paintTimeline();
@@ -314,8 +317,8 @@ test("Agent Tower's notice to a supervisor looks the same on every page, while C
   assert.ok(!towerEntry.el.classList.contains('cx-hook') && !towerEntry.el.classList.contains('cx-notice') && !towerEntry.el.classList.contains('cx-folded'), 'and gets none of the classes of a folded Codex row');
   assert.equal(findIn(towerEntry.el, /\bcx-fold-line\b/), null, 'with no line of its own from the Codex page');
   assert.equal((towerEntry.el.listeners.click || []).length, 0, 'and no click listener that would open it');
-  assert.ok(ownEntry.el.classList.contains('cx-notice') && ownEntry.el.classList.contains('cx-folded'), "Codex's own notice is folded");
-  assert.equal(findIn(ownEntry.el, /\bcx-fold-line\b/).textContent, 'Agent Tower notice: work this conversation left running has ended. · npm run build (pid 31337) ended');
+  assert.ok(ownEntry.el.classList.contains('cx-notice') && ownEntry.el.classList.contains('cx-folded'), 'a notice Codex Plus left in the conversation is folded');
+  assert.equal(findIn(ownEntry.el, /\bcx-fold-line\b/).textContent, 'Codex Plus notice: work this conversation left running has ended. · npm run build (pid 31337) ended');
 });
 
 /* ---------- M143, M144: the lines across the log ---------- */
@@ -404,7 +407,7 @@ test('a reply\'s time is at the end of the time line under its words, after the 
   p.paintTimeline();
   assert.equal(meta.children[meta.children.length - 1], t, 'and still last after call figures are added');
   /* In the time line's font size and colour. */
-  assert.match(CSS, /\nbody\[data-agent="Codex"\] \.msg\.reply > \.meta > \.cx-reply-time \{\n\s*margin-left: 0\.5em;\n\s*font-size: inherit;\n\s*color: var\(--at-ink-read\);\n\}/);
+  assert.match(CSS, /\nbody\[data-look="codex"\] \.msg\.reply > \.meta > \.cx-reply-time \{\n\s*margin-left: 0\.5em;\n\s*font-size: inherit;\n\s*color: var\(--at-ink-read\);\n\}/);
 });
 
 test('a Codex page draws no separator of its own between messages far apart: the page\'s date line goes where the day changes', () => {

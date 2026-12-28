@@ -16,6 +16,7 @@
  */
 const path = require('path');
 const { execFile } = require('child_process');
+const { realPath } = require('../../../src/folders');
 
 const ANSWER_MS = 10 * 60 * 1000;
 /* How long git and gh get; gh asks GitHub over the network. */
@@ -32,10 +33,11 @@ function numberOf(out) {
   return Number.isInteger(v.number) && v.number > 0 ? v.number : null;
 }
 
-/* Whether `dir` is `root` or a folder under it. */
+/* Whether `dir` is `root` or a folder under it, as named or with the symbolic links on both sides resolved: a
+   conversation opened from the session list has its folder's real path, while the window can name it through a link. */
 function within(root, dir) {
-  const rel = path.relative(path.resolve(root), path.resolve(dir));
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  const inside = (a, b) => { const rel = path.relative(a, b); return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
+  return inside(path.resolve(root), path.resolve(dir)) || inside(realPath(root), realPath(dir));
 }
 
 /* Runs `cmd` with `args` in `cwd`; its standard output, or null when it could not run, failed or took too long. */

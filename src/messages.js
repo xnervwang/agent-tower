@@ -31,6 +31,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const sources = require('./sources');
+const sourceIds = require('./source-ids');
 const line = require('./message-line');
 const { writeAtomic, privateDir } = require('./files');
 const { ownDomain } = require('../chat/src/claude-workplan/pythons');
@@ -40,7 +41,11 @@ const FORMAT = 1;
 const GENERIC = 'agent-tower';
 const KEY = /^[0-9a-z]{12,40}$/;
 const PAIRS = 'pairs.json';
-/* pairs.json has a format of its own: a reader of another format takes the file as empty. */
+/* pairs.json has a format of its own: a reader of an earlier format takes the file as empty. One of a later format, as a
+   later build would write it, is left as it is: nothing here writes it, and none of its counts, limit or refusal
+   records are taken up, so a message counted here meanwhile goes as one whose count could not be written. Builds before
+   this one, and the plugins' messaging.py, take a file of any other format as empty and write theirs over it, so a
+   later format is to be written to a file of another name, leaving this one to the format it has. */
 const PAIRS_FORMAT = 2;
 /* deliver() takes 20000 characters, and the first line goes before the text. */
 const MAX_TEXT = 19000;
@@ -157,14 +162,16 @@ function noticeOf(v) {
   if (v.titles && typeof v.titles === 'object') for (const [k, t] of Object.entries(v.titles)) if (typeof t === 'string') titles[k] = t.slice(0, MAX_TITLE);
   return { at: time(v.at), n: time(v.n), until: time(v.until), from: typeof v.from === 'string' ? v.from : '', titles };
 }
+/* { max, pairs } from the file, and `newer` when it is of a later format, whose contents are not taken up. */
 function readPairs(home) {
   let d = {};
   try { d = JSON.parse(fs.readFileSync(path.join(home, DIR, PAIRS), 'utf8')); } catch (_) { d = {}; }
+  const newer = !!d && typeof d === 'object' && typeof d.format === 'number' && d.format > PAIRS_FORMAT;
   if (!d || typeof d !== 'object' || d.format !== PAIRS_FORMAT) d = {};
   const pairs = (Array.isArray(d.pairs) ? d.pairs : []).filter((p) => p && typeof p.a === 'string' && typeof p.b === 'string')
     .map((p) => ({ a: p.a, b: p.b, sent: (Array.isArray(p.sent) ? p.sent : []).map(time).filter((t) => t > 0).sort((x, y) => x - y).slice(-MAX_LIMIT),
       notice: noticeOf(p.notice) }));
-  return { max: limitOf(d.max), pairs };
+  return { max: limitOf(d.max), pairs, ...(newer ? { newer: true } : {}) };
 }
 
 /* Runs `fn` holding <pairs.json>.lock, a directory as shared/plugin/hooks/messaging.py makes it. A lock older than
@@ -186,7 +193,9 @@ async function withLock(home, fn, { now = Date.now, wait = (ms) => new Promise((
   try { return fn(); } finally { if (held) { try { fs.rmdirSync(lock); } catch (_) { /* removed as stale */ } } }
 }
 
+/* Throws for counts read from a file of a later format, which is left as it is. */
 function writePairs(home, d) {
+  if (d.newer) throw new Error(`${PAIRS} is kept by a later build in a newer format`);
   writeAtomic(path.join(home, DIR, PAIRS), JSON.stringify({ format: PAIRS_FORMAT, max: d.max, pairs: d.pairs }), 0o600);
 }
 
@@ -249,7 +258,7 @@ function giveBack(home, a, b, at) {
 function writeMax(home, max) {
   return withLock(home, () => {
     const d = readPairs(home);
-    if (d.max === max && fs.existsSync(path.join(home, DIR, PAIRS))) return false;
+    if (d.newer || (d.max === max && fs.existsSync(path.join(home, DIR, PAIRS)))) return false;
     d.max = max;
     writePairs(home, d);
     return true;
@@ -328,11 +337,13 @@ function madeRequestOf(source, { ms = VERIFY_MS, later = setTimeout, cancel = cl
  * with no window showing it, so that a message reaches it, and `unstarted` (optional) for one that takes no message
  * yet, which the list leaves out; `showsSender(sourceId, sessionId)` whether this window shows that conversation;
  * `claiming()` whether this window may take requests now (not in Restricted Mode, not closing); `domain` this machine's
- * pid domain; `countNow()` the clock a message is counted by.
+ * pid domain; `countNow()` the clock a message is counted by. `stoppedListedMs`, 0 by default, is given where
+ * `deliver` starts a conversation that does not run (the conversation host, host-messages.js): the list then also names
+ * those an index row marks `stopped` that were active in that long, marked stopped, after those that run.
  */
 function createMessages({ home, registry, deliver, index = () => [], showsSender = () => false, max = () => DEFAULT_MAX,
   claiming = () => true, say = () => {}, now = Date.now, claimLaterMs = CLAIM_LATER_MS, elsewhereLaterMs = ELSEWHERE_LATER_MS,
-  verifyMs = VERIFY_MS, domain = ownDomain(), later = setTimeout, cancel = clearTimeout, countNow = clock }) {
+  verifyMs = VERIFY_MS, domain = ownDomain(), later = setTimeout, cancel = clearTimeout, countNow = clock, stoppedListedMs = 0 }) {
   const dir = path.join(home, DIR);
   const handling = new Set();
   /* request file -> the timer that looks at it again once the other windows' wait is over */
@@ -354,6 +365,15 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     return { sourceId, sessionId, source, label: (source && sources.labelOf(source)) || (known && known.label) || sourceId,
       title: line.cleanTitle(known && known.title, sessionId), known };
   };
+  /* The conversation of the list that has `to`'s session id under another source, when none has it under `to`'s, as a
+     party; else null. Such a key names one agent's source with another agent's conversation, which the source it names
+     may have open in its window as well: handed the message, it would take it with its own checks, not those of the
+     conversation's own source. */
+  const ownedElsewhere = (list, to) => {
+    const same = list.filter((c) => c.sessionId === to.sessionId);
+    if (!same.length || same.some((c) => sourceIds.same(c.sourceId, to.sourceId))) return null;
+    return party(list, same[0].sourceId, to.sessionId);
+  };
 
   async function send(r) {
     const refused = (reason) => ({ outcome: 'refused', reason });
@@ -362,6 +382,8 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     const target = parseKey(r.to);
     if (!target) return refused('give the conversation to send to as <source id>:<session id>, the key the list gives');
     if (party(list, target.sourceId, target.sessionId).sourceId === from.sourceId && target.sessionId === from.sessionId) return refused('a conversation cannot send a message to itself');
+    const owner = ownedElsewhere(list, party(list, target.sourceId, target.sessionId));
+    if (owner) return refused(`"${owner.title}" is ${owner.label}'s conversation: send to ${keyOf(owner.sourceId, owner.sessionId)}, the key the list gives`);
     const text = r.text;
     if (!text.trim()) return refused('the message is empty');
     if (text.length > MAX_TEXT) return refused(`the message is ${text.length} characters long; at most ${MAX_TEXT} fit`);
@@ -394,15 +416,22 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     const list = index();
     const from = party(list, r.from.sourceId, r.from.sessionId);
     const out = [];
+    const at = now();
     for (const c of list) {
-      if ((c.sourceId === from.sourceId && c.sessionId === from.sessionId) || !(c.open || c.running) || c.unstarted) continue;
+      /* One that does not run now is listed when a message would start it (deliver() opens it first) and it was active
+         lately. */
+      const stopped = !c.open && !c.running && c.stopped === true && stoppedListedMs > 0 && at - (Number(c.lastActiveAt) || 0) < stoppedListedMs;
+      if ((c.sourceId === from.sourceId && c.sessionId === from.sessionId) || !(c.open || c.running || stopped) || c.unstarted) continue;
       const to = party(list, c.sourceId, c.sessionId);
       const way = route(from, to);
       out.push(Object.assign({ key: keyOf(c.sourceId, c.sessionId), title: to.title, agent: to.label, open: !!c.open, running: !!c.running,
         background: !c.open && !!c.background,
-        lastActiveAt: c.lastActiveAt || 0, channel: way.channel }, way.instruction ? { instruction: way.instruction } : {}, way.reason ? { reason: way.reason } : {}));
+        lastActiveAt: c.lastActiveAt || 0, channel: way.channel }, stopped ? { stopped: true } : {},
+      way.instruction ? { instruction: way.instruction } : {}, way.reason ? { reason: way.reason } : {}));
     }
-    out.sort((x, y) => (x.open === y.open ? y.lastActiveAt - x.lastActiveAt : x.open ? -1 : 1));
+    /* Those a window shows first, then those that run, then those that do not; each the latest active first. */
+    const rank = (c) => (c.open ? 0 : c.stopped ? 2 : 1);
+    out.sort((x, y) => (rank(x) === rank(y) ? y.lastActiveAt - x.lastActiveAt : rank(x) - rank(y)));
     return { outcome: 'listed', reason: '', conversations: out.slice(0, MAX_LIST).map(({ lastActiveAt, ...c }) => c), max: max() };
   }
 

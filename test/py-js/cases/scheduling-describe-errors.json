@@ -1,0 +1,16 @@
+{
+  "module": "scheduling",
+  "calls": [
+    {"function":"describe","args":[{"outcome":"listed","tasks":5},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":true},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":2.5},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[{"name":"Status int","approval":"approved","status":5}]},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[{"name":"Status list","approval":"approved","status":["x"]}]},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[{"name":"Status true","approval":"approved","status":true}]},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[{"name":"Last run str","approval":"approved","lastRun":"yesterday"}]},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[{"name":"Last run list","lastRun":["x"]}]},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[{"name":"Last run int","lastRun":3}]},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[{"name":"Both","approval":"approved","status":5,"lastRun":2.5}]},"list"]},
+    {"function":"describe","args":[{"outcome":"listed","tasks":[{"name":"Fine"},{"name":"Bad","approval":"approved","status":1}]},"list"]}
+  ]
+}

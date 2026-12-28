@@ -19,16 +19,17 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare, topLevel } = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-file-rows.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const RULES = rulesOf(SHEET);
 const CHAT = rulesOf(CHAT_CSS);
 
-const PAGES = 'body:not([data-agent="Codex"])';
+const PAGES = 'body[data-look="panel"]';
 const LIST = `${PAGES} #menu[data-kind="at"]`;
 const FEW = `${LIST}:not(:has(> :nth-child(17)))`;
 const ROW = `${LIST} .menu-item`;
@@ -36,8 +37,8 @@ const MARK = `${ROW} > .codicon`;
 const FOLDER = `${ROW} > .menu-desc`;
 const MATCH = `${LIST} .menu-match`;
 const LIT = `${PAGES}:not(.vscode-high-contrast) #menu[data-kind="at"] .menu-item.active`;
-const LIGHT_LIT = 'body.vscode-light:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item.active';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-kind="at"]';
+const LIGHT_LIT = 'body.vscode-light[data-look="panel"] #menu[data-kind="at"] .menu-item.active';
+const HC = 'body.vscode-high-contrast[data-look="panel"] #menu[data-kind="at"]';
 const BAR = `${LIST}::-webkit-scrollbar`;
 const THUMB = `${LIST}::-webkit-scrollbar-thumb`;
 const FONT = 13;
@@ -110,7 +111,7 @@ test('every rule is for the @ list of a Claude Code or OpenCode page, none for a
   assert.ok(heads.length >= 14, heads.join('\n'));
   for (const h of heads) {
     for (const sel of topLevel(h)) {
-      assert.match(sel.trim(), /^body(?:\.vscode-[a-z-]+)?:not\(\[data-agent="Codex"\]\)(?::not\(\.vscode-high-contrast\))? #menu\[data-kind="at"\]/, sel);
+      assert.match(sel.trim(), /^body(?:\.vscode-[a-z-]+)?\[data-look="panel"\](?::not\(\.vscode-high-contrast\))? #menu\[data-kind="at"\]/, sel);
     }
   }
   assert.doesNotMatch(text, /data-kind="slash"|#modelMenu/);
@@ -170,7 +171,7 @@ test('the inks: rows in the menu\'s ink, the mark and the folder in its quiet in
   assert.equal(px(of(RULES, FOLDER)['font-size']), 12);
   /* The inks are claude-look.css's, on every Claude Code or OpenCode page. */
   for (const token of ['--cc-menu-ink', '--cc-menu-quiet', '--cc-menu-strong', '--cc-quiet']) {
-    assert.match(LOOK, new RegExp(`\\nbody:not\\(\\[data-agent="Codex"\\]\\) \\{[^}]*\\n  ${token}: `), token);
+    assert.match(LOOK, new RegExp(`\\nbody\\[data-look="panel"\\] \\{[^}]*\\n  ${token}: `), token);
   }
 });
 

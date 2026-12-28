@@ -1,0 +1,14 @@
+{
+  "id": "corpus-switch-shells",
+  "what": "On a copy of a conversation corpus, the old extensions installed at their last full release write their data, then the marketplaces' newest releases of them, the shells that depend on Agent Tower and keep only their settings, come with Agent Tower: each is at its newest release beside Agent Tower, whose first start gathers their data and which says once, in one notice, that they are installed beside it, with Uninstall Them; uninstalled from that notice and reloaded, Agent Tower's list has the Recently closed and the group Agent Plus's list had",
+  "steps": [
+    "corpus-switch-shells"
+  ],
+  "looks": [
+    "corpus-switch-shells-01-warned",
+    "corpus-switch-shells-02-after"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

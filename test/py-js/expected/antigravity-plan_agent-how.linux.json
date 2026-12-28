@@ -1,0 +1,133 @@
+{
+ "calls": [
+  {
+   "value": "set_row or add_row of the `agent-work-plan_work_plan` MCP server, with plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json"
+  },
+  {
+   "value": "Use the `set_row` and `add_row` tools of the `agent-work-plan_work_plan` MCP server (plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json)."
+  },
+  {
+   "value": "set_row with waiting_on user and question, or add_row for a new row (the `set_row` and `add_row` tools of the `agent-work-plan_work_plan` MCP server, plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json)."
+  },
+  {
+   "value": "with the `set_row` and `add_row` tools of the `agent-work-plan_work_plan` MCP server (plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json): set_row with state doing, or add_row with state doing if this is new work the user asked for or something they asked you to look into. "
+  },
+  {
+   "value": "Use the `agent-work-plan_work_plan` MCP server's set_summary with text (plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json)."
+  },
+  {
+   "value": "Use the `agent-work-plan_work_plan` MCP server's set_status with doing, progress and next (plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json)."
+  },
+  {
+   "value": "Use the `agent-work-plan_work_plan` MCP server's set_summary with text and set_status with doing, progress and next (plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json)."
+  },
+  {
+   "value": "Use the `agent-work-plan_work_plan` MCP server's  (plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json)."
+  },
+  {
+   "value": "If you move a row to another state during this turn, call set_status (doing, progress and next, plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json) before your final reply, in the same reply as your last other tool call if there is one."
+  },
+  {
+   "value": "If you move a row during this turn, call set_status before your final reply."
+  },
+  {
+   "value": "If you move a row during this turn, call set_status before your final reply."
+  },
+  {
+   "value": "If you move a row during this turn, call set_status before your final reply."
+  },
+  {
+   "value": "If you move a row during this turn, call set_status before your final reply."
+  },
+  {
+   "value": "If you move a row during this turn, call set_status before your final reply."
+  },
+  {
+   "value": "If you move a row to another state during this turn, call set_status (doing, progress and next, plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json) before your final reply, in the same reply as your last other tool call if there is one."
+  },
+  {
+   "value": "If you move a row to another state during this turn, call set_status (doing, progress and next, plan={ROOT}/data/a9000000-0000-4000-8000-000000000000.json) before your final reply, in the same reply as your last other tool call if there is one."
+  },
+  {
+   "value": {
+    "decision": "block",
+    "reason": "keep the plan"
+   }
+  },
+  {
+   "value": [
+    [
+     "run_command",
+     {
+      "CommandLine": "ls"
+     }
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "run_command",
+     null
+    ]
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  }
+ ]
+}

@@ -19,11 +19,13 @@
  *
  * Keys are pressed on Linux and macOS; on Windows the commands are run instead.
  */
+const MAP_DIALOG = require('./map-dialog');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
 const { modelChoices, pickModel } = require('./window');
+const { pickMenuItem } = require('./menu-pick');
 
 const ID = 'xnervwang.agent-tower';
 const HAIKU = 'amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0';
@@ -52,7 +54,7 @@ const FOCUS_KEY = process.platform === 'darwin' ? 'Meta+Escape' : 'Control+Escap
 const FOCUS_NAME = FOCUS_KEY.replace('Escape', 'Esc');
 const MOD = MAC ? 'Meta' : 'Control';
 
-async function run(ctx) {
+async function steps(ctx) {
   const { page, call, ext, check, shot, until, sleep, frameWith, real, line, folder, out, chatUris, front, home } = ctx;
   const note = (text) => console.log(`  note  ${text}`);
   const { setting, exec, viaUi } = require('./window').helpers(call);
@@ -351,12 +353,13 @@ async function run(ctx) {
   const notes = path.join(folder, 'notes.txt');
   await clearBox(f);
   await openFile(notes, { beside: true, keep: false, sel: [0, 0, 0, 5] });
-  const press = async (key, command) => {
-    if (WINDOWS) await call('return vscode.commands.executeCommand(arg);', command);
+  /* On Windows the command, with the argument its key gives it (package.json keybindings), in place of the key. */
+  const press = async (key, command, ...args) => {
+    if (WINDOWS) await call('return vscode.commands.executeCommand(...arg);', [command, ...args]);
     else await page.keyboard.press(key);
   };
   await sleep(500);
-  await viaUi('agentTower.chat.focusInput', () => press(FOCUS_KEY, 'agentTower.chat.focusInput'));
+  await viaUi('agentTower.chat.focusInput', () => press(FOCUS_KEY, 'agentTower.chat.focusInput', 'editor'));
   /* The chat page whose message box has the focus, among all those on screen. */
   const focusedBox = async () => {
     for (const fr of page.frames()) {
@@ -366,6 +369,10 @@ async function run(ctx) {
   };
   const focused = await until(async () => ((await activeChat()) ? focusedBox() : null), 15000);
   check(!!focused, `${WINDOWS ? 'Focus the Message Box' : `${FOCUS_NAME} in the editor`} moves to the message box of the chat tab in front`);
+  /* With lines selected in the editor, the key puts them in the box as a reference too, as Claude Code's own focus key
+     does (claude-vscode.focus from the editor). */
+  const withLines = focused ? await until(() => focused.evaluate(() => (/@notes\.txt#1 /.test(document.getElementById('input').value) ? document.getElementById('input').value : null)), 10000) : null;
+  check(!!withLines, `${WINDOWS ? 'Focus the Message Box' : FOCUS_NAME} with lines selected in the editor puts @notes.txt#1 in the box, as Claude Code's key does`, withLines || (focused && await inputOf(focused)));
   const inFront = () => call('const e = vscode.window.activeTextEditor; const t = vscode.window.tabGroups.activeTabGroup.activeTab; return { editor: e ? e.document.uri.fsPath : "", tab: t ? t.label : "", text: !!t && t.input instanceof vscode.TabInputText };');
   const isBack = async () => { const a = await inFront(); return a.text && a.editor && path.relative(a.editor, notes) === '' ? a : null; };
   /* VS Code takes a moment to note that the text editor lost the focus; pressed before it has, the key focuses the box
@@ -379,14 +386,17 @@ async function run(ctx) {
     backInEditor = await until(isBack, 15000);
   }
   check(!!backInEditor, `${WINDOWS ? 'Back to the Editor' : `${FOCUS_NAME} again`} goes back to the editor`, backInEditor || await inFront());
+  /* The box is emptied of what that key put in, so that what Alt+K puts in is all it holds. */
+  f = await chatPage();
+  if (f) await clearBox(f);
   await openFile(notes, { beside: false, keep: false, sel: [0, 0, 0, 5] });
   await sleep(400);
   await viaUi('agentTower.chat.insertAtMention', () => press('Alt+k', 'agentTower.chat.insertAtMention'));
   f = await chatPage();
-  const mentioned = f ? await until(() => f.evaluate(() => (/@notes\.txt#1 /.test(document.getElementById('input').value) ? document.getElementById('input').value : null)), 15000) : null;
-  check(!!mentioned, `${WINDOWS ? 'Insert @-Mention Reference' : 'Alt+K'} puts @notes.txt#1 in the message box of the chat tab in front`, mentioned || (f && await inputOf(f)));
+  const mentioned = f ? await until(() => f.evaluate(() => (document.getElementById('input').value === '@notes.txt#1 ' ? document.getElementById('input').value : null)), 15000) : null;
+  check(!!mentioned, `${WINDOWS ? 'Insert @-Mention Reference' : 'Alt+K'} puts @notes.txt#1 in the empty message box of the chat tab in front, once`, mentioned || (f && await inputOf(f)));
   await shot('host-05-alt-k', { features: ['alt+k'], part: '#workbench\\.parts\\.editor',
-    expect: 'The chat tab is in front on the left with the message box holding "@notes.txt#1" (the caret may be in its blink-off phase); notes.txt is open on the right. Under the box a lit pill names the selection notes.txt:1, cut short with an ellipsis in a chat this narrow.' });
+    expect: 'The chat tab is in front on the left with the message box holding "@notes.txt#1" once (the caret may be in its blink-off phase); notes.txt is open on the right. Under the box a lit pill with a lines icon says "1 line selected", or "1 line" where the row is short of room, as the Claude Code panel names a selection.' });
 
   // 11g. Add to Conversation from the editor's and the Explorer's context menus, as the Claude Code panel's setup has
   // them; no Add to Codex Chat while the chat used last is not a Codex conversation's.
@@ -402,7 +412,7 @@ async function run(ctx) {
   check(menuShown && !editorItems.some((t) => /Add to Codex Chat/.test(t)), 'the editor\'s context menu has no Add to Codex Chat for a conversation not Codex\'s', { menuShown, editorItems });
   const item = page.locator('.monaco-menu .action-label', { hasText: 'Add to Conversation' }).first();
   const inMenu = menuShown && await item.isVisible().catch(() => false);
-  if (inMenu) await item.click(); else await page.keyboard.press('Escape');
+  if (inMenu) await pickMenuItem(page, item, { what: 'Add to Conversation' }); else await page.keyboard.press('Escape');
   f = await chatPage();
   const fromEditor = inMenu && f ? await until(() => f.evaluate(() => (/@notes\.txt\b/.test(document.getElementById('input').value) ? document.getElementById('input').value : null)), 15000) : null;
   check(!!fromEditor, 'the editor\'s Add to Conversation puts @notes.txt in the box of the chat tab in front', { inMenu, editorItems, box: f && await inputOf(f) });
@@ -415,7 +425,7 @@ async function run(ctx) {
   const inMenu2 = rowShown && await item2.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
   if (inMenu2) await shot('host-07-explorer-menu', { features: ['add to conversation'], settle: 200,
     expect: 'The Explorer is open on the left with codeword.txt right-clicked; its context menu lists "Add to Conversation".' });
-  if (inMenu2) await item2.click(); else await page.keyboard.press('Escape');
+  if (inMenu2) await pickMenuItem(page, item2, { what: 'Add to Conversation' }); else await page.keyboard.press('Escape');
   f = await chatPage();
   const fromExplorer = inMenu2 && f ? await until(() => f.evaluate(() => (/@codeword\.txt\b/.test(document.getElementById('input').value) ? true : null)), 15000) : null;
   check(!!fromExplorer, 'the Explorer\'s Add to Conversation puts @codeword.txt in the box', { rowShown, inMenu2, box: f && await inputOf(f) });
@@ -507,12 +517,17 @@ async function run(ctx) {
     f = await chatPage();
     /* Whether process `pid` still runs; this test's own children are reaped as soon as they end. */
     const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
-    /* The agent map's cards of `kind` ('detached' or 'run'): their text and whether their Stop is enabled. */
-    const cards = (kind) => f.evaluate((k) => [...document.querySelectorAll(`#background .map-work .map-item[data-key^="${k}:"]`)].map((it) => {
-      const stop = it.querySelector('.map-stop');
-      return { key: it.dataset.key, text: it.querySelector('.map-card').textContent.replace(/\u00a0/g, ' '), stop: !!stop && !stop.disabled && stop.getAttribute('aria-disabled') !== 'true' };
-    }), kind);
-    const stopCard = (key) => f.click(`#background .map-item[data-key="${key}"] .map-stop`);
+    /* The rows of `kind` ('detached' or 'run') in the agent map's Background tasks table, which the pill and the view's
+       Table switch show (lib/map-dialog.js): the item's key (its Stop's), its name and second line, its PID and
+       Started, and whether its Stop is enabled. */
+    const rowsOf = (kind) => f.evaluate((k) => [...document.querySelectorAll('#mapView .mv-tables section[data-table="work"] tr.mv-row')].map((tr) => {
+      const stop = tr.querySelector('.map-stop');
+      const cell = (c) => ((tr.querySelector(`td.mv-col-${c}`) || {}).textContent || '').replace(/\u00a0/g, ' ');
+      const narrow = Math.min(...[...tr.closest('table').querySelectorAll('thead th')].map((th) => Math.round(th.getBoundingClientRect().width)));
+      return { key: stop ? stop.dataset.key : '', text: `${cell('name')} ${cell('details')}`, pid: cell('pid'), started: cell('started'), narrow,
+        stop: !!stop && !stop.disabled && stop.getAttribute('aria-disabled') !== 'true' };
+    }).filter((r) => r.key.startsWith(`${k}:`)), kind);
+    const stopRow = (key) => f.click(`#mapView .mv-tables .map-stop[data-key="${key}"]`);
     const child = spawn('sleep', ['287'], { detached: true, stdio: 'ignore', env: { ...process.env, OPENCODE_SESSION_ID: autoId } });
     child.unref();
     try {
@@ -521,23 +536,27 @@ async function run(ctx) {
       check(!!pill, 'the background pill counts the detached command', pill);
       const ringed = await until(async () => { const s = await ext('return api.test.snapshot(arg);', autoId); return s && s.activity === 'background' ? s : null; }, 5000);
       check(!!ringed && ringed.detached === 1, 'the conversation is in the background state once its turn is over', ringed);
-      if (pill) await f.click('#background > summary');
-      const rows = pill ? await until(async () => { const r = await cards('detached'); return r.length ? r : null; }, 5000) : [];
-      const mine = (rows || []).find((r) => /sleep 287/.test(r.text) && r.text.includes(`detached · pid ${child.pid} · started `));
-      check(!!mine, 'its card in the agent map shows the command line, the pid and when it started', rows);
+      if (pill) await MAP_DIALOG.table(f);
+      const rows = pill ? await until(async () => { const r = await rowsOf('detached'); return r.length ? r : null; }, 5000) : [];
+      const mine = (rows || []).find((r) => /sleep 287/.test(r.text));
+      check(!!mine && / left running · /.test(mine.text), "its row in the agent map's Background tasks table shows the command line and its kind, left running", rows);
+      check(!!mine && mine.pid === String(child.pid) && /(^|\s)\d{2}:\d{2}$/.test(mine.started), 'and its PID and Started: the pid and when it started', rows);
       check(!!mine && mine.stop, 'and its Stop button is enabled', rows);
+      check(!!mine && mine.narrow >= 48, 'in an editor half as wide as the window, no column of the table is squeezed to nothing: each at least 48 px wide', rows);
       if (pill) await shot('host-10-detached', { features: ['detached commands', 'agent map'], part: '#workbench\\.parts\\.editor',
-        expect: 'A dialog titled "Agent map" near the top of the darkened page. The conversation\'s row with no heading over it, then under a thin line WORK LEFT RUNNING with a badge "1": a framed card with a green dot and "sleep 287", under it the grey line "detached · pid <number> · started <time>, just now", and under the card a small framed "Stop" button. Behind the dark cover the pill under the box reads "1 detached". If the line does not fit the card it wraps between its parts, and neither line starts or ends with a "·".' });
+        expect: 'An OpenCode chat tab with the agent map\'s tables in the conversation\'s place, the Table cell of the switch in the column of buttons at the right pressed: a table headed "Background tasks" with "1", its columns Name, Details, PID, Started, State and Time, its one row "sleep 287" with its kind, its pid, the time it started, and a small framed "Stop" at the row\'s right end. No words of a row run into the next column or are cut mid-word without an ellipsis.' });
       if (mine && mine.stop) {
-        await stopCard(mine.key);
+        await stopRow(mine.key);
         const ended = await until(() => (alive(child.pid) ? null : true), 10000);
-        check(!!ended, 'Stop ends the detached command', { pid: child.pid });
-        const gone = await until(async () => ((await cards('detached')).some((r) => r.key === mine.key) ? null : true), 15000);
-        check(!!gone, 'and its card leaves the agent map, which closes once nothing is left in it',
+        check(!!ended, "Stop in the command's row of the table ends the detached command", { pid: child.pid });
+        const gone = await until(async () => ((await rowsOf('detached')).some((r) => r.key === mine.key) ? null : true), 15000);
+        check(!!gone, 'and its row leaves the table, the map closing once nothing is left in it',
           await f.evaluate(() => ({ hidden: document.getElementById('background').hidden, open: document.getElementById('background').open })));
       }
     } finally {
       try { process.kill(child.pid, 'SIGTERM'); } catch (_) { /* gone */ }
+      /* The picture again for the next look at the map, and the conversation in place of the view. */
+      await MAP_DIALOG.leave(f).catch(() => {});
     }
     await sleep(500);
     await ext('return api.test.rescanDetached();');
@@ -555,21 +574,23 @@ async function run(ctx) {
       await ext('return api.test.rescanDetached();');
       const pill = await until(() => f.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden && /1 opencode run/.test(b.querySelector('summary').textContent) ? b.querySelector('summary').textContent : null; }), 15000);
       check(!!pill && !/detached/.test(pill), 'the background pill counts it as an opencode run', pill);
-      if (pill) await f.click('#background > summary');
-      const rows = pill ? await until(async () => { const r = await cards('run'); return r.length ? r : null; }, 5000) : [];
-      const mine = (rows || []).find((r) => /opencode run look around/.test(r.text) && r.text.includes(`opencode run · pid ${runner.pid} · started `));
-      check(!!mine && mine.stop, 'its card has the command line, the pid and the start time, and a Stop button', rows);
+      if (pill) await MAP_DIALOG.table(f);
+      const rows = pill ? await until(async () => { const r = await rowsOf('run'); return r.length ? r : null; }, 5000) : [];
+      const mine = (rows || []).find((r) => /opencode run look around/.test(r.text));
+      check(!!mine && /opencode run/.test(mine.text.replace('opencode run look around', '')) && mine.pid === String(runner.pid) && /(^|\s)\d{2}:\d{2}$/.test(mine.started) && mine.stop,
+        'its row in the Background tasks table has the command line, its kind, its pid and start time, and a Stop button', rows);
       const ringed = await until(async () => { const s = await ext('return api.test.snapshot(arg);', autoId); return s && s.activity === 'background' ? s : null; }, 5000);
       check(!!ringed, 'the conversation is in the background state while the run lasts', ringed);
       if (pill) await shot('host-10b-opencode-run', { features: ['detached commands', 'opencode run', 'agent map'], part: '#workbench\\.parts\\.editor',
-        expect: 'The "Agent map" dialog over the darkened page: under WORK LEFT RUNNING with a badge "1", one framed card with a green dot, "opencode run look around" and the grey line "opencode run · pid <number> · started <time>, just now", with a small framed "Stop" button under it. If the line does not fit the card it wraps between its parts, and neither line starts or ends with a "·".' });
+        expect: 'The agent map\'s tables in the conversation\'s place: a table headed "Background tasks" with "1", its one row "opencode run look around" with its kind, its pid, the time it started, and a small framed "Stop" at the row\'s right end. No words of a row run into the next column or are cut mid-word without an ellipsis.' });
       if (mine && mine.stop) {
-        await stopCard(mine.key);
+        await stopRow(mine.key);
         const ended = await until(() => (alive(runner.pid) ? null : true), 10000);
-        check(!!ended, 'Stop ends the opencode run', { pid: runner.pid });
+        check(!!ended, "Stop in the run's row of the table ends the opencode run", { pid: runner.pid });
       }
     } finally {
       try { process.kill(runner.pid, 'SIGTERM'); } catch (_) { /* gone */ }
+      await MAP_DIALOG.leave(f).catch(() => {});
     }
     await sleep(500);
     await ext('return api.test.rescanDetached();');
@@ -671,12 +692,37 @@ async function run(ctx) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await shot('host-11-bypass-permissions', { features: ['bypass permissions'], part: '#workbench\\.parts\\.editor',
     expect: 'An empty conversation; in the row under the message box, the mode pill near the right reads "Bypass permissions", cut short with an ellipsis (such as "Bypass perm…") where the chat is too narrow; the row does not wrap. No error notice.' });
-  await setting('agentTower.chat.opencode.askPermissions', undefined);
+  await setting('agentTower.chat.opencode.askPermissions', true);
   const asks = await until(async () => { const m = await pill(); return m && m[0] === 'Ask before edits' && m[1] === 'Edit automatically' ? m : null; }, 20000);
-  check(!!asks, 'and with askPermissions back on, the pill offers Ask before edits and Edit automatically', asks || await pill());
-  /* The setting restarts OpenCode each time; the next step needs it running. */
-  await until(async () => ((await ext('return api.test.backendInfo();').catch(() => null)) ? true : null), 30000);
+  check(!!asks, 'and with askPermissions on, the pill offers Ask before edits and Edit automatically', asks || await pill());
   void ID;
+}
+
+const ASKS = 'agentTower.chat.opencode.askPermissions';
+
+/* The step, with agentTower.chat.opencode.askPermissions on (it is off by default; 11m turns it off and on again), as
+   its turns ask before edits and its mode pill offers Ask before edits and Edit automatically only then. After it,
+   whether it ran to its end or stopped at a failure, the setting is put back, OpenCode, which the setting restarts each
+   time, running again for the next step, and the text editors it opened are closed: a chat page whose editor in front
+   is one of them takes that file as what goes with its next message, ahead of its words, which a later step's stand-in
+   program then does not read as the turn it names. */
+async function run(ctx) {
+  const { setting } = require('./window').helpers(ctx.call);
+  const running = () => ctx.until(async () => ((await ctx.ext('return api.test.backendInfo();').catch(() => null)) ? true : null), 30000);
+  const asksWas = await ctx.call(`return vscode.workspace.getConfiguration().inspect("${ASKS}").globalValue;`).catch(() => undefined);
+  try {
+    await setting(ASKS, true);
+    await running();
+    await steps(ctx);
+  } finally {
+    await setting(ASKS, asksWas === null ? undefined : asksWas).catch(() => {});
+    await running();
+    const opened = ['codeword.txt', 'notes.txt'].map((n) => path.join(ctx.folder, n));
+    const left = await ctx.call(`const named = (t) => t.input instanceof vscode.TabInputText && arg.some((p) => t.input.uri.fsPath.toLowerCase() === p.toLowerCase());
+      await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter(named));
+      return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter(named).length;`, opened).catch((e) => String(e && e.message));
+    ctx.check(left === 0, 'at its end the text editors the step opened, codeword.txt and notes.txt, are closed', left);
+  }
 }
 
 module.exports = { run };

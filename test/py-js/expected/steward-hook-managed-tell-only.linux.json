@@ -1,0 +1,9 @@
+{
+ "files": {
+  "sup/stewards-told/77777777-0000-4000-8000-777777777777.json": "{\"lead\": \"\", \"term\": 1, \"title\": \"\", \"tell\": \"2:9b56d519\", \"compacted\": \"\"}",
+  "sup/stewards.json": "{\n \"version\": 5,\n \"stewards\": {\n  \"11111111-0000-4000-8000-111111111111\": {\n   \"manages\": [\n    \"44444444-0000-4000-8000-444444444444\"\n   ],\n   \"at\": 1,\n   \"title\": \"Release supervisor\",\n   \"names\": {\n    \"44444444-0000-4000-8000-444444444444\": \"Fix the build\"\n   }\n  },\n  \"22222222-0000-4000-8000-222222222222\": {\n   \"manages\": [\n    \"44444444-0000-4000-8000-444444444444\"\n   ],\n   \"at\": 2,\n   \"title\": \"Docs supervisor\",\n   \"names\": {\n    \"44444444-0000-4000-8000-444444444444\": \"Fix the build\"\n   }\n  }\n },\n \"leads\": {\n  \"44444444-0000-4000-8000-444444444444\": {\n   \"lead\": \"11111111-0000-4000-8000-111111111111\",\n   \"term\": 3,\n   \"at\": 1,\n   \"why\": \"first\"\n  },\n  \"77777777-0000-4000-8000-777777777777\": {\n   \"lead\": \"\",\n   \"term\": 1,\n   \"at\": 1,\n   \"why\": \"none\",\n   \"tell\": {\n    \"kind\": \"intro\",\n    \"from\": \"\",\n    \"text\": \"Hello.\",\n    \"at\": 2\n   }\n  }\n }\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"This note was left for you while no window had this conversation open:\\nHello.\"}}\n"
+}

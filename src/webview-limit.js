@@ -388,6 +388,28 @@ function byHand(install, platformHint, from = OLD, to = NEW) {
 }
 
 /*
+ * Where byHand()'s command has to be run for it to work, said before the command. On macOS, App Management protects
+ * every application's files: a write from Terminal is refused (EPERM) until Terminal is turned on in that list, sudo or
+ * not. On Windows, Program Files is writable only with an administrator's elevated token.
+ */
+function howToRun(install, platformHint) {
+  const where = platformOf(install.root, platformHint);
+  if (where === 'darwin') return 'turn on Terminal in System Settings > Privacy & Security > App Management, then run this in Terminal';
+  if (where === 'win32') return 'run this in PowerShell opened with Run as administrator';
+  return 'run this in a terminal';
+}
+
+/* The button VS Code offers after a save it had no permission for: its own name for it on each platform. */
+function retryLabel(install, platformHint) {
+  return platformOf(install.root, platformHint) === 'win32' ? 'Retry as Admin' : 'Retry as Sudo';
+}
+
+/* A snap's files are on a read-only squashfs mount: nobody can change them, root included. */
+function readOnly(root) {
+  return /^\/snap\//.test(root);
+}
+
+/*
  * 'darwin', 'win32' or 'linux' for an installation root. `localPlatform` is the extension host's, which in a remote
  * window is the remote's and says nothing about the client; the paths a Linux package installs VS Code in say Linux.
  */
@@ -400,4 +422,4 @@ function platformOf(root, localPlatform) {
 }
 
 module.exports = { SW, NAME, OLD, NEW, LOCK_SUFFIX, BACKUP_SUFFIX, LOCK_STALE_MS, candidates, clientNow, holderOf,
-  copiesOf, keepCopy, copyText, restore, tidy, find, withLock, setLimit, byHand, platformOf };
+  copiesOf, keepCopy, copyText, restore, tidy, find, withLock, setLimit, byHand, howToRun, retryLabel, readOnly, platformOf };

@@ -14,14 +14,24 @@
 const common = require('./t3-replies-common');
 const { AGENT, CLOSING } = require('../helper/stand-in-turns/t3-replies-subagent');
 
-/* The filter's pill, the Focus view lines shown and the words the log shows. */
+/* The filter's pill, the Focus view lines shown and the words the log shows. A drawn row of the log is skipped while out
+   of sight (chat.css content-visibility: auto), and one that comes back from display: none, as the last answer does
+   back under All, is skipped by innerText until the page's next frame finds it in sight, so the rows are made visible
+   while the words are read and then get their own content-visibility back. */
 function readRows() {
   const btn = document.getElementById('subBtn');
   const log = document.getElementById('log');
   const shown = (n) => n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none';
+  let words = '';
+  if (log) {
+    const kept = [...log.children].map((r) => [r, r.style.contentVisibility]);
+    for (const [r] of kept) r.style.contentVisibility = 'visible';
+    words = log.innerText.replace(/\s+/g, ' ');
+    for (const [r, v] of kept) r.style.contentVisibility = v;
+  }
   return { pill: btn && !btn.hidden ? btn.textContent.trim() : null, focus: document.body.classList.contains('focus-view'),
     lines: [...document.querySelectorAll('#log .focus-line')].filter(shown).map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
-    words: log ? log.innerText.replace(/\s+/g, ' ') : '' };
+    words };
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */

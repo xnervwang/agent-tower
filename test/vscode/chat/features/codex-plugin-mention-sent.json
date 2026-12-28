@@ -1,0 +1,10 @@
+{
+  "id": "codex-plugin-mention-sent",
+  "what": "A Codex message with a plugin or an app picked from \"+\" goes with no file card, the plugin's name being in its words",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The stand-in app-server the window's Codex steps use has no plugins for the \"+\" menu. chat/test/ui/codex-panel-composer.test.js (a plugin or app mention goes with a message as what its words name, no file; a skill is still a file) checks what the engine sends and shows for such a mention."
+}

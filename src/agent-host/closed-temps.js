@@ -13,7 +13,7 @@ const sessionStore = require('../session-store');
 const { sharedHome } = require('../files');
 const { sourceIdOf } = require('./alive');
 
-/* `shared` is the shared folder, sharedHome() when not given. */
+/* `shared` defaults to sharedHome(). */
 function closedTemporary(engine, id, shared = '') {
   const sourceId = sourceIdOf(String(engine || ''));
   if (!sourceId || !id) return false;

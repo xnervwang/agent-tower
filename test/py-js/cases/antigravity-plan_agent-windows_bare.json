@@ -1,0 +1,10 @@
+{
+  "agent": "antigravity",
+  "module": "plan_agent",
+  "env": {"PYTHONIOENCODING": "utf-8"},
+  "why": "WINDOWS_BARE ends in \\Z in Python and in $ in JavaScript, which match the same",
+  "mask": ["\\+(?:\\\\\\\\Z|\\$)(?=\")"],
+  "calls": [
+    {"get": "WINDOWS_BARE"}
+  ]
+}

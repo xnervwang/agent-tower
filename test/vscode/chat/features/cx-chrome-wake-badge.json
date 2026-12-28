@@ -1,0 +1,13 @@
+{
+  "id": "cx-chrome-wake-badge",
+  "what": "A wake-up's message on a Codex page: its badge on a line of its own at the top of the message's box, the time on the next line with the message's words after it",
+  "steps": [
+    "cx-chrome"
+  ],
+  "looks": [
+    "cxc4-codex-wake-badge"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

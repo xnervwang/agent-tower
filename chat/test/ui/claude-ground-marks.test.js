@@ -80,7 +80,7 @@ const GROUNDED = [
   ['a dark theme with both light, drawn by the light rules', ['vscode-light'], 'both', '#2b9459', LIGHT_RED, '#00000008'],
   ['a light theme with both dark, drawn by the dark rules', ['vscode-dark'], 'both', '#5fb983', DARK_RED, '#00000042'],
 ];
-const pageIn = (classes, ground, place = 'side') => ({ classes, place, attrs: { 'data-agent': 'Claude Code', ...(ground ? { 'data-ground': ground } : {}) } });
+const pageIn = (classes, ground, place = 'side') => ({ classes, place, attrs: { 'data-agent': 'Claude Code', 'data-look': 'panel', ...(ground ? { 'data-ground': ground } : {}) } });
 
 test("on the editor's background, and by the other kind's rules, a change's green and red are the success and error marks", () => {
   for (const [what, classes, ground, green, red, well] of GROUNDED) {
@@ -107,17 +107,17 @@ test('without a ground, or on the side bar\'s, the green and red and the well ar
   }
   assert.equal(valueOf('--cc-code-well', pageIn(['vscode-light'], null)), 'var(--vscode-editor-background)', "a light theme's side bar keeps the editor's background as its well");
   assert.equal(valueOf('--cc-code-well', pageIn(['vscode-light'], null, 'tab')), '#00000008', 'and a tab the faint one');
-  const codex = { classes: ['vscode-dark'], place: 'side', attrs: { 'data-agent': 'Codex', 'data-ground': 'editor' } };
+  const codex = { classes: ['vscode-dark'], place: 'side', attrs: { 'data-agent': 'Codex', 'data-look': 'codex', 'data-ground': 'editor' } };
   assert.equal(valueOf('--cc-diff-add', codex), undefined, 'a Codex page');
 });
 
 test('the rules for a ground come after the ones they take the place of, at the same specificity', () => {
   const at = (s) => RULES.findIndex((r) => r.selector === s);
   for (const g of ['editor', 'both']) {
-    const s = `body[data-ground="${g}"]:not([data-agent="Codex"])`;
-    assert.ok(at(s) > at('body.vscode-dark:not([data-agent="Codex"])') && at(s) > at('body.vscode-light:not([data-agent="Codex"])'), `${g}: after the dark and light themes' green and red`);
-    assert.equal(compare(specificity(s), specificity('body.vscode-dark:not([data-agent="Codex"])')), 0);
+    const s = `body[data-ground="${g}"][data-look="panel"]`;
+    assert.ok(at(s) > at('body.vscode-dark[data-look="panel"]') && at(s) > at('body.vscode-light[data-look="panel"]'), `${g}: after the dark and light themes' green and red`);
+    assert.equal(compare(specificity(s), specificity('body.vscode-dark[data-look="panel"]')), 0);
   }
-  const well = ':root:not([data-place="tab"]) body.vscode-light[data-ground]:not([data-agent="Codex"])';
-  assert.ok(at(well) > at('body.vscode-light:not([data-agent="Codex"])') && at(well) > at(':root[data-place="tab"] body.vscode-light:not([data-agent="Codex"])'), "the well's after the light theme's and the tab's");
+  const well = ':root:not([data-place="tab"]) body.vscode-light[data-ground][data-look="panel"]';
+  assert.ok(at(well) > at('body.vscode-light[data-look="panel"]') && at(well) > at(':root[data-place="tab"] body.vscode-light[data-look="panel"]'), "the well's after the light theme's and the tab's");
 });

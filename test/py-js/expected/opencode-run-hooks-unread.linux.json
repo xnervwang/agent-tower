@@ -1,0 +1,10 @@
+{
+ "files": {
+  "chat/plans/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}",
+  "chat/plans/config.json": "{\"enabled\": true, \"brief\": true, \"tellTimeZone\": true, \"replyImages\": true, \"skillSearch\": \"on\"}",
+  "chat/plans/ses_df3c20000ffeFakeSession016.json": "{\n \"format\": 1,\n \"nodes\": [\n  {\n   \"title\": \"Port the reader\",\n   \"state\": \"doing\"\n  },\n  {\n   \"title\": \"Merge it?\",\n   \"state\": \"waiting\",\n   \"waitingOn\": \"user\",\n   \"question\": \"Merge it?\"\n  }\n ]\n}\n",
+  "t.jsonl": "{\"type\": \"usage\", \"timestamp\": \"<masked><masked>\", \"tokens\": 20000, \"window\": 200000}\n"
+ },
+ "status": 0,
+ "stdout": "{\"texts\": {<masked>\"\", <masked>\"\"}}\n"
+}

@@ -1,0 +1,593 @@
+{
+  "module": "peeking",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "files": "peeking-plan",
+  "calls": [
+    {
+      "function": "plan_lines",
+      "args": [
+        "{ROOT}/plans/p1.json"
+      ]
+    },
+    {
+      "function": "plan_lines",
+      "args": [
+        "{ROOT}/plans/p2.json"
+      ]
+    },
+    {
+      "function": "plan_lines",
+      "args": [
+        "{ROOT}/plans/p3.json"
+      ]
+    },
+    {
+      "function": "plan_lines",
+      "args": [
+        "{ROOT}/plans/p4.json"
+      ]
+    },
+    {
+      "function": "plan_lines",
+      "args": [
+        "{ROOT}/plans/p6.json"
+      ]
+    },
+    {
+      "function": "plan_lines",
+      "args": [
+        "{ROOT}/plans/p7.json"
+      ]
+    },
+    {
+      "function": "plan_lines",
+      "args": [
+        "{ROOT}/plans/p9.json"
+      ]
+    },
+    {
+      "function": "plan_lines",
+      "args": [
+        "{ROOT}/plans/p10.json"
+      ]
+    },
+    {
+      "function": "plan_lines",
+      "args": [
+        "{ROOT}/plans/missing.json"
+      ]
+    },
+    {
+      "function": "plan_lines",
+      "args": [
+        "{ROOT}/plans"
+      ]
+    },
+    {
+      "function": "plan_lines",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "plan_lines",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "brief_lines",
+      "args": [
+        "{ROOT}/plans/p5.json"
+      ]
+    },
+    {
+      "function": "brief_lines",
+      "args": [
+        "{ROOT}/plans/p6.json"
+      ]
+    },
+    {
+      "function": "brief_lines",
+      "args": [
+        "{ROOT}/plans/p7.json"
+      ]
+    },
+    {
+      "function": "brief_lines",
+      "args": [
+        "{ROOT}/plans/p8.json"
+      ]
+    },
+    {
+      "function": "brief_lines",
+      "args": [
+        "{ROOT}/plans/p1.json"
+      ]
+    },
+    {
+      "function": "brief_lines",
+      "args": [
+        "{ROOT}/plans/p3.json"
+      ]
+    },
+    {
+      "function": "brief_lines",
+      "args": [
+        "{ROOT}/plans/missing.json"
+      ]
+    },
+    {
+      "function": "brief_lines",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "model_lines",
+      "args": [
+        "{ROOT}/plans/p1.json"
+      ]
+    },
+    {
+      "function": "model_lines",
+      "args": [
+        "{ROOT}/plans/m2.json"
+      ]
+    },
+    {
+      "function": "model_lines",
+      "args": [
+        "{ROOT}/plans/m3.json"
+      ]
+    },
+    {
+      "function": "model_lines",
+      "args": [
+        "{ROOT}/plans/m4.json"
+      ]
+    },
+    {
+      "function": "model_lines",
+      "args": [
+        "{ROOT}/plans/missing.json"
+      ]
+    },
+    {
+      "function": "model_lines",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "model_lines",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-user.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-user0.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-other.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-ext.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-ext0.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-self.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111",
+        1700003600000
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-self.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111",
+        1700090000000
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-sup.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111",
+        1700000000000
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-sup.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111"
+      ],
+      "kwargs": {
+        "now_ms": 1700086400000
+      }
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-sup.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-supx.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111",
+        1700000000000
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-supnone.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111",
+        1700000000000
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-supcx.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "codex:Managed2",
+        1700000000000
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-empty.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/t-fmt0.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "codex:Managed2"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "{ROOT}/plans/none.json",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "codex:Managed2"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        "",
+        {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "22222222-0000-4000-8000-222222222222"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [
+        null,
+        {},
+        "22222222-0000-4000-8000-222222222222"
+      ]
+    },
+    {
+      "function": "title_line",
+      "args": [],
+      "kwargs": {
+        "plan": "{ROOT}/plans/t-user.json",
+        "table": {
+          "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa": {
+            "title": "Release supervisor",
+            "names": {
+              "11111111-0000-4000-8000-111111111111": "Fix the build"
+            }
+          },
+          "codex:019a-Thread1": {
+            "title": "",
+            "names": {
+              "codex:Managed2": "Port the parser"
+            }
+          }
+        },
+        "key": "11111111-0000-4000-8000-111111111111"
+      }
+    }
+  ]
+}

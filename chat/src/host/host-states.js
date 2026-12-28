@@ -10,7 +10,7 @@
  * that has not loaded the engines, as one opened only to look at the list, reads it too.
  *
  *   hostConversations({ instancesDir, engine, readStates, alive })
- *     [{ id, state, waitingFor, lastReplyAt, quietAt?, lastTurnByUser? }] of `engine`'s conversations in the newest instance whose process runs; [] when none
+ *     [{ id, state, waitingFor, lastReplyAt, quietAt?, lastTurnByUser?, lastTurnBySupervisor? }] of `engine`'s conversations in the newest instance whose process runs; [] when none
  *     runs or its file cannot be read
  *   watchHost({ instancesDir, readStates, alive, everyMs, onChange, setInterval, clearInterval })
  *     reads the file every `everyMs` and calls onChange() when what a conversation does or how many windows show it
@@ -37,6 +37,7 @@ function hostConversations({ instancesDir, engine, readStates, alive = processAl
     /* When its latest turn ended, when it answered with quiet replies only, which lastReplyAt leaves out. */
     if (Number(c.quietAt) > 0) row.quietAt = Number(c.quietAt);
     if (c.lastTurnByUser === false) row.lastTurnByUser = false;
+    if (c.lastTurnBySupervisor === true) row.lastTurnBySupervisor = true;
     out.push(row);
   }
   return out;

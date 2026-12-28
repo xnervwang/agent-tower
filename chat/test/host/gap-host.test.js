@@ -91,7 +91,7 @@ test('@ references: relative inside a workspace folder, absolute outside, with l
   assert.deepEqual(mentions.linesOf({ start: { line: 2, character: 0 }, end: { line: 4, character: 0 } }), { startLine: 3, endLine: 4 }, 'a selection that ends at the start of a line does not include that line');
 });
 
-test('refsOfFiles adds a folder as @<folder>/, leaves out missing paths and workspace folders, and its note says when nothing was added', (t) => {
+test('refsOfFiles adds a folder as @<folder>/, leaves out missing paths and workspace folders, and its note names the paths it left out', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-refs-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'src'));
@@ -103,9 +103,10 @@ test('refsOfFiles adds a folder as @<folder>/, leaves out missing paths and work
   assert.deepEqual(got.refs.map((r) => r.token), ['@src/a.js#L2', '@src/', '@b.txt'], 'the selected lines of one file, the folder, the whole of the other');
   assert.deepEqual(got.refs[1], { path: path.join(root, 'src'), name: 'src', rel: 'src', token: '@src/', folder: true });
   assert.equal(got.folders, 1);
-  assert.equal(got.note, '', 'nothing to say when some were added');
+  assert.equal(got.note, `This path is not on this machine, so it was not added: ${path.join(root, 'gone.txt')}.`, 'the missing path is named, though others were added');
   assert.deepEqual(mentions.refsOfFiles([root], { folders: [root] }), { refs: [], folders: 0, note: 'There is no file to add.' }, 'a workspace folder is not added');
-  assert.equal(mentions.refsOfFiles([path.join(root, 'gone.txt')], { folders: [root] }).note, 'There is no file to add.');
+  assert.equal(mentions.refsOfFiles([path.join(root, 'gone.txt')], { folders: [root] }).note, `This path is not on this machine, so it was not added: ${path.join(root, 'gone.txt')}.`,
+    'with nothing added, the path is named too');
 });
 
 test('the lines a reference names are read from the editor\'s text, else from disk, and cut at the limit', (t) => {
@@ -266,7 +267,7 @@ test('a detached command is listed once, by the top of its tree: the processes i
   assert.deepEqual(all.get('ses_other').detached.map((d) => d.pid), [778, 812]);
 });
 
-test('one reading of /proc sorts every conversation\'s processes, and is shared by the conversations that ask within a moment', (t) => {
+test('one reading of /proc sorts every conversation\'s processes, and is shared by the conversations that ask within a moment', async (t) => {
   const session = 'ses_dedf90000ffeFakeSession008';
   const proc = fakeProc(t, session);
   const all = detached.scanSessions({ rootPid: 500, proc, self: 99999 });
@@ -276,20 +277,20 @@ test('one reading of /proc sorts every conversation\'s processes, and is shared 
   let reads = 0;
   const clock = { at: 1000 };
   const scanner = detached.createScanner({ scan: (o) => { reads++; return detached.scanSessions({ ...o, proc, self: 99999 }); }, now: () => clock.at });
-  assert.deepEqual(scanner.of(session, { rootPid: 500 }).detached.map((d) => d.pid), [777]);
-  assert.deepEqual(scanner.of('ses_other', { rootPid: 500 }).detached.map((d) => d.pid), [778]);
-  assert.deepEqual(scanner.of('ses_none', { rootPid: 500 }), { detached: [], runs: [] });
+  assert.deepEqual((await scanner.of(session, { rootPid: 500 })).detached.map((d) => d.pid), [777]);
+  assert.deepEqual((await scanner.of('ses_other', { rootPid: 500 })).detached.map((d) => d.pid), [778]);
+  assert.deepEqual(await scanner.of('ses_none', { rootPid: 500 }), { detached: [], runs: [] });
   assert.equal(reads, 1, 'three conversations, one reading');
   clock.at += detached.KEEP_MS - 1;
-  scanner.of(session, { rootPid: 500 });
+  await scanner.of(session, { rootPid: 500 });
   assert.equal(reads, 1);
   clock.at += 1;
-  scanner.of(session, { rootPid: 500 });
+  await scanner.of(session, { rootPid: 500 });
   assert.equal(reads, 2, 'read again once it is older than KEEP_MS');
-  scanner.of(session, { rootPid: 600 });
+  await scanner.of(session, { rootPid: 600 });
   assert.equal(reads, 3, 'and for another OpenCode process');
   scanner.drop();
-  scanner.of(session, { rootPid: 600 });
+  await scanner.of(session, { rootPid: 600 });
   assert.equal(reads, 4, 'and after drop()');
 });
 

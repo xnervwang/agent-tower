@@ -145,7 +145,7 @@ test("the block in the sidebar takes the side bar's background; one that failed 
   await again;
 });
 
-test("a restored tab that gives way to a tab under its title shows no block, so that the block shows once, in the tab that gets the page", async () => {
+test("a restored tab that gives way to a tab under its title shows no block: only the tab that gets the page shows it", async () => {
   let readState = null, keepIt = null;
   const s = setup({ deps: { renameRestored: (uri, keep, read) => { readState = read; keepIt = keep; return true; } } });
   const panel = control.panel();
@@ -169,7 +169,7 @@ test("a restored tab that gives way to a tab under its title shows no block, so 
   await flush();
 });
 
-test('VS Code is given a resolve that ends as soon as the tab has the block; settled() ends with the opening', async () => {
+test('the resolve VS Code waits on ends as soon as the tab has the block; settled() ends once the conversation has opened', async () => {
   const s = setup();
   const panel = control.panel();
   const r = s.provider.resolveShown(s.provider.openCustomDocument(uriOf(A)), panel);

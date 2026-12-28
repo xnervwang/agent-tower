@@ -17,9 +17,10 @@ const E = require('../../media/claude-edit-failure.js');
 const N = require('../../media/claude-tool-notes.js');
 const vm = require('../../src/ui/view-model');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-edit-failure.css'), 'utf8');
 const NOTES_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-tool-notes.css'), 'utf8');
 
@@ -219,14 +220,14 @@ test('the view model gives a call\'s row the engine\'s fileRefusal and inputChan
 });
 
 test('chat.js says Failed and places the words before the line folds them; the page loads the part in its place', () => {
-  assert.match(PAGE, /const EF = AGENT !== 'Codex' && window\.ClaudeEditFailure \? window\.ClaudeEditFailure : null;/);
+  assert.match(PAGE, /const EF = LOOK === 'panel' && window\.ClaudeEditFailure \? window\.ClaudeEditFailure : null;/);
   const failedAt = PAGE.indexOf("const failedWord = EF && !declined ? EF.failedWord(item, AGENT) : '';");
   const wordAt = PAGE.indexOf('else if (failedWord) entry.state.textContent = failedWord;');
   const emptyAt = PAGE.indexOf("else if (item.state === 'error' || waiting) entry.state.textContent = '';");
   assert.ok(failedAt > 0 && wordAt > failedAt && emptyAt > wordAt, 'Failed comes before the empty state of a failed row');
   assert.match(PAGE, /entry\.state\.classList\.toggle\('ef-word', !!failedWord\);/);
   const paintAt = PAGE.indexOf('if (EF) EF.paint(entry, item, AGENT);');
-  const notesAt = PAGE.indexOf('window.ClaudeToolNotes.paint(entry, item, { refill: () => fill(entry, entry.item) })');
+  const notesAt = PAGE.indexOf('if (toolNotes) toolNotes(entry, item);');
   assert.ok(paintAt > 0 && notesAt > paintAt, 'the boxes are placed before the line is drawn');
   const toolCase = PAGE.lastIndexOf("case 'tool': {", paintAt);
   assert.ok(toolCase > 0 && PAGE.indexOf("case 'subagent':", toolCase) > notesAt, 'in the tool row\'s drawing');
@@ -236,20 +237,20 @@ test('chat.js says Failed and places the words before the line folds them; the p
 
 test('the style sheets draw the pill, the arrow, the box and the line as the panel does', () => {
   const rule = (sheet, sel) => { const i = sheet.indexOf(`${sel} {`); assert.ok(i >= 0, `${sel} has a rule`); return sheet.slice(i, sheet.indexOf('}', i)); };
-  const pill = rule(CSS, 'body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word');
+  const pill = rule(CSS, 'body[data-look="panel"] .tool-head > .tool-state.ef-word');
   for (const d of ['font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);', 'background: color-mix(in srgb, var(--ef-error-mark) 24%, transparent);', 'color: var(--ef-error-label);',
     'border-radius: 1em;', 'padding-inline: .5em;', 'font-weight: 500;', 'outline-offset: -1px;']) assert.ok(pill.includes(d), d);
-  assert.ok(rule(CSS, 'body.vscode-light:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word').includes('15%, transparent'));
-  const hc = rule(CSS, 'body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word');
+  assert.ok(rule(CSS, 'body.vscode-light[data-look="panel"] .tool-head > .tool-state.ef-word').includes('15%, transparent'));
+  const hc = rule(CSS, 'body.vscode-high-contrast[data-look="panel"] .tool-head > .tool-state.ef-word');
   for (const d of ['background: none;', 'outline-color: var(--cc-error-text);', 'color: var(--cc-error-text);']) assert.ok(hc.includes(d), d);
   assert.match(CSS, /--ef-error-mark: oklch\(from var\(--cc-error\) clamp\(\.65, l, \.68\) max\(c, \.19\) h \/ 1\);/);
   assert.match(CSS, /--ef-error-label: oklch\(from var\(--cc-error-text\) \.85 min\(c, \.11\) h\);/);
   /* The caret after Failed is the new look's, drawn by the button that folds the change (claude-failed-fold.test.js):
      no rule draws the icon font's arrow there. */
   assert.ok(!/\.tool-state\.ef-word\) > \.chev/.test(CSS), "no rule draws the row's arrow after Failed");
-  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word::before').includes('display: none;'), 'nor one before it');
-  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
-  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
+  assert.ok(rule(CSS, 'body[data-look="panel"] .tool-head > .tool-state.ef-word::before').includes('display: none;'), 'nor one before it');
+  assert.ok(rule(CSS, 'body[data-look="panel"] .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
+  assert.ok(rule(CSS, 'body[data-look="panel"] .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
   const line = rule(NOTES_CSS, '.tool > .cn-why');
   assert.ok(line.includes('margin-top: 2px;') && line.includes('font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);'));
   assert.ok(rule(NOTES_CSS, '.tool .cn-why-btn').includes('color: var(--cc-primary, var(--vscode-foreground));'));

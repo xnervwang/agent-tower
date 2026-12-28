@@ -11,6 +11,11 @@
  * before any other request goes; init's own requests go through `direct`. When the connection drops, the requests
  * waiting on it fail with code 'disconnected', and while shouldReconnect() says so it connects again every
  * reconnectMs, starting a host again if none answers; onReconnect(hello) follows each connection after the first.
+ *
+ * unreached(e) says, in words for the user, why no host took a request that failed with `e`: the error this side gave
+ * when it could not reach a host, lost the connection to it or was turned away in the handshake, or a host's own answer
+ * that it is stopping. Any other answer of a host, as an engine's error, is not one, whatever its code: a program that
+ * could not be started has the code ENOENT too.
  */
 const crypto = require('crypto');
 const net = require('net');
@@ -24,7 +29,30 @@ const GONE = new Set(['ENOENT', 'ECONNREFUSED', 'ENOTSOCK', 'EPIPE', 'ECONNRESET
    still stopping, and left. */
 const START_AGAIN_MS = 3000;
 
-function fail(code, message) { const e = new Error(message); e.code = code; return e; }
+/* The mark of an error this side gave because no host took the request (unreached()). An answer of a host is made by
+   wire.js errorIn() and never has it. */
+const UNREACHED = Symbol('no host took it');
+function marked(e) {
+  if (e && typeof e === 'object') { try { Object.defineProperty(e, UNREACHED, { value: true }); } catch (_) { /* a frozen error stays unmarked */ } }
+  return e;
+}
+function fail(code, message) { const e = new Error(message); e.code = code; return marked(e); }
+
+/* Why, by the code of an error this side gave; a code of the system's not named here is given as it is. */
+const WHY = Object.freeze({
+  ENOENT: 'it is not running', ENOTSOCK: 'it is not running', notRunning: 'it has been stopped', ECONNREFUSED: 'it refused the connection',
+  timedOut: 'it did not answer', closed: 'the connection to it was lost', disconnected: 'the connection to it was lost',
+  ECONNRESET: 'the connection to it was lost', EPIPE: 'the connection to it was lost', stopping: 'it is stopping',
+  EACCES: 'this window is not allowed to connect to it', EPERM: 'this window is not allowed to connect to it',
+  denied: 'it could not be verified', noSecret: 'it could not be verified', tooOld: 'it runs a version this window cannot talk to',
+});
+function unreached(e) {
+  if (!e || typeof e !== 'object') return '';
+  const code = typeof e.code === 'string' ? e.code : '';
+  if (e[UNREACHED] !== true && code !== 'stopping') return '';
+  if (Object.prototype.hasOwnProperty.call(WHY, code)) return WHY[code];
+  return /^[A-Za-z]{1,32}$/.test(code) ? `the connection to it failed (${code})` : 'the connection to it failed';
+}
 
 /*
  * Connects to the entry `d.socket` and goes through the handshake. Resolves { sock, hello, take(fn) }: `take` gets
@@ -47,7 +75,7 @@ function handshake(d, { version = '', protocols = PROTOCOLS, timeoutMs = 10000, 
       if (err) { try { s.destroy(); } catch (_) { /* gone */ } reject(err); } else resolve(v);
     }
     s.setEncoding('utf8');
-    s.on('error', (e) => done(e));
+    s.on('error', (e) => done(marked(e)));
     s.on('close', () => done(fail('closed', 'the conversation host closed the connection')));
     s.on('data', lineReader((m) => {
       if (stage === 0) {
@@ -62,7 +90,7 @@ function handshake(d, { version = '', protocols = PROTOCOLS, timeoutMs = 10000, 
       }
       if (stage === 1) {
         if (m.id !== 0) return;
-        if (m.error) { done(errorIn(m.error)); return; }
+        if (m.error) { done(marked(errorIn(m.error))); return; }
         const h = m.result || {};
         if (!sameProof(h.proof, proof(secret, mine))) { done(fail('denied', 'the conversation host could not prove it is the instance it named')); return; }
         if (!settle(protocols, { min: h.protocol, max: h.protocol })) { done(fail('tooOld', `the conversation host chose protocol ${h.protocol}`)); return; }
@@ -161,10 +189,12 @@ function createClient(deps) {
           return hello;
         } catch (e) {
           if (got) { try { got.sock.destroy(); } catch (_) { /* gone */ } }
-          if (!GONE.has(e && e.code) || Date.now() > until) throw e;
+          if (!GONE.has(e && e.code)) throw e;
           const may = !deps.mayStart || deps.mayStart();
-          /* One that is stopping still answers: it is waited for before saying that none runs. */
+          /* One that is stopping still answers: it is waited for before saying that none runs. A host that is not to be
+             started is said to be stopped however long the try took: connectMs is the time a started one has to answer. */
           if (!may && !(e && e.code === 'stopping')) throw fail('notRunning', 'no conversation host runs, and none is started now');
+          if (Date.now() > until) throw e;
           if (may && deps.start && (!startedAt || Date.now() - startedAt >= START_AGAIN_MS)) {
             startedAt = Date.now();
             try { await deps.start(); } catch (err) { log(`starting the conversation host: ${err.message}`); }
@@ -204,4 +234,4 @@ function createClient(deps) {
   };
 }
 
-module.exports = { createClient, handshake, GONE };
+module.exports = { createClient, handshake, unreached, GONE };

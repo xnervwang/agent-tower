@@ -1,0 +1,13 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/cfg//x/../y/plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}/cfg//x/../y/scratch\\-work-repo\\5e000000-0000-0000-0000-000000000001"
+  },
+  {
+   "value": "{ROOT}/cfg//x/../y/scratch\\-a-b\\5e000000-0000-0000-0000-000000000001"
+  }
+ ]
+}

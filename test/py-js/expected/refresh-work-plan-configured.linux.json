@@ -1,0 +1,54 @@
+{
+ "calls": [
+  {
+   "value": [
+    "global.anthropic.claude-opus-5-5[1m]"
+   ]
+  },
+  {
+   "value": [
+    "a",
+    "f"
+   ]
+  },
+  {
+   "value": [
+    "été"
+   ]
+  },
+  {
+   "value": [
+    "global.anthropic.claude-opus-5-5[1m]"
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    "été"
+   ]
+  },
+  {
+   "value": [
+    "env-model",
+    "global.anthropic.claude-opus-5-5[1m]"
+   ]
+  }
+ ]
+}

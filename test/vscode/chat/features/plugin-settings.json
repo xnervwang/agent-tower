@@ -1,0 +1,17 @@
+{
+  "id": "plugin-settings",
+  "what": "What the token mode gives the plugin: Interface unloads it, and in Custom agentTower.chat.workPlan, conversationBrief and tellOpenCodeYourTimeZone off are written into its config.json",
+  "steps": [
+    "plan"
+  ],
+  "looks": [
+    "08-interface-mode"
+  ],
+  "settings": [
+    "agentTower.chat.workPlan",
+    "agentTower.chat.conversationBrief",
+    "agentTower.chat.tellOpenCodeYourTimeZone"
+  ],
+  "commands": [],
+  "views": []
+}

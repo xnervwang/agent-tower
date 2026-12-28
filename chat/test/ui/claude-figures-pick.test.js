@@ -144,7 +144,7 @@ test("the engine's account gives the model's window beside a lower one it counts
 });
 
 test("a reply's share is of the model's window the account gives beside its lower one, and of the turn's once the account gives none", () => {
-  const ev = (u) => ({ type: 'context', used: u.totalTokens, window: contextOf(u).maxTokens, modelWindow: contextOf(u).modelWindow, autoCompactAt: 1 });
+  const ev = (u) => ({ type: 'context', used: u.totalTokens, window: contextOf(u).maxTokens, modelWindow: contextOf(u).modelWindow, autoCompactAt: contextOf(u).autoCompactAt });
   const run = (account) => vm.reduceAll([...START, OPUS, account,
     ...turn('t1', 'claude/claude-opus-5-5[1m]', 19726)], vm.initialState(), 6000);
   const midway = vm.reduceAll([...START, OPUS, ev(AHEAD), { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5[1m]', effort: 'medium' },

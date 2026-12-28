@@ -1,0 +1,193 @@
+{
+ "calls": [
+  {
+   "value": [
+    "1. [doing] Fix the test",
+    "1.2. [todo] 2.0",
+    "1.2.1. [parked] deep",
+    "1.4. [waiting] \n     question for the user: ['Merge', 1.0, {'a': 2.5}]",
+    "2. [waiting] Merge?\n     question for the user: Merge it now?",
+    "3. [discussing] Ask",
+    "4. [waiting] ",
+    "6. [todo] 7",
+    "8. [todo] Q\n     question for the user: 3.25e-07"
+   ]
+  },
+  {
+   "value": [
+    "1. [todo] NaN plan"
+   ]
+  },
+  {
+   "value": [
+    "(no work plan)"
+   ]
+  },
+  {
+   "value": [
+    "(no open rows)"
+   ]
+  },
+  {
+   "value": [
+    "(no open rows)"
+   ]
+  },
+  {
+   "value": [
+    "(no open rows)"
+   ]
+  },
+  {
+   "value": [
+    "(no work plan)"
+   ]
+  },
+  {
+   "value": [
+    "(no work plan)"
+   ]
+  },
+  {
+   "value": [
+    "(no work plan)"
+   ]
+  },
+  {
+   "value": [
+    "(no work plan)"
+   ]
+  },
+  {
+   "value": [
+    "(no work plan)"
+   ]
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": [
+    "brief:",
+    "  summary: Fixing the flaky build test, with spaces. 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "  doing: Running it on Windows",
+    "  next: nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    "brief:",
+    "  doing: only doing"
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    "Model: Model X (model-x), effort high",
+    "It can switch to: Model Y (model-y; low/high), model-z (model-z)",
+    "Changed at a supervisor's request: by \"Release supervisor\" at 2023-11-14 22:13 UTC, from model-w low."
+   ]
+  },
+  {
+   "value": [
+    "Model: the agent's default model",
+    "Changed at a supervisor's request: by a supervisor, from the agent's default model."
+   ]
+  },
+  {
+   "value": [
+    "Model: m3 (m3)",
+    "Changed at a supervisor's request: by codex:Sup1, from the agent's default model max."
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": "title: \"Users title\", set by the user at 2023-11-14 22:13 UTC; suggest a change instead of renaming it."
+  },
+  {
+   "value": "title: \"No time\", set by the user; suggest a change instead of renaming it."
+  },
+  {
+   "value": "title: \"Odd by\", set by the user at 2023-11-14 22:13 UTC; suggest a change instead of renaming it."
+  },
+  {
+   "value": "title: \"Auto title\", set automatically by its agent or extension at 2023-11-14 22:13 UTC."
+  },
+  {
+   "value": "title: \"Auto title\", set automatically by its agent or extension."
+  },
+  {
+   "value": "title: \"Self title\", set by the conversation itself at 2023-11-14 22:13 UTC; not to be renamed again before 2023-11-15 22:13 UTC unless the user asks."
+  },
+  {
+   "value": "title: \"Self title\", set by the conversation itself at 2023-11-14 22:13 UTC."
+  },
+  {
+   "value": "title: \"Sup title\", set by the supervisor \"Release supervisor\" (aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa) at 2023-11-14 22:13 UTC; not to be renamed again before 2023-11-15 22:13 UTC unless the user asks."
+  },
+  {
+   "value": "title: \"Sup title\", set by the supervisor \"Release supervisor\" (aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa) at 2023-11-14 22:13 UTC."
+  },
+  {
+   "value": "title: \"Sup title\", set by the supervisor \"Release supervisor\" (aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa) at 2023-11-14 22:13 UTC."
+  },
+  {
+   "value": "title: \"Sup title\", set by the supervisor weird name at 2023-11-14 22:13 UTC; not to be renamed again before 2023-11-15 22:13 UTC unless the user asks."
+  },
+  {
+   "value": "title: \"Sup title\", set by a supervisor at 2023-11-14 22:13 UTC; not to be renamed again before 2023-11-15 22:13 UTC unless the user asks."
+  },
+  {
+   "value": "title: \"Codex set\", set by the supervisor codex:019a-Thread1 at 2023-11-14 22:13 UTC; not to be renamed again before 2023-11-15 22:13 UTC unless the user asks."
+  },
+  {
+   "value": "title: \"Fix the build\"; who set it is not recorded."
+  },
+  {
+   "value": "title: \"Port the parser\"; who set it is not recorded."
+  },
+  {
+   "value": "title: \"Fix the build\"; who set it is not recorded."
+  },
+  {
+   "value": "title: \"Port the parser\"; who set it is not recorded."
+  },
+  {
+   "value": "title: who set it is not recorded."
+  },
+  {
+   "value": "title: who set it is not recorded."
+  },
+  {
+   "value": "title: \"Users title\", set by the user at 2023-11-14 22:13 UTC; suggest a change instead of renaming it."
+  }
+ ]
+}

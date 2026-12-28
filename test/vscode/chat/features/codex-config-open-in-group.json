@@ -1,0 +1,18 @@
+{
+  "id": "codex-config-open-in-group",
+  "what": "Open config.toml in the Codex Settings tab opens config.toml as one more tab of the Settings tab's group, as Codex's settings page opens it with vscode.open and no options: with the Settings tab opened from the Settings menu of a Codex conversation whose group is locked, config.toml goes to that same group by its number, a preview tab in front with the focus in its editor, every tab of the group still there, no new group beside it, the group the editor's whole width and the Settings tab as wide as before once in front again; a Configuration warning's Open file and Open Codex config.toml with the Settings tab in front go to that group too (held by the unit check chat/test/ui/codex-panel-cxconfigopen.test.js)",
+  "steps": [
+    "cx-configopen"
+  ],
+  "looks": [
+    "cx-configopen-1-config-in-group"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.openCodexSettings"
+  ],
+  "views": []
+}

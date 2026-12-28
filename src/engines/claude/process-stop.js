@@ -48,6 +48,7 @@ const { startOf, parentOf, descendsFrom } = require('./processes');
 const { statNow, startsMatch } = require('./left-running');
 const { isLocal, claudeRecordElsewhere } = require('./machine');
 const { stopOnWindows } = require('./win-stop');
+const procScan = require('../../proc-scan');
 
 const GRACE_MS = 3000;
 const STOP_WAIT_MS = 5000;
@@ -148,11 +149,13 @@ function shellCommand(args) {
   const a = AFTER.exec(args);
   return a ? a[1] : null;
 }
-/* The Bash tool shells under process `pid`, none under another of them: [{ pid, start, command }], oldest pid first. */
-function shellsUnder(pid, table, proc) {
+/* The Bash tool shells under process `pid`, none under another of them: [{ pid, start, command }], oldest pid first.
+   Read here at once: what the child process of src/proc-scan.js runs (its job `shells`). `opts` is its readable()'s:
+   whose command lines are read, and which are left out. */
+function shellsUnder(pid, table, proc, opts = {}) {
   const found = [];
   for (const [q, st] of table) {
-    if (q === pid || st.state === 'Z' || !isUnder(table, q, pid)) continue;
+    if (q === pid || st.state === 'Z' || !isUnder(table, q, pid) || !procScan.readable(proc, q, opts)) continue;
     let a = [];
     try { a = fs.readFileSync(path.join(proc, String(q), 'cmdline'), 'utf8').split('\0').filter(Boolean); } catch (_) { continue; }
     if (a.length < 2 || !SHELLS.has(path.basename(a[0]))) continue;
@@ -162,6 +165,12 @@ function shellsUnder(pid, table, proc) {
   const pids = new Set(found.map((s) => s.pid));
   const nested = (s) => { for (let p = table.get(s.pid).ppid, i = 0; p > 1 && p !== pid && i < MAX_DEPTH; i++, p = (table.get(p) || {}).ppid) if (pids.has(p)) return true; return false; };
   return found.filter((s) => !nested(s)).sort((x, y) => x.pid - y.pid);
+}
+/* Promise of shellsUnder() for process `pid` of `proc`, read in a child process by `runner` (src/proc-scan.js, this
+   process's by default); null when the reading did not finish in time or could not be made. */
+async function shellsAway(pid, { proc = '/proc', runner = procScan.runner() } = {}) {
+  const r = await runner.run('shells', { pid: Number(pid), proc });
+  return r.ok && Array.isArray(r.value) ? r.value : null;
 }
 
 const typeOf = (type) => { const t = str(type); return /bash|shell/i.test(t) ? 'command' : /agent/i.test(t) ? 'subagent' : /monitor/i.test(t) ? 'monitor' : clip(t, 40); };
@@ -291,7 +300,11 @@ async function stopOne(sessionId, p, deps = {}) {
   const t = identify(id, p, { homes, conversations: [...conversations], self, proc, platform, start, alive });
   if (t.reason) return no(t.reason);
   const table = platform === 'linux' ? processTable(proc) : null;
-  const shells = table ? shellsUnder(t.pid, table, proc) : [];
+  let shells = [];
+  if (table) {
+    shells = await shellsAway(t.pid, { proc, runner: deps.runner || procScan.runner() });
+    if (!shells) { try { log(`the shells under process ${t.pid} of ${id} could not be read in time: it is stopped without them`); } catch (_) { /* not logged */ } shells = []; }
+  }
   const work = workOf({ sessionId: id, pid: t.pid, homes, transcript, table, shells, platform, proc });
   const pause = { pollMs, wait };
   if (t.own) {
@@ -343,4 +356,4 @@ async function stopProcess(sessionId, p, deps = {}) {
   }
 }
 
-module.exports = { stopProcess, identify, inboxOf, workOf, shellsUnder, processTable, shellCommand, fromTranscript, GRACE_MS, STOP_WAIT_MS, MAX_WORK };
+module.exports = { stopProcess, identify, inboxOf, workOf, shellsUnder, shellsAway, processTable, shellCommand, fromTranscript, GRACE_MS, STOP_WAIT_MS, MAX_WORK };

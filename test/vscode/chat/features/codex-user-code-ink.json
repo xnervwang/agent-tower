@@ -1,0 +1,13 @@
+{
+  "id": "codex-user-code-ink",
+  "what": "Code in your message's words on a Codex page in the colour of the words, as Codex's own page draws it, rather than the colour VS Code gives code in a web view",
+  "steps": [
+    "cx-messages-edit"
+  ],
+  "looks": [
+    "cxm15-user-code-ink"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

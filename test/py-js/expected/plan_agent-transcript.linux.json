@@ -1,0 +1,232 @@
+{
+ "calls": [
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "Hello, world."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "é😀 \u0000"
+  },
+  {
+   "value": "55.0-0.001e+161e-050.0001123456789.125inf"
+  },
+  {
+   "value": "naninf-infNoneTrueFalse"
+  },
+  {
+   "value": "[1, 2.0, \"it's\", 'a\"b', 'é\\u200b\\x85\\ud800😀\\x7f\\t', None, {'k': [True]}]{}[]"
+  },
+  {
+   "value": "after NaN"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "spaced"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "last key wins"
+  },
+  {
+   "value": "proto"
+  },
+  {
+   "value": "esc / \b\f\n\r\t Aé"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "numbers"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'int' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'float' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'bool' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'float' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": 51500
+  },
+  {
+   "value": 1200
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 7
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": -3
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": null
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": null
+  }
+ ]
+}

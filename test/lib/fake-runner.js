@@ -14,7 +14,8 @@
  * Each program is { proc, out (Buffer of its output), state (its checkpoint), states (every checkpoint kept, in order),
  * lines (what was written to its standard input, one per line), kept (for each of those lines, how many checkpoints had
  * been kept before it was written), ends (how many times that input was closed), stops, exited, view (the child reading
- * it now) }.
+ * it now) }. hold(prog) keeps what the program writes from reaching the child reading it, as a slow pipe would, until
+ * release(prog) gives it all over, and its exit after that.
  */
 const cp = require('child_process');
 const { EventEmitter } = require('events');
@@ -100,13 +101,13 @@ function createFakeRunners({ spawnProcess = cp.spawn } = {}) {
     proc.stdout.on('data', (d) => {
       prog.out = Buffer.concat([prog.out, d]);
       const v = prog.view;
-      if (v && v.following && !v.detached) { v.stdout.write(d); v.position = prog.out.length; }
+      if (v && v.following && !v.detached && !prog.held) { v.stdout.write(d); v.position = prog.out.length; }
     });
     proc.stderr.on('data', (d) => { const v = prog.view; if (v && !v.detached) v.stderr.write(d); });
     /* Every child still reading it hears its exit, as each connection to a runner does. */
     proc.on('exit', (code, signal) => {
       prog.exited = { code, signal };
-      setImmediate(() => { for (const v of prog.views) if (v.following && !v.detached) ended(prog, v); });
+      setImmediate(() => { if (!prog.held) for (const v of prog.views) if (v.following && !v.detached) ended(prog, v); });
     });
     const child = viewOf(prog, null);
     prog.view = child;
@@ -120,6 +121,14 @@ function createFakeRunners({ spawnProcess = cp.spawn } = {}) {
     /* The next host's child of `prog`, with its checkpoint, reading nothing until follow(). */
     takeOver(prog) { return viewOf(prog, prog.state ? JSON.parse(JSON.stringify(prog.state)) : null); },
     keepFrom(prog, n) { prog.keptFrom = Math.max(prog.keptFrom, n); },
+    hold(prog) { prog.held = true; },
+    release(prog) {
+      if (!prog.held) return;
+      prog.held = false;
+      const v = prog.view;
+      if (v && v.following && !v.detached && v.position < prog.out.length) { v.stdout.write(prog.out.subarray(v.position)); v.position = prog.out.length; }
+      if (prog.exited) setImmediate(() => { for (const x of prog.views) if (x.following && !x.detached) ended(prog, x); });
+    },
     /* Stops every program still running. */
     stopAll() { for (const p of programs) if (!p.exited) { try { p.proc.kill('SIGKILL'); } catch (_) { /* gone */ } } },
   };

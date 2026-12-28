@@ -1,0 +1,16 @@
+{
+  "id": "agent-files",
+  "what": "The Agent Files view, alone in its activity bar container drawn as the library codicon, in a window of its own on a home made with a few agents' files: the User, Workspace and Plugins groups, a folder several agents read naming them, a linked folder saying where it points, a skill's hover with its description; New Skill and New Rule, Rename with the name in SKILL.md following, Delete that asks first and moves to a trash, a plugin's skill opened with its notice, Copy Path and Refresh. Its commands are the core's, in test/vscode/features/agent-files.json",
+  "steps": [
+    "agent-files"
+  ],
+  "looks": [
+    "agent-files-01-activity-bar",
+    "agent-files-02-sidebar",
+    "agent-files-03-delete",
+    "agent-files-04-plugin-note"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -6,13 +6,16 @@
 /*
  * Tests for how a turn that failed because its agent's program could not be started reads on the page: an error of
  * kind 'notStarted' (src/contracts.js) shows its message alone, which says what happened and what to change, where an
- * error of the model keeps its label; and how one whose program quit while it ran is told of.
+ * error of the model keeps its label; how one whose program is not installed (kind 'notInstalled') reads the same, its
+ * row carrying the marks that say so (notInstalled, engine) for the page; and how one whose program quit while it ran
+ * is told of.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('../../src/ui/view-model');
 const { ERROR_KINDS } = require('../../src/contracts');
 const engine = require('../../../src/engines/contract');
+const P = require('../../media/chat.js');
 
 const NOT_FOUND = 'Claude Code was not found at /opt/claude/bin/claude. Install it, or set agentTower.chat.claude.channels to where it is.';
 
@@ -68,8 +71,30 @@ test('a Claude Code or OpenCode program that quit while a turn ran is told of ov
 });
 
 test('the kinds are in both contracts', () => {
-  for (const kind of ['notStarted', 'exited']) {
+  for (const kind of ['notStarted', 'notInstalled', 'exited']) {
     assert.ok(ERROR_KINDS.includes(kind), kind);
     assert.ok(engine.ERROR_KINDS.includes(kind), kind);
   }
+});
+
+test('a program that is not installed reads as one that could not start, and its row carries both marks, whatever the engine', () => {
+  const WORDS = 'The program was not found. Install it, or set where it is in the settings.';
+  const rowOf = (error, eng) => ended(error, eng).items.find((it) => it.turnError);
+  for (const eng of ['claude', 'opencode']) {
+    const row = rowOf({ kind: 'notInstalled', notInstalled: true, engine: eng, message: WORDS }, eng);
+    assert.deepEqual({ text: row.text, level: row.level, cause: row.cause, notInstalled: row.notInstalled, engine: row.engine },
+      { text: WORDS, level: 'error', cause: 'notInstalled', notInstalled: true, engine: eng }, eng);
+    const was = rowOf({ kind: 'notStarted', message: WORDS }, eng);
+    assert.equal(row.text, was.text, `${eng}: the same words as a start that failed, with no label`);
+    assert.deepEqual(P.errorWays(row), P.errorWays(was), `${eng}: and the same ways on under it`);
+    assert.deepEqual(P.errorWays(row), [], `${eng}: none`);
+  }
+  /* A Codex turn's row has no cause; the marks go with it all the same. */
+  const cx = rowOf({ kind: 'notStarted', notInstalled: true, engine: 'codex', message: 'Codex is not installed.' }, 'codex');
+  assert.deepEqual([cx.notInstalled, cx.engine, cx.cause], [true, 'codex', undefined]);
+  assert.equal(rowOf({ kind: 'notInstalled', message: WORDS }, 'antigravity').notInstalled, true, 'an error of kind notInstalled marks its row even where the engine left the mark out');
+  const plain = rowOf({ kind: 'notStarted', message: WORDS }, 'opencode');
+  assert.deepEqual(['notInstalled' in plain, 'engine' in plain], [false, false], 'a start that failed for another reason has neither');
+  assert.deepEqual(['notInstalled' in rowOf({ kind: 'notStarted', notInstalled: 'yes', engine: 7, message: WORDS }, 'opencode'), 'engine' in rowOf({ kind: 'notStarted', engine: 7, message: WORDS }, 'opencode')],
+    [false, false], 'marks of the wrong type are left out');
 });

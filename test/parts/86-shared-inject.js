@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * The shape of the injected plan on each turn, run with each agent's plan_agent.py.
+ * The shape of the injected plan on each turn, run with each agent's plan_agent.js in a copy of that agent's plugin
+ * (which node build/copies.js makes from shared/plugin/).
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -14,17 +15,13 @@ const AGENTS = ['claude', 'codex'];
 const SID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const CAP = 6000;
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const shared = path.join(root, 'shared', 'plugin');
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the injection hook was not run'); return; }
+module.exports = async ({ eq, tmp, root }) => {
   const now = Date.now() / 1000;
   const iso = (sec) => new Date(sec * 1000).toISOString().replace(/\.\d+Z$/, '+00:00');
   for (const agent of AGENTS) {
-    const hooks = path.join(tmp(`inject-hooks-${agent}`), 'hooks');
-    fs.mkdirSync(hooks, { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-    fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+    const plugin = tmp(`inject-plugin-${agent}`);
+    fs.cpSync(path.join(root, 'chat', `${agent}-plugin`, 'agent-work-plan'), plugin, { recursive: true });
+    const hooks = path.join(plugin, 'hooks');
     const turn = agent === 'claude' ? 'prompt_id' : 'turn_id';
     const fresh = (name, plan, config) => {
       const data = tmp(`inject-${agent}-${name}`);
@@ -35,9 +32,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     };
     let n = 0;
     const inject = (p) => {
-      const r = cp.spawnSync(python, ['-B', path.join(hooks, 'inject-work-plan.py'), p.data],
+      const r = cp.spawnSync(process.execPath, [path.join(hooks, 'inject-work-plan.js'), p.data],
         { input: JSON.stringify({ session_id: SID, [turn]: `t${++n}`, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8',
-          env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+          env: { ...process.env } });
       if (r.status !== 0) return `exit ${r.status}: ${r.stderr.slice(-300)}`;
       try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return r.stdout.trim() ? 'not JSON' : ''; }
     };

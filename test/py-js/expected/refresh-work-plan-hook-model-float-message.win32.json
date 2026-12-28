@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"r\", \"state\": \"doing\"}]}\n",
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"an ordinary reply\"}], \"usage\": {\"input_tokens\": 2, \"cache_read_input_tokens\": 180998, \"cache_creation_input_tokens\": 0}}}\n{\"type\": \"assistant\", \"message\": 1.0, \"k\": \"model\"}\n"
+ },
+ "status": 1,
+ "stdout": ""
+}

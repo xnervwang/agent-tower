@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A supervisor's renames in the shared Python: steward-relay.py --rename checks the title against the conversation's
+ * A supervisor's renames in the shared scripts: steward-relay.js --rename checks the title against the conversation's
  * title record before it writes a request, takes --said-at for a rename the user asked for, notes a rename or a
  * suggestion less than 30 minutes after the last one and records the latest in the supervisor's titling record;
  * --suggest-title only records; a rename of another agent's conversation goes to the window with its source; and
- * steward-peek.py says who set a title. A small stand-in for a window answers the requests.
+ * steward-peek.js says who set a title. A small stand-in for a window answers the requests.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -20,20 +20,19 @@ const OSID = 'ses_0123456789abcdefghijklmn';
 const O = `opencode-plus:${OSID}`;
 const DAY = 24 * 3600 * 1000;
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  /* Python on Windows writes each line break of what it prints as \r\n. */
+module.exports = async ({ eq, tmp, root }) => {
+  /* A line break the scripts print on Windows may be \r\n. */
   const lf = (s) => String(s).replace(/\r\n/g, '\n');
-  if (!python) { note('no Python 3.7 or later here, so the supervisor title checks were skipped'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('titles-plugin'), 'hooks');
   fs.mkdirSync(hooks, { recursive: true });
   for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) {
+  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) {
     fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
   }
+  fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
   const config = tmp('titles-config');
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config };
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
   const others = tmp('titles-opencode');
   const oplan = path.join(others, `${OSID}.json`);
 
@@ -65,7 +64,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const f = path.join(tmp('titles-input'), 'input.txt');
     fs.writeFileSync(f, input);
     const fd = fs.openSync(f, 'r');
-    const kid = cp.spawn(python, ['-B', path.join(hooks, 'steward-relay.py'), ...args, data],
+    const kid = cp.spawn(process.execPath, [path.join(hooks, 'steward-relay.js'), ...args, data],
       { env: { ...env, CLAUDE_CODE_SESSION_ID: as }, stdio: [fd, 'pipe', 'pipe'] });
     fs.closeSync(fd);
     let out = '', err = '';
@@ -95,7 +94,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     record(mPlan, 'user', Date.now() - 5 * DAY);
     const user = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
     eq([user.code, user.asked.length, /^Not done: the user named this conversation, so it keeps that title until they ask for another/.test(user.out),
-      user.out.includes(`steward-relay.py --suggest-title ${M}`), user.out.includes(`--rename ${M} --said-at`)], [1, 0, true, true, true],
+      user.out.includes(`steward-relay.js --suggest-title ${M}`), user.out.includes(`--rename ${M} --said-at`)], [1, 0, true, true, true],
     '--rename writes no request while the user\'s title stands, and the refusal says to record a suggestion and to rename with --said-at once the user agrees');
     record(mPlan, 'supervisor', Date.now() - 3600 * 1000, { steward: LEAD });
     const daily = await relay(LEAD, ['--rename', M], { input: 'Port the parser' });
@@ -177,7 +176,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
 
   {
-    const peek = (key) => lf(cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), key, data], { encoding: 'utf8', env }).stdout || '').split('\n')[0];
+    const peek = (key) => lf(cp.spawnSync(process.execPath, [path.join(hooks, 'steward-peek.js'), key, data], { encoding: 'utf8', env }).stdout || '').split('\n')[0];
     record(mPlan, 'user', Date.parse('2026-11-30T08:00:00Z'));
     const user = peek(M);
     record(mPlan, 'supervisor', Date.now() - 3600 * 1000, { steward: LEAD });
@@ -186,16 +185,15 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const ext = peek(M);
     const none = peek(M2);
     eq([user, /^title: "Fix the build", set by the supervisor "Release supervisor" \(.+\) at .*; not to be renamed again before .* unless the user asks\.$/.test(sup),
-      ext, none, lf(cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), O, data], { encoding: 'utf8', env }).stdout || '').split('\n')[1]],
+      ext, none, lf(cp.spawnSync(process.execPath, [path.join(hooks, 'steward-peek.js'), O, data], { encoding: 'utf8', env }).stdout || '').split('\n')[1]],
     ['title: "Fix the build", set by the user at 2026-11-30 08:00 UTC; suggest a change instead of renaming it.', true,
       'title: "Fix the build", set automatically by its agent or extension at 2026-11-30 08:00 UTC.',
       'title: "Port the parser"; who set it is not recorded.', `title: "Fix the build", set by the user at ${utc(oAt)}; suggest a change instead of renaming it.`],
-    'steward-peek.py begins with the title and who set it: the user (suggest instead), a supervisor (and the earliest next rename), the agent, or nobody recorded');
-    /* PYTHONIOENCODING stands for Windows, where Python encodes a pipe in the console's code page. */
+    'steward-peek.js begins with the title and who set it: the user (suggest instead), a supervisor (and the earliest next rename), the agent, or nobody recorded');
     const wide = '\u4fee\u6784\u5efa \u{1f527}';
     record(mPlan, 'user', Date.parse('2026-11-30T08:00:00Z'), { title: wide });
-    const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), M, data], { encoding: 'utf8', env: { ...env, PYTHONIOENCODING: 'cp1252' } });
+    const r = cp.spawnSync(process.execPath, [path.join(hooks, 'steward-peek.js'), M, data], { encoding: 'utf8', env });
     eq([r.status, lf(r.stdout || '').split('\n')[0]], [0, `title: "${wide}", set by the user at 2026-11-30 08:00 UTC; suggest a change instead of renaming it.`],
-      'steward-peek.py prints a title outside ASCII in UTF-8 where Python would encode a pipe in another code page');
+      'steward-peek.js prints a title outside ASCII in UTF-8');
   }
 };

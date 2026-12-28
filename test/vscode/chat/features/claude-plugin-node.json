@@ -1,0 +1,13 @@
+{
+  "id": "claude-plugin-node",
+  "what": "Claude Code's work plan plugin runs its hooks on Node through Agent Tower's launcher: after an update from a release whose hooks ran Python, a conversation started before the update keeps running its hooks, a new one runs them through the launcher, and the Python files the copy kept go at the first activation after the earlier conversation ends",
+  "steps": [
+    "claude-node-upgrade"
+  ],
+  "looks": [
+    "cnu1-python-kept"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

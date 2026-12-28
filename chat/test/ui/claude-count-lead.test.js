@@ -35,7 +35,8 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const M = require(path.join(ROOT, 'src', 'engines', 'claude', 'mapper.js'));
 const H = require(path.join(ROOT, 'src', 'engines', 'claude', 'history.js'));
 const P = require(path.join(ROOT, 'src', 'engines', 'claude', 'edit-patch.js'));
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-count-lead.css'), 'utf8');
 const T = 1700000000000;
 const SID = 'c0a7c0a7-0000-4000-8000-00000000f013';
@@ -63,9 +64,9 @@ function labelOf(agent, change) {
   const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function countRole(', from)) + 4;
   assert.ok(from > 0 && to > from, 'the page has changeLabel');
   const window = { ClaudeRequestCard: RC, ClaudeCountLead: CL };
-  const MARKS = new Function('AGENT', 'window', `${pageLine('  const MARKS = ')}\nreturn MARKS;`)(agent, window);
-  const LEAD = new Function('AGENT', 'window', `${pageLine('  const CLEAD = ')}\nreturn CLEAD;`)(agent, window);
-  const changeLabel = new Function('document', 'el', 'AGENT', 'MARKS', 'CLEAD', `${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, MARKS, LEAD);
+  const MARKS = new Function('AGENT', 'window', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${pageLine('  const MARKS = ')}\nreturn MARKS;`)(agent, window);
+  const LEAD = new Function('AGENT', 'window', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${pageLine('  const CLEAD = ')}\nreturn CLEAD;`)(agent, window);
+  const changeLabel = new Function('document', 'el', 'AGENT', 'MARKS', 'CLEAD', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, MARKS, LEAD);
   const target = el('span', 'tool-state');
   changeLabel(target, change);
   return { text: target.textContent, parts: target.children.filter((c) => c.tagName !== '#TEXT').map((c) => [c.className, c.textContent]),
@@ -252,8 +253,8 @@ test('the page loads the count words before chat.js, its sheet after the colours
   assert.ok(at('claude-count-lead.js') > 0 && at('claude-count-lead.js') < at('chat.js'));
   assert.ok(SCRIPTS.some((e) => e[1] === 'claude-count-lead.js') && STYLES.some((e) => e[1] === 'claude-count-lead.css'));
   assert.ok(at('claude-count-lead.css') > at('claude-diff-colors.css'));
-  assert.equal(pageLine('  const CLEAD = '), "  const CLEAD = AGENT !== 'Codex' && window.ClaudeCountLead ? window.ClaudeCountLead : null;");
-  assert.match(SHEET, /body:not\(\[data-agent="Codex"\]\) \.tool-state > \.n-lead \{\n  color: var\(--cc-quiet, var\(--muted\)\);\n  font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n  font-variant-numeric: tabular-nums;\n\}/);
+  assert.equal(pageLine('  const CLEAD = '), "  const CLEAD = LOOK === 'panel' && window.ClaudeCountLead ? window.ClaudeCountLead : null;");
+  assert.match(SHEET, /body\[data-look="panel"\] \.tool-state > \.n-lead \{\n  color: var\(--cc-quiet, var\(--muted\)\);\n  font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n  font-variant-numeric: tabular-nums;\n\}/);
 });
 
 test('a screen reader hears the words before the numbers, as the panel names its count', () => {

@@ -68,10 +68,10 @@
     return ctrlOnly(e, 'j') && !composing(e);
   }
 
-  /* Whether a message box takes Ctrl+J as a new line on `agent`'s page: never on a Codex page; elsewhere unless `on`
-     (agentTower.chat.ctrlJInsertsNewline) is false. */
-  function takesCtrlJ(agent, on) {
-    return agent !== 'Codex' && on !== false;
+  /* Whether a message box takes Ctrl+J as a new line on a page in look `look`: never in Codex's look; in the panel look
+     unless `on` (agentTower.chat.ctrlJInsertsNewline) is false. */
+  function takesCtrlJ(look, on) {
+    return look !== 'codex' && on !== false;
   }
 
   /* True for the first key of the VS Code chords this file lets through: Ctrl+K, Ctrl+M or Ctrl+;. */

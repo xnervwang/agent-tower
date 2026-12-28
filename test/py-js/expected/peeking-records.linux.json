@@ -1,0 +1,148 @@
+{
+ "calls": [
+  {
+   "value": [
+    [
+     1,
+     "busy",
+     "/work/a",
+     false
+    ],
+    [
+     2147483646,
+     "idle",
+     "",
+     false
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     true,
+     "waiting",
+     "",
+     true
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     1,
+     "shell",
+     "",
+     false
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     1,
+     "idle",
+     "/w5b",
+     false
+    ],
+    [
+     1,
+     "shell",
+     "/w5",
+     false
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     -3,
+     "busy",
+     "",
+     false
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     7,
+     "idle",
+     "",
+     false
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     8,
+     null,
+     "",
+     false
+    ]
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": "working"
+  },
+  {
+   "value": "waiting for the user"
+  },
+  {
+   "value": "running a command"
+  },
+  {
+   "value": "running a command"
+  },
+  {
+   "value": "not running"
+  },
+  {
+   "value": "not running"
+  },
+  {
+   "value": "not running"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "idle"
+  },
+  {
+   "value": "running"
+  },
+  {
+   "value": "working"
+  },
+  {
+   "value": "not running"
+  },
+  {
+   "value": "not running"
+  },
+  {
+   "value": "not running"
+  },
+  {
+   "value": "running"
+  },
+  {
+   "value": "waiting for the user"
+  },
+  {
+   "message": "not enough values to unpack (expected 4, got 2)",
+   "raised": "ValueError"
+  },
+  {
+   "message": "too many values to unpack (expected 4)",
+   "raised": "ValueError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

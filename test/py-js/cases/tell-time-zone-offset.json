@@ -1,0 +1,116 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "offset",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    -25200
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    19800
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    20700
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    -34200
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    45900
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    -0.5
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    3599.9
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    -3599.9
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    360000
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    true
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    false
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    "5"
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "offset",
+   "args": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "function": "offset",
+   "kwargs": {
+    "seconds": -3600
+   }
+  },
+  {
+   "function": "offset"
+  },
+  {
+   "function": "offset",
+   "args": [
+    1,
+    2
+   ]
+  }
+ ]
+}

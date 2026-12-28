@@ -34,17 +34,18 @@ Sum up the work as a whole. Write in the conversation's language and use words t
 
 Keep the width at or below 32. A CJK or full-width character, or an emoji, counts as 2, and any other character as 1. That allows about 32 English letters or 16 Chinese characters. The window refuses a wider title without cutting it.
 
-Leave out dates, percentages, progress words such as "done" or "WIP" in any language, progress counts such as (3/5), and check marks. They go stale. If the user did not ask for the rename, a date, a percentage, "WIP" anywhere or a check mark gets a "Not renamed" answer. So does a progress count in brackets, such as (3/5), or a count such as "step 3 of 5". Other progress words, such as "done", "finished" or "in progress", cause a refusal only in brackets or when a colon, dash or bar sets them off at the start or end of the title. "Show done rows" passes this check. Leave out marks such as a crown or an envelope. The extensions draw those marks and strip them from requested titles.
+Leave out dates, percentages, progress words such as "done" or "WIP" in any language, progress counts such as (3/5), and check marks. They go stale. If the user did not ask for the rename, a date, a percentage, "WIP" anywhere or a check mark gets a "Not renamed" answer. So does a progress count in brackets, such as (3/5), or a count such as "step 3 of 5". Other progress words, such as "done", "finished" or "in progress", cause a refusal only in brackets or when a colon, dash or bar sets them off at the start or end of the title. "Show done rows" passes this check. Leave out marks such as an envelope or a crown. The extensions strip them from requested titles.
 
 ## How to rename
 
-Run `hooks/retitle.py` from the plugin folder two levels above the base directory this skill was loaded from. Use the
-Python interpreter from the row command in the injected block. Put the title in a here-document in the command itself.
+Run `hooks/retitle.js` from the plugin folder two levels above the base directory this skill was loaded from. Start it
+as the row command in the injected block starts Node, with everything in front of the path of `plan-row.js` there in
+place of `node` below. Put the title in a here-document in the command itself.
 The window checks the request against this command in the conversation's transcript and refuses a title redirected from
 a file.
 
 ```bash
-python3 <plugin folder>/hooks/retitle.py <<'EOF'
+node <plugin folder>/hooks/retitle.js <<'EOF'
 New title
 EOF
 ```
@@ -53,10 +54,23 @@ Add `--asked` when the user asked for this rename in this turn. To record a sugg
 `--suggest`. Put the title on the first line of the here-document and the reason on the following lines.
 
 ```bash
-python3 <plugin folder>/hooks/retitle.py --suggest <<'EOF'
+node <plugin folder>/hooks/retitle.js --suggest <<'EOF'
 New title
 Why the title should change
 EOF
+```
+
+When using Claude Code's PowerShell tool, put the title in a single-quoted here-string and pipe it to `retitle.js`;
+PowerShell has no here-documents. Open the here-string with `@'` and start the closing `'@` in column 1. Keep the first
+line to set `$OutputEncoding` to UTF-8 because Windows PowerShell 5.1 pipes text to programs as ASCII by default and
+loses non-ASCII characters in the title. Place `--asked` or `--suggest` after the script path. With `--suggest`, put the
+reason on the lines after the title inside the here-string. In PowerShell, when those words start with `$env:ELECTRON_RUN_AS_NODE='1';`, put that statement first, on a line of its own.
+
+```powershell
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+@'
+New title
+'@ | node "<plugin folder>\hooks\retitle.js"
 ```
 
 If the user asked for this rename in this turn, mark it that way. The window honors that mark only if the user typed their latest message in this conversation no more than 30 minutes before the request. A message a supervisor sent for the user does not count. For a rename that meets these conditions, only the width limit applies.

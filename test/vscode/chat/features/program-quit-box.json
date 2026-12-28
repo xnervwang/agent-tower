@@ -1,0 +1,13 @@
+{
+  "id": "program-quit-box",
+  "what": "A turn whose program quit: a red box over the log, the agent stopped unexpectedly and a message continues the session, Details with the signal that opens to what the engine said, Show logs and ×, gone with the next message; the reply it cut short has no figures",
+  "steps": [
+    "retry"
+  ],
+  "looks": [
+    "r3-exit-box"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

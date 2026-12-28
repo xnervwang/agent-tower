@@ -1,0 +1,1011 @@
+{
+ "format": 1,
+ "at": 1699999990000,
+ "items": [
+  {
+   "sourceId": "codex",
+   "sessionId": "first200",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000000",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000001",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000002",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000003",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000004",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000005",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000006",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000007",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000008",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000009",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000010",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000011",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000012",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000013",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000014",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000015",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000016",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000017",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000018",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000019",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000020",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000021",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000022",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000023",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000024",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000025",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000026",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000027",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000028",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000029",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000030",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000031",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000032",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000033",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000034",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000035",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000036",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000037",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000038",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000039",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000040",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000041",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000042",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000043",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000044",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000045",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000046",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000047",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000048",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000049",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000050",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000051",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000052",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000053",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000054",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000055",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000056",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000057",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000058",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000059",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000060",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000061",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000062",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000063",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000064",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000065",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000066",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000067",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000068",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000069",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000070",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000071",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000072",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000073",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000074",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000075",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000076",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000077",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000078",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000079",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000080",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000081",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000082",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000083",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000084",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000085",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000086",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000087",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000088",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000089",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000090",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000091",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000092",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000093",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000094",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000095",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000096",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000097",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000098",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000099",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000100",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000101",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000102",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000103",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000104",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000105",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000106",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000107",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000108",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000109",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000110",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000111",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000112",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000113",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000114",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000115",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000116",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000117",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000118",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000119",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000120",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000121",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000122",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000123",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000124",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000125",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000126",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000127",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000128",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000129",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000130",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000131",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000132",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000133",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000134",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000135",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000136",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000137",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000138",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000139",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000140",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000141",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000142",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000143",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000144",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000145",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000146",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000147",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000148",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000149",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000150",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000151",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000152",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000153",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000154",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000155",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000156",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000157",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000158",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000159",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000160",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000161",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000162",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000163",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000164",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000165",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000166",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000167",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000168",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000169",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000170",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000171",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000172",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000173",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000174",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000175",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000176",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000177",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000178",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000179",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000180",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000181",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000182",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000183",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000184",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000185",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000186",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000187",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000188",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000189",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000190",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000191",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000192",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000193",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000194",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000195",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000196",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000197",
+   "activity": "working"
+  },
+  {
+   "sourceId": "claude-code",
+   "sessionId": "f0000198",
+   "activity": "working"
+  },
+  {
+   "sourceId": "codex",
+   "sessionId": "over0001",
+   "activity": "working"
+  }
+ ]
+}

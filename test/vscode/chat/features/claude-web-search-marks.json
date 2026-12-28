@@ -1,0 +1,18 @@
+{
+  "id": "claude-web-search-marks",
+  "what": "What a Claude Code WebSearch call's row takes from the program besides the words of its result, as the Claude Code panel 2.1.352 draws it, while the conversation runs and once its tab is opened again from the transcript: a result not marked an error that ends on 'Web search error: unavailable' is a failed call's row, its red dot, Failed at its right and the error alone in its box with no input box; where a plugin rewrote the result, no page is listed though its account lists two; where a hook changed the query, none is, and the box keeps the first line that names the query that ran; where a plugin screened the result and it no longer carries its pages, none is, while one that still carries them ends in '2 results'; a call whose transcript record names only a source of a change the panel does not know (executedInput's sources) lists its pages as one whose input did not change (held by the unit checks chat/test/ui/claude-web-search-marks.test.js and chat/test/host/claude-executed-input.test.js)",
+  "steps": [
+    "claude-web-search-marks"
+  ],
+  "looks": [
+    "claude-web-search-marks-01-live",
+    "claude-web-search-marks-02-reopened"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

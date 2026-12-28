@@ -16,11 +16,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const Claude = require('../../media/claude-signin.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const EMPTY = read('media', 'claude-empty-page.css');
-const CHAT = read('media', 'chat.css');
+const CHAT = chatText.style();
 const LOOK = read('media', 'claude-look.css');
 const FOOTER = read('media', 'claude-composer-footer.css');
 const SIGNIN_JS = read('media', 'claude-signin.js');
@@ -41,7 +42,7 @@ function decls(css, sel) {
   }
   return out;
 }
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
+const NOT_CODEX = 'body[data-look="panel"]';
 
 test("on Claude Code and OpenCode pages the line under the empty page's wordmark is in the empty page's quiet ink", () => {
   assert.equal(decls(EMPTY, `${NOT_CODEX} #welcome .welcome-words > p`).color, 'var(--welcome-quiet)');
@@ -77,15 +78,15 @@ test("the box over the context ring wraps its lines as the panel's box does, bef
 test('the line under it is the quiet ink .03 lighter in a dark theme, the quiet ink in a light one and the text colour in a high contrast one', () => {
   const click = `${NOT_CODEX} #ctxBox > .ctx-remaining.ctx-click`;
   assert.equal(decls(FOOTER, click).color, 'var(--cc-quiet, var(--muted))');
-  assert.equal(decls(FOOTER, `body.vscode-dark:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click`).color, 'oklab(from var(--cc-quiet, var(--muted)) calc(l + 0.03) a b)');
-  assert.equal(decls(FOOTER, `body.vscode-high-contrast:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click`).color, 'var(--vscode-foreground)');
+  assert.equal(decls(FOOTER, `body.vscode-dark[data-look="panel"] #ctxBox > .ctx-remaining.ctx-click`).color, 'oklab(from var(--cc-quiet, var(--muted)) calc(l + 0.03) a b)');
+  assert.equal(decls(FOOTER, `body.vscode-high-contrast[data-look="panel"] #ctxBox > .ctx-remaining.ctx-click`).color, 'var(--vscode-foreground)');
   assert.doesNotMatch(FOOTER, /body\.vscode-light[^{]*\.ctx-click/, 'a light theme keeps the quiet ink');
   /* Claude Code and OpenCode pages both use the panel's quiet ink. */
   assert.equal(decls(LOOK, NOT_CODEX)['--cc-quiet'], 'rgb(from color-mix(in srgb, oklab(from var(--cc-faded) min(l, .72) a b / 1) 67%, var(--cc-lift)) r g b / 1)');
   /* A high contrast body has no vscode-dark class, so the dark rule does not reach it and the line keeps its own
      colour there. The two rules are equally specific, and the dark one comes after the line's own. */
   const at = (s) => FOOTER.indexOf(s);
-  assert.ok(at('body.vscode-dark:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {') > at(`${click} {`));
+  assert.ok(at('body.vscode-dark[data-look="panel"] #ctxBox > .ctx-remaining.ctx-click {') > at(`${click} {`));
 });
 
 /* ---- the sign-in page's heading, on a stand-in DOM ---- */

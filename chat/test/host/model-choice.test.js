@@ -171,8 +171,7 @@ test('a conversation asks for a model before its first message while its history
     'its options, its model and its title are no turn');
   assert.strictEqual(hadTurn([{ type: 'turnStart', turnId: 't1', at: 1 }]), true);
   assert.strictEqual(hadTurn([{ type: 'userMessage', text: 'hi', at: 1 }]), true);
-  assert.ok(index.includes("const fresh = (inner.engine || 'opencode') === 'opencode' && !(named() && engineOfModel(named()) === 'opencode') && !hadTurn(events);"),
-    'the chat host asks by it, also when the model setting names another agent\'s model');
-  assert.ok(index.includes('needsChoice: fresh && !keptModel,'), 'unless the OpenCode model picked last is still listed (extension-opencode-first-model.test.js)');
+  assert.ok(index.includes("const fresh = inner.engine === 'opencode' && !hadTurn(events);") && index.includes('needsChoice: fresh && !models.startListed(),'),
+    'the chat host asks by it while OpenCode lists neither the model set for new OpenCode conversations nor the one used last');
   assert.ok(index.includes("choose: () => models.pick(undefined, { agent: 'opencode', firstMessage: true }),"), "and its picker lists OpenCode's models alone");
 });

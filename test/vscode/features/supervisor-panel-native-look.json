@@ -1,0 +1,21 @@
+{
+  "id": "supervisor-panel-native-look",
+  "what": "The Supervisor panel drawn as VS Code draws its own views: the heading's title, where its line has no room for it, cut to the letters that fit and an ellipsis with the colon and count right after it and the whole title as its hover; a row's title with no room on two lines ending in an ellipsis at the end of the second, with the whole title as its hover; and its boxes drawn as the Settings editor's checkbox, in the theme's checkbox colours with its check and dash, an unticked row's box at full strength while the rest of the row is fainter, the same size, colours and corners as the Settings editor's box in the dark, light and high contrast themes; and its dots in the chat tabs' fixed green and red in each of them",
+  "steps": [
+    "supervisor-panel"
+  ],
+  "looks": [
+    "supervisor-panel-boxes-dark",
+    "supervisor-panel-boxes-light",
+    "supervisor-panel-boxes-hc",
+    "settings-checkbox-dark",
+    "settings-checkbox-light",
+    "settings-checkbox-hc",
+    "supervisor-panel-long-title"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.supervisor"
+  ]
+}

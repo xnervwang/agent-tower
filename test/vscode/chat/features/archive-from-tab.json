@@ -1,0 +1,12 @@
+{
+  "id": "archive-from-tab",
+  "what": "Archive Conversation in a chat tab's menus, the Command Palette and the page's /archive: the conversation list's archive mark, set through Agent Tower's archive(), with the tab left open",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.archiveConversation"
+  ],
+  "views": [],
+  "notInWindow": "No window step archives from a chat tab yet. chat/test/host/archive-here.test.js covers what Agent Tower is asked, what each of its answers tells the user and where the command is offered; chat/test/host/extension-archive-goal.test.js the command in the extension."
+}

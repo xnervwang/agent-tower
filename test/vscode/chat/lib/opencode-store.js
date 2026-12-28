@@ -13,11 +13,15 @@
  * list and from the saved data. /mcp lists Add server… and each configured server with what it runs and the file it is
  * set in, no state. /skills lists the skills under Project and Built in. /instructions in a folder with a CLAUDE.md and
  * no AGENTS.md lists that CLAUDE.md, saying OpenCode reads it there, and the global AGENTS.md as none yet; Enter opens
- * the CLAUDE.md, and no AGENTS.md is made. The step puts back the engine setting and removes the files it wrote.
+ * the CLAUDE.md, and no AGENTS.md is made. Every editor closed right after, the CLAUDE.md is not shown again once the
+ * time the store keeps the focus on it is over (REFOCUS_MS), so no file goes with the next step's messages. The step
+ * puts back the engine setting and removes the files it wrote.
  */
 const fs = require('fs');
 const path = require('path');
 const { readMenu, sectionOf } = require('./t1-menu');
+const { samePath } = require('./file-path-match');
+const { REFOCUS_MS, SETTLE_MS } = require('../../../../chat/src/host/opencode-store');
 
 const QUICK = '.quick-input-widget';
 /* The quick pick on show: its title and its rows' words. */
@@ -60,7 +64,7 @@ async function run(t) {
     const agent = await until(() => f.evaluate(() => document.body.dataset.agent || '').catch(() => ''), 15000, 100);
     check(agent === 'OpenCode', 'the page is an OpenCode page', { agent });
 
-    // The menu: Customize holds the three, as on a Claude Code page.
+    // The menu: Customize holds the three.
     await f.fill('#input', '/');
     const menu = await until(async () => { const m = await f.evaluate(readMenu).catch(() => null); return m && m.open && sectionOf(m, 'Customize').length ? m : null; }, 10000, 100);
     const custom = sectionOf(menu, 'Customize').map((r) => [r.name, r.note]);
@@ -78,7 +82,7 @@ async function run(t) {
     await typeCommand(f, '/permissions');
     const perms = await quick((q) => /Permission rules saved for/.test(q.title) && q.rows.length === 2);
     check(!!perms && [folder, folder.replace(require('os').homedir(), '~')].some((x) => perms.title.endsWith(x)) && perms.rows.some((r) => r.startsWith('shell: echo *')) && perms.rows.some((r) => r.startsWith('webfetch: https://opencode.ai/*')),
-      '/permissions lists the rules Allow in this project saved, titled with the project', perms);
+      '/permissions lists the rules saved with Allow in this project, under the project\'s name', perms);
     await shot('oc-store-2-permissions', { features: ['OpenCode saved data'], expect: 'A quick pick at the top of the window titled "Permission rules saved for the project at …" with the rows "shell: echo *" and "webfetch: https://opencode.ai/*", each "allowed", and a trash button on the row under the pointer.' });
     const row = page.locator(`${QUICK} .quick-input-list .monaco-list-row`, { hasText: 'shell: echo *' }).first();
     await row.hover().catch(() => {});
@@ -117,8 +121,14 @@ async function run(t) {
     await shot('oc-store-6-instructions', { features: ['OpenCode saved data'], expect: 'A quick pick "Instructions for …": under Project "CLAUDE.md", saying OpenCode reads it here as the folder has no AGENTS.md, and under Global "AGENTS.md", every folder, none yet.' });
     await page.keyboard.press('Enter');
     const tabNow = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input && t.input.uri ? t.input.uri.fsPath : "";').catch(() => '');
-    const tab = (await until(async () => ((await tabNow()) === claude ? claude : null), 10000, 100)) || await tabNow();
-    check(tab === claude && !fs.existsSync(agents), 'Enter opens that CLAUDE.md, and no AGENTS.md is made', { tab, agents: fs.existsSync(agents) });
+    /* The tab's path is VS Code's, whose drive letter on Windows is in lower case ("c:\..."), while the folder's is
+       Node's ("C:\..."): the two are the same file when samePath says so. */
+    const tab = (await until(async () => { const t = await tabNow(); return samePath(t, claude) ? t : null; }, 10000, 100)) || await tabNow();
+    check(samePath(tab, claude) && !fs.existsSync(agents), 'Enter opens that CLAUDE.md, and no AGENTS.md is made', { tab, agents: fs.existsSync(agents) });
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+    await sleep(REFOCUS_MS + SETTLE_MS + 1000);
+    const tabsLeft = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => (x.input && x.input.uri ? x.input.uri.fsPath : x.label));').catch(() => null);
+    check(Array.isArray(tabsLeft) && !tabsLeft.some((x) => samePath(x, claude)), 'every editor closed right after, that CLAUDE.md is not shown again', { tabsLeft });
   } finally {
     await page.keyboard.press('Escape').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});

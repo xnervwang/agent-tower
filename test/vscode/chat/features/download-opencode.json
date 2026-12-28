@@ -1,0 +1,12 @@
+{
+  "id": "download-opencode",
+  "what": "Download OpenCode: OpenCode's release from GitHub into the extension's folder, offered when none is found",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.downloadOpenCode"
+  ],
+  "views": [],
+  "notInWindow": "It downloads from GitHub, and the window test keeps VS Code off the network. chat/test/host/opencode-download.test.js covers the download and its checks, chat/test/host/extension-download.test.js the offer, the command and the notice."
+}

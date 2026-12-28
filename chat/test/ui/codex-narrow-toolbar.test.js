@@ -57,11 +57,10 @@ test('the home page puts each button\'s icon before its words, keeps the boxes\'
   assert.match(own, /if \(!H\.codex \|\| modelBtn\.hidden \|\| !CH\.modelKey\(e\)\) return;\n\s+e\.preventDefault\(\);\n\s+e\.stopImmediatePropagation\(\);\n\s+openModel\(\);/);
 });
 
-test("a conversation's page shows only IDE context's icon at the width where Codex's composer does, and keeps the model's name, on its own line there as on the other pages", () => {
+test("a conversation's page shows only IDE context's icon where Codex's composer footer has no room for its words, and keeps the model's name, on its own line there as on the other pages", () => {
   const css = read('media', 'codex-chrome.css');
-  const i = css.indexOf('@container tools (max-width: 325px) {');
-  assert.ok(i >= 0, 'a rule for a row no wider than 325px');
-  assert.match(css.slice(i, css.indexOf('\n}\n', i)), /^@container tools \(max-width: 325px\) \{\n\s+body\.cx-chrome #tools #ideCtx > span:not\(\.codicon\) \{\n\s+display: none;\n\s+\}$/);
+  assert.ok(!/@container tools \(max-width: \d+px\) \{\n\s+body\.cx-chrome #tools #ideCtx/.test(css), "no rule by the row's width for IDE context: the room Codex's footer would leave its words decides");
+  assert.ok(read('media', 'codex-chrome.js').includes("mark(footerFits() ? [] : ['ide']);"), 'the narrow box marks IDE context by that room (footerFits)');
   assert.ok(!/@media \(max-width: \d+px\) \{\n\s+body\.cx-chrome #ideCtx/.test(css), "no rule by the window's width for IDE context's words, which the row's own width decides");
   assert.ok(!css.includes('cx-model-ico'), 'no icon of the model in place of its name');
   const own = read('media', 'codex-chrome.js');

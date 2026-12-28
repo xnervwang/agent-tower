@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"nodes\": [\n    {\n      \"title\": \"First\",\n      \"state\": \"todo\",\n      \"since\": \"2020-01-01T00:00:00+00:00\",\n      \"children\": []\n    },\n    {\n      \"title\": \"Archived\",\n      \"state\": \"done\",\n      \"archived\": true\n    },\n    {\n      \"title\": \"Kept\",\n      \"state\": \"todo\",\n      \"since\": \"2020-01-01T00:00:00+00:00\",\n      \"children\": []\n    }\n  ]\n}\n",
+  "data/closed/5e000000-0000-0000-0000-0000000000a1.json": "{\"�"
+ },
+ "status": 1,
+ "stderr": "The closed rows of this plan at {ROOT}/data/closed/5e000000-0000-0000-0000-0000000000a1.json do not parse ('utf-8' codec can't decode bytes in position 2-4: unexpected end of data). Fix that file by hand rather than through this.\n",
+ "stdout": ""
+}

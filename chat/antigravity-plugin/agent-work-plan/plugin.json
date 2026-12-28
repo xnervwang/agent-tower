@@ -1,0 +1,9 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agent-work-plan",
+  "displayName": "Work plan",
+  "version": "1.0.0",
+  "description": "Keeps a per-conversation tree of what is still to do, so a long non-linear conversation does not lose the thread it started on.",
+  "author": "xnervwang",
+  "license": "BSD-3-Clause"
+}

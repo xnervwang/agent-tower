@@ -7,9 +7,10 @@
  * What a Claude Code page's model and mode buttons say before the conversation's program has said what it runs
  * (media/claude-start-pills.js and .css, chat.js paintModelBtn, applyOptions and paintModePill), as the Claude Code
  * panel's new look draws them while its folder's trust is asked: the model the conversation's pick names, its Default
- * by the model the program's list resolves it to, else a quiet "Model" with no effort; and, while the engine's mode
- * option is pending, "Mode" in the quiet ink with Manual's icon hidden in its room, shown only after 3 seconds, the
- * menu's rows none of them checked.
+ * by the model the program's list resolves it to, else a quiet "Model" with no effort, and while the engine's effort
+ * option is pending the effort the button last showed for that model, as the panel keeps its pill's words; and, while
+ * the engine's mode option is pending, "Mode" in the quiet ink with Manual's icon hidden in its room, shown only after
+ * 3 seconds, the menu's rows none of them checked.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -21,10 +22,11 @@ const MN = require('../../media/claude-model-name.js');
 const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE = read('media', 'chat.js');
+const PAGE = chatText.script();
 const RULES = css.rulesOf(read('media', 'claude-start-pills.css'));
 const of = (selector) => css.of(RULES, selector);
 
@@ -90,7 +92,7 @@ test('the sheet draws the buttons as the panel\'s new look does while the mode i
   const quiet = `${P}:not(.vscode-high-contrast) #tools .mode-pick[data-pending][aria-expanded="false"]:not(:hover):not(:focus-within)`;
   assert.equal(of(quiet).color, 'var(--cc-quiet)', 'the word in the quiet text colour at rest, except in a high contrast theme');
   /* claude-mode-pill.css sets the button's text colour with a selector that includes #tools. */
-  const ink = 'body:not([data-agent="Codex"]) #tools .send-group .mode-pick';
+  const ink = 'body[data-look="panel"] #tools .send-group .mode-pick';
   assert.equal(css.of(css.rulesOf(read('media', 'claude-mode-pill.css')), ink).color, 'var(--cc-primary)', 'otherwise the mode button has the text colour');
   assert.ok(css.compare(css.specificity(quiet), css.specificity(ink)) > 0, 'and the quiet colour\'s selector outranks it while the mode is pending');
   assert.equal(of(`${P} .mode-pick[data-pending]`).animation, 'cl-wait-for-mode 0s step-end 3s backwards', 'not shown for its first 3 seconds');
@@ -105,12 +107,27 @@ test('the page loads the files in place, and chat.js wires them in', () => {
   assert.match(PAGE, /const SP = AGENT === 'Claude Code' && window\.ClaudeStartPills \? window\.ClaudeStartPills : null;/, 'a Claude Code page only');
   assert.match(PAGE, /SP\.unsetName\(models\.list, models\.selection \|\| 'claude\/default', \{ pill: MN\.pillName, listed: \(m\) => m\.name, unlisted: \(id\) => MN\.fromId\(id, SP\.UNKNOWN\) \}\)/,
     'the model button names the pick, Default while the page has none, before a model runs');
-  assert.match(PAGE, /const effort = loading \|\| \(unset && unset\.unknown\) \? null : effortNow\(\);/, 'no effort after an unknown model');
+  assert.match(PAGE, /const effort = loading \|\| \(unset && unset\.unknown\) \? null : modelWordsHeld\(effortNow\(\), name, unknown\);/, 'no effort after an unknown model');
+  assert.match(PAGE, /if \(opt && opt\.pending === true\) \{[\s\S]{0,200}?const held = SP\.heldEffort\(kept, name\);\n\s*if \(held === null\) return effort;\n\s*return held && effort \? \{ \.\.\.effort, name: held \} : null;/,
+    'while the effort is pending the button takes the effort kept for its model');
+  assert.match(PAGE, /const words = SP\.keptWords\(name, effort \? effort\.name : ''\);[\s\S]{0,200}?window\.localStorage\.setItem\(SP\.WORDS_KEY, words\);/,
+    'and keeps its words once a program has said');
   assert.match(PAGE, /const unknown = !loading && \(\(unset && unset\.unknown\) \|\| \(!!pill && !pill\.name\)\);/, 'an unknown model, also on an empty list');
   assert.match(PAGE, /if \(unknown\) modelSel\.firstChild\.dataset\.modelUnknown = '';/, 'the unknown model marked for the sheet');
   assert.match(PAGE, /if \(id === 'mode' && SP && o\.pending === true\) \{ SP\.placeholder\(sel, document\);/, 'a pending mode shows the placeholder');
   assert.match(PAGE, /modePick\.toggleAttribute\('data-pending', pending\);/, 'the mode button marked while pending');
   assert.match(PAGE, /const drawn = pending \? 'default' : value;/, 'with Manual\'s icon, as the panel keeps it');
+});
+
+test('while no program has said the effort, the model button keeps the effort it last showed for that model, as the panel keeps its pill\'s words', () => {
+  const kept = SP.keptWords('Opus 5.5', 'High');
+  assert.equal(SP.heldEffort(kept, 'Opus 5.5'), 'High', 'the same model: its effort as last shown');
+  assert.equal(SP.heldEffort(SP.keptWords('Default', ''), 'Default'), '', 'a model last shown with no effort: none');
+  assert.equal(SP.heldEffort(kept, 'Sonnet 5.5'), null, 'another model: the option\'s own effort');
+  for (const bad of [null, '', 'not json', '["Opus 5.5"]', '[1, "High"]', '["", "High"]', '{}']) {
+    assert.equal(SP.heldEffort(bad, 'Opus 5.5'), null, `nothing usable kept (${bad})`);
+  }
+  assert.equal(SP.WORDS_KEY, 'agentTower.claude.modelWords');
 });
 
 test('the engine says when the mode is pending', () => {

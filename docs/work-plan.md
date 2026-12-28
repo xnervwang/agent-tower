@@ -1,6 +1,6 @@
 # Work plan
 
-Each Claude Code, Codex or OpenCode conversation can keep a work plan. In the **Work plan** view, each task the agent takes on has a row that shows its state.
+Each Claude Code, Codex, Antigravity or OpenCode conversation can keep a work plan. In the **Work plan** view, each task the agent takes on has a row that shows its state.
 
 The agent's instructions say to start a plan only when there's work to record (one question and one answer don't need a plan). The plan file carries over from one turn to the next, even through compaction, when a summary replaces older turns.
 
@@ -24,7 +24,7 @@ Each row shows its number and title. The shape and colour of its icon tell you t
 
 | State | Icon | What it means |
 | --- | --- | --- |
-| discussing | Amber speech bubbles | Being talked over, not agreed yet |
+| discussing | Yellow speech bubbles | Being talked over, not agreed yet |
 | to do | Purple circle | Agreed, not started |
 | doing | Blue triangle | Under way |
 | waiting | Grey clock | Held up: on you, a build or CI, someone else, another conversation or something else |
@@ -32,7 +32,7 @@ Each row shows its number and title. The shape and colour of its icon tell you t
 | done | Green check | Finished |
 | dropped | Faint grey slashed circle | Decided against, with the reason in its description |
 
-A waiting row with a question for you shows an amber question mark in place of the clock. A discussing row keeps its speech bubbles, but the [Conversations panel](conversations-panel.md) and the plan bar still count it as a question for you.
+A waiting row with a question for you shows a yellow question mark in place of the clock. A discussing row keeps its speech bubbles, but the [Conversations panel](conversations-panel.md) and the plan bar still count it as a question for you.
 
 Done and dropped rows are closed; every other state, parked included, is open.
 
@@ -82,7 +82,7 @@ The hover link and the **Open "<title>"** dialog button open a conversation just
 
 ## Write about a row in its conversation
 
-Click the pen at the end of a row to put `About row <N> (<title>): ` in the conversation's message box. Hover over the pen to see `Agent Tower: Write About This Row in Its Conversation`. The pen works on Agent Tower's Claude Code, Codex and OpenCode pages and appears only in a trusted workspace after the conversation in front has started.
+Click the pen at the end of a row to put `About row <N> (<title>): ` in the conversation's message box. Hover over the pen to see `Agent Tower: Write About This Row in Its Conversation`. The pen works on Agent Tower's Claude Code, Codex, Antigravity and OpenCode pages and appears only in a trusted workspace after the conversation in front has started.
 
 Agent Tower brings the conversation's page to the front in this window, opening it in a tab first if needed. It adds the text after anything you've already typed, with a space between, and places the cursor at the end. Nothing is sent.
 
@@ -96,13 +96,23 @@ Click **Agent Tower: Open the Work Plan File** to open the plan's JSON file in a
 
 You can also right-click a row and choose **Agent Tower: Open the Work Plan File**. If there's no plan, you'll see `The conversation in front has no work plan.`
 
-Use **Agent Tower: Refresh** to read every plan again, even if a rewrite left a file's size and modification time unchanged. This also refreshes the **Conversations** view. Click **Agent Tower: Show Conversations** to open the [Conversations view](conversations-panel.md) in the panel.
+Click **Agent Tower: Refresh** to read every plan again, even if a rewrite left a file's size and modification time unchanged. This also refreshes the **Conversations** view. Click **Agent Tower: Show Conversations** to open the [Conversations view](conversations-panel.md) in the panel.
 
 ### Where closed rows go
 
-Once a row and all the rows under it have been closed for more than a day, they move to a file of the same name in a `closed` folder beside the plan file. The move happens the next time the agent changes the plan through the row command, or through its plan tools in Codex and OpenCode. Editing the file directly doesn't move any rows.
+Once a row and all the rows under it have been closed for more than a day, they move to a file of the same name in a `closed` folder beside the plan file. The move happens the next time the agent changes the plan through the row command, or through its plan tools in Codex, Antigravity and OpenCode. Editing the file directly doesn't move any rows.
 
 The plan file keeps a placeholder in the row's place with its state and up to the first 80 characters of its title, so row numbers stay the same. Changing a moved row or adding a row under it puts that row back in the plan first. The **Work plan** view reads both files, so moved rows still appear in their places.
+
+### Archive closed rows
+
+Click **Agent Tower: Archive Closed Rows**, the fourth button in the **Work plan** title bar (the archive box after **Agent Tower: Refresh**), to archive closed rows in the plan you're viewing without waiting a day. It moves each done or dropped row that has no open row under it, together with all rows under it. Open rows stay, but closed rows under them can move. Rows with no recorded closing time, for example after a file edit, can also move; the automatic move skips them. Both moves use the same [archive file and placeholders](#where-closed-rows-go).
+
+The agent no longer reads the moved rows when it reads the plan file. The [plan bar](plan-bar.md#read-the-bar) excludes them from its count and has **Archive Closed Rows** on its right-click menu. To archive across plans, use the [Supervisor panel](supervisor.md#archive-closed-rows).
+
+You can archive plans for Claude Code, Codex, Antigravity and OpenCode conversations. Archiving takes the same plan lock as the agent's row command, so neither change is lost if they happen together. Before any rows move, Agent Tower opens a modal dialog that asks, for example, `Archive 3 closed rows of "<title>"?` and explains that the rows move out of the plan file into `closed/<file name>`, the archive beside it, while the Work plan view still shows them in place with the same row numbers. Choose **Archive** to move the rows; if you choose **Cancel** or close the dialog, all plans stay as they are and no notification appears. A notification reports the result, for example `Moved 3 closed rows of "<title>" out of its plan into the archive beside it. The Work plan view still lists them.` If nothing can move, it says `"<title>" has no closed rows to archive: a closed row stays in the plan while a row under it is open.`
+
+The title bar button is greyed out when no row can move, in Restricted Mode, or when another copy of the work plan plugin manages the conversation's plans. If you try to archive from the plan bar or Supervisor panel, the notification says why the plan was skipped.
 
 ## Edit the plan by hand
 
@@ -120,7 +130,6 @@ You'll see a row with an orange warning icon above the plan or in its place. Hov
 | --- | --- | --- | --- |
 | `The plugin that writes work plans is not installed`, `click to try again` | Codex | Installing the work plan plugin into Codex failed, so nothing writes a plan | Click the row to install it again |
 | `Codex does not run the work plan hooks yet`, `click to trust them` | Codex | Codex runs a plugin's hooks only once you trust them | Click the row to trust them |
-| `Work plans need Python 3`, `click to download it` (Windows) or `click to try again` | Claude Code, Codex, OpenCode | No Python 3.7 or later was found for the plugin | On Windows, click the row to download Python from python.org. Elsewhere, install Python 3, then click the row |
 | `Work plans need OpenCode 2` | OpenCode | The OpenCode in use is older than 2 | Click the row to open `agentTower.chat.opencode.path`, the setting for which OpenCode to start |
 | `The work plan plugin is not in place`, `reload the window to try again` | OpenCode | Copying the plugin for OpenCode failed | Click the row to reload the window |
 | `Another work plan plugin is loaded in Codex`, `click to look again` | Codex | Codex loads another copy of the plugin. With both copies loaded, each Codex conversation runs hooks from both. With only the other copy loaded, the view shows that copy's plans without changing them | Stop one of the two copies. For Agent Tower's, run **Agent Tower: Stop Loading the Work Plan Plugin in Codex**; **Agent Tower: Install the Work Plan Plugin into Codex** loads it again |
@@ -143,7 +152,7 @@ Refer to a row by its number, as in `close 3` or `put 2.1 back to todo`. To answ
 
 While the plan has open rows, the plugin reminds the agent of the plan at the start of each turn. When the open rows have changed since the plugin last showed them, the reminder lists them with their numbers. Otherwise, the reminder is a single line with the file's location.
 
-In Claude Code and Codex, the plugin also gives the agent a skill with rules for keeping the plan. OpenCode gets only the shorter instructions that come with the plan each turn.
+In Claude Code, Codex and Antigravity, the plugin also gives the agent a skill with rules for keeping the plan. OpenCode gets only the shorter instructions that come with the plan each turn.
 
 | When | The agent |
 | --- | --- |
@@ -171,7 +180,7 @@ The open rows and the plugin's instructions [add to the agent's context](token-c
 
 ## How the agent changes a row
 
-When a row changes state, you'll see the current time recorded for that change by `plan-row.py`, the work plan plugin's row command. The agent's instructions say to use the command for every state change. In Codex and OpenCode, the agent uses the plugin's plan tools, which run the same command.
+When a row changes state, you'll see the current time recorded for that change by `plan-row.js`, the work plan plugin's row command. The agent's instructions say to use the command for every state change. In Codex, Antigravity and OpenCode, the agent uses the plugin's plan tools, which run the same command.
 
 To move a row to waiting, the agent must say whom or what it waits on: you, a build, someone such as a reviewer, another conversation or something else. Only waiting and discussing rows can wait on someone, and a discussing row only on you, for a decision the agent needs before you agree to the task.
 
@@ -188,7 +197,7 @@ The row command rejects a change if the agent names a row number that isn't in y
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | Minimum messages you send in a conversation without a plan before the agent gets an offer to start one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
 
-You can set both offer settings to whole numbers of 1 or more. They apply to Claude Code, Codex and OpenCode conversations. The agent gets one offer per conversation, at the end of the first turn that meets both thresholds.
+You can set both offer settings to whole numbers of 1 or more. They apply to Claude Code, Codex, Antigravity and OpenCode conversations. The agent gets one offer per conversation, at the end of the first turn that meets both thresholds.
 
 ## Limits
 

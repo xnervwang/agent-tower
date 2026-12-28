@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"nodes\": [\n    {\n      \"title\": \"Old\",\n      \"state\": \"done\",\n      \"archived\": true\n    },\n    {\n      \"title\": \"x\",\n      \"state\": \"todo\"\n    },\n    {\n      \"title\": \"y\",\n      \"state\": \"done\",\n      \"since\": \"<masked>\",\n      \"closed\": \"<masked>\"\n    }\n  ]\n}\n",
+  "data/closed/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"format\": 1,\n  \"nodes\": [\n    {\n      \"title\": \"zero\",\n      \"row\": \"0\"\n    },\n    {\n      \"title\": \"Old\",\n      \"state\": \"done\",\n      \"closed\": \"2020-01-01T00:00:00+00:00\",\n      \"row\": \"1\"\n    },\n    {\n      \"title\": \"spaced\",\n      \"row\": \" 2_0 \"\n    }\n  ]\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "row 3: todo -> done\n"
+}

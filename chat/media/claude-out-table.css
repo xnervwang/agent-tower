@@ -12,29 +12,29 @@
    line's start and takes no space. The spaces after a name take no space either. A line naming the folder wraps
    anywhere, preferring a break between parts of its path, and its rows after the first are indented six characters; two
    blank lines in a row are half a row each. */
-body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line > :is(.out-written, .out-length) {
+body[data-look="panel"] .tool-out.out-lined pre.out-table .out-line > :is(.out-written, .out-length) {
   --out: 999px - round(down, 100% - var(--needs), 1px) * 999;
   margin-right: clamp(0px, var(--out), 7ch);
   margin-left: calc(-1 * clamp(0px, var(--out), var(--width) + 7ch));
   unicode-bidi: isolate;
 }
-body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line > .out-written {
+body[data-look="panel"] .tool-out.out-lined pre.out-table .out-line > .out-written {
   --needs: var(--all);
   --width: var(--written);
 }
-body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line > .out-length {
+body[data-look="panel"] .tool-out.out-lined pre.out-table .out-line > .out-length {
   --needs: (var(--all) - var(--written));
   --width: var(--lengths);
 }
-body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line > .out-pad {
+body[data-look="panel"] .tool-out.out-lined pre.out-table .out-line > .out-pad {
   font-size: 0;
 }
-body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line.out-folder {
+body[data-look="panel"] .tool-out.out-lined pre.out-table .out-line.out-folder {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   text-indent: -6ch;
   padding-left: 6ch;
 }
-body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line.out-half {
+body[data-look="panel"] .tool-out.out-lined pre.out-table .out-line.out-half {
   line-height: 0.5lh;
 }

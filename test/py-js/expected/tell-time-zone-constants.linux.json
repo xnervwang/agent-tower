@@ -1,0 +1,20 @@
+{
+ "calls": [
+  {
+   "value": "client-time-zone.json"
+  },
+  {
+   "value": "client-time-zone"
+  },
+  {
+   "value": [
+    "/usr/share/zoneinfo",
+    "/usr/lib/zoneinfo",
+    "/usr/share/lib/zoneinfo"
+   ]
+  },
+  {
+   "value": 100000
+  }
+ ]
+}

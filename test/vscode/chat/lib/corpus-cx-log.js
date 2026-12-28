@@ -20,7 +20,9 @@
  *   - replies: after the last turn's message, the rows of the model's messages, of its commands and of its file changes
  *     come in the order the rollout has them, each message a row of its own with its words alone, each command a call's
  *     row naming its command and each file change one naming its files; and no row of a reply on the page holds the
- *     words of two of the conversation's messages, as when they ran together ("simple.Simple");
+ *     words of two of the conversation's messages, as when they ran together ("simple.Simple"); and the turn's first
+ *     reply, once the log is scrolled to bring it into sight, shows its words, as the page skips drawing rows out of
+ *     sight;
  *   - message: in each of the user's messages with no time over it, the first line starts within a pixel of where its
  *     box starts, as the lines under it do, also when the message is pinned at the top of the log after scrolling out
  *     of sight; its fenced code is a block in its own font, and the fence lines take no room;
@@ -94,22 +96,58 @@ const rowsSeen = (got, want) => got.tail.map((r, k) => {
 
 /* In the page: the rows of the log shown, from the last message of the user on ({ kind: 'M', words } for a row of the
    model's words, { kind: 'C', text, diff } for a call's row, `diff` the lines its change removes and adds, { del, add },
-   null for a row with no change), and the words of every reply's row. */
+   null for a row with no change), and the words of every reply's row. A row out of sight that the page skips (chat.css
+   content-visibility: auto) has no innerText, so the log's rows are drawn while they are read and given back their own
+   content-visibility after; SIGHT checks that the page draws such a row once it comes into sight. */
 const READ_ROWS = () => {
   const log = document.getElementById('log');
-  const shown = (n) => n.getClientRects().length > 0;
+  const kept = [...log.children].map((r) => [r, r.style.contentVisibility]);
+  for (const [r] of kept) r.style.contentVisibility = 'visible';
+  try {
+    const shown = (n) => n.getClientRects().length > 0;
+    const words = (s) => String(s || '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const rows = [...log.querySelectorAll('.msg.user, .msg.reply, .tool.tl')].filter(shown);
+    let last = -1;
+    rows.forEach((r, i) => { if (r.classList.contains('user')) last = i; });
+    const said = (r) => words((r.querySelector('.md') || r).innerText);
+    const lines = (r, kind) => [...r.querySelectorAll(`.tool-diff .diff-row.${kind} .diff-text`)].map((e) => e.textContent);
+    const diffOf = (r) => (r.querySelector('.tool-diff') ? { del: lines(r, 'd-del'), add: lines(r, 'd-add') } : null);
+    return {
+      tail: rows.slice(last + 1).map((r) => (r.classList.contains('reply') ? { kind: 'M', words: said(r) }
+        : { kind: 'C', text: String(r.innerText || r.textContent || '').replace(/\s+/g, ' ').trim(), diff: diffOf(r) })),
+      replies: rows.filter((r) => r.classList.contains('reply')).map(said),
+    };
+  } finally {
+    for (const [r, v] of kept) r.style.contentVisibility = v;
+  }
+};
+
+/* In the page: the first reply after the user's last message, read as the page draws it, with no row made to be drawn:
+   whether it is in sight and its words where the log opened ({ before }), then after the log is scrolled to put it a
+   third of the way down, polled for up to 4 s until it has words ({ after }); the log is scrolled back after. { none }
+   when no reply comes after the user's last message. */
+const SIGHT = async () => {
+  const log = document.getElementById('log');
   const words = (s) => String(s || '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const rows = [...log.querySelectorAll('.msg.user, .msg.reply, .tool.tl')].filter(shown);
+  const rows = [...log.querySelectorAll('.msg.user, .msg.reply, .tool.tl')].filter((n) => n.getClientRects().length > 0);
   let last = -1;
   rows.forEach((r, i) => { if (r.classList.contains('user')) last = i; });
-  const said = (r) => words((r.querySelector('.md') || r).innerText);
-  const lines = (r, kind) => [...r.querySelectorAll(`.tool-diff .diff-row.${kind} .diff-text`)].map((e) => e.textContent);
-  const diffOf = (r) => (r.querySelector('.tool-diff') ? { del: lines(r, 'd-del'), add: lines(r, 'd-add') } : null);
-  return {
-    tail: rows.slice(last + 1).map((r) => (r.classList.contains('reply') ? { kind: 'M', words: said(r) }
-      : { kind: 'C', text: String(r.innerText || r.textContent || '').replace(/\s+/g, ' ').trim(), diff: diffOf(r) })),
-    replies: rows.filter((r) => r.classList.contains('reply')).map(said),
+  const row = rows.slice(last + 1).find((r) => r.classList.contains('reply'));
+  if (!row) return { none: 'no reply after your last message' };
+  const said = () => words((row.querySelector('.md') || row).innerText);
+  const inSight = () => {
+    const a = row.getBoundingClientRect();
+    const b = log.getBoundingClientRect();
+    return a.bottom > b.top && a.top < b.bottom;
   };
+  const before = { inSight: inSight(), words: said() };
+  const top = log.scrollTop;
+  log.scrollTop += row.getBoundingClientRect().top - log.getBoundingClientRect().top - log.clientHeight / 3;
+  let now = said();
+  for (let i = 0; i < 40 && !now; i++) { await new Promise((r) => setTimeout(r, 100)); now = said(); }
+  const after = { inSight: inSight(), words: now };
+  log.scrollTop = top;
+  return { before, after };
 };
 
 /* The rows of the messages you typed: not a hook's words, a notice folded to a line, a supervisor's or another
@@ -228,6 +266,11 @@ async function run(t) {
       const own = new Set(c.turns.flatMap((x) => x.items.filter((i) => i.kind === 'M').map((i) => words(i.text))));
       const runTogether = got.replies.filter((r) => r && !own.has(r));
       check(!runTogether.length, `corpus-cx-log: no reply's row in "${c.title}" holds the words of two of its messages run together`, runTogether.slice(0, 4));
+      const first = want.find((x) => x.startsWith('M:'));
+      const sight = await frame.evaluate(SIGHT).catch((e) => ({ none: e.message }));
+      out.replies[out.replies.length - 1].sight = sight;
+      check(!sight.none && sight.after.inSight && `M:${sight.after.words}` === first,
+        `corpus-cx-log: in "${c.title}" the last turn's first reply shows its words once the log is scrolled to bring it into sight`, { want: first, sight });
       await t.shot('corpus-cx-log-01-replies', { on: w.page, features: ['corpus-cx-log'],
         expect: 'A Codex conversation in an editor tab: the last turn\'s replies each a paragraph of its own, with a command\'s row between two of them. Not: two sentences run together with no space ("simple.Simple").' });
       break;

@@ -1,0 +1,18 @@
+{
+ "script": "steward-peek",
+ "files": "steward-peek-tree",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+  "CLAUDE_CODE_SESSION_ID": "",
+  "CLAUDE_PLUGIN_DATA": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:here:pid:[4026531837]",
+  "ANTIGRAVITY_CONVERSATION_ID": "30000000-0000-4000-8000-0000000000a9"
+ },
+ "args": [
+  "b0000000-0000-4000-8000-0000000000b2",
+  "{ROOT}/data"
+ ],
+ "stdin": "",
+ "agent": "antigravity"
+}

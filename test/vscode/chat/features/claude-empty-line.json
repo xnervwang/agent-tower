@@ -1,0 +1,17 @@
+{
+  "id": "claude-empty-line",
+  "what": "The line under the wordmark of a new Claude Code conversation's empty page, shown when the folder has no conversations: at most 280px wide as the Claude Code panel's new look holds its own, so that on a page wide enough it wraps on two lines, 'What to do first? Ask about this' over 'codebase or we can start writing code.', in Dark Modern and Light Modern",
+  "steps": [
+    "claude-empty-line"
+  ],
+  "looks": [
+    "claude-empty-line-01-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

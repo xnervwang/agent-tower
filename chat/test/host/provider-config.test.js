@@ -20,13 +20,16 @@ function setup(config = {}, secret, baseEnv = {}) {
 
 const TODO = { OPENCODE_FLAGS: 'todo' };
 
-test('empty settings add only the todo flag; settings that are set become the environment OpenCode starts with', async () => {
+test('empty settings add only the todo flag and ask before nothing, as OpenCode itself; settings that are set become the environment OpenCode starts with', async () => {
   const empty = setup();
   await empty.cfg.ready;
-  assert.deepStrictEqual(empty.cfg.options(), { binaryPath: '', permissions: true, env: TODO, disabledProviders: [] });
-  const s = setup({ 'agentTower.chat.bedrock.profile': 'self', 'agentTower.chat.bedrock.region': 'us-east-1', 'agentTower.chat.opencode.path': '/opt/oc', 'agentTower.chat.opencode.askPermissions': false }, 'k-1');
+  assert.deepStrictEqual(empty.cfg.options(), { binaryPath: '', permissions: false, env: TODO, disabledProviders: [] });
+  const conf = require('../../../package.json').contributes.configuration;
+  const declared = Object.assign({}, ...[].concat(conf).map((c) => (c && c.properties) || {}))['agentTower.chat.opencode.askPermissions'];
+  assert.strictEqual(declared && declared.default, false, 'agentTower.chat.opencode.askPermissions is off by default');
+  const s = setup({ 'agentTower.chat.bedrock.profile': 'self', 'agentTower.chat.bedrock.region': 'us-east-1', 'agentTower.chat.opencode.path': '/opt/oc', 'agentTower.chat.opencode.askPermissions': true }, 'k-1');
   await s.cfg.ready;
-  assert.deepStrictEqual(s.cfg.options(), { binaryPath: '/opt/oc', permissions: false, env: { ...TODO, AWS_PROFILE: 'self', AWS_REGION: 'us-east-1', AWS_BEARER_TOKEN_BEDROCK: 'k-1' }, disabledProviders: [] });
+  assert.deepStrictEqual(s.cfg.options(), { binaryPath: '/opt/oc', permissions: true, env: { ...TODO, AWS_PROFILE: 'self', AWS_REGION: 'us-east-1', AWS_BEARER_TOKEN_BEDROCK: 'k-1' }, disabledProviders: [] });
   assert.deepStrictEqual(s.restarts, [], 'reading the key at activation is no change');
 });
 
@@ -46,22 +49,34 @@ test('a change of setting or key starts OpenCode again, once per real change, an
   const s = setup();
   await s.cfg.ready;
   s.control.setConfig('agentTower.chat.bedrock.profile', 'self');
-  s.control.setConfig('agentTower.chat.model', 'x/y');
+  s.control.setConfig('agentTower.chat.openCodeNewConversationModel', 'x/y');
   s.control.setConfig('agentTower.chat.bedrock.profile', 'self');
   await new Promise((r) => setImmediate(r));
   assert.deepStrictEqual(s.restarts.map((o) => o.env), [{ ...TODO, AWS_PROFILE: 'self' }]);
   await s.control.secrets.store(SECRET_KEY, 'secret-value');
   await new Promise((r) => setImmediate(r));
   assert.strictEqual(s.restarts.at(-1).env.AWS_BEARER_TOKEN_BEDROCK, 'secret-value');
-  s.control.setConfig('agentTower.chat.opencode.askPermissions', false);
+  s.control.setConfig('agentTower.chat.opencode.askPermissions', true);
   await new Promise((r) => setImmediate(r));
-  assert.strictEqual(s.restarts.at(-1).permissions, false);
+  assert.strictEqual(s.restarts.at(-1).permissions, true);
   s.control.setConfig('agentTower.chat.opencode.environment', { EXTRA_TOKEN: 'extra-value' });
   await new Promise((r) => setImmediate(r));
   assert.strictEqual(s.restarts.at(-1).env.EXTRA_TOKEN, 'extra-value');
   assert.strictEqual(s.restarts.length, 4);
   assert.ok(!s.lines.join('\n').includes('secret-value'));
   assert.ok(!s.lines.join('\n').includes('extra-value'), 'the log names variables, not their values');
+});
+
+test('a key renewed with another of the same length starts OpenCode again with the new one; the same key stored again does not, and neither key is logged', async () => {
+  const s = setup({}, 'ABSKold-key-0001');
+  await s.cfg.ready;
+  await s.control.secrets.store(SECRET_KEY, 'ABSKnew-key-0002');
+  await new Promise((r) => setImmediate(r));
+  assert.deepStrictEqual(s.restarts.map((o) => o.env.AWS_BEARER_TOKEN_BEDROCK), ['ABSKnew-key-0002'], 'a key of the same length is a change');
+  await s.control.secrets.store(SECRET_KEY, 'ABSKnew-key-0002');
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(s.restarts.length, 1, 'the same key again is none');
+  assert.ok(!/ABSKold|ABSKnew/.test(s.lines.join('\n')), 'neither key is in the log');
 });
 
 test("todoList turns on OpenCode 2's todowrite tool through OPENCODE_FLAGS, merged with the user's own flags", async () => {

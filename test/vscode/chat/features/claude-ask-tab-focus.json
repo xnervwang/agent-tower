@@ -1,0 +1,19 @@
+{
+  "id": "claude-ask-tab-focus",
+  "what": "Where the focus goes when a header of Claude Code's question card is clicked, as on the Claude Code panel: a header that goes to another question shows it with the focus on its picked answer, else on its first, that answer ringed and the header not focused, 1px of the quiet ink in Dark Modern and Light Modern and 2px of the focus colour in Default High Contrast; the header of the question shown keeps the focus; Space on a header does the same as a click, the answer then ringed in the page's accent",
+  "steps": [
+    "claude-ask-tab-focus"
+  ],
+  "looks": [
+    "claude-ask-tab-focus-01-dark",
+    "claude-ask-tab-focus-02-light",
+    "claude-ask-tab-focus-03-hc"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

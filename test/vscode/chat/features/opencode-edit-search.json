@@ -1,0 +1,15 @@
+{
+  "id": "opencode-edit-search",
+  "what": "A click on the file an OpenCode edit's row names opens it beside the chat in a preview tab with the edit's new text (its newString) selected and in the middle of the editor, in Dark 2026 and Light 2026, as on a Claude Code page; a file edited again since opens at its first line with nothing selected; a CRLF file has the text written with LF found and selected; a write's row opens its file at the start",
+  "steps": [
+    "opencode-edit-search"
+  ],
+  "looks": [
+    "opencode-edit-search-01-found-dark",
+    "opencode-edit-search-02-found-light",
+    "opencode-edit-search-03-crlf-dark"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

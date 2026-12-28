@@ -1,0 +1,76 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/home/.agent-tower"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower/schedules/requests"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower"
+  },
+  {
+   "value": "{ROOT}/host"
+  },
+  {
+   "value": "{ROOT}/host"
+  },
+  {
+   "value": "{ROOT}/host/x/y"
+  },
+  {
+   "value": "{ROOT}/rel/dir"
+  },
+  {
+   "value": "{TMP}/up"
+  },
+  {
+   "value": "//x/y"
+  },
+  {
+   "value": "/x"
+  },
+  {
+   "value": "/"
+  },
+  {
+   "value": "//"
+  },
+  {
+   "value": "/"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower"
+  },
+  {
+   "value": "{ROOT}/host/schedules/requests"
+  },
+  {
+   "value": "/schedules/requests"
+  },
+  {
+   "value": "//schedules/requests"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower/schedules/requests"
+  }
+ ]
+}

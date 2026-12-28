@@ -52,9 +52,11 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const QUESTION = 'Which environment should I deploy to?';
 const NO_WORDS = 'No, and tell Codex what to do differently';
 const CHOICES = [{ id: 'accept', label: 'Allow once' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }];
-/* A file so deep under the folder that the row for its change cannot show the whole path. */
-const DEEP = ['home', 'runner', 'work', '_temp', 'items-work', 'items', 'cards-check', 'tower', 'file', 'ws', 'notes', 'kept', 'beside',
-  'the', 'project', 'for', 'the', 'release', 'that', 'goes', 'out', 'next', 'week', 'with', 'its', 'retry', 'delays', 'and', 'their', 'reasons'].join('/');
+/* A file so deep under the folder that the row for its change cannot show the whole path at any width of a window:
+   its folder is about 3000 pixels wide in the page's type, wider than a screen, so that it is cut with the side bar
+   closed and in the narrower type of Windows too. */
+const KEPT = ['notes', 'kept', 'beside', 'the', 'project', 'for', 'the', 'release', 'that', 'goes', 'out', 'next', 'week', 'with', 'its', 'retry', 'delays', 'and', 'their', 'reasons'];
+const DEEP = ['home', 'runner', 'work', '_temp', 'items-work', 'items', 'cards-check', 'tower', 'file', 'ws', ...KEPT, ...KEPT, ...KEPT].join('/');
 const FILE = `/${DEEP}/outside-notes.txt`;
 const PLAN = '# Import refunds\n\n1. Read the refunds file\n2. Write a row for each refund\n3. Check the totals';
 

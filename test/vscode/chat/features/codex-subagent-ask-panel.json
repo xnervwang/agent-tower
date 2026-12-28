@@ -1,0 +1,16 @@
+{
+  "id": "codex-subagent-ask-panel",
+  "what": "A Codex sub-agent that asks to run a command once the turn of the parent that started it is over: its request card names it and the background agents panel is put away under the card; answered, the panel lists the sub-agent again with Stop all and the parent shows no turn at work (no Working line, the send button); after Stop all the panel goes with the stopped sub-agent, as Codex's panel leaves out one whose turn was interrupted, and the parent still runs nothing (held by the check test/parts/96zp-cxbgstop-subagent-ask.js)",
+  "steps": [
+    "cx-bgstop"
+  ],
+  "looks": [
+    "cx-bgstop-1-answered",
+    "cx-bgstop-2-stopped"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

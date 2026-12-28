@@ -1,0 +1,14 @@
+{
+  "id": "opencode-wakeups",
+  "what": "An OpenCode conversation's wake-up: once due, Agent Tower sends its prompt after a turn of the conversation has ended and settled, as a message marked Scheduled wake-up that the conversation answers, once, and records when it went beside the plan; the conversation's Agent map lists the wake-up under Wake-ups with Remove, which deletes it and takes it off the map (when it goes, what holds it back and what keeps it from going twice are held by the unit checks chat/test/host/wakeups.test.js and chat/test/host/idle-turns.test.js)",
+  "steps": [
+    "opencode-wakeup"
+  ],
+  "looks": [
+    "opencode-wakeup-00-sent",
+    "opencode-wakeup-01-map"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

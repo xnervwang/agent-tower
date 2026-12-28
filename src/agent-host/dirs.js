@@ -16,16 +16,22 @@
  *                                    conversations over one by one (handoff.js), its own entry host.sock and
  *                                    retiring.json, which tells the next host where to reach it
  *   run/<host>/leases/               one file per open conversation (leases.js)
- *   run/<host>/runners/<id>/         one runner (runner.js): its socket, key, output segments and exit record, and
- *                                    the engine's checkpoint of its program (runners.js)
+ *   run/<host>/runners/<id>/         one runner (runner.js): its socket, key, output segments and exit record, the
+ *                                    stamp of the host that started it, and the engine's checkpoint of its program
+ *                                    (runners.js)
  *   run/<host>/conversations/<hash>/ the events, history and open requests of each open conversation (journal.js)
  *   run/<host>/ssh-agent.sock        a link to the SSH agent socket of the window that connected last
  *   run/<host>/build.json            the newest build a window claimed, which windows start (handoff.js)
  *   run/<host>/carried.json          the messages a host left for the next one when it handed over (carried.js)
  *   run/<host>/stopped.json          the user stopped the host: no window starts one until the user needs it (stopped.js)
- *   host/<version>-<hash>/           the copy of the scripts a host of that version runs (install.js)
- *   runner/<runner protocol>/        the runner script, which changes only with its protocol
- *   runtime/<hash>/                  a copy of the Node that runs them, when it came from VS Code's server (node.js)
+ *   run/<host>/host/<version>-<hash>/ the copy of the scripts a host of that version runs (install.js)
+ *   run/<host>/runtime/<hash>/       a copy of the Node that runs them, when it came from VS Code's server (node.js)
+ *   runner/<runner protocol>/<hash>/ the runner script of each build, named after its bytes (runners.js installRunner)
+ *
+ * The copies of the scripts and of Node are each machine's own: a host that starts removes those it does not run from
+ * (main.js), which it can tell only of its own machine. Builds before these copies moved there kept them in host/ and
+ * runtime/ beside run/ (legacyHost, legacyRuntime), which every machine on the home folder shared; a host removes those
+ * only while no other machine has a folder under run/. A runner script, never rewritten, stays shared.
  *
  * On Windows the entry is the named pipe \\.\pipe\agent-tower-<hash>-host, <hash> taken from the user and the folder
  * above, and a runner's is \\.\pipe\agent-tower-runner-<hash>.
@@ -67,9 +73,9 @@ function socketAt(p, name, platform = process.platform) {
   return path.join(os.tmpdir(), `agent-tower-${name}-${hashOf(`${userName()}\0${p}`)}.sock`);
 }
 
-/* Every path of the host under `base`. */
-function dirs(base = home(), platform = process.platform) {
-  const run = path.join(base, 'run', hostName());
+/* Every path of the host under `base`, for machine `machine` (by default this one). */
+function dirs(base = home(), platform = process.platform, machine = hostName()) {
+  const run = path.join(base, 'run', machine);
   return {
     base,
     run,
@@ -81,9 +87,11 @@ function dirs(base = home(), platform = process.platform) {
     runners: path.join(run, 'runners'),
     conversations: path.join(run, 'conversations'),
     sshAgent: path.join(run, 'ssh-agent.sock'),
-    host: path.join(base, 'host'),
+    host: path.join(run, 'host'),
+    runtime: path.join(run, 'runtime'),
     runner: path.join(base, 'runner', String(RUNNER_PROTOCOL)),
-    runtime: path.join(base, 'runtime'),
+    legacyHost: path.join(base, 'host'),
+    legacyRuntime: path.join(base, 'runtime'),
   };
 }
 
@@ -99,7 +107,7 @@ function instanceDirs(d, id, platform = process.platform) {
 function runnerDirs(d, id, platform = process.platform) {
   const dir = path.join(d.runners, id);
   return { dir, socket: socketAt(path.join(dir, 'runner.sock'), 'runner', platform), key: path.join(dir, 'key'), exit: path.join(dir, 'exit.json'),
-    meta: path.join(dir, 'runner.json'), stderr: path.join(dir, 'stderr.log'), checkpoint: path.join(dir, 'checkpoint.json') };
+    meta: path.join(dir, 'runner.json'), stderr: path.join(dir, 'stderr.log'), checkpoint: path.join(dir, 'checkpoint.json'), host: path.join(dir, 'host.json') };
 }
 
 module.exports = { PROTOCOLS, RUNNER_PROTOCOL, home, dirs, instanceDirs, runnerDirs, hashOf, hostName, socketAt, SOCKET_PATH_MAX };

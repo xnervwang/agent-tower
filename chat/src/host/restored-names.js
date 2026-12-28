@@ -18,7 +18,11 @@
  * should it open it in front, where it has a page and its title, it takes the old one's place; and either way, or when
  * no tab opens, no other tab is renamed in this window. An old tab shown while the new one is placed, which then is in
  * front or has its page, stays, so that the tab the user brought up is not closed under them; the new one is closed,
- * and the page names the tab in front (its panel's title, src/host/chat-editor.js).
+ * and the page names the tab in front (its panel's title, src/host/chat-editor.js). One the user brings up as it is
+ * closed, which this extension host hears of only once VS Code has it in front, closes in front: the new tab is
+ * brought up in its place, rather than the tab VS Code put up as the old one closed. One tab is put under its title at
+ * a time, here and in src/host/restored-front.js (src/host/closed-in-front.js oneAtATime), and each tab is looked at
+ * again when its turn comes.
  *
  * deps:
  *   vscode               the API: window.tabGroups (all, close), commands.executeCommand
@@ -33,6 +37,8 @@
  *   viewType             the chat editor's view type
  *   log(line)            optional
  */
+const { oneAtATime, closeSeeingShown, frontOptions } = require('./closed-in-front');
+
 const SETTLE_MS = 1000;
 
 function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
@@ -59,7 +65,16 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
   };
   const find = (group, k) => (group.tabs || []).find((t) => t && t.input && t.input.uri && key(t.input.uri) === k) || null;
 
-  async function rename(tab, group, index, title) {
+  /* Renames `tab` of `group` when it is still one to rename once its turn comes. */
+  function rename(tab, group) {
+    return oneAtATime(() => {
+      const index = (group.tabs || []).indexOf(tab);
+      const title = index < 0 ? '' : wanted(tab, group);
+      return title ? renameAt(tab, group, index, title) : false;
+    });
+  }
+
+  async function renameAt(tab, group, index, title) {
     const old = key(tab.input.uri);
     const id = deps.sessionOf(tab.input.uri);
     const uri = deps.uriOf(id, title);
@@ -85,7 +100,11 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
       log(`the restored tab of ${id} was shown while it was named after its title: it stays, and its page names it`);
       return false;
     }
-    if (was) await vscode.window.tabGroups.close(was, true);
+    if (was && await closeSeeingShown(vscode, was, true) && !front) {
+      const put = find(group, k);
+      if (put && put.isActive !== true) await vscode.commands.executeCommand('_workbench.openWith', uri, deps.viewType, [group.viewColumn - 1, frontOptions(group)]);
+      log(`the restored tab of ${id} was brought up as it was named after its title: the tab under its title is put in front`);
+    }
     if (!front) log(`named the restored tab of ${id} after its title`);
     return !front;
   }
@@ -95,9 +114,8 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     for (const group of vscode.window.tabGroups.all || []) {
       for (let i = 0; !off && i < (group.tabs || []).length; i++) {
         const tab = group.tabs[i];
-        const title = wanted(tab, group);
-        if (!title) continue;
-        try { if (await rename(tab, group, i, title)) n++; } catch (e) {
+        if (!wanted(tab, group)) continue;
+        try { if (await rename(tab, group)) n++; } catch (e) {
           off = true;
           log(`naming the restored tab of ${deps.sessionOf(tab.input.uri)} after its title failed: ${(e && e.message) || e}`);
         }

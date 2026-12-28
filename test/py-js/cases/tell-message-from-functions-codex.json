@@ -1,0 +1,27 @@
+{
+ "agent": "codex",
+ "module": "tell-message-from",
+ "calls": [
+  {
+   "get": "MAX_NAMED"
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "prompt": "Message from \"Claude sender\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:\nHi."
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "prompt": "Please rebase."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "claude-opencode-change-marks",
+  "what": "An OpenCode page's call rows count their lines as the Claude Code panel's new look does: an edit's \"+1 −1\" with a minus sign, a large one's \"+1,204 −31\" with its thousands grouped, a new file's \"+3\" rather than its line count, in the page's green and red at 12/13 of the chat's text; a removed line of a row is marked with the minus sign, never a hyphen, in a dark and a light theme",
+  "steps": [
+    "claude-opencode-change-marks"
+  ],
+  "looks": [
+    "opencode-change-marks-01-dark",
+    "opencode-change-marks-02-light"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

@@ -7,7 +7,8 @@
  * On startup, chat.js draws a line under the wordmark on an empty Claude Code page. It is the host's first line until a
  * Claude Code page sends a message. chat.js records the send in storage. After that, the page shows a tip chosen at
  * random from the Claude Code panel's tips (media/claude-empty-tips.js). media/claude-empty-page.css displays the keys
- * in the tip as key caps.
+ * in the tip as key caps. While agentTower.chat.dailyTip is on, the day's Agent Tower tip takes that line instead
+ * (media/tower-tips.js, tower-tips.test.js); chat.js draws the panel's tips when it does not.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const T = require('../../media/claude-empty-tips.js');
 const { STYLES, SCRIPTS } = require('../../src/ui/page-files.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -104,9 +106,10 @@ test('the page loads the tips before chat.js, which draws them on start and reco
   const files = SCRIPTS.map((f) => f[1]);
   assert.ok(files.includes('claude-empty-tips.js'));
   assert.ok(files.indexOf('claude-empty-tips.js') < files.indexOf('chat.js'));
-  const js = read('media', 'chat.js');
+  const js = chatText.script();
   assert.match(js, /const TIPS = AGENT === 'Claude Code' \? window\.ClaudeEmptyTips \|\| null : null;/);
-  assert.match(js, /if \(TIPS\) TIPS\.paint\(\{ doc: document, store: tipStore, agent: AGENT, mac: \/\^Mac\/\.test\(navigator\.platform \|\| ''\) \}\);/);
+  assert.match(js, /const tipMac = \/\^Mac\/\.test\(navigator\.platform \|\| ''\);/);
+  assert.match(js, /if \(TIPS\) TIPS\.paint\(\{ doc: document, store: tipStore, agent: AGENT, mac: tipMac \}\);/);
   const send = js.indexOf("const msg = { type: 'send', text };");
   assert.ok(send > 0);
   assert.match(js.slice(send, send + 300), /if \(TIPS\) TIPS\.sent\(tipStore\);/);
@@ -116,16 +119,16 @@ test('the page loads the tips before chat.js, which draws them on start and reco
 test('the key caps look as they do in the panel', () => {
   const css = read('media', 'claude-empty-page.css');
   const rule = (sel) => { const i = css.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return css.slice(i, css.indexOf('}', i)); };
-  const row = rule('body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p .empty-keys');
+  const row = rule('body[data-look="panel"][data-agent="Claude Code"] #welcome .welcome-words > p .empty-keys');
   assert.match(row, /display: inline-flex;/);
   assert.match(row, /gap: 6px;/);
   assert.match(row, /height: 1em;/);
-  const cap = rule('body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p .empty-key');
+  const cap = rule('body[data-look="panel"][data-agent="Claude Code"] #welcome .welcome-words > p .empty-key');
   assert.match(cap, /min-width: 16px;/);
   assert.match(cap, /padding: 0 4px;/);
   assert.match(cap, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) - 2px\);/);
   assert.match(cap, /font-weight: 500;/);
-  const frame = rule('body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p .empty-key::before');
+  const frame = rule('body[data-look="panel"][data-agent="Claude Code"] #welcome .welcome-words > p .empty-key::before');
   assert.match(frame, /inset: 1px 0 0;/);
   assert.match(frame, /border: 1px solid currentColor;/);
   assert.match(frame, /border-bottom-width: 2px;/);

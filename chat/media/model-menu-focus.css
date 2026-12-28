@@ -14,7 +14,7 @@
    and the button it adds to. */
 
 /* The Effort row's box: the row 26px high under the line over it, as a switch's row, inset as the rows of the list. */
-body:not([data-agent="Codex"]) #modelMenu > .model-effort-box:has(> .model-effort-label.active)::after {
+body[data-look="panel"] #modelMenu > .model-effort-box:has(> .model-effort-label.active)::after {
   content: '';
   position: absolute;
   inset: 5px 5px 0;
@@ -22,58 +22,58 @@ body:not([data-agent="Codex"]) #modelMenu > .model-effort-box:has(> .model-effor
   border-radius: 4px;
   pointer-events: none;
 }
-body:not([data-agent="Codex"]) #modelMenu > .model-effort-box:has(> .model-effort-label.active):has(+ .model-switch-box[hidden])::after {
+body[data-look="panel"] #modelMenu > .model-effort-box:has(> .model-effort-label.active):has(+ .model-switch-box[hidden])::after {
   bottom: 5px;
 }
-body:not([data-agent="Codex"]) #modelMenu .model-switch.active,
-body:not([data-agent="Codex"]) #modelMenu > .model-effort-box:has(> .model-effort-label.active)::after {
+body[data-look="panel"] #modelMenu .model-switch.active,
+body[data-look="panel"] #modelMenu > .model-effort-box:has(> .model-effort-label.active)::after {
   background: var(--vscode-list-activeSelectionBackground);
 }
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #modelMenu .model-switch.active,
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #modelMenu > .model-effort-box:has(> .model-effort-label.active)::after {
+body[data-look="panel"]:not(.vscode-high-contrast) #modelMenu .model-switch.active,
+body[data-look="panel"]:not(.vscode-high-contrast) #modelMenu > .model-effort-box:has(> .model-effort-label.active)::after {
   background: var(--at-fill);
 }
 
 /* The focus's ring round the lit row. */
-body:not([data-agent="Codex"]) #modelMenu:not([data-pointer-leads], [data-pressed-last]) :is(.menu-item, .model-switch).active:not(:hover),
-body:not([data-agent="Codex"]) #modelMenu:not([data-pointer-leads], [data-pressed-last]) > .model-effort-box:not(:hover):has(> .model-effort-label.active)::after {
+body[data-look="panel"] #modelMenu:not([data-pointer-leads], [data-pressed-last]) :is(.menu-item, .model-switch).active:not(:hover),
+body[data-look="panel"] #modelMenu:not([data-pointer-leads], [data-pressed-last]) > .model-effort-box:not(:hover):has(> .model-effort-label.active)::after {
   outline: 1px solid var(--at-accent);
   outline-offset: -1px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:not([data-pointer-leads]) :is(.menu-item, .model-switch).active,
-body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:not([data-pointer-leads]) > .model-effort-box:has(> .model-effort-label.active)::after {
+body.vscode-high-contrast[data-look="panel"] #modelMenu:not([data-pointer-leads]) :is(.menu-item, .model-switch).active,
+body.vscode-high-contrast[data-look="panel"] #modelMenu:not([data-pointer-leads]) > .model-effort-box:has(> .model-effort-label.active)::after {
   outline: 2px solid var(--at-accent);
   outline-offset: -2px;
 }
 /* Under the pointer, in a high contrast theme the Effort row and a switch's row framed by a dashed 1px line of the
    focus colour, as claude-menu-hover.css frames a row of models. */
-body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu[data-pointer-leads] .model-switch.active,
-body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu[data-pointer-leads] > .model-effort-box:has(> .model-effort-label.active)::after {
+body.vscode-high-contrast[data-look="panel"] #modelMenu[data-pointer-leads] .model-switch.active,
+body.vscode-high-contrast[data-look="panel"] #modelMenu[data-pointer-leads] > .model-effort-box:has(> .model-effort-label.active)::after {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
-body:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) :is(.menu-item, .model-switch).active,
-body:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) > .model-effort-box:has(> .model-effort-label.active)::after {
+body[data-look="panel"] #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) :is(.menu-item, .model-switch).active,
+body[data-look="panel"] #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) > .model-effort-box:has(> .model-effort-label.active)::after {
   outline: 1px solid transparent;
   outline-offset: -1px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) :is(.menu-item, .model-switch).active,
-body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) > .model-effort-box:has(> .model-effort-label.active)::after {
+body.vscode-high-contrast[data-look="panel"] #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) :is(.menu-item, .model-switch).active,
+body.vscode-high-contrast[data-look="panel"] #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) > .model-effort-box:has(> .model-effort-label.active)::after {
   outline-color: var(--vscode-contrastBorder);
 }
 
 /* The model button while it names the lit row. */
 @media (forced-colors: none) {
-  body:not([data-agent="Codex"]) #tools .model-pill #model[aria-activedescendant]:focus-visible {
+  body[data-look="panel"] #tools .model-pill #model[aria-activedescendant]:focus-visible {
     outline: none;
   }
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #tools .model-pill #model[aria-activedescendant]:focus-visible {
+body.vscode-high-contrast[data-look="panel"] #tools .model-pill #model[aria-activedescendant]:focus-visible {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
 
 /* As on the panel, a long model id under the model's name splits where the room ends rather than at its last hyphen. */
-body:not([data-agent="Codex"]) #modelMenu .menu-item.model-row.described .menu-desc {
+body[data-look="panel"] #modelMenu .menu-item.model-row.described .menu-desc {
   overflow-wrap: anywhere;
 }

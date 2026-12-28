@@ -1,0 +1,10 @@
+{
+ "script": "guard-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write"
+ }
+}

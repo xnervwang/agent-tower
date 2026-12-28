@@ -1,0 +1,13 @@
+{
+  "id": "several-agents",
+  "what": "With more than one agent registered, each conversation's row drawn with its agent's logo and the activity dot on it",
+  "steps": [
+    "several-agents"
+  ],
+  "looks": [
+    "several-agents"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

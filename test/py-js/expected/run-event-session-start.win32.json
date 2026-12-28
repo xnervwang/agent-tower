@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/client-time-zone.json": "{\"timeZone\": \"Asia/Tokyo\"}\n",
+  "data/config.json": "{}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

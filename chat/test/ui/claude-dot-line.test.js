@@ -16,9 +16,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const SHEET = chatText.style();
 const RULES = rulesOf(SHEET);
 /* The rules inside the sheet's @supports (anchor-scope: all) blocks, where a name every row has is given
    (page-anchor-scope.test.js). */
@@ -36,7 +37,7 @@ const SCOPED = rulesOf((() => {
 
 /* An OpenCode page; not a Codex page, whose timeline is Codex's own, nor a Claude Code page, whose dot is on the row's
    first line. */
-const CC = 'body:not([data-agent="Codex"], [data-agent="Claude Code"])';
+const CC = 'body:not([data-look="codex"], [data-agent="Claude Code"])';
 const ROW = `${CC} :is(.tool:not(.subagent), .question.settled).tl`;
 /* A call and an answered question on a Claude Code page. */
 const CLAUDE = 'body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl';
@@ -59,9 +60,9 @@ test('a Claude Code call\'s and answered question\'s dot is on the middle of the
   const mid = of(RULES, `${CLAUDE}[data-steps="mid"]::after`);
   const low = of(RULES, `${CLAUDE}[data-steps="mid"] > .meta::after`);
   assert.deepEqual({ top: mid.top, bottom: mid.bottom, height: mid.height, background: mid.background },
-    { top: '0', bottom: 'auto', height: 'calc(var(--dot-mid) - 7px)', background: 'var(--line)' }, 'on a step between two others down to 7px over the dot, with no gradient');
+    { top: '0', bottom: 'auto', height: 'calc(var(--dot-mid) - 7px)', background: 'var(--step-rail, var(--line))' }, 'on a step between two others down to 7px over the dot, with no gradient');
   assert.deepEqual({ content: low.content, position: low.position, left: low.left, top: low.top, bottom: low.bottom, width: low.width, background: low.background },
-    { content: "''", position: 'absolute', left: '6px', top: 'calc(5px + .5lh + 7px)', bottom: '0', width: '1px', background: 'var(--line)' }, 'and on from 7px under it, drawn by the time line\'s box');
+    { content: "''", position: 'absolute', left: '6px', top: 'calc(5px + .5lh + 7px)', bottom: '0', width: '1px', background: 'var(--step-rail, var(--line))' }, 'and on from 7px under it, drawn by the time line\'s box');
   assert.ok(compare(specificity(`${CLAUDE}[data-steps="mid"]::after`), specificity('body .tl[data-steps="mid"]::after')) > 0, 'over every page\'s gradient');
   assert.ok(compare(specificity(`${CLAUDE}::before`), specificity('body .tl::before')) > 0, 'and wins over every page\'s dot');
   assert.ok(compare(specificity(`${CLAUDE}::after`), specificity('body .tl::after')) > 0, 'and over every page\'s line');
@@ -88,7 +89,7 @@ test('the line down the rows stays 7px clear of the dot\'s middle, on a step bet
   const low = of(RULES, `${ROW}[data-steps="mid"] > .meta::after`);
   assert.equal(first.top, `calc(${MID} + 7px)`, 'from 7px under the first step\'s dot');
   assert.deepEqual({ top: rest.top, bottom: rest.bottom, height: rest.height, background: rest.background },
-    { top: '0', bottom: `calc(anchor(${ANCHOR} center, calc(100% - ${META} - 14.5px)) + 7px)`, height: 'auto', background: 'var(--line)' },
+    { top: '0', bottom: `calc(anchor(${ANCHOR} center, calc(100% - ${META} - 14.5px)) + 7px)`, height: 'auto', background: 'var(--step-rail, var(--line))' },
     'down to 7px over the dot of the others, in one piece');
   assert.deepEqual({ content: low.content, position: low.position, top: low.top, bottom: low.bottom },
     { content: "''", position: 'absolute', top: `calc(${MID} + 7px)`, bottom: '0' }, 'and on from 7px under the dot of a step between two');
@@ -119,6 +120,6 @@ test('an OpenCode page places the dot this way and a Codex page does not; no oth
   assert.equal(of(RULES, 'body .tl::after')['--dot-mid'], '14.5px');
   /* A subagent's row has no name over its box: it keeps its dot. */
   assert.ok(ROW.includes('.tool:not(.subagent)') && NAMES[0].includes('.tool.tl:not(.subagent)'), 'a subagent\'s row is left out');
-  const moves = RULES.filter((r) => 'top' in r.decl && /::before$/.test(r.selector) && /\.tool(?![\w-])/.test(r.selector) && !/body\[data-agent="Codex"\]|cx-tl/.test(r.selector)).map((r) => r.selector);
+  const moves = RULES.filter((r) => 'top' in r.decl && /::before$/.test(r.selector) && /\.tool(?![\w-])/.test(r.selector) && !/body\[data-look="codex"\]|cx-tl/.test(r.selector)).map((r) => r.selector);
   assert.deepEqual(moves, [`${CLAUDE}::before`, `${ROW}::before`], 'one rule places a call\'s dot on each of those pages');
 });

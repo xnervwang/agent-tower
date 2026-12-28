@@ -24,6 +24,7 @@ const { createCodexWorkPlan, COMMANDS } = require('../../src/host/codex-work-pla
 const gate = require('../../src/host/codex-turn-gate');
 const trustAsk = require('../../src/host/codex-trust-ask');
 const { createCodexHooks } = require('../../src/host/codex-hooks');
+const chatText = require('./page-text');
 
 const QUESTION = 'Trust the work plan hooks in Codex?';
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-cx-hookwait-')));
@@ -239,7 +240,7 @@ test('over its message box the page says it waits for the plugin, with its runni
 
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-composer.css'), 'utf8');
   const rule = (sel) => { const m = new RegExp(`(^|\\n)${sel.replace(/[.:()]/g, '\\$&')} \\{([^}]*)\\}`).exec(css); return m ? m[2] : ''; };
-  const chat = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const chat = chatText.style();
   const status = /\n#status::before \{([^}]*)\}/.exec(chat)[1];
   for (const want of [/content: '\\eb19';/, /animation: spin 1\.4s linear infinite;/, /color: var\(--vscode-progressBar-background\);/]) {
     assert.match(status, want, 'the page\'s running line has it');

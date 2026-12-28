@@ -18,7 +18,7 @@ const OTHER = '01a20000-0000-7000-8000-0000000007a1';
 const OLD = '01a20000-0000-7000-8000-0000000007d4';
 
 module.exports = async ({ eq, tmp, root }) => {
-  const line = require(path.join(root, 'chat', 'src', 'shared', 'message-line.js'));
+  const line = require(path.join(root, 'src', 'message-line.js'));
   const body = line.compose({ title: 'Say hello', sourceId: 'codex', sessionId: OTHER, text: 'Hello from the other one.' });
   const cd = require(path.join(root, 'src', 'agent-host', 'codex-deliver.js'));
 

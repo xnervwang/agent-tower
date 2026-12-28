@@ -1,0 +1,67 @@
+{
+ "calls": [
+  {
+   "value": "linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[{PID_NS}]"
+  },
+  {
+   "value": "linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[{PID_NS}]"
+  },
+  {
+   "value": "linux-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-{PID_NS}"
+  },
+  {
+   "value": "linux-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-{PID_NS}"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  }
+ ]
+}

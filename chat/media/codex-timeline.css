@@ -6,6 +6,19 @@
    thinking rows, the replies' times, the working line and the date line are the Claude Code panel's new look, as on
    the other agents' pages (chat.css). Nothing here reaches the other agents' pages. */
 
+/* A drawn row of the log clips what it holds to its own box (chat.css #log > *, content-visibility), and so does a
+   block of a long conversation's older rows (chat.js P.logBlocks), which clips its rows to its box instead of each
+   row to its own. On a Codex page what stands out of a row shows in the log's room beside it instead, as far as the
+   log's left padding, as the other pages' replies have it (claude-reply-prose.css): the number of a list's hundredth
+   or thousandth item, wider than the list's 26px (chat.css .md ol); an option's code that does not wrap
+   (code[data-whole]) on a narrow page; the ring round the dot of a row that asks, which reaches the row's left edge
+   (.tool.asking, .plan-row[data-asked]). A reply's buttons and Hook feedback reach 5px and 6px into the log's padding
+   with their rows (below), which a block's box does not: in a block this room is what keeps them whole. The rule
+   names every child of the log, the blocks with the rows. */
+body[data-look="codex"] #log > * {
+  overflow-clip-margin: var(--page-side, 16px);
+}
+
 /* A row of Codex's own and a turn's change card have no time of their own. */
 body.cx-tl #log .tool.other > .meta,
 body.cx-tl #log .changes-card > .meta,
@@ -272,74 +285,119 @@ body.cx-tl #log .cx-num .cx-place {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* In Focus view a turn keeps one time line, its reply's, the last of the turn with its buttons (or the log's last
+   reply while it comes in), over its words: the steps a run's line opens, their thoughts and the replies before it
+   have none, as Codex's panel writes no time, context or model on a step. */
+body.focus-view[data-look="codex"] #log :is(.tool.tl, .msg.reply.tl:not(.last-reply):not(:has(> .reply-acts))) > .meta,
+body.focus-view[data-look="codex"] #log details.reasoning > summary > :is(.time, .elapsed, .call-figures) {
+  display: none;
+}
 /* Rows Codex's page does not draw: a sleep, the call of a form that waits, and the rows of a turn that ended quietly;
    nor an automatic review's row where Codex's page draws none of its own (codex-timeline.js quietReview). */
 body.cx-tl #log .cx-unshown {
   display: none !important;
 }
 
-/* The row under a turn's reply, as the other agents' pages draw it (claude-reply-room.css): its buttons, then its time
-   line with the turn's figures (time, context, model), on one line. A Codex page has no room marks (chat.js markLines
-   gives those to the other pages alone), so the row is kept under each reply that has the buttons (the last of its
-   turn) and under the log's last reply while it still comes in: its words and its time line then stay put when the
-   buttons and the figures come in at the turn's end. The row's height is computed on the reply (1.2em, at least 24px),
-   so that the time line in its smaller type is exactly as high. The time line starts after room for four buttons, Copy,
-   Bookmark, Auto-review stats where the turn's review rejected a command (codex-chrome.js) and the …, so that a button
-   that comes or goes does not move it. Pages no wider than 380px take the other pages' narrower buttons. */
-body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
+/* A reply's time line with the turn's figures (time, duration, context, cost, model) is over its words (chat.js,
+   as on every page, markLines), and the row of its buttons under them. A Codex page has no room marks (chat.js
+   markLines gives those to the other pages alone). The buttons' row of a reply that has them (the last of its turn)
+   is as high as the reply's line (1.2em, at least 24px). Pages no wider than 380px take the other pages' narrower
+   buttons.
+   The buttons start --acts-out before the words, so that Copy's icon lines up with them. A drawn row cuts what runs
+   past its box (chat.css #log > *), so the row itself reaches that far into the log's left padding and gives it back
+   as its own padding: the words stay where they were, and the first button's hover fill and focus ring are inside the
+   row. */
+body[data-look="codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
   --acts-height: max(24px, 1.2em);
   --act-width: 24px;
   --acts-out: 5px;
-  --meta-start: calc(4 * var(--act-width) - var(--acts-out) + 6px);
+  margin-left: calc(-1 * var(--acts-out));
+  padding-left: var(--acts-out);
 }
 @media (max-width: 380px) {
-  body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
+  body[data-look="codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
     --act-width: 20px;
     --acts-out: 3px;
   }
 }
-body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) > .meta {
-  height: var(--acts-height);
-  margin: 3px 0 0;
-  padding-left: var(--meta-start);
-  line-height: var(--acts-height);
+/* In a narrow log a turn's figures on a row of their own wrap between their parts (chat-box.css). A line they wrap at
+   ends with a whole part, and the separator goes with the part after it: each separator keeps its spaces
+   (white-space: pre), so that the line breaks before it rather than after it, and the row cuts off the separator that a
+   wrapped line then starts with. For that the figures start 3ch left of the row, the width of " · " in their monospaced
+   font, the first line indented back by as much, and each part is 3ch narrower than the room, so that a part longer
+   than a line still breaks inside the row. The row stays at least one of its own lines high (1lh), the height it has
+   with its figures in its line and that of the working line it takes the place of as the turn ends: the figures'
+   block has the lines of their smaller type, which would leave the row 4px shorter and move the rows over it. */
+@container (max-width: 480px) {
+  body[data-look="codex"] .figures-row {
+    overflow: hidden;
+    min-height: 1lh;
+  }
+  body[data-look="codex"] .figures-row .figures {
+    display: block;
+    margin-left: -3ch;
+    text-indent: 3ch;
+  }
+  body[data-look="codex"] .figures-row .figures > :is(.fig, .dur) {
+    max-width: calc(100% - 3ch);
+    text-indent: 0;
+  }
+  body[data-look="codex"] .figures-row .figures > :is(.fig-sep, .dur-sep) {
+    white-space: pre;
+  }
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts {
+/* The time line keeps the 3px it had from the words, now under it, and its height of one line whether or not the
+   buttons have come, so that the words under it stay put: the values the Claude Code page's line over its reply takes
+   (claude-reply-tail.css). */
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .meta {
+  height: 20px;
+  margin: 0 0 3px;
+  line-height: 20px;
+}
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts {
   box-sizing: border-box;
   align-items: center;
   width: max-content;
   height: var(--acts-height);
   gap: 0;
-  margin: calc(-1 * var(--acts-height)) 0 0 calc(-1 * var(--acts-out));
+  margin: 3px 0 0 calc(-1 * var(--acts-out));
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act {
   width: var(--act-width);
   height: min(var(--acts-height), 24px);
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act .codicon {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act .codicon {
   font-size: 16px;
+}
+/* With the skills the turn read after the buttons (chat-log.css .reply-skills), the row is as wide as it needs up to the
+   reply's width, from the same start, and as high as its lines. */
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .reply-skills) {
+  width: fit-content;
+  max-width: calc(100% + var(--acts-out, 0px));
+  height: auto;
+  min-height: var(--acts-height, 24px);
 }
 /* Goal achieved (chat.js paintAchieved, goal-bar.js) has a line of its own under the row, from the row's start and as
    high, since the time line takes the row after the buttons; with nothing before it on that line it has no rule before
    it. The buttons' box then reaches over the time line, and lets the pointer through to it. */
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved) {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved) {
   flex-wrap: wrap;
   max-width: calc(100% + var(--acts-out));
   height: auto;
   pointer-events: none;
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved) > * {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved) > * {
   pointer-events: auto;
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved)::after {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved)::after {
   content: none;
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achieved {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achieved {
   flex-basis: 100%;
   height: var(--acts-height);
   margin: 0;
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achieved > .goal-achieved-rule {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achieved > .goal-achieved-rule {
   display: none;
 }
 /* The reply's time, at the end of its time line after the figures (codex-timeline.js): the buttons leave no room for it
@@ -350,7 +408,7 @@ body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achiev
   color: var(--muted);
   opacity: 0;
 }
-body[data-agent="Codex"] .msg.reply > .meta > .cx-reply-time {
+body[data-look="codex"] .msg.reply > .meta > .cx-reply-time {
   margin-left: 0.5em;
   font-size: inherit;
   color: var(--at-ink-read);
@@ -892,7 +950,7 @@ body .question.cx-form:not(.settled) .perm-title .perm-label {
 }
 /* On a Codex page a pending permission request's title hides the tool name when the request has none. The card, its
    title and its fold button are drawn as on the other agents' pages (claude-look.css, the request card). */
-body[data-agent="Codex"] .permission:not(.settled) .perm-title > .tool-name:empty {
+body[data-look="codex"] .permission:not(.settled) .perm-title > .tool-name:empty {
   display: none;
 }
 /* An MCP server's request to open a link, as the Claude Code panel draws it (codex-timeline.js paintLink): its title
@@ -1222,7 +1280,7 @@ body.cx-tl .question:focus {
   color: var(--muted);
   font-size: 0.85em;
 }
-body[data-agent="Codex"] .cx-impl-yes.picked::before {
+body[data-look="codex"] .cx-impl-yes.picked::before {
   border-color: var(--cx-accent-fill, var(--vscode-button-background));
   color: var(--cx-on-accent, var(--vscode-button-foreground));
   background: var(--cx-accent-fill, var(--vscode-button-background));
@@ -1332,6 +1390,13 @@ body.cx-tl #log details.aside.cx-hook:not(.cx-folded) .cx-fold-line {
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::before,
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::after {
   display: none;
+}
+/* Hook feedback reaches 6px past the reply's edge, and a drawn row cuts what runs past its box (chat.css #log > *):
+   the row reaches 6px into the log's right padding and gives it back as its own padding, so that the label, its
+   words and its focus ring are inside the row while everything else keeps its place. */
+body.cx-tl #log details.aside.cx-hook:not(.cx-notice) {
+  margin-right: -6px;
+  padding-right: 6px;
 }
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .cx-fold-line,
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .aside-text {
@@ -1684,6 +1749,15 @@ body.cx-tl #log .tool.cc-shell > .tool-head > .tool-summary {
   overflow-wrap: normal;
   text-overflow: ellipsis;
 }
+/* A row's state with nothing in it (a plan's row, a command that ran) takes no place in the row, nor the gap before it,
+   so that the words before it have that room too before they are cut short; the arrow then keeps the row's right end
+   (chat-look.css gives the state margin-left: auto for that), unless Copy command shows and keeps it there itself. */
+body.cx-tl #log .tool-head > .tool-state:empty {
+  display: none;
+}
+body.cx-tl #log .tool-head:has(> .tool-state:empty):not(:has(> .tool-act.tool-copy:not([hidden]))) > .chev {
+  margin-left: auto;
+}
 /* A file's row shows the file name whole before its folder: where the row is too narrow for both,
    the folder shrinks to nothing before the name is cut. */
 body.cx-tl #log .tool-head > .tool-dir:not([hidden]) {
@@ -1880,14 +1954,14 @@ body.cx-tl #log .changes-card .cx-changes-head:focus-within .cx-changes-hover {
   display: inline-flex;
 }
 /* The change card as Codex's page draws it, in every theme including high contrast: on the input boxes' colour at half
-   strength, which is a step lighter than the page in a dark theme, and as wide as the column Codex's page lays its
-   replies in, 10px past the reply's right edge. Where the card is narrow, the title and the line counts give up their
-   room first, cut with an ellipsis, and are gone before Undo and View changes shrink at all. */
+   strength, which is a step lighter than the page in a dark theme, and as wide as the reply it closes, as Codex's card
+   is as wide as its turn's column: its edges are those of the reply's words and code blocks, inside the row, which
+   cuts what runs past it once it is drawn (chat.css #log > *). Where the card is narrow, the title and the line counts
+   give up their room first, cut with an ellipsis, and are gone before Undo and View changes shrink at all. */
 body.cx-tl #log .changes-card .changes-box {
   border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
   border-radius: 10px;
   background: color-mix(in srgb, var(--vscode-input-background, var(--vscode-editor-background)) 50%, transparent);
-  margin-right: -10px;
 }
 body.cx-tl #log .changes-card .changes-head {
   gap: 10px;
@@ -2213,18 +2287,22 @@ body.cx-tl #log .forked-from .forked-link:hover {
 /* A thinking row already says how long the model thought (Thought for 12s), and an answered request's time is when
    it was asked and when it was answered: the delay since your message that the time line adds would read as a second
    duration, so these rows show the time alone (chat.js stampIn). */
-body[data-agent="Codex"] details.reasoning > summary > .elapsed,
-body[data-agent="Codex"] .cx-ranged .meta > .time + .elapsed {
+body[data-look="codex"] details.reasoning > summary > .elapsed,
+body[data-look="codex"] .cx-ranged .meta > .time + .elapsed {
   display: none;
 }
+/* With no model after it, a thinking row's time keeps its own room before the label, as the delay it gives its margin
+   to is hidden here (chat.css, details.reasoning .time:has(+ .elapsed)): the model's "·" makes that room otherwise. */
+body[data-look="codex"] details.reasoning > summary > .time:is(:has(+ .elapsed + .label), :has(+ .elapsed + .call-figures:empty)) {
+  margin-right: 6px;
+}
 /* In a narrow log a thinking row leaves out the model after its time, and the "·" before it, as the time line under a
-   reply does (chat.css), so no "·" is left at the end of a line.
-   The time's own margin is 0 here because the hidden delay follows it (chat.css, details.reasoning .time:has(+ .elapsed)). */
+   reply does (chat.css), so no "·" is left at the end of a line. */
 @container (max-width: 600px) {
-  body[data-agent="Codex"] details.reasoning:not(.aside) > summary > .call-figures {
+  body[data-look="codex"] details.reasoning:not(.aside) > summary > .call-figures {
     display: none;
   }
-  body[data-agent="Codex"] details.reasoning:not(.aside) > summary > .time {
+  body[data-look="codex"] details.reasoning:not(.aside) > summary > .time {
     margin-right: 8px;
   }
 }
@@ -2354,14 +2432,17 @@ body.cx-tl #log .tool.other.cx-review > .tool-head > .chev {
    shield in the warning's colour where the row's dot stands (the row, not its head, places it), its words in the
    text's colour, and, opened, under the
    command, why it was denied: the heading in the text's colour, the reviewer's words in grey, both where the
-   command's "$" starts. */
+   command's "$" starts. The shield's cell is 12px wide at the row's left edge, so that its middle is 6px in, where a
+   16px cell 2px before that edge put it, without the cell running past the row, which cuts it once drawn
+   (chat.css #log > *). */
 body.cx-tl #log .tool.tl.cx-autodeclined::before {
   display: none;
 }
 .cx-declined-icon {
   position: absolute;
   z-index: 1;
-  left: -2px;
+  left: 0;
+  width: 12px;
   top: 6px;
   color: var(--vscode-editorWarning-foreground, var(--vscode-notificationsWarningIcon-foreground));
 }

@@ -55,7 +55,7 @@ const DB = path.join(HOME, 'fake-backend.json');
 const readDb = () => JSON.parse(fs.readFileSync(DB, 'utf8'));
 
 test('Rewind session to here asks nothing, goes on in a copy from before the message, and archives the one it left', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context, { core });
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());

@@ -1,0 +1,90 @@
+{
+ "calls": [
+  {
+   "value": "start one at /p now with <run plan-row> /p add <state> TITLE"
+  },
+  {
+   "value": "start one at {ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json now with <run plan-row> '{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json' add <state> TITLE"
+  },
+  {
+   "value": "start one at {ROOT}/a plan with 'quotes' and spaces.json now with <run plan-row> '{ROOT}/a plan with '\"'\"'quotes'\"'\"' and spaces.json' add <state> TITLE"
+  },
+  {
+   "value": "To change a row: <run plan-row> /p set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]."
+  },
+  {
+   "value": "To change a row: <run plan-row> '{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json' set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]."
+  },
+  {
+   "value": "To change a row: <run plan-row> '{ROOT}/a plan with '\"'\"'quotes'\"'\"' and spaces.json' set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]."
+  },
+  {
+   "value": "<run plan-row> /p set <row> <state> --waiting-on user --question TEXT, or `add` for a new row."
+  },
+  {
+   "value": "<run plan-row> '{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json' set <row> <state> --waiting-on user --question TEXT, or `add` for a new row."
+  },
+  {
+   "value": "<run plan-row> '{ROOT}/a plan with '\"'\"'quotes'\"'\"' and spaces.json' set <row> <state> --waiting-on user --question TEXT, or `add` for a new row."
+  },
+  {
+   "value": "- or, if this is new work the user asked for or something they asked you to look into, add it as `doing`:\n  <run plan-row> /p set <row> doing\n  <run plan-row> /p add doing TITLE [--under <row>]\n"
+  },
+  {
+   "value": "- or, if this is new work the user asked for or something they asked you to look into, add it as `doing`:\n  <run plan-row> '{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json' set <row> doing\n  <run plan-row> '{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json' add doing TITLE [--under <row>]\n"
+  },
+  {
+   "value": "- or, if this is new work the user asked for or something they asked you to look into, add it as `doing`:\n  <run plan-row> '{ROOT}/a plan with '\"'\"'quotes'\"'\"' and spaces.json' set <row> doing\n  <run plan-row> '{ROOT}/a plan with '\"'\"'quotes'\"'\"' and spaces.json' add doing TITLE [--under <row>]\n"
+  },
+  {
+   "value": "If you move a row to another state during this turn, write the status before your final reply, and send it with your last other tool call if there is one. The command is <run plan-row> /p status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "If you move a row to another state during this turn, write the status before your final reply, and send it with your last other tool call if there is one. The command is <run plan-row> /p status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "If you move a row to another state during this turn, write the status before your final reply, and send it with your last other tool call if there is one. The command is <run plan-row> /p status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "If you move a row to another state during this turn, write the status before your final reply, and send it with your last other tool call if there is one. The command is <run plan-row> '{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json' status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "Write the summary with <run plan-row> /p summary TEXT."
+  },
+  {
+   "value": "Write the status with <run plan-row> /p status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "Write the summary and the status with <run plan-row> /p summary TEXT and <run plan-row> /p status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "Write the status and the summary with <run plan-row> /p status --doing TEXT --progress TEXT --next TEXT and <run plan-row> /p summary TEXT."
+  },
+  {
+   "value": "Write  with ."
+  },
+  {
+   "message": "'other'",
+   "raised": "KeyError"
+  },
+  {
+   "message": "'s'",
+   "raised": "KeyError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "Write the summary with <run plan-row> /p summary TEXT."
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "Write the summary and the status with <run plan-row> '{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json' summary TEXT and <run plan-row> '{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json' status --doing TEXT --progress TEXT --next TEXT."
+  }
+ ]
+}

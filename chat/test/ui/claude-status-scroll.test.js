@@ -67,8 +67,8 @@ const SHARED = rulesOf(EXTRAS_CSS);
 /* What the rules for `selector` set in `rules`, the later over the earlier. */
 const of = (selector, rules = RULES) => Object.assign({}, ...rules.filter((r) => r.selector === selector && r.media === '').map((r) => r.decl));
 
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const STATUS = '.cl-cover > .cl-status-box:not(.cl-mcp-box)';
 const BOX = `${P} .cl-cover > .cl-dialog-box.cl-status-box:not(.cl-mcp-box)`;
 const HEAD = `${P} ${STATUS} > .cl-dialog-head`;

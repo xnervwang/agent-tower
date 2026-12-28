@@ -28,10 +28,11 @@ const O = require('../../media/agent-own.js');
 const OC = require('../../src/host/open-content.js');
 const vm = require('../../src/ui/view-model');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-agent-steps.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const H = require('../../../src/engines/claude/history.js');
 
 /* Just enough of a document for paint() and TN.paintSent(): elements with classes, children in order (a string for a
@@ -117,10 +118,26 @@ test('paint() draws, keeps and hides the rows of a subagent\'s steps', () => {
   assert.equal(AS.paint(entry, { kind: 'tool', name: 'Bash' }, { doc }), false, 'nor for a call that started no subagent');
 });
 
+test('each step\'s dot and the steps\' line sit on the call\'s dot and line, inside the row', () => {
+  const MAIN = chatText.style();
+  const px = (re, css, what) => { const m = re.exec(css); assert.ok(m, what); return Number(m[1]); };
+  const pad = px(/\nbody \.tl \{\s*padding: 5px 0 5px (\d+)px;/, MAIN, 'a row\'s left padding');
+  const rowDot = px(/\nbody \.tl::before \{\s*left: (\d+)px;/, MAIN, 'a row\'s dot');
+  const dotSize = px(/\n\.tl::before \{[^}]*width: (\d+)px;/, MAIN, 'the dot\'s size');
+  const rowLine = px(/\nbody \.tl::after \{[^}]*left: (\d+)px;/, MAIN, 'a row\'s line');
+  const stepDot = px(/\.agent-steps > \.agent-step::before \{[^}]*left: (-?\d+)px;[^}]*width: (\d+)px;/, CSS, 'a step\'s dot');
+  const stepSize = Number(/\.agent-steps > \.agent-step::before \{[^}]*width: (\d+)px;/.exec(CSS)[1]);
+  const stepLine = px(/#log \.tool > \.agent-steps::before \{[^}]*left: (-?\d+)px;/, CSS, 'the steps\' line');
+  /* The steps start at the row's padding; a dot's and the line's left edges are measured from the row's edge. */
+  assert.ok(pad + stepDot >= 0, `a step's dot starts ${pad + stepDot}px from the row's edge, inside the row that clips it`);
+  assert.equal(pad + stepDot + stepSize / 2, rowDot + dotSize / 2, 'a step\'s dot centred under the call\'s');
+  assert.equal(pad + stepLine, rowLine, 'the steps\' line on the call\'s line');
+});
+
 test('the sheet draws the steps on the log\'s line and hides them with the main conversation only', () => {
   assert.match(CSS, /#log \.tool > \.agent-steps::before \{[^}]*top: calc\(-1 \* var\(--steps-up, 0px\)\);[^}]*bottom: var\(--steps-down, 0px\);/);
   assert.match(CSS, /body\.hide-subagents\[data-agent="Claude Code"\] #log \.tool > \.agent-steps \{\s*display: none;/);
-  assert.match(CSS, /\.agent-steps > \.agent-step::before \{[^}]*left: -21px;[^}]*top: 6px;/, 'each step\'s dot under the call\'s');
+  assert.match(CSS, /\.agent-steps > \.agent-step::before \{[^}]*left: -17px;[^}]*top: 6px;/, 'each step\'s dot under the call\'s');
   assert.ok(at('claude-agent-steps.css') > at('claude-running-rows.css'), 'after the sheet of the subagent\'s call row');
   assert.ok(at('claude-agent-steps.js') >= 0 && at('claude-agent-steps.js') < at('chat.js'), 'the script before chat.js');
   assert.ok(at('claude-tool-names.js') >= 0 && at('claude-tool-names.js') < at('chat.js'), 'and the names\' script');
@@ -235,7 +252,7 @@ test('a worktree call\'s row: name, words, other fields and result, without the 
 });
 
 test('a call of Task, Agent\'s older name, is named Agent, as the panel draws it as an Agent call, on a Claude Code page only', () => {
-  assert.match(PAGE, /const callName = \(item\) => \(AGENT === 'Codex' && Object\.prototype\.hasOwnProperty\.call\(CODEX_CALL_NAMES, item\.name\) \? CODEX_CALL_NAMES\[item\.name\]\n\s*: TN \? TN\.toolName\(item\.name\) : item\.name\);/,
+  assert.match(PAGE, /const callName = \(item\) => \{\n\s*const cxWord = hook\('callWord'\);\n\s*return \(cxWord && cxWord\(item\.name\)\) \|\| \(TN \? TN\.toolName\(item\.name\) : item\.name\);/,
     'a row named by nothing else takes the tool\'s present name');
   assert.equal(TN.toolName('Task'), 'Agent');
   for (const tool of ['Agent', 'Bash', 'TaskOutput', 'TaskCreate', 'task', '']) assert.equal(TN.toolName(tool), tool, tool || 'no name');

@@ -1,0 +1,15 @@
+{
+ "format": 1,
+ "pid": 1,
+ "conversations": {
+  "codex:notime01": {
+   "engine": "codex",
+   "id": "notime01",
+   "state": "working",
+   "title": "notime01",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}

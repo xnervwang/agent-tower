@@ -1,0 +1,8 @@
+{
+  "script": "../../../../test/py-js/cases/hook_runner-run/entry",
+  "files": "hook_runner-run/scripts",
+  "env": {"HR_HOST":"codex","HR_FOLDER":"{ROOT}","HR_TABLE":"{\"Stop\":[[\"act\",0.25],[\"act\",0.25]]}"},
+  "args": ["data"],
+  "stdin": {"hook_event_name":"Stop","session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","say":"hi","steps":[{"context":true},{"answer":{"systemMessage":"M","hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"C"}}}]},
+  "mask": ["\\.(?:py|js)\\b","broken<masked> failed: .*"]
+}

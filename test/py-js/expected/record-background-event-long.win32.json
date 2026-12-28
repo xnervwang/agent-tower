@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000035.tasks": "{<masked>, \"pid\": 4321, \"domain\": \"linux:0123456789abcdef0123456789abcdef:pid:[4026531836]\", \"event\": \"EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE\", \"tasks\": [{\"id\": \"b1\", \"type\": \"local_bash\", \"status\": \"running\", \"description\": \"Build the engine\"}], \"crons\": []}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

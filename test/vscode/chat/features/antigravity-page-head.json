@@ -1,0 +1,14 @@
+{
+  "id": "antigravity-page-head",
+  "what": "An Antigravity conversation's header: in a tab Bookmarks and the title agy gives, a heading that cannot be renamed; in the side bar hidden, keeping its room, until agy names the conversation",
+  "steps": [
+    "antigravity-page-head"
+  ],
+  "looks": [
+    "antigravity-page-head-01-tab",
+    "antigravity-page-head-02-side"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

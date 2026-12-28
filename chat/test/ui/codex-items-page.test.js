@@ -15,10 +15,11 @@ const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const O = require('../../media/agent-own.js');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 const T = 1700000000000;
 function codex(events) {
@@ -66,7 +67,10 @@ test('a command Codex read as reading, searching or listing files, and an MCP ca
   assert.match(PAGE, /const said = inFolder\(\(plain \? plain\.words : named \? named\.summary : item\.summary\) \|\| ''\);/,
     'the row text comes from the matching head, or from plain on a Claude Code page only (rowPlainHead needs CALLHEAD)');
   assert.match(PAGE, /function rowPlainHead\(item\) \{\n\s*if \(!CALLHEAD \|\| /);
-  assert.match(PAGE, /const callName = \(item\) => \(AGENT === 'Codex' && Object\.prototype\.hasOwnProperty\.call\(CODEX_CALL_NAMES, item\.name\) \? CODEX_CALL_NAMES\[item\.name\]\n\s*: TN \? TN\.toolName\(item\.name\) : item\.name\);/,
+  assert.match(PAGE, /function callWord\(name\) \{\n\s*return Object\.prototype\.hasOwnProperty\.call\(CODEX_CALL_NAMES, name\) \? CODEX_CALL_NAMES\[name\] : '';/,
+    'the name of a Codex call\'s kind is codex-chat.js\'s');
+  assert.match(PAGE, /\.\.\.\(AGENT === 'Codex' \? \{ callWord, marksGoal: cxYes \} : \{\}\)/, 'given where the engine is Codex');
+  assert.match(PAGE, /const callName = \(item\) => \{\n\s*const cxWord = hook\('callWord'\);\n\s*return \(cxWord && cxWord\(item\.name\)\) \|\| \(TN \? TN\.toolName\(item\.name\) : item\.name\);/,
     'a Codex call named by nothing else takes the name of its kind of call, or its tool\'s; a Claude Code page alone (TN) names a tool\'s older name by its present one');
   assert.match(PAGE, /const TN = AGENT === 'Claude Code' && window\.ClaudeToolNames \? window\.ClaudeToolNames : null;/);
   assert.match(PAGE, /if \(!shut && P\.isShell\(item\.name\) && !named && !entry\.shownOnce/, 'a read is a line, not an open command card');
@@ -89,7 +93,7 @@ test('an image Codex looked at shows small under its row', () => {
   assert.equal(O.viewedImage('Codex', 'read', { path: '/w/app/report.py' }), '');
   assert.equal(O.viewedImage('Codex', 'shell', { path: '/w/a.png' }), '');
   assert.equal(O.viewedImage('OpenCode', 'read', { path: '/w/a.png' }), '', 'only Codex says a read is a look at an image');
-  assert.match(PAGE, /const viewed = O\.viewedImage\(AGENT, item\.name, item\.file\);\n[^\n]*\n\s*const problems = O\.diagnosticsView\(item\);\n(?:[^\n]*\n){2}\s*const named = own \|\| \(review && review\.head\) \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\) \|\| \(viewed \? \{ name: 'Viewed', summary: item\.summary \} : null\);/, 'its row says Viewed');
+  assert.match(PAGE, /const viewed = O\.viewedImage\(AGENT, item\.name, item\.file\);\n[^\n]*\n\s*const problems = O\.diagnosticsView\(item\);\n(?:[^\n]*\n){3}\s*const named = own \|\| \(review && review\.head\) \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\) \|\| \(viewed \? \{ name: 'Viewed', summary: item\.summary \} : null\);/, 'its row says Viewed');
   assert.match(PAGE, /const made = O\.generatedImage\(item\.name, item\.state, result, item\.display\) \|\| viewed;/);
   assert.match(PAGE, /entry\.madeBox\.classList\.toggle\('viewed', !!viewed && made === viewed\);/);
   assert.match(CSS, /\.md\.tool-image\.viewed img\.reply-image \{[^}]*max-width: min\(100%, 160px\);[^}]*max-height: 120px;/);
@@ -111,7 +115,7 @@ test('a turn\'s changes are a card of its files, their counts and View changes',
   assert.equal(O.otherStyle({ otherKind: 'turn/diff/updated' }), 'row', 'a diff that names no files stays a row');
   assert.match(PAGE, /if \(style === 'changes'\) \{ createChanges\(entry\); return; \}/);
   assert.match(PAGE, /if \(entry\.changes\) \{ fillChanges\(entry, item\); return; \}/);
-  assert.match(PAGE, /const changed = target\.closest\('button\.changes-file'\);\n\s*if \(changed && changed\.dataset\.path\) \{\n\s*if \(AGENT === 'Codex'[^\n]*\n\s*else api\.postMessage\(\{ type: 'openFile', path: changed\.dataset\.path, line: 0, col: 0 \}\);/, 'a file\'s row opens the turn\'s diff on Codex\'s page, else the file');
+  assert.match(PAGE, /const changed = target\.closest\('button\.changes-file'\);\n\s*if \(changed && changed\.dataset\.path\) \{\n\s*if \(LOOK === 'codex'[^\n]*\n\s*else api\.postMessage\(\{ type: 'openFile', path: changed\.dataset\.path, line: 0, col: 0 \}\);/, 'a file\'s row opens the turn\'s diff on Codex\'s page, else the file');
   assert.match(PAGE, /entry\.diffBox\.hidden = !\(change && entry\.diffShown\);/, 'the diff shows on View changes');
   assert.match(CSS, /\.changes-box \{[^}]*border-radius: 8px;/);
   assert.match(CSS, /\.changes-icon \{[^}]*border-radius: 6px;/);
@@ -139,14 +143,14 @@ test('once its turn has ended, a turn\'s change card goes in the turn\'s last re
   assert.equal(P.changesSpot([{ id: 'i3', kind: 'other', turn: 't1' }], card, new Set(['t1'])), null, 'nothing to go after');
   assert.match(PAGE, /placeFigures\(entry, item\);\n\s*endedTurns\.add\(item\.turn\);\n\s*placeChanges\(\);/, 'when the turn\'s figures come');
   assert.match(PAGE, /entry\.diffBox\.hidden = !\(change && entry\.diffShown\);\n\s*placeChanges\(\);/, 'and when the card is drawn after its turn ended, as on reopening');
-  assert.match(PAGE, /if \(!host \|\| !host\.el \|\| !host\.el\.parentNode\) continue;\n\s*if \(AGENT === 'Codex' && host\.el\.classList\.contains\('reply'\)\) \{\n\s*const acts = host\.acts && host\.acts\.parentNode === host\.el \? host\.acts : null;\n\s*const line = host\.meta && host\.meta\.parentNode === host\.el && !host\.el\.classList\.contains\('remark'\) \? host\.meta : acts;\n\s*if \(c\.el\.parentNode !== host\.el \|\| c\.el\.nextElementSibling !== line\) host\.el\.insertBefore\(c\.el, line\);/,
-    'in the reply, before its time line and the actions on it');
+  assert.match(PAGE, /if \(!host \|\| !host\.el \|\| !host\.el\.parentNode\) continue;\n\s*if \(LOOK === 'codex' && host\.el\.classList\.contains\('reply'\)\) \{\n\s*const acts = host\.acts && host\.acts\.parentNode === host\.el \? host\.acts : null;\n\s*if \(c\.el\.parentNode !== host\.el \|\| c\.el\.nextElementSibling !== acts\) host\.el\.insertBefore\(c\.el, acts\);/,
+    'in the reply, after its words: before the actions, its time line being over the words on every page');
   assert.match(PAGE, /\} else if \(host\.el\.nextElementSibling !== c\.el\) host\.el\.after\(c\.el\);/, 'after the row when it is not a reply');
 });
 
 test('a turn\'s change card lists three files, each its folder then its name, 36px high, and a click opens the turn\'s diff', () => {
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const PAGE = chatText.script();
+  const CSS = chatText.style();
   assert.equal(O.FILES_SHOWN, 3);
   const c = O.changesCard({ files: ['src/a/x.js', 'y.md', 'b.py', 'c.py', 'd.py'].map((p) => ({ path: p, added: 1, removed: 0 })) }, false);
   assert.deepEqual([c.rows.length, c.more], [3, 2], 'three, and Show 2 more files');
@@ -155,6 +159,6 @@ test('a turn\'s change card lists three files, each its folder then its name, 36
     'src/a/ first, then x.js');
   assert.match(CSS, /\.changes-file \{[^}]*line-height: 36px;/);
   assert.match(PAGE, /entry\.filesWhole \? 'Collapse files' : `Show \$\{c\.more\} more file\$\{c\.more === 1 \? '' : 's'\}`\),\n\s+icon\(entry\.filesWhole \? 'chevron-up' : 'chevron-down'\)\);/, 'Collapse files once open, each with its chevron');
-  assert.match(PAGE, /if \(AGENT === 'Codex' && changed\.dataset\.item && !e\.ctrlKey && !e\.metaKey\) api\.postMessage\(\{ type: 'openChanges', itemId: changed\.dataset\.item \}\);\n\s+else api\.postMessage\(\{ type: 'openFile', path: changed\.dataset\.path, line: 0, col: 0 \}\);/,
+  assert.match(PAGE, /if \(LOOK === 'codex' && changed\.dataset\.item && !e\.ctrlKey && !e\.metaKey\) api\.postMessage\(\{ type: 'openChanges', itemId: changed\.dataset\.item \}\);\n\s+else api\.postMessage\(\{ type: 'openFile', path: changed\.dataset\.path, line: 0, col: 0 \}\);/,
     'a click opens the turn\'s diff, Ctrl or Cmd the file');
 });

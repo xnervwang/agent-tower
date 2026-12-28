@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests that some Claude Code window steps of test/vscode/chat/run.js, and what ui-features.json says of them, hold as
+ * Tests that some Claude Code window steps of test/vscode/chat/run.js, and what features/ says of them, hold as
  * the page and the stand-in claude program are now:
  *   the pointer taken away   lib/pointer-away.js moves the pointer onto the page's left margin, on a point with only
  *                            the log or the body under it, and waits until the page has it there; no Claude Code step
@@ -31,7 +31,7 @@ const turn = require('./helper/stand-in-turns/claude-command-end');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const LIB = path.join(__dirname, 'lib');
-const FEATURES = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-features.json'), 'utf8'));
+const FEATURES = require('./lib/features').load();
 const feature = (id) => FEATURES.find((f) => f.id === id) || {};
 const source = (name) => fs.readFileSync(path.join(LIB, name), 'utf8');
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
@@ -124,12 +124,15 @@ test('untrust() writes Claude Code\'s record of the folder as not trusted when t
     assert.equal(fs.existsSync(file), false);
     assert.deepEqual(await k.untrust(folder), { trusted: false }, 'no record yet: the folder is not trusted');
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    /* The key Claude Code files the folder under: the repository root it finds above the folder, else the folder. */
-    const key = require(path.join(ROOT, 'src', 'engines', 'claude', 'trust.js')).folderTrust(folder).key;
+    /* The key Claude Code files the folder under: the repository root it finds above the folder, else the folder. On
+       Windows the folder is read under more keys than that one (trust.js keysOf(), either case of the drive letter
+       among them), and untrust() marks each of them; the others hold nothing but that answer. */
+    const { key, keys } = require(path.join(ROOT, 'src', 'engines', 'claude', 'trust.js')).folderTrust(folder);
+    const others = Object.fromEntries(keys.filter((k) => k !== key).map((k) => [k, { hasTrustDialogAccepted: false }]));
     assert.equal(data.projects[key].hasTrustDialogAccepted, false, 'the record written, the folder in it marked not trusted');
     fs.writeFileSync(file, JSON.stringify({ numStartups: 3, projects: { [key]: { hasTrustDialogAccepted: true, allowedTools: ['Read'] } } }));
     assert.deepEqual(await k.untrust(folder), { trusted: false });
-    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { numStartups: 3, projects: { [key]: { hasTrustDialogAccepted: false, allowedTools: ['Read'] } } },
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { numStartups: 3, projects: { [key]: { hasTrustDialogAccepted: false, allowedTools: ['Read'] }, ...others } },
       'a record kept but for the folder\'s answer');
     fs.writeFileSync(file, '{ not json');
     await assert.rejects(() => k.untrust(folder), /JSON/, 'a record that cannot be read is not written over');

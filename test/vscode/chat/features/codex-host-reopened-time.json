@@ -1,0 +1,19 @@
+{
+  "id": "codex-host-reopened-time",
+  "what": "A Codex conversation started in a window whose conversations run in the conversation host, answered and its tab closed while the host keeps it, opened again with no message sent, from its id as the session list opens its row and with Reopen Closed Conversation: its last activity, which its row shows as its time and its hover as Last active, stays that of its last reply, not the moment it opened again, at once and a few seconds on; and in a window that runs its conversations itself, no later than its last reply (held by the unit check test/parts/96zp-cxhostreopen-snap-time.js)",
+  "steps": [
+    "cx-hostreopen",
+    "cx-hostreopen-off"
+  ],
+  "looks": [
+    "cxhr1-reopened"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

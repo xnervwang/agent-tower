@@ -134,6 +134,7 @@ class El {
   get childElementCount() { return this.children.length; }
   get firstChild() { return this.childNodes[0] || null; }
   get firstElementChild() { return this.children[0] || null; }
+  get lastElementChild() { const k = this.children; return k[k.length - 1] || null; }
   get parentElement() { return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null; }
   get previousElementSibling() { const p = this.parentNode; if (!p) return null; const k = p.children; return k[k.indexOf(this) - 1] || null; }
   get nextElementSibling() { const p = this.parentNode; if (!p) return null; const k = p.children; const i = k.indexOf(this); return i >= 0 ? k[i + 1] || null : null; }

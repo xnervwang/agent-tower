@@ -1,0 +1,180 @@
+{
+  "module": "agent_states",
+  "calls": [
+    {
+      "function": "reason_of",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        "permission"
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "permission"
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "permission",
+          "tool": "  Bash \t ls\u001c-l x　y  "
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "permission",
+          "tool": "﻿Bash﻿ ​"
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "permission",
+          "tool": "　   \u001f"
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "permission",
+          "tool": ""
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "permission",
+          "tool": 5
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "permission",
+          "tool": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "permission",
+          "tool": "a😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b😀b"
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "question",
+          "tool": "x"
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "plan"
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "choice"
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "planQuestion"
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "other"
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": "Permission"
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": [
+            "permission"
+          ]
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": {
+            "a": 1
+          }
+        }
+      ]
+    },
+    {
+      "function": "reason_of",
+      "args": [
+        {
+          "kind": null
+        }
+      ]
+    }
+  ]
+}

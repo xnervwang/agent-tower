@@ -15,8 +15,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const ID = 'claude/global.anthropic.claude-opus-5-5';
 
 test('two different ids name one model once the provider, the [1m] mark and a Bedrock profile\'s region are removed', () => {

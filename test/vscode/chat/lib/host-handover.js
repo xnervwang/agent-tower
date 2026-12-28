@@ -33,8 +33,8 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
-const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
-const { oldPackage, OLD_VERSION } = require('./host-mix');
+const { hostProcesses, stopHostFirstOnWindows, hostLines } = require('./agent-host');
+const { oldPackage, OLD_VERSION, idleCount } = require('./host-mix');
 const { HOLD, ASK } = require('../helper/stand-in-turns/host-mix');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -47,6 +47,10 @@ const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]'
 const HANDOVER_MS = 120000;
 /* How long the step watches the swapped window while the work goes on, in case a host hands over during it. */
 const WATCH_MS = 20000;
+/* How long the command's page has, after a window comes back, to be found and to show the command running, in all:
+   on a Windows runner it was still catching up 40 s after the window came back and showed the command running 20 s
+   later, and on a GitHub macOS runner it was not found in the first 30 s. */
+const PAGE_BACK_MS = 60000;
 
 /* For finding out why a release hands over as it does: a copy of `pkg` in `dir` whose host logs, as "trace" lines, what
    holds the hand-over each time that changes, each request to hand over, and what each Claude Code conversation has
@@ -95,13 +99,6 @@ function tracedPackage(pkg, dir) {
    its build). */
 const buildOfProc = (proc) => { const m = /[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12})[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : ''); return m ? m[1] : ''; };
 
-/* The lines of the host's log from byte `from` on, each { at, pid, text }. */
-function hostLines(file, from) {
-  let s = '';
-  try { const b = fs.readFileSync(file); s = b.subarray(Math.min(from, b.length)).toString('utf8'); } catch (_) { s = ''; }
-  return s.split('\n').map((l) => /^(\S+Z) \[(\d+)\] (.*)$/.exec(l)).filter(Boolean).map((m) => ({ at: Date.parse(m[1]), pid: Number(m[2]), text: m[3] }));
-}
-
 /* What the host's log says of the hand-over: when, the programs left running and those stopped. */
 function handover(lines) {
   const h = lines.find((l) => /^handing the host over to build /.test(l.text));
@@ -113,6 +110,34 @@ function handover(lines) {
   const leftClosed = after.filter((l) => /left to the next conversation host, its input closed/.test(l.text)).length;
   const kept = after.map((l) => /left (\d+) program\(s\) running for the next conversation host/.exec(l.text)).find(Boolean);
   return { at: h.at, text: h.text, stopped, finishing, leftLive, leftClosed, kept: kept ? Number(kept[1]) : -1 };
+}
+
+/* How each chat tab of window `w` ended once the conversation host changed hands: [{ id, ending }], `ending` 'open'
+   (its chat page, with no banner over it), 'try again' (a page that says the conversation has not opened, or a history
+   page's banner, with its button to open it again: src/host/chat-editor.js) or 'neither' (anything else, such as an
+   opening block left with no way out). Each tab is brought to the front to be read. */
+async function tabEndings(t, w) {
+  const ids = await w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+    .map((x) => x.input.uri.path.split("/")[1]);`).catch(() => []) || [];
+  const out = [];
+  for (const id of ids) {
+    await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
+      if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false }); return !!t;`, id).catch(() => {});
+    const read = () => t.until(async () => {
+      const f = await t.frameWith(w.page, '#input, #atTryAgain', 3000);
+      if (!f) return null;
+      /* The chat page takes the opening block away once it has drawn the conversation (media/chat.js); a page still
+         opening is read again. */
+      return f.evaluate(() => {
+        const bar = document.querySelector('#heldBar:not([hidden])');
+        if (document.getElementById('input') && !document.getElementById('atSplash') && !bar) return 'open';
+        if (document.getElementById('atTryAgain') || (bar && bar.querySelector('.held-retry:not([hidden])'))) return 'try again';
+        return null;
+      }).catch(() => null);
+    }, 30000);
+    out.push({ id, ending: (await read()) || 'neither' });
+  }
+  return out;
 }
 
 async function round(t, n, mix) {
@@ -153,7 +178,7 @@ async function round(t, n, mix) {
   const codexLog = path.join(t.root, `${name}-codex.jsonl`);
   const hold = path.join(t.root, `${name}-release`);
   const w = await t.second({ 'agentTower.chat.runInBackground': true,
-    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: codexLog } }] }, name, { vsix: older });
+    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_KEEP: path.join(t.root, `${name}-codex-threads.json`) } }] }, name, { vsix: older });
   const install = (pkg) => t.code(['--install-extension', pkg, `--extensions-dir=${exts}`, `--user-data-dir=${user}`, '--force'], t.env);
   const reloaded = async () => { await w.reload(); return until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000); };
   const tabs = () => w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
@@ -176,19 +201,36 @@ async function round(t, n, mix) {
      idle with `text` in it at least `times` times. */
   const answered = async (id, text, times = 1, ms = 60000) => { await front(id, 15000); return until(async () => {
     const f = await t.frameWith(w.page, '#input', 2000, id);
-    const k = f ? await f.evaluate((x) => (document.body.dataset.status === 'idle' ? (document.body.innerText.split(x).length - 1) : -1), text).catch(() => -1) : -1;
+    const k = f ? await f.evaluate(idleCount, text).catch(() => -1) : -1;
     return k >= times ? k : null;
   }, ms); };
   /* Reads where the work stands on its pages: whether the command's page is working and each permission's card shows.
-     A page can take a while to come back after a reload, the first one most. */
+     A page can take a while to come back after a reload, the first one most: on a Windows runner the command's page,
+     the first one read, was still catching up 40 s after the window came back and showed the command running 20 s
+     later, while the older host ran the command all along. So the page is looked for again until it comes back, and a
+     page that went away is looked for anew, within PAGE_BACK_MS in all with the wait for the command to show as
+     running. `busy` says whether that page was found, how long it took to be found (-1 if it was not) and how long to
+     show the command running. */
   const work = async (busy, ask, ocWait) => {
-    const fb = await front(busy.id, 30000);
-    const running = !!fb && !!(await until(() => fb.evaluate(() => (document.body.dataset.status === 'working' && /Running a long command/.test(document.getElementById('log').textContent)) || null).catch(() => null), 10000));
+    const from = Date.now();
+    let fb = null;
+    let found = -1;
+    const shows = (f) => f.evaluate(() => (document.body.dataset.status === 'working' && /Running a long command/.test(document.getElementById('log').textContent)) || null)
+      .catch(() => { fb = null; return null; });
+    const running = !!(await until(async () => {
+      if (!fb) {
+        fb = await front(busy.id, 5000);
+        if (!fb) return null;
+        if (found < 0) found = Date.now() - from;
+      }
+      return shows(fb);
+    }, PAGE_BACK_MS));
+    const shown = Date.now() - from;
     const fa = await front(ask.id, 30000);
     const asking = !!fa && !!(await until(() => fa.$(ALLOW), 10000));
     const fo = ocWait ? await front(ocWait, 30000) : null;
     const ocAsking = !!fo && !!(await until(() => fo.$(ALLOW), 10000));
-    return { running, asking, ocAsking };
+    return { running, asking, ocAsking, busy: { page: found >= 0, foundMs: found, runningMs: running ? shown : -1 } };
   };
   const opened = [];
   let out = null;
@@ -234,11 +276,22 @@ async function round(t, n, mix) {
     mark('reloading the window');
     await reloaded();
     mark('the window of the package under test is up');
-    const claim = readClaim(d);
+    /* The window claims its build once the older host's hello comes (remote.js considerHandover()), which can be a few
+       milliseconds after its extension is up. */
+    const claim = await until(() => { const c = readClaim(d); return c && c.build && c.build !== oldBuild ? c : null; }, 30000) || readClaim(d);
     check(!!claim && !!claim.build && claim.build !== oldBuild, `${label}: the new build is claimed`, { claim, oldBuild });
     const s2 = await work(busy, ask, ocWait);
-    mark(`after the swap: command running ${s2.running}, Claude Code permission waiting ${s2.asking}, OpenCode permission waiting ${s2.ocAsking}`);
+    mark(`after the swap: command running ${s2.running}, Claude Code permission waiting ${s2.asking}, OpenCode permission waiting ${s2.ocAsking}, command's page ${JSON.stringify(s2.busy)}`);
     check(s2.running && s2.asking && s2.ocAsking, `${label}: after the swap the command still runs and both permissions still wait, on their pages`, s2);
+    /* The idle Claude Code and Codex conversations, whose tabs were open before the update, show their earlier
+       messages once the window is back. The earlier host hands an idle one over at once: the newer host relays it from
+       that host, then takes it on and gives its events anew, which its page is drawn from whenever they come while the
+       page opens (chat/src/host/reset-history.js); or it opens it itself once the earlier host has gone, from the
+       agent's own record, which the stand-in Codex keeps across its app-servers (FAKE_CODEX_KEEP, as Codex keeps its
+       rollouts). */
+    const shown = { claude: !!(await answered(idle.id, 'idlebefore', 2, PAGE_BACK_MS)), codex: !!(await answered(cx, 'Running it.', 1, PAGE_BACK_MS)) };
+    mark(`after the swap the idle pages show their earlier messages: ${JSON.stringify(shown)}`);
+    check(shown.claude && shown.codex, `${label}: after the swap the idle Claude Code and Codex conversations' pages show their earlier messages`, shown);
     if (mix) {
       mark('installing the released package back');
       const r2 = install(older);
@@ -305,6 +358,12 @@ async function round(t, n, mix) {
     mark(`the host runs the new build ${!!moved}`);
     check(!!moved, `${label}: once nothing is busy the host runs the new build`, { newBuild, hosts: hostProcesses(base) });
     check(!!(await say(idle.id, 'Say the single word idlemoved')) && !!(await answered(idle.id, 'idlemoved', 2)), `${label}: the idle Claude Code conversation answers through the new host`);
+    /* Every tab opened while the host changed hands ends with its conversation open, or with a page that offers to open
+       it again; none is left on a page with no way out. */
+    const endings = await tabEndings(t, w);
+    mark(`the tabs once the host runs the new build: ${endings.map((e) => e.ending).join(', ')}`);
+    check(endings.length >= 6 && endings.every((e) => e.ending === 'open' || e.ending === 'try again'),
+      `${label}: each tab opened while the host changed hands ended with its conversation open, or with Try again on its page`, endings);
     const fb3 = await front(busy.id);
     const kept = fb3 ? await fb3.evaluate((x) => { const t = document.getElementById('log').textContent; return { started: /Running a long command/.test(t), ended: t.includes(x) }; }, HOLD.done).catch(() => null) : null;
     check(!!kept && kept.started && kept.ended, `${label}: on the new host the command's page still has its whole turn, from its first reply to its last`, kept);
@@ -360,4 +419,4 @@ async function run(t, { mix = false } = {}) {
   }
 }
 
-module.exports = { run, hostLines, handover };
+module.exports = { run, hostLines, handover, tabEndings };

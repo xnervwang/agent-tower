@@ -1,0 +1,7 @@
+{
+ "agent": "antigravity",
+ "script": "tell-message-from",
+ "args": [
+  "--selftest"
+ ]
+}

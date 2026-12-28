@@ -25,8 +25,10 @@ const REPO = path.join(ROOT, '..');
 const SC = require(path.join(ROOT, 'media', 'claude-search-card.js'));
 const IB = require(path.join(ROOT, 'media', 'claude-input-box.js'));
 const M = require(path.join(REPO, 'src', 'engines', 'claude', 'mapper.js'));
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const BOX_CAP = read('claude-box-cap.js');
 const EXTRAS = read('claude-extras.js');
 const EXTRAS_CSS = read('claude-extras.css');
@@ -114,7 +116,8 @@ test("the end row of a request's fields box shows the last value when that value
   assert.match(BOX_CAP, /const fields = list \? null : card\.querySelector\(':scope > \.perm-detail\.cc-inputs:not\(\[hidden\]\)'\);/);
   assert.match(BOX_CAP, /s\.row = el\('div', s\.inputs \? 'box-row cc-inputs-row' : 'box-row'\);/);
   assert.match(BOX_CAP, /const pieces = text === null \? \[\] : C\.endLines\(text, width\);/);
-  assert.match(PAGE, /window\.ClaudeBoxCap\.endOf\(entry\.el, inputs \|\| ownInputs \? IB\.endOf\(ownInputs \|\| req\.input\) : undefined\);\n\s*if \(window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint\(entry\.el, document\);/);
+  assert.match(PAGE, /window\.ClaudeBoxCap\.endOf\(entry\.el, inputs \|\| ownInputs \? IB\.endOf\(ownInputs \|\| req\.input\) : undefined\);\n {2}\}\n/, "the panel look's hook (fieldsBoxEnd)");
+  assert.match(PAGE, /const boxEnd = hook\('fieldsBoxEnd'\);\n\s*if \(boxEnd\) boxEnd\(entry, inputs, ownInputs, req\);\n\s*if \(window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint\(entry\.el, document\);/);
   assert.match(BOX_CAP, /s\.endText = s\.inputs && ends\.has\(card\) \? ends\.get\(card\) : null;/);
   assert.match(INPUT_CSS, /\.perm-detail\.cc-inputs:has\(\+ \.box-row:not\(\[hidden\]\)\) \{\s*margin-bottom: -1px;\s*border-bottom-left-radius: 0;\s*border-bottom-right-radius: 0;/);
   assert.doesNotMatch(INPUT_CSS, /\.box-row\.cc-inputs-row \{\s*border-color: transparent;/, "the row keeps the box edge's colour, as the panel's does");
@@ -123,7 +126,9 @@ test("the end row of a request's fields box shows the last value when that value
 });
 
 test('an answered request leaves no row on a Claude Code page; any other page keeps a row for a request whose call has none', () => {
-  assert.match(PAGE, /if \(decided && AGENT === 'Claude Code'\) entry\.el\.hidden = true;/);
+  assert.match(PAGE, /const answeredGoes = hook\('answeredCardGoes'\);\n\s*if \(decided && answeredGoes\) answeredGoes\(entry\);/);
+  assert.match(PAGE, /function answeredCardGoes\(entry\) \{\n\s*entry\.el\.hidden = true;/);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('answeredCardGoes'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
   assert.match(PAGE, /entry\.el\.hidden = decided && \(item\.decision === 'allowOnce' \|\| item\.decision === 'allowSession' \|\| \(!!item\.toolItem && nodes\.has\(item\.toolItem\)\)\);/);
 });
 
@@ -131,21 +136,21 @@ test("an MCP server's form and link: their answers side by side, and the card go
   const fill = EXTRAS.slice(EXTRAS.indexOf('function fillMcp('), EXTRAS.indexOf('function fillMcp(') + 400);
   assert.match(fill, /entry\.el\.classList\.add\('cl-mcp-card'\);\s*entry\.el\.classList\.toggle\('settled', settled\);\s*entry\.el\.hidden = settled;/);
   const rule = (sel) => { const i = EXTRAS_CSS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return EXTRAS_CSS.slice(i, EXTRAS_CSS.indexOf('}', i)); };
-  const row = rule('body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions');
+  const row = rule('body[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions');
   for (const d of ['flex-direction: row;', 'flex-wrap: wrap;', 'gap: 8px;', 'margin-top: 2px;', 'padding: 6px 0 11px;']) assert.ok(row.includes(d), d);
-  const button = rule('body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button');
+  const button = rule('body[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button');
   for (const d of ['flex: none;', 'width: auto;', 'min-width: 7em;', 'min-height: 28px;', 'padding: 4px 12px;', 'border: 1px solid var(--at-hairline-strong);', 'border-radius: 4px;',
     'background: var(--at-fill-control);', 'color: var(--at-fg);', 'line-height: normal;']) assert.ok(button.includes(d), d);
-  const first = rule('body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child');
+  const first = rule('body[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child');
   for (const d of ['border-color: var(--cc-main-button-border);', 'background: var(--at-main-button-fill);', 'color: var(--at-main-button-text);']) assert.ok(first.includes(d), d);
-  assert.ok(rule('body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child)').includes('background: var(--at-raised);'),
+  assert.ok(rule('body.vscode-light[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child)').includes('background: var(--at-raised);'),
     "in a light theme the other buttons sit on the card's raised ground");
   /* The card has a class of its own because ".cl-mcp" is the group of MCP servers in the list of what loaded. */
   assert.doesNotMatch(EXTRAS, /classList\.add\('cl-mcp'\)/);
 });
 
 test("a plan's second answer keeps 4px at its right end, as a request's second answer does", () => {
-  assert.match(LOOK, /body\[data-agent="Claude Code"\]:not\(\[data-agent="Codex"\]\) \.permission:not\(\.settled\) \.perm-actions > button\[data-decision="acceptManual"\] \{\s*padding-right: 4px;/);
+  assert.match(LOOK, /body\[data-agent="Claude Code"\]\[data-look="panel"\] \.permission:not\(\.settled\) \.perm-actions > button\[data-decision="acceptManual"\] \{\s*padding-right: 4px;/);
 });
 
 test('claude-search-card.js and .css hold no invisible or direction-changing characters', () => {

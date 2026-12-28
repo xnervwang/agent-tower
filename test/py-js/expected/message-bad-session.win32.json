@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not sent: 'not a session' is not a Claude Code conversation id.\n"
+}

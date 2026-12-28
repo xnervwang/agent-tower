@@ -44,7 +44,7 @@ function fake({ user = {}, workspace = {}, folder = '' } = {}) {
   return { vscode, state, workspaceState, writes, memo, wmemo, user, workspace, conf };
 }
 
-test('the new name is a setting of package.json that takes each value carried to it, and the old name is not declared any more', () => {
+test('package.json declares the new name with every value that can be carried to it, and no longer declares the old name', () => {
   assert.deepEqual(RENAMED.map((r) => [r.from, r.to]), [[OLD, NEW]]);
   assert.equal(PROPS[OLD], undefined);
   assert.equal(PROPS[NEW].default, 'codex', 'unset, the link over TODO comments is Codex\'s, as the old setting\'s default was on');
@@ -63,7 +63,7 @@ test('the old setting on, off or not set: the link is Codex\'s, off, or Codex\'s
   }
 });
 
-test('a new setting the user set stays, and each is carried once: one put back to its default later stays there', async () => {
+test('a new name the user already set is kept, and each setting is carried over once: one put back to its default later stays at the default', async () => {
   const set = fake({ user: { [OLD]: false, [NEW]: 'claude' } });
   assert.deepEqual(await takeRenamedSettings(set), []);
   assert.equal(set.user[NEW], 'claude');
@@ -103,12 +103,12 @@ test('a workspace\'s value goes into the same file once, after a copy of the fil
     delete f.workspace[NEW];
     assert.deepEqual(await takeRenamedSettings({ ...f, home, tell: (t) => told.push(t) }), [], 'once per workspace');
     const own = fake({ workspace: { [OLD]: false, [NEW]: 'opencode' }, folder });
-    assert.deepEqual(await takeRenamedSettings({ ...own, home }), [], 'one the workspace set stays');
+    assert.deepEqual(await takeRenamedSettings({ ...own, home }), [], 'a new name the workspace already set stays');
     assert.equal(own.workspace[NEW], 'opencode');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('nothing but the carrying over reads the old name', () => {
+test('only renamed-settings.js reads the old name', () => {
   const hits = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -1,0 +1,20 @@
+{
+  "id": "attention-count",
+  "what": "The Conversations entry in the status bar counting the conversations that wait for the user, the one in front included but not those that stopped with a reply not read: this project's as its session list's Needs you counts them, another project's as that project's window counts them, with the project named in the hover. Show the Conversations That Need You lists both kinds to open one, under a heading that names both",
+  "steps": [
+    "notify-waiting",
+    "attention-count",
+    "attention-list",
+    "sessions-rows"
+  ],
+  "looks": [
+    "attention-count",
+    "attention-list",
+    "attention-other-project"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.showAttention"
+  ],
+  "views": []
+}

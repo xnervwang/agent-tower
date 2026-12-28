@@ -16,6 +16,7 @@ const path = require('path');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const CH = require('../../media/codex-chrome.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MODELS = [{ id: 'gpt-5.5', name: 'GPT-5.5', vendor: 'OpenAI', contextWindow: 200000 }];
@@ -120,7 +121,7 @@ test("Codex's page names the channel a conversation moves to Moving… and takes
 });
 
 test('the page hands each options message to Codex\'s page after it painted the selects', () => {
-  const src = require('fs').readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const src = chatText.script();
   const at = src.indexOf("} else if (m.type === 'options') {");
   const block = src.slice(at, src.indexOf('} else if', at + 10));
   assert.ok(block.indexOf('applyOptions(') >= 0 && block.indexOf('CH.channelMoving(m.moving)') > block.indexOf('applyOptions('));

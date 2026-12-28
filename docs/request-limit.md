@@ -32,11 +32,29 @@ Only one window on your computer can change the limit at a time. Any other windo
 
 ## When Agent Tower cannot write the file
 
-If you don't have permission to write to VS Code's application folder, you see `Could not change VS Code's request limit (no permission to write the file). To change it yourself: <command>`
+If Agent Tower doesn't have permission to write the file, you see `Could not change VS Code's request limit (no permission to write the file). To change it yourself, <how>: <command>`
 
-**Copy the command** puts it on your clipboard. It's `sudo sed -i ...` on Linux, `sudo sed -i '' ...` on macOS, and a PowerShell command on Windows.
+**Copy the command** puts only `<command>` on your clipboard.
 
-In desktop VS Code, you can also choose **Change It in an Editor**. This opens the file with the number already changed and shows `The request limit reads 1000000 in the editor; save the file, choose Retry as Root (or Retry as Admin) when VS Code offers it, enter your password, then quit and reopen VS Code.`
+| System | `<how>` | `<command>` |
+| --- | --- | --- |
+| macOS | `turn on Terminal in System Settings > Privacy & Security > App Management, then run this in Terminal` | `sudo sed -i '' ...` |
+| Windows | `run this in PowerShell opened with Run as administrator` | A PowerShell command |
+| Linux | `run this in a terminal` | `sudo sed -i ...` |
+
+On macOS, App Management protects the files inside every app. Until you turn on Terminal in App Management, the command fails with `Operation not permitted` even with `sudo`. macOS shows `"Terminal" was prevented from modifying apps on your Mac.`
+
+An all-users installation of VS Code on Windows is under `Program Files`. Open PowerShell with **Run as administrator** to write there. Otherwise, the command fails with an access denied error.
+
+On Linux, Microsoft's `.deb` and `.rpm` packages install VS Code under `/usr/share/code`. Root owns that folder, so use `sudo`.
+
+A snap installation is on a read-only file system, so even `sudo` can't change its files. Agent Tower leaves the limit alone without asking. You see `webview request limit: <folder> is a snap installation, read-only, left alone` in the **Agent Tower** channel of the **Output** panel.
+
+You can also choose **Change It in an Editor** from a local desktop VS Code window.
+
+On macOS and Linux, you see `The request limit reads 1000000 in the editor; save the file, choose Retry as Sudo when VS Code offers it, enter your password, then quit and reopen VS Code.` On macOS, VS Code writes the file itself, so you can save it without changing anything in App Management.
+
+On Windows, you see `The request limit reads 1000000 in the editor; save the file, choose Retry as Admin when VS Code offers it, allow the change when Windows asks, then quit and reopen VS Code.`
 
 ## Put the limit back
 
@@ -54,7 +72,7 @@ Uninstalling Agent Tower doesn't put the limit back. Run the command [before you
 
 The limit belongs to the copy of VS Code on your computer. In a local window, Agent Tower changes the VS Code you're running, wherever it's installed.
 
-Agent Tower runs on the remote side when you use Remote-SSH, WSL or a dev container, and uses VS Code's file system API to read and write files in your local VS Code installation. It looks only in the following folders for a copy of the same VS Code build as your window.
+When you use Remote-SSH, WSL or a dev container, Agent Tower runs on the remote side. It uses VS Code's file system API to read and write files in your local VS Code installation. It looks only in these folders for a copy of the same VS Code build as your window.
 
 | System | Folders |
 | --- | --- |
@@ -62,9 +80,9 @@ Agent Tower runs on the remote side when you use Remote-SSH, WSL or a dev contai
 | Linux | `/usr/share/code`, `/usr/share/code-insiders`, `/opt/visual-studio-code`, and the snap installation (`/snap/code/current`) |
 | Windows | Under `Program Files` and each user's `AppData\Local\Programs` on drive C: the VS Code and VS Code Insiders folders and their immediate subfolders (including version folders) |
 
-If Agent Tower doesn't find a matching copy, it leaves the limit alone without asking. You'll see `webview request limit: no installation found` in the **Agent Tower** channel of the **Output** panel.
+When Agent Tower can't find a matching copy, it skips the change without prompting you. You see `webview request limit: no installation found` in the **Agent Tower** channel of the **Output** panel. If the installation is writable, edit `service-worker.js` as shown in [What raising it changes](#what-raising-it-changes), then quit and reopen VS Code.
 
-To raise the limit yourself, make the `service-worker.js` text change described above, then quit and reopen VS Code.
+In a remote window, the notice for a file Agent Tower can't write offers only **Copy the command**. A remote window can't retry the save with administrator privileges for a file in your local VS Code installation.
 
 ## Settings
 

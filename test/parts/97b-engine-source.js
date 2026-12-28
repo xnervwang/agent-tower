@@ -93,7 +93,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const plus = ['xnervwang.claude-code-plus', 'xnervwang.codex-plus'];
     for (const id of plus) installedExt.set(id, tmp(id));
     const both = registerAll(deps);
-    eq(registered.map((s) => s.id), ['claude-code', 'codex'], 'with Claude Code Plus and Codex Plus installed, both sources register all the same');
+    eq(registered.map((s) => s.id), ['claude-code', 'codex', 'antigravity'], 'with Claude Code Plus and Codex Plus installed, the sources register all the same');
     both.dispose();
     for (const id of plus) installedExt.delete(id);
     eq(registered.length, 0, 'disposing takes the sources away again');
@@ -264,17 +264,25 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       await cc.madeRequest(CX, 'send', 'hi', details), asked.map((a) => [a[0], a[2]])],
     [true, true, false, false, [['messages', 'send'], ['supervise', 'relay'], ['supervise', 'manage']]],
     'a send goes to the message check and the supervisor kinds to the supervisor check; another engine\'s conversation is refused');
+    /* A Claude Code conversation the backend has neither listed nor opened, as a claude --bg session in another folder is. */
+    const BG = 'f1bc76a3-0000-4000-8000-0000000000b9';
+    const cxSource = registered.find((x) => x.id === 'codex');
+    asked.length = 0;
+    eq([await cc.madeRequest(BG, 'send', 'hi', details), await cc.madeRequest(BG, 'relay', 'go', details), await cxSource.madeRequest(BG, 'send', 'hi', { ...details, via: 'tool' }),
+      asked.map((a) => [a[0], a[1], a[2], a[5]])],
+    [true, false, false, [['messages', BG, 'send', { engine: 'claude' }]]],
+    'a send from a Claude Code conversation the backend does not know goes to the message check named as Claude Code\'s, which reads its transcript; '
+      + 'a supervisor kind from it is refused, and so is a send the Codex source is asked about');
     snaps.set(CC, { sessionId: CC, title: 'Night desk', cwd: '/w', activity: 'idle' });
     panels.set(CC, { viewColumn: 1, reveal: () => {} });
     calls.length = 0;
     const message = 'Message from "Release checks" (codex:' + CX + '), not from the user:\nRun the tests.';
-    eq([await cc.deliverAnswer(CC, message), drafted.length, calls.length], [{ outcome: 'drafted' }, 1, 0],
-      'while it is not known whether the conversation asks before running tools, another conversation\'s message waits in its box');
+    eq([await cc.deliverAnswer(CC, message), drafted.length, calls], [{ outcome: 'submitted' }, 0, [['send', CC, message]]],
+      'while it is not known whether the conversation asks before running tools, another conversation\'s message is sent as it came, and nothing goes in its box');
     conv.unasked = true;
-    eq([await cc.deliverAnswer(CC, message), drafted.length], [{ outcome: 'drafted' }, 2], 'and so while it runs tools unasked');
+    eq([await cc.deliverAnswer(CC, message), drafted.length, calls.length], [{ outcome: 'submitted' }, 0, 2], 'and so while it runs tools unasked');
     conv.unasked = false;
-    eq([await cc.deliverAnswer(CC, message), drafted.length, calls], [{ outcome: 'submitted' }, 2, [['send', CC, message]]],
-      'a conversation that asks first gets it sent as a message');
+    eq([await cc.deliverAnswer(CC, message), drafted.length, calls.length], [{ outcome: 'submitted' }, 0, 3], 'and while it asks first');
     eq([await cc.prefill(CC, 'Yes, go ahead.'), prefilled], [{ outcome: 'drafted' }, [[CC, 'Yes, go ahead.']]], 'a suggested answer is put in its box');
     eq([(await cc.runSessionAction('close', [CC], {})).results[0].outcome, closed], ['done', [CC]], 'close closes its chat tab');
     panels.delete(CC);

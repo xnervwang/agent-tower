@@ -1,0 +1,16 @@
+{
+  "id": "scheduled-new-conversations",
+  "what": "agentTower.chat.scheduledNewConversations, which lets a scheduled task start a new conversation each time it runs: the form's Start a new conversation with its folder, agent, model, effort and mode; Run now starting a conversation in the folder with no tab, which the session list lists; a run's Open Conversation; Delete archiving the conversations the task started. Without a window, three agents' runs are in test/parts/98tn-schedule-new-run.js; the 20 kept and the archiving of older ones, the confirmation of a mode that runs every tool unasked and the rest of the rules in 98tn-schedule-new-core.js, 98tn-schedule-new-host.js and 66n-scheduled-new.js",
+  "steps": [
+    "scheduled-new"
+  ],
+  "looks": [
+    "scheduled-new-00-form",
+    "scheduled-new-01-run"
+  ],
+  "settings": [
+    "agentTower.chat.scheduledNewConversations"
+  ],
+  "commands": [],
+  "views": []
+}

@@ -11,7 +11,9 @@
  * setModel(), answerDraft(), archive(), confirmRequest(), and a new conversation through its source's session actions).
  * It acts for the supervisors it shows: their requests, notices and switches. It also writes its window entry beside
  * the table (<dir>/windows/<pid>.json: its name, folders and the conversations it shows, by key), which the shared
- * Python reads to find the windows, and shows the Supervisor panel (src/supervisors/view.js).
+ * Python reads to find the windows, and shows the Supervisor panel (src/supervisors/view.js). It writes the length of a
+ * batch of notices, agentTower.supervisors.noticeBatchMinutes, beside the table as well (notice-batch.js), when it
+ * starts keeping the supervisors and whenever the setting changes, for whichever place sends the notices.
  *
  * The conversation host runs the service itself (src/agent-host/modules.js) while agentTower.chat.runInBackground is on
  * and every conversation on this machine is one of this extension's chat pages, of an agent that runs there
@@ -34,17 +36,22 @@ const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
 const brand = require('../../chat/src/brand');
+const engineRegistry = require('../engines/registry');
+const openWorktree = require('./open-worktree');
 const { createLastTyped } = require('./typed');
 const windowEvents = require('./window-events');
 const processStop = require('./process-stop');
-const { mergeEnded } = require('./turn-ends');
+const { mergeEnded, newerFailed } = require('./turn-ends');
+const noticeBatch = require('./notice-batch');
 
 const CONTEXT = 'agentTower.supervisorsKept';
+const BATCH_SETTING = 'agentTower.supervisors.noticeBatchMinutes';
 /* The id of this extension, which the sources of its own chat pages give as theirs. */
 const SELF = `${brand.publisher}.${brand.packageName}`;
-/* The agents' names, for a conversation only the conversation host's state file names. */
-const HOST_LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' });
 const STEP_MS = 30000;
+/* How long after a judgment that changed with the conversations the window judges again before it asks the host to
+   switch (steer()). */
+const CONFIRM_MS = 5000;
 const PASS_MS = 3000;
 const READY_MS = 60000;
 const ACTION_MS = 60000;
@@ -52,7 +59,21 @@ const ACTION_MS = 60000;
 const OPEN_TRIES = 5;
 const OPEN_RETRY_MS = 1000;
 
-const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
+/* The folder as the system names it: on Windows with each folder's long name, which a short one (RUNNER~1) is not. */
+const { realPath } = require('../folders');
+/* The session action's arguments for a supervisor's new conversation (src/supervisors/relay.js openOf): 'none' opens it
+   with no page, 'tab' behind the tab in front, 'show' in front; and its first message with the supervisor that asks
+   (`first`), which a source that cannot start it now, as one whose agent is not installed here, may keep, to start it
+   once it can and tell the supervisor (docs/protocol.md). `asker` is the supervisor's key as keys.js parse() gives it.
+   `choice` is the model and effort the supervisor named, each only when it named one, which the source checks against
+   what its agent lists and starts the conversation with. `folder`, the worktree made for the conversation, is the folder
+   it works in instead of the window's; it takes no `first`, since a start kept until its agent is installed would make
+   the conversation in a worktree already taken back. */
+const placeArgs = (open) => (open === 'show' ? { where: 'tab' } : open === 'tab' ? { where: 'tab', background: true } : { where: 'tab', unshown: true });
+const choiceArgs = (choice = {}) => Object.assign(typeof choice.model === 'string' && choice.model ? { model: choice.model } : {},
+  typeof choice.effort === 'string' && choice.effort ? { effort: choice.effort } : {});
+const createArgs = (open, asker, text, choice, folder = '') => ({ ...placeArgs(open), ...choiceArgs(choice),
+  ...(folder ? { folder } : { first: { text: String(text || ''), supervisor: asker ? { sourceId: asker.sourceId, sessionId: asker.sessionId } : null } }) });
 const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -65,9 +86,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * archivedOf(sourceId, sessionId) (optional: whether the session list has it archived), createdOf(sourceId, sessionId)
  * (optional: when it started, as the session list has it, 0 when not known), endedWorkOf(sourceId, sessionId) (optional:
  * the background work it started that ended without finishing, as this window's chat pages heard of it, src/views.js);
+ * failedOf(sourceId, sessionId) (optional: { at, error } when its latest turn ended with an error, as this window's chat
+ * pages heard it, or null, src/views.js);
+ * madeAhead(sourceId, sessionId) (optional: whether its source says it made the conversation ahead of one the user has
+ * not started, as a chat sidebar's for its empty view, docs/protocol.md madeAhead);
+ * wakes (optional: src/schedules/wakes.js createWakes(), which says which conversations a scheduled task will wake);
  * test seams: hostEngines (in place of
  * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow), onEvent(fn) (in place of window-events.js
- * onEvent).
+ * onEvent), confirmMs (in place of CONFIRM_MS).
  */
 function create(deps) {
   const { vscode, host } = deps;
@@ -87,6 +113,10 @@ function create(deps) {
   const parse = (key) => keys.parse(key);
   const showsKey = (key) => { const p = parse(key); return !!p && deps.showsHere(p.sourceId, p.sessionId) === true; };
   const folders = () => ((vscode.workspace.workspaceFolders || []).map((f) => f.uri && f.uri.fsPath).filter(Boolean));
+  /* What conversations registered as their own (src/resources.js), where the worktree of one a supervisor opens is
+     recorded. */
+  let ownResources = null;
+  const resources = () => deps.resources || ownResources || (ownResources = require('../resources').createResources({ say }));
 
   const archivedOf = (sourceId, sessionId) => {
     try { return typeof deps.archivedOf === 'function' && deps.archivedOf(sourceId, sessionId) === true; } catch (_) { return false; }
@@ -105,8 +135,27 @@ function create(deps) {
   const endedWorkOf = (sourceId, sessionId) => {
     try { const w = typeof deps.endedWorkOf === 'function' ? deps.endedWorkOf(sourceId, sessionId) : []; return Array.isArray(w) ? w : []; } catch (_) { return []; }
   };
+  const failedOf = (sourceId, sessionId) => {
+    try { return typeof deps.failedOf === 'function' ? deps.failedOf(sourceId, sessionId) || null : null; } catch (_) { return null; }
+  };
+  /* The conversations a scheduled task will wake, which count as having an alarm of their own. */
+  const wakes = deps.wakes || require('../schedules/wakes').createWakes({});
+  const wokenByTask = (sourceId, sessionId) => { try { return wakes.has(sourceId, sessionId) === true; } catch (_) { return false; } };
   const procsOf = (sourceId, sessionId) => {
     try { const p = typeof deps.procsOf === 'function' ? deps.procsOf(sourceId, sessionId) : []; return Array.isArray(p) ? p : []; } catch (_) { return []; }
+  };
+  /* A conversation made ahead of one the user has not started, such as a chat sidebar's for its empty view, which the
+     session list leaves out: the table leaves it out too until its first message. This window's sources name theirs
+     (deps.madeAhead). Its entry beside the table lists them as `ahead` (aheadHere, from the last table) for the other
+     windows and the conversation host, which see it only as a new conversation a window shows; they go by an entry's
+     `ahead` only while the conversation has had no message. */
+  let aheadHere = [];
+  const madeAheadHere = (sourceId, sessionId) => { try { return typeof deps.madeAhead === 'function' && deps.madeAhead(sourceId, sessionId) === true; } catch (_) { return false; } };
+  const aheadElsewhere = () => {
+    try {
+      return new Set(windowEntries.others(dir, { self: process.pid, domain: ownDomain() })
+        .flatMap((w) => (Array.isArray(w.ahead) ? w.ahead.filter((k) => typeof k === 'string') : [])));
+    } catch (_) { return new Set(); }
   };
   /* The session table: every conversation the core knows of, with what the windows report it doing. */
   const sessionsNow = () => {
@@ -137,13 +186,16 @@ function create(deps) {
       const activity = it ? it.activity : had.activity || 'stopped';
       out.set(key, Object.assign(had, {
         key, sourceId, sessionId, label: (c && c.label) || (it && it.source) || had.label || keys.labelOf(key),
-        title: (c && c.title) || (it && it.title) || had.title || listTitleOf(sourceId, sessionId) || '', cwd: (c && c.cwd) || (it && it.cwd) || had.cwd || '',
+        /* The core's list has a title whole; a window's report cuts it to its MAX_TITLE (src/attention.js), with no
+           ellipsis, so it does not replace one the core's list gave. */
+        title: (c && c.title) || had.title || (it && it.title) || listTitleOf(sourceId, sessionId) || '', cwd: (c && c.cwd) || (it && it.cwd) || had.cwd || '',
         activity, running: true, waitingFor: it ? it.waitingFor : had.waitingFor || null,
         /* The core's list carries no unseen; the windows' reports (the attention files) do. */
         unseen: (it && it.unseen === true) || (c && c.unseen === true) || had.unseen === true,
         lastUserAt: Math.max(Number(had.lastUserAt) || 0, Number(it && it.lastUserAt) || 0),
-        /* Something of its own will wake it (a scheduled prompt, an alarm), as its window reports it. */
-        alarm: !!(it && it.alarm) || had.alarm === true,
+        /* Something of its own will wake it: a scheduled prompt or an alarm, as its window reports it, or a scheduled
+           task of Agent Tower's that sends to it. */
+        alarm: !!(it && it.alarm) || had.alarm === true || wokenByTask(sourceId, sessionId),
         lastActiveAt: Math.max(Number(had.lastActiveAt) || 0, Number(c && (typeof c.lastActiveAt === 'number' ? c.lastActiveAt : Date.parse(c.lastActiveAt || ''))) || 0, Number(it && it.lastActiveAt) || 0),
         /* When its latest turn ended, for a turn that ran between two passes (notices.js): the later of its source's
            lastReplyAt and quietAt as the windows report them, quietAt being the end of a turn that answered with quiet
@@ -158,6 +210,9 @@ function create(deps) {
            room (service.js), since a message still reaches it. */
         onPanel: here || shownElsewhere || !!(it && it.here) || had.onPanel === true || (alive && ['working', 'waiting', 'background'].includes(activity)),
         supervises: (c && c.supervises === true) || had.supervises === true,
+        /* Its page is open in this window but its program has stopped (its source's `alive` false), which its supervisor
+           icon shows (view.js runsOf). */
+        programStopped: !!(c && c.alive === false),
         procs: (had.procs && had.procs.length ? had.procs : null) || (() => { const p = procsOf(sourceId, sessionId); return p.length ? p : (facts.get(attention.keyOf(sourceId, sessionId)) || {}).procs || []; })(),
         /* The background work its engine follows, as the session list has it (src/session-list.js). */
         work: had.work || workOf(sourceId, sessionId),
@@ -170,6 +225,9 @@ function create(deps) {
          the other windows (their attention files) and the conversation host (its state file, below) heard of it. */
       const ended = mergeEnded(had.endedWork, it && it.endedWork, endedWorkOf(sourceId, sessionId));
       if (ended.length) out.get(key).endedWork = ended;
+      /* Its latest turn ended with an error (the notices' `failed`), as the same places heard it, the newest winning. */
+      const failed = newerFailed(had.failed, it && it.failed, failedOf(sourceId, sessionId));
+      if (failed) out.get(key).failed = failed;
     };
     for (const c of all) if (c && typeof c.sourceId === 'string' && typeof c.sessionId === 'string') add(c.sourceId, c.sessionId, c, merged.get(attention.keyOf(c.sourceId, c.sessionId)));
     for (const it of merged.values()) add(it.sourceId, it.sessionId, null, it);
@@ -187,6 +245,8 @@ function create(deps) {
         c.endedAt = Math.max(c.endedAt, Number(h.quietAt) || 0);
         const ended = mergeEnded(c.endedWork, h.endedWork);
         if (ended.length) c.endedWork = ended;
+        const failed = newerFailed(c.failed, h.failed);
+        if (failed) c.failed = failed;
         if (h.empty === true) c.empty = true;
         /* A window shows it, as the host counts the windows attached to it, before that window's own report says so. */
         if (Number(h.attached) > 0) c.onPanel = true;
@@ -195,9 +255,15 @@ function create(deps) {
       /* A conversation with no message yet that no window shows, such as a New Conversation tab closed before its first
          message, is left out; the host keeps it for a while like any conversation no window shows. */
       if (h.empty === true && !(Number(h.attached) > 0)) continue;
-      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '', empty: h.empty === true },
-        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork });
+      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: engineRegistry.labelOf(h.engine), empty: h.empty === true },
+        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork,
+          failed: h.failed || null });
       if (Number(h.attached) > 0) out.get(key).onPanel = true;
+    }
+    const elsewhere = aheadElsewhere();
+    aheadHere = [];
+    for (const [key, c] of out) {
+      if (madeAheadHere(c.sourceId, c.sessionId)) { aheadHere.push(key); out.delete(key); } else if (c.empty === true && elsewhere.has(key)) out.delete(key);
     }
     return [...out.values()];
   };
@@ -226,35 +292,69 @@ function create(deps) {
     try { if (typeof deps.opened === 'function') deps.opened({ sourceId, sessionId, title: String(o.title || ''), by: String(o.by || ''), show: o.open === 'show' }); }
     catch (e) { say(`supervisors: after opening ${sessionId}: ${(e && e.message) || e}`); }
   };
-  /* The session action's arguments for `open` (src/supervisors/relay.js openOf): 'none' opens the conversation with no
-     page, 'tab' behind the tab in front, 'show' in front. */
-  const placeArgs = (open) => (open === 'show' ? { where: 'tab' } : open === 'tab' ? { where: 'tab', background: true } : { where: 'tab', unshown: true });
-  /* A new conversation of supervisor `asker`'s own agent, in this window, when its first folder is `folder`: with no tab
-     unless `open` asks for one. */
-  const open = async (asker, folder, text, { temp = false, open: place = 'none', by = '' } = {}) => {
+  /* A new conversation of the agent supervisor `asker` named (`agent`, its own agent's when it named none), in this
+     window, when its first folder is `folder`: with no tab unless `open` asks for one, and with the model and effort it
+     named, which only this extension's own sources take. */
+  const open = async (asker, folder, text, { temp = false, open: place = 'none', by = '', agent = '', model = '', effort = '', worktree = '', base = '', first: tickFirst = null } = {}) => {
     const p = parse(asker);
     const first = folders()[0];
-    if (!first || foldCase(realPath(first)) !== foldCase(realPath(folder))) {
+    /* One in a new worktree belongs to this window when its first folder is in the same repository. */
+    if (worktree && (!first || !openWorktree.sameRepo(first, folder))) {
+      return { outcome: 'refused', reason: `the VS Code window that shows this supervisor does not have a folder of the git repository of ${folder} as its first folder; open it there, or open that repository in this window first` };
+    }
+    if (!worktree && (!first || foldCase(realPath(first)) !== foldCase(realPath(folder)))) {
       return { outcome: 'refused', reason: `the VS Code window that shows this supervisor does not have ${folder} as its first folder; open it there, or open that folder in this window first` };
     }
-    const source = p ? host.registry.get(p.sourceId) : null;
-    if (!source || !sources.supports(source, 'sessions')) return no(`${keys.labelOf(asker) || 'its agent'} cannot start a conversation in this window`);
+    const sourceId = agent ? engineRegistry.sourceIdOf(agent) : p ? p.sourceId : '';
+    const label = agent ? engineRegistry.labelOf(agent) || agent : keys.labelOf(asker) || 'its agent';
+    const source = sourceId ? host.registry.get(sourceId) : null;
+    if (!source || !sources.supports(source, 'sessions')) return no(`${label} cannot start a conversation in this window`);
+    if ((model || effort) && !ownSource(sourceId)) {
+      return { outcome: 'refused', reason: `${label}'s conversations here come from another extension, which cannot start one with a model chosen for it; open it without a model` };
+    }
+    if (worktree && !ownSource(sourceId)) {
+      return { outcome: 'refused', reason: `${label}'s conversations here come from another extension, which cannot start one in another folder; open it without a worktree` };
+    }
+    /* Everything is checked before the worktree is made (open-worktree.js prepare()); one whose conversation does not
+       start is taken back. */
+    const prep = worktree ? await openWorktree.prepare(folder, { name: worktree, base }) : null;
+    if (prep && prep.why) return { outcome: 'refused', reason: prep.why };
+    const tree = prep ? await openWorktree.make(prep) : null;
+    if (tree && tree.why) return no(tree.why);
+    const takeBack = async (why) => {
+      if (!tree) return why;
+      const u = await openWorktree.undo(prep);
+      return `${why}; ${u.removed ? `the worktree ${prep.dir} was taken back${u.why ? `, but ${u.why}` : ''}` : u.why}`;
+    };
     let r = null;
     try {
-      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], placeArgs(place)], null)), sleep(ACTION_MS).then(() => null)]);
+      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, p, text, { model, effort }, tree ? tree.dir : '')], null)), sleep(ACTION_MS).then(() => null)]);
     } catch (_) { r = null; }
     const made = r && Array.isArray(r.results) ? r.results[0] : null;
     const sid = made && typeof made.sessionId === 'string' ? made.sessionId : '';
-    if (!made || made.outcome !== 'done') return no((made && made.reason) || 'the new conversation was not started');
+    if (made && made.outcome === 'refused') return { outcome: 'refused', reason: await takeBack(made.reason || 'the new conversation was not started') };
+    if (!made || made.outcome !== 'done') return no(await takeBack((made && made.reason) || 'the new conversation was not started'));
+    if (!sid && tree) return no(await takeBack('the new conversation was not started'));
     if (!sid) return { outcome: 'uncertain', reason: 'a new conversation was started, but its id was not known' };
+    /* The worktree is the new conversation's before it is given anything to do, so that deleting the conversation
+       removes it; one that cannot be registered is taken back. */
+    if (tree) {
+      const why = await openWorktree.register(resources(), sourceId, sid, prep, tree);
+      if (why) return Object.assign(no(await takeBack(`the worktree could not be registered as the new conversation's (${why}), so the conversation was not given its message`)), { sessionId: sid, sessionKey: keys.keyOf(sourceId, sid) });
+    }
     const until = now() + READY_MS;
     while (now() < until && sources.call(source, 'canDeliver', [sid], false) !== true) await sleep(250);
-    const d = await call('deliver', { sourceId: p.sourceId, sessionId: sid, text }, no('nothing in this window delivers it'));
-    opened(p.sourceId, sid, { by, open: place });
-    const out = { outcome: d.outcome, reason: d.reason || '', sessionId: sid, sessionKey: keys.keyOf(p.sourceId, sid) };
+    /* Ticked for the supervisor before its first message, so that the turn it starts finds its lead (relay.js). */
+    if (typeof tickFirst === 'function') { try { tickFirst(keys.keyOf(sourceId, sid)); } catch (_) { /* ticked once it answers */ } }
+    const d = await call('deliver', { sourceId, sessionId: sid, text }, no('nothing in this window delivers it'));
+    opened(sourceId, sid, { by, open: place });
+    /* What it started with, as the source says: the agent named, and the model and effort it took. */
+    const said = Object.assign(agent ? { agent } : {}, ...['model', 'effort'].map((k) => (typeof made[k] === 'string' && made[k] ? { [k]: made[k] } : {})));
+    const out = Object.assign({ outcome: d.outcome, reason: d.reason || '', sessionId: sid, sessionKey: keys.keyOf(sourceId, sid) }, said,
+      tree ? { worktree: { path: tree.dir, branch: prep.branch } } : {});
     if (temp) {
       let t = null;
-      try { t = await api().addTemporary(p.sourceId, sid, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }
+      try { t = await api().addTemporary(sourceId, sid, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }
       out.temporary = !!(t && t.ok);
       if (!out.temporary) out.temporaryReason = (t && t.reason) || 'Agent Tower did not say why';
     }
@@ -272,9 +372,19 @@ function create(deps) {
     return out;
   };
 
+  const writeBatch = () => {
+    let v = noticeBatch.DEFAULT_MINUTES;
+    try { v = vscode.workspace.getConfiguration('agentTower.supervisors').get('noticeBatchMinutes', noticeBatch.DEFAULT_MINUTES); } catch (_) { /* the default */ }
+    try { noticeBatch.write(dir, v); } catch (e) { say(`supervisors: the length of a batch of notices could not be written: ${(e && e.message) || e}`); }
+  };
+
   const start = () => {
     if (svc || closed) return;
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
+    writeBatch();
+    if (typeof vscode.workspace.onDidChangeConfiguration === 'function') {
+      subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && e.affectsConfiguration(BATCH_SETTING)) writeBatch(); }));
+    }
     /* The messages this window's chat pages get: which one a supervisor got last, and when a supervisor's message
        reached a conversation, as the host keeps them for its own (host-supervisors.js). */
     typedLast = createLastTyped({ onEvent: deps.onEvent || windowEvents.onEvent, dir });
@@ -291,7 +401,10 @@ function create(deps) {
       resume: (k, text, o = {}) => {
         const c = svc.sessions().find((x) => x.key === k) || {};
         const how = { open: ['tab', 'show'].includes(o.open) ? o.open : 'none', by: String(o.by || '') };
-        return call('resumeConversation', Object.assign({}, target(k), { text, title: c.title || '', cwd: c.cwd || '' }, how), { outcome: 'refused', reason: 'this window cannot open it', opened: false });
+        /* `beforeSend`, which src/views.js calls once it is open and before the message goes: ticked for the supervisor
+           then (relay.js). */
+        const before = typeof o.first === 'function' ? { beforeSend: o.first } : {};
+        return call('resumeConversation', Object.assign({}, target(k), { text, title: c.title || '', cwd: c.cwd || '' }, how, before), { outcome: 'refused', reason: 'this window cannot open it', opened: false });
       },
       open, archive,
       setModel: (k, a) => call('setModel', Object.assign({}, target(k), a), { outcome: 'refused', reason: 'this window cannot change its model' }),
@@ -303,7 +416,7 @@ function create(deps) {
     subs.push(svc.onDidChange(() => { if (typeof host.stewardsMoved === 'function') host.stewardsMoved(); if (view) view.paint(); }));
     try { listening = api() ? api().onDidChangeAllConversations(() => steerSoon()) : null; } catch (_) { listening = null; }
     publish = windowEntries.publisher(dir, () => ({ name: vscode.workspace.name || '', folders: folders(),
-      sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key) }), { log: say, domain: ownDomain() });
+      sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key), ...(aheadHere.length ? { ahead: aheadHere.slice() } : {}) }), { log: say, domain: ownDomain() });
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
     /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
     tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
@@ -335,15 +448,39 @@ function create(deps) {
      requests nor reach it. Null while no conversation is known yet, as when the window has just started and its
      sources have not listed theirs: that tells nothing either way. */
   const ownSource = (sourceId) => { try { return sources.extensionOf(host.registry.get(sourceId)) === SELF; } catch (_) { return false; } };
-  const wantHost = () => {
+  /* The judgment as the comment above says, { want, setting }: `setting` whether agentTower.chat.runInBackground was on
+     for it; null while no conversation is known. */
+  const judge = () => {
     let on = true;
     try { on = vscode.workspace.getConfiguration('agentTower.chat').get('runInBackground', true) !== false; } catch (_) { on = true; }
-    if (!on) return false;
+    if (!on) return { want: false, setting: false };
     const inHost = deps.hostEngines || require('../agent-host/remote').HOST_ENGINES;
     let all = [];
-    try { all = (api() && api().allConversations()) || []; } catch (_) { return false; }
+    try { all = (api() && api().allConversations()) || []; } catch (_) { return { want: false, setting: true }; }
     if (!all.length) return null;
-    return all.every((c) => !!c && inHost.includes(engineOfSource(c.sourceId)) && ownSource(c.sourceId));
+    return { want: all.every((c) => !!c && inHost.includes(engineOfSource(c.sourceId)) && ownSource(c.sourceId)), setting: true };
+  };
+  /* The judgment this window last acted on, and one that changed with the conversations since, waiting for the next
+     to agree: a list that lacks a conversation for a moment, or has one only for a moment, asks the host nothing. A
+     window's first judgment, and one that changed with the setting, which the user turned, are acted on at once. */
+  const confirmMs = deps.confirmMs >= 0 ? deps.confirmMs : CONFIRM_MS;
+  let judged = null, changed = null, confirmTimer = 0;
+  const confirmLater = (ms) => {
+    if (confirmTimer || closed) return;
+    confirmTimer = setTimeout(() => { confirmTimer = 0; if (!closed && host.trusted()) steer().catch((e) => say(`supervisors: ${(e && e.message) || e}`)); }, Math.max(0, ms));
+  };
+  /* The judgment to act on now: true or false, or null when there is none yet (judge() says nothing, or one that
+     changed waits for the next). */
+  const settled = () => {
+    const j = judge();
+    if (!j) return null;
+    if (!judged || j.want === judged.want || j.setting !== judged.setting) { changed = null; judged = j; return j.want; }
+    if (!changed || changed.want !== j.want) changed = { want: j.want, at: now() };
+    const left = confirmMs - (now() - changed.at);
+    if (left > 0) { confirmLater(left); return null; }
+    changed = null;
+    judged = j;
+    return j.want;
   };
   const linkNow = () => {
     if (!link) {
@@ -352,16 +489,23 @@ function create(deps) {
     }
     return link;
   };
-  /* Asks the host to take over or to hand back, as wantHost() says. A host that does not run takes nothing over. */
+  /* Asks the host to take over or to hand back, as the settled judgment says. A host that does not run takes nothing
+     over. A host that listens to another window answers with why it is not as asked; the same answer again is not
+     logged again. */
+  let lastSaid = '';
   const steer = async () => {
-    const want = wantHost();
+    const want = settled();
     readHost();
     wantNow = want === null ? hostKeeps : want;
     /* While the host keeps them it may ask this window for what only a window can do, so this window stays connected. */
     if (wantNow === hostKeeps) { if (hostKeeps && !linkNow().connected) await linkNow().running().catch(() => false); return; }
     let r = null;
     try { r = await linkNow().module('modules.run', { on: wantNow }); } catch (e) { r = null; if (!(e && ['ENOENT', 'ECONNREFUSED', 'closed', 'noSecret', 'timedOut', 'unsupported'].includes(e.code))) say(`supervisors: the conversation host: ${(e && e.message) || e}`); }
-    if (r) say(`supervisors: the conversation host ${r.running ? 'carries the requests out' : 'handed them back'}${r.reason ? ` (${r.reason})` : ''}`);
+    if (r) {
+      const line = `supervisors: the conversation host ${r.running ? 'carries the requests out' : 'handed them back'}${r.reason ? ` (${r.reason})` : ''}`;
+      if (line !== lastSaid) say(line);
+      lastSaid = line;
+    }
     readHost();
   };
   /* A conversation of an agent that does not run in the host may have appeared: ask again soon, not at the next step. */
@@ -391,9 +535,13 @@ function create(deps) {
       return shown === true ? { outcome: 'shown', reason: '' } : notHere('it could not be brought to the front');
     },
     /* A tab the host asks for, behind the one in front unless `open` is 'show'; this window then tells the user, or comes
-       to the front (opened()). */
-    openHere: async ({ sourceId, sessionId, folder, open: place = 'tab', by = '', title = '' }) => {
-      if (!firstIs(folder)) return notHere('another folder is this window\'s first');
+       to the front (opened()). With `near`, the host's nearness of the windows whose workspace folders hold `folder`
+       most closely (src/agent-host/host-supervisors.js), this window takes it where its own folders hold `folder` that
+       closely; without it, where `folder` is its first folder. */
+    openHere: async ({ sourceId, sessionId, folder, open: place = 'tab', by = '', title = '', near }) => {
+      if (typeof near === 'number' && near >= 0) {
+        if (require('../folders').nearness(folders(), folder) < near) return notHere('another window\'s workspace holds it more closely');
+      } else if (!firstIs(folder)) return notHere('another folder is this window\'s first');
       if (shownHere(sourceId, sessionId)) return { outcome: 'shown', reason: '' };
       const source = host.registry.get(sourceId);
       if (!source) return notHere('this window could not open it');
@@ -417,6 +565,25 @@ function create(deps) {
     setModel: ({ sourceId, sessionId, model, effort, by }) => (deps.showsHere(sourceId, sessionId) === true
       ? call('setModel', { sourceId, sessionId, model, effort, by }, { outcome: 'failed', reason: 'this window cannot change its model' })
       : notHere('this window does not show it')),
+    /* A supervisor's new conversation the host could not start because its agent is not installed there: the source of
+       this window, whose first folder is the one asked for, takes the create with its first message (`first`, its own
+       create's arguments), which a source whose agent is not installed keeps until the user installs it here; 'kept'
+       then. Where this window finds the agent and the source starts the conversation, its first message is delivered,
+       and the answer names it. */
+    keepStart: async ({ sourceId, folder, text, open: place = 'none', supervisor, model = '', effort = '' }) => {
+      if (!firstIs(folder)) return notHere('another folder is this window\'s first');
+      const source = host.registry.get(sourceId);
+      if (!source || !sources.supports(source, 'sessions')) return notHere('this window cannot start a conversation of that agent');
+      const asker = supervisor && typeof supervisor.sourceId === 'string' && typeof supervisor.sessionId === 'string' ? supervisor : null;
+      let r = null;
+      try { r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, asker, text, { model, effort })], null)), sleep(ACTION_MS).then(() => null)]); } catch (_) { r = null; }
+      const made = r && Array.isArray(r.results) ? r.results[0] : null;
+      if (made && made.outcome === 'refused') return { outcome: 'refused', reason: made.reason || 'the new conversation was not started' };
+      if (!made || made.outcome !== 'done') return { outcome: 'notReceived', reason: (made && made.reason) || 'the new conversation was not started' };
+      if (!made.sessionId) return { outcome: 'kept', reason: '' };
+      const d = await call('deliver', { sourceId, sessionId: made.sessionId, text: String(text || '') }, no('nothing in this window delivers it'));
+      return { outcome: d.outcome, reason: d.reason || '', sessionId: made.sessionId };
+    },
     temporary: async ({ sourceId, sessionId }) => {
       let t = null;
       try { t = await api().addTemporary(sourceId, sessionId, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }
@@ -450,6 +617,7 @@ function create(deps) {
     dispose() {
       closed = true;
       clearTimeout(steerTimer);
+      clearTimeout(confirmTimer);
       if (link) { try { link.dispose(); } catch (_) { /* gone */ } link = null; }
       clearInterval(timer);
       clearInterval(stepTimer);
@@ -463,4 +631,4 @@ function create(deps) {
   };
 }
 
-module.exports = { create, CONTEXT };
+module.exports = { create, createArgs, choiceArgs, CONTEXT };

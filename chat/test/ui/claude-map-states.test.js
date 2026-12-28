@@ -15,9 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const S = require('../../media/claude-map-states.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const CSS = fs.readFileSync(path.join(__dirname, '../../media/claude-map-states.css'), 'utf8');
-const CHAT = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
+const CHAT = chatText.script();
 const rule = (sel) => {
   const i = CSS.indexOf(sel);
   assert.ok(i >= 0, `no rule for ${sel}`);

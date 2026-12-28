@@ -13,9 +13,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const JS = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-own-message.css'), 'utf8');
 const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, `no rule ${sel}`); return CSS.slice(i, CSS.indexOf('}', i)); };
 

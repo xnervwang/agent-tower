@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/config/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}/config"
+  }
+ ]
+}

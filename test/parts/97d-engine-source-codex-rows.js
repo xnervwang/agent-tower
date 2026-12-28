@@ -81,7 +81,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       engineOf: (id) => engines[id] || '',
       engine: (id) => (id === 'codex' ? engine : null),
       renameSession: async () => {},
-      deleteSession: async (id) => { asked.push(['deleteSession', id]); if (deleteError) throw deleteError; return deleteResult; },
+      deleteSession: async (id, o) => { asked.push(o ? ['deleteSession', id, o] : ['deleteSession', id]); if (deleteError) throw deleteError; return deleteResult; },
     }),
   };
   const backend = createBackend({ load: () => module_ });
@@ -139,19 +139,19 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     codex.sessionsInView([ACTIVE, CC, PAUSED, ACTIVE, 5]);
     await new Promise((r) => setImmediate(r));
     eq([asked.slice(from), typeof claude.sessionsInView], [[['goalsOnScreen', [ACTIVE, PAUSED], String(process.pid)]], 'undefined'],
-      'the rows the session list has on the screen go to the Codex engine to read their goals: this source\'s own, each once, named by this window\'s extension host; the Claude Code source is told none');
+      'the Codex engine is asked to read the goals of the session list\'s rows on screen: this source\'s own, each once, named by this window\'s extension host; the Claude Code source is told none');
     const again = asked.length;
     await codex.listSessions({ folders: ['/w'] });
     await new Promise((r) => setImmediate(r));
     eq(asked.slice(again).filter((a) => a[0] === 'goalsOnScreen'), [['goalsOnScreen', [ACTIVE, PAUSED], String(process.pid)]],
-      'and they are told again after each listing, for an engine that started again since');
+      'and are sent again after each listing, in case the engine has restarted since');
     codex.sessionsInView([]);
     await new Promise((r) => setImmediate(r));
     const none = asked.length;
     await codex.listSessions({ folders: ['/w'] });
     await new Promise((r) => setImmediate(r));
     eq(asked.slice(none - 1).filter((a) => a[0] === 'goalsOnScreen'), [['goalsOnScreen', [], String(process.pid)]],
-      'once none are on the screen the engine is told so, and a listing tells it nothing more');
+      'once none are on the screen the engine is told so, and later listings send it nothing more');
   }
 
   /* ── what a row says still runs ── */
@@ -294,6 +294,10 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     sides.filter((s) => !fs.existsSync(path.join(planDir, `${ACTIVE}${s}`)))], [[], [], []],
     'once Codex has deleted it, its plan, wake-up and the files beside them are deleted from the plan folder, its sub-agent\'s too, and another conversation\'s are left');
   eq((await claude.runSessionAction('delete', [CC], {})).results[0].outcome, 'done', 'a Claude Code conversation is deleted as before');
+  asked.length = 0;
+  await claude.runSessionAction('delete', [CC], { keepScratch: true });
+  eq(asked.filter((a) => a[0] === 'deleteSession'), [['deleteSession', CC, { keepScratch: true }]],
+    'keepScratch from Agent Tower goes on to the engine\'s deleteSession, which leaves the scratch folders to it');
 
   /* ── the engine's change notices ── */
   let fired = 0;
@@ -333,12 +337,12 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     for (const fn of [...usedFns]) fn();
     await new Promise((r) => setImmediate(r));
     const want = {
-      text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentTower.chat.codex.channels.',
-      actions: [{ label: 'Show Codex Extension', command: 'extension.open', arguments: ['openai.chatgpt'] },
+      text: 'Codex was not found. Install it with the button here, or install OpenAI\'s Codex extension, or set the program to start in agentTower.chat.codex.channels.',
+      actions: [{ label: 'Install Codex', command: 'agentTower.installAgent', arguments: ['codex'] },
         { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentTower.chat.codex.channels'] }],
     };
     eq([cx.sessionsNotice(), told], [want, 1],
-      'once one has been, the list says Codex was not found and how to install it, with buttons for Codex\'s extension and the channels setting');
+      'once one has been, the list says Codex was not found and how to install it, with Install Codex, which offers to install it, and the channels setting');
     channels = [{ name: 'Work', program: '/opt/codex/bin/codex', args: [], env: {} }];
     await cx.listSessions({ folders: ['/w'] });
     eq([cx.sessionsNotice(), told], [null, 2], 'a channel that names a program has no such row');
@@ -348,6 +352,16 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     program = '/usr/local/bin/codex';
     await cx.listSessions({ folders: ['/w'] });
     eq([cx.sessionsNotice(), told], [null, 4], 'and goes once Codex is found on PATH or in Codex\'s extension');
+    /* The engines of a conversation host that does not answer (src/agent-host/remote.js): program() gives '' and
+       askProgram() says no host answered. */
+    const found2 = found.length;
+    const asking = engines;
+    const away = () => Promise.reject(Object.assign(new Error('the conversation host went away'), { code: 'disconnected' }));
+    engines = [{ ...asking[0], program: async () => '', askProgram: away }, asking[1]];
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice(), told, found.length], [null, 4, found2],
+      'while no conversation host answers, Codex found before is not said to be missing, and the window is told nothing of it');
+    engines = asking;
     program = '';
     engines = [];
     await cx.listSessions({ folders: ['/w'] });
@@ -368,7 +382,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const answered = [], created = [], deleted = [], forgot = [];
     const records = { supported: () => supported, registered: (id) => id === TEMP, answered: (id) => answered.push(id) };
     const stub = { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => 'codex', engines: () => [],
-      engine: () => ({ deleteTemporary: async (id) => { deleted.push(id); return { sessionId: id, outcome: 'done', reason: '', children: [CHILD] }; } }) };
+      engine: () => ({ deleteTemporary: async (id, o) => { deleted.push(o ? [id, o] : id); return { sessionId: id, outcome: 'done', reason: '', children: [CHILD] }; } }) };
     const regs = [];
     registerAll({ vscode, core: { registerSource: (x) => { regs.push(x); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
       temporary: (engine) => (engine === 'codex' ? records : null), forget: (id) => forgot.push(id),
@@ -385,6 +399,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const left = (id) => ['.json', '.reply.json', '.tz'].filter((x) => fs.existsSync(path.join(tempPlans, `${id}${x}`)));
     eq([refusedPlain.outcome, gone, deleted, left(TEMP), left(CHILD), left(PLAIN), forgot], ['refused', { sessionId: TEMP, outcome: 'done', reason: '', children: [CHILD] }, [TEMP], [], [], ['.json', '.reply.json', '.tz'], [TEMP]],
       'deleting a temporary one is refused for one that is not, and otherwise left to Codex, then its plans and its subagents\' go, the answer names them, and this window forgets it');
+    deleted.length = 0;
+    await cx.runSessionAction('delete', [TEMP], { temporary: true, keepScratch: true });
+    eq(deleted, [[TEMP, { keepScratch: true }]], 'and with keepScratch the engine is asked to leave the scratch folders');
     supported = false;
     eq([cx.features.includes('temporary'), (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0].outcome], [false, 'refused'],
       'while this window keeps no temporary conversations, the source offers none');
@@ -443,7 +460,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   eq(cmds.map((c) => [c.title, c.category]), [['Pause Goal', 'Agent Tower'], ['Resume Goal', 'Agent Tower'], ['Clear Goal', 'Agent Tower']],
     'Pause Goal, Resume Goal and Clear Goal are commands of Agent Tower');
   eq(['pause', 'resume', 'clear'].map((a) => ((pkg.contributes.menus.commandPalette || []).find((m) => m.command === `agentTower.chat.${a}Goal`) || {}).when),
-    Array(3).fill('activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted'), 'shown in the command palette for a chat tab in front, in a trusted workspace');
+    Array(3).fill('false'), 'left out of the command palette: the goal bar, the background map and the row menu run them');
 
   all.dispose();
   ok('the sources go with the registration');

@@ -18,9 +18,10 @@ const fs = require('fs');
 const path = require('path');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 const THREAD = '01a27100-0000-7000-8000-00000000e2d1';
 const T0 = 1795590000000;

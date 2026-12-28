@@ -1,0 +1,19 @@
+{
+  "id": "page-focus-keys",
+  "what": "Where the keyboard goes on every agent's page: on a Claude Code, an OpenCode and a Codex page, clicking the stop button while a turn runs stops the turn and leaves the keyboard in the message box, as the Claude Code panel's Stop does; and with an OpenCode or a Codex conversation in a chat tab and another in the chat sidebar, the tab brought to the front after the sidebar showed, Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) returns the keyboard to the page that had it last: pressed in the sidebar's message box it goes to the file editor, and pressed there it goes back to the sidebar's message box; the same from the tab's box goes to the file editor and back to the tab's box, and no conversation opens on the way",
+  "steps": [
+    "page-focus-keys"
+  ],
+  "looks": [
+    "page-focus-keys-01-opencode-side",
+    "page-focus-keys-02-codex-side"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.focusInput",
+    "agentTower.chat.blurInput"
+  ],
+  "views": []
+}

@@ -258,6 +258,21 @@ test("the tab's icon has the dot of what the conversation does in the background
   assert.deepEqual([s.shown.length, panel.iconPath, asked.at(-1)[0]], [1, icons.stopped, 'stopped'], 'opened here, the icon is that of its own state here');
 });
 
+test("the tab's icon is that of the agent the background process names, though this window has not listed the conversation", async () => {
+  /* As chat/index.js iconFor: the icons of the agent the window's router gave the conversation to, or failing that the
+     one the snapshot names, and none for an agent not known. This window's router names none here (no engineOf). */
+  const sets = { codex: { working: { codex: 'green' }, background: { codex: 'greenRing' }, stopped: { codex: 'none' } } };
+  const asked = [];
+  const iconFor = (activity, snap) => { asked.push([activity, snap && snap.sessionId, snap && snap.engine]); const set = sets[(snap && snap.engine) || '']; return set ? set[activity] : undefined; };
+  const h = hostOf({ answer: { outcome: 'later', state: 'working' }, events: [], row: { sessionId: A, engine: 'codex', state: 'working', attached: 0, lastActiveAt: 1 } });
+  const s = tabSetup(h, { iconFor });
+  const panel = control.panel();
+  await s.provider.resolveCustomEditor(s.provider.openCustomDocument(uriOf(A)), panel);
+  assert.deepEqual([s.shown.length, asked[0], panel.iconPath], [0, ['working', A, 'codex'], sets.codex.working], "the background process's agent's icon with the green dot of a turn there");
+  s.watches[0].on.changed({ state: 'background', words: WORDS.background });
+  assert.deepEqual([asked.at(-1), panel.iconPath], [['background', A, 'codex'], sets.codex.background], 'and with the green ring once only work in the background runs there');
+});
+
 test('without a history page the tab still says where it runs, and opens once that process lets go of it', async () => {
   const h = hostOf({ answer: { outcome: 'later', state: 'working' } });
   const s = tabSetup(h, { page: false });

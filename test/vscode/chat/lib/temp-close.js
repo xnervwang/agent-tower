@@ -17,6 +17,9 @@
  *              wait ends
  *   wake       (Claude Code) closed while its program has a wake-up set: once the tab is closed, the turn the program
  *              begins on its own is stopped as it starts
+ *   slow list  (Claude Code) closed as soon as its first reply has come, while every listing the session list asks for
+ *              answers LIST_DELAY_MS late: the rows the list has are from before the message, and it is not taken for
+ *              one never sent a message; the notification comes once a later listing has come, and it counts down
  *   moved      (Claude Code) its tab moved into a new window (Move into New Window) while a turn runs: not closed, the
  *              turn runs on and no countdown starts; when its tab is closed there, the conversation is closed
  *   sidebar    (Codex) one in the sidebar, closed by starting another conversation there: the notification
@@ -26,7 +29,8 @@
  * In the window's extension host the step wraps three functions of two of Agent Tower's own modules, as they are
  * looked up at each call: notice-time's info and infoAt, to keep the time and words of each notification Agent Tower
  * shows, and sources.get, to keep the activity of the conversations the step opens from each listSessions call the
- * session list makes; nothing else is changed.
+ * session list makes, and, while `listDelay` is set, to hand each answer on that many milliseconds late; nothing else is
+ * changed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -37,6 +41,10 @@ const TEMP_TOAST = 'Temporary conversation';
 /* The most a notification may take after the tab is closed: in the host, and for its toast to show on the page. */
 const NOTICE_MS = 1000;
 const TOAST_MS = 2000;
+/* How late each listing answers in the slow list case: well past the time from a message to its tab closing there, and
+   short enough for two listings in a row to come within closeAndTell's 15 seconds and under the session list's own
+   time for a listing (PAGE_MS, src/session-list.js). */
+const LIST_DELAY_MS = 4000;
 
 /* The modules wrapped are the copies Agent Tower itself loaded: those its main module's requires reached, found in
    Node's module cache by their file compared without case. A module required here at a path made from extensionPath
@@ -66,13 +74,14 @@ const INSTALL = `const e = vscode.extensions.getExtension(${JSON.stringify(CORE_
   const N = n.m, S = s.m, F = require(p.join(e.extensionPath, "src", "files.js"));
   const g = globalThis;
   if (!g.__tcl) {
-    g.__tcl = { notices: [], rows: {}, watch: new Set() };
+    g.__tcl = { notices: [], rows: {}, watch: new Set(), listDelay: 0 };
     const get0 = S.get;
     S.get = function (o, key) {
       const v = get0(o, key);
       if (key !== "listSessions" || typeof v !== "function") return v;
       return function (...a) {
-        return Promise.resolve(v.apply(this, a)).then((r) => {
+        return Promise.resolve(v.apply(this, a)).then(async (r) => {
+          if (g.__tcl.listDelay > 0) await new Promise((done) => setTimeout(done, g.__tcl.listDelay));
           try { for (const x of (r && Array.isArray(r.sessions) ? r.sessions : [])) if (x && g.__tcl.watch.has(x.sessionId)) g.__tcl.rows[x.sessionId] = { at: Date.now(), activity: x.activity || "" }; } catch (_) {}
           return r;
         });
@@ -251,8 +260,13 @@ async function run(t) {
           check(c.toldMs >= 0 && c.toldMs <= NOTICE_MS && c.seenMs >= 0 && c.seenMs <= TOAST_MS, `${A.label}: closed while a turn runs, its notification comes within a second`, c);
           const stopped = await until(async () => { const r = await listed(A.src, n.id, c.from); return r && r[1] !== 'working' ? r : null; }, 6000, 300);
           check(!!stopped, `${A.label}: and that turn stops at once rather than running its 15 seconds`, { row: await listed(A.src, n.id), since: Date.now() - c.from });
-          await clickToast(TEMP_TOAST, 'Delete Now');
-          check(!!await until(async () => ((await isTemp(A.src, n.id)) === false ? true : null), 15000, 300), `${A.label}: Delete Now deletes it`);
+          const shown = await toasts();
+          const at = Date.now();
+          const clicked = await clickToast(TEMP_TOAST, 'Delete Now');
+          const deleted = await until(async () => ((await isTemp(A.src, n.id)) === false ? true : null), 15000, 300);
+          check(!!deleted, `${A.label}: Delete Now deletes it`, deleted ? undefined : { clicked, toasts: shown, told: await notices(at),
+            backend: ((await ext('return api.test.sessions();').catch(() => null)) || []).filter((r) => r.id === n.id)
+              .map((r) => ({ status: r.status, open: r.open, live: r.live, elsewhere: r.elsewhere })) });
         }
       }
       // waiting for a permission or an answer
@@ -292,6 +306,27 @@ async function run(t) {
           await h.sl.locator('.sl-countdown .sl-note-btn', { hasText: 'Delete Now' }).first().click().catch(() => {});
           await until(async () => ((await isTemp(C.src, n.id)) === false ? true : null), 10000, 300);
         }
+      }
+    }
+
+    // slow list (Claude Code): closed as soon as its first reply has come, while the session list's listings answer late
+    {
+      const C = AGENTS[0];
+      const n = await newConv(C.label);
+      if (n.id) {
+        const slow = (ms) => call('globalThis.__tcl.listDelay = arg; return true;', ms).catch(() => false);
+        let s = null, c = null, rec;
+        try {
+          await slow(LIST_DELAY_MS);
+          s = await sendWait(n.id, C.quick, (x) => quick(C, x));
+          c = await closeAndTell(n.id);
+          rec = tempRecord(n.id);
+        } finally { await slow(0); }
+        check(!!s && !!c && c.toldMs >= 0 && !!c.toast && ['Keep', 'Delete Now', 'Open'].every((b) => c.toast.buttons.includes(b))
+          && !!rec && rec.closedAt > 0 && rec.deleteAt - rec.closedAt === 10 * 60e3 && await isTemp(C.src, n.id) === true,
+        "Claude Code: closed as soon as its first reply has come, before the list's late listing of it, it is not deleted as one never sent a message: the notification comes and it counts down 10 minutes", { ...c, rec, snap: s });
+        await clickToast(TEMP_TOAST, 'Delete Now');
+        await until(async () => ((await isTemp(C.src, n.id)) === false ? true : null), 15000, 300);
       }
     }
 
@@ -350,7 +385,10 @@ async function run(t) {
         await closeAndTell(n.id);
         await clearToasts();
         await h.show();
-        const line = await until(async () => (await h.notice()).find((x) => x.text.includes('will be deleted in')) || null, 5000, 200);
+        /* Its own line: one a conversation of an earlier case left counting down may be above it. */
+        const stem = String(title || '').replace(/\u2026$/, '');
+        const mine = (x) => x.text.includes('will be deleted in') && (!stem || x.text.includes(stem));
+        const line = await until(async () => (await h.notice()).find(mine) || null, 5000, 200);
         check(!!line && /will be deleted in 10 minutes\./.test(line.text) && ['Keep', 'Delete Now', 'Open'].every((b) => line.buttons.includes(b)),
           'Claude Code: while it counts down, a line at the top of the Conversations list names it, with the minutes left and Keep, Delete Now and Open', { line, title });
         await h.away();
@@ -360,14 +398,14 @@ async function run(t) {
         await call(INSTALL).catch(() => null);
         await page.bringToFront().catch(() => {});
         await h.show();
-        const after = await until(async () => (await h.notice()).find((x) => x.text.includes('will be deleted in')) || null, 20000, 300);
+        const after = await until(async () => (await h.notice()).find(mine) || null, 20000, 300);
         check(!!after, 'Claude Code: after a reload the line is still there', after);
         if (after) {
           const at = Date.now();
-          await h.sl.locator('.sl-countdown .sl-note-btn', { hasText: 'Delete Now' }).first().click();
+          await h.sl.locator('.sl-countdown', { hasText: stem }).locator('.sl-note-btn', { hasText: 'Delete Now' }).first().click();
           const gone = await until(async () => ((await isTemp(C.src, n.id)) === false ? true : null), 10000, 200);
           check(!!gone && Date.now() - at <= 3000, "Claude Code: the line's Delete Now deletes it at once, within three seconds", { ms: Date.now() - at, gone: !!gone });
-          check(!!await until(async () => (!(await h.notice()).some((x) => x.text.includes('will be deleted in')) ? true : null), 5000, 200), 'and its line goes');
+          check(!!await until(async () => (!(await h.notice()).some(mine) ? true : null), 5000, 200), 'and its line goes');
         }
       }
     }

@@ -1,0 +1,18 @@
+{
+  "id": "codex-row-time",
+  "what": "A Codex conversation Codex took in from a transcript put in its sessions folder and has not opened since, which Codex dates to when it took it in and gives no turns of: under a new Codex page's Recent sessions it ends with how long ago its last turn ended (4d for one that ended four days ago, as Codex's panel dates it), as does its row in the session list, and that row's hover has its Last active at that turn's end (held by the unit check test/parts/96zp-cxrowtime-rollout.js)",
+  "steps": [
+    "cx-rowtime"
+  ],
+  "looks": [
+    "cx-rowtime-1-recent",
+    "cx-rowtime-2-list"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

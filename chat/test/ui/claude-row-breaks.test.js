@@ -25,7 +25,7 @@ const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
 const rules = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(),
   Object.fromEntries(m[2].split(';').map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]).filter(([k]) => k))]);
 const BOX = rules(read('claude-call-box.css'));
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 const of = (list, sel) => list.filter(([s]) => s.split(/,\s*(?![^()]*\))/).map((x) => x.trim()).includes(sel)).map(([, d]) => d);
 
 test('an MCP call\'s result keeps the page\'s font, without a code block\'s fill, also once its Request is open', () => {

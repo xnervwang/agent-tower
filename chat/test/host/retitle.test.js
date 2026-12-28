@@ -15,7 +15,7 @@ const os = require('os');
 const path = require('path');
 const { createRetitles, cleanTitle, OTHERS_WAIT_MS } = require('../../src/host/retitle');
 const { createTitleRecords } = require('../../src/host/title-record');
-const marks = require('../../src/shared/title-marks');
+const marks = require('../../../src/title-marks');
 
 const A = 'ses_retitlehost0000000000a';
 const B = 'ses_retitlehost0000000000b';

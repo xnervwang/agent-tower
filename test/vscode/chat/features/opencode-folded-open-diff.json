@@ -1,0 +1,14 @@
+{
+  "id": "opencode-folded-open-diff",
+  "what": "Open diff in the head of an OpenCode edit's row, and Open in editor in a write's, while the call's own permission request waits with its card folded to its title, as on a Claude Code page, on a page 800px wide, where the button is drawn only while it has room: none while the card is open or once it is unfolded again; folded, shown while the head is pointed at, 24px square, 6px before the count's first figure, in the count's ink; pressed, the request's change opens, the edit's as the whole file before and after it from the request in a diff titled after OpenCode, the write's text in an editor of its own, the request still waiting and the file as it was; the edit in a dark theme, the write in a light one",
+  "steps": [
+    "opencode-folded-open-diff"
+  ],
+  "looks": [
+    "opencode-folded-open-diff-01-edit-dark",
+    "opencode-folded-open-diff-02-write-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

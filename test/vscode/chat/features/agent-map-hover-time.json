@@ -1,0 +1,13 @@
+{
+  "id": "agent-map-hover-time",
+  "what": "A sub-agent's card on the agent map has a hover text that says the time its second line says while the map draws that line again: on a Codex page \"active 18m ago\" on the card and in the tip the pointer brings up, not the \"active now\" of when the card was drawn; on a Claude Code and an OpenCode page a running sub-agent's row whose hover text ends with how long it has run as its right side says it",
+  "steps": [
+    "cx-mapquiet"
+  ],
+  "looks": [
+    "cx-mapquiet-tip"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

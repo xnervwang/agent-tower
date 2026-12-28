@@ -15,9 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const VS = require('../../media/view-state.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 /* The palette in its order, as chat.css gives it. */
 const palette = () => Array.from({ length: P.PEER_SLOTS }, (_, i) => (new RegExp(`\\[data-peer-slot="${i}"\\] \\{ --peer-bar: (#[0-9a-f]{6}); \\}`).exec(CSS) || [])[1]);
@@ -54,7 +55,8 @@ const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'cha
 const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
 
 test('the panel sends the page the order before it draws the conversation, and adds the senders the page reports', () => {
-  assert.match(PANEL, /sendReset\(shift = 0\) \{\n\s*this\.posted = this\.state;\n\s*this\.mapKey = '';\n\s*this\.postMap\(\);\n\s*this\.postPeerOrder\(\);\n\s*this\.postConversations\(\);\n\s*this\.post\(\{ type: 'reset'/);
+  /* The view goes as a reset, or as an update to a page taken over that shows its first rows (standby-adopt-rows.test.js). */
+  assert.match(PANEL, /sendReset\(shift = 0, \{ drop = 0, inPlace = false, asked = 0 \} = \{\}\) \{\n\s*this\.posted = this\.state;\n\s*this\.mapKey = '';\n(?:\s*\/\*[^*]*\*\/\n)?(?:\s*this\.linksFor = this\.ownConversationId\(\);\n)?\s*this\.postMap\(\);\n\s*this\.postPeerOrder\(\);\n\s*this\.postConversations\(\);\n\s*if \(inPlace\) this\.post\(\{ type: 'update', [^\n]*\n\s*else this\.post\(\{ type: 'reset'/);
   assert.match(PANEL, /case 'peerOrder':\n\s*if \(this\.peerOrder && this\.conversation && Array\.isArray\(msg\.keys\)\) \{/);
   assert.match(PANEL, /keys = this\.peerOrder\.add\(this\.conversation\.id, msg\.keys\.slice\(0, 20\)\);/);
   assert.match(INDEX, /const peerOrder = memo \? require\('\.\/src\/host\/peer-order'\)\.createPeerOrder\(\{ memo \}\) : null;/, "one for the whole machine, in the extension's global state");

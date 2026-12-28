@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.images-told": "{\"told\": true,\r\n \"folder\": \"{ROOT}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000a1\"}\r\n",
+  "data/config.json": "{\"replyImages\":true}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

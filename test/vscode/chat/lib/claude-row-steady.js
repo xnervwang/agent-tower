@@ -9,10 +9,12 @@
  * backend (lib/opencode-turns.js), as wide as the editor area; every length within a page pixel (a screen pixel in a
  * zoomed-out window). The first item runs on both pages, the others on the Claude Code page only:
  *   modes      each mode the picker offers, except Bypass permissions (which asks first), is picked in turn the way
- *              the picker's menu picks one (the select's value and its change event): every part of the row but the
- *              group of the mode and the send button keeps its left and right edges, the mode pill's right edge and
- *              the send button stay put, and the picker's own width changes, so that the check means something
- *              (chat/media/pick-room.js); the mode the page started in is picked again at the end
+ *              the picker's menu picks one (the select's value and its change event): as on the Claude Code panel's
+ *              mode button, the mode pill is as wide as its mode's name and hugs the part before it, no room kept for
+ *              a wider mode's name (chat/media/pick-room.js keeps that only for the channel picker); its right edge
+ *              and the send button stay put, the parts before the row's spacer keep their edges, and those between
+ *              the spacer and the pill move with the pill's left edge; and the picker's own width changes, so that
+ *              the check means something; the mode the page started in is picked again at the end
  *   timer      a turn the step holds 12.5 seconds (helper/stand-in-turns/claude-page-steady.js), read on every frame:
  *              the verb takes the width the line reserves for Claude Code's widest verb, whichever verb it shows
  *              (chat/media/working-room.js; the verb is picked at random, so which ones came is noted, not checked),
@@ -28,11 +30,14 @@
  *              row has no room for the whole file name, the row is fitted again as the pill turns from a name into
  *              lines, which is noted with how far the parts moved
  *   line       a held turn whose answer is one short line, and a while after it, in the same answer, a Bash call: read
- *              on every frame, the line's words and the time line under them keep their place as the call comes, and
- *              the line stays a reply, with no dot (chat.js markLines)
+ *              on every frame, the line's words and its time line keep their place until the call comes, the line a
+ *              reply with no dot; then, as the Claude Code panel's new look draws a remark on the call after it, the
+ *              line is a step with a dot (chat.js markLines `remark-step`), its words and time line moved once into
+ *              the calls' column, the time line still over the words, and they stay there
  *   queue      a held turn with a message queued behind it, during which the program announces a retry: the working
- *              line grows its note and loses it again, and the queue, read on every frame while it shows, keeps its
- *              top edge (chat.js keepQueuedLast puts it over the working line while it holds a message)
+ *              line grows its note and loses it again, and the queue, read on every frame while it shows, stays right
+ *              under the line, clear of it, as far under its lower edge on every frame (chat.js keepQueuedLast puts
+ *              the line over the queue, as the Claude Code panel draws its spinner row over the prompts it holds)
  * The channel setting is put back as it was, and the tabs close.
  */
 const fs = require('fs');
@@ -45,17 +50,31 @@ const TURN = require('../helper/stand-in-turns/claude-page-steady');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
-/* In the page: the modes the picker offers, the one shown, and the boxes of the mode pill and the send button. */
+/* In the page: the modes the picker offers, the one shown, and the boxes of the mode pill and the send button; the room
+   kept beside the pill and its left margin; and `lead`, the part shown last before the send group, with the space
+   from its right edge to the pill's left edge, and the row's gap between parts. */
 function modeState() {
   const sel = document.getElementById('mode');
   const pick = sel && sel.closest('.mode-pick');
   const send = document.getElementById('send');
   const stop = document.getElementById('stop');
+  const tools = document.getElementById('tools');
+  const group = tools && tools.querySelector(':scope > .send-group');
   const r2 = (v) => Math.round(v * 100) / 100;
   const box = (e) => { if (!e || e.hidden || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: r2(b.left), right: r2(b.right) }; };
+  const shown = (e) => !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+  let lead = null;
+  for (let e = group && group.previousElementSibling; e && !e.classList.contains('spacer'); e = e.previousElementSibling) {
+    if (!shown(e)) continue;
+    const b = e.getBoundingClientRect();
+    const p = pick && pick.getBoundingClientRect();
+    if (p) lead = { name: e.id || e.className, space: r2(p.left - b.right) };
+    break;
+  }
   return { values: sel ? [...sel.options].filter((o) => !o.hidden && !o.disabled).map((o) => o.value) : [], value: sel ? sel.value : '',
     words: sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '', pick: box(pick), select: box(sel), send: box(send) || box(stop),
-    room: pick ? pick.style.getPropertyValue('--pick-room') : '', px: 1 / (window.devicePixelRatio || 1) };
+    room: pick ? pick.style.getPropertyValue('--pick-room') : '', margin: pick ? parseFloat(getComputedStyle(pick).marginLeft) || 0 : 0,
+    lead, gap: tools ? parseFloat(getComputedStyle(tools).columnGap) || 0 : 0, px: 1 / (window.devicePixelRatio || 1) };
 }
 /* In the page: picks mode `v` the way the picker's menu does. */
 function pickMode(v) {
@@ -91,14 +110,25 @@ async function modes(t, f, what) {
   if (!check(!!first, `${what}: the row is read with the mode "${ready.words}"`)) return;
   const tol = Math.max(1, first.m.px) + 0.01;
   const widths = [];
-  const others = (row) => ({ ...row, parts: row.parts.filter((p) => p.name !== 'send-group') });
+  /* The parts before the row's spacer, which stay put; and those after it but for the send group, each by its distance
+     to the mode pill's left edge, which they keep as the pill's width changes. */
+  const left = (row) => ({ ...row, parts: row.parts.filter((p) => !p.after) });
+  const toPill = (row, m) => new Map(row.parts.filter((p) => p.after && p.name !== 'send-group').map((p) => [p.name, m.pick ? m.pick.left - p.right : NaN]));
+  /* The pill hugs the part before it, as the Claude Code panel's mode button does: no room is kept beside it for a
+     wider mode's name (pick-room.js), and the space between them is the row's gap, give or take the pill's 2px ring. */
+  const hugs = (m) => !!m.lead && !(parseFloat(m.room) > 0) && !(m.margin > 0) && m.lead.space <= m.gap + 2 + tol;
+  check(hugs(first.m), `${what}: with the mode "${first.m.words}" the mode pill hugs the part before it (${first.m.lead ? `${first.m.lead.name} ${first.m.lead.space}px before it, the row's gap ${first.m.gap}px` : 'no part before it'}), with no room kept for a wider mode`, first.m);
   for (const v of [...ready.values.filter((x) => x !== startedIn && x !== 'bypassPermissions' && x !== 'build:bypass'), startedIn]) {
     await f.evaluate(pickMode, v);
     const now = await read(v);
     if (!check(!!now, `${what}: picking the mode ${v} shows it`, await f.evaluate(modeState).catch(() => null))) return;
     widths.push([now.m.words, now.m.select ? now.m.select.right - now.m.select.left : 0]);
-    const off = moved(others(first.row), others(now.row));
-    check(!off.length, `${what}: with the mode "${now.m.words}" no other part of the row moves (${off.join(', ') || 'none'})`, { before: first.row.parts, now: now.row.parts, room: now.m.room });
+    const off = moved(left(first.row), left(now.row));
+    check(!off.length, `${what}: with the mode "${now.m.words}" no part before the row's spacer moves (${off.join(', ') || 'none'})`, { before: first.row.parts, now: now.row.parts });
+    const was = toPill(first.row, first.m), is = toPill(now.row, now.m);
+    const strayed = [...new Set([...was.keys(), ...is.keys()])].filter((k) => !(Math.abs((was.get(k) ?? NaN) - (is.get(k) ?? NaN)) <= tol));
+    check(!strayed.length, `${what}: with the mode "${now.m.words}" the parts between the spacer and the mode pill move with its left edge (${strayed.map((k) => `${k} ${was.get(k)} -> ${is.get(k)}`).join(', ') || 'all do'})`, { before: first.row.parts, now: now.row.parts, pick: [first.m.pick, now.m.pick] });
+    check(hugs(now.m), `${what}: with the mode "${now.m.words}" the mode pill hugs the part before it (${now.m.lead ? `${now.m.lead.name} ${now.m.lead.space}px before it` : 'no part before it'})`, now.m);
     check(!!now.m.pick && !!first.m.pick && Math.abs(now.m.pick.right - first.m.pick.right) <= tol && !!now.m.send && Math.abs(now.m.send.left - first.m.send.left) <= tol,
       `${what}: the mode pill's right edge and the send button stay put`, { first: first.m, now: now.m });
   }
@@ -155,8 +185,8 @@ async function timer(t, c, say) {
   check(frames.length > 0 && span <= tol, `Claude Code: the time after it keeps its left edge (it moved ${span}px)`, { words, span, first: frames[0], last: frames[frames.length - 1] });
 }
 
-/* In the page: reads the queue's top edge, and whether the working line has a retry's note, on every frame while the
-   queue holds a message (window.__queueSteady). */
+/* In the page: reads the queue's top edge, the working line's top and lower edges and whether it has a retry's note,
+   on every frame while the queue holds a message (window.__queueSteady). */
 function startQueue() {
   const st = { on: true, frames: [] };
   window.__queueSteady = st;
@@ -164,7 +194,8 @@ function startQueue() {
     if (!st.on) return;
     const q = document.getElementById('queued'), s = document.getElementById('status');
     if (q && q.childElementCount && q.getClientRects().length) {
-      st.frames.push({ top: Math.round(q.getBoundingClientRect().top * 100) / 100, note: !!s && s.hasAttribute('data-retry-note'), statusTop: s ? Math.round(s.getBoundingClientRect().top * 100) / 100 : null });
+      const r2 = (v) => Math.round(v * 100) / 100, sr = s ? s.getBoundingClientRect() : null;
+      st.frames.push({ top: r2(q.getBoundingClientRect().top), note: !!s && s.hasAttribute('data-retry-note'), statusTop: sr ? r2(sr.top) : null, statusBottom: sr ? r2(sr.bottom) : null });
     }
     requestAnimationFrame(tick);
   };
@@ -199,11 +230,14 @@ async function queueRetry(t, c, say) {
   const frames = got ? got.frames : [];
   const tol = Math.max(1, got ? got.px : 1) + 0.01;
   const tops = frames.map((x) => x.top);
-  const span = tops.length ? Math.round((Math.max(...tops) - Math.min(...tops)) * 100) / 100 : null;
+  /* How far under the working line's lower edge the queue's top is, on each frame. */
+  const gaps = frames.map((x) => (x.statusBottom === null ? null : Math.round((x.top - x.statusBottom) * 100) / 100));
+  const span = gaps.length && gaps.every((g) => g !== null) ? Math.round((Math.max(...gaps) - Math.min(...gaps)) * 100) / 100 : null;
   const noted = frames.filter((x) => x.note).length;
-  console.log(`  note  Claude Code: the queue read in ${frames.length} frames, ${noted} of them with the retry's note; its top ${JSON.stringify(tops.length ? [Math.min(...tops), Math.max(...tops)] : null)}; the working line's top ${JSON.stringify([...new Set(frames.map((x) => x.statusTop))].slice(0, 6))}`);
+  console.log(`  note  Claude Code: the queue read in ${frames.length} frames, ${noted} of them with the retry's note; its top ${JSON.stringify(tops.length ? [Math.min(...tops), Math.max(...tops)] : null)}; the working line's top ${JSON.stringify([...new Set(frames.map((x) => x.statusTop))].slice(0, 6))}; the queue under the line's lower edge by ${JSON.stringify([...new Set(gaps)].slice(0, 6))}`);
   check(noted > 0 && noted < frames.length, 'Claude Code: the working line grows a retry\'s note and loses it again while the message waits', { frames: frames.length, noted });
-  check(frames.length > 0 && span <= tol, `Claude Code: the queue keeps its top edge (it moved ${span}px)`, { span, first: frames[0], last: frames[frames.length - 1] });
+  check(frames.length > 0 && span !== null && span <= tol && gaps.every((g) => g >= -tol),
+    `Claude Code: the queue stays right under the working line, clear of it, as the line grows its note and loses it (the gap between them changed by ${span}px)`, { span, gaps: [...new Set(gaps)], first: frames[0], last: frames[frames.length - 1] });
 }
 
 /* In the page: the selection's pill, its × and how the pill clips what is past it. */
@@ -293,8 +327,8 @@ async function selection(t, c, file) {
 }
 
 /* In the page: from now on reads on every frame (window.__lineSteady) the reply whose words are `words`: where its
-   words and its time line are in the log's content, whether it is a remark and draws a dot, and how many calls the log
-   has. */
+   words and its time line are in the log's content, whether it is a remark step and draws a dot, and how many calls
+   the log has. */
 function startLine(words) {
   const st = { on: true, frames: [] };
   window.__lineSteady = st;
@@ -309,7 +343,7 @@ function startLine(words) {
       const first = (md && md.firstElementChild) || md || r;
       const meta = r.querySelector(':scope > .meta');
       const at = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return [r1(b.left), r1(b.top - top)]; };
-      st.frames.push({ words: at(first), meta: at(meta), remark: r.classList.contains('remark'), dot: getComputedStyle(r, '::before').display,
+      st.frames.push({ words: at(first), meta: at(meta), remark: r.classList.contains('remark-step'), dot: getComputedStyle(r, '::before').display,
         calls: document.querySelectorAll('#log .tool').length });
     }
     requestAnimationFrame(tick);
@@ -354,8 +388,17 @@ async function lineBeforeCall(t, c, say) {
   const last = frames[frames.length - 1];
   console.log(`  note  Claude Code: the line read in ${frames.length} frames, ${before.length} drawn before the call came and ${after.length} after; its words at ${JSON.stringify(words[0] && words[0].words)} (moved in ${movedWords.length}), its time line at ${JSON.stringify(metas[0] && metas[0].meta)} from frame ${frames.indexOf(metas[0])} (moved in ${movedMeta.length})`);
   check(!!shown && !!came && before.length > 0 && after.length > 0, 'Claude Code: the line is drawn first, then the call comes in the same answer', { before: before.length, after: after.length });
-  check(words.length > 0 && !movedWords.length && !movedMeta.length && !!last && !last.remark && last.dot === 'none',
-    "Claude Code: as the call comes, the line's words and time line stay where they are, and the line stays a reply with no dot", { first: words[0], movedWords: movedWords.slice(0, 3), movedMeta: movedMeta.slice(0, 3), last });
+  /* Until the call comes the line is a reply that keeps its place; then it is a remark step, moved once. */
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const placed = before.length ? before[0] : null;
+  check(!!placed && before.every((x) => same(x.words, placed.words) && (!x.meta || !placed.meta || same(x.meta, placed.meta)) && !x.remark && x.dot === 'none'),
+    "Claude Code: until the call comes, the line's words and time line stay where they are, and the line is a reply with no dot", { first: placed, moved: before.filter((x) => !same(x.words, placed && placed.words)).slice(0, 3) });
+  const changes = words.filter((x, i) => i > 0 && !same(x.words, words[i - 1].words)).length;
+  const dx = !!placed && !!last && !!last.words ? last.words[0] - placed.words[0] : null;
+  check(!!last && last.remark && last.dot === 'block' && changes <= 1 && dx !== null && dx >= 15 && dx <= 25 && Math.abs(last.words[1] - placed.words[1]) <= 1
+    && !!last.meta && !!placed.meta && Math.abs(last.meta[0] - placed.meta[0] - dx) <= 1 && last.meta[1] < last.words[1],
+    "Claude Code: as the call comes, the line becomes a remark step with a dot, its words and time line moved once into the calls' column, the time line still over the words",
+    { first: placed, last, changes, dx, movedWords: movedWords.slice(0, 3), movedMeta: movedMeta.slice(0, 3) });
 }
 
 /* The channel picker coming and going on Claude Code page `c`. */

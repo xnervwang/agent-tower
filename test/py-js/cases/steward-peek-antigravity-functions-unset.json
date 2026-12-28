@@ -1,0 +1,17 @@
+{
+ "module": "steward-peek",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+  "CLAUDE_CODE_SESSION_ID": "",
+  "CLAUDE_PLUGIN_DATA": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:here:pid:[4026531837]",
+  "ANTIGRAVITY_CONVERSATION_ID": ""
+ },
+ "calls": [
+  {
+   "function": "caller"
+  }
+ ],
+ "agent": "antigravity"
+}

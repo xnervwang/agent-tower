@@ -634,7 +634,7 @@ function createCodexSettings(deps) {
 <link rel="stylesheet" href="${media('codex-settings.css')}">
 <title>${TITLE}</title>
 </head>
-<body>
+<body data-look="codex">
 <nav id="nav" aria-label="Settings"></nav>
 <main id="main"></main>
 <script nonce="${nonce}" src="${media('codex-settings.js')}"></script>

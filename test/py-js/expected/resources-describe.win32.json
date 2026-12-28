@@ -1,0 +1,25 @@
+{
+ "calls": [
+  {
+   "value": "/p (dir), no longer there"
+  },
+  {
+   "value": "/p (dir), no longer there"
+  },
+  {
+   "value": "/p (dir), made on other"
+  },
+  {
+   "value": "{ROOT} (dir) - n, from codex:x"
+  },
+  {
+   "value": "{ROOT}/nope (dir), no longer there"
+  },
+  {
+   "value": "3 ([1, 'a']) - {'b': None}, made on 7"
+  },
+  {
+   "value": "None (None)"
+  }
+ ]
+}

@@ -5,17 +5,17 @@
 'use strict';
 /*
  * Where a model picked in a Claude Code conversation goes (src/engines/claude/index.js setModel, choices.js
- * userSetting): saved as Claude Code's own panel saves one picked in its model menu, in the user settings' `model` of
+ * userSetting): saved as Claude Code's own panel saves a model picked in its menu, in the user settings' `model` of
  * the Claude Code folder of the conversation's channel and of no other, Default taking the key out, so that a
- * conversation started after it, whose program gets no --model, runs on it; a pick the program refuses is taken back
- * from them, as is one it undoes afterwards (its model-pick-undone notice), and with a settings file that is not a JSON
- * object the pick fails before the program is asked. By default
- * it is kept for the conversation too, in the engine's folder for the machine (ctx.dataDir) and not the window's
- * storage folder. A change for the conversation alone (`forNew` false, a supervisor's) leaves the settings as they are.
+ * conversation started later, whose program gets no --model, runs on that model; a pick the program refuses is taken
+ * back from them, as is one it undoes afterwards (its model-pick-undone notice), and with a settings file that is not a
+ * JSON object the pick fails before the program is asked. By default it is kept for the conversation too, in the
+ * engine's folder for the machine (ctx.dataDir) and not the window's storage folder. A change for the conversation
+ * alone (`forNew` false, a supervisor's) leaves the settings as they are.
  * The settings file is saved the way that panel saves it: a symlink stays a symlink and its target is written, the file
  * keeps its permission bits, a byte order mark is read past, and a file that is not a JSON object is left alone. And the
- * model the conversation's list checks (modelSelection): the one picked, else the one the settings name, else Default:
- * with neither, the list checks Default while the program picks the model it runs. Against the stand-in program of
+ * model the conversation's list checks (modelSelection): the one picked, or else the one the settings name, or else
+ * Default, in which case the program picks the model it runs. Against the stand-in program of
  * 96b-engine-claude.js, which here runs on the model of the user settings as Claude Code does, in folders of the
  * check's own.
  */
@@ -136,7 +136,7 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
     await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'the pick');
     eq([c.getModel(), c.modelSelection(), kept(c.id), keptIn(storageDir, c.id), saved(), read(settingsFile).theme, linkKept()],
       ['claude/claude-fake-2', 'claude/claude-fake-2', 'claude-fake-2', undefined, 'claude-fake-2', 'dark', true],
-      'a pick is saved as the user settings\' `model`, by the value the program lists it with, as Claude Code\'s panel saves one picked in its model menu, the other keys, the link and its bits kept; by default it is kept for its conversation too, in the engine\'s folder for the machine and not the window\'s storage folder, and its list then checks it');
+      'a pick is saved as the user settings\' `model`, by the value the program lists it with, as Claude Code\'s panel saves a model picked in its menu, the other keys, the link and its bits kept; by default it is kept for its conversation too, in the engine\'s folder for the machine and not the window\'s storage folder, and its list then checks it');
     const n = starts().length;
     const after = await engine.createSession(cwd, {});
     eq(after.modelSelection(), 'claude/claude-fake-2', 'the list of a conversation started after the pick checks it before its program starts');
@@ -156,18 +156,16 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
     let refused = '';
     try { await withTimeout(c.setModel('claude/restricted'), 20000, 'a refused pick'); } catch (e) { refused = e.message; }
     eq([/restricted/.test(refused), saved(), c.getModel()], [true, 'claude-fake-2', 'claude/default'], 'a model the program refuses is taken back from the user settings, as Claude Code\'s panel takes back a pick its program refuses');
-    await engine.setRemember({ model: false });
     await withTimeout(c.setModel('claude/default'), 20000, 'Default');
-    eq([saved(), linkKept(), kept(c.id)], ['(none)', true, ''], 'with picks not kept per conversation, Default takes `model` out of the user settings, the link and its bits kept');
+    eq([saved(), linkKept(), kept(c.id)], ['(none)', true, ''], 'Default takes `model` out of the user settings, the link and its bits kept, and is kept for the conversation as the program\'s own');
     await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'another pick');
-    eq([c.getModel(), saved(), read(settingsFile).theme, linkKept(), kept(c.id)], ['claude/claude-fake-2', 'claude-fake-2', 'dark', true, ''],
-      'and a model picked is saved as the user settings\' `model` while nothing is kept for the conversation');
+    eq([c.getModel(), saved(), read(settingsFile).theme, linkKept(), kept(c.id)], ['claude/claude-fake-2', 'claude-fake-2', 'dark', true, 'claude-fake-2'],
+      'and a model picked is saved as the user settings\' `model` and kept for the conversation');
     await withTimeout(c.setModel('claude/default'), 20000, 'Default again');
     const next = await engine.createSession(cwd, {});
     await withTimeout(next.send('hi'), 20000, 'the next conversation\'s first message');
     eq([saved(), next.getModel(), next.modelSelection()], ['(none)', 'claude/claude-fake-1', 'claude/default'],
       'a conversation started after Default was picked runs on what the program picks with no model in its settings, and its list checks Default');
-    await engine.setRemember({ model: true });
     c.dispose();
     next.dispose();
     await wait(0);

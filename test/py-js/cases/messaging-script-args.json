@@ -1,0 +1,11 @@
+{
+ "note": "run as a program with arguments and input it still does nothing",
+ "script": "messaging",
+ "args": [
+  "list",
+  "--to",
+  "x"
+ ],
+ "stdin": "ignored",
+ "stderr": "exact"
+}

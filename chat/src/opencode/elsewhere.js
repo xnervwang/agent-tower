@@ -16,13 +16,15 @@
  *   background service   its /api/session/active lists the sessions in a turn there: the terminal interface's, an
  *                        `opencode run`'s that went through it, the web and desktop clients'.
  *
- * Processes: on Linux from /proc (argv, folder, the terminal of fd 0, start time). On macOS `ps` gives argv, terminal and
- * start time and `lsof` the folder. Windows lets no process read another's folder, so a terminal interface there is
- * placed in the folder its command line names, or in none.
+ * Processes: on Linux from /proc (argv, folder, the terminal of fd 0, start time), this user's processes only, read in
+ * a child process with a time limit (src/proc-scan.js says why): a reading that does not finish in time keeps the last
+ * one. On macOS `ps` gives argv, terminal and start time and `lsof` the folder. Windows lets no process read another's
+ * folder, so a terminal interface there is placed in the folder its command line names, or in none.
  */
 const fsDefault = require('fs');
 const path = require('path');
 const os = require('os');
+const procScan = require('../../../src/proc-scan');
 
 const SUBCOMMANDS = new Set(['upgrade', 'update', 'uninstall', 'acp', 'api', 'debug', 'auth', 'mcp', 'plugin', 'models', 'stats', 'mini',
   'run', 'session', 'service', 'reload', 'machine', 'pair', 'serve']);
@@ -65,7 +67,9 @@ function roleOf(argv) {
 
 /* ---------- processes ---------- */
 
-function linuxProcesses(proc, fs) {
+/* The OpenCode processes of `proc`, read here at once: what the child process of src/proc-scan.js runs (its job
+   `opencode`). `opts` is src/proc-scan.js readable()'s: whose processes are read, and which are left out. */
+function linuxProcesses(proc, fs, opts = {}) {
   const out = [];
   let boot = 0;
   let hz = 100;
@@ -74,6 +78,7 @@ function linuxProcesses(proc, fs) {
   try { names = fs.readdirSync(proc).filter((n) => /^\d+$/.test(n)); } catch (_) { return out; }
   for (const n of names) {
     const dir = path.join(proc, n);
+    if (!procScan.readable(proc, n, opts)) continue;
     let argv;
     try { argv = fs.readFileSync(path.join(dir, 'cmdline'), 'utf8').split('\0').filter((x, i, a) => x || i < a.length - 1); } catch (_) { continue; }
     if (!argv.length || !isOpenCode(argv[0])) continue;
@@ -222,8 +227,26 @@ function writersIn(procs, ids, homes = []) {
 }
 
 /*
+ * Promise of the OpenCode processes of `proc` on Linux, read in a child process by `runner` (src/proc-scan.js, this
+ * process's by default): the array, or null when the reading did not finish in time or could not be made.
+ */
+async function linuxProcessesAway(proc = '/proc', runner = procScan.runner()) {
+  const r = await runner.run('opencode', { proc });
+  return r.ok && Array.isArray(r.value) ? r.value : null;
+}
+
+/* Promise of the label of the `opencode run` outside this extension that writes session `id` now, as the session list
+   names its place (writersIn), or '': also '' when the processes could not be read in time. */
+async function writerOf(id, { proc = '/proc', runner = procScan.runner(), homes = [os.homedir()] } = {}) {
+  const procs = await linuxProcessesAway(proc, runner);
+  const found = procs ? writersIn(procs, [id], homes).get(id) : null;
+  return found && found.length ? found[0].label : '';
+}
+
+/*
  * deps:
  *   platform, proc ('/proc'), fs, execFile, home
+ *   runner        src/proc-scan.js's runner that reads /proc on Linux (this process's by default)
  *   stateDir()    Promise of OpenCode's state folder
  *   active()      Promise of the Set of ids of the sessions running a turn in the background service
  *   memory        { get(): object, set(object) } where the sessions `opencode run` created are kept: { id: at }
@@ -238,8 +261,14 @@ function createElsewhere(deps) {
   const homes = [...new Set([home, realHome])];
 
   const folders = new Map();
+  /* The last reading of /proc that finished, which one that does not finish in time gives again. */
+  let lastLinux = [];
   async function processes() {
-    if (platform === 'linux') return linuxProcesses(deps.proc || '/proc', fs);
+    if (platform === 'linux') {
+      const procs = await linuxProcessesAway(deps.proc || '/proc', deps.runner || procScan.runner());
+      if (procs) lastLinux = procs;
+      return lastLinux;
+    }
     if (platform === 'darwin') return macProcesses(deps.execFile, folders);
     if (platform === 'win32') return windowsProcesses(deps.execFile);
     return [];
@@ -336,4 +365,4 @@ function createElsewhere(deps) {
   return { scan, tabsStamp, noteRuns, kindOf, placesOf, processes, writers };
 }
 
-module.exports = { createElsewhere, roleOf, readTabs, linuxProcesses, macProcesses, windowsProcesses, splitWindows, isOpenCode, writersIn, RUN_CREATES_WITHIN_MS };
+module.exports = { createElsewhere, roleOf, readTabs, linuxProcesses, linuxProcessesAway, writerOf, macProcesses, windowsProcesses, splitWindows, isOpenCode, writersIn, RUN_CREATES_WITHIN_MS };

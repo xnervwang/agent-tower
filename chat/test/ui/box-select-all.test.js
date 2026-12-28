@@ -17,7 +17,8 @@ const fs = require('fs');
 const path = require('path');
 
 const C = require('../../media/composer.js');
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 const key = (o) => ({ key: 'a', keyCode: 65, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, isComposing: false, ...o });
 
 test('Select All is Ctrl+A off a Mac and Cmd+A on one, with no other key held', () => {

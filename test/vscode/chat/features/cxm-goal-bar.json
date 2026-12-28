@@ -1,0 +1,14 @@
+{
+  "id": "cxm-goal-bar",
+  "what": "The bar of a goal set with /goal <objective> in a Codex conversation is the row directly above Work locally in the same panel, as on Codex's own page; clicking Edit opens Edit goal with the objective, the goal's mark above the title and a close button inside its top right clear of the title, the box centred on the page and fully visible; clicking Clear removes the goal",
+  "steps": [
+    "cx-messages-chat"
+  ],
+  "looks": [
+    "cxm5-goal-bar",
+    "cxm6-edit-goal"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

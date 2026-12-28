@@ -1,0 +1,34 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/d/ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "value": "{ROOT}/d/ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/plans/ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "value": "{ROOT}/e/ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/plans/ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/plans/ses_df3c20000ffeFakeSession016.tz"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

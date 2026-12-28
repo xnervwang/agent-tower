@@ -1,0 +1,17 @@
+{
+  "id": "claude-mcp-row",
+  "what": "A Claude Code call of an MCP tool, as the Claude Code panel's new look draws it: its row \"<Server> MCP · <tool's words>\" and what it works on, the tool's own name over its name; no arrow and nothing to open while it runs; open by itself once it ends, its result showing and its input folded under Request at the right of the row, which shows the input (IN) and folds it again; closed, the row hides Request too",
+  "steps": [
+    "t3-replies-rows"
+  ],
+  "looks": [
+    "t3-mcp-request"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

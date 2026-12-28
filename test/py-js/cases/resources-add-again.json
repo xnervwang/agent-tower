@@ -1,0 +1,21 @@
+{
+ "script": "resources",
+ "args": [
+  "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+  "add",
+  "{ROOT/}/data"
+ ],
+ "files": {
+  "data/keep.txt": "x",
+  "other/keep.txt": "x",
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": 1, \"resources\": [{\"path\": \"{ROOT/}/data\", \"kind\": \"file\", \"added\": \"x\", \"machine\": \"m\", \"stat\": {\"dev\": 2049, \"ino\": 131074}}, {\"path\": \"{ROOT/}/other\", \"kind\": \"dir\", \"added\": \"x\", \"machine\": \"m\", \"stat\": {\"ino\": 9222809086901354497, \"dev\": 5.0, \"x\": 3}}, {\"path\": \"{ROOT/}/gone\", \"kind\": \"dir\", \"added\": \"x\", \"stat\": {\"dev\": -1, \"ino\": true}, \"extra\": [1, 2.5, 1e400, -0.0, -0, null, \"\\u2028\\u0001\\u007f\\\"\\\\é😀\"]}, {\"path\": \"{ROOT/}/gone2\", \"stat\": {\"dev\": 9007199254740991, \"ino\": 9007199254740992, \"rdev\": 7}, \"1\": \"x\"}, \"junk\", 7, {\"path\": 5, \"kind\": \"dir\"}, {\"path\": \"{ROOT/}/x\", \"stat\": \"no\"}], \"later\": {\"a\": []}}\n"
+ },
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

@@ -69,10 +69,14 @@ const ENGINES = 'engines';
 /* Also left out: hooks/pythons, where an installed work plan plugin's hooks record the Python they found
    (shared/plugin/hooks/plan_common.py PYTHONS); the user's own conversations write there while a suite runs. */
 const FOUND_PYTHONS = (rel, name) => name === 'pythons' && /(^|\/)hooks$/.test(rel);
+/* Also left out: what Python compiles beside the hooks of an installed plugin when they run (__pycache__ folders and
+   .pyc files); the user's own conversations run those hooks while a suite runs. */
+const COMPILED_DIR = '__pycache__';
+const COMPILED_FILE = /\.pyc$/;
 
 /* What the real home folder (`home`, the account's unless given) holds that Agent Tower or its tests write: every file
-   under ~/.agent-tower but for RUNNING and ENGINES with its size and time, and the work plan plugins' entries in Claude Code's
-   settings and record of installed plugins. */
+   under ~/.agent-tower but for RUNNING, ENGINES, FOUND_PYTHONS and Python's compiled files, with its size and time, and
+   the work plan plugins' entries in Claude Code's settings and record of installed plugins. */
 function snapshot(home = realHome()) {
   if (!home) return null;
   const files = {};
@@ -81,8 +85,9 @@ function snapshot(home = realHome()) {
     try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
     for (const d of names) {
       const r = rel ? `${rel}/${d.name}` : d.name;
-      if (d.isDirectory() && ((!rel && (d.name === RUNNING || d.name === ENGINES)) || FOUND_PYTHONS(rel, d.name))) continue;
+      if (d.isDirectory() && ((!rel && (d.name === RUNNING || d.name === ENGINES)) || FOUND_PYTHONS(rel, d.name) || d.name === COMPILED_DIR)) continue;
       if (d.isDirectory()) walk(path.join(dir, d.name), r);
+      else if (COMPILED_FILE.test(d.name)) continue;
       else { try { const s = fs.statSync(path.join(dir, d.name)); files[r] = `${s.size}:${s.mtimeMs}`; } catch (_) { /* gone */ } }
     }
   };

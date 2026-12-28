@@ -1,0 +1,19 @@
+{
+  "id": "claude-usage-fresh",
+  "what": "A Claude Code page's Account and usage dialog asks the program for its figures each time it opens, as the Claude Code panel's dialog asks get_usage on opening, so that its Elapsed time is that of the answer given as it opened and a minute later on the next opening; and its Context usage dialog names the model of the program's account by its family and version, Opus 5.5 for claude-opus-5-5 with the id as its title, while the page is on the Default, in Default Dark Modern",
+  "steps": [
+    "claude-usage-fresh"
+  ],
+  "looks": [
+    "claude-usage-fresh-01-account",
+    "claude-usage-fresh-02-account-again",
+    "claude-usage-fresh-03-context-model"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

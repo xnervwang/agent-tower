@@ -1,0 +1,60 @@
+{
+ "calls": [
+  {
+   "value": [
+    "{ROOT}/config/scratch",
+    2,
+    "aa000000-0000-4000-8000-0000000000a1"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "{ROOT}/config/scratch",
+    2,
+    "ABCDEF0123"
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "Not registered: {ROOT}/config/scratch/p is this conversation's scratch folder or a folder above it; Agent Tower offers to remove the scratch folder anyway.",
+   "raised": "Refused"
+  },
+  {
+   "message": "Not registered: {ROOT}/config/scratch/p/AA000000-0000-4000-8000-0000000000A1 is this conversation's scratch folder or a folder above it; Agent Tower offers to remove the scratch folder anyway.",
+   "raised": "Refused"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "Not registered: {ROOT} is the working folder or a folder above it.",
+   "raised": "Refused"
+  },
+  {
+   "message": "Not registered: / is the root of a file system.",
+   "raised": "Refused"
+  },
+  {
+   "message": "Not registered: {ROOT}/home is the home folder.",
+   "raised": "Refused"
+  },
+  {
+   "message": "Not registered: {ROOT}/plans holds Agent Tower's records of this conversation.",
+   "raised": "Refused"
+  }
+ ]
+}

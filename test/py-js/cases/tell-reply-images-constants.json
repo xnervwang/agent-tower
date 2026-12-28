@@ -1,0 +1,86 @@
+{
+ "module": "tell-reply-images",
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude-home",
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "calls": [
+  {
+   "get": "NO_LONGER"
+  },
+  {
+   "get": "IMAGES_TOLD_SUFFIX"
+  },
+  {
+   "get": "PANEL_FIXED"
+  },
+  {
+   "get": "folder_for"
+  },
+  {
+   "get": "note"
+  },
+  {
+   "get": "told_file"
+  },
+  {
+   "get": "read_told"
+  },
+  {
+   "get": "respond"
+  },
+  {
+   "get": "main"
+  },
+  {
+   "get": "selftest"
+  },
+  {
+   "get": "in_panel"
+  },
+  {
+   "get": "scratch_dir"
+  },
+  {
+   "get": "settings"
+  },
+  {
+   "get": "write_quietly"
+  },
+  {
+   "get": "read_payload"
+  },
+  {
+   "get": "open_tail"
+  },
+  {
+   "get": "latest_reply_matches"
+  },
+  {
+   "get": "plan_file"
+  },
+  {
+   "get": "side_file"
+  },
+  {
+   "get": "fixture_reply"
+  },
+  {
+   "get": "fixture_compacted"
+  },
+  {
+   "get": "fixture_scratch_suffix"
+  },
+  {
+   "get": "fixture_session_meta"
+  },
+  {
+   "function": "fixture_scratch_suffix",
+   "args": [
+    "5e000000-0000-0000-0000-0000000000a1"
+   ]
+  }
+ ]
+}

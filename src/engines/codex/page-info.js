@@ -18,10 +18,13 @@
  *               and that model's default effort, or null; for the effort box's Reset to default. The model/list of the
  *               channel of conversation `sessionId` when it is open in this window, else of `channel`, else of the
  *               first channel: channels can run Codexes with models of their own.
- *   newConversationModel({ cwd?, model? })   Promise of { model, effort, models, def }: the model ('codex/<id>') and
- *               effort a new conversation in `cwd` runs, `model` when given (the setting's), else config.toml's, else
- *               model/list's default, its effort config.toml's when the model takes it, else the model's default; the
- *               models Codex lists ([{ id, name, efforts, defaultEffort }]) and defaultChoice()'s answer as `def`.
+ *   newConversationModel({ cwd?, model?, effort?, efforts? })   Promise of { model, effort, models, def }: the model
+ *               ('codex/<id>') and effort a new conversation in `cwd` runs, as the router starts one
+ *               (src/engines/start-choice.js): `model` when given (the setting's) and Codex lists it, else config.toml's,
+ *               else model/list's default; its effort `effort` (the setting's) when the model takes it, else the one
+ *               used last with the model (`efforts`, { [model]: effort }) when it takes that, else config.toml's when the
+ *               model takes it, else the model's default; the models Codex lists ([{ id, name, efforts, defaultEffort }])
+ *               and defaultChoice()'s answer as `def`.
  *
  * Conversation methods (features.js):
  *   compact()   Promise, resolved once Codex has been asked to compact the conversation now (thread/compact/start);
@@ -55,8 +58,8 @@
  * run, which may be another. So the window of a conversation is the one a model call of this load reported, else the
  * one a model call reported for the same model opened with the same model_context_window (kept in the engine's storage
  * folder, codex-windows.json), else not known; the information box then gives the last run's, said as such.
- * codex-windows.json is written beside itself and renamed into place (replace-file.js), so a window that reads it while
- * another writes it gets the whole of one or the other.
+ * codex-windows.json is written beside itself and renamed into place (src/files.js writeAtomic), so a window that
+ * reads it while another writes it gets the whole of one or the other.
  *
  * Where that window comes from, for a usage event's contextWindowFrom ({ kind, value, asked?, most?, file? }), is
  * judged against the window reported: `kind` is 'setting' when the contextWindow setting gave Codex a
@@ -78,7 +81,7 @@
 const fs = require('fs');
 const path = require('path');
 const { realPath } = require('../../folders');
-const replaceFile = require('./replace-file');
+const { writeAtomic } = require('../../files');
 const { catalog, shown: catalogShown } = require('./model-catalog');
 const { newChoice } = require('./new-choice');
 
@@ -361,14 +364,7 @@ function create(api) {
     if (!windowsFile) return;
     try {
       fs.mkdirSync(path.dirname(windowsFile), { recursive: true });
-      const tmp = `${windowsFile}.${process.pid}.tmp`;
-      try {
-        fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(kept)));
-        replaceFile.renameSync(tmp, windowsFile);
-      } catch (e) {
-        try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
-        throw e;
-      }
+      writeAtomic(windowsFile, JSON.stringify(Object.fromEntries(kept)));
     } catch (e) { api.log(`the context windows could not be kept: ${e.message}`); }
   }
   const sentOf = (conv) => (conv && typeof conv._windowSent === 'number' ? conv._windowSent : 0);
@@ -495,8 +491,11 @@ function create(api) {
      config.toml. The effort is the one config.toml sets if the model supports it, else the model's default; for a
      model Codex does not list, it is the one new-choice.js gives. Also returned: the models Codex lists with their
      efforts, and Codex's default model with its effort. */
-  async function newConversationModel({ cwd = '', model: asked = '' } = {}) {
+  async function newConversationModel({ cwd = '', model: given = '', effort: givenEffort = '', efforts: byModel = {} } = {}) {
     const list = await listedModels();
+    /* A model the settings fix that Codex does not list is passed over, as the router passes it over. */
+    const bareGiven = String(given || '').replace(/^codex\//, '');
+    const asked = bareGiven && list.length && !list.some((m) => slugOf(m) === bareGiven || m.model === bareGiven) ? '' : given;
     let config = null;
     try { const s = await api.server(); config = ((await s.request('config/read', cwd ? { cwd: String(cwd) } : {})) || {}).config || null; } catch (e) { api.log(`config/read for a new conversation's model: ${e.message}`); }
     const def = list.find((m) => m.isDefault) || null;
@@ -505,7 +504,9 @@ function create(api) {
     const entry = list.find((m) => slugOf(m) === model || m.model === model);
     const efforts = entry ? effortsOf(entry) : [];
     const fromConfig = String((config && config.model_reasoning_effort) || '');
-    const effort = !entry ? choice.effort : choice.replaced ? choice.effort
+    const takes = (e) => !!e && (!efforts.length || efforts.includes(e));
+    const lastWith = byModel && typeof byModel === 'object' ? String(byModel[model] || '') : '';
+    const effort = takes(String(givenEffort || '')) ? String(givenEffort) : takes(lastWith) ? lastWith : !entry ? choice.effort : choice.replaced ? choice.effort
       : fromConfig && (!efforts.length || efforts.includes(fromConfig)) ? fromConfig : String(entry.defaultReasoningEffort || fromConfig || '');
     return {
       model: model ? `codex/${model}` : '', effort,

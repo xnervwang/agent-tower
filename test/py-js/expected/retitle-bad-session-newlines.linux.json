@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: 'abcdef12\\n\\n' is not a Claude Code conversation id.\n"
+}

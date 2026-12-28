@@ -1,0 +1,17 @@
+{
+  "id": "claude-reply-copy",
+  "what": "The Copy button under a Claude Code reply, as on the Claude Code panel: named Copy response (Copy response to clipboard for a screen reader), it copies the reply's words and shows a tick for two seconds, its name kept, while a screen reader hears Copied to clipboard; under the last reply Copy and Bookmark show, under an earlier one only while the pointer is on it",
+  "steps": [
+    "t3-replies-markdown"
+  ],
+  "looks": [
+    "t3-copy-copied"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

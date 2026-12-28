@@ -11,9 +11,9 @@
  * buttons' line at the bottom with the mode and the send button at its end, the model's name above it, followed by
  * whatever went up, and above that the selection's pill where it had no room there. On a Claude Code or OpenCode page
  * the mode keeps its words whole at every width: where the panel's own steps leave it cut, the page's own buttons
- * (history, information, Focus view, sound) go up one at a time, the leftmost first, each where the model's line has
- * room for it, and the rest into the … button's menu, so that + and / stay first on the buttons' line and the buttons
- * keep their order; the … button's menu, opened, lists the buttons in it by name, and Esc closes it. At 289 pixels wide
+ * (history, information, Focus view, sound) go up one at a time, the leftmost first, each where the model's
+ * line has room for it, and the rest into the … button's menu, so that + and / stay first on the buttons' line and the
+ * buttons keep their order; the … button's menu, opened, lists the buttons in it by name, and Esc closes it. At 289 pixels wide
  * the row has two lines: with the cache warm, the ring after the model's name, the / button left on the buttons' line
  * beside +, and Manual whole; with lines selected the pill "3 lines" after the ring, its words whole, or, where the
  * model's line has no room for it, whole on a line of its own above that line; with the cache cold the watch after the
@@ -55,13 +55,17 @@
  * which is set for the step and put back as it was when the step ends. The step does not pick Manual on the page: a
  * mode picked on a page is kept as the one used last (claude.lastPermissionMode), and the Claude Code conversations of
  * later steps would start in it.
- * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js), and Claude Code's channel
+ * is the stand-in claude program while the step runs (lib/claude-program.js): with no Claude Code program found, the
+ * New bar moves to an agent whose program is found, and the empty side bar shows that agent's page rather than Claude
+ * Code's. The step sends no message from the Claude Code page, so the stand-in never starts.
  */
 const fs = require('fs');
 const path = require('path');
 const { pillLookNow, chipLook, nameClaudeModel, roughNow, CLAUDE_MODEL_NAME } = require('./narrow-composer');
 const FR = require('./frame-rows');
 const { sideLeftAsFound } = require('./editor-room');
+const { withClaudeProgram } = require('./claude-program');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -272,8 +276,9 @@ async function run(t) {
      the leftmost ones: no button left on the buttons' line comes before one that went up. */
   const OWN_BUTTONS = ['historyBtn', 'infoBtn', 'focusBtn', 'sound'];
   const plusSlash = (r) => !!r && r.buttons >= 0 && r.lines[r.buttons][0] === 'attach' && (r.slashLine !== r.buttons || r.lines[r.buttons][1] === 'slashBtn');
+  /* The row has no agent map button of its own, as the panel's has none: the pill under the box is the way to the map. */
   const ownOrdered = (r) => {
-    if (!r || r.buttons < 0) return false;
+    if (!r || r.buttons < 0 || r.lines.some((l) => l.includes('mapBtn'))) return false;
     const down = OWN_BUTTONS.filter((n) => r.lines.some((l) => l.includes(n))).map((n) => r.lines[r.buttons].includes(n));
     return down.every((d, i) => !d || down.slice(i).every(Boolean));
   };
@@ -451,12 +456,20 @@ async function run(t) {
   check(sweep.length >= 15 && !needless.length,
     "squeezed onto one line with the cache warm, from 560 down to 440 pixels, the pill is cut short down to its least width before the watch gives up its mark, and again before it gives up its minutes, as the Claude Code panel counts its chip at its least width at fit stage 1: no squeeze is taken while the pill can still give way", { needless, sweep });
   /* Just over the widest width where the watch is without its mark, 2px at a time: there the pill is cut short, its ×
-     out of sight, beside the whole watch, as the panel's chip is at 396 to 390 pixels before its watch gives up its mark. */
-  const marked = sweep.find((v) => v.fit === '1' && v.warm && /\bclock\b/.test(v.squeeze));
+     out of sight, beside the whole watch, as the panel's chip is at 396 to 390 pixels before its watch gives up its mark.
+     The step widens from the sweep's widest such width until the watch has its mark again, and two steps past that:
+     with wider letters than Linux's (macOS) the watch already gives up its mark at the sweep's widest width, and has it
+     back only further out. At most MARK_REACH pixels over. */
+  const marks = (v) => v.fit === '1' && v.warm && /\bclock\b/.test(v.squeeze);
+  const marked = sweep.find(marks);
+  const MARK_REACH = 120;
   const over = [];
-  for (const d of marked ? [2, 4] : []) {
+  let past = 0;
+  for (let d = 2; marked && d <= MARK_REACH && past < 2; d += 2) {
     const v = await sample(marked.side + d);
-    if (v) over.push(v);
+    if (!v) continue;
+    over.push(v);
+    if (!marks(v)) past += 1;
   }
   const cutBeside = [...over, ...sweep].find((v) => v.fit === '1' && v.warm && !v.squeeze && v.pill && !v.whole);
   check(!!cutBeside, "just over the width where the warm cache's watch first gives up its mark, the pill is cut short, its × out of sight, beside the whole watch", { marked, over });
@@ -509,6 +522,7 @@ async function run(t) {
     await new Promise((d) => requestAnimationFrame(d));
     return { shown: true, rows, above, closed: !!menu && menu.hidden, folded: [...document.querySelectorAll('#tools > [data-folded]')].map((e) => e.id) };
   });
+  /* The names composer-fit.js gives the page's own buttons in the … button's menu. */
   const MENU_NAMES = { historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' };
   const menuRight = (x) => !!x && (!x.shown || (!!x.rows && x.above && x.closed && x.folded.every((id) => x.rows.includes(MENU_NAMES[id]))));
   await select();
@@ -548,7 +562,9 @@ async function run(t) {
   await unselect();
   await widthTo(SIDE);
 
-  // NS6. An OpenCode page, with the lines selected.
+  // NS6. An OpenCode page, with the lines selected, in the mode Ask before edits, which it offers while
+  // agentTower.chat.opencode.askPermissions is on (keepingStartMode() puts the setting back).
+  await call('await vscode.workspace.getConfiguration("agentTower.chat").update("opencode.askPermissions", true, vscode.ConfigurationTarget.Global); return true;');
   await setEngine('opencode');
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
   f = await inView('#input', 30000, 'OpenCode');
@@ -714,12 +730,15 @@ async function run(t) {
    even if the step throws. */
 async function keepingStartMode(t) {
   const was = await t.call(`return vscode.workspace.getConfiguration("agentTower.chat").inspect("${START_MODE}").globalValue;`).catch(() => undefined);
+  const asksWas = await t.call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("opencode.askPermissions").globalValue;').catch(() => undefined);
   try {
     return await run(t);
   } finally {
     await t.call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${START_MODE}", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;`,
       was === undefined ? null : was).catch(() => {});
+    await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("opencode.askPermissions", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;',
+      asksWas === undefined ? null : asksWas).catch(() => {});
   }
 }
 
-module.exports = { run: sideLeftAsFound(keepingStartMode) };
+module.exports = { run: sideLeftAsFound((t) => withClaudeProgram(t, () => keepingStartMode(t))) };

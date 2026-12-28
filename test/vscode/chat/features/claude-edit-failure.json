@@ -1,0 +1,19 @@
+{
+  "id": "claude-edit-failure",
+  "what": "A failed edit's and a failed write's row on a Claude Code page as Claude Code's panel draws them in its new look: Failed at the right of the row's head in a pill, weight 500 at 12/13 of the chat's text, the error mark a quarter over the page in a dark theme and 15% in a light one with the word in the error label's colour, no fill and a ring and word in the error text's colour in a high contrast theme, the arrow after it while the row shows its lines; 2px under the head the panel's sentence for why the program turned the call down (the text to replace isn't in the file, the old and new text are the same, the file doesn't exist and which file it may have meant, the file wasn't read first), only while the result says nothing but the program's words for that, a read of a folder saying it is a folder with no pill; the program's words folded under the sentence, shown with a click in one box above the change's lines, 11px in, their OUT label for a screen reader only; no lines for an edit whose old and new text are the same; in a dark, a light and a high contrast theme",
+  "steps": [
+    "claude-edit-failure"
+  ],
+  "looks": [
+    "claude-edit-failure-01-dark",
+    "claude-edit-failure-02-light",
+    "claude-edit-failure-03-high-contrast"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

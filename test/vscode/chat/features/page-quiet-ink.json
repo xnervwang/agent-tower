@@ -1,0 +1,21 @@
+{
+  "id": "page-quiet-ink",
+  "what": "Each agent's page about 393 pixels wide, a Claude Code, a Codex and an OpenCode conversation each drawn a turn with a thinking row, a file read, a command whose output folds, a getDiagnostics call, a reply and an Agent Tower notice, in Dark 2026, Light 2026 and Default High Contrast: the page's grey words in the Claude Code panel's quiet ink, worked out of the theme's text colour and the colour the page is drawn on (the theme's description colour in high contrast), with a contrast of at least 4.5 to 1 on the page; the problem's place and source, the folded output's count and Open in editor in it (Open in editor in the text colour in high contrast); the times of a call's row, the reply and your message in their row's ink at .6 of its strength and .8 of the chat's font size, at full strength in high contrast",
+  "steps": [
+    "page-quiet-ink"
+  ],
+  "looks": [
+    "page-quiet-ink-01-claude-dark",
+    "page-quiet-ink-02-claude-light",
+    "page-quiet-ink-03-claude-hc",
+    "page-quiet-ink-04-codex-dark",
+    "page-quiet-ink-05-codex-light",
+    "page-quiet-ink-06-codex-hc",
+    "page-quiet-ink-07-opencode-dark",
+    "page-quiet-ink-08-opencode-light",
+    "page-quiet-ink-09-opencode-hc"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

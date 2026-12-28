@@ -14,23 +14,23 @@
 /* --cc-ghost-hover   a ghost button's fill under the pointer: the control's hover fill, the toolbar's in a high
                       contrast theme
    --cc-fill-border   the edge of a control's fill: none, the contrast border in a high contrast theme */
-body:not([data-agent="Codex"]) {
+body[data-look="panel"] {
   --cc-ghost-hover: var(--at-fill-hover);
   --cc-fill-border: transparent;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) {
+body.vscode-high-contrast[data-look="panel"] {
   --cc-ghost-hover: var(--vscode-toolbar-hoverBackground);
   --cc-fill-border: var(--vscode-contrastBorder);
 }
 
-body:not([data-agent="Codex"]) #tools .model-pill {
+body[data-look="panel"] #tools .model-pill {
   height: 26px;
   margin: 0;
   padding: 0;
   border-radius: 6px;
   background: transparent;
 }
-body:not([data-agent="Codex"]) #tools .model-pill #model {
+body[data-look="panel"] #tools .model-pill #model {
   height: 26px;
   padding: 0 6px;
   line-height: 26px;
@@ -39,28 +39,28 @@ body:not([data-agent="Codex"]) #tools .model-pill #model {
 }
 /* The effort 4px after the model's name, as the panel's margin puts it, rather than a space's width after it: set as a
    block of its own, which leaves out the space its words start with (the button's text keeps it). */
-body:not([data-agent="Codex"]) #tools .model-pill #model .model-effort {
+body[data-look="panel"] #tools .model-pill #model .model-effort {
   display: inline-block;
   margin-left: 4px;
   color: var(--cc-quiet);
 }
-body:not([data-agent="Codex"]) #tools .model-pill #model:is(:hover, [aria-expanded="true"]) {
+body[data-look="panel"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]) {
   background: var(--cc-ghost-hover);
 }
-body:not([data-agent="Codex"]) #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort {
+body[data-look="panel"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort {
   color: var(--cc-primary);
 }
-body:not([data-agent="Codex"]) #tools .model-pill #model[aria-expanded="true"] {
+body[data-look="panel"] #tools .model-pill #model[aria-expanded="true"] {
   box-shadow: inset 0 0 0 1px var(--cc-fill-border);
 }
-body:not([data-agent="Codex"]) #tools .model-pill #model:focus-visible {
+body[data-look="panel"] #tools .model-pill #model:focus-visible {
   outline: 1px solid var(--at-accent);
   outline-offset: -2px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #tools .model-pill #model:focus-visible {
+body.vscode-high-contrast[data-look="panel"] #tools .model-pill #model:focus-visible {
   outline-width: 2px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #tools .model-pill #model:is(:hover, [aria-expanded="true"]):not(:focus-visible) {
+body.vscode-high-contrast[data-look="panel"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]):not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
@@ -72,23 +72,23 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools .model-pill #model:is
    The keyboard focus ring, which belongs to the select, is drawn 2px inside the whole button, as on the model button;
    the select draws none of its own, not even the ring the webview's default stylesheet draws on a select focused by a
    click. */
-body:not([data-agent="Codex"]) #tools .mode-pick:is(:hover, [aria-expanded="true"]) {
+body[data-look="panel"] #tools .mode-pick:is(:hover, [aria-expanded="true"]) {
   background: var(--cc-ghost-hover);
 }
-body:not([data-agent="Codex"]) #tools .mode-pick[aria-expanded="true"]:not(.auto-edit) {
+body[data-look="panel"] #tools .mode-pick[aria-expanded="true"]:not(.auto-edit) {
   box-shadow: inset 0 0 0 1px var(--cc-fill-border);
 }
-body:not([data-agent="Codex"]) #tools .mode-pick:has(> #mode:focus-visible) {
+body[data-look="panel"] #tools .mode-pick:has(> #mode:focus-visible) {
   outline: 1px solid var(--at-accent);
   outline-offset: -2px;
 }
-body:not([data-agent="Codex"]) #tools .mode-pick > #mode:focus {
+body[data-look="panel"] #tools .mode-pick > #mode:focus {
   outline: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #tools .mode-pick:has(> #mode:focus-visible) {
+body.vscode-high-contrast[data-look="panel"] #tools .mode-pick:has(> #mode:focus-visible) {
   outline-width: 2px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #tools .mode-pick:hover:not(:has(> #mode:focus-visible)) {
+body.vscode-high-contrast[data-look="panel"] #tools .mode-pick:hover:not(:has(> #mode:focus-visible)) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
@@ -98,13 +98,13 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools .mode-pick:hover:not(
    and a high contrast light one, fully opaque. It keeps that colour under the pointer and while the menu is open.
 
    --cc-ultracode   Ultracode's colour: the theme's purple chart colour */
-body:not([data-agent="Codex"]) {
+body[data-look="panel"] {
   --cc-ultracode: var(--vscode-charts-purple, #a855f7);
 }
-body:not([data-agent="Codex"]) #tools .model-pill #model .model-ultracode {
+body[data-look="panel"] #tools .model-pill #model .model-ultracode {
   color: oklab(from var(--cc-ultracode) max(l, .78) a b / 1);
 }
-body.vscode-light:not([data-agent="Codex"]) #tools .model-pill #model .model-ultracode,
-body.vscode-high-contrast-light:not([data-agent="Codex"]) #tools .model-pill #model .model-ultracode {
+body.vscode-light[data-look="panel"] #tools .model-pill #model .model-ultracode,
+body.vscode-high-contrast-light[data-look="panel"] #tools .model-pill #model .model-ultracode {
   color: oklab(from var(--cc-ultracode) min(l, .45) a b / 1);
 }

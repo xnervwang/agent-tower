@@ -1,0 +1,959 @@
+{
+ "module": "plan_common",
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.turn": "{\"prompt\": \"p1\", \"began\": 1768469400, \"changes\": 3, \"notice\": true, \"peer\": false}\n",
+  "data/listturn.turn": "[1, 2]\n",
+  "data/listturn.skills": "\"text\"\n",
+  "data/floatturn.turn": "{\"prompt\": \"q\", \"began\": 1768469400.25}\n",
+  "data/5e000000-0000-0000-0000-000000000001.skills": "{\"format\": 1, \"agent\": \"claude-code\", \"fits\": false, \"skills\": [{\"name\": \"a\", \"path\": \"/x/SKILL.md\"}]}\n"
+ },
+ "calls": [
+  {
+   "function": "plan_file",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001"
+    },
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "plan_file",
+   "args": [
+    {
+     "session_id": "  5E000000-0000-0000-0000-000000000001\n"
+    },
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "plan_file",
+   "args": [
+    {
+     "session_id": "nope"
+    },
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "plan_file",
+   "args": [
+    {
+     "session_id": null
+    },
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "plan_file",
+   "args": [
+    {
+     "session_id": 12345678
+    },
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "plan_file",
+   "args": [
+    {},
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "plan_file",
+   "args": [
+    {
+     "session_id": "ses_x"
+    },
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "plan_file",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001"
+    }
+   ],
+   "kwargs": {
+    "directory": "{ROOT}/elsewhere"
+   }
+  },
+  {
+   "function": "plan_file",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001"
+    },
+    ""
+   ]
+  },
+  {
+   "function": "plan_file",
+   "args": [
+    [
+     "5e000000-0000-0000-0000-000000000001"
+    ],
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "plan_file",
+   "args": []
+  },
+  {
+   "function": "side_file",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    ".turn"
+   ]
+  },
+  {
+   "function": "side_file",
+   "args": [
+    "{ROOT}/data/x",
+    ".turn"
+   ]
+  },
+  {
+   "function": "side_file",
+   "args": [
+    "{ROOT}/data.d/x",
+    ".lock"
+   ]
+  },
+  {
+   "function": "side_file",
+   "args": [
+    "{ROOT}/a/.json",
+    ".x"
+   ]
+  },
+  {
+   "function": "side_file",
+   "args": [
+    "{ROOT}/a/b..json",
+    ".y"
+   ]
+  },
+  {
+   "function": "closed_file",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "closed_file",
+   "args": [
+    "plan.json"
+   ]
+  },
+  {
+   "function": "closed_file",
+   "args": [
+    "/x/"
+   ]
+  },
+  {
+   "function": "closed_file",
+   "args": [
+    "x"
+   ]
+  },
+  {
+   "function": "archived",
+   "args": [
+    {
+     "archived": true
+    }
+   ]
+  },
+  {
+   "function": "archived",
+   "args": [
+    {
+     "archived": 1
+    }
+   ]
+  },
+  {
+   "function": "archived",
+   "args": [
+    {
+     "archived": "true"
+    }
+   ]
+  },
+  {
+   "function": "archived",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "archived",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "archived",
+   "args": [
+    [
+     true
+    ]
+   ]
+  },
+  {
+   "function": "newer_format",
+   "args": [
+    {
+     "format": 2
+    }
+   ]
+  },
+  {
+   "function": "newer_format",
+   "args": [
+    {
+     "format": 1
+    }
+   ]
+  },
+  {
+   "function": "newer_format",
+   "args": [
+    {
+     "format": 2.0
+    }
+   ]
+  },
+  {
+   "function": "newer_format",
+   "args": [
+    {
+     "format": true
+    }
+   ]
+  },
+  {
+   "function": "newer_format",
+   "args": [
+    {
+     "format": "3"
+    }
+   ]
+  },
+  {
+   "function": "newer_format",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "newer_format",
+   "args": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "function": "newer_format",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "any_in",
+   "args": [
+    [
+     {
+      "state": "done",
+      "children": [
+       {
+        "state": "todo"
+       },
+       "junk",
+       {
+        "state": "doing",
+        "children": "bad"
+       }
+      ]
+     },
+     null,
+     5,
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "state": "waiting"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "doing"
+   ]
+  },
+  {
+   "function": "any_in",
+   "args": [
+    [
+     {
+      "state": "done",
+      "children": [
+       {
+        "state": "todo"
+       },
+       "junk",
+       {
+        "state": "doing",
+        "children": "bad"
+       }
+      ]
+     },
+     null,
+     5,
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "state": "waiting"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "waiting"
+   ]
+  },
+  {
+   "function": "any_in",
+   "args": [
+    [
+     {
+      "state": "done",
+      "children": [
+       {
+        "state": "todo"
+       },
+       "junk",
+       {
+        "state": "doing",
+        "children": "bad"
+       }
+      ]
+     },
+     null,
+     5,
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "state": "waiting"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "parked"
+   ]
+  },
+  {
+   "function": "any_in",
+   "args": [
+    [
+     {
+      "state": "done",
+      "children": [
+       {
+        "state": "todo"
+       },
+       "junk",
+       {
+        "state": "doing",
+        "children": "bad"
+       }
+      ]
+     },
+     null,
+     5,
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "state": "waiting"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "todo"
+   ]
+  },
+  {
+   "function": "any_in",
+   "args": [
+    null,
+    "doing"
+   ]
+  },
+  {
+   "function": "children",
+   "args": [
+    {
+     "children": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "function": "children",
+   "args": [
+    {
+     "children": {
+      "a": 1
+     }
+    }
+   ]
+  },
+  {
+   "function": "children",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "children",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "children",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "turn_file",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "read_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "read_turn",
+   "args": [
+    "{ROOT}/data/missing.json"
+   ]
+  },
+  {
+   "function": "read_turn",
+   "args": [
+    "{ROOT}/data/listturn.json"
+   ]
+  },
+  {
+   "function": "write_turn",
+   "args": [
+    "{ROOT}/data/new.json",
+    {
+     "prompt": "pé",
+     "began": 1768469400.5,
+     "n": [
+      1,
+      2.0
+     ]
+    }
+   ]
+  },
+  {
+   "function": "write_turn",
+   "args": [
+    "{ROOT}/missing-dir/new.json",
+    {
+     "prompt": "p"
+    }
+   ]
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    }
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    }
+   ]
+  },
+  {
+   "function": "notice_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    }
+   ]
+  },
+  {
+   "function": "peer_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    }
+   ]
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p2"
+    }
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p2"
+    }
+   ]
+  },
+  {
+   "function": "notice_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p2"
+    }
+   ]
+  },
+  {
+   "function": "peer_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p2"
+    }
+   ]
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": ""
+    }
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": ""
+    }
+   ]
+  },
+  {
+   "function": "notice_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": ""
+    }
+   ]
+  },
+  {
+   "function": "peer_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": ""
+    }
+   ]
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": 5
+    }
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": 5
+    }
+   ]
+  },
+  {
+   "function": "notice_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": 5
+    }
+   ]
+  },
+  {
+   "function": "peer_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": 5
+    }
+   ]
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {}
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {}
+   ]
+  },
+  {
+   "function": "notice_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {}
+   ]
+  },
+  {
+   "function": "peer_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {}
+   ]
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    null
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    null
+   ]
+  },
+  {
+   "function": "notice_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    null
+   ]
+  },
+  {
+   "function": "peer_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    null
+   ]
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {
+     "prompt": "p1",
+     "began": 3,
+     "notice": true
+    }
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {
+     "prompt": "p1",
+     "began": 3,
+     "notice": true
+    }
+   ]
+  },
+  {
+   "function": "notice_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {
+     "prompt": "p1",
+     "began": 3,
+     "notice": true
+    }
+   ]
+  },
+  {
+   "function": "peer_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {
+     "prompt": "p1",
+     "began": 3,
+     "notice": true
+    }
+   ]
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {}
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {}
+   ]
+  },
+  {
+   "function": "notice_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {}
+   ]
+  },
+  {
+   "function": "peer_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {}
+   ]
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {
+     "prompt": "p2"
+    }
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {
+     "prompt": "p2"
+    }
+   ]
+  },
+  {
+   "function": "notice_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {
+     "prompt": "p2"
+    }
+   ]
+  },
+  {
+   "function": "peer_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {
+     "prompt": "p2"
+    }
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {
+     "prompt": "p1",
+     "began": true
+    }
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    {
+     "prompt": "p1",
+     "began": "5"
+    }
+   ]
+  },
+  {
+   "function": "turn_began",
+   "args": [
+    "{ROOT}/data/floatturn.json",
+    {
+     "prompt_id": "q"
+    }
+   ]
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    [
+     1
+    ],
+    null
+   ]
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    }
+   ],
+   "kwargs": {
+    "mark": {
+     "prompt": "p1",
+     "peer": true
+    }
+   }
+  },
+  {
+   "function": "peer_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    }
+   ],
+   "kwargs": {
+    "mark": {
+     "prompt": "p1",
+     "peer": true
+    }
+   }
+  },
+  {
+   "function": "this_turn",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "prompt_id": "p1"
+    },
+    [
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "read_skills",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "read_skills",
+   "args": [
+    "{ROOT}/data/listturn.json"
+   ]
+  },
+  {
+   "function": "read_skills",
+   "args": [
+    "{ROOT}/data/missing.json"
+   ]
+  }
+ ]
+}

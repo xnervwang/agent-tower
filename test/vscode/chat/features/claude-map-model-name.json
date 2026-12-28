@@ -1,0 +1,18 @@
+{
+  "id": "claude-map-model-name",
+  "what": "The Agent map's card of a Claude Code conversation names its model after \"Main agent\" as the Claude Code panel's card does, by the name the model button gives it: \"Main agent · Opus 5.5\" with no model picked, \"Main agent · Sonnet 5.5\" once Sonnet is picked, and \"Main agent · Opus 5.5\" again once Default is picked after it, never \"Main agent · Default\"; the name in the dialog's quiet ink, as the rest of the card's second line, in a dark and a light theme",
+  "steps": [
+    "claude-map-model-name"
+  ],
+  "looks": [
+    "claude-map-model-name-01-dark",
+    "claude-map-model-name-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

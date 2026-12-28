@@ -28,7 +28,7 @@
   else {
     root.PageGround = api;
     const doc = root.document;
-    if (doc && doc.body && doc.body.dataset.agent !== 'Codex') api.follow(doc, root.MutationObserver);
+    if (doc && doc.body && doc.body.dataset.look !== 'codex') api.follow(doc, root.MutationObserver);
   }
 }(typeof self !== 'undefined' ? self : this, () => {
   const DARK_GROUND = 0.18;

@@ -1,0 +1,21 @@
+{
+  "id": "claude-ask-again",
+  "what": "A Claude Code question that waits while its tab is closed or the window reloads, as the Claude Code panel treats it: with no conversation host, closing the tab stops the program without answering or interrupting it, and the conversation opened again shows the question's card in place of its call; answered there, the answers go to the program as a new message in the panel's words, \"Answering your earlier questions:\" and a line for each, which starts a turn, and the question's row says Answered; with the conversation host, once a question that waited across a closed tab or a reload is answered, the working line counts the turn's time without the wait",
+  "steps": [
+    "claude-ask-again"
+  ],
+  "looks": [
+    "claude-ask-again-01-offered",
+    "claude-ask-again-02-answered",
+    "claude-ask-again-03-closed",
+    "claude-ask-again-04-reloaded"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

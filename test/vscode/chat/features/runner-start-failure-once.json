@@ -1,0 +1,10 @@
+{
+  "id": "runner-start-failure-once",
+  "what": "When the runner process that starts a conversation's program cannot start, the program fails once, with one error, and not a second time when the runner's process ends",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The window test has no way to keep the runner process from starting. test/parts/98g-agent-host-runner-start-error.js starts a runner that cannot start and checks that its program reports one error, exit and close, and that the host logs the start that failed."
+}

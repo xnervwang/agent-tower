@@ -57,13 +57,14 @@ test('the user is told the conversation stays open and where the list shows it, 
   assert.deepEqual(archiveWords({ outcome: 'failed', reason: 'the store is locked' }, 'T'), { error: true, text: 'Not archived: the store is locked.' });
 });
 
-test('the extension offers Archive Conversation in the tab menus and the Command Palette, and /archive while Agent Tower can archive', () => {
+test('the extension offers Archive Conversation in the tab menus and /archive while Agent Tower can archive, and leaves it out of the Command Palette', () => {
   const cmd = PKG.contributes.commands.find((c) => c.command === 'agentTower.chat.archiveConversation');
   assert.deepEqual(cmd, { command: 'agentTower.chat.archiveConversation', title: 'Archive Conversation', category: 'Agent Tower', icon: '$(archive)' });
   const where = Object.entries(PKG.contributes.menus).flatMap(([at, list]) => list.filter((m) => m.command === cmd.command).map((m) => [at, m.group || '', m.when]));
   assert.deepEqual(where.map((w) => w[0]).sort(), ['commandPalette', 'editor/title', 'editor/title/context']);
   for (const [at, group, when] of where) {
-    assert.match(when, /isWorkspaceTrusted/, `${at} only in a trusted workspace`);
+    if (at === 'commandPalette') assert.equal(when, 'false', 'left out of the Command Palette: the tab menus and /archive run it');
+    else assert.match(when, /isWorkspaceTrusted/, `${at} only in a trusted workspace`);
     if (at !== 'commandPalette') assert.equal(group, '1_agentTower.chat@3', `${at}: after Rename and Fork`);
   }
   assert.match(INDEX, /if \(!codex && archiving\.canArchive\(core\)\) list\.push\(\{ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' \}\);/, 'not on a Codex conversation, as Codex\'s own page has none');

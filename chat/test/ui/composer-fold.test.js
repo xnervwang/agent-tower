@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const F = require('../../media/composer-fit');
 const { narrowRow } = require('./narrow-row');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -126,7 +127,7 @@ test("a Codex page's information, Focus view and sound buttons go into the … b
 });
 
 test('the … button shows while its menu lists any button, the buttons in it are left out of the row, and it goes up after what went up before it', () => {
-  const CSS = read('media', 'chat.css');
+  const CSS = chatText.style();
   assert.match(CSS, /\n#tools > #toolsMore \{\n\s*display: none;\n\}/);
   assert.match(CSS, /\n#tools\[data-more\] > #toolsMore \{\n\s*display: inline-flex;\n\}/);
   assert.match(CSS, /\n#tools > \[data-folded\] \{\n\s*display: none;\n\}/);
@@ -155,5 +156,5 @@ test('the … button shows while its menu lists any button, the buttons in it ar
   assert.match(SCRIPT, /document\.addEventListener\('keydown', \(e\) => \{ if \(!menu\.hidden && e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); closeMenu\(true\); \} \}, true\);/,
     'Esc closes it before the page\'s Esc stops the turn');
   /* The information box opens over the … button while the ℹ button is in its menu. */
-  assert.match(read('media', 'chat.js'), /const anchor = infoBtn\.getClientRects\(\)\.length \? infoBtn : \$\('toolsMore'\) \|\| infoBtn;/);
+  assert.match(chatText.script(), /const anchor = infoBtn\.getClientRects\(\)\.length \? infoBtn : \$\('toolsMore'\) \|\| infoBtn;/);
 });

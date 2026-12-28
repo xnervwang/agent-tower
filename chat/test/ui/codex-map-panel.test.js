@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 const { ChatPanel } = require('../../src/ui/chat-panel');
-const { TEXT, COLOUR } = require('../../src/shared/envelope');
+const { TEXT, COLOUR } = require('../../../src/envelope');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 
 const ROOT = path.join(__dirname, '..', '..');

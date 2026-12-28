@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": NaN, \"result\": {}}\n{\"jsonrpc\": \"2.0\", \"id\": -Infinity, \"result\": {}}\n{\"jsonrpc\": \"2.0\", \"id\": 4, \"result\": {}}\n{\"jsonrpc\": \"2.0\", \"id\": 5, \"result\": {}}\n{\"jsonrpc\": \"2.0\", \"id\": 7, \"result\": {}}\n{\"jsonrpc\": \"2.0\", \"id\": \"é😀\", \"result\": {}}\n{\"jsonrpc\": \"2.0\", \"id\": 8, \"result\": {}}\n{\"jsonrpc\": \"2.0\", \"id\": Infinity, \"result\": {}}\n{\"jsonrpc\": \"2.0\", \"id\": 0, \"result\": {}}\n{\"jsonrpc\": \"2.0\", \"id\": 9, \"result\": {}}\n"
+}

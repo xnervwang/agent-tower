@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * The brief in the shared Python, run with each agent's plan_agent.py: the two commands that write it, when the Stop
- * hook asks for it, and what the injection and compaction hooks add.
+ * The brief in the shared scripts, run with each agent's plan_agent.js in a copy of that agent's plugin (which
+ * node build/copies.js makes from shared/plugin/): the two commands that write it, when the Stop hook asks for it, and
+ * what the injection and compaction hooks add.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -18,19 +19,14 @@ const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/;
 const HAN = '\u5b57';
 
 module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
-  const shared = path.join(root, 'shared', 'plugin');
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the brief commands and hooks were not run'); return; }
   const hooksOf = {};
   for (const agent of AGENTS) {
-    const dir = path.join(tmp(`brief-hooks-${agent}`), 'hooks');
-    fs.mkdirSync(dir, { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(dir, f));
-    fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(dir, 'plan_agent.py'));
-    hooksOf[agent] = dir;
+    const dir = tmp(`brief-plugin-${agent}`);
+    fs.cpSync(path.join(root, 'chat', `${agent}-plugin`, 'agent-work-plan'), dir, { recursive: true });
+    hooksOf[agent] = path.join(dir, 'hooks');
   }
-  const run = (agent, script, args, input = '') => cp.spawnSync(python, ['-B', path.join(hooksOf[agent], script), ...args],
-    { input, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  const run = (agent, script, args, input = '') => cp.spawnSync(process.execPath, [path.join(hooksOf[agent], script), ...args],
+    { input, encoding: 'utf8', env: { ...process.env } });
   const fresh = (agent, name, plan, config) => {
     const data = tmp(`brief-${agent}-${name}`);
     const file = path.join(data, SID + '.json');
@@ -39,10 +35,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     return { data, file, read: () => JSON.parse(fs.readFileSync(file, 'utf8')) };
   };
 
-  /* ── plan-row.py summary and status ── */
+  /* ── plan-row.js summary and status ── */
   {
     const p = fresh('claude', 'width', { nodes: [{ title: 'A', state: 'todo' }] });
-    const row = (...args) => run('claude', 'plan-row.py', [p.file, ...args]);
+    const row = (...args) => run('claude', 'plan-row.js', [p.file, ...args]);
     const at = row('summary', HAN.repeat(200));
     const over = row('summary', HAN.repeat(200) + 'a');
     const ascii = row('summary', 'a'.repeat(400));
@@ -69,10 +65,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   }
   {
     const p = fresh('codex', 'fields', { nodes: [{ title: 'A', state: 'todo' }], title: 'kept' });
-    const s = run('codex', 'plan-row.py', [p.file, 'summary', '  What this is for.  ']);
+    const s = run('codex', 'plan-row.js', [p.file, 'summary', '  What this is for.  ']);
     const after1 = p.read();
     after1.brief = after1.brief || {};
-    const t = run('codex', 'plan-row.py', [p.file, 'status', '--doing', 'Writing tests', '--progress', 'Half done', '--next', 'none']);
+    const t = run('codex', 'plan-row.js', [p.file, 'status', '--doing', 'Writing tests', '--progress', 'Half done', '--next', 'none']);
     const after2 = p.read();
     const b = after2.brief || {};
     eq([s.status, t.status, after1.brief.summary, STAMP.test(after1.brief.summaryAt), after1.brief.status, b.summary,
@@ -81,15 +77,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       { doing: 'Writing tests', progress: 'Half done', next: 'none' }, true, 1, 'kept'],
     'summary writes summary and summaryAt, status writes the three parts and statusAt, each leaving the rest of the file alone');
     const created = path.join(tmp('brief-new'), 'bbbbbbbb-1111-2222-3333-444444444444.json');
-    const c = run('codex', 'plan-row.py', [created, 'summary', 'Started here.']);
+    const c = run('codex', 'plan-row.js', [created, 'summary', 'Started here.']);
     eq([c.status, fs.existsSync(created) && JSON.parse(fs.readFileSync(created, 'utf8')).nodes], [0, []],
       'a brief written before any row starts the plan file');
     const off = fresh('codex', 'off', { nodes: [] }, { brief: false });
-    eq(run('codex', 'plan-row.py', [off.file, 'summary', 'Still written.']).status, 0,
+    eq(run('codex', 'plan-row.js', [off.file, 'summary', 'Still written.']).status, 0,
       'with the brief switched off for the hooks, the commands still write');
     for (const [agent, prefix] of [['claude', 'agentTower.chat'], ['codex', 'agentTower.chat']]) {
       const planOff = fresh(agent, 'plan-off', { nodes: [{ title: 'A', state: 'todo' }] }, { enabled: false });
-      const r = run(agent, 'plan-row.py', [planOff.file, 'set', '1', 'doing']);
+      const r = run(agent, 'plan-row.js', [planOff.file, 'set', '1', 'doing']);
       eq([r.status, /agentTower\.tokenMode/.test(r.stderr), r.stderr.includes(`${prefix}.workPlan when that mode is Custom`),
         planOff.read().nodes[0].state], [1, true, true, 'todo'],
         `${agent}: with work plans off, a write is refused naming the token mode, and the editor's own setting for Custom`);
@@ -120,7 +116,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     fs.writeFileSync(tr, transcriptLines(agent, calls, began));
     fs.utimesSync(p.file, now - planAge, now - planAge);
     if (marker !== undefined) fs.writeFileSync(p.file.replace(/\.json$/, '.compacted'), marker);
-    const r = run(agent, 'nudge-work-plan.py', [p.data], JSON.stringify({ session_id: SID, [turnField[agent]]: 't1',
+    const r = run(agent, 'nudge-work-plan.js', [p.data], JSON.stringify({ session_id: SID, [turnField[agent]]: 't1',
       hook_event_name: 'Stop', transcript_path: tr, last_assistant_message: 'Done.', stop_hook_active: active }));
     if (r.status !== 0) return `exit ${r.status}: ${r.stderr.slice(-200)}`;
     const out = r.stdout.trim();
@@ -170,7 +166,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       cases.push(['the brief switched off in config.json', stop(agent, p, { calls: 3, planAge: 1 }), false, false]);
     }
     /* No row above moved during its turn, and Claude Code is asked about the brief only after a turn that moved one
-       (BRIEF_AFTER_MOVES in shared/plugin/claude/plan_agent.py). */
+       (BRIEF_AFTER_MOVES in shared/plugin/claude/plan_agent.js). */
     const followsMoves = agent === 'claude';
     for (const [label, said, status, summary] of cases) {
       const want = followsMoves ? [false, false] : [status, summary];
@@ -246,7 +242,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     fs.writeFileSync(tr, lines.join('\n') + '\n');
     fs.utimesSync(p.file, now - 3600, now - 3600);
     const once = () => {
-      const r = run(agent, 'nudge-work-plan.py', [p.data], JSON.stringify({ session_id: SID, hook_event_name: 'Stop',
+      const r = run(agent, 'nudge-work-plan.js', [p.data], JSON.stringify({ session_id: SID, hook_event_name: 'Stop',
         transcript_path: tr, last_assistant_message: 'Done.' }));
       try { const o = JSON.parse(r.stdout); return (o.hookSpecificOutput ? o.hookSpecificOutput.additionalContext : o.reason) || ''; } catch (_) { return ''; }
     };
@@ -267,7 +263,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     fs.writeFileSync(tr, [userLine(agent, new Date((now - 300) * 1000).toISOString()),
       ...[0, 1, 2].map((i) => writeLine(agent, new Date((now - 200 + i) * 1000).toISOString()))].join('\n') + '\n');
     fs.utimesSync(p.file, now - 3600, now - 3600);
-    const r = run(agent, 'nudge-work-plan.py', [p.data], JSON.stringify({ session_id: SID, hook_event_name: 'Stop',
+    const r = run(agent, 'nudge-work-plan.js', [p.data], JSON.stringify({ session_id: SID, hook_event_name: 'Stop',
       transcript_path: tr, last_assistant_message: 'Done.', stop_hook_active: true }));
     eq([r.status, r.stdout.trim()], [0, ''],
       `${agent}: a Stop that follows one the hook kept going says nothing, though the turn changed things and left the plan alone`);
@@ -279,7 +275,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       statusAt: iso(now - 300) };
     const say = (config) => {
       const p = fresh(agent, `inject-${config ? 'off' : 'on'}`, { nodes: [{ title: 'A', state: 'todo' }], brief }, config);
-      const r = run(agent, 'inject-work-plan.py', [p.data], JSON.stringify({ session_id: SID, [turnField[agent]]: 't1', hook_event_name: 'UserPromptSubmit' }));
+      const r = run(agent, 'inject-work-plan.js', [p.data], JSON.stringify({ session_id: SID, [turnField[agent]]: 't1', hook_event_name: 'UserPromptSubmit' }));
       try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return ''; }
     };
     const on = say(), off = say({ brief: false });
@@ -295,7 +291,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     const turns = (config) => {
       const p = fresh(agent, `ahead-${config ? 'off' : 'on'}`, { nodes: [{ title: 'A', state: 'todo' }] }, config);
       const inject = () => {
-        const r = run(agent, 'inject-work-plan.py', [p.data], JSON.stringify({ session_id: SID, [turnField[agent]]: 't1',
+        const r = run(agent, 'inject-work-plan.js', [p.data], JSON.stringify({ session_id: SID, [turnField[agent]]: 't1',
           hook_event_name: 'UserPromptSubmit' }));
         try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return ''; }
       };
@@ -315,7 +311,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   }
   {
     const p = fresh('codex', 'batch', { nodes: [{ title: 'A', state: 'todo' }] });
-    const r = run('codex', 'inject-work-plan.py', [p.data], JSON.stringify({ session_id: SID, turn_id: 't1', hook_event_name: 'UserPromptSubmit' }));
+    const r = run('codex', 'inject-work-plan.js', [p.data], JSON.stringify({ session_id: SID, turn_id: 't1', hook_event_name: 'UserPromptSubmit' }));
     let text = '';
     try { text = JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { /* left empty */ }
     eq([/same reply as the tool call it goes with/.test(text), /set_row, add_row and set_status with one search/.test(text)],
@@ -326,7 +322,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   for (const agent of AGENTS) {
     const mark = (config) => {
       const p = fresh(agent, `mark-${config ? 'off' : 'on'}`, { nodes: [] }, config);
-      run(agent, 'resume-work-plan.py', [p.data], JSON.stringify({ session_id: SID, hook_event_name: 'SessionStart', source: 'compact' }));
+      run(agent, 'resume-work-plan.js', [p.data], JSON.stringify({ session_id: SID, hook_event_name: 'SessionStart', source: 'compact' }));
       const f = p.file.replace(/\.json$/, '.compacted');
       return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim() : '';
     };

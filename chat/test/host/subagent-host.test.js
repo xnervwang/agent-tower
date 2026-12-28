@@ -34,15 +34,24 @@ function conv() {
   };
 }
 
+/* The locks are released, which closes their watch on the folder, before the folder is removed: on Windows a process
+   that has started a worker thread (../hang-guard.js watch) does not end while an fs.watch stays open on a folder
+   removed before the event loop turned. */
 const dirs = [];
-test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
+const lockSets = [];
+test.after(() => {
+  for (const l of lockSets) { l.releaseAll(); l.dispose(); }
+  for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
+});
 
 async function managerWith(looking) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-sh-'));
   dirs.push(dir);
   const made = [];
+  const locks = createLocks({ dir, pid: 1000, alive: () => true });
+  lockSets.push(locks);
   const manager = createSessionManager({
-    locks: createLocks({ dir, pid: 1000, alive: () => true }),
+    locks,
     info: async (id) => ({ id, cwd: '/w', status: 'idle', title: 'Parent' }),
     makeConversation: async () => { const c = conv(); made.push(c); return c; },
     isLooking: () => looking,

@@ -21,9 +21,10 @@ const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { at } = require('./page-order');
 const { el, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const cwdFrom = PAGE.indexOf('  const CWDS = (document.body.dataset.cwd');
 const cwdTo = PAGE.indexOf('\n', PAGE.indexOf('  const inFolder = ', cwdFrom)) + 1;
 /* The page's inFolder for the conversation's folder `cwd` (data-cwd), and whether it takes that folder for a Windows

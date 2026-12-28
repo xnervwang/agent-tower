@@ -31,10 +31,10 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? require('./claude-signs.js') : root.ClaudeSigns);
+  const api = factory(node ? require('./claude-signs.js') : root.ClaudeSigns, node ? require('./rewind-list.js') : root.RewindList);
   if (node) module.exports = api;
   else root.ClaudeExtras = api;
-}(typeof self !== 'undefined' ? self : this, (Signs) => {
+}(typeof self !== 'undefined' ? self : this, (Signs, Rewind) => {
   /* The keys that start a new line (enter-keys.js), looked up on each key, whichever of the two files the page loads
      first. */
   const enterKeys = () => (typeof module === 'object' && module.exports ? require('./enter-keys.js') : (typeof self !== 'undefined' && self.EnterKeys) || null);
@@ -69,14 +69,9 @@
     if (h < 24) return `${h}h ${m % 60}m`;
     return `${Math.floor(h / 24)}d ${h % 24}h`;
   }
-  /* How long ago, as the panel's list of messages to rewind to says it: just now, 30m ago, 2h ago, 3d ago. */
-  function agoText(ms) {
-    const m = Math.floor(Math.max(0, Number(ms) || 0) / 60000);
-    if (m < 1) return 'just now';
-    if (m < 60) return `${m}m ago`;
-    const h = Math.floor(m / 60);
-    return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
-  }
+  /* How long ago, as the panel's list of messages to rewind to says it: just now, 30m ago, 2h ago, 3d ago
+     (rewind-list.js). */
+  const { agoText } = Rewind;
   /* A count of tokens: 950, 22k, 1.2M. */
   function tokensText(n) {
     if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
@@ -1230,6 +1225,10 @@
   /* The dialogs whose loading text the panel's new look puts after its turning ring (data-working,
      media/claude-look.css); its tags dialog shows Loading tags… without one. */
   const RINGED = new Set(['status', 'sandbox', 'plugins', 'hooks', 'permissions', 'memory']);
+  /* The dialogs whose loading words the panel's new look centres in the dialog, 16px above and under them (cl-loading),
+     and the one that writes them in the quiet ink (cl-loading-quiet). */
+  const CENTRED_LOADING = new Set(['sandbox', 'memory']);
+  const QUIET_LOADING = new Set(['status']);
   /* The loading text a dialog shows: what it marks as working other than a button or a mark (a switch's label, the
      place of a check mark), and Account and usage's Loading usage data…. */
   const LOADING_LINE = ':not(button, span)[data-working], .cl-usage-loading';
@@ -1728,6 +1727,65 @@
     } else usage = d && Number(d.at) > 0 ? { kind: 'none', text: USAGE_NONE } : { kind: 'notYet', text: USAGE_NOT_YET };
     return { account, usage, manage: claudeAi };
   }
+  /* What's contributing to your limits usage?, the part of the dialog under Usage, in the panel's words. */
+  const INSIGHT_TITLE = 'What\u2019s contributing to your limits usage?';
+  const INSIGHT_NOTE = 'Approximate \u00b7 sessions on this machine only';
+  const INSIGHT_PERIODS = Object.freeze([['day', 'Day', 'Last 24h \u00b7 shares overlap'], ['week', 'Week', 'Last 7d \u00b7 shares overlap']]);
+  /* The least share a kind of use the program counts needs for its advice to show. */
+  const INSIGHT_LEAST = 10;
+  const INSIGHT_EMPTY = `Nothing over ${INSIGHT_LEAST}% in this period. Try the other period.`;
+  const INSIGHT_USES = 'Skills, subagents, plugins, and MCP servers';
+  const INSIGHT_SHARE = '% of usage';
+  /* How many of the skills, subagents, plugins and MCP servers show before Show N more, once there are more than one
+     over that. */
+  const INSIGHT_SHOWN = 5;
+  /* The advice for each kind of use the program counts, and the few words some of them have under them. */
+  const INSIGHT_ADVICE = Object.freeze({ cache_miss: 'Compact before you step away', long_context: 'Start fresh when you switch tasks',
+    subagent_heavy: 'Check which models your subagents use', high_parallel: 'Run fewer sessions at once', cron: 'Review sessions active over many hours',
+    max_effort: 'Save max effort for hard tasks', workflow: 'Save workflows for big tasks', always_on_context: 'See what fills your context',
+    large_tool_results: 'Ask for narrower reads and searches' });
+  const INSIGHT_DETAILS = Object.freeze({ subagent_heavy: 'share covers whole sessions, not only subagents', cron: 'whole sessions with requests in 8 or more separate hours' });
+  /* The words of the button of a fix of `acts` pieces of advice out of the `shown` the period shows, as the panel
+     words it. */
+  function fixWords(acts, shown) {
+    if (acts < shown) return `Fix ${acts} of ${shown}`;
+    return acts === 1 ? 'Fix this' : acts === 2 ? 'Fix both' : `Fix all ${acts}`;
+  }
+  /*
+   * What's contributing to your limits usage?, as the panel's new look lists it under Usage, from the engine's
+   * `details.behaviors` (src/engines/claude/account.js behaviorsOf): { day, week }, each { advice: [{ key, title, detail,
+   * pct }], uses: [{ kind, name, pct }], fix }. `advice` is the program's own where it gives it, else one for each kind
+   * of use the program counts at INSIGHT_LEAST percent or more, worded as the panel words it (INSIGHT_ADVICE, one with
+   * no words of the panel's left out); `uses` the skills (named /<name>), subagents, plugins and MCP servers, each with
+   * its kind, the largest share first. Each share is a whole percent. `fix` is the window's fix, { keys, messages,
+   * label }: the keys of the advice it acts on, the messages it sends and the words of its button (fixWords), or null
+   * without one. null when neither window has any advice or use, and the panel shows no such part then.
+   */
+  function insightsView(b) {
+    if (!b || typeof b !== 'object') return null;
+    const pct = (v) => Math.round(Math.max(0, Math.min(100, Number(v))));
+    const ok = (x) => x && Number.isFinite(Number(x.pct));
+    const windowOf = (w) => {
+      const o = w && typeof w === 'object' ? w : {};
+      const given = Array.isArray(o.recommendations) ? o.recommendations.filter(ok)
+        : (Array.isArray(o.behaviors) ? o.behaviors : []).filter((x) => ok(x) && Number(x.pct) >= INSIGHT_LEAST)
+          .map((x) => ({ key: x.key, title: INSIGHT_ADVICE[x.key] || '', detail: INSIGHT_DETAILS[x.key] || '', pct: x.pct }));
+      const advice = given.filter((x) => typeof x.title === 'string' && x.title)
+        .map((x) => ({ key: String(x.key || ''), title: x.title, detail: typeof x.detail === 'string' ? x.detail : '', pct: pct(x.pct) }));
+      const uses = [['Skill', o.skills, '/'], ['Subagent', o.agents, ''], ['Plugin', o.plugins, ''], ['MCP', o.mcp_servers, '']]
+        .flatMap(([kind, list, mark]) => (Array.isArray(list) ? list : []).filter((x) => ok(x) && typeof x.name === 'string' && x.name)
+          .map((x) => ({ kind, name: `${mark}${x.name}`, share: Number(x.pct) })))
+        .sort((a, c) => c.share - a.share).map(({ kind, name, share }) => ({ kind, name, pct: pct(share) }));
+      const f = o.fix && typeof o.fix === 'object' ? o.fix : null;
+      const messages = f && Array.isArray(f.messages) ? f.messages.filter((m) => typeof m === 'string' && m.trim()) : [];
+      const keys = f && Array.isArray(f.keys) ? f.keys.filter((k) => typeof k === 'string') : [];
+      return { advice, uses, fix: messages.length ? { keys, messages, label: fixWords(keys.length, advice.length) } : null };
+    };
+    const day = windowOf(b.day);
+    const week = windowOf(b.week);
+    const any = (w) => w.advice.length > 0 || w.uses.length > 0;
+    return any(day) || any(week) ? { day, week } : null;
+  }
   /*
    * What the dialog shows while the program's get_usage answer is awaited, as the panel's new look draws it over its
    * session list: the account, then the 5-hour and weekly windows the usage meter holds (the engine's `details.known`,
@@ -1761,16 +1819,9 @@
    * openTasks() the map of the session's background work (/tasks), openModels(page) the model menu, at its efforts with
    * page 'effort' (/model, /effort), and openContext() the box of what fills the context window (/context).
    */
-  /* The messages /rewind lists, the last of which Edit prompt and retry takes ({ id, text, at, wakeup, origin, sender,
-     sending, hidden }, chat.js), as the Claude Code panel picks them: messages typed into the conversation that
-     have words, including those a supervisor or Agent Tower passed on, whose records the panel takes for typed ones;
-     not a scheduled prompt, what another conversation or a subagent sent (its report and a task's end notice
-     among them), a message not sent yet or one taken back. */
-  const NOT_TYPED = new Set(['peer', 'subagent-message', 'subagent-report', 'task-notification']);
-  function typedMessages(list) {
-    return (Array.isArray(list) ? list : []).filter((m) => m && m.wakeup !== true && !NOT_TYPED.has(m.origin) && m.sender !== 'subagent'
-      && m.sending !== true && m.hidden !== true && String(m.text || '').trim());
-  }
+  /* The messages /rewind lists, the last of which Edit prompt and retry takes, as the Claude Code panel picks them
+     (rewind-list.js typedMessages). */
+  const { typedMessages } = Rewind;
 
   function create(deps) {
     const { el, icon, api } = deps;
@@ -1790,9 +1841,11 @@
       return b;
     };
     if (typeof window !== 'undefined') settleDialogs(document, window);
-    /* The loading text of dialog `kind`, or of its MCP servers page when `mcp` is set. */
+    /* The loading text of dialog `kind`, or of its MCP servers page when `mcp` is set, drawn as the panel's new
+       look draws that dialog's (media/claude-look.css). */
     const loadingLine = (kind, mcp) => {
-      const p = el('p', 'cl-dialog-message', mcp ? MCP_LOADING : LOADING[kind]);
+      const look = mcp ? '' : CENTRED_LOADING.has(kind) ? ' cl-loading' : QUIET_LOADING.has(kind) ? ' cl-loading-quiet' : '';
+      const p = el('p', `cl-dialog-message${look}`, mcp ? MCP_LOADING : LOADING[kind]);
       return mcp || RINGED.has(kind) ? working(p) : p;
     };
 
@@ -2052,8 +2105,9 @@
      * Asked when Bypass permissions is chosen, in the mode menu or with Shift+Tab (`cycled`), while Claude Code started in
      * another mode in place of the one its settings ask for (auto.bypassSwitch), as its panel asks it: the answers one
      * under another, Stay the one lit first, Esc staying, and Shift+Tab, when it brought the question, going on to manual
-     * mode. The answer goes to the conversation's answerBypassSwitch() ('claudeBypassSwitch'). False when there is
-     * nothing to ask, and the mode is then chosen as any other.
+     * mode. The answer goes to the conversation's
+     * answerBypassSwitch() ('claudeBypassSwitch'), whose answers that switch back ask the mode's warning first
+     * (chat/src/host/claude-extras.js). False when there is nothing to ask, and the mode is then chosen as any other.
      */
     let switchCover = null;
     function askBypassSwitch(cycled) {
@@ -2424,8 +2478,7 @@
       if (dialog.plugins && dialog.plugins.pendingTimer) clearInterval(dialog.plugins.pendingTimer);
       if (dialog.mcpv) mcpStopTimers(dialog.mcpv);
       if (dialog.readerWatch) dialog.readerWatch.disconnect();
-      /* Report a problem keeps what was typed and not sent, for the next time it opens. */
-      if (dialog.feedback) feedbackDraft = dialog.feedback.text;
+      if (dialog.feedback) feedbackClosed(dialog.feedback);
       dialog.cover.remove();
       dialog = null;
       document.removeEventListener('keydown', onKey, true);
@@ -2472,7 +2525,9 @@
         const info = m.feedback && typeof m.feedback === 'object' ? m.feedback : {};
         if (info.title) { titleEl.textContent = String(info.title); box.setAttribute('aria-label', String(info.title)); }
         const typed = typeof m.report === 'string' ? m.report.trim() : typeof m.text === 'string' ? m.text.trim() : '';
-        dialog.feedback = { info, text: typed || feedbackDraft, busy: false, error: '' };
+        /* `loaded`: the kept words the box opened with, null when it opened with words typed after /feedback; `how`:
+           'cancel' or 'sent' once one of those closes it (feedbackClosed). */
+        dialog.feedback = { info, text: typed || feedbackDraft, loaded: typed ? null : feedbackDraft, how: '' };
         drawFeedback();
         return;
       }
@@ -2562,7 +2617,110 @@
         const a = webLink(el('a', 'cl-link', 'Manage usage on claude.ai'), MANAGE_USAGE);
         use.append(a);
       }
-      return waiting && !v.account.length ? [use] : [acct, use];
+      /* What's contributing to your limits usage? once the answer has come, as the panel shows it then. */
+      const insights = waiting ? null : insightsView(d && d.behaviors);
+      return waiting && !v.account.length ? [use] : [acct, use, ...(insights ? [drawInsights(insights)] : [])];
+    }
+    /* The period What's contributing to your limits usage? shows, kept while the page is open, as the panel keeps it while
+       its dialog stays open. */
+    let insightPeriod = 'day';
+    /* Whether the list of skills, subagents, plugins and MCP servers shows every one of them (Show N more). */
+    let insightAll = false;
+    /* Whether the period's fix may be offered now. The panel offers none while its message box is put away: while a
+       permission request waits, or while the conversation is held by another process. Here that is while a permission
+       request waits on the page, the page only shows the conversation's history (it goes on elsewhere), or the line over
+       the held messages names another process that has the conversation (deps.fixHeld). */
+    const fixOffered = () => typeof deps.fixHeld !== 'function' || deps.fixHeld() !== true;
+    /*
+     * What's contributing to your limits usage? (insightsView `v`) as the panel's new look draws it: its heading, that it
+     * is approximate, Day and Week with the period's span beside them, then for the period picked its advice, each after
+     * its share, the button of its fix under them (fixOffered), and the skills, subagents, plugins and MCP servers by their
+     * share, each after its share with its kind after its name: the first INSIGHT_SHOWN, then Show N more, when there are
+     * more than one over that; or that nothing is over the least share in this period. The list's heading is for a screen
+     * reader alone, as the panel has it. The fix closes the dialog and has the host send its messages (claudeUsageFix),
+     * as the panel's Fix does; offered no longer by the time it is pressed, it goes from the dialog instead.
+     */
+    function drawInsights(v) {
+      const part = section(INSIGHT_TITLE);
+      part.classList.add('cl-insights');
+      const body = el('div', 'cl-insights-body');
+      const group = el('div', 'cl-insights-period');
+      const pick = el('div', 'cl-insights-pick');
+      pick.setAttribute('role', 'group');
+      pick.setAttribute('aria-label', 'Usage window');
+      const span = el('span', 'cl-help cl-insights-span');
+      const paint = () => {
+        const w = v[insightPeriod] || { advice: [], uses: [] };
+        for (const b of pick.children) b.setAttribute('aria-pressed', String(b.dataset.period === insightPeriod));
+        span.textContent = (INSIGHT_PERIODS.find(([k]) => k === insightPeriod) || INSIGHT_PERIODS[0])[2];
+        const out = [];
+        if (!w.advice.length && !w.uses.length) out.push(el('p', 'cl-help cl-insights-empty', INSIGHT_EMPTY));
+        for (const a of w.advice) {
+          const row = el('div', 'cl-insight-row cl-insight-advice');
+          const words = el('span', 'cl-insight-title', a.title);
+          words.setAttribute('role', 'term');
+          if (a.detail) words.append(el('span', 'cl-help cl-insight-detail', a.detail));
+          const pct = el('span', 'cl-insight-pct', `${a.pct}%`);
+          pct.setAttribute('role', 'definition');
+          row.append(words, pct);
+          out.push(row);
+        }
+        if (w.fix && (w.advice.length || w.uses.length) && fixOffered()) {
+          const fix = w.fix;
+          const action = el('div', 'cl-insight-action');
+          const b = el('button', 'cl-subbutton cl-insight-fix', fix.label);
+          b.type = 'button';
+          b.addEventListener('click', () => {
+            if (!fixOffered()) { paint(); return; }
+            closeDialog();
+            post({ type: 'claudeUsageFix', messages: fix.messages.slice() });
+          });
+          action.append(b);
+          out.push(action);
+        }
+        if (w.uses.length) {
+          const list = el('div', 'cl-insight-uses');
+          const heading = el('span', 'cl-section-title cl-spoken', INSIGHT_USES);
+          heading.setAttribute('role', 'heading');
+          heading.setAttribute('aria-level', '5');
+          const folds = w.uses.length > INSIGHT_SHOWN + 1;
+          list.append(heading, el('span', 'cl-help cl-insight-share', INSIGHT_SHARE));
+          for (const u of folds && !insightAll ? w.uses.slice(0, INSIGHT_SHOWN) : w.uses) {
+            const row = el('div', 'cl-insight-row cl-insight-use');
+            const name = el('div', 'cl-insight-name');
+            const n = el('span', 'cl-insight-term', u.name);
+            n.setAttribute('role', 'term');
+            n.title = u.name;
+            const kind = el('span', 'cl-help cl-insight-kind', u.kind);
+            kind.setAttribute('role', 'definition');
+            name.append(n, kind);
+            const pct = el('span', 'cl-insight-pct', `${u.pct}%`);
+            pct.setAttribute('role', 'definition');
+            row.append(name, pct);
+            list.append(row);
+          }
+          if (folds) {
+            const more = el('button', 'cl-insight-more', insightAll ? 'Show less' : `Show ${w.uses.length - INSIGHT_SHOWN} more`);
+            more.type = 'button';
+            more.setAttribute('aria-expanded', String(insightAll));
+            more.addEventListener('click', () => { insightAll = !insightAll; paint(); const b = body.querySelector('.cl-insight-more'); if (b) b.focus(); });
+            list.append(more);
+          }
+          out.push(list);
+        }
+        body.replaceChildren(...out);
+      };
+      for (const [key, label] of INSIGHT_PERIODS) {
+        const b = el('button', 'cl-insights-choice', label);
+        b.type = 'button';
+        b.dataset.period = key;
+        b.addEventListener('click', () => { if (insightPeriod !== key) { insightPeriod = key; insightAll = false; paint(); } });
+        pick.append(b);
+      }
+      group.append(pick, span);
+      part.append(el('p', 'cl-help cl-insights-note', INSIGHT_NOTE), group, body);
+      paint();
+      return part;
     }
     /* The usage credits row (usageView's `credits`) as the panel's new look draws it under the bars: its name and share
        over a bar graded the same way as the plan's bars, or its name and, in place of a bar, its text ("Unlimited",
@@ -2590,10 +2748,12 @@
 
     /* ---------- Report a problem ---------- */
 
-    /* What was typed in the box and not sent, kept while the page is open. */
+    /* What was typed in the box and not sent, kept while the page is open: the words of a box closed with Esc, × or a
+       click outside it, and those of a report that did not go. */
     let feedbackDraft = '';
     /* The box as Claude Code's panel draws it: what to report, what happens to it, Cancel and Send (or Save report when it
-       stays on this computer). Ctrl+Enter or Cmd+Enter sends; Esc closes and keeps the words. */
+       stays on this computer). Ctrl+Enter or Cmd+Enter sends. Send hands the words to the host and closes the box at
+       once, as the panel's does; the host says how the report went in a notification (chat/src/host/claude-extras.js). */
     function drawFeedback() {
       const f = dialog.feedback;
       const info = f.info;
@@ -2602,7 +2762,6 @@
       area.rows = 6;
       area.placeholder = String(info.placeholder || 'Describe a problem or an idea (optional)');
       area.setAttribute('aria-label', String(info.title || 'Feedback'));
-      area.disabled = f.busy;
       area.addEventListener('input', () => { f.text = area.value; });
       area.addEventListener('keydown', (e) => {
         if (altEnterIn(e, area)) return;
@@ -2614,34 +2773,31 @@
         if (typeof info.learnMoreUrl === 'string' && /^https:\/\//.test(info.learnMoreUrl)) { hint.append(' '); hint.append(webLink(el('a', 'cl-link', 'Learn more'), info.learnMoreUrl)); }
         out.push(hint);
       }
-      if (f.error) out.push(statusLine(f.error, 'cl-done warn'));
       const acts = el('div', 'cl-feedback-actions');
-      const cancel = button('cl-action', 'Cancel', closeDialog);
-      cancel.disabled = f.busy;
-      const send = button('cl-action primary', f.busy ? (info.savesLocally ? 'Saving\u2026' : 'Sending\u2026') : String(info.button || 'Send feedback'), sendFeedback);
-      send.disabled = f.busy;
+      const cancel = button('cl-action', 'Cancel', () => { f.how = 'cancel'; closeDialog(); });
+      const send = button('cl-action primary', String(info.button || 'Send feedback'), sendFeedback);
       acts.append(cancel, send);
       out.push(acts);
       dialog.content.replaceChildren(...out);
-      if (!f.busy) area.focus();
+      area.focus();
+    }
+    /* What closing the box `f` does to the kept words, as the panel's box does: Cancel and Send forget the ones it opened with;
+       Esc, × or a click outside keeps what is in it, or forgets them as Cancel does when it is empty. A box opened with
+       words typed after /feedback changes nothing kept, and no box does once a report that did not go has kept its
+       words since it opened. */
+    function feedbackClosed(f) {
+      if (f.loaded === null || feedbackDraft !== f.loaded) return;
+      feedbackDraft = !f.how && f.text.trim() ? f.text : '';
     }
     function sendFeedback() {
       const f = dialog && dialog.feedback;
-      if (!f || f.busy) return;
-      f.busy = true;
-      f.error = '';
-      drawFeedback();
-      change('feedbackSubmit', { text: f.text }).then((r) => {
-        if (!dialog || dialog.feedback !== f) return;
-        f.busy = false;
-        if (r && r.error) { f.error = String(r.error); drawFeedback(); return; }
-        f.text = '';
-        closeDialog();
-      }, (err) => {
-        if (!dialog || dialog.feedback !== f) return;
-        f.busy = false;
-        f.error = String((err && err.message) || 'failed').split('\n')[0];
-        drawFeedback();
+      if (!f) return;
+      const words = f.text.trim();
+      f.how = 'sent';
+      closeDialog();
+      /* A report that did not go keeps its words for the next time the box opens. */
+      change('feedbackSubmit', { text: words }).then((r) => !(r && r.error), () => false).then((went) => {
+        if (!went && words && feedbackDraft !== words) feedbackDraft = words;
       });
     }
 
@@ -2656,52 +2812,13 @@
 
     /* ---------- Rewind to before… ---------- */
 
-    /* /rewind's list, as in the Claude Code panel's new look: your messages (typedMessages()), newest first, each on up
-       to two lines with how long ago it was sent; picking one goes back to before it. */
+    /* /rewind's list, as in the Claude Code panel's new look (rewind-list.js draw): your messages (typedMessages()),
+       newest first, each on up to two lines with how long ago it was sent, the latest current and the focus on the
+       dialog; picking one closes the dialog and goes back to before it. */
     function drawRewind() {
       const list = typedMessages(typeof deps.userMessages === 'function' ? deps.userMessages() : []);
-      if (!list.length) { dialog.content.replaceChildren(el('p', 'cl-dialog-message', 'No messages to rewind to yet')); return; }
-      const ul = el('div', 'cl-rewind-list');
-      ul.setAttribute('role', 'listbox');
-      ul.setAttribute('aria-label', 'Messages');
-      for (const m of list.slice().reverse()) {
-        const row = button('cl-rewind-row', null, () => { closeDialog(); if (typeof deps.rewindTo === 'function') deps.rewindTo(m.id); });
-        row.setAttribute('role', 'option');
-        row.dataset.itemId = m.id;
-        row.append(el('span', 'cl-rewind-text', String(m.text || '').trim()), el('span', 'cl-rewind-ago', agoText(at() - Number(m.at || 0))));
-        ul.append(row);
-      }
-      ul.addEventListener('keydown', (e) => {
-        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-        e.preventDefault();
-        const rows = [...ul.querySelectorAll('.cl-rewind-row')];
-        const i = rows.indexOf(document.activeElement);
-        const next = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
-        if (next) next.focus();
-      });
-      dialog.content.replaceChildren(ul);
-      /* The latest message is the current one, on the list's hover fill, while the focus stays on the dialog as the
-         panel's new look keeps it there: the arrows move the current one, Enter picks it, the pointer makes the one
-         under it current. */
-      const rows = [...ul.querySelectorAll('.cl-rewind-row')];
-      let now = 0;
-      const mark = (i) => {
-        now = Math.max(0, Math.min(rows.length - 1, i));
-        rows.forEach((r, j) => r.classList.toggle('cl-current', j === now));
-        ul.setAttribute('aria-activedescendant', rows[now].id);
-        if (typeof rows[now].scrollIntoView === 'function') rows[now].scrollIntoView({ block: 'nearest' });
-      };
-      rows.forEach((r, j) => {
-        r.id = `cl-rewind-${dialog.seq}-${j}`;
-        r.addEventListener('mousemove', () => { if (now !== j) mark(j); });
-      });
-      mark(0);
-      const box = dialog.box;
-      box.addEventListener('keydown', (e) => {
-        if (e.target !== box || !box.contains(ul)) return;
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(now + (e.key === 'ArrowDown' ? 1 : -1)); }
-        else if (e.key === 'Enter') { e.preventDefault(); rows[now].click(); }
-      });
+      Rewind.draw({ el, content: dialog.content, box: dialog.box, list, time: at(), ids: `cl-rewind-${dialog.seq}`,
+        pick: (id) => { closeDialog(); if (typeof deps.rewindTo === 'function') deps.rewindTo(id); } });
     }
     /* ---------- the dialogs' changes: each goes to the host and comes back under its number ---------- */
 
@@ -4137,8 +4254,33 @@
 
     /* The Plugins dialog's state beside its data: what each row is doing, the install scope a row asks for, the box
        over the dialog, the notice to restart, and the line a row leaves. */
-    const plug = () => dialog.plugins || (dialog.plugins = { busy: new Map(), scopeFor: '', box: null, restart: false, rowNote: null,
+    const plug = () => dialog.plugins || (dialog.plugins = { busy: new Map(), scopeFor: '', box: null, rowNote: null,
       live: null, gen: 0, pendingN: 0, pendingTimer: null, reading: false });
+    /* Why the Plugins dialog says "Restart Claude to apply plugin changes", kept for the conversation rather than for
+       the dialog, as Claude Code's panel keeps pluginReloadFailed and pluginOptionsNeedRestart on its session: the
+       last time the session's plugins were loaded again it failed or did not answer (`reload`), or a plugin's options
+       were saved that the program reads only as it starts (`options`). A reload that goes takes the first away; a
+       restart, or any new program the conversation runs ('claudeProgram'), takes both away, as the panel clears them
+       as it ends a program and starts one. Like the panel's session, a page loaded again starts without them. */
+    const restartNeeds = { reload: false, options: false };
+    const restartNeeded = () => restartNeeds.reload || restartNeeds.options;
+    const forgetRestartNeeds = () => {
+      if (!restartNeeded()) return;
+      restartNeeds.reload = false;
+      restartNeeds.options = false;
+      if (dialog && dialog.kind === 'plugins') paintDialog();
+    };
+    /* What a reload of the session's plugins said ({ told, failed }), or null when it failed: the line follows it, and
+       the Reload plugins box opens over the dialog when it did not go, as the panel's reloadPlugins() and the box after
+       it. A change the plugins were not loaded again after (no `reload`) leaves the line as it is. */
+    function reloaded(r) {
+      if (r === undefined) return;
+      restartNeeds.reload = !r || Number(r.failed) > 0;
+      if (restartNeeds.reload && dialog && dialog.kind === 'plugins') reloadBox();
+    }
+    function reloadAgain() {
+      return change('pluginReload').then((r) => reloaded(r || { failed: 0 }), () => reloaded(null)).then(() => { if (dialog && dialog.kind === 'plugins') paintDialog(); });
+    }
     function listed(data) {
       if (!dialog || !data || typeof data !== 'object') return;
       const p = plug();
@@ -4253,7 +4395,7 @@
       if (!dialog || dialog.kind !== 'plugins') return;
       listed(data);
       const r = data && data.reload;
-      if (r && Number(r.failed) > 0) { plug().restart = true; reloadBox(); }
+      if (r && typeof r === 'object') reloaded(r);
       paintDialog();
     }
     function refreshList() {
@@ -4261,16 +4403,18 @@
     }
     function reloadBox() {
       plug().box = { title: 'Reload plugins', message: "This session couldn't reload its plugins.", detail: [], closeLabel: 'Cancel',
-        actions: [{ label: 'Try again', primary: true, run: () => { plug().box = null; paintDialog(); change('pluginReload').then((r) => { if (r && Number(r.failed) > 0) reloadBox(); else plug().restart = false; paintDialog(); }, () => { reloadBox(); paintDialog(); }); } },
+        actions: [{ label: 'Try again', primary: true, run: () => { plug().box = null; paintDialog(); reloadAgain(); } },
           { label: 'Restart Claude', run: () => restartClaude() }] };
     }
+    /* Restart, as the panel's: Claude Code is asked to restart and the Plugins dialog closes at once. A restart that does
+       not happen is said under the message box, worded as the panel words one asked for from a memory file's notification. */
     function restartClaude() {
-      const p = plug();
-      p.box = null;
-      p.restarting = true;
-      paintDialog();
-      change('restart').then(() => { p.restarting = false; p.restart = false; paintDialog(); refreshList(); },
-        (err) => { p.restarting = false; p.box = { title: "Claude Code couldn't be restarted.", message: String(err.message || '').split('\n')[0], detail: [], actions: [], closeLabel: 'Close' }; paintDialog(); });
+      if (dialog && dialog.kind === 'plugins') closeDialog();
+      change('restart').then(() => forgetRestartNeeds(), (err) => {
+        /* One the engine refused ran nothing; one that ended the program and could not start another still ended it. */
+        if (!(err && err.code === 'busy')) forgetRestartNeeds();
+        if (typeof deps.notice === 'function') deps.notice(`Couldn’t restart Claude: ${String((err && err.message) || 'failed').split('\n')[0]}`);
+      });
     }
     /* A step of a failure box's button. */
     function step(s, action, error) {
@@ -4376,8 +4520,10 @@
         paintDialog();
       });
     }
-    /* Update, as the panel's row menu has it: a plugin that changed asks to restart Claude; one that did not says why
-       under its row. */
+    /* Update, as the panel's row menu has it: a plugin that changed is loaded again, the engine telling the programs
+       after the update as the panel reloads the session's plugins then, and asks to restart Claude only when that did
+       not go; one that did not change says why under its row. What the program said of the update is the answer's
+       `update`. */
     function updatePlugin(row) {
       const p = plug();
       if (p.busy.size) return;
@@ -4385,8 +4531,11 @@
       p.rowNote = null;
       paintDialog();
       change('pluginUpdate', { id: row.id, ...(row.scope ? { scope: row.scope } : {}) }).then((r) => {
-        if (r && r.needsRestart) p.restart = true;
-        else p.rowNote = { id: row.id, text: updateNote(row.name, r) };
+        const u = r && r.update && typeof r.update === 'object' ? r.update : r || {};
+        if (u.needsRestart) {
+          if (r && r.reload && typeof r.reload === 'object') reloaded(r.reload);
+          else reloadAgain();
+        } else p.rowNote = { id: row.id, text: updateNote(row.name, u) };
         refreshList();
       }, (err) => {
         p.box = { title: `${row.name} wasn't updated.`, message: 'Try again, or copy the error to see what happened.', detail: [pluginName(row.id)], closeLabel: 'Cancel',
@@ -4419,7 +4568,9 @@
       paintDialog();
       change('pluginOptionsSave', { id: o.id, values }).then((r) => {
         if (p.options === o) p.options = null;
-        if (r && r.needsRestart) p.restart = true;
+        /* As the panel's savePluginOptions(): the options wait for a new program, and the session's plugins are loaded
+           again. */
+        if (r && r.needsRestart) { restartNeeds.options = true; reloadAgain(); }
         refreshList();
       }, (err) => {
         const refused = err && err.refused && typeof err.refused === 'object' ? err.refused : null;
@@ -4530,9 +4681,9 @@
       watchPending(t.pending);
       const tab = dialog ? dialog.tab : 'plugins';
       const out = [];
-      if (p.restart) {
+      if (restartNeeded()) {
         const n = el('div', 'cl-restart');
-        n.append(statusLine('Restart Claude to apply plugin changes', 'cl-restart-text'), button('cl-action primary', p.restarting ? 'Restarting…' : 'Restart', () => restartClaude()));
+        n.append(statusLine('Restart Claude to apply plugin changes', 'cl-restart-text'), button('cl-action primary', 'Restart', () => restartClaude()));
         out.push(n);
       }
       const bar = el('div', 'cl-tabs');
@@ -4576,21 +4727,24 @@
         out.push(bar, form);
         if (p.focusMarket) { p.focusMarket = false; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { const i = dialog && dialog.content.querySelector('.cl-market-input'); if (i) i.focus(); }); }
       } else out.push(bar, searchBox(search));
-      const busyAny = p.busy.size > 0 || !!p.restarting;
+      const busyAny = p.busy.size > 0;
       const pluginRow = (r) => {
         const li = el('li', 'cl-plugin');
         li.dataset.installedId = r.id;
         const top = el('div', 'cl-plugin-top');
         const busy = p.busy.get(r.id);
         const name = el('span', `cl-plugin-name${r.enabled ? '' : ' off'}`, r.name);
-        if (r.dot) {
+        /* While the plugin is worked on, its status dot after the name is the turning ring (data-busy), named for what is
+           done (Working…, Uninstalling…, Updating…), as the panel's new look draws it, with no words beside it. */
+        if (r.dot || busy) {
           const dot = el('span', `cl-plugin-dot ${r.state}`);
+          const said = busy || r.statusText;
           dot.setAttribute('role', 'img');
-          dot.setAttribute('aria-label', r.statusText);
-          dot.title = r.statusText;
+          dot.setAttribute('aria-label', said);
+          dot.title = said;
+          if (busy) dot.setAttribute('data-busy', '');
           name.append(dot);
         }
-        if (busy) { const w = el('span', 'cl-plugin-busy', busy); w.setAttribute('role', 'status'); name.append(w); }
         const acts = el('span', 'cl-plugin-actions');
         acts.append(switchOf({ on: r.enabled, label: `Enable ${r.name}`, locked: r.lockText, busy: busyAny,
           onToggle: (want) => (!want && r.projectEnabled ? teamOff(r) : toggle(r, want)) }));
@@ -5358,7 +5512,7 @@
        /skills opens the Slash commands dialog with the skills first (claude-slash-dialog.js), as the panel opens it. */
     const OPENERS = Object.freeze({ tasks: 'openTasks', model: 'openModels', context: 'openContext', skills: 'openSkills' });
     const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone', 'claudeHeld', 'claudeHeldMessages',
-      'claudeAlwaysDeliver', 'claudeAnswerHeldDone', 'claudeStopAlwaysDeliverDone', 'claudeBypassSwitchDone', 'claudeSignIn', 'claudeSignInState']);
+      'claudeAlwaysDeliver', 'claudeAnswerHeldDone', 'claudeStopAlwaysDeliverDone', 'claudeBypassSwitchDone', 'claudeSignIn', 'claudeSignInState', 'claudeProgram']);
     post({ type: 'claudeReady' });
     return {
       handles: (type) => TYPES.has(type),
@@ -5385,6 +5539,8 @@
           if (opener) { if (typeof deps[opener] === 'function') deps[opener](page); } else if (kind === 'outputStyle') openStyleMenu(); else openDialog(kind, page, m);
         }
         else if (m.type === 'claudeSignIn' || m.type === 'claudeSignInState') { if (signInPage) signInPage.onMessage(m); }
+        /* The conversation runs a new program: what the one before needed to take plugin changes up is gone with it. */
+        else if (m.type === 'claudeProgram') forgetRestartNeeds();
         else if (m.type === 'claudeDialog') onDialogData(m);
         else if (m.type === 'claudeOpDone') changed(m);
         else if (m.type === 'claudeHeld') {
@@ -5440,6 +5596,6 @@
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
     tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, styleRows, styleStep, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
-    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, timeLeft, usageView, waitingUsageView, USAGE_NONE, USAGE_NOT_YET, USAGE_LOADING,
+    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, timeLeft, usageView, waitingUsageView, insightsView, fixWords, INSIGHT_SHOWN, USAGE_NONE, USAGE_NOT_YET, USAGE_LOADING,
     MANAGE_USAGE, LOADING_LINE, settleDialogs, create };
 }));

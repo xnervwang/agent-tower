@@ -1,0 +1,64 @@
+{
+  "module": "steward_table",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": ""
+  },
+  "calls": [
+    {
+      "function": "claude_data_dir",
+      "args": []
+    },
+    {
+      "function": "supervisors_dir",
+      "args": []
+    },
+    {
+      "function": "supervisors_dir",
+      "args": [
+        "{ROOT}/data"
+      ]
+    },
+    {
+      "function": "supervisors_dir",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "claude_plans",
+      "args": []
+    },
+    {
+      "function": "claude_plans",
+      "args": [
+        "{ROOT}/data"
+      ]
+    },
+    {
+      "function": "claude_plans",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "claude_plans",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "supervisors_dir",
+      "kwargs": {
+        "data": "{ROOT}/data"
+      }
+    },
+    {
+      "function": "claude_plans",
+      "kwargs": {
+        "data": "{ROOT}/data"
+      }
+    }
+  ]
+}

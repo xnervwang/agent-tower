@@ -1,0 +1,19 @@
+{
+  "id": "claude-peer-colors",
+  "what": "The round marks of other conversations' senders: the first letter of the sender's name in white on a colour of a fixed palette, taken in turn by each sender in the order it first speaks in the conversation, the same sender always the same colour, the order kept for the conversation on the whole machine; a supervisor's message keeps its purple; after the window reloads the conversation drawn again from its transcript, and after a second reload, the same; in a dark and a light theme; a long conversation whose page draws its latest turns first keeps its senders' colours after a reload, and Show older messages leaves them as they are while a sender first drawn there takes the next colour",
+  "steps": [
+    "claude-peer-colors"
+  ],
+  "looks": [
+    "claude-peer-colors-01-dark",
+    "claude-peer-colors-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

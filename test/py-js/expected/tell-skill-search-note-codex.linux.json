@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` in a shell command: it lists the skills here that match best; pick the one that fits and open its SKILL.md and follow it. The agent-work-plan:skill-search skill says how to pick keywords."
+  },
+  {
+   "value": "To find a skill for a new task, or for a procedure you do not know well, run `cmd <keywords>` in a shell command: it lists the skills here that match best; pick the one that fits and open its SKILL.md and follow it. In PowerShell, put & and a space in front of the command. The agent-work-plan:skill-search skill says how to pick keywords."
+  }
+ ]
+}

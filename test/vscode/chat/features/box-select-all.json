@@ -1,0 +1,20 @@
+{
+  "id": "box-select-all",
+  "what": "Select All in the message box on a Claude Code, a Codex and an OpenCode page: Ctrl+A (Cmd+A on a Mac) selects every word of the box and is not sent on to VS Code, so no select all of its own comes back to the page a moment later; on the Claude Code page, after the command menu opened with / and closed with Esc, the box emptied with Select All and Backspace takes an @READ typed at once whole, with the list of files open, and a /st typed at once whole, with the command menu open. chat/test/ui/box-select-all.test.js covers which chord is Select All on which system",
+  "steps": [
+    "box-select-all"
+  ],
+  "looks": [
+    "bsa1-claude-at-list"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

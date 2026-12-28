@@ -1,0 +1,24 @@
+{
+  "id": "codex-busy-foot",
+  "what": "During a turn, the button row under a Codex conversation's message box matches Codex's own page. If the box is empty, the stop button is last. Words or an attachment in the box replace the stop button with Queue (Steer when messages sent during a turn join that turn); when Queue or Steer is shown, Esc still stops the turn: a first press arms it with no visible change, and a second stops it; with no turn running, the send button is last in the row (cx-approval-typed checks, on Codex's own page and on Agent Tower's, the last button and what a click on it does: with the box empty, with text typed and then removed, with only a long paste kept as an attachment, and in steer mode)",
+  "steps": [
+    "cx-approval-typed"
+  ],
+  "looks": [
+    "cx-approval-typed-official-foot-idle",
+    "cx-approval-typed-official-foot-running",
+    "cx-approval-typed-official-foot-typed",
+    "cx-approval-typed-official-foot-attached",
+    "cx-approval-typed-official-foot-steer",
+    "cx-approval-typed-tower-foot-idle",
+    "cx-approval-typed-tower-foot-running",
+    "cx-approval-typed-tower-foot-typed",
+    "cx-approval-typed-tower-foot-attached",
+    "cx-approval-typed-tower-foot-steer"
+  ],
+  "settings": [
+    "agentTower.chat.codex.followUpQueueMode"
+  ],
+  "commands": [],
+  "views": []
+}

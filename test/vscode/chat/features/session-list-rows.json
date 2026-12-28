@@ -1,0 +1,20 @@
+{
+  "id": "session-list-rows",
+  "what": "Agent Tower's session list with the chat's conversations: the one open here and those closed here, each row's dot, those open in another window dimmed with that window in the hover, in both themes and a narrow side bar",
+  "steps": [
+    "sessions"
+  ],
+  "looks": [
+    "06-sessions",
+    "06-sessions-dark",
+    "06a-sessions-elsewhere",
+    "06b-sessions-hover",
+    "06c-sessions-light",
+    "06d-sessions-narrow"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

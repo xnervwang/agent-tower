@@ -1,0 +1,19 @@
+{
+  "id": "reply-row-marks",
+  "what": "The row under each block of a reply on a Claude Code and an OpenCode page: while three blocks stream in slowly and as the turn ends, no block's time line moves sideways; at rest every block's time line starts at its words' left edge, all of them lined up, a line of its own over the words, and the block's Copy and Bookmark sit at the right end of their row under the words and show at rest only under the last reply; with the pointer on a block's words its Copy and Bookmark show and the pointer meets each at its centre; a click with the mouse at Bookmark's centre bookmarks the block and the Bookmarks panel lists one more entry, and that entry and Show in session bring the log back to the block; with the log 280, 230 and 190 pixels wide each block's line is one line, not cut short, from its words' edge, its Copy and Bookmark at the right end of their row under the words, taking the pointer at their centres, and the turn's figures on the line take the pointer for their hover",
+  "steps": [
+    "reply-row-marks"
+  ],
+  "looks": [
+    "reply-row-marks-01-claude",
+    "reply-row-marks-02-opencode"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

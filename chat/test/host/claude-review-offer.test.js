@@ -66,6 +66,19 @@ test('nothing is run for a workspace not trusted, a folder outside the workspace
   assert.equal(await R.create({ run: r.run }).ask({ ...asked, folders: [CWD] }), 42);
 });
 
+test('a conversation in the real path of a workspace folder named through a symbolic link is in the workspace', async (t) => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'review-offer-linked-')));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(base, 'real', 'proj'), { recursive: true });
+  fs.symlinkSync(path.join(base, 'real'), path.join(base, 'link'), 'dir');
+  const real = path.join(base, 'real', 'proj'), link = path.join(base, 'link', 'proj');
+  for (const [cwd, folders] of [[real, [link]], [link, [real]]]) {
+    const r = runner();
+    assert.equal(await R.create({ run: r.run }).ask({ cwd, trusted: true, folders }), 42, `${cwd} in ${folders[0]}`);
+    assert.deepEqual(r.calls.map((c) => c.cwd), [cwd, cwd], 'git and gh run in the conversation\'s folder');
+  }
+});
+
 test('no branch checked out, git failing, or gh failing or not there: null', async () => {
   for (const [branch, gh] of [['HEAD\n', '{}'], [null, '{}'], ['', '{}']]) {
     const r = runner({ branch, gh });

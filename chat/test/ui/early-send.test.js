@@ -22,9 +22,10 @@ const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 
@@ -263,10 +264,10 @@ test('the host answers the page\'s ready with every message the page waits for',
 });
 
 test('chat.js makes its keeping after its own message listener, takes the inline script\'s press and tells it each message\'s type after that listener', () => {
-  const main = PAGE.indexOf("window.addEventListener('message', (e) => gate.put(e.data || {}));");
+  const main = PAGE.indexOf('    gate.put(m);\n  });');
   const made = PAGE.indexOf('window.EarlySend.create({ win: window, input, form, update: () => updateMenu(), keeper: window.ChatEarlyKeys })');
   const told = PAGE.indexOf("window.addEventListener('message', (e) => ES2.hear((e.data || {}).type));");
-  const ready = PAGE.lastIndexOf("api.postMessage({ type: 'ready', tz, bookmarks: [...marked] });");
+  const ready = PAGE.lastIndexOf("api.postMessage({ type: 'ready', tz, bookmarks: [...marked], tellsTaken: true });");
   assert.ok(main > 0 && made > main && told > made && ready > told, { main, made, told, ready });
   assert.ok(pageAt('early-send.js') > 0 && pageAt('early-send.js') < pageAt('chat.js'), 'loaded before the page script');
 });

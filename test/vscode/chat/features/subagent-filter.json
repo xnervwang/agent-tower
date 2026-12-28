@@ -1,0 +1,17 @@
+{
+  "id": "subagent-filter",
+  "what": "The subagent filter, shown once a subagent did something, its pill named and hovered in the same words whichever view it shows: its menu lists All, Main and each subagent; Main hides what subagents did and folds the calls that started them, a subagent's entry shows only its rows, and under All the log comes back to where it was",
+  "steps": [
+    "fake-chat",
+    "subagent",
+    "timeline-rows"
+  ],
+  "looks": [
+    "04t-subagents-hidden",
+    "04f3-subagents-hidden",
+    "tt04-subagent-pill"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

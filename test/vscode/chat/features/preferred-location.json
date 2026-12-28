@@ -1,0 +1,12 @@
+{
+  "id": "preferred-location",
+  "what": "Where Open (the editor title bar's button) shows the chat, a chat tab or the chat sidebar, as agentTower.chat.preferredLocation says; the commands that start a conversation in a new tab set it to panel, Open the Chat Sidebar to sidebar",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.preferredLocation"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "No window step changes where Open shows the chat. chat/test/host/open-where.test.js covers what Open does with each value and on a chat tab's own title bar, and which commands set the setting."
+}

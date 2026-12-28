@@ -1,0 +1,79 @@
+{
+ "module": "nudge-work-plan",
+ "files": {
+  "data/y.offered": "",
+  "afile": "x"
+ },
+ "calls": [
+  {
+   "function": "offer_once",
+   "args": [
+    {},
+    "{ROOT}/data/x.json",
+    0,
+    5,
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    }
+   ]
+  },
+  {
+   "function": "offer_once",
+   "args": [
+    {},
+    "{ROOT}/data/x.json",
+    5,
+    0,
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    }
+   ]
+  },
+  {
+   "function": "offer_once",
+   "args": [
+    {},
+    "{ROOT}/data/y.json",
+    5,
+    5,
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    }
+   ]
+  },
+  {
+   "function": "offer_once",
+   "args": [
+    {},
+    "{ROOT}/afile/x.json",
+    5,
+    5,
+    {
+     "nudgeMinChanges": 2,
+     "brief": true,
+     "offerMinToolCalls": 1,
+     "offerMinTurns": 1
+    }
+   ]
+  },
+  {
+   "function": "offer_once",
+   "args": [
+    {},
+    "{ROOT}/data/x.json",
+    5,
+    5,
+    {}
+   ]
+  }
+ ]
+}

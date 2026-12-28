@@ -1,0 +1,18 @@
+{
+  "id": "claude-menu-reopen",
+  "what": "A Claude Code conversation's command menu at the sizes and scroll of Claude Code's panel's new look: a section's name at 12/13 of the rows' text in weight 500, the words beside a row's name at .85 of it and Switch model's model at 12/13 of it; scrolled down, closed and opened again it starts at its top, and the keys bring the lit row into view, the first row with the list at its top and the last with the list at its end, the program's version under it in view",
+  "steps": [
+    "t1-menu-picks"
+  ],
+  "looks": [
+    "t1-menu-05-reopened",
+    "t1-menu-06-last-row"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

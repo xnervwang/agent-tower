@@ -1,0 +1,15 @@
+{
+  "id": "codex-compare",
+  "what": "Each made-up Codex conversation of test/vscode/chat/compare/ opens in Codex's own page (the official extension installed beside Agent Tower) and in Agent Tower's Codex page, each alone in an editor tab of the same width, with a picture of each at the start and at each place the case names, for reading the two side by side; one step shows the conversations as written and another the work items, and each runs only if the run's list of steps includes it",
+  "steps": [
+    "cx-compare",
+    "cx-compare-work-items"
+  ],
+  "looks": [
+    "cx-compare-last",
+    "cx-compare-work-items-last"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

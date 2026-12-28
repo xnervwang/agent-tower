@@ -1,0 +1,12 @@
+{
+  "module": "scheduling",
+  "env": {"AGENT_TOWER_HOST_HOME":"{ROOT}/host"},
+  "files": {"host/schedules/requests/other.json":"{\"format\": 1}\n","host/schedules/requests/other.result.json":"{\"outcome\": \"submitted\"}\n"},
+  "calls": [
+    {"function":"request","args":["list","claude:5e000000-0000-4000-8000-0000000000e1",{}],"kwargs":{"via":"command","wait":0.3}},
+    {"function":"request","args":["create","codex:thread-1",{"name":"Codex check","prompt":"Look at the queue.","every_minutes":30,"tz":"UTC"}],"kwargs":{"zone":"Europe/Paris","wait":1.25}},
+    {"function":"request","args":["delete","opencode:ses_x",{"id":"abcdef012345"}],"kwargs":{"wait":0.1,"claimed_wait":0.1,"env":{"AGENT_TOWER_HOST_HOME":"{ROOT}/other-host"}}},
+    {"function":"request","args":["update","antigravity:c",{"id":"abcdef012345"}],"kwargs":{"via":null,"zone":null,"wait":-1}},
+    {"function":"requests_dir","args":[]}
+  ]
+}

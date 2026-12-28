@@ -161,7 +161,7 @@ module.exports = async ({ eq, tmp }) => {
       const c = await engine.createSession(tmp('auto-model-none-work'), {});
       await withTimeout(c.start(), 10000, 'the start');
       const m = modeOf(c);
-      eq([m.value, fake.asked, m.values, m.unavailable], ['default', [], ['default', 'acceptEdits', 'plan'], []],
+      eq([m.value, fake.asked, m.values, m.unavailable], ['default', [], ['default', 'acceptEdits', 'plan', 'bypassPermissions'], []],
         'where no model is marked as running auto mode, the mode menu has no auto mode at all, as in Claude Code\'s menu');
     } finally { await engine.dispose(); }
   }

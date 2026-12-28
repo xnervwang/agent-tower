@@ -45,7 +45,7 @@ const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./ma
 const { named } = require('./items');
 const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, forWindow, HOST_ENV, HOSTS_DIR } = require('./holders');
 const { configFor, windowFor, tidy } = require('./codex-config');
-const { commandProcesses } = require('./background');
+const { commandProcessesAway } = require('./background');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const listFiles = require('./list-files');
@@ -66,7 +66,7 @@ const brand = require('../../../chat/src/brand');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
-const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'holdsFirstMessage', 'resumable', 'memories']);
+const REMOTE_FIELDS = Object.freeze(['runsNow', 'runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'holdsFirstMessage', 'resumable', 'memories']);
 const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
   'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge', 'retrySafetyBuffered', 'stopSubagents', 'listModels']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
@@ -236,15 +236,118 @@ function codexExtension(home = os.homedir()) {
 }
 
 /*
+ * The places Codex's installers put the program, for a VS Code started before one of them put it on PATH, as one
+ * installed from its terminal is: the folder of OpenAI's install script (CODEX_INSTALL_DIR, else ~/.local/bin; on
+ * Windows CODEX_INSTALL_DIR, else %LOCALAPPDATA%\Programs\OpenAI\Codex\bin), npm's global folder (the prefix the user
+ * set, ~/.npm-global, on Windows %APPDATA%\npm, whose codex.cmd stands for the codex.exe it runs), Homebrew's
+ * /opt/homebrew/bin and /usr/local/bin.
+ */
+function installedPrograms({ env = process.env, platform = process.platform, home = os.homedir(), read } = {}) {
+  const text = (v) => (typeof v === 'string' ? v.trim() : '');
+  const { npmPrefix } = require('../claude/launch');
+  const prefix = npmPrefix({ env, home, read });
+  if (platform === 'win32') {
+    const p = path.win32;
+    const local = text(env.LOCALAPPDATA) || p.join(home, 'AppData', 'Local');
+    const appData = text(env.APPDATA) || p.join(home, 'AppData', 'Roaming');
+    return [
+      p.join(text(env.CODEX_INSTALL_DIR) || p.join(local, 'Programs', 'OpenAI', 'Codex', 'bin'), 'codex.exe'),
+      ...(prefix ? [p.join(prefix, 'codex.cmd')] : []),
+      p.join(appData, 'npm', 'codex.cmd'),
+    ];
+  }
+  const p = path.posix;
+  return [
+    p.join(text(env.CODEX_INSTALL_DIR) || p.join(home, '.local', 'bin'), 'codex'),
+    ...(prefix ? [p.join(prefix, 'bin', 'codex')] : []),
+    p.join(home, '.npm-global', 'bin', 'codex'),
+    '/opt/homebrew/bin/codex',
+    '/usr/local/bin/codex',
+  ];
+}
+
+/* Whether `f` is a file a process can be started from; on Windows any file. `fsx` is fs, for the checks. */
+function startable(f, platform, fsx = fs) {
+  let st;
+  try { st = fsx.statSync(f); } catch (_) { return false; }
+  if (!st.isFile()) return false;
+  if (platform === 'win32') return true;
+  try { fsx.accessSync(f, fs.constants.X_OK); return true; } catch (_) { return false; }
+}
+
+/* The names OpenAI's desktop app has had on macOS: ChatGPT.app, and Codex.app before it, which an app installed under
+   that name keeps, as Sparkle updates it in place. */
+const DESKTOP_APPS = ['ChatGPT.app', 'Codex.app'];
+/* The name of each folder the Windows app copies its programs into: 16 lowercase hex digits of their digest. */
+const DESKTOP_COPY = /^[0-9a-f]{16}$/;
+
+/*
+ * The codex OpenAI's ChatGPT desktop app ships, which it does not put on PATH. On macOS the app's
+ * Contents/Resources/codex-cli/bin/codex, the entry point its codex-package.json names, for each of DESKTOP_APPS in
+ * /Applications, then ~/Applications. On Windows the app is an MSIX package, whose files under WindowsApps it does not
+ * run: it copies codex.exe with the programs it needs beside it to %LOCALAPPDATA%\OpenAI\Codex\bin\<DESKTOP_COPY>\ and
+ * runs that copy, making a folder of another name when its codex changes and removing the old one when it can; the
+ * newest such folder that holds codex.exe is taken. None elsewhere. Each call looks again.
+ *   applications   in place of /Applications, and fsx (fs) for the checks
+ */
+function desktopPrograms({ env = process.env, platform = process.platform, home = os.homedir(), applications = '/Applications', fsx = fs } = {}) {
+  if (platform === 'darwin') {
+    const p = path.posix;
+    return DESKTOP_APPS.flatMap((app) => [applications, p.join(home, 'Applications')].map((dir) => p.join(dir, app, 'Contents', 'Resources', 'codex-cli', 'bin', 'codex')));
+  }
+  if (platform !== 'win32') return [];
+  const p = path.win32;
+  const local = (typeof env.LOCALAPPDATA === 'string' && env.LOCALAPPDATA.trim()) || p.join(home, 'AppData', 'Local');
+  const bin = p.join(local, 'OpenAI', 'Codex', 'bin');
+  let names;
+  try { names = fsx.readdirSync(bin); } catch (_) { return []; }
+  let newest = '';
+  let at = -Infinity;
+  for (const name of names) {
+    if (!DESKTOP_COPY.test(name)) continue;
+    const dir = p.join(bin, name);
+    let st;
+    try { st = fsx.statSync(dir); } catch (_) { continue; }
+    if (!st.isDirectory() || !startable(p.join(dir, 'codex.exe'), platform, fsx)) continue;
+    if (st.mtimeMs > at) { newest = p.join(dir, 'codex.exe'); at = st.mtimeMs; }
+  }
+  return newest ? [newest] : [];
+}
+
+/* The first of desktopPrograms() that can be started, or ''. */
+function desktopCodex(o = {}) {
+  const platform = o.platform || process.platform;
+  return desktopPrograms(o).find((f) => startable(f, platform, o.fsx || fs)) || '';
+}
+
+/* The first of installedPrograms() that can be started without a shell: a codex.cmd stands for the codex.exe behind it
+   (cmdTarget), and one that runs none is passed over into `skipped`. */
+function installedCodex({ env = process.env, platform = process.platform, arch = process.arch, home = os.homedir(), skipped = [], read } = {}) {
+  for (const f of installedPrograms({ env, platform, home, read })) {
+    if (!startable(f, platform)) continue;
+    if (!/\.cmd$/i.test(f)) return f;
+    const exe = cmdTarget(f, { arch });
+    if (exe) return exe;
+    skipped.push(f);
+  }
+  return '';
+}
+
+/*
  * The codex a channel that names none runs: the one Codex's VS Code extension ships, which its panel runs (it runs its
  * chatgpt.cliExecutable setting when that is set, as a channel here runs the program it names, and never one on PATH),
- * else the first codex on PATH (onPath, which fills `skipped`). The engine's program() and the window's work plan pass
- * (chat/src/host/codex-work-plan.js) both pick it here, so the plugin is installed by the program the conversations run.
- * `extension` is the folder VS Code reports for Codex's extension (ctx.codexSettings().extensionPath): VS Code started
- * with --extensions-dir keeps its extensions outside the home folder, where codexExtension() does not look.
+ * else the first codex on PATH (onPath, which fills `skipped`), else one where Codex's installers put it
+ * (installedCodex), else the one OpenAI's ChatGPT desktop app ships (desktopCodex): a codex the user installed for the
+ * terminal is the one a terminal there runs, and comes before one an app brought along. Each is looked for at each
+ * call, so a codex installed meanwhile, or a new copy the desktop app made, is found without a reload. The engine's
+ * program() and the window's work plan pass (chat/src/host/codex-work-plan.js) both pick it here, so the plugin is
+ * installed by the program the conversations run. `extension` is the folder VS Code reports for Codex's extension
+ * (ctx.codexSettings().extensionPath): VS Code started with --extensions-dir keeps its extensions outside the home
+ * folder, where codexExtension() does not look. `applications` and `fsx` go to desktopPrograms(), for the checks.
  */
-function defaultProgram({ env = process.env, platform = process.platform, arch = process.arch, home = os.homedir(), skipped = [], extension = '' } = {}) {
-  return bundledCodex(extension, { platform, arch }) || bundledCodex(codexExtension(home), { platform, arch }) || onPath(env, platform, { arch, skipped }) || '';
+function defaultProgram({ env = process.env, platform = process.platform, arch = process.arch, home = os.homedir(), skipped = [], extension = '', applications, fsx } = {}) {
+  return bundledCodex(extension, { platform, arch }) || bundledCodex(codexExtension(home), { platform, arch }) || onPath(env, platform, { arch, skipped })
+    || installedCodex({ env, platform, arch, home, skipped }) || desktopCodex({ env, platform, home, applications, fsx }) || '';
 }
 
 /* The folder of Codex's extension the window's VS Code reports, as ctx.codexSettings() gives it, or ''. */
@@ -280,14 +383,16 @@ function modelInfoOf(m) {
  * and skillsListBudget and disabledSkills, written into Codex's config.toml (skill-settings.js); followUpQueueMode,
  * what a message sent while a turn runs does, and reviewDelivery, where /review runs (conversation.js); and timeZone,
  * the reader's time zone, which each message tells Codex (tellTimeZone is for the work plan plugin's own sentence,
- * plugin.js). For tests also spawn, proc (the /proc folder), hostPid (in place of this extension host's pid), home,
- * version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of LEAVING_WAIT_MS), moveWaitMs (in place of
- * MOVE_WAIT_MS), serverIdleMs (in place of SERVER_IDLE_MS), quietListMs (in place of QUIET_LIST_MS), initTimeoutMs
- * (how long an app-server has to answer initialize: app-server.js), outputSchedule(fn, ms) (in place of setTimeout for
- * the waits after which what a running command printed is passed on, returning a function that calls one off:
- * live-output.js), relaunchLookMs (in place of conversation.js RELAUNCH_LOOK_MS), alive(pid) (whether a process runs,
- * where there is no /proc to read), platform and arch (in place of process.platform and process.arch, for finding the
- * program; platform also for whether /proc is read for commands left running, src/engines/codex/background.js).
+ * plugin.js). In the conversation host also journalMark(id), its mark of its journal of conversation `id`, which each
+ * checkpoint keeps (checkpointOf). For tests also spawn, proc (the /proc folder), hostPid (in place of this extension
+ * host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of LEAVING_WAIT_MS),
+ * moveWaitMs (in place of MOVE_WAIT_MS), serverIdleMs (in place of SERVER_IDLE_MS), quietListMs (in place of
+ * QUIET_LIST_MS), initTimeoutMs (how long an app-server has to answer initialize: app-server.js), outputSchedule(fn,
+ * ms) (in place of setTimeout for the waits after which what a running command printed is passed on, returning a
+ * function that calls one off: live-output.js), relaunchLookMs (in place of conversation.js RELAUNCH_LOOK_MS),
+ * alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of process.platform
+ * and process.arch, for finding the program; platform also for whether /proc is read for commands left running,
+ * src/engines/codex/background.js).
  */
 function createEngine(ctx = {}) {
   /* The window and the conversation host both name the engine at the start of each line it logs. */
@@ -388,14 +493,37 @@ function createEngine(ctx = {}) {
      (checkpoint.js), built from its open conversations (conversation.js durable()). */
   const savers = new WeakMap();
   const saverOf = (h) => (h && savers.get(h)) || null;
+  /* Whether a line of the output of `h`, or of any other app-server of this engine, is being taken now. */
+  const reading = (h) => (!!h && !!h.rpc && h.rpc.inLine) || [...servers.values()].some((e) => !!e.handle && !!e.handle.rpc && e.handle.rpc.inLine)
+    || [...retiring.keys()].some((x) => !!x.rpc && x.rpc.inLine);
+  /*
+   * The conversation host's mark of its journal of conversation `c` (ctx.journalMark), taken with the checkpoint's
+   * `offset`: every event of the output before that byte has been given, and none after it, so that a later host that
+   * takes the app-server on cuts the journal there and has what follows told again (adoptNow() resumesAt). None while
+   * `c` holds what a command printed for an event still to come (live-output.js), which comes from lines before
+   * `offset`; none from a host that keeps no journal, or has no record of the conversation.
+   */
+  function markOf(c) {
+    if (typeof ctx.journalMark !== 'function' || (typeof c._holdsOutput === 'function' && c._holdsOutput())) return null;
+    try {
+      const m = ctx.journalMark(c.id);
+      return m && typeof m === 'object' ? m : null;
+    } catch (e) { log(`the journal mark of ${c.id}: ${e.message}`); return null; }
+  }
   function checkpointOf(h) {
     const entry = entryOf.get(h);
     if (!entry || h.exited || !h.durable) return null;
+    /* While a line is being taken `offset` is already past it, and the events of that line may not all have been given:
+       the checkpoint then has no marks, and is written again once the line is handled. */
+    const mid = typeof ctx.journalMark === 'function' && reading(h);
+    if (mid) { const sv = saverOf(h); if (sv) sv.saveAfter(); }
     const threads = {};
     for (const c of open.values()) {
       if (c._server !== h || typeof c._durable !== 'function') continue;
       if ((typeof c.standsBy === 'function' && c.standsBy()) || (typeof c.sendBlocked === 'function' && c.sendBlocked())) continue;
-      threads[c.id] = c._durable();
+      const t = c._durable();
+      const mark = mid ? null : markOf(c);
+      threads[c.id] = mark ? { ...t, mark } : t;
     }
     return { engine: ID, format: checkpoint.FORMAT, channel: entry.channel.name, launch: launchKey(entry.channel), hostPid, suspended: false, info: h.info || {},
       offset: h.rpc ? h.rpc.offset : 0, nextId: h.rpc ? h.rpc.nextId : 1, threads };
@@ -696,7 +824,7 @@ function createEngine(ctx = {}) {
     const entry = { channel, ready: null, handle: null, usedAt: Date.now() };
     entry.ready = (async () => {
       const launch = launchOf(channel, { program: channel.program ? '' : await program(), args: ['app-server'], baseEnv });
-      if (!launch) throw new EngineError('notFound', `Codex is not installed: no codex program on PATH or in Codex's VS Code extension. ${programCheck.INSTALL}`);
+      if (!launch) throw programCheck.notInstalled(ctx.platform || process.platform);
       /* A channel's own program given as npm's codex.cmd: on Windows a script starts only through a shell, which neither
          this window nor a runner uses, so the codex.exe it runs is started instead. */
       if ((ctx.platform || process.platform) === 'win32' && /\.cmd$/i.test(launch.command)) {
@@ -707,7 +835,7 @@ function createEngine(ctx = {}) {
       }
       /* A program that cannot be started is said before a start, naming it and its setting (program-check.js). */
       const why = programCheck.unusable(launch.command, { platform: ctx.platform || process.platform, env: launch.env });
-      if (why) throw programCheck.notStarted(channel, launch.command, why);
+      if (why) throw programCheck.notStarted(channel, launch.command, why, { platform: ctx.platform || process.platform });
       let handle = null;
       handle = await startAppServer({ program: launch.command, args: launch.args, env: { ...launch.env, [HOST_ENV]: String(hostPid) } }, {
         clientInfo: { name: 'agent_tower', title: 'Agent Tower', version },
@@ -832,6 +960,13 @@ function createEngine(ctx = {}) {
     return s._approvalConfig.get(cwd);
   }
   const folderConfig = (s, cwd) => configReading(s, cwd).then((r) => r.config || null);
+  /* The parts of a new conversation the window's settings fix (codexSettings() newModel, newEffort): { model, effort }. */
+  const fixedNew = () => {
+    let set = null;
+    try { set = typeof ctx.codexSettings === 'function' ? ctx.codexSettings() : null; } catch (_) { set = null; }
+    const v = (k) => !!(set && typeof set[k] === 'string' && set[k].trim());
+    return { model: v('newModel'), effort: v('newEffort') };
+  };
   /* Clears what handle `s` has cached from config.toml for new conversations (configReading(), folderless(),
      permission-picks.js), once the engine has written the file. */
   const forgetConfig = (s) => { if (s) { s._approvalConfig = null; s._noFolderConfig = null; s._permissionPicks = null; } };
@@ -841,17 +976,24 @@ function createEngine(ctx = {}) {
    * The model and effort picked in a conversation's model menu, saved in config.toml on handle `s` for the
    * conversations started after it, the way setDefaultModelConfig in Codex's composer saves them. The keys are model and
    * model_reasoning_effort, in the profile that config.toml selects, if any; the app-server reads config.toml again.
+   * While the window's settings fix the model or the effort of new conversations (codexSettings() newModel, newEffort),
+   * that key is left as it is: a pick is the conversation's alone then.
    */
   async function keepModel(s, { model, effort }) {
     if (!s || !model) return;
+    const fixed = fixedNew();
+    const writesModel = !fixed.model;
+    const writesEffort = !fixed.effort;
+    if (!writesModel && !writesEffort) return;
     let profile = '';
     try {
       const r = await s.request('config/read', { includeLayers: false, cwd: null });
       profile = r && r.config && typeof r.config.profile === 'string' ? r.config.profile : '';
     } catch (e) { log(`config/read for the profile in use: ${e.message}`); }
     const at = profile ? `profiles.${keyPart(profile)}.` : '';
-    await s.request('config/batchWrite', { edits: [{ keyPath: `${at}model`, value: String(model), mergeStrategy: 'upsert' },
-      { keyPath: `${at}model_reasoning_effort`, value: effort ? String(effort) : null, mergeStrategy: 'upsert' }], filePath: null, expectedVersion: null, reloadUserConfig: true });
+    const edits = writesModel ? [{ keyPath: `${at}model`, value: String(model), mergeStrategy: 'upsert' }] : [];
+    if (writesEffort) edits.push({ keyPath: `${at}model_reasoning_effort`, value: effort ? String(effort) : null, mergeStrategy: 'upsert' });
+    await s.request('config/batchWrite', { edits, filePath: null, expectedVersion: null, reloadUserConfig: true });
     forgetConfig(s);
   }
   /* Whether channel `name` is signed in with ChatGPT. */
@@ -861,14 +1003,25 @@ function createEngine(ctx = {}) {
   }
   /* A new conversation's model and effort (new-choice.js), from config.toml `config` and what `opts` asks for
      ({ model, effort }); the sign-in is read only where it can change the model: a config.toml model on the openai
-     provider that Codex does not list. */
+     provider that Codex does not list. With no effort asked for, opts.effortFor ({ fixed, byModel }, the router's,
+     src/engines/start-choice.js) gives the effort of the model this decides on, where that model takes it: the effort
+     set for new conversations, else the one used last with that model, else config.toml's. `kept` says the effort came
+     from it. */
   async function startChoice(s, name, config, opts = {}) {
     const models = modelsHere(s);
     const c = config || {};
     const own = String(c.model || '');
     const decides = !opts.model && !!own && (c.model_provider == null || c.model_provider === 'openai') && models.some((m) => m && m.isDefault)
       && !models.some((m) => m && (m.id === own || m.model === own));
-    return newChoice({ asked: opts.model || '', askedEffort: opts.effort || '', config: c, models, chatgpt: decides ? await chatgptOn(name) : false });
+    const choice = newChoice({ asked: opts.model || '', askedEffort: opts.effort || '', config: c, models, chatgpt: decides ? await chatgptOn(name) : false });
+    const f = !opts.effort && opts.effortFor && typeof opts.effortFor === 'object' ? opts.effortFor : null;
+    if (!f || !choice.model) return choice;
+    const entry = models.find((m) => m && (m.id === choice.model || m.model === choice.model)) || null;
+    const levels = entry && Array.isArray(entry.supportedReasoningEfforts) ? entry.supportedReasoningEfforts.map((e) => String((e && e.reasoningEffort) || '')) : null;
+    const takes = (e) => !!e && (!levels || levels.includes(e));
+    const byModel = f.byModel && typeof f.byModel === 'object' ? f.byModel : {};
+    const effort = [String(f.fixed || ''), String(byModel[choice.model] || '')].find(takes);
+    return effort ? { ...choice, effort, kept: true } : choice;
   }
   /*
    * The approval settings a new conversation starts with, from `approval` (startSettings()) and Codex's requirements
@@ -1110,7 +1263,7 @@ function createEngine(ctx = {}) {
       windowFrom: (reported) => { const w = windows(); return w && w.from ? w.from(conv, reported) : null; },
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
-      commandProcesses: () => commandProcesses({ proc: ctx.proc || '/proc', roots: [conv && conv._server && conv._server.pid].filter(Boolean), threadId: conv && conv.id }),
+      commandProcesses: () => commandProcessesAway({ proc: ctx.proc || '/proc', roots: [conv && conv._server && conv._server.pid].filter(Boolean), threadId: conv && conv.id }),
       /*
        * A conversation moves between turns. The other channel's app-server is started first, so that a program that
        * does not start or does not answer leaves the conversation where it is. This window's app-server then lets the
@@ -1231,6 +1384,9 @@ function createEngine(ctx = {}) {
       },
     });
     conv.engine = ID;
+    /* Whether the conversation's program runs now (src/engines/contract.js runsNow): the app-server it is loaded in has
+       not exited. */
+    conv.runsNow = () => !!conv._server && !conv._server.exited;
     const added = [];
     for (const more of each('conversation', conv)) {
       for (const [k, v] of Object.entries(more || {})) if (!(k in conv)) { conv[k] = v; added.push(k); }
@@ -1581,9 +1737,13 @@ function createEngine(ctx = {}) {
    * its channel's app-server again if the channel still starts Codex the same way and has no app-server yet. Otherwise
    * it takes no new turn (retiring), and its conversations move to the channel's current app-server as soon as none of
    * their work runs on the old one. Each conversation of its checkpoint comes back open, as the earlier host had it.
-   * Resolves { conversations: [{ conv, replaysTurn }], start() }: start() quietly re-sends the open requests that
-   * predate the replayed output, and replays each app-server's output from the earliest byte one of its conversations
-   * needs.
+   * Resolves { conversations: [{ conv, replaysTurn } or { conv, resumesAt }], start() }: replaysTurn names the turn its
+   * checkpoint has running, which is told again from its first event ('' for none); resumesAt, given instead to one
+   * with no turn running whose checkpoint has a mark of the conversation host's journal, where this host keeps one, is
+   * that mark: the host cuts the journal there, and what came after it is told again as the output is read on, the
+   * checkpoint having been written whether or not the earlier host handed over. start() quietly re-sends the open
+   * requests that predate the replayed output, and replays each app-server's output from the earliest byte one of its
+   * conversations needs.
    */
   async function adoptNow(children = []) {
     const list = Array.isArray(children) ? children : [];
@@ -1607,7 +1767,7 @@ function createEngine(ctx = {}) {
       const key = now ? now.name : String(kept.channel || pick().name);
       const same = !!now && launchKey(now) === kept.launch && !servers.has(key);
       const entry = { channel: now || { name: key, program: '', args: [], env: {} }, ready: null, handle: null, usedAt: Date.now() };
-      const a = { child, kept, threads, from, replayTo, entry, key, same, handle: null, convs: [], early: [], waits: [], caught: false };
+      const a = { child, kept, threads, from, replayTo, entry, key, same, handle: null, convs: [], early: [], waits: [], caught: false, marked: 0 };
       let handle = null;
       handle = adoptAppServer(child, { offset: from, nextId: (Number(kept.nextId) || 1) + checkpoint.ID_GAP, info: kept.info, log,
         onNotification: (method, p) => route(method, p, key, handle), onRequest: (method, p, id) => routeRequest(method, p, id, handle),
@@ -1629,13 +1789,17 @@ function createEngine(ctx = {}) {
         a.convs.push(conv);
         for (const ask of early) a.early.push({ conv, ask });
         for (const r of reqs) a.waits.push(waitFor(a, conv, r));
-        out.push({ conv, replaysTurn: t.turn && t.turn.turnId ? String(t.turn.turnId) : '' });
+        const turn = t.turn && t.turn.turnId ? String(t.turn.turnId) : '';
+        const mark = !turn && typeof ctx.journalMark === 'function' && t.mark && typeof t.mark === 'object' ? t.mark : null;
+        if (mark) a.marked += 1;
+        out.push(mark ? { conv, resumesAt: mark } : { conv, replaysTurn: turn });
       }
       if (!same) retiring.set(handle, entry);
       each('adoptedHost', { hostPid: Number(kept.hostPid) || 0, pid: child.pid, threads: a.convs.map((c) => c.id) });
       adopted.push(a);
       const unread = Number(child.outputSize) > replayTo ? `; it wrote ${Number(child.outputSize) - replayTo} byte(s) while no host read it` : '';
-      log(`took on the app-server ${child.pid} of channel ${key} an earlier host left${same ? '' : ', which takes no new turn here'}, with ${a.convs.length} conversation(s), reading its output again from byte ${from} (to ${replayTo})${unread}`);
+      const how = child.handedOver === true ? ' as it handed over' : child.handedOver === false ? ' without handing it over' : '';
+      log(`took on the app-server ${child.pid} of channel ${key} an earlier host left${how}${same ? '' : ', which takes no new turn here'}, with ${a.convs.length} conversation(s)${a.marked ? ` (${a.marked} back from their journal marks)` : ''}, reading its output again from byte ${from} (to ${replayTo})${unread}`);
     }
     if (adopted.length) watchIdle();
     return {
@@ -1797,7 +1961,9 @@ function createEngine(ctx = {}) {
       const waited = typeof opts.replaces === 'string' ? open.get(opts.replaces) : null;
       const waitedEffort = !opts.effort && waited && typeof waited.standsBy === 'function' && waited.standsBy() && typeof waited._effort === 'function'
         && modelIdOfConv(waited) === String(opts.model || '').replace(/^codex\//, '') ? String(waited._effort() || '') : '';
-      const choice = await startChoice(s, channel.name, own, { model: opts.model, effort: opts.effort || waitedEffort });
+      const choice = await startChoice(s, channel.name, own, { model: opts.model, effort: opts.effort || waitedEffort, effortFor: opts.effortFor });
+      /* The effort set for new conversations or used last with the model, which config.toml would otherwise replace. */
+      const keptEffort = choice.kept === true ? String(choice.effort || '') : '';
       /* A temporary conversation is an ordinary thread (src/engines/codex/temporary.js); only the record of the ones
          sent no message says it was started as one. With no model asked for, Codex runs config.toml's for the folder,
          and model/list's default only when that names none; where config.toml's gives way to the default (startChoice()),
@@ -1811,16 +1977,17 @@ function createEngine(ctx = {}) {
       const picked = opts.memories && typeof opts.memories === 'object' ? opts.memories : readMemories();
       const memories = { ...memoriesOfConfig(await folderConfig(s, cwd)), ...(picked || {}) };
       const memoryConfig = picked ? { 'memories.generate_memories': memories.generateMemories !== false, 'memories.use_memories': memories.useMemories !== false } : null;
-      const startConfig = memoryConfig ? { ...(config || {}), ...memoryConfig } : config;
+      const withMemories = memoryConfig ? { ...(config || {}), ...memoryConfig } : config;
+      const startConfig = keptEffort ? { ...(withMemories || {}), model_reasoning_effort: keptEffort } : withMemories;
       const r = await s.request('thread/start', { cwd, ...(model ? { model } : {}), ...(startConfig ? { config: startConfig } : {}), ...(approval || {}),
         ...(opts.threadSource ? { threadSource: String(opts.threadSource) } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
       /* A model Codex does not list runs at the effort new-choice.js picks for a new conversation (the waiting page's,
          where it had one), which each turn then carries. */
-      const effort = opts.effort || r.reasoningEffort || newChoice({ asked: r.model || model || choice.model, askedEffort: choice.effort, config: own, models: modelsHere(s) }).effort || '';
+      const effort = opts.effort || keptEffort || r.reasoningEffort || newChoice({ asked: r.model || model || choice.model, askedEffort: choice.effort, config: own, models: modelsHere(s) }).effort || '';
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort, policy: policyOf(r), config, memories, picks, picksRead: true });
       if (r && 'serviceTier' in r) each('tierOpened', conv.id, r.serviceTier);
-      unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.temporary === true });
+      unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort || keptEffort, temporary: opts.temporary === true });
       fireSessions({ sessionId: conv.id });
       return conv;
     },
@@ -1970,8 +2137,9 @@ function createEngine(ctx = {}) {
        loaded by another process, would take the history away from under it, so each is refused, naming the sub-agent
        by its nickname as Codex's own list does. One Codex has no record of, as one started and sent no message once
        its app-server has stopped, has nothing left to delete, and is deleted. Resolves with { children }: the
-       sub-agents Codex deleted with it, for their plans and records to go too. */
-    async deleteSession(id) {
+       sub-agents Codex deleted with it, for their plans and records to go too. With `keepScratch` the scratch folders of
+       the work plan plugin, and the documents in them, stay. */
+    async deleteSession(id, { keepScratch = false } = {}) {
       const s = await server();
       refuseHeld(id, s, 'deleted');
       const kids = await subAgentThreadsOf(s, id);
@@ -1997,9 +2165,10 @@ function createEngine(ctx = {}) {
         }
       }
       unsent.drop(id);
-      /* The text documents its messages were sent with (documents.js) go with it. */
+      /* The text documents its messages were sent with (documents.js) go with it, unless the scratch folder they are in
+         is kept for Agent Tower to remove (keepScratch, docs/protocol.md Actions). */
       const docHome = codexHomeOf(s) || path.join(ctx.home || os.homedir(), '.codex');
-      for (const x of [id, ...kids.map((k) => k.id)]) {
+      for (const x of keepScratch ? [] : [id, ...kids.map((k) => k.id)]) {
         await documents.drop(docHome, x).then((gone) => { if (gone.length) log(`deleted the ${gone.length === 1 ? 'document' : `${gone.length} documents`} of ${x}`); },
           (e) => log(`could not delete the documents of ${x}: ${(e && e.message) || e}`));
       }
@@ -2054,7 +2223,7 @@ function createEngine(ctx = {}) {
   /* The pids of every app-server of this engine still running, those that take no new turn too; once it handed over,
      those it left running for the next host. */
   const serverPids = () => (suspended ? leftRunning.slice() : [...new Set([...[...servers.values()].map((e) => e.handle), ...retiring.keys()].filter((h) => h && !h.exited && !h.detached).map((h) => Number(h.pid)).filter((x) => x > 0))]);
-  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, serverPids, subAgentsOf, subAgentThreadsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork, folderOf };
+  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, serverPids, subAgentsOf, subAgentThreadsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork, folderOf, forgetConfig };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });
@@ -2073,4 +2242,4 @@ function createEngine(ctx = {}) {
   return engine;
 }
 
-module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, reportedExtension, onPath, cmdTarget, defaultProgram, ID, LABEL };
+module.exports = { createEngine, modelInfoOf, bundledCodex, codexExtension, reportedExtension, onPath, cmdTarget, defaultProgram, installedPrograms, installedCodex, desktopPrograms, desktopCodex, ID, LABEL };

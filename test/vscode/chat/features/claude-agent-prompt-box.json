@@ -1,0 +1,14 @@
+{
+  "id": "claude-agent-prompt-box",
+  "what": "A subagent's parts on a Claude Code page once it has ended, as the Claude Code panel's new look draws them: the subagent filter's button 'Agents · 1' with no fill and 26px tall while no subagent runs, its focus ring 1px outside it; the Agent call's row opened to one box, the prompt the subagent was given after the quiet word 'Prompt', with a caret right after the row's description and no box of the call's fields or of its result (its agent id and usage); in the agent map this conversation's ring 3px wide while only its background command runs, and the subagent's second line on one line cut with an ellipsis, in a dark and a light theme",
+  "steps": [
+    "claude-sub-rows"
+  ],
+  "looks": [
+    "claude-sub-rows-01-prompt",
+    "claude-sub-rows-02-map"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

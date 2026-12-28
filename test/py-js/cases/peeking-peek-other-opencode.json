@@ -1,0 +1,146 @@
+{
+  "module": "peeking",
+  "agent": "opencode",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "files": "peeking-peek-other",
+  "calls": [
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Managed2"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Managed2"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Managed2",
+        true
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "CODEX:Managed2"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "opencode-plus:ses_Managed03"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "opencode-plus:ses_Managed03"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "antigravity:agManaged4"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:019a-Thread1",
+        "codex:Gone5"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Me1",
+        "codex:Me1"
+      ],
+      "kwargs": {
+        "own": "{ROOT}/own"
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Me1",
+        "codex:Me1"
+      ],
+      "kwargs": {
+        "said": true,
+        "own": "{ROOT}/own"
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Me1",
+        "codex:Me1"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Other",
+        "codex:Me1"
+      ],
+      "kwargs": {
+        "own": "{ROOT}/own"
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        null,
+        "codex:Me1"
+      ],
+      "kwargs": {
+        "own": "{ROOT}/own"
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Me1",
+        "codex:Me1"
+      ],
+      "kwargs": {
+        "own": ""
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "codex:Me1",
+        "codex:Me1",
+        null,
+        null,
+        "{ROOT}/own"
+      ]
+    }
+  ]
+}

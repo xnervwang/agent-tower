@@ -9,9 +9,8 @@
  * process here plays another machine's process. Covered: the window entries and the chat's window states keep a file
  * per machine and read the other machine's by its time; each machine keeps its own conversation host record; the
  * supervisors' file lock leaves another machine's holder alone until it is stale; OpenCode's work plan keeps each
- * machine's Python and the plugin and the scripts read their own; a message request names its sender's machine and
- * another machine takes it only late; a supervisor request claimed on another machine is not handed back while it is
- * fresh.
+ * machine's Python record; a message request names its sender's machine and another machine takes it only late; a
+ * supervisor request claimed on another machine is not handed back while it is fresh.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -25,7 +24,7 @@ const WINDOW_PID = fakePid(1);
 const GONE = fakePid(2);
 const ID = (n) => `019a6a10-0000-7000-8000-${String(n).repeat(12)}`;
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, tmp, root }) => {
   const home = tmp('core-machines-home');
   /* One machine: a Node process with that pid domain on the shared home folder. Its program prints one JSON value. */
   const node = (domain, body) => {
@@ -114,22 +113,16 @@ console.log(JSON.stringify(L.withLock(${JSON.stringify(file)}, () => { L.writeLo
     eq(written, THERE, 'a holder writes its machine into the lock');
   }
 
-  /* ── OpenCode's Python on each machine ── */
+  /* ── OpenCode's Python record on each machine ── */
   {
     const scripts = tmp('core-machines-scripts');
-    const shipped = path.join(root, 'chat', 'opencode-plugin', 'agent-work-plan', 'hooks');
-    for (const f of fs.readdirSync(shipped).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shipped, f), path.join(scripts, f));
     /* What findPython gives: python3 on one machine, only another Python on the second, none on the third. */
     const PY3 = { launcher: ['python3'], executable: '/usr/bin/python3', version: '3.12' };
     const ONLY_PYTHON = { launcher: ['python'], executable: '/opt/py/bin/python', version: '3.11' };
-    const C = 'linux:cccccccccccccccccccccccccccccccc:pid:[4026531836]', D = 'linux:dddddddddddddddddddddddddddddddd:pid:[4026531836]';
+    const C = 'linux:cccccccccccccccccccccccccccccccc:pid:[4026531836]';
     /* A window's pass on one machine: the record written, or marked as rewritten when it is the same. */
     const pass = (domain, python) => node(domain, `const workplan = R('chat', 'src', 'workplan', 'index.js');
 console.log(JSON.stringify(workplan.writeLauncher(${JSON.stringify(python)}, ${JSON.stringify(scripts)})));`);
-    /* The plugin is one file OpenCode loads; its launcher() is read here with a line added that hands it out. */
-    const plugin = path.join(tmp('core-machines-plugin'), 'index.js');
-    fs.writeFileSync(plugin, `${fs.readFileSync(path.join(root, 'chat', 'opencode-plugin', 'agent-work-plan', 'index.js'), 'utf8')}\nmodule.exports.launcherFor = launcher;\n`);
-    const started = (domain) => node(domain, `console.log(JSON.stringify(require(${JSON.stringify(plugin)}).launcherFor(${JSON.stringify(scripts)})));`);
     const first = [pass(HERE, PY3), pass(THERE, ONLY_PYTHON), pass(C, null)];
     const mine = path.join(scripts, 'pythons', nameOf(HERE));
     const old = new Date(Date.now() - 40 * 86400e3);
@@ -137,22 +130,7 @@ console.log(JSON.stringify(workplan.writeLauncher(${JSON.stringify(python)}, ${J
     const again = [pass(HERE, PY3), pass(THERE, ONLY_PYTHON), pass(C, null)];
     eq([first, again, fs.readdirSync(path.join(scripts, 'pythons')).sort(), Date.now() - fs.statSync(mine).mtimeMs < 60e3],
       [[true, true, true], [false, false, false], [HERE, THERE, C].map(nameOf).sort(), true],
-      'each machine keeps its own record, written once and then marked as rewritten on each pass, so another machine never takes it for one nobody uses');
-    eq([started(HERE), started(THERE), started(C), started(D)], [['python3'], ['/opt/py/bin/python'], null, ['python3']],
-      'the plugin on each machine starts the first line of that machine\'s record, none on a machine whose record is empty, and python3 on one '
-        + 'with no record');
-    fs.writeFileSync(path.join(scripts, 'launcher.json'), JSON.stringify({ row: ['/old/build/python'] }));
-    eq([started(HERE), started(D)], [['python3'], ['/old/build/python']], 'launcher.json, as earlier builds wrote it, counts only for a machine with no record');
-    const python = ['python3', 'python'].find((x) => cp.spawnSync(x, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-    if (!python) note('no Python 3.7 or later here: plan_common.launcher() on each machine was not checked');
-    else {
-      const py = (domain) => {
-        const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(scripts)})\nimport plan_common\nprint(json.dumps(plan_common.launcher()))`],
-          { encoding: 'utf8', env: { ...process.env, AGENT_WORK_PLAN_PID_DOMAIN: domain, PYTHONDONTWRITEBYTECODE: '1' } });
-        try { return JSON.parse(r.stdout); } catch (_) { return r.stderr.slice(-400); }
-      };
-      eq([py(HERE), py(THERE)], [['python3'], ['python']], 'and the scripts name each machine\'s Python in the commands they show');
-    }
+      'each machine keeps its own record, written once and then marked as rewritten on a pass once it is an hour old, so another machine never takes it for one nobody uses');
   }
 
   /* ── A message request and the machine that takes it ── */
@@ -177,23 +155,24 @@ console.log(JSON.stringify(taken));`);
     eq([take(list(HERE), 0), take(list(THERE), 0), take(list(THERE), messages.ELSEWHERE_LATER_MS + 500), take(list(''), 0)], [true, false, true, true],
       'a window takes a request written on its own machine at once, one written on another machine only once that machine had the time to, and one '
         + 'without a machine as before');
-    const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-    if (!python) note('no Python 3.7 or later here: the machine messaging.py writes into a request was not checked');
-    else {
+    {
       const hooks = path.join(root, 'chat', 'opencode-plugin', 'agent-work-plan', 'hooks');
       const asked = tmp('core-machines-asked');
-      const spy = cp.spawnSync(python, ['-B', '-c', `import json, os, sys\nsys.path.insert(0, ${JSON.stringify(hooks)})\nimport messaging as M
-seen = []
-real = M.write_atomic
-def keep(path, text):
-    seen.append(json.loads(text))
-    real(path, text)
-M.write_atomic = keep
-M.request_message('list', 'ses_sender00000000000000', home=${JSON.stringify(asked)}, wait=0.1)
-print(json.dumps(seen[0].get('domain')))`], { encoding: 'utf8', env: { ...process.env, AGENT_WORK_PLAN_PID_DOMAIN: THERE, PYTHONDONTWRITEBYTECODE: '1' } });
+      /* messaging.js writes the request with plan_common.write_atomic, which puts the text in place with fs.renameSync:
+         the spy reads what each rename puts in place, and keeps the request among them. */
+      const spy = cp.spawnSync(process.execPath, ['-e', `const fs = require('fs');
+const path = require('path');
+const seen = [];
+const real = fs.renameSync;
+fs.renameSync = (a, b) => { try { seen.push(JSON.parse(fs.readFileSync(a, 'utf8'))); } catch (_) { /* not JSON */ } return real(a, b); };
+const M = require(path.join(${JSON.stringify(hooks)}, 'messaging.js'));
+M.request_message('list', 'ses_sender00000000000000', { home: ${JSON.stringify(asked)}, wait: 0.1 });
+const request = seen.find((v) => v && v.kind === 'list');
+process.stdout.write(JSON.stringify(request ? (request.domain === undefined ? null : request.domain) : 'no request was written'));`],
+      { encoding: 'utf8', env: { ...process.env, AGENT_WORK_PLAN_PID_DOMAIN: THERE } });
       let domain = null;
       try { domain = JSON.parse(spy.stdout); } catch (_) { domain = spy.stderr.slice(-400); }
-      eq(domain, THERE, 'the request messaging.py writes names the machine it runs on, the sender\'s');
+      eq(domain, THERE, 'the request messaging.js writes names the machine it runs on, the sender\'s');
     }
   }
 

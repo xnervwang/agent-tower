@@ -22,8 +22,8 @@
  *               each of the ring's four sides in its colour in the picture
  * Each colour is worked out in the page from the theme's own colours by the panel's formulas (expected() of
  * lib/claude-export-marks.js) and compared a channel off by one at most; a pixel of the picture is in the ring's colour
- * when each channel is within 24 of it; each length within half a pixel. The channel setting, the setting that allows
- * Bypass permissions, the theme, the window's size and the tab are put back as they were.
+ * when each channel is within 24 of it; each length within half a pixel. The channel setting, the theme, the window's
+ * size and the tab are put back as they were.
  */
 const path = require('path');
 const pixels = require('../../lib/pixels');
@@ -116,9 +116,6 @@ async function run(t) {
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
-  /* Bypass permissions is listed in the mode menu only while this setting allows it. */
-  const BYPASS = 'agentTower.chat.claude.allowDangerouslySkipPermissions';
-  const bypassWas = await call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', BYPASS);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const log = path.join(root, 'claude-bypass-ring.jsonl');
@@ -129,7 +126,6 @@ async function run(t) {
   const size = await SP.sizer(page, check);
   await size.back();
   try {
-    await k.setting(BYPASS, true);
     await k.standIn('Stand-in bypass ring', 'claude-bypass-ring', log);
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
@@ -304,7 +300,6 @@ async function run(t) {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});
-    await k.setting(BYPASS, bypassWas).catch(() => {});
     await sleep(500);
   }
 }

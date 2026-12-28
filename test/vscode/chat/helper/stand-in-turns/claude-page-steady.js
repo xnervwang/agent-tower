@@ -15,7 +15,9 @@
  *   call              a Bash call added to that same message, which then ends, followed by the call's result
  *   end               the turn ends, with the last answer's words as its result
  * Lines already in the file when the turn starts belong to an earlier turn and are skipped. A turn left waiting for
- * LONGEST_MS ends.
+ * LONGEST_MS ends. Each answer's blocks go into the transcript (ctx.keep, which writes one where the stand-in keeps a
+ * transcript) a record each as their message ends, the stop reason on its last, as the program writes them, so that a
+ * window's reload brings the conversation back with its replies and its call.
  */
 const fs = require('fs');
 const { mediaPieces } = require('../media-reply');
@@ -38,6 +40,10 @@ function play(ctx) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let last = '';
   let open = null;
+  /* Block `block` of answer `msgId` kept in the transcript, `stop` its stop reason (null for a block the message goes on
+     after). */
+  const kept = (msgId, block, stop) => ctx.keep({ type: 'assistant', message: { model: ctx.model, id: msgId, type: 'message', role: 'assistant', content: [block],
+    stop_reason: stop, stop_sequence: null, usage: ctx.usage } });
   async function act(line) {
     const [what, a, b] = line.split(' ');
     if (what === 'stream' || what === 'media') {
@@ -58,6 +64,7 @@ function play(ctx) {
       stream({ type: 'content_block_stop', index: 0 });
       stream({ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: ctx.usage });
       stream({ type: 'message_stop' });
+      kept(msgId, { type: 'text', text }, 'end_turn');
       last = text;
     } else if (what === 'line') {
       const msgId = ctx.id('msg');
@@ -68,6 +75,7 @@ function play(ctx) {
       stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: LINE } });
       ctx.out({ type: 'assistant', message: { model: ctx.model, id: msgId, type: 'message', role: 'assistant', content: [{ type: 'text', text: LINE }] }, parent_tool_use_id: null, ...ctx.base() });
       stream({ type: 'content_block_stop', index: 0 });
+      kept(msgId, { type: 'text', text: LINE }, null);
       last = LINE;
     } else if (what === 'call' && open) {
       const msgId = open;
@@ -81,6 +89,7 @@ function play(ctx) {
       stream({ type: 'content_block_stop', index: 1 });
       stream({ type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: ctx.usage });
       stream({ type: 'message_stop' });
+      kept(msgId, { type: 'tool_use', id: toolId, name: 'Bash', input }, 'tool_use');
       ctx.result(toolId, 'The notes.', { stdout: 'The notes.', stderr: '', interrupted: false, isImage: false });
     } else if (what === 'retry') {
       ctx.out({ type: 'system', subtype: 'api_retry', attempt: 1, max_retries: 10, retry_delay_ms: Math.max(0, Number(a) || 1000), error_status: 529, error: 'overloaded', ...ctx.base() });

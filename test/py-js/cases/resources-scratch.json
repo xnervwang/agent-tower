@@ -1,0 +1,119 @@
+{
+ "module": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "calls": [
+  {
+   "function": "scratch_parts",
+   "args": [
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json"
+   ]
+  },
+  {
+   "function": "scratch_parts",
+   "args": [
+    "{ROOT}/plans/notes.json"
+   ]
+  },
+  {
+   "function": "scratch_parts",
+   "args": [
+    "{ROOT}/plans/ABCDEF0123.json"
+   ]
+  },
+  {
+   "function": "switched_off",
+   "args": [
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json"
+   ]
+  },
+  {
+   "function": "switched_off",
+   "args": [
+    "{ROOT}/off/x.json"
+   ]
+  },
+  {
+   "function": "refuse_place",
+   "args": [
+    "{ROOT}/data",
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+    null
+   ]
+  },
+  {
+   "function": "refuse_place",
+   "args": [
+    "{ROOT}/config/scratch/p",
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+    null
+   ]
+  },
+  {
+   "function": "refuse_place",
+   "args": [
+    "{ROOT}/config/scratch/p/AA000000-0000-4000-8000-0000000000A1",
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+    null
+   ]
+  },
+  {
+   "function": "refuse_place",
+   "args": [
+    "{ROOT}/config/scratch/p/other/deeper",
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+    null
+   ]
+  },
+  {
+   "function": "refuse_place",
+   "args": [
+    "{ROOT}/config/scratch/p/AA000000-0000-4000-8000-0000000000A1/x",
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+    null
+   ]
+  },
+  {
+   "function": "refuse_place",
+   "args": [
+    "{ROOT}",
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+    null
+   ]
+  },
+  {
+   "function": "refuse_place",
+   "args": [
+    "/",
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+    null
+   ]
+  },
+  {
+   "function": "refuse_place",
+   "args": [
+    "{ROOT}/home",
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+    null
+   ]
+  },
+  {
+   "function": "refuse_place",
+   "args": [
+    "{ROOT}/plans",
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+    null
+   ]
+  }
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ],
+ "files": {
+  "data/keep.txt": "x",
+  "off/config.json": "{\"resources\": false, \"enabled\": true}"
+ }
+}

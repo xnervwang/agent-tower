@@ -27,16 +27,18 @@ const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
 /* In the page: whether Focus view is on, the page's state and the log's visible rows in order, each with its kind
    ('user', 'line' for Focus view's line, 'end' for its Collapse row, 'bg' for Run in background, 'reply', 'tool',
-   'notice', 'reasoning' or 'other' with its class names), its words and, for a line, whether it is open; the working
-   line and the queued messages at the log's end left out. */
+   'notice', 'reasoning' or 'other' with its class names), its words (a line's own, without its time line, which is
+   `stamp`) and, for a line, whether it is open; the working line and the queued messages at the log's end left out. */
 function readFocus() {
   const log = document.getElementById('log');
   const shown = (n) => n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none';
   const kind = (n) => (n.classList.contains('focus-line') ? 'line' : n.classList.contains('focus-end') ? 'end' : n.classList.contains('focus-bg') ? 'bg'
     : n.matches('.msg.user') ? 'user' : n.matches('.msg.reply') ? 'reply' : n.classList.contains('tool') ? 'tool'
       : n.classList.contains('notice') ? 'notice' : n.classList.contains('reasoning') ? 'reasoning' : 'other');
+  const words = (n) => (kind(n) === 'line' ? [...n.querySelectorAll(':scope > .focus-words, :scope > .focus-rest')].map((x) => x.innerText).join(' ') : n.innerText || n.textContent || '');
+  const stampOf = (n) => { const s = kind(n) === 'line' ? n.querySelector(':scope > .focus-stamp') : null; return s && shown(s) ? s.innerText.replace(/\s+/g, ' ').trim() : ''; };
   const rows = log ? [...log.children].filter((n) => n.id !== 'status' && n.id !== 'queued' && shown(n)).map((n) => ({ k: kind(n),
-    text: (n.innerText || n.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 4000), open: n.getAttribute('aria-expanded') || '', live: n.classList.contains('live'),
+    text: String(words(n)).replace(/\s+/g, ' ').trim().slice(0, 4000), stamp: stampOf(n), open: n.getAttribute('aria-expanded') || '', live: n.classList.contains('live'),
     ...(kind(n) === 'other' ? { cls: n.className } : {}) })) : [];
   return { focus: document.body.classList.contains('focus-view'), status: document.body.dataset.status || '', rows };
 }
@@ -152,7 +154,7 @@ async function steps(t, reloaded) {
     if (!check(!!(await when((r) => r.focus, 15000)), 'Focus view is on in the new conversation', await read())) return c;
     if (await turn('plain', ASK, 'go1')) await opens('plain', ASK);
     await shot('claude-focus-text-01-reply-between-runs', { features: ['claude-focus-text'], part: common.EDITOR,
-      expect: `Focus view on a Claude Code page: the message "${ASK}", under it a folded line saying what four calls did, then the whole reply of four paragraphs, a second folded line "Ran a command", and the last line "${FOCUS.done}". Not: the reply missing, or a folded line over the message.` });
+      expect: `Focus view on a Claude Code page: the message "${ASK}", under it a folded line saying what four calls did, with one small grey line of its times and figures over its words, then the whole reply of four paragraphs, a second folded line "Ran a command" with its own small time line over it, and the last line "${FOCUS.done}". Not: the reply missing, a folded line over the message, or a time line beside a folded line's words.` });
 
     // FT2. Focus view off.
     await toggle();

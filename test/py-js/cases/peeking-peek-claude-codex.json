@@ -1,0 +1,49 @@
+{
+  "module": "peeking",
+  "agent": "codex",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "files": "peeking-peek-claude",
+  "calls": [
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "11111111-0000-4000-8000-111111111111"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "11111111-0000-4000-8000-111111111111"
+      ],
+      "kwargs": {
+        "data": "{ROOT}/data"
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "33333333-0000-4000-8000-333333333333"
+      ]
+    }
+  ]
+}

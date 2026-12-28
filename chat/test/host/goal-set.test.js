@@ -64,11 +64,11 @@ test('the box that asks for the goal starts from the objective Codex has now', a
   assert.match(GOAL_PROMPT, /keeps working toward on its own/);
 });
 
-test('the extension offers Set Goal... in the Command Palette and /goal on a Codex page, the words after it as the objective', () => {
+test('the extension offers Set Goal... as /goal on a Codex page, the words after it as the objective, and leaves it out of the Command Palette', () => {
   const cmd = PKG.contributes.commands.find((c) => c.command === 'agentTower.chat.setGoal');
   assert.deepEqual(cmd, { command: 'agentTower.chat.setGoal', title: 'Set Goal...', category: 'Agent Tower' });
   const where = Object.entries(PKG.contributes.menus).flatMap(([at, list]) => list.filter((m) => m.command === cmd.command).map((m) => [at, m.when]));
-  assert.deepEqual(where, [['commandPalette', 'activeCustomEditorId == agentTower.chat.chat && isWorkspaceTrusted']], 'where Pause, Resume and Clear Goal are');
+  assert.deepEqual(where, [['commandPalette', 'false']], 'left out of the Command Palette, as Pause, Resume and Clear Goal are');
   assert.match(INDEX, /if \(codex\) list\.push\(\{ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true \}\);/);
   assert.match(INDEX, /runPageCommand: \(name, text\) => \{/);
   assert.match(INDEX, /if \(name === 'goal'\) return vscode\.commands\.executeCommand\(`\$\{brand\.prefix\}\.setGoal`, entry\.id, typeof text === 'string' \? text : ''\);/);

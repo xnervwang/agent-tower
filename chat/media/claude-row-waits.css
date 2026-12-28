@@ -7,10 +7,10 @@
    no button, so the pointer over it is the one over any of the page's text, not the hand, and the change under it is not
    drawn while the card shows it, even on a row opened before the request came. After chat.css, whose pointer for a
    call's head it replaces. */
-body:not([data-agent="Codex"]) .tool.waits-card > .tool-head {
+body[data-look="panel"] .tool.waits-card > .tool-head {
   cursor: auto;
 }
-body:not([data-agent="Codex"]) .tool.waits-card > .tool-body {
+body[data-look="panel"] .tool.waits-card > .tool-body {
   display: none;
 }
 /* A row whose request waits with its card folded to its title (waits-folded) opens on its change and has the arrow at
@@ -18,15 +18,15 @@ body:not([data-agent="Codex"]) .tool.waits-card > .tool-body {
    head of a waiting row, which this gives back. After a write's count of lines the arrow is in the row's flow, always
    shown, in the quiet ink, as after a change's counts (claude-row-look.css); where that count folds the change's lines
    it has the panel's caret instead (claude-ended-fold.css), which hides this arrow. */
-body:not([data-agent="Codex"]) .tool.waiting.waits-folded:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head > .chev::before {
+body[data-look="panel"] .tool.waiting.waits-folded:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head > .chev::before {
   display: inline;
 }
-body:not([data-agent="Codex"]) .tool.waits-folded > .tool-head:has(> .tool-state.write-lines) > .chev {
+body[data-look="panel"] .tool.waits-folded > .tool-head:has(> .tool-state.write-lines) > .chev {
   width: auto;
   margin: 0 -2px 0 -3px;
   direction: ltr;
 }
-body:not([data-agent="Codex"]) .tool.waits-folded > .tool-head:has(> .tool-state.write-lines) > .chev::before {
+body[data-look="panel"] .tool.waits-folded > .tool-head:has(> .tool-state.write-lines) > .chev::before {
   content: '\eab6';
   padding: 0;
   background: none;
@@ -34,13 +34,13 @@ body:not([data-agent="Codex"]) .tool.waits-folded > .tool-head:has(> .tool-state
   opacity: 1;
   color: var(--cc-quiet, var(--muted));
 }
-body:not([data-agent="Codex"]) .tool.waits-folded.open > .tool-head:has(> .tool-state.write-lines) > .chev::before {
+body[data-look="panel"] .tool.waits-folded.open > .tool-head:has(> .tool-state.write-lines) > .chev::before {
   content: '\eab4';
 }
 /* Open diff, or Open in editor, in the head of such a row on a Claude Code page (claude-row-waits.js opensDiff) ends
    6px before a write's count of its lines, as it does before a change's counts (claude-open-diff.css): 2px before the
    box the panel gives the count, which starts 4px before it. */
-body:not([data-agent="Codex"]) .tool.waits-folded > .tool-head:has(> .tool-state.write-lines) > .tool-act.tool-open-diff:not([hidden]) {
+body[data-look="panel"] .tool.waits-folded > .tool-head:has(> .tool-state.write-lines) > .tool-act.tool-open-diff:not([hidden]) {
   margin-right: 6px;
 }
 /* An MCP call's row, the editor's problems among them, while the call waits on its permission request (its card open

@@ -1,0 +1,13 @@
+{
+  "id": "antigravity-map",
+  "what": "An Antigravity page's Agent map in its own words: Work left running's note, the hover text of a Stop the engine does, and why a command with no process id cannot be stopped",
+  "steps": [
+    "antigravity-map"
+  ],
+  "looks": [
+    "antigravity-map-01-work"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

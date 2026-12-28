@@ -1,0 +1,8 @@
+{
+ "files": {
+  "real.txt": "x"
+ },
+ "status": 2,
+ "stderr": "Not registered: {ROOT}\\real.txt is not a folder, so it is not a worktree.\n",
+ "stdout": ""
+}

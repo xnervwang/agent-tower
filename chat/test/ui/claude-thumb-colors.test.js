@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const T = require('../../media/claude-thumb-colors.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 
@@ -83,10 +84,10 @@ test('a page with no theme named asks with an empty one, and without a body or a
 });
 
 test('a Claude Code or OpenCode page starts it, a Codex page does not, and the extension answers it', () => {
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   const call = page.indexOf('window.ClaudeThumbColors.follow(');
   assert.ok(call > 0, 'chat.js starts ClaudeThumbColors');
-  assert.match(page.slice(page.lastIndexOf('\n', page.lastIndexOf('if (', call)), call), /if \(AGENT !== 'Codex' && window\.ClaudeThumbColors\)/);
+  assert.match(page.slice(page.lastIndexOf('\n', page.lastIndexOf('if (', call)), call), /if \(LOOK === 'panel' && window\.ClaudeThumbColors\)/);
   const panel = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(panel, /case 'thumbColors':\s*\n\s*require\('\.\.\/host\/claude-thumb-colors'\)\.answer\(this\.vscode, msg, \(m\) => this\.post\(m\)\);/);
   const { at } = require('./page-order');

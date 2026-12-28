@@ -1,0 +1,14 @@
+{
+ "script": "../../../../test/py-js/cases/run-event-table/entry",
+ "args": [
+  "data"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "files": {
+  "data/config.json": "{\"unloaded\": false}\n",
+  "config/plugins/data/agent-work-plan-agent-tower/config.json": "{\"unloaded\": true}\n"
+ }
+}

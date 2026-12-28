@@ -14,43 +14,43 @@
    box's edge instead. In a high contrast theme the track is the contrast border, 0.75px, and the share's colour is
    written out below, since chat.css leaves the page's orange unset there. Once the window is full the share is the
    panel's error red. */
-body:not([data-agent="Codex"]) #ring {
+body[data-look="panel"] #ring {
   --ring-mark: rgb(from color-mix(in srgb, var(--cc-edge, var(--at-accent)), var(--cc-lift)) r g b / 1);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #ring {
+body.vscode-high-contrast[data-look="panel"] #ring {
   --ring-mark: var(--at-accent);
 }
 body.vscode-high-contrast[data-agent="Claude Code"] #ring {
-  --ring-mark: #ff8a5b;
+  --ring-mark: var(--palette-claude-code-icon);
 }
 body.vscode-high-contrast-light[data-agent="Claude Code"] #ring {
-  --ring-mark: #c35422;
+  --ring-mark: var(--palette-claude-code-deep);
 }
 body.vscode-high-contrast[data-agent="OpenCode"] #ring {
-  --ring-mark: #5aa9ff;
+  --ring-mark: var(--palette-opencode-icon);
 }
 body.vscode-high-contrast-light[data-agent="OpenCode"] #ring {
-  --ring-mark: #3f94ed;
+  --ring-mark: var(--palette-opencode-mid);
 }
-body:not([data-agent="Codex"]) #ring svg {
+body[data-look="panel"] #ring svg {
   overflow: visible;
 }
-body:not([data-agent="Codex"]) #ring circle {
+body[data-look="panel"] #ring circle {
   r: calc(var(--cc-icon) * 6 / 16);
   stroke-width: 1.75;
 }
-body:not([data-agent="Codex"]) #ring .track {
+body[data-look="panel"] #ring .track {
   stroke: color-mix(in srgb, var(--cc-primary) 16%, transparent);
 }
-body:not([data-agent="Codex"]) #ring .fill {
+body[data-look="panel"] #ring .fill {
   stroke: var(--ring-mark);
   stroke-linecap: butt;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #ring .track {
+body.vscode-high-contrast[data-look="panel"] #ring .track {
   stroke: var(--vscode-contrastBorder);
   stroke-width: 0.75;
 }
-body:not([data-agent="Codex"]) #ring.full .fill {
+body[data-look="panel"] #ring.full .fill {
   stroke: var(--box-error);
 }
 
@@ -62,7 +62,7 @@ body:not([data-agent="Codex"]) #ring.full .fill {
    inside its padding under the pointer, in a high contrast theme ringed with a dashed line of the accent. The pill
    stands 2px further from the model's name than the row's gap, and no further from what follows it. A pill whose item
    does not go with the message has the edge without the fill, and no ×. */
-body:not([data-agent="Codex"]) #ctxPill {
+body[data-look="panel"] #ctxPill {
   --chip-quiet: color-mix(in srgb, var(--cc-quiet) 70%, var(--cc-primary));
   --chip-icon: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 16px);
   --chip-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3.25h10M3 12.75h6M3.5 6.25h9a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-1.5a1 1 0 0 1 1-1z'/%3E%3C/svg%3E");
@@ -77,10 +77,10 @@ body:not([data-agent="Codex"]) #ctxPill {
   background: none;
   color: var(--cc-primary);
 }
-body:not([data-agent="Codex"]) #ctxPill.ctx-file {
+body[data-look="panel"] #ctxPill.ctx-file {
   --chip-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.631 2.62L6.025 2.62C5.185 2.62 4.765 2.62 4.444 2.79C4.162 2.93 3.932 3.16 3.788 3.44C3.625 3.76 3.625 4.18 3.625 5.02L3.625 10.97C3.625 11.82 3.625 12.24 3.788 12.56C3.932 12.84 4.162 13.07 4.444 13.21C4.765 13.38 5.185 13.38 6.025 13.38L9.975 13.38C10.815 13.38 11.235 13.38 11.556 13.21C11.838 13.07 12.068 12.84 12.212 12.56C12.375 12.24 12.375 11.82 12.375 10.98L12.375 6.37C12.375 6 12.375 5.82 12.334 5.65C12.297 5.49 12.236 5.35 12.154 5.21C12.061 5.06 11.931 4.93 11.672 4.67L10.328 3.33C10.069 3.07 9.939 2.94 9.787 2.85C9.653 2.76 9.507 2.7 9.354 2.67C9.181 2.62 9 2.62 8.631 2.62Z'/%3E%3Cpath d='M9 3L9 3.6C9 4.44 9 4.86 9.163 5.18C9.307 5.46 9.537 5.69 9.819 5.84C10.14 6 10.56 6 11.4 6L12 6'/%3E%3C/svg%3E");
 }
-body:not([data-agent="Codex"]) #ctxPill::before {
+body[data-look="panel"] #ctxPill::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -90,23 +90,23 @@ body:not([data-agent="Codex"]) #ctxPill::before {
   background: var(--at-fill-control);
   pointer-events: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #ctxPill::before {
+body.vscode-high-contrast[data-look="panel"] #ctxPill::before {
   border-color: var(--vscode-contrastBorder);
 }
-body:not([data-agent="Codex"]) #ctxPill:not(.on)::before {
+body[data-look="panel"] #ctxPill:not(.on)::before {
   border-color: var(--at-hairline-strong);
   background: none;
 }
-body:not([data-agent="Codex"]) #ctxPill #addSelection {
+body[data-look="panel"] #ctxPill #addSelection {
   height: 26px;
   padding: 0;
   line-height: 26px;
   color: inherit;
 }
-body:not([data-agent="Codex"]) #ctxPill:has(> .ctx-drop[hidden]) #addSelection {
+body[data-look="panel"] #ctxPill:has(> .ctx-drop[hidden]) #addSelection {
   padding-right: 8px;
 }
-body:not([data-agent="Codex"]) #ctxPill #addSelection::before {
+body[data-look="panel"] #ctxPill #addSelection::before {
   content: "";
   display: inline-block;
   width: var(--chip-icon);
@@ -117,7 +117,7 @@ body:not([data-agent="Codex"]) #ctxPill #addSelection::before {
   -webkit-mask: var(--chip-mark) center / contain no-repeat;
   mask: var(--chip-mark) center / contain no-repeat;
 }
-body:not([data-agent="Codex"]) #ctxPill .ctx-drop {
+body[data-look="panel"] #ctxPill .ctx-drop {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -132,7 +132,7 @@ body:not([data-agent="Codex"]) #ctxPill .ctx-drop {
   font-size: 0;
   line-height: 0;
 }
-body:not([data-agent="Codex"]) #ctxPill .ctx-drop::before {
+body[data-look="panel"] #ctxPill .ctx-drop::before {
   content: "";
   flex: none;
   width: var(--chip-icon);
@@ -141,14 +141,14 @@ body:not([data-agent="Codex"]) #ctxPill .ctx-drop::before {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.625 3.62L12.375 12.38M12.375 3.62L3.625 12.38'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.625 3.62L12.375 12.38M12.375 3.62L3.625 12.38'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-body:not([data-agent="Codex"]) #ctxPill .ctx-drop:hover {
+body[data-look="panel"] #ctxPill .ctx-drop:hover {
   background-color: var(--at-fill-hover);
   color: var(--cc-primary);
 }
-body:not([data-agent="Codex"]) #ctxPill .ctx-drop:focus-visible {
+body[data-look="panel"] #ctxPill .ctx-drop:focus-visible {
   outline-offset: -5px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #ctxPill .ctx-drop:hover:not(:focus-visible) {
+body.vscode-high-contrast[data-look="panel"] #ctxPill .ctx-drop:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -4px;
 }
@@ -162,14 +162,14 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #ctxPill .ctx-drop:hover:not
    the pill is cut short, goes onto a line of its own out of sight until the pointer or the focus is on the pill and
    then shows over the words' end on their fill. While the prompt cache is warm, its watch loses its mark
    (data-squeeze~="clock"), then its minutes too ("countdown"), where the row needs that room. */
-body:not([data-agent="Codex"]) #tools[data-fit="1"],
-body:not([data-agent="Codex"]) #tools[data-fit="1"] .send-group {
+body[data-look="panel"] #tools[data-fit="1"],
+body[data-look="panel"] #tools[data-fit="1"] .send-group {
   column-gap: 0;
 }
-body:not([data-agent="Codex"]) #tools[data-fit="1"] > :not(#ctxPill, .spacer) {
+body[data-look="panel"] #tools[data-fit="1"] > :not(#ctxPill, .spacer) {
   flex-shrink: 0;
 }
-body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill {
+body[data-look="panel"] #tools[data-fit="1"] #ctxPill {
   flex: 0 1 auto;
   justify-content: center;
   min-width: 52px;
@@ -177,21 +177,21 @@ body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill {
   padding: 0 6px;
 }
 @media (hover: hover) {
-  body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill {
+  body[data-look="panel"] #tools[data-fit="1"] #ctxPill {
     flex-wrap: wrap;
     overflow: hidden;
   }
 }
-body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill #addSelection {
+body[data-look="panel"] #tools[data-fit="1"] #ctxPill #addSelection {
   flex: 1 1 6em;
   max-width: max-content;
   padding-right: 0;
 }
-body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill #addSelection::before,
-body:not([data-agent="Codex"]) #tools[data-fit="1"] #addSelection .sel-word {
+body[data-look="panel"] #tools[data-fit="1"] #ctxPill #addSelection::before,
+body[data-look="panel"] #tools[data-fit="1"] #addSelection .sel-word {
   display: none;
 }
-body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill .ctx-drop {
+body[data-look="panel"] #tools[data-fit="1"] #ctxPill .ctx-drop {
   position: sticky;
   bottom: var(--x-place, auto);
   width: 18px;
@@ -200,30 +200,30 @@ body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill .ctx-drop {
   padding-inline: 0;
   background-image: linear-gradient(var(--at-fill-control) 0 0), linear-gradient(var(--box-raised) 0 0);
 }
-body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill .ctx-drop::after {
+body[data-look="panel"] #tools[data-fit="1"] #ctxPill .ctx-drop::after {
   content: "";
   position: absolute;
   inset: 0 0 0 -9px;
 }
-body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill:is(:hover, :focus-within) {
+body[data-look="panel"] #tools[data-fit="1"] #ctxPill:is(:hover, :focus-within) {
   --x-place: 1px;
 }
-body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="clock"] .cl-cache[data-cache-window="warm"] > .codicon,
-body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="countdown"] .cl-cache[data-cache-window="warm"] {
+body[data-look="panel"] #tools[data-fit="1"][data-squeeze~="clock"] .cl-cache[data-cache-window="warm"] > .codicon,
+body[data-look="panel"] #tools[data-fit="1"][data-squeeze~="countdown"] .cl-cache[data-cache-window="warm"] {
   display: none;
 }
 
 /* On the narrow box's lines (chat.css, @container composer), the pill stands 6px further from the model's name than the
    row's gap, as the panel's chip does at its footer's fit stage 2, where it shares a line with the model's name. */
 @container composer (max-width: 400px) or style(--fit-lines: 1) {
-  body:not([data-agent="Codex"]) #ctxPill {
+  body[data-look="panel"] #ctxPill {
     margin-left: 6px;
   }
 }
 
 /* The Focus view button's glyph at 0.6 opacity while Focus view is off, and fully opaque while it is on. The button
    itself stays whole, so that its focus ring and its hover fill are as strong as those of the buttons beside it. */
-body:not([data-agent="Codex"]) #focusBtn:not([aria-pressed="true"]) > svg {
+body[data-look="panel"] #focusBtn:not([aria-pressed="true"]) > svg {
   opacity: 0.6;
 }
 
@@ -233,32 +233,32 @@ body:not([data-agent="Codex"]) #focusBtn:not([aria-pressed="true"]) > svg {
    2px below; a lighter shadow in a light theme. In a high contrast theme the edge is the contrast border, both lines
    are in the text colour and there is no shadow. Before anything is in use
    it has only those two lines and is at most 286px wide (ctx-brief). */
-body:not([data-agent="Codex"]) #ctxBox {
+body[data-look="panel"] #ctxBox {
   padding: 5px 10px;
   border: 1px solid color-mix(in srgb, var(--cc-quiet, var(--muted)) 75%, transparent);
   border-radius: 8px;
   background: var(--vscode-menu-background, var(--at-raised));
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 8px 24px rgba(0, 0, 0, 0.32);
 }
-body.vscode-light:not([data-agent="Codex"]) #ctxBox {
+body.vscode-light[data-look="panel"] #ctxBox {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.1);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #ctxBox {
+body.vscode-high-contrast[data-look="panel"] #ctxBox {
   border-color: var(--vscode-contrastBorder);
   box-shadow: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
+body.vscode-high-contrast[data-look="panel"] #ctxBox > .ctx-remaining.ctx-click {
   color: var(--vscode-foreground);
 }
-body:not([data-agent="Codex"]) #ctxBox.ctx-brief {
+body[data-look="panel"] #ctxBox.ctx-brief {
   width: min(286px, 100%);
 }
-body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining:first-child {
+body[data-look="panel"] #ctxBox > .ctx-remaining:first-child {
   color: var(--at-ink-read, var(--vscode-foreground));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
+body[data-look="panel"] #ctxBox > .ctx-remaining.ctx-click {
   margin-top: 2px;
   color: var(--cc-quiet, var(--muted));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
@@ -281,17 +281,17 @@ body[data-agent="OpenCode"] #ctxBox .ctx-model {
 /* Both lines wrap as in the panel's box, with text-wrap pretty, so that a line too long for the box breaks before
    "auto-compact." rather than at its hyphen. In a dark theme the second line is in the quiet ink made .03 lighter, as
    the panel's box uses its secondary ink there. */
-body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining {
+body[data-look="panel"] #ctxBox > .ctx-remaining {
   text-wrap-style: pretty;
 }
-body.vscode-dark:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
+body.vscode-dark[data-look="panel"] #ctxBox > .ctx-remaining.ctx-click {
   color: oklab(from var(--cc-quiet, var(--muted)) calc(l + 0.03) a b);
 }
 /* With the breakdown in it, the box over the ring: the hover widget's colours, corners and shadow in every theme, the
    words 2px under the chat's size, as wide as the view less 16px, up to 352px. The two lines of what is left and what
    a click does run on as one paragraph; they, Free space and the shares are in the words' colour at 80% over the
    background. A category's name is never cut short. */
-body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) {
+body[data-look="panel"] #ctxBox:not(.ctx-brief) {
   --ctx-soft: color-mix(in srgb, var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground)) 80%, var(--vscode-editorHoverWidget-background, var(--at-raised)));
   width: max(160px, min(352px, 100vw - 16px));
   padding: 8px 10px;
@@ -303,20 +303,20 @@ body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) {
   font-size: calc(var(--vscode-chat-font-size, 13px) - 2px);
   line-height: 1.5;
 }
-body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) > .ctx-remaining {
+body[data-look="panel"] #ctxBox:not(.ctx-brief) > .ctx-remaining {
   display: inline;
   margin: 0;
   color: var(--ctx-soft);
   font-size: inherit;
   line-height: inherit;
 }
-body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) > .ctx-remaining.ctx-click::before {
+body[data-look="panel"] #ctxBox:not(.ctx-brief) > .ctx-remaining.ctx-click::before {
   content: " ";
 }
-body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) :is(.ctx-row.free, .ctx-row.free > *, .ctx-pct) {
+body[data-look="panel"] #ctxBox:not(.ctx-brief) :is(.ctx-row.free, .ctx-row.free > *, .ctx-pct) {
   color: var(--ctx-soft);
 }
-body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) .ctx-name {
+body[data-look="panel"] #ctxBox:not(.ctx-brief) .ctx-name {
   overflow: visible;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -325,40 +325,40 @@ body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) .ctx-name {
 /* The buttons of the row under the message box, the ring among them, take the panel's hover fill for its ghost buttons
    (the text colour at 14%, 11% in a light theme); in a high contrast theme, which has no fills, a dashed outline of the
    accent, as the panel's new look outlines a hovered button there. */
-body:not([data-agent="Codex"]) #tools button.tool-btn:hover {
+body[data-look="panel"] #tools button.tool-btn:hover {
   background: var(--at-fill-hover);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #tools button.tool-btn:hover {
+body.vscode-high-contrast[data-look="panel"] #tools button.tool-btn:hover {
   background: transparent;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #tools button.tool-btn:hover:not(:focus-visible) {
+body.vscode-high-contrast[data-look="panel"] #tools button.tool-btn:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
 /* The mode's button takes the same hover as the others, and the dashed outline in a high contrast theme; its focus
    ring goes round the whole button, its icon and its rounded corners, not round the select in it alone, as the
    panel's new look rings its mode button. */
-body:not([data-agent="Codex"]) #tools .mode-pick:hover {
+body[data-look="panel"] #tools .mode-pick:hover {
   background: var(--at-fill-hover);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #tools .mode-pick:hover {
+body.vscode-high-contrast[data-look="panel"] #tools .mode-pick:hover {
   background: transparent;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #tools .mode-pick:hover:not(:has(select:focus-visible)) {
+body.vscode-high-contrast[data-look="panel"] #tools .mode-pick:hover:not(:has(select:focus-visible)) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
-body:not([data-agent="Codex"]) #tools .mode-pick:has(select:focus-visible) {
+body[data-look="panel"] #tools .mode-pick:has(select:focus-visible) {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -2px;
 }
-body:not([data-agent="Codex"]) #tools .mode-pick select:focus-visible {
+body[data-look="panel"] #tools .mode-pick select:focus-visible {
   outline: none;
 }
 /* The mode's button spaced as the panel's: 5px before its icon, 4px between the icon and its words and 6px after them.
    In Plan its words take the room Auto's would, a hidden "Auto" laid in the same place, so that the button keeps its
    width when Shift+Tab switches between the two. */
-body:not([data-agent="Codex"]) #tools .send-group > .mode-pick {
+body[data-look="panel"] #tools .send-group > .mode-pick {
   padding: 0 6px 0 5px;
 }
 body[data-agent="Claude Code"][data-cl-mode="plan"] #tools .send-group > .mode-pick:not(:has(> #mode[hidden])) {

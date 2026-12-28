@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/ses_df3c20000ffeFakeSession017.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"todo\"}]}",
+  "data/ses_df3c20000ffeFakeSession017.turn": "{\"prompt\": \"t1\", \"began\": 1766361600.25, \"changes\": 0, \"reminded\": false, \"notice\": false, \"peer\": false, \"calls\": 2}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

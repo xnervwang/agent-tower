@@ -1,0 +1,133 @@
+{
+ "calls": [
+  {
+   "value": 1
+  },
+  {
+   "value": "claude-code"
+  },
+  {
+   "value": 6291456
+  },
+  {
+   "value": "…"
+  },
+  {
+   "value": "name-only"
+  },
+  {
+   "value": {
+    "darwin": "/Library/Application Support/ClaudeCode",
+    "win32": "C:\\Program Files\\ClaudeCode"
+   }
+  },
+  {
+   "value": "/etc/claude-code"
+  },
+  {
+   "value": ".skills"
+  },
+  {
+   "value": ".skills-seen"
+  },
+  {
+   "value": [
+    [
+     "a",
+     "one\nmore"
+    ],
+    [
+     "b",
+     null
+    ],
+    [
+     "c",
+     "x: y"
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "a",
+     "one\n- z: other\n"
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     "a",
+     "one"
+    ],
+    [
+     "z",
+     "other"
+    ]
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": {
+    "a": "one"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "a": "new",
+    "b": null,
+    "x": "kept"
+   }
+  },
+  {
+   "value": {
+    "a": "new"
+   }
+  },
+  {
+   "value": {
+    "x": "kept"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": {
+    "a": 1
+   }
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  }
+ ]
+}

@@ -16,9 +16,10 @@ const LM = require('../../media/line-msg.js');
 const P = require('../../media/chat.js');
 const VM = require('../../src/ui/view-model.js');
 const { fakeEl, fakeDocument, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test('a wake-up, another conversation\'s message and a subagent\'s fold to a line; your own and a supervisor\'s passed on do not', () => {
   const wake = LM.lineOf({ kind: 'user', wakeup: true, fired: 'Loop woke up', text: 'Look at the\ndeploy again.' });
@@ -35,6 +36,25 @@ test('a wake-up, another conversation\'s message and a subagent\'s fold to a lin
   assert.equal(LM.lineOf({ kind: 'user', text: 'relayed', supervisor: { title: 'Lead' }, sender: { title: 'Lead' } }), null);
   assert.equal(LM.lineOf({ kind: 'text', text: 'reply' }), null);
   assert.equal(LM.lineOf({ kind: 'user', text: 'In the group.', sender: { sourceId: 'claude-code', sessionId: 's2', title: 'Docs pass' } }), null, 'a group chat message that Agent Tower relayed keeps its box');
+});
+
+test('a hand-off keeps its box, the one Agent Tower brings and one another conversation passed on alike', () => {
+  const relay = require('../../../src/supervisors/relay.js');
+  const handoff = relay.handoffText('codex:00000000-0000-4000-8000-0000000000d2', 'Release checks', 'The docs need the new flag before the release.');
+  const T = 1700000000000;
+  const s = VM.reduceAll([
+    { type: 'ui.agent', engine: 'claude' },
+    { type: 'userMessage', text: handoff, at: T },
+    { type: 'userMessage', text: handoff, at: T + 1000, synthetic: true, origin: 'peer', from: 'Docs pass' },
+  ], VM.initialState(), T + 2000);
+  const handed = s.items.filter((it) => it.kind === 'user');
+  assert.equal(handed.length, 2);
+  for (const it of handed) {
+    assert.deepEqual([it.sender && it.sender.title, it.sender && it.sender.handoff, it.text], ['Release checks', true, 'The docs need the new flag before the release.']);
+    assert.equal(LM.lineOf(it), null, `the hand-off${it.origin ? ' another conversation passed on' : ''} is a message of the conversation that handed it on, not a line`);
+  }
+  assert.equal(handed[1].origin, 'peer', 'the one passed on still says it came from another conversation');
+  assert.ok(LM.lineOf({ ...handed[1], sender: { ...handed[1].sender, handoff: false } }), 'a message from another conversation that is no hand-off still folds');
 });
 
 function row() {
@@ -120,8 +140,10 @@ test("Agent Tower's notice to a supervisor says in one line which conversations 
     '"Docs pass" is waiting for the user · "Plan review" no longer asks the user this question', 'each conversation the notice mentions, without its id');
   assert.equal(P.towerSummary(`${head}Something else happened. And more.`), 'Conversations you manage changed: Something else happened.', 'else its first sentence');
   assert.ok(P.TOWER_NOTICE.test('Supervisor notice from Agent Tower') && P.TOWER_NOTICE.test('Steward notice from Agent Tower'));
-  assert.ok(!P.TOWER_NOTICE.test('Agent Tower notice'), "Agent Tower's notice of work left running keeps the program's line style");
-  assert.match(PAGE, /const tower = item\.system === true && P\.TOWER_NOTICE\.test\(String\(item\.label \|\| ''\)\);\n\s*entry\.el\.classList\.toggle\('sys-line', item\.system === true && !tower\);/);
+  assert.ok(!P.TOWER_NOTICE.test('Agent Tower notice'), "Agent Tower's notice of work left running is no notice to a supervisor");
+  assert.ok(P.TOWER_CARD.test('Agent Tower notice') && P.TOWER_CARD.test('Supervisor notice from Agent Tower'), 'both are drawn as Agent Tower\'s card');
+  assert.ok(!P.TOWER_CARD.test('Hook feedback') && !P.TOWER_CARD.test('Event from outside the conversation'), "the program's other lines keep their style");
+  assert.match(PAGE, /const tower = item\.system === true && P\.TOWER_CARD\.test\(String\(item\.label \|\| ''\)\);\n\s*entry\.el\.classList\.toggle\('sys-line', item\.system === true && !tower\);/);
   assert.match(PAGE, /const tpl = \$\('towerMark'\);/, "the mark from the page's template");
   assert.match(CSS, /#log details\.aside\.tower-notice \.tn-words \{[^}]*overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap;/);
 });

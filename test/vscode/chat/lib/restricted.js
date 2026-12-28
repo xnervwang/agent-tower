@@ -31,7 +31,7 @@ function prepareFolder(folder, root) {
   fs.mkdirSync(path.dirname(program), { recursive: true });
   fs.writeFileSync(program, windows ? `@echo %~f0 %*>> "${marker}"\r\n@exit /b 1\r\n`
     : `#!/bin/sh\necho "$$ $0 $*" >> ${JSON.stringify(marker)}\nexit 1\n`, { mode: 0o755 });
-  const workspace = { 'agentTower.chat.opencode.path': program, 'agentTower.chat.opencode.askPermissions': false,
+  const workspace = { 'agentTower.chat.opencode.path': program, 'agentTower.chat.opencode.askPermissions': true,
     'agentTower.chat.bedrock.profile': 'workspace-profile', 'agentTower.chat.bedrock.region': 'eu-west-3',
     'agentTower.chat.opencode.environment': { SET_BY_THE_FOLDER: 'yes' } };
   fs.mkdirSync(path.join(folder, '.vscode'), { recursive: true });
@@ -129,7 +129,7 @@ async function run(t) {
   const tabsAfter = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).length;');
   check(JSON.stringify(answered) === '[false,false]' && !!toast && tabsAfter === tabsBefore,
     'New Conversation and Test OpenCode Connection only say to trust the workspace: no tab opens', { answered, toast, tabsBefore, tabsAfter });
-  /* The notification starts with its time (chat/src/shared/notice-time.js). VS Code runs on this machine, so the hour
+  /* The notification starts with its time (src/notice-time.js). VS Code runs on this machine, so the hour
      and minute are this machine's; until a chat page reports the reader's time zone, the zone's name follows them. */
   const said = await page.evaluate((t) => { const e = [...document.querySelectorAll('.notification-toast')].find((x) => x.textContent.includes(t));
     const m = e && (e.querySelector('.notification-list-item-message') || e); return m ? m.innerText.trim() : ''; }, 'do nothing in Restricted Mode');
@@ -145,7 +145,7 @@ async function run(t) {
   // R5. The settings the extension reads ignore the folder's values.
   const seen = await call(`const c = vscode.workspace.getConfiguration("agentTower.chat");
     return arg.map((k) => { const i = c.inspect(k) || {}; return { key: k, get: c.get(k), globalValue: i.globalValue, workspaceValue: i.workspaceValue, workspaceFolderValue: i.workspaceFolderValue }; });`, KEYS);
-  const want = { 'opencode.path': userPath, 'opencode.askPermissions': true, 'bedrock.profile': real ? t.aws.profile : '', 'bedrock.region': real ? t.aws.region : '',
+  const want = { 'opencode.path': userPath, 'opencode.askPermissions': false, 'bedrock.profile': real ? t.aws.profile : '', 'bedrock.region': real ? t.aws.region : '',
     'opencode.environment': {} };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   console.log(`  note  settings as VS Code gives them to the extension in Restricted Mode: ${JSON.stringify(seen)}`);
@@ -179,15 +179,16 @@ async function run(t) {
   const fromTab = await until(async () => { const x = await trustEditor(); return x.editor || x.dialog.length ? x : null; }, 20000);
   check(!!fromTab && fromTab.editor && !fromTab.dialog.length, "the chat tab's Manage Workspace Trust button opens the Workspace Trust editor", fromTab);
   await shot('r04-trust-editor', { features: ['Manage Workspace Trust'],
-    expect: 'The Workspace Trust editor is open in a tab: it says the window is in Restricted Mode and offers a "Trust" button (with "Trust Parent" or similar beside it). No dialog covers it.',
-    part: '#workbench\\.parts\\.editor' });
-  const clicked = await page.evaluate(() => {
+    expect: 'VS Code\'s Workspace Trust editor is open, in a tab or, as newer VS Code opens it, in a floating panel titled "Workspace Trust" over the dimmed window: it says the window is in Restricted Mode and offers a "Trust" button. No other dialog covers it.' });
+  /* The editor draws its buttons once it has its input, after its frame is there: the click waits for Trust. */
+  const trustButton = () => page.evaluate(() => {
     const all = [...document.querySelectorAll('.workspace-trust-editor .workspace-trust-buttons .monaco-button')];
     const b = all.find((x) => /^Trust/.test(x.textContent.trim()) && !/Parent/.test(x.textContent));
     if (!b) return all.map((x) => x.textContent.trim());
     b.click();
     return true;
   });
+  const clicked = await until(async () => ((await trustButton()) === true) || null, 10000) || await trustButton();
   const nowTrusted = await until(() => call('return vscode.workspace.isTrusted;'), 20000);
   check(clicked === true && nowTrusted === true, 'Trust in the Workspace Trust editor trusts the folder', { clicked, nowTrusted });
 
@@ -198,7 +199,7 @@ async function run(t) {
   check(!!started, 'Agent Tower starts once trusted, in the same extension host (no reload)', { started, host });
   const settings = await ext('return api.test.settings();');
   const env = (settings && settings.env) || {};
-  check(!!settings && settings.binaryPath === userPath && settings.permissions === true && (env.AWS_PROFILE || '') === want['bedrock.profile'] && (env.AWS_REGION || '') === want['bedrock.region']
+  check(!!settings && settings.binaryPath === userPath && settings.permissions === want['opencode.askPermissions'] && (env.AWS_PROFILE || '') === want['bedrock.profile'] && (env.AWS_REGION || '') === want['bedrock.region']
     && !('SET_BY_THE_FOLDER' in env),
     "once trusted it still starts OpenCode with the user's settings, not the folder's", settings);
   /* Once the folder is trusted, restrictedConfigurations no longer applies; the machine scope still keeps its values out. */

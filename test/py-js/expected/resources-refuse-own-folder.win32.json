@@ -1,0 +1,8 @@
+{
+ "files": {
+  "chat/resources/claude-code/keep.txt": "x"
+ },
+ "status": 2,
+ "stderr": "Not registered: {ROOT}\\chat\\resources\\claude-code holds Agent Tower's records of this conversation.\n",
+ "stdout": ""
+}

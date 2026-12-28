@@ -1,0 +1,21 @@
+{
+ "module": "nudge-work-plan",
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{\"nodes\": [{\"title\": 1.0, \"n\": 2}], \"b\": [true, null]}",
+  "data/list.json": "[1, 2.5]"
+ },
+ "calls": [
+  {
+   "function": "read_plan",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json"
+   ]
+  },
+  {
+   "function": "read_plan",
+   "args": [
+    "{ROOT}/data/list.json"
+   ]
+  }
+ ]
+}

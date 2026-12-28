@@ -1,0 +1,18 @@
+{
+  "id": "codex-request-one-at-a-time",
+  "what": "A Codex page shows one request from a turn at a time, as Codex's page does: a question of Codex's own and an approval waiting at once, the question alone over the message box and its Question row in the log, the approval's card out of the page; once the question is answered the approval's card alone. The question over the box is exactly as wide as the box, its left and right sides within 1px of the box's, and its × is fully visible and receives pointer input at its centre, on pages 262, 393 and 541 pixels wide and as wide as the editor, in a dark and a light theme. The row of the command held back behind the question shows whole words on each line of its command, which gets the room the row leaves it and is cut short with an ellipsis where it does not fit, crossing neither Command nor the arrow; on the page 262 pixels wide, hovering over the row shows Copy command inside the row without overlapping Command or the arrow.",
+  "steps": [
+    "cx-cx101settings"
+  ],
+  "looks": [
+    "cxst-5-ask-first",
+    "cxst-5b-ask-262-dark",
+    "cxst-5c-ask-262-light",
+    "cxst-6-approval-next"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

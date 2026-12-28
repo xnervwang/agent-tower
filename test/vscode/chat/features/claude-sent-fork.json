@@ -1,0 +1,19 @@
+{
+  "id": "claude-sent-fork",
+  "what": "A slash command you sent and /fork picked from the menu, as the Claude Code panel's new look has them: the name of a known command your message starts with in the command font, the editor's font at weight 600 and nine tenths of the chat font with 2px after it, the rest of the message as before; Enter on the lit /fork row forks the whole conversation at once and opens the copy in a tab, the box left empty rather than holding '/fork '",
+  "steps": [
+    "claude-sent-fork"
+  ],
+  "looks": [
+    "claude-sent-fork-01-name-dark",
+    "claude-sent-fork-02-name-light",
+    "claude-sent-fork-03-copy"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

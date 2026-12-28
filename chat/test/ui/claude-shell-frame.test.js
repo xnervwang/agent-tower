@@ -20,14 +20,16 @@ const fs = require('fs');
 const path = require('path');
 const { at: pageAt } = require('./page-order');
 const LB = require('../../media/claude-live-box.js');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const ROW = read('claude-row-look.css');
 const LIVE = read('claude-live-box.css');
 const LOOK = read('claude-look.css');
-const CHAT = read('chat.css');
-const CHAT_JS = read('chat.js');
+const CHAT = chatText.style();
+const CHAT_JS = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 /* The parts of selector list `head` between its commas outside brackets. */
@@ -81,7 +83,7 @@ function specificity(sel) {
 }
 const atLeast = (a, b) => a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] >= b[2];
 
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
+const NOT_CODEX = 'body[data-look="panel"]';
 const EVERY = 'body[data-agent]';
 const BOX = `${EVERY} .tool.cc-shell > .tool-body`;
 const ROWS = `${EVERY} .tool.cc-shell > .tool-body > .tool-row`;
@@ -103,16 +105,16 @@ const LINE = 13 * 0.85 * 1.5;
 test('a shell call\'s box is filled with the page\'s well, whose colour the page works out as the panel does for each place and kind of theme', () => {
   assert.equal(of(ROW, BOX).background, 'var(--cc-well)');
   assert.equal(of(LOOK, NOT_CODEX)['--cc-well'], '#00000042', 'darker than a dark side bar');
-  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-dark:not([data-agent="Codex"])')['--cc-well'], '#ffffff0b', 'faintly lighter than a dark tab');
-  assert.equal(of(LOOK, 'body.vscode-light:not([data-agent="Codex"])')['--cc-well'], 'var(--vscode-editor-background)', 'the editor\'s background in a light side bar');
-  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-light:not([data-agent="Codex"])')['--cc-well'], '#00000008', 'faintly darker than a light tab');
-  assert.equal(of(LOOK, 'body.vscode-high-contrast:not([data-agent="Codex"])')['--cc-well'], 'transparent', 'nothing in a high contrast theme');
+  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-dark[data-look="panel"]')['--cc-well'], '#ffffff0b', 'faintly lighter than a dark tab');
+  assert.equal(of(LOOK, 'body.vscode-light[data-look="panel"]')['--cc-well'], 'var(--vscode-editor-background)', 'the editor\'s background in a light side bar');
+  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-light[data-look="panel"]')['--cc-well'], '#00000008', 'faintly darker than a light tab');
+  assert.equal(of(LOOK, 'body.vscode-high-contrast[data-look="panel"]')['--cc-well'], 'transparent', 'nothing in a high contrast theme');
   /* A Codex page sets the same well on a shell call's row. */
-  assert.equal(of(LOOK, 'body[data-agent="Codex"] .tool.cc-shell')['--cc-well'], '#00000042');
-  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-dark[data-agent="Codex"] .tool.cc-shell')['--cc-well'], '#ffffff0b');
-  assert.equal(of(LOOK, 'body.vscode-light[data-agent="Codex"] .tool.cc-shell')['--cc-well'], 'var(--vscode-editor-background)');
-  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-light[data-agent="Codex"] .tool.cc-shell')['--cc-well'], '#00000008');
-  assert.equal(of(LOOK, 'body.vscode-high-contrast[data-agent="Codex"] .tool.cc-shell')['--cc-well'], 'transparent');
+  assert.equal(of(LOOK, 'body[data-look="codex"] .tool.cc-shell')['--cc-well'], '#00000042');
+  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-dark[data-look="codex"] .tool.cc-shell')['--cc-well'], '#ffffff0b');
+  assert.equal(of(LOOK, 'body.vscode-light[data-look="codex"] .tool.cc-shell')['--cc-well'], 'var(--vscode-editor-background)');
+  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-light[data-look="codex"] .tool.cc-shell')['--cc-well'], '#00000008');
+  assert.equal(of(LOOK, 'body.vscode-high-contrast[data-look="codex"] .tool.cc-shell')['--cc-well'], 'transparent');
   const filled = 'body:not(.vscode-high-contrast) .tool.cc-shell > .tool-body';
   assert.equal(of(CHAT, filled).background, 'color-mix(in srgb, var(--at-fg) 5%, transparent)', 'chat.css fills it with the text colour at 5% under the well');
   assert.ok(atLeast(specificity(BOX), specificity(filled)) && atLeast(specificity(BOX), specificity('.tool-body')), 'and the well wins over that and over a box\'s own fill');
@@ -164,7 +166,7 @@ test('the live box reaches no Codex page and the frame reaches every page, and n
     assert.ok(rulesOf(ROW).some((r) => r.selector === sel), `there is a rule for ${sel}`);
   }
   for (const r of rulesOf(ROW).filter((x) => /cc-live/.test(x.selector))) {
-    assert.ok(r.selector.startsWith('body') && r.selector.includes(':not([data-agent="Codex"])'), `no Codex page: ${r.selector}`);
+    assert.ok(r.selector.startsWith('body') && r.selector.includes('[data-look="panel"]'), `no Codex page: ${r.selector}`);
     assert.ok(!/:has\(/.test(r.selector), `no :has(): ${r.selector}`);
   }
   for (const r of rulesOf(ROW).filter((x) => !/cc-live/.test(x.selector) && /\.out-more|\.out-open|\.tool-row pre|> \.tool-body > \.tool-row$/.test(x.selector))) {
@@ -328,12 +330,13 @@ test('the card joins the box under it as the panel\'s does: its lower edge the l
 test('chat.js draws the box on a Claude Code page only, for a shell call\'s card; the host answers what the conversation says', () => {
   assert.ok(pageAt('claude-live-box.js') >= 0 && pageAt('claude-live-box.js') < pageAt('chat.js'), 'before chat.js, which reads window.ClaudeLiveBox');
   const lines = CHAT_JS.split('\n').filter((l) => l.includes('ClaudeLiveBox'));
-  assert.equal(lines.length, 1, 'one line of chat.js reads it');
-  assert.equal(lines[0].trim(), "if (AGENT === 'Claude Code' && window.ClaudeLiveBox) window.ClaudeLiveBox.paint(entry, item, ccShell, (m) => api.postMessage(m), scheduleEnd);",
+  assert.equal(lines.length, 1, 'one line reads it, the hook of a Claude Code page alone (claude-chat.js paintLiveBox)');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('paintLiveBox'), null);
+  assert.equal(lines[0].trim(), "if (window.ClaudeLiveBox) window.ClaudeLiveBox.paint(entry, item, ccShell, (m) => api.postMessage(m), scheduleEnd);",
     'the box\'s growth scrolls a log at its end to it, as a message\'s changes do (scheduleEnd)');
   assert.match(CHAT_JS, /\n  function scheduleEnd\(\) \{\n    if \(endFrame\) return;\n    endFrame = requestAnimationFrame\(\(\) => \{ endFrame = 0; if \(stick\) scrollEnd\(\); \}\);/,
     'which follows the log\'s end only while it is there');
-  assert.ok(CHAT_JS.indexOf(lines[0]) > CHAT_JS.indexOf('const ccShell = P.isShell(item.name) && prompt == null;'));
+  assert.ok(CHAT_JS.indexOf('if (liveBox) liveBox(entry, item, ccShell);') > CHAT_JS.indexOf('const ccShell = P.isShell(item.name) && prompt == null;'));
   assert.match(PANEL, /case 'commandOutput': \{[\s\S]{0,700}this\.conversation\.commandOutput\(toolId\)/, 'the host asks the conversation');
   assert.match(PANEL, /\{ type: 'commandOutput', toolId, failed: true \}/, 'and answers a failure when it has nothing');
 });

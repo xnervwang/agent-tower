@@ -1,0 +1,38 @@
+{
+  "module": "agent_states",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "AGENT_TOWER_OPENCODE_ID": ""
+  },
+  "files": "agent_states-source-ids",
+  "calls": [
+    {
+      "function": "read",
+      "args": [
+        1700000000000
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "opencode:ses_000000000001Abc",
+        1700000000000
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "opencode-plus:ses_000000000001Abc",
+        1700000000000
+      ]
+    },
+    {
+      "function": "open_now",
+      "args": [
+        "opencode:ses_000000000001Abc",
+        1700000000000
+      ]
+    }
+  ]
+}

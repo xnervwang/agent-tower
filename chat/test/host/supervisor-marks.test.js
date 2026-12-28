@@ -27,17 +27,21 @@ test('a conversation is a supervisor only while its entry looks after a conversa
   assert.deepEqual([...supervisorsIn(table)].sort(), [X, Y, Z]);
 });
 
-test('the keys of all three agents these pages run count, other keys and a broken entry are left out', () => {
+test('the keys of all four agents these pages run count, other keys and a broken entry are left out', () => {
   const table = { version: 5, stewards: {
     [CLAUDE]: { manages: [key(Y)] },
     'codex:019a2b3c-0000-7000-8000-000000000001': { all: true },
+    'antigravity:7c1d9e2a-0000-4000-8000-00000000000b': { manages: [key(X)] },
+    'antigravity:': { all: true },
+    'antigravity:../x': { all: true },
+    'claude-code:3f2b6c1e-0000-4000-8000-00000000000c': { all: true },
     'gemini:abc': { all: true },
     'opencode-plus:': { all: true },
     [key(X)]: null,
     [key(Y)]: 'all',
     [key(Z)]: { manages: 'not a list', newSince: '1764000000000' },
   } };
-  assert.deepEqual([...supervisorsIn(table)].sort(), [CLAUDE, '019a2b3c-0000-7000-8000-000000000001'].sort());
+  assert.deepEqual([...supervisorsIn(table)].sort(), [CLAUDE, '019a2b3c-0000-7000-8000-000000000001', '7c1d9e2a-0000-4000-8000-00000000000b'].sort());
   assert.deepEqual([...supervisorsIn(null)], []);
   assert.deepEqual([...supervisorsIn({ version: 5 })], []);
 });
@@ -54,8 +58,8 @@ test('a table before version 5 names no supervisor of another agent; version 5 a
 });
 
 test('the table is in supervisors/ of the shared folder, or in the folder AGENT_TOWER_SUPERVISORS names', () => {
-  const shared = path.join(os.tmpdir(), 'oap-crowns-shared');
-  const named = path.join(os.tmpdir(), 'oap-crowns-named');
+  const shared = path.join(os.tmpdir(), 'oap-supervisors-shared');
+  const named = path.join(os.tmpdir(), 'oap-supervisors-named');
   assert.equal(tablePath({ AGENT_WORK_PLAN_HOME: shared }), path.join(shared, 'supervisors', 'stewards.json'));
   assert.equal(tablePath({}), path.join(os.homedir(), '.agent-work-plan', 'supervisors', 'stewards.json'));
   assert.equal(tablePath({ AGENT_WORK_PLAN_HOME: shared, AGENT_TOWER_SUPERVISORS: named }), path.join(named, 'stewards.json'));
@@ -64,8 +68,8 @@ test('the table is in supervisors/ of the shared folder, or in the folder AGENT_
 });
 
 test('check() finds the table\'s folder again each time', (t) => {
-  const a = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-crowns-a-'));
-  const b = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-crowns-b-'));
+  const a = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-supervisors-a-'));
+  const b = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-supervisors-b-'));
   const saved = process.env.AGENT_TOWER_SUPERVISORS;
   process.env.AGENT_TOWER_SUPERVISORS = a;
   t.after(() => {
@@ -86,7 +90,7 @@ test('check() finds the table\'s folder again each time', (t) => {
 });
 
 test('check() reads the table again when it changes, tells its listeners when the supervisors change, and keeps the supervisors when the file does not parse', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-crowns-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-supervisors-'));
   const file = path.join(dir, 'stewards.json');
   const lines = [];
   const marks = createSupervisorMarks({ file, log: (l) => lines.push(l) });

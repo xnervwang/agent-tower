@@ -19,8 +19,9 @@
  *
  * Without one of these constructor options, the page leaves out its feature:
  *   findFiles  workspace files for @
- *   addFiles   (paths) => { refs, note }: the @ references for files dropped from the Explorer or an editor tab
- *              ('dropFiles' { paths }), put in the box as compose does; `note` says why there are none
+ *   addFiles   (paths, { more, max }) => { refs, note }: the @ references for files dropped from the Explorer or an
+ *              editor tab ('dropFiles' { paths }; at most MAX_FILES, `more` the others), put in the box as compose does;
+ *              `note` names those left out and why
  *   selection  the editor's selection, to send with a message
  *   planBar    Agent Tower's summary of the conversation's work plan (src/host/plan-bar.js), drawn above the input box
  *              by Agent Tower's fragment (media/plan-bar.js); a null summary hides the bar
@@ -70,8 +71,12 @@
  *   visibleModels  (list, current) => src/host/models.js visibleModels
  *   connectProvider   opens OpenCode's sign-in for a model provider; the model list offers it (reloadModels() lists
  *              the models again afterwards)
- *   composer   () => { ctrlEnter, ctrlJ, attachFile, attachSelection }, the settings of the message box; settingsChanged()
- *              sends them again
+ *   modelPicked(id), effortPicked(value)   told of each model and effort the user picks on the page, once set
+ *   setNewDefault()   the model menu's Set as default for new conversations ('setNewDefault'), which it offers
+ *              (caps.newDefault) when given
+ *   composer   () => { ctrlEnter, ctrlJ, attachFile, attachSelection, replyStreaming }, the settings of the message box,
+ *              and how a reply being written is drawn: 'paragraphs' (by default), 'lines' or 'asItArrives';
+ *              settingsChanged() sends them again
  *   permissionMode   { get(), set(on), onDidChange(fn), bypassed() }: whether this conversation's edits are allowed
  *              without asking (src/host/auto-edit.js), which the mode pill sets, and whether OpenCode runs without
  *              this extension's permission rules, so that the pill offers Bypass permissions instead
@@ -85,8 +90,6 @@
  *   recheck    optional false when the host calls lookForDetached itself while any of them runs; the panel then
  *              sets no timer of its own
  *   onDetached (count) => void: the number of detached commands and runs found the last time
- *   onHeld     (on) => void: on once draftMessage has put a message in the box, off when the box no longer starts
- *              with its first line or the tab closes
  *   snapshot   () => the conversation's state in src/host/session-manager.js. Its background commands and subagents,
  *              with what `detached` found, make the agent map (src/host/agent-map.js), which the page gets as
  *              'agentMap' each time it changes, or as the `agentMap` of the 'update' that comes with the change;
@@ -105,6 +108,17 @@
  *              'mapAction' { key, action }, and the page gets 'mapAction' { key, action, ok } back, an error's message
  *              going to the user; onDidChange(fn) calls fn('work') when the work that left the agent changed, which is
  *              looked for again, and fn() when the goal, a wake-up or a subagent did
+ *   schedules  { schedules(), act(entry, action), onDidChange(fn) }: Agent Tower's scheduled tasks that send their prompt
+ *              to the conversation (src/host/scheduled-page.js mapPart), which the agent map lists (`schedules`, every
+ *              agent's alike). act() does a button of a task's card when the page sends 'mapAction' { key, action } for
+ *              one the card has and can use now, and the page gets 'mapAction' { key, action, ok } back; onDidChange(fn)
+ *              calls fn() when the tasks may differ, and the map is sent again
+ *   depGraph   { of(sourceId, sessionId), onDidChange(fn), takeMapWanted(sourceId, sessionId), onDidWantMap(fn) }:
+ *              core.depGraph, what links the conversation to other conversations (its supervisors, those it supervises,
+ *              relays, messages, plan rows waiting on it or on others), which the page's agent map view draws
+ *              (postLinks, 'agentLinks' { links, off }); takeMapWanted() says once that the dependency graph asked for
+ *              the conversation to open on its agent map, and onDidWantMap(fn) calls fn(sourceId, sessionId) when it asks
+ *              that of a conversation already open, which the page is then told ('mapView' { on: true })
  *   readRange  (path, startLine, endLine) => text or null: lines of a file named with @<path>#L.. in a message
  *   foldLines  () => the agentTower.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
  *              supervisor's the page shows before it folds the rest; postFold() sends it to the page as 'fold' { lines }
@@ -151,13 +165,22 @@
  * own, whose `before` is how many events it holds. Show older messages takes about turnPages.OLDER_ROWS rows of them
  * at a time, and, once they are all shown, the turns before the replay's own earlierHistory event from history().
  *
+ * A tab kept open puts its earliest whole turns back behind Show older messages as Claude Code's panel does, on every
+ * agent's page: once its view makes more than turnPages.OVER_ROWS rows over turnPages.SHOWN_ROWS and the rows the
+ * reader brought back (fetchedRows), until it is within that again (trimView), at the end of a turn and as a message is
+ * sent. The turns go at the end of those held (this.olderHeld) and come back as those do; the page gets the view
+ * whole, its reset carrying `drop`, how many items left its top. The page tells the row it reads ('reading' { id }, ''
+ * at the log's end), and no turn goes while that row is among them.
+ *
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Tower
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
  *
  * compose({ refs, draft, keepLines }) puts @ references or a draft into the message box, after any text already there,
  * and focuses it; before the page has loaded, it waits. prefill(text, ms) does the same when Agent Tower asks, and
  * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok, noBox? } back). draftMessage(text, ms)
- * puts a message from another conversation in an empty box without taking the focus.
+ * puts the user's own answer from the Answer view in an empty box without taking the focus, while the page waits for
+ * its folder to be trusted ('draftMessage' { id, text } out, 'messageDrafted' { id, ok, busy? } back). Nothing another
+ * conversation sends is put in the box.
  *
  * The page times each key typed into its message box while agentTower.chat.typingDelay is on (media/key-times.js; the
  * settings go with the box's others, 'composer'). A key slower than agentTower.chat.typingDelayLogAbove comes back as
@@ -174,13 +197,20 @@
  * change-bars.js, decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an agent that
  * takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId, 'deny',
  * { message }) is called with them, and without the third argument for a denial with none; a Codex card's decline and
- * cancel carry them as well (CODEX_DENIALS). An OpenCode request is denied without them, its answer having no room for
- * them, and the words then go as the user's next message, which OpenCode holds behind the turn the denial ends
- * (DENY_NEXT_MESSAGE_ENGINES).
+ * cancel carry them as well (CODEX_DENIALS). An OpenCode or Antigravity request is denied without them, its answer
+ * having no room for them, and the words then go as the user's next message, which OpenCode holds behind the turn the
+ * denial ends and Antigravity takes into that turn (DENY_NEXT_MESSAGE_ENGINES).
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
- * and holds what it would post until the new page is 'ready'. `log(line)`, optional, gets a line for each of those builds.
+ * and holds what it would post until the new page is 'ready'. It builds the page again too, twice at most, when the
+ * page asked for its view and did not say it took it ('viewTaken'), as a page the editor never shows does not.
+ * `log(line)`, optional, gets a line for each of those builds.
+ *
+ * Every message of the page carries the id of the panel that built it (`pageId`, the page's data-page-id), and the panel
+ * takes only those with its own (ownsMessage): in the sidebar one webview holds each conversation in turn, and VS Code
+ * keeps the page of the one shown before on the screen until the next one's page has loaded, so that what that page
+ * sends meanwhile, its draft or a message typed on it, would otherwise reach the next conversation.
  */
 const path = require('path');
 const fs = require('fs');
@@ -190,6 +220,7 @@ const KNOWN_COMMANDS = 300;
 const FOLDER_TYPE = 'application/x-directory';
 const crypto = require('crypto');
 const vm = require('./view-model');
+const engineRegistry = require('../../../src/engines/registry');
 const pageRebuild = require('./page-rebuild');
 const earlyKeys = require('./early-keys');
 const chatFonts = require('./chat-fonts');
@@ -198,13 +229,14 @@ const pageFiles = require('./page-files');
 const { pageUri } = require('../../../src/page-mark');
 const openingSplash = require('./opening-splash');
 const claudePageHead = require('./claude-page-head');
-const { historyFor, withEarlier } = require('../host/history');
+const { historyFor, withEarlier, leftOut } = require('../host/history');
 const turnPages = require('../host/turn-pages');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
-const { logoFiles } = require('../host/logo');
+const { logoFiles, tabDrawings } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
+const { pickedDocument } = require('../host/picked-files');
 const monitorStarted = require('../../media/claude-monitor-started.js');
 /* The round × on the buttons of a row on a Codex page (media/codex-chrome.js swapMark). */
 const { CLEAR_MARK: CODEX_CLEAR_MARK } = require('../../media/codex-home.js');
@@ -220,11 +252,11 @@ const MAX_NOTE_WORDS = 2000;
 const MAX_IMPLEMENTED_PLAN = 200000;
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 /* What a click on a supervisor's name says when Agent Tower knows of no such conversation: on the words under a message
    it passed on, and on the plan bar's supervisor label. */
-const SUPERVISOR_UNKNOWN = "Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
-const PLAN_BAR_SUPERVISOR_UNKNOWN = "Agent Tower: this conversation's supervisor is not among the conversations Agent Tower knows of.";
+const SUPERVISOR_UNKNOWN = "The supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
+const PLAN_BAR_SUPERVISOR_UNKNOWN = "This conversation's supervisor is not among the conversations Agent Tower knows of.";
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
@@ -254,6 +286,9 @@ const SAVE_MS = 10000;
 /* How long after a Claude Code request's diff opened with its group made the active one the conversation's taking
    that place back is taken as VS Code's, and undone once (keepDiffAhead()). */
 const KEEP_AHEAD_MS = 2000;
+/* How many of the ids of the messages its page sent from the box a panel keeps (onPageMessage): a page sends one again
+   under its id only while the box still holds it, a few seconds after it went. */
+const SENDS_KEPT = 50;
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -270,20 +305,24 @@ const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
    blocks stay code. */
 const MERMAID = ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'];
 const MAX_PATHS = 200;
-/* Agent names by engine id (src/engines/contract.js). */
-const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* Each chat page by the engine whose page it is (src/engines/registry.js page): its agent's name, and the look the page
+   is drawn in (registry look), which the page's body carries as data-look for media/chat.css and media/chat.js (LOOK). */
+const ENGINE_PAGES = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, Object.freeze({ name: engineRegistry.labelOf(id), look: engineRegistry.byId(id).look })])));
+const AGENT_NAMES = Object.freeze(Object.fromEntries(Object.entries(ENGINE_PAGES).map(([id, p]) => [id, p.name])));
 /* The engines that tell the model the user's words when a request is denied with them, as the box for what to do
-   instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, OpenCode's words go as the
-   next message (DENY_NEXT_MESSAGE_ENGINES), and Codex's engine, whose answer is a decision word, sends them itself once
-   the denial has gone, into the turn while it runs (src/engines/codex/conversation.js tellInstead). */
-const DENY_MESSAGE_ENGINES = new Set(['claude', 'opencode', 'codex']);
+   instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, OpenCode's and Antigravity's
+   words go as the next message (DENY_NEXT_MESSAGE_ENGINES), and Codex's engine, whose answer is a decision word, sends
+   them itself once the denial has gone, into the turn while it runs (src/engines/codex/conversation.js tellInstead). */
+const DENY_MESSAGE_ENGINES = new Set(['claude', 'opencode', 'codex', 'antigravity']);
 /* The answers of a Codex request that deny it besides Deny itself: Codex's decline and cancel (Deny and stop the turn),
    which carry the box's words as Deny does. */
 const CODEX_DENIALS = new Set(['decline', 'cancel']);
-/* Those whose answer only picks one of the options the agent offered, OpenCode's: the request is denied without the
-   words, and they are then sent as a message, which OpenCode holds while a turn runs until it is over
-   (src/opencode/index.js send), so that the model reads them once the turn the denial ends is over. */
-const DENY_NEXT_MESSAGE_ENGINES = new Set(['opencode']);
+/* Those whose answer only picks one of the options the agent offered, OpenCode's and Antigravity's: the request is
+   denied without the words, and they are then sent as a message. OpenCode holds one sent while a turn runs until the
+   turn is over (src/opencode/index.js send), so that the model reads them once the turn the denial ends is over;
+   Antigravity's engine sends it into the turn that runs (chat/src/antigravity/handle.js steer), so that the model reads
+   them in that turn. */
+const DENY_NEXT_MESSAGE_ENGINES = new Set(['opencode', 'antigravity']);
 const MAX_DENY_MESSAGE = 4000;
 /* The engines whose command an allow can change, and the tools whose command it changes (chat/media/claude-command-edit.js). */
 const EDIT_COMMAND_ENGINES = new Set(['claude']);
@@ -306,7 +345,7 @@ function packedMark(engine) {
   };
   return files.light === files.dark ? one(files.light, '') : one(files.light, 'mark-light') + one(files.dark, 'mark-dark');
 }
-const AGENT_MARKS = Object.freeze({ opencode: packedMark('opencode'), claude: packedMark('claude'), codex: packedMark('codex') });
+const AGENT_MARKS = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, packedMark(id)])));
 /* The wordmark of a Claude Code page's empty page: the Claude Code panel's own drawn wordmark (images/claude-code-wordmark.svg,
    see ThirdPartyNotices.txt), its letters in the ink of the text around it, read as the
    agent's name; the heading of its sign-in page is a copy of it (media/claude-signin.js). Other agents keep their mark
@@ -323,9 +362,23 @@ function wordmarkOf(engine, agent) {
   }
   return `<svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${agent}</span>`;
 }
+/* Each agent's mark at the start of a row of an empty page's latest conversations: the letter icon in the agent's
+   colour that the session list draws beside a conversation with no tab (../host/logo.js tabDrawings, its closed
+   state), a drawing for each theme (chat.css .mark-light, .mark-dark), or the agent's packed logo where there is none. */
+function rowMark(engine) {
+  const drawn = tabDrawings(path.join(__dirname, '..', '..'), engine);
+  const closed = drawn && drawn.closed;
+  if (!closed) return AGENT_MARKS[engine];
+  const one = (svg, cls) => String(svg).replace(/^<svg\b[^>]*>/, `<svg${cls ? ` class="${cls}"` : ''} width="24" height="24" viewBox="0 0 24 24" fill="none">`);
+  return closed.light === closed.dark ? one(closed.light, '') : one(closed.light, 'mark-light') + one(closed.dark, 'mark-dark');
+}
+const ROW_MARKS = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, rowMark(id)])));
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
-   agent's conversation is among them (media/chat.js paintRecent). */
-const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');
+   agent's conversation is among them (media/chat.js paintRecent): the session list's letter icons, and on a Codex page,
+   which marks its rows with the agents' official logos as Codex's own page does, their packed logos. */
+const markSet = (marks) => Object.keys(marks).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${marks[id]}</svg>`).join('');
+const AGENT_MARK_SET = markSet(AGENT_MARKS);
+const ROW_MARK_SET = markSet(ROW_MARKS);
 /* Agent Tower's mark (the extension's icon, images/icon.svg at the package's root), the face of Agent Tower's own
    notices in the log (media/chat.js paintTowerNotice), drawn 22px wide; its ids renamed so that they meet no other
    drawing's on the page. */
@@ -347,12 +400,42 @@ const DETACHED_RECHECK_MS = require('../host/detached').RECHECK_MS;
 /* The ids of the replies a page says it has bookmarked. */
 const pageMarksOf = (list) => (Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x.length <= 40).slice(-forkMarks.MARKS_MAX) : []);
 const FILE_MISS_MS = 5000;
+/* What a row of the view is, whatever its id (its place): for telling the view built again from the latest turns
+   (ChatPanel trimView) from the one it had. */
+const sameRow = (it) => (it ? `${it.kind}\n${it.text || ''}\n${it.name || ''}\n${it.title || ''}` : '');
 const FILE_CACHE = new Map();
 const FLUSH_MS = 16;
 /* A subagent's progress alone is posted at most this often; any other change still goes within FLUSH_MS. */
 const CHILD_FLUSH_MS = 200;
 /* A hidden tab's changes are posted at most this often. */
 const HIDDEN_FLUSH_MS = 1000;
+/* A picture of a queued message longer than this, as a data: URL, goes to the page once, in a `pictures` message, and
+   the head names it by a key in its place (ChatPanel pageHead): the head goes with every update, many times a second
+   while a turn runs, and a pasted screenshot is hundreds of kilobytes. */
+const PICTURE_INLINE = 4096;
+/* Head `h` with each such picture of its queued rows (held, queued, the items of Codex's queue) named by its key,
+   keyOf(attachment), as `picture`; a picture whose key is not in `sent` (a Set) yet is added to it, and to `fresh` by
+   its key. The head as it was where it names none. */
+function headPictures(h, keyOf, sent, fresh) {
+  if (!h || typeof h !== 'object') return h;
+  const long = (a) => !!a && typeof a.url === 'string' && a.url.length > PICTURE_INLINE && /^data:/i.test(a.url);
+  const named = (list) => Array.isArray(list) && list.some(long);
+  const put = (a) => {
+    if (!long(a)) return a;
+    const key = keyOf(a);
+    if (!sent.has(key)) { sent.add(key); fresh[key] = a.url; }
+    const out = { ...a, picture: key };
+    delete out.url;
+    return out;
+  };
+  const rows = (list) => (Array.isArray(list) && list.some((r) => r && named(r.attachments)) ? list.map((r) => (r && named(r.attachments) ? { ...r, attachments: r.attachments.map(put) } : r)) : list);
+  const held = rows(h.held);
+  const queued = rows(h.queued);
+  const items = h.agentQueue ? rows(h.agentQueue.items) : null;
+  if (held === h.held && queued === h.queued && (!h.agentQueue || items === h.agentQueue.items)) return h;
+  return { ...h, held, queued, ...(h.agentQueue ? { agentQueue: { ...h.agentQueue, items } } : {}) };
+}
+
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
 const { createModePicks } = require('../host/claude-mode-picks');
@@ -360,6 +443,11 @@ const ownModelRow = require('../host/claude-own-model-row');
 const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
+const { resendOf } = require('./install-resend');
+/* Marks a send message the panel makes itself, to send again what went before: it carries the IDE context that went
+   then, which the page cannot give. */
+const RESEND = Symbol('resend');
+const { unreachedNotice } = require('../host/background');
 const { execFile } = require('child_process');
 /* The open pull requests Claude Code pages' Review PR #N offers, kept for all the pages of the window. */
 const reviewOffers = require('../host/claude-review-offer').create();
@@ -431,6 +519,8 @@ const cyberModel = (id) => /cyber|daybreak/.test(String(id || '').toLowerCase())
 /* Codex's Full access confirmation word for word (media/codex-home.js), for a Codex page that draws the dialog itself
    (media/codex-chrome.js askFullAccess). */
 const { FULL_ACCESS_WORDS } = require('../../media/codex-home.js');
+/* The warning before a Claude Code conversation goes into Bypass permissions. */
+const { askBypass } = require('../host/claude-bypass-ask');
 /* What a Codex conversation says when its approval mode could not be changed, as Codex's own does. */
 const PERMISSIONS_FAILED = 'Could not update permissions';
 /* What the page is told when the agent did not do what a held message's button asked, by the agent's name. */
@@ -516,6 +606,9 @@ function publishDiffs() {
 /* How long an answer to contextUsage stands while the context in use keeps its size: the breakdown also moves when
    instruction files, skills or memory files change between turns. */
 const CONTEXT_FRESH_MS = 20000;
+/* How long an answer to contextUsage is waited for: longer than the 30 seconds the Claude engine gives its program, so
+   that one the agent did not give fails here rather than being waited for until the tab closes, and the next ask goes. */
+const CONTEXT_ASK_MS = 40000;
 /* The id of the view's latest compaction that completed, '' for none. */
 function lastCompaction(state) {
   const items = state && Array.isArray(state.items) ? state.items : [];
@@ -710,6 +803,26 @@ async function focusGroupOf(vscode, right) {
 
 /* The line under the mark of an empty page: a Claude Code or OpenCode page has the Claude Code panel's words, a Codex
    page a line of the same kind naming Codex. */
+/* The words of caps message `caps`'s fields that are on, in their order, as the page's body carries them (data-caps). */
+function capsWordsOf(caps) {
+  return Object.keys(caps || {}).filter((k) => caps[k] === true).join(' ');
+}
+/* The caps fields of a conversation of engine `engine` whose program speaks ACP (src/engines/registry.js acp), both
+   false for any other: acpRequests, its requests as ACP gives them (a write or an edit naming the file it changes, the
+   answers the agent's options, one of them marked as the one it offers first), which media/chat.js asks and answers as
+   the panel asks and answers its own; and acpCommands, its commands as ACP gives them (the agent's own, offered once it
+   lists them, each taking what is typed after it), beside which the page offers its own /effort, /bookmarks, /mention
+   and /help. */
+function acpCapsOf(engine) {
+  const acp = !!(engineRegistry.byId(engine) || {}).acp;
+  return { acpRequests: acp, acpCommands: acp };
+}
+
+/* What the host says of the day's Agent Tower tip (chat/src/host/tower-tip.js info()), or null without one. */
+function towerTipOf(towerTip) {
+  try { return towerTip && typeof towerTip.info === 'function' ? towerTip.info() || null : null; } catch (_) { return null; }
+}
+
 function welcomeWords(engine, agent) {
   return engine === 'codex' ? `Ask ${agent} about this project, or tell it what to change.` : 'What to do first? Ask about this codebase or we can start writing code.';
 }
@@ -759,32 +872,6 @@ function documentsOf(list, takes) {
       ...(editor ? { context: 'editor' } : {}), ...(d.kind === 'text' && d.pasted === true ? { pasted: true } : {}) });
   }
   return out;
-}
-
-/* A file Attach file picked as the page takes a PDF or a text file (media/composer.js attachKind, readsAsText), where
-   the agent takes that kind: { kind, name, size, data }, with no `data` for an empty file or one past the limits
-   beside those already read (`sizes`), whose note the page gives; null for any other file. */
-async function pickedDocument(file, takes, sizes) {
-  if (!takes || (takes.pdf !== true && takes.text !== true)) return null;
-  let st = null;
-  try { st = await fs.promises.stat(file); } catch (_) { return null; }
-  if (!st.isFile()) return null;
-  const name = path.basename(file);
-  let kind = pageLogic.attachKind(path.extname(file).toLowerCase() === '.pdf' ? 'application/pdf' : '', name);
-  if (kind === 'unsupported' && takes.text === true && st.size > 0) {
-    let start = null;
-    try {
-      const h = await fs.promises.open(file, 'r');
-      try { const b = Buffer.alloc(Math.min(st.size, pageLogic.SNIFF_BYTES)); const { bytesRead } = await h.read(b, 0, b.length, 0); start = b.subarray(0, bytesRead); } finally { await h.close(); }
-    } catch (_) { start = null; }
-    if (start && pageLogic.readsAsText(new Uint8Array(start.buffer, start.byteOffset, start.length))) kind = 'text';
-  }
-  if ((kind !== 'pdf' && kind !== 'text') || takes[kind] !== true) return null;
-  if (!st.size || pageLogic.documentFits(st.size, sizes)) return { kind, name, size: st.size };
-  let bytes = null;
-  try { bytes = await fs.promises.readFile(file); } catch (_) { return null; }
-  sizes.push(bytes.length);
-  return { kind, name, size: bytes.length, data: bytes.toString('base64') };
 }
 
 /* The plan a plan call's input carries (`input`, the JSON the view keeps), and the file it names, as Claude Code's
@@ -889,6 +976,7 @@ class ChatPanel {
    *   links?: { current(): { rev: number, list: object[] }, onDidChange(fn: () => void): { dispose(): void }, open(sourceId: string, sessionId: string): unknown },
    *   vscode?: object,
    *   now?: () => number,
+   *   contextAskMs?: number, how long an answer to contextUsage is waited for (CONTEXT_ASK_MS),
    *   log?: (line: string) => void,
    *   onEarlier?: (older: object[], before: number) => void,
    * }} opts
@@ -907,6 +995,7 @@ class ChatPanel {
     this.reloadingHistory = false;
     this.onDidChangeState = opts.onDidChangeState || null;
     this.now = opts.now || Date.now;
+    this.contextAskMs = Number(opts.contextAskMs) > 0 ? Number(opts.contextAskMs) : CONTEXT_ASK_MS;
     /* The timer of the wait before the next request's diff opens (followQueue), and those that set and clear it. */
     this.queueTimer = null;
     this.setTimer = typeof opts.setTimer === 'function' ? opts.setTimer : setTimeout;
@@ -992,16 +1081,28 @@ class ChatPanel {
     this.connectProvider = typeof opts.connectProvider === 'function' ? opts.connectProvider : null;
     this.visibleModels = typeof opts.visibleModels === 'function' ? opts.visibleModels : null;
     this.composer = typeof opts.composer === 'function' ? opts.composer : null;
+    /* The day's Agent Tower tip on the empty page (chat/src/host/tower-tip.js): `towerTip.info()` is what the page is
+       told, in its HTML and with the message box's settings; `towerTip.noteSent()` is called when a message goes. */
+    this.towerTip = opts.towerTip && typeof opts.towerTip.info === 'function' ? opts.towerTip : null;
     this.permissionMode = opts.permissionMode && typeof opts.permissionMode.get === 'function' ? opts.permissionMode : null;
     this.forkFrom = typeof opts.forkFrom === 'function' ? opts.forkFrom : null;
     this.detached = typeof opts.detached === 'function' ? opts.detached : null;
     this.onDetached = typeof opts.onDetached === 'function' ? opts.onDetached : null;
-    this.onHeld = typeof opts.onHeld === 'function' ? opts.onHeld : null;
     this.recheck = opts.recheck !== false;
     this.snapshot = typeof opts.snapshot === 'function' ? opts.snapshot : null;
     this.stopWork = typeof opts.stop === 'function' ? opts.stop : null;
     this.signals = typeof opts.signals === 'boolean' ? opts.signals : !!this.stopWork;
     this.mapExtras = opts.mapExtras && typeof opts.mapExtras === 'object' ? opts.mapExtras : null;
+    this.schedules = opts.schedules && typeof opts.schedules.schedules === 'function' ? opts.schedules : null;
+    this.depGraph = opts.depGraph && typeof opts.depGraph.of === 'function' ? opts.depGraph : null;
+    /* The links the page was last given, as JSON, and for which conversation id; whether the page shows its agent map
+       view, which a page loaded again shows again. */
+    this.linksKey = '';
+    this.linksFor = null;
+    this.mapViewOn = false;
+    /* The latest change of its view the page sent (its `seq`) that this panel has taken, which postView sends back. */
+    this.viewSeq = 0;
+    this.mapModeNow = 'graph';
     this.found = { detached: [], runs: [], codexExec: [] };
     /* The comments on each open plan request, by request id ({ id, selectedText, comment, start, end }, as
        media/plan-notes.js takes them), which the chat page and the plan's tab both show and add to. */
@@ -1049,6 +1150,12 @@ class ChatPanel {
     /* An OpenCode page's Recent models (src/host/recent-models.js createRecentPicks): told of each model and effort
        picked on the page once it is set, and given the page's 'recentModels'. */
     this.recentPicks = opts.recentPicks && typeof opts.recentPicks.onMessage === 'function' && typeof opts.recentPicks.picked === 'function' ? opts.recentPicks : null;
+    /* Told the id of each model the user picks on the page once it is set, and each effort (chat/index.js pagePicked). */
+    this.modelPicked = typeof opts.modelPicked === 'function' ? opts.modelPicked : null;
+    this.effortPicked = typeof opts.effortPicked === 'function' ? opts.effortPicked : null;
+    /* The model menu's Set as default for new conversations: the conversation's model and effort become the settings of
+       its agent's new conversations (chat/index.js setNewDefault). */
+    this.setNewDefault = typeof opts.setNewDefault === 'function' ? opts.setNewDefault : null;
     /* An OpenCode page's Export session (src/host/session-export.js): the page messages it takes. */
     this.sessionExport = opts.sessionExport && typeof opts.sessionExport.onMessage === 'function' ? opts.sessionExport : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
@@ -1072,16 +1179,20 @@ class ChatPanel {
     this.sentMarks = [];
 
     let state = Array.isArray(opts.history) ? vm.fromRecords(opts.history, { modelInfo: opts.modelInfo }) : vm.initialState();
-    state = vm.reduce(state, { type: 'ui.agent', engine: this.conversation.engine || 'opencode' });
+    state = vm.reduce(state, { type: 'ui.agent', engine: engineRegistry.pageOf(this.conversation.engine) });
     if (opts.model) state = vm.reduce(state, { type: 'ui.model', model: opts.model });
     this.state = state;
-    /* The events the view was built from, kept while it has earlier turns to load (keepEvent); null otherwise. A view
-       drawn from session records has none. */
+    /* The events the view was built from (keepEvent), for the turns before them to go in front and for the earliest
+       ones to be put back (trimView); null for a view drawn from session records, which has none. */
     this.events = Array.isArray(opts.history) && opts.history.length ? null : [];
     this.loadingEarlier = null;
     this.onEarlier = typeof opts.onEarlier === 'function' ? opts.onEarlier : null;
     /* The turns before the latest ones of a long replay, held here until the page asks for them (heldPage()). */
     this.olderHeld = null;
+    /* The rows Show older messages brought into this tab's view since it was drawn, which its cap counts on top of
+       turnPages.SHOWN_ROWS (trimView); and the id of the row the page reads, '' at the log's end ('reading'). */
+    this.fetchedRows = 0;
+    this.readingId = '';
 
     const webview = this.panel.webview;
     const mdDir = vscode.Uri.joinPath(this.extensionUri, ...MARKDOWN_IT);
@@ -1098,6 +1209,17 @@ class ChatPanel {
        first message, told the conversation it shows now ('adopt'), and loads nothing again. */
     const adopt = this.panel && this.panel.adoptsPage && typeof this.panel.adoptsPage === 'object' ? this.panel.adoptsPage : null;
     if (adopt) this.panel.adoptsPage = null;
+    /* The id of the pages this panel builds, which each of their messages carries (src/ui/page-rebuild.js pageWatch):
+       the sidebar's conversations share one webview, and VS Code keeps the page shown before on the screen until the
+       next one's page has loaded, so what that page sends meanwhile reaches this panel (ownsMessage). A page taken over
+       (`adopt`) is given this id; until it says it has it, what it sends is taken as this page's (`adopting`). */
+    this.pageId = crypto.randomBytes(12).toString('base64url');
+    this.adopting = !!adopt;
+    /* The ids of the messages sent from the box this panel took, the latest SENDS_KEPT (onPageMessage). */
+    this.sendsTaken = [];
+    /* The sidebar asks it too before it takes a first message as that of the empty view's conversation
+       (src/host/chat-sidebar.js attach). */
+    if (this.panel && this.panel.inSidebar === true) this.panel.ownsMessage = (m) => this.ownsMessage(m);
     /* Each folder of page-files.js, and whether the package's bundle of the page's files is here. */
     this.pageDirs = { media: vscode.Uri.joinPath(this.extensionUri, 'media'), rows: this.rowsDir, 'markdown-it': mdDir, codicons: iconDir,
       highlight: hlDir, mermaid: this.mermaidDir, bundle: vscode.Uri.joinPath(this.extensionUri, ...pageFiles.FOLDERS.bundle),
@@ -1126,6 +1248,8 @@ class ChatPanel {
           .then((pick) => (pick === RELOAD_WINDOW ? vscode.commands.executeCommand('workbench.action.reloadWindow') : undefined)).catch(() => {});
       },
     });
+    /* True from taking a page over until that page's 'ready', which reports the rows it shows (keptRows). */
+    this.adoptedPage = !!adopt;
     if (!adopt) webview.html = build();
     else {
       /* The first message shows as it sends, as it did on the page, until the conversation gives it back, at the time it
@@ -1135,14 +1259,14 @@ class ChatPanel {
       const cwd = (this.conversation && this.conversation.cwd) || '';
       let real = '';
       try { real = cwd ? fs.realpathSync(cwd) : ''; } catch (_) { real = ''; }
-      Promise.resolve(webview.postMessage({ type: 'adopt', conversation: String(this.conversation.id || ''), cwd: [...new Set([cwd, real].filter(Boolean))].join('\n') })).catch(() => {});
+      Promise.resolve(webview.postMessage({ type: 'adopt', conversation: String(this.conversation.id || ''), cwd: [...new Set([cwd, real].filter(Boolean))].join('\n'), pageId: this.pageId })).catch(() => {});
     }
 
     acquireDiffProvider(vscode);
     diffKeyVscode = vscode;
     this.subs = [
       subscribe(this.conversation, (ev) => this.dispatch(ev)),
-      toOff(webview.onDidReceiveMessage((msg) => this.onMessage(msg))),
+      toOff(webview.onDidReceiveMessage((msg) => this.onPageMessage(msg))),
       toOff(this.panel.onDidChangeViewState(() => {
         if (this.panel.visible) this.schedule();
         this.pauseSuggestions(false);
@@ -1162,6 +1286,15 @@ class ChatPanel {
     }
     if (this.mapExtras && typeof this.mapExtras.onDidChange === 'function') {
       this.subs.push(toOff(this.mapExtras.onDidChange((what) => { if (what === 'work') this.lookForDetached(0); else { this.mapAskedAt = {}; this.postMap(); } })));
+    }
+    if (this.schedules && typeof this.schedules.onDidChange === 'function') {
+      this.subs.push(toOff(this.schedules.onDidChange(() => this.postMap())));
+    }
+    if (this.depGraph && typeof this.depGraph.onDidChange === 'function') {
+      this.subs.push(toOff(this.depGraph.onDidChange(() => this.postLinks())));
+    }
+    if (this.depGraph && typeof this.depGraph.onDidWantMap === 'function') {
+      this.subs.push(toOff(this.depGraph.onDidWantMap((sourceId, sessionId) => this.wantMap(sourceId, sessionId))));
     }
     if (this.ideContext && typeof this.ideContext.onDidChange === 'function') {
       this.subs.push(toOff(this.ideContext.onDidChange(() => { if (this.ready) this.postIdeContext(); })));
@@ -1184,8 +1317,14 @@ class ChatPanel {
     const files = pageFiles.tags({ uri: fileUri, has, attrs: { library, sketch }, withBundle: this.pageBundled === true });
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
-    const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';
+    /* The agent whose page this is (src/engines/registry.js page). A conversation whose engine the registry does not know
+       is drawn on the default engine's page: the page has to be some agent's, and what it looks like is the page's own. */
+    const engine = engineRegistry.pageOf(this.conversation && this.conversation.engine) || engineRegistry.defaultEngine().page;
     const agent = AGENT_NAMES[engine];
+    /* The words of the abilities the page's first caps message turns on (capsOf), on its body as data-caps, which the
+       page writes again on each caps message (media/chat.js noteCaps). */
+    let capWords = '';
+    try { capWords = this.conversation ? capsWordsOf(this.capsOf()) : ''; } catch (_) { capWords = capsWordsOf(acpCapsOf(this.conversation && this.conversation.engine)); }
     /* The conversation's folder and, when it goes through a symbolic link, its real path: programs print either. */
     const cwd = (this.conversation && this.conversation.cwd) || '';
     let real = '';
@@ -1216,13 +1355,15 @@ class ChatPanel {
        conversation's title (chat.js paintPageHead) and Bookmarks; the conversation list and the tab's title bar open
        the folder's other conversations and start a new one. In the sidebar a Codex page draws Codex's own header
        (codex-chrome.js). */
-    /* A Claude Code or OpenCode conversation's header is the panel's new look's (claude-page-head.js), its title a
-       button that renames the conversation. In the sidebar it is the panel's there: the title and Bookmarks. A Codex
-       one's in a tab is the same, renaming it through Codex; a Codex sub-agent's, whose page heads it with the
-       sub-agent's name and has no Rename (codex-chrome.js), has the same buttons and the title a heading. A Codex one's
-       takes Codex's own More and Settings before them (codex-chrome.js). */
+    /* The header of a page of the panel look (a Claude Code, OpenCode or Antigravity page) is the panel's new look's
+       (claude-page-head.js), its title a button that renames the conversation, or a heading where the agent's program
+       cannot rename one (src/engines/registry.js renames: Antigravity's). In the sidebar it is the panel's there: the
+       title and Bookmarks. A Codex one's in a tab is the same, renaming it through Codex; a Codex sub-agent's, whose
+       page heads it with the sub-agent's name and has no Rename (codex-chrome.js), has the same buttons and the title a
+       heading. A Codex one's takes Codex's own More and Settings before them (codex-chrome.js). */
     const sideBar = place === 'sidebar';
-    const pageHead = engine === 'claude' || engine === 'opencode' ? claudePageHead.html({ sideBar })
+    const panelLook = ENGINE_PAGES[engine].look === 'panel';
+    const pageHead = panelLook ? (engineRegistry.byId(engine).renames ? claudePageHead.html({ sideBar }) : claudePageHead.heading({ sideBar }))
       : sideBar ? '' : !this.parentOf() ? claudePageHead.html() : claudePageHead.heading();
     /* A conversation with messages, in its view or in what it is given once the page is made (`opensOnMessages`), has
        its page built without the empty page, a new conversation's wordmark, hint and latest conversations: the page
@@ -1245,11 +1386,11 @@ class ChatPanel {
        first frame is then the page as it stays, not its header without the title, an empty log and an empty message
        box. */
     const wholePage = engine === 'codex' && heldWelcome;
-    /* A Claude Code or OpenCode page in the sidebar that opens on a conversation's messages holds back the whole page
-       until they are drawn ('title'). Its header there is drawn only once the conversation has a title
+    /* A page of the panel look in the sidebar that opens on a conversation's messages holds back the whole page until
+       they are drawn ('title'). Its header there is drawn only once the conversation has a title
        (media/claude-side-head.css), and the title comes with the messages; without the hold, its first frames would
        have no header and the log would sit at the page's top, and both would move once the messages came. */
-    const sideHeld = sideBar && (engine === 'claude' || engine === 'opencode') && heldWelcome;
+    const sideHeld = sideBar && panelLook && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : []), ...(sideHeld ? ['title'] : [])].join(' ');
     /* The message box's placeholder while it is empty and idle, as the page writes it once it runs (media/chat.js
@@ -1276,8 +1417,10 @@ class ChatPanel {
     let splashTitle = '';
     try { splashTitle = typeof this.openingTitle === 'function' ? String(this.openingTitle() || '') : ''; } catch (_) { splashTitle = ''; }
     if (!splashTitle && this.state && typeof this.state.title === 'string') splashTitle = this.state.title;
+    /* The day's tip goes in the page's HTML, so that its first frame has it in place of the line under the wordmark. */
+    const tipInfo = towerTipOf(this.towerTip);
     return `<!DOCTYPE html>
-<html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
+<html lang="en" data-place="${place}" data-page-id="${this.pageId}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
@@ -1288,11 +1431,11 @@ ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
+<body data-agent="${agent}" data-look="${ENGINE_PAGES[engine].look}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}${tipInfo ? ` data-tower-tip="${attr(JSON.stringify(tipInfo))}"` : ''}>
 ${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
+<div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${engine === 'codex' ? AGENT_MARK_SET : ROW_MARK_SET}</template></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -1461,26 +1604,15 @@ ${files.scripts}
     try { return typeof this.trustGate.basisOf !== 'function' || this.trustGate.basisOf(this.conversation) !== 'record'; } catch (_) { return true; }
   }
 
-  /* Bypass permissions no longer allowed (chat/index.js): a Claude Code conversation in it goes back to the default
-     mode, as Claude Code's panel takes a session out of it when its setting is turned off, so that the mode shown and
-     what the next command does agree. Not kept as the mode chosen last. */
-  leaveBypass() {
-    if (this.disposed || (this.conversation.engine || '') !== 'claude' || typeof this.conversation.setOption !== 'function') return;
-    const mode = this.readOptions().find((o) => o && o.id === 'mode');
-    if (!mode || mode.value !== 'bypassPermissions') return;
-    Promise.resolve().then(() => this.conversation.setOption('mode', 'default', { keep: false })).then(
-      () => { this.options = this.readOptions(); this.postOptions(); },
-      (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
-  }
-
   /* The sidebar's own page for a new conversation kept by the + (chat/index.js keepsOwn): a Claude Code conversation goes
-     back to `mode`, the mode a new conversation starts in, as the Claude Code panel's + starts its new session in it.
-     Not kept as the mode chosen last. Nothing while it is in that mode, or `mode` is '' or not one it offers. */
+     back to `mode`, the mode a new conversation starts in, as the Claude Code panel's + starts its new session in it,
+     Bypass permissions with the confirmation the setting that names it gives. Not kept as the mode chosen last.
+     Nothing while it is in that mode, or `mode` is '' or not one it offers. */
   resetMode(mode) {
     if (!mode || this.disposed || (this.conversation.engine || '') !== 'claude' || typeof this.conversation.setOption !== 'function') return;
     const opt = this.readOptions().find((o) => o && o.id === 'mode');
     if (!opt || opt.value === mode || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === mode)) return;
-    Promise.resolve().then(() => this.conversation.setOption('mode', mode, { keep: false })).then(
+    Promise.resolve().then(() => this.conversation.setOption('mode', mode, { keep: false, ...(mode === 'bypassPermissions' ? { confirmed: true } : {}) })).then(
       () => { this.options = this.readOptions(); this.postOptions(); },
       (err) => { this.showError(err); this.options = this.readOptions(); this.postOptions(); });
   }
@@ -1628,14 +1760,15 @@ ${files.scripts}
       } catch (e) { /* the caller's listener must not break the panel */ }
     }
     this.schedule(ev && ev.type === 'subagent' ? CHILD_FLUSH_MS : FLUSH_MS);
+    /* A turn that ended may leave the view over its cap. */
+    if (ev && ev.type === 'turnEnd' && !this.replaying) this.trimView();
   }
 
   /* Adds an event just reduced to this.events, with the time it was reduced at when it has none of its own, so that
-     the view built again from them is the same. They go once the conversation's first event is not earlierHistory:
-     there is nothing before it to load. Consecutive text or reasoning deltas are kept as one, which reduces the same. */
+     the view built again from them is the same. Consecutive text or reasoning deltas are kept as one, which reduces
+     the same. */
   keepEvent(ev, now) {
     if (!ev || typeof ev.type !== 'string') return;
-    if (!this.state.earlier && !ev.type.startsWith('ui.')) { this.events = null; return; }
     const kept = typeof ev.at === 'number' && isFinite(ev.at) ? ev : { ...ev, at: now };
     const list = this.events;
     const last = list[list.length - 1];
@@ -1648,12 +1781,117 @@ ${files.scripts}
 
   /* The view built from `events` alone, with the agent and the model this one has, and the messages held now. */
   rebuilt(events) {
+    return vm.reduceAll(events, this.bareView(), this.now());
+  }
+
+  /* The view rebuilt() starts from: no item, the agent and the model this one has, and the messages held now. */
+  bareView() {
     let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
     if (this.state.model) state = vm.reduce(state, { type: 'ui.model', model: this.state.model });
     if (this.state.pickResolved) state = vm.reduce(state, { type: 'ui.pick', resolvedModel: this.state.pickResolved });
     /* The messages the agent still holds are none of the history's. */
-    state = { ...state, held: this.state.held || [], heldActions: this.state.heldActions || null };
-    return vm.reduceAll(events, state, this.now());
+    return { ...state, held: this.state.held || [], heldActions: this.state.heldActions || null };
+  }
+
+  /* Where each turn of `events` begins (`starts`, the index of its turnStart) and how many items of the view built from
+     them come before it (`items`), with the view built (`view`). */
+  turnItems(events) {
+    const starts = turnPages.turnStarts(events);
+    const now = this.now();
+    let view = vm.reduceAll(events.slice(0, starts.length ? starts[0] : events.length), this.bareView(), now);
+    const items = [];
+    starts.forEach((at, k) => {
+      items.push(view.items.length);
+      view = vm.reduceAll(events.slice(at, k + 1 < starts.length ? starts[k + 1] : events.length), view, now);
+    });
+    return { starts, items, view };
+  }
+
+  /*
+   * Puts the earliest whole turns of the view back behind Show older messages once it makes more than
+   * turnPages.OVER_ROWS rows over its cap, turnPages.SHOWN_ROWS and the rows Show older messages brought back
+   * (fetchedRows), until it is within the cap again, as Claude Code's panel keeps a conversation that goes on in a tab
+   * open long; not while a turn runs, and the last turn and the last OVER_ROWS rows always stay. A turn with a request
+   * still waiting, a call still running or a subagent still at work stays, with every turn after it; with the row the
+   * page reads among those that would go, none go this time. The turns go at the end of those held (this.olderHeld),
+   * where Show older messages takes them from first; the events they leave out that the view still shows by (the
+   * conversation's title, its context, its queue, what it waits for to send, the commands still running in the
+   * background) are kept in front of the rest. The page gets the view whole, its reset carrying `drop`, how many items
+   * left its top. Nothing changes when the view built again does not show the rest of the items as they were.
+   * Returns whether any went.
+   */
+  trimView() {
+    const list = this.events;
+    if (this.disposed || this.replaying || this.loadingEarlier || this.noTrim || !Array.isArray(list) || this.state.status !== 'idle') return false;
+    const cap = turnPages.SHOWN_ROWS + this.fetchedRows;
+    if (turnPages.rowsOf(list) <= cap + turnPages.OVER_ROWS) return false;
+    const { starts, items: before, view } = this.turnItems(list);
+    if (starts.length < 2 || view.items.length !== this.state.items.length) return false;
+    const end = (k) => (k + 1 < starts.length ? starts[k + 1] : list.length);
+    /* The turns that go: from the first, until the rest are within the cap. */
+    let left = 0;
+    const rows = starts.map((at, k) => { const n = turnPages.rowsOf(list.slice(at, end(k))); left += n; return n; });
+    let k = 0;
+    while (k < starts.length - 1 && left > cap && left - rows[k] >= turnPages.OVER_ROWS) left -= rows[k++];
+    /* Nor past a turn whose request waits, whose call runs or whose subagent works. */
+    const turnOf = (i) => { let t = 0; while (t + 1 < before.length && before[t + 1] <= i) t++; return t; };
+    const items = this.state.items;
+    items.forEach((it, i) => {
+      if (i >= before[k]) return;
+      if (it.state === 'running' || ((it.kind === 'permission' || it.kind === 'question' || it.kind === 'dialog') && !it.decision)) k = Math.min(k, turnOf(i));
+    });
+    for (const c of Object.values(this.state.children || {})) {
+      const at = c && c.status === 'running' && typeof c.host === 'string' ? Number(c.host.slice(1)) - 1 : -1;
+      if (at >= 0 && at < before[k]) k = Math.min(k, turnOf(at));
+    }
+    if (k < 1) return false;
+    const drop = before[k];
+    const read = /^i(\d+)$/.exec(this.readingId || '');
+    if (read && Number(read[1]) - 1 < drop) return false;
+
+    const gone = list.slice(0, starts[k]);
+    const rest = list.slice(starts[k]);
+    /* The turns held already end where the view's earlierHistory event says: these go after them. Otherwise the view
+       began with the engine's own earlierHistory event, or with none, and they begin the turns held, as the replay of
+       the latest turns would. */
+    const mark = list[0] && list[0].type === 'earlierHistory' ? list[0] : null;
+    const own = !!(mark && this.olderHeld && this.olderHeld.before === mark.before);
+    let moved = gone;
+    if (own) { moved = gone.slice(1); if (leftOut(moved[0])) moved = moved.slice(1); }
+    const held = own ? this.olderHeld.events.concat(moved) : moved;
+    const kept = new Set();
+    const lastOf = (type) => { for (let i = gone.length - 1; i >= 0; i--) if (gone[i] && gone[i].type === type) return i; return -1; };
+    for (const type of ['title', 'context', 'queue', 'sendWait']) { const i = lastOf(type); if (i >= 0) kept.add(i); }
+    const running = new Map();
+    gone.forEach((e, i) => {
+      if (!e || e.type !== 'background' || typeof e.id !== 'string') return;
+      if (e.status === 'running') { if (!running.has(e.id)) running.set(e.id, i); } else running.delete(e.id);
+    });
+    for (const i of running.values()) kept.add(i);
+    const cost = turnPages.costOf(held);
+    const at = rest[0] && typeof rest[0].at === 'number' ? { at: rest[0].at } : {};
+    const events = [{ type: 'earlierHistory', before: held.length }, ...(cost > 0 ? [{ type: 'usage', costUsd: cost, ...at }] : []),
+      ...[...kept].sort((a, b) => a - b).map((i) => gone[i]), ...rest];
+    let state = this.rebuilt(events);
+    if (state.items.length !== items.length - drop || state.items.some((it, i) => sameRow(it) !== sameRow(items[i + drop]))) return false;
+    /* What the view keeps of the conversation's tasks, which their calls set, stays as it was. */
+    if (this.state.tasks) state = { ...state, tasks: this.state.tasks };
+
+    /* The bookmarks of the replies that go are kept by their records (fork-marks.js), and the others take their new ids. */
+    const lost = this.pageMarks.filter((id) => Number(String(id).slice(1)) - 1 < drop);
+    if (lost.length) {
+      this.keepMarks();
+      if (!this.marks) this.heldMarks = [...(this.heldMarks || []), ...forkMarks.named(items, lost)];
+    }
+    const moveMark = (id) => { const n = /^i(\d+)$/.exec(id); return n && Number(n[1]) > drop ? `i${Number(n[1]) - drop}` : ''; };
+    this.pageMarks = this.pageMarks.map(moveMark).filter(Boolean);
+    this.sentMarks = this.sentMarks.map(moveMark).filter(Boolean);
+    this.readingId = read ? moveMark(this.readingId) : '';
+    this.olderHeld = { events: held, before: held.length };
+    this.events = events;
+    this.state = state;
+    if (this.ready) this.sendReset(0, { drop });
+    return true;
   }
 
   /* The next page of the turns held (this.olderHeld), as history({ before }) would give it: its latest turns after an
@@ -1668,9 +1906,12 @@ ${files.scripts}
   }
 
   /* `events`, a replay, as the view is drawn from it: its latest turns when it makes too many rows, the ones before them
-     held in this.olderHeld. Codex's engine reads a long conversation a page at a time itself. */
+     held in this.olderHeld. Codex's engine reads a long conversation a page at a time itself. The view drawn has
+     none of the rows brought back before. */
   cutReplay(events) {
     this.olderHeld = null;
+    this.fetchedRows = 0;
+    this.readingId = '';
     if (this.conversation && this.conversation.engine === 'codex') return events;
     const p = turnPages.page(events, turnPages.SHOWN_ROWS);
     if (!p) return events;
@@ -1705,11 +1946,16 @@ ${files.scripts}
         const events = withEarlier(older, this.events);
         if (!events) return;
         const had = this.state.items.length;
+        /* The rows brought back count on top of the view's cap (trimView). */
+        this.fetchedRows += Math.max(0, turnPages.rowsOf(events) - turnPages.rowsOf(this.events));
         if (local) this.olderHeld = this.olderHeld && this.olderHeld.next;
         this.state = this.rebuilt(events);
-        this.events = this.state.earlier ? events : null;
+        this.events = events;
+        const shift = Math.max(0, this.state.items.length - had);
+        const read = /^i(\d+)$/.exec(this.readingId || '');
+        if (read) this.readingId = `i${Number(read[1]) + shift}`;
         try { if (this.onEarlier && !local) this.onEarlier(older, before); } catch (_) { /* the caller's */ }
-        if (this.ready) this.sendReset(Math.max(0, this.state.items.length - had));
+        if (this.ready) this.sendReset(shift);
       })
       .catch((err) => fail((err && err.message) || String(err)))
       .then(() => { this.loadingEarlier = null; });
@@ -1741,8 +1987,32 @@ ${files.scripts}
        both at once: as a turn ends, the head stops counting the commands the turn ran, and the map lists those it left
        running. Sent one after the other, the page drew a frame between them that had neither. */
     const map = this.mapToSend();
-    this.post({ type: 'update', items, head: vm.head(this.state), ...(map ? { agentMap: map } : {}) });
+    this.post({ type: 'update', items, head: this.pageHead(vm.head(this.state)), ...(map ? { agentMap: map } : {}) });
     this.postHeldMarks();
+  }
+
+  /* Head `h` as it goes to the page (headPictures), the pictures it names that the page has not been sent posted before
+     it. A picture's key is its attachment's, which head() gives as the same object from one update to the next. */
+  pageHead(h) {
+    if (!this.pictureKeys) this.pictureKeys = { of: new WeakMap(), seq: 0 };
+    if (!this.picturesSent) this.picturesSent = new Set();
+    const keys = this.pictureKeys;
+    const fresh = {};
+    const out = headPictures(h, (a) => {
+      let k = keys.of.get(a);
+      if (!k) { k = `p${++keys.seq}`; keys.of.set(a, k); }
+      return k;
+    }, this.picturesSent, fresh);
+    if (Object.keys(fresh).length) this.post({ type: 'pictures', pictures: fresh });
+    return out;
+  }
+
+  /* The view as a reset gives it to the page (vm.toView), its head as pageHead gives it; a page made again has none of
+     the pictures sent before. */
+  pageView() {
+    this.picturesSent = new Set();
+    const view = vm.toView(this.state);
+    return { ...view, head: this.pageHead(view.head) };
   }
 
   /* The page's bookmarks named by the records their replies follow (fork-marks.js named), for a copy to take. */
@@ -1822,7 +2092,14 @@ ${files.scripts}
     const own = conv && typeof conv.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : subs ? agentMap.SUBAGENT_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
     return agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
-      goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
+      goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null), schedules: this.scheduleList() });
+  }
+
+  /* The scheduled tasks that send their prompt to the conversation, which the agent map lists; none without them. */
+  scheduleList() {
+    let list = [];
+    try { list = this.schedules ? this.schedules.schedules() : []; } catch (_) { list = []; }
+    return Array.isArray(list) ? list : [];
   }
 
   /* The item of this conversation's open plan request `requestId`, with its plan, or null. */
@@ -1955,6 +2232,68 @@ ${files.scripts}
     if (!this.ready || this.disposed) return;
     const map = this.mapToSend();
     if (map) this.post(map);
+    /* A new conversation's links once it has an id. */
+    if (this.linksFor !== this.ownConversationId()) this.postLinks();
+  }
+
+  ownConversationId() {
+    return this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+  }
+  /* The id of the source that lists this conversation (src/agent-host/module-api.js sourceIdOf; OpenCode's own, which
+     depends on which of its ids is in use). */
+  ownSourceId() {
+    const engine = (this.conversation && this.conversation.engine) || '';
+    let sourceId = '';
+    try { sourceId = engine === 'opencode' ? ownId.current() : require('../../../src/agent-host/module-api').sourceIdOf(engine); } catch (_) { sourceId = ''; }
+    return sourceId || engine;
+  }
+  /* What links this conversation to others (core.depGraph.of()), sent to the page as 'agentLinks' { links, off } when it
+     differs from what the page was last given; `off` when this window's Agent Tower gives none. The time it was read
+     does not count as a difference. */
+  postLinks() {
+    /* Without core.depGraph the page knows no links from the start (agent-map-view.js linksOff). */
+    if (!this.ready || this.disposed || !this.depGraph) return;
+    const id = this.ownConversationId();
+    this.linksFor = id;
+    let links = null;
+    if (this.depGraph && id) {
+      try { links = this.depGraph.of(this.ownSourceId(), id) || null; } catch (_) { links = null; }
+    }
+    const msg = { type: 'agentLinks', links, off: !this.depGraph };
+    const key = JSON.stringify({ off: msg.off, links: links && typeof links === 'object' ? { ...links, at: 0 } : links });
+    if (key === this.linksKey) return;
+    this.linksKey = key;
+    this.post(msg);
+  }
+  /* Whether `sourceId` and `sessionId` name this conversation; `sourceId` may be its source's id or its engine's. */
+  namesThis(sourceId, sessionId) {
+    const id = this.ownConversationId();
+    if (!id || sessionId !== id) return false;
+    const engine = (this.conversation && this.conversation.engine) || '';
+    const s = String(sourceId || '');
+    return s === engine || s === this.ownSourceId() || (engine === 'opencode' && /^opencode(?:-plus)?$/.test(s));
+  }
+  /* The dependency graph asked for this conversation on its agent map: its page comes to the front on it. */
+  wantMap(sourceId, sessionId) {
+    if (this.disposed || !this.namesThis(sourceId, sessionId)) return;
+    this.keepMapView(true);
+    try { if (typeof this.panel.reveal === 'function') this.panel.reveal(this.panel.viewColumn, false); } catch (_) { /* not shown then */ }
+    if (this.ready) this.post({ type: 'mapView', on: true });
+  }
+  /* Keeps whether the page shows the agent map view, for the conversation where a record keeps it (view.setMap, which
+     shows it on the conversation's other pages) and for this page. */
+  keepMapView(on) {
+    this.mapViewOn = on === true;
+    const id = this.ownConversationId();
+    if (!id || !this.view || typeof this.view.setMap !== 'function') return;
+    Promise.resolve().then(() => this.view.setMap(on === true, id, this)).catch((err) => this.showError(err));
+  }
+  /* Keeps whether that view shows the picture or the tables ('graph' or 'table'), as keepMapView keeps the view. */
+  keepMapMode(mode) {
+    this.mapModeNow = mode === 'table' ? 'table' : 'graph';
+    const id = this.ownConversationId();
+    if (!id || !this.view || typeof this.view.setMapMode !== 'function') return;
+    Promise.resolve().then(() => this.view.setMapMode(this.mapModeNow, id, this)).catch((err) => this.showError(err));
   }
 
   /* The agent map as it is now, where it is not the one the page was last given, which it then is; else null. */
@@ -2011,10 +2350,17 @@ ${files.scripts}
     });
   }
 
-  /* A button of the goal's or a wake-up's card: `action` is one the entry offers now. */
+  /* A button of the goal's, a wake-up's or a scheduled task's card: `action` is one the entry offers now. */
   actOnMap(key, action) {
     const entry = agentMap.find(this.map, key);
     const done = (ok) => { if (this.ready) this.post({ type: 'mapAction', key, action, ok }); };
+    if (entry && entry.kind === 'schedule') {
+      const can = entry.actions.includes(action) && !entry.off[action] && !!this.schedules && typeof this.schedules.act === 'function';
+      if (!can) { done(false); return; }
+      Promise.resolve().then(() => this.schedules.act(entry, action)).then((ok) => done(ok !== false), (err) => { this.showError(err); done(false); })
+        .then(() => this.postMap());
+      return;
+    }
     const x = this.mapExtras;
     const offered = !!entry && (entry.kind === 'goal' ? entry.actions.includes(action) : entry.kind === 'wakeup' && action === 'remove');
     if (!offered || !x || typeof x.act !== 'function') { done(false); return; }
@@ -2052,12 +2398,15 @@ ${files.scripts}
   }
 
   /* Shows the view of another page of the same conversation, and keeps the events it was built from (that page's
-     `events`). The pages can share the state because a view's state is replaced, never changed in place. */
+     `events`). The pages can share the state because a view's state is replaced, never changed in place, and so can
+     they the turns held, which trimView puts in a list of its own. This tab has brought no row back yet. */
   adopt(state, events, held = null) {
     if (this.disposed || !state) return;
     this.state = state;
-    this.events = state.earlier && Array.isArray(events) ? events.slice() : null;
+    this.events = Array.isArray(events) ? events.slice() : null;
     this.olderHeld = state.earlier && held ? { events: held.events, before: held.before } : null;
+    this.fetchedRows = 0;
+    this.readingId = '';
     if (this.ready) this.sendReset();
   }
 
@@ -2097,7 +2446,8 @@ ${files.scripts}
     let state = this.rebuilt(list);
     if (otherModel(state, model)) state = vm.reduce(state, { type: 'ui.model', model });
     this.state = state;
-    this.events = this.state.earlier ? list : null;
+    this.events = list;
+    this.noTrim = false;
     forgetDiffs(this);
     if (this.ready) this.sendReset();
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
@@ -2114,6 +2464,15 @@ ${files.scripts}
     const at = this.state.items.findIndex((it) => it.kind === 'user' && it.id === itemId);
     if (at < 0 || (this.state.earlier && !keepEarlier)) { this.replaceHistory(events, draft); return; }
     const earlier = keepEarlier ? this.state.earlier : null;
+    /* The events kept are those of the turns before that message's, when it begins one; otherwise the view is no
+       longer the one they build, and its turns are not put back (trimView). */
+    if (Array.isArray(this.events)) {
+      const t = this.turnItems(this.events);
+      const k = t.items.indexOf(at);
+      if (k >= 0 && t.view.items.length === this.state.items.length) this.events = this.events.slice(0, t.starts[k]);
+      else if (keepEarlier) this.noTrim = true;
+      else this.events = null;
+    }
     const items = this.state.items.slice(0, at);
     const shown = new Set(items.filter((it) => it.kind === 'permission').map((it) => it.requestId));
     const diffOrder = this.state.diffOrder.filter((k) => shown.has(k));
@@ -2147,19 +2506,26 @@ ${files.scripts}
     try { keys = this.peerOrder.get(this.conversation.id); } catch (_) { keys = []; }
     this.post({ type: 'peerOrder', keys, conversation: this.conversation.id });
   }
-  /* `shift`: how many items came in above the ones the page had (loadEarlier). The agent map goes before the view: the
+  /* `shift`: how many items came in above the ones the page had (loadEarlier); `drop`: how many items left its top
+     (trimView). The agent map goes before the view: the
      page draws the rows of a reset, the subagent filter among them, in the frame it takes the reset in, and each message
      after it in a task of its own, so a map that came after them would put the map's pill in the row a frame or more
      later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). So do the conversations
      a reply may link to: the page draws the replies with their links the first time, where a list that came after a
-     long conversation's rows would have it draw every reply again. */
-  sendReset(shift = 0) {
+     long conversation's rows would have it draw every reply again. With `inPlace`, the page's rows are the view's
+     first ones (keptRows): the view goes as an update of all its rows, which the page fills in place. `asked`, when
+     not 0, the number of the view the page's 'ready' asked for, which the page names back once it has the reset
+     ('viewTaken'). */
+  sendReset(shift = 0, { drop = 0, inPlace = false, asked = 0 } = {}) {
     this.posted = this.state;
     this.mapKey = '';
+    /* The links go after the reset, below. */
+    this.linksFor = this.ownConversationId();
     this.postMap();
     this.postPeerOrder();
     this.postConversations();
-    this.post({ type: 'reset', ...vm.toView(this.state), ...(shift > 0 ? { shift } : {}) });
+    if (inPlace) this.post({ type: 'update', items: this.state.items, head: this.pageHead(vm.head(this.state)) });
+    else this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}), ...(drop > 0 ? { drop } : {}), ...(asked > 0 ? { asked } : {}) });
     this.postSound();
     this.postOptions();
     this.postCommands();
@@ -2172,6 +2538,8 @@ ${files.scripts}
     this.postSupervisorBadge();
     this.supervisorsSent = '';
     this.postSupervisors();
+    this.linksKey = '';
+    this.postLinks();
     this.postFold();
     if (this.models || this.modelsError) this.postModels();
     else this.loadModels();
@@ -2186,8 +2554,9 @@ ${files.scripts}
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
     /* With the timing of the keys typed into the box (media/key-times.js). */
-    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, ctrlJ: c.ctrlJ !== false, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
-      typingDelay: c.typingDelay !== false, typingDelayLogAbove: keyTiming.thresholdOf(c.typingDelayLogAbove), hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
+    const tip = towerTipOf(this.towerTip);
+    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, ctrlJ: c.ctrlJ !== false, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false, ...(tip ? { tip } : {}),
+      typingDelay: c.typingDelay !== false, typingDelayLogAbove: keyTiming.thresholdOf(c.typingDelayLogAbove), replyStreaming: ['lines', 'asItArrives'].includes(c.replyStreaming) ? c.replyStreaming : 'paragraphs', hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */
@@ -2319,7 +2688,8 @@ ${files.scripts}
     if (this.ready) this.post(msg); else this.waiting.push(msg);
   }
 
-  /* Resolves to true, 'noBox' when the page has no message box (as draftMessage), false, or null with no answer. */
+  /* Resolves to true, 'noBox' when the page has no message box (a Codex sub-agent's that takes no message of its own),
+     false, or null with no answer. */
   prefill(text, ms) {
     if (this.disposed || typeof text !== 'string' || !text) return Promise.resolve(false);
     const id = `p${++this.prefillSeq}`;
@@ -2353,15 +2723,14 @@ ${files.scripts}
     });
   }
 
-  /* Resolves to 'drafted', 'busy' when the box already holds text, 'noBox' when the page has no message box (a Codex
-     sub-agent's that takes no message of its own), false when the page did not take it, or null when it does not
-     answer within `ms`. */
+  /* Resolves to 'drafted', 'busy' when the box already holds text, false when the page did not take it, or null when it
+     does not answer within `ms`. */
   draftMessage(text, ms) {
     if (this.disposed || typeof text !== 'string' || !text) return Promise.resolve(false);
     const id = `m${++this.prefillSeq}`;
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.prefills.delete(id); resolve(null); }, Math.max(0, ms));
-      this.prefills.set(id, (r) => { clearTimeout(timer); this.prefills.delete(id); resolve(r === 'drafted' || r === 'busy' || r === 'noBox' ? r : false); });
+      this.prefills.set(id, (r) => { clearTimeout(timer); this.prefills.delete(id); resolve(r === 'drafted' || r === 'busy' ? r : false); });
       const msg = { type: 'draftMessage', id, text };
       if (this.ready) this.post(msg); else this.waiting.push(msg);
     });
@@ -2494,7 +2863,7 @@ ${files.scripts}
   /* The commands the store keeps for this conversation's agent in its folder on its channel, [] for none. */
   knownCommands() {
     let list = [];
-    try { list = this.commandsStore ? this.commandsStore.get(this.conversation.engine || 'opencode', this.commandsPlace()) : []; } catch (_) { list = []; }
+    try { list = this.commandsStore && this.conversation.engine ? this.commandsStore.get(this.conversation.engine, this.commandsPlace()) : []; } catch (_) { list = []; }
     return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name).slice(0, KNOWN_COMMANDS)
       .map((c) => ({ name: c.name, description: String(c.description || '') }));
   }
@@ -2509,7 +2878,7 @@ ${files.scripts}
   /* The agent's slash commands are now `list`: kept for its folder on its channel, and given to the page. */
   takeCommands(list) {
     this.commands = Array.isArray(list) ? list : [];
-    if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
+    if (this.commands.length && this.commandsStore && this.conversation.engine) { try { this.commandsStore.set(this.conversation.engine, this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
     if (this.ready) this.postCommands();
   }
 
@@ -2541,10 +2910,18 @@ ${files.scripts}
   }
 
   postCaps() {
+    this.post({ type: 'caps', ...this.capsOf() });
+    this.postIdeContext();
+  }
+
+  /* What the page can offer for the conversation: the caps message's fields (media/chat.js caps), whose words of those
+     that are on the page's body also carries (html, data-caps). */
+  capsOf() {
     const a = this.read('attachments', {});
-    this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
-      pdf: a.pdf === true, text: a.text === true, anyFile: a.anyFile === true,
+    return { images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
+      pdf: a.pdf === true, text: a.text === true, anyFile: a.anyFile === true, attachBytes: Number(a.maxBytes) > 0 ? Number(a.maxBytes) : 0,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
+      newDefault: !!this.setNewDefault,
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
       /* Where putting back the code alone is offered in a message's menu, as Claude Code's Rewind code to here. Codex's
          panel has it as Undo on a turn's change card instead (chat/media/codex-undo.js), not in the menu. */
@@ -2555,10 +2932,10 @@ ${files.scripts}
       editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
       reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function',
       sideQuestion: typeof this.conversation.sideQuestion === 'function',
+      ...acpCapsOf(this.conversation.engine),
       sendBlock: sendBlocked.blockOf(this.conversation),
       /* The system this extension host runs on, which stops the agent map's work: the page words a worker's Stop by it. */
-      hostOs: process.platform });
-    this.postIdeContext();
+      hostOs: process.platform };
   }
 
   /* What a rewind of the conversation can take back (contract.js rewindModes), for the page's offers. */
@@ -2585,7 +2962,15 @@ ${files.scripts}
     if (last && last.size === size && last.compaction === compaction && last.model === model && this.now() - last.at < CONTEXT_FRESH_MS) return;
     this.contextAsking = true;
     this.post({ type: 'contextUsage', state: 'loading' });
-    Promise.resolve().then(() => this.conversation.contextUsage({ estimate: true })).then((u) => {
+    /* An answer that does not come in contextAskMs fails, and frees the next ask: one that never comes (a request left
+       in a conversation host that handed over, or a host that does not answer) would otherwise hold every later one. */
+    let timer = null;
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`no answer came in ${Math.round(this.contextAskMs / 1000)} seconds`)), this.contextAskMs);
+      if (timer && typeof timer.unref === 'function') timer.unref();
+    });
+    Promise.race([Promise.resolve().then(() => this.conversation.contextUsage({ estimate: true })), late]).then((u) => {
+      clearTimeout(timer);
       this.contextAsking = false;
       const ev = contextEventOf(u);
       if (ev && !this.disposed) this.dispatch(ev);
@@ -2596,6 +2981,7 @@ ${files.scripts}
          the box over the ring and the dialog show the totals they have, as the Claude Code panel shows its two lines. */
       this.post({ type: 'contextUsage', state: ev ? 'done' : 'none' });
     }, (err) => {
+      clearTimeout(timer);
       this.contextAsking = false;
       if (!this.disposed) this.post({ type: 'contextUsage', state: 'failed', reason: String((err && err.message) || err || 'no answer came').slice(0, 300) });
     });
@@ -2704,18 +3090,24 @@ ${files.scripts}
   }
 
   /* Posts the conversations a reply may link to, with this one as `self` so the page can leave it out: under the source
-     that lists it, a Claude Code or Codex conversation's own (src/agent-host/module-api.js sourceIdOf), as the list
-     names it. */
+     that lists it, a Claude Code, Codex or Antigravity conversation's own (src/agent-host/module-api.js sourceIdOf), as
+     the list names it. */
   postConversations() {
     if (!this.links) return;
     let got = null;
     try { got = this.links.current(); } catch (_) { got = null; }
     const id = typeof this.conversation.id === 'string' ? this.conversation.id : '';
-    const engine = this.conversation.engine || 'opencode';
+    const engine = this.conversation.engine;
     let sourceId = '';
     try { sourceId = engine === 'opencode' ? '' : require('../../../src/agent-host/module-api').sourceIdOf(engine); } catch (_) { sourceId = ''; }
     this.post({ type: 'conversations', rev: got && Number(got.rev) || 0, list: got && Array.isArray(got.list) ? got.list : [],
       self: { sourceId: sourceId || ownId.current(), sessionId: id } });
+  }
+
+  /* The page's change of its view numbered `seq` taken, once it is kept: the views this panel sends from then on say so. */
+  tookView(seq) {
+    const n = Number(seq);
+    if (Number.isInteger(n) && n > this.viewSeq) this.viewSeq = n;
   }
 
   postView() {
@@ -2728,7 +3120,13 @@ ${files.scripts}
       pin = this.view && typeof this.view.pin === 'function' ? this.view.pin() !== false : true;
       if (this.view && typeof this.view.sub === 'function') sub = String(this.view.sub(viewOf) || 'all');
     } catch (_) { /* the defaults */ }
-    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), ...(sub ? { sub } : {}) });
+    /* Whether the page shows the agent map view: as the conversation keeps it, or as this page last showed it where no
+       record keeps it. */
+    let map = this.mapViewOn;
+    try { if (this.view && typeof this.view.map === 'function') map = this.view.map(viewOf) === true; } catch (_) { map = this.mapViewOn; }
+    let mapMode = this.mapModeNow === 'table' ? 'table' : 'graph';
+    try { if (this.view && typeof this.view.mapMode === 'function') mapMode = this.view.mapMode(viewOf) === 'table' ? 'table' : 'graph'; } catch (_) { /* as this page last showed it */ }
+    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), map, mapMode, ...(sub ? { sub } : {}), seq: this.viewSeq });
     let color = '';
     try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
     this.post({ type: 'userColor', color });
@@ -2972,9 +3370,21 @@ ${files.scripts}
       })
       .then(() => {
         this.loadingModels = null;
+        this.windowFromList();
         this.postModels();
       });
     return this.loadingModels;
+  }
+
+  /* The window the model list now gives the conversation's model, where the view has none from the agent's usage for
+     it: one the engine learned since the page was given the model (a Claude Code program's get_usage answer as it
+     starts, src/engines/claude/index.js windowsLearned). */
+  windowFromList() {
+    const m = this.state.model;
+    if (this.disposed || !m || !m.id || m.windowFromUsage) return;
+    const row = (this.models || []).find((x) => x && x.id === m.id);
+    const w = row && Number(row.contextWindow) > 0 ? Number(row.contextWindow) : 0;
+    if (w && w !== m.contextWindow) this.dispatch({ type: 'ui.model', model: { id: m.id, name: m.name || row.name || m.id, vendor: m.vendor || row.vendor || '', contextWindow: w } });
   }
 
   postModels() {
@@ -3034,6 +3444,33 @@ ${files.scripts}
     if (to !== (this.state.pickResolved || '')) this.dispatch({ type: 'ui.pick', resolvedModel: to });
   }
 
+  /* Whether `msg` came from a page of this panel's: one that names no page, one with this panel's pageId, or, while the
+     page taken over has not said it has that id, any (constructor, `adopting`). Another id is that of a page another
+     panel built in the same webview, which is still on the screen while this panel's page loads. */
+  ownsMessage(msg) {
+    const id = msg && typeof msg.pageId === 'string' ? msg.pageId : '';
+    return !id || id === this.pageId || this.adopting === true;
+  }
+
+  /* A message from the webview, which goes on to onMessage when it is this panel's page's. When the panel takes a
+     message up again itself (a send once the folder's trust was asked, one sent again), it calls onMessage directly,
+     and the message is not judged a second time. */
+  onPageMessage(msg) {
+    if (!msg || this.disposed || !this.ownsMessage(msg)) return;
+    if (this.adopting && msg.pageId === this.pageId) this.adopting = false;
+    /* A message sent from the page's box is taken: the page keeps its words in the box until it hears so, with the id
+       it gave the message (media/chat.js sendTaken), so that one no panel takes stays there. One the page sent again
+       under that id, as after it waited too long for this answer, is answered again and not sent a second time. */
+    if (msg.type === 'send' && typeof msg.sendId === 'string' && msg.sendId) {
+      const id = msg.sendId.slice(0, 64);
+      this.post({ type: 'sendTaken', id });
+      if (this.sendsTaken.includes(id)) return;
+      this.sendsTaken.push(id);
+      if (this.sendsTaken.length > SENDS_KEPT) this.sendsTaken.shift();
+    }
+    this.onMessage(msg);
+  }
+
   onMessage(msg) {
     if (!msg || typeof msg.type !== 'string' || this.disposed) return;
     if (this.onPage) { try { this.onPage(); } catch (_) { /* the caller's */ } }
@@ -3057,6 +3494,14 @@ ${files.scripts}
         if (line) this.logLine(line);
         break;
       }
+      /* A click that opened or folded a fold of Focus view's (media/focus-folds.js toggled), which the Claude Code panel
+         records as focus_fold_toggled: written to the log with its counts. */
+      case 'focusFoldToggled': {
+        const n = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+        const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+        this.logLine(`focus_fold_toggled${id ? ` of ${id}` : ''}: expanded=${msg.expanded === true} tool_call_count=${n(msg.tool_call_count)} hidden_step_count=${n(msg.hidden_step_count)} error_count=${n(msg.error_count)}`);
+        break;
+      }
       case 'fullAccessAnswer': {
         const done = typeof msg.id === 'string' && msg.id.startsWith('f') ? this.prefills.get(msg.id) : null;
         if (done) done(msg.ok === true);
@@ -3074,7 +3519,7 @@ ${files.scripts}
       }
       case 'messageDrafted': {
         const done = typeof msg.id === 'string' ? this.prefills.get(msg.id) : null;
-        if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : msg.noBox === true ? 'noBox' : false);
+        if (done) done(msg.ok === true ? 'drafted' : msg.busy === true ? 'busy' : false);
         break;
       }
       case 'draftKept':
@@ -3089,12 +3534,16 @@ ${files.scripts}
         this.sentMarks = [];
         this.keepMarks();
         break;
-      case 'held':
-        this.held = msg.on === true;
-        try { if (this.onHeld) this.onHeld(this.held); } catch (_) { /* nobody listening */ }
+      /* The row the page reads, '' at the log's end: the turns it is in are not put back (trimView). */
+      case 'reading':
+        this.readingId = typeof msg.id === 'string' && /^i\d{1,9}$/.test(msg.id) ? msg.id : '';
         break;
       case 'scriptNotDelivered':
         this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '', Number.isFinite(msg.waited) ? msg.waited : 0);
+        break;
+      /* The page took the view its 'ready' asked for. */
+      case 'viewTaken':
+        this.rebuild.took(msg.asked);
         break;
       /* A row the page could not draw (media/chat.js tellBroke), which it shows as a card in its place: its kind, the
          error and where in the page's script it was thrown, on one line of the log. */
@@ -3118,13 +3567,30 @@ ${files.scripts}
         break;
       case 'ready':
         this.ready = true;
+        /* A page loaded again numbers its changes of its view from the start. */
+        this.viewSeq = 0;
         this.pageMarks = pageMarksOf(msg.bookmarks);
         for (const wake of this.readyWaiters.slice()) wake(true);
         /* The page runs on the user's machine, so this is the user's time zone even over Remote-SSH. */
         if (this.onTimeZone && typeof msg.tz === 'string' && msg.tz.length <= 64 && /^[A-Za-z0-9_+\-/]+$/.test(msg.tz)) {
           try { this.onTimeZone(msg.tz); } catch (_) { /* the caller's */ }
         }
-        this.sendReset();
+        {
+          /* A page taken over (adoptsPage) may already show the first message, drawn as it sent by the page of the
+             conversation that waited: the view goes to it as an update where the rows it reports are the view's first
+             ones, so that the row it drew stays the row it shows; a reset would make every row anew. */
+          const inPlace = this.adoptedPage && keptRows(msg.rows, this.state.items);
+          this.adoptedPage = false;
+          /* A reset goes with the number of the view, which a page the editor never shows does not take
+             (src/ui/page-rebuild.js). An update in place goes to the page already shown, which says nothing of it. */
+          this.sendReset(0, { inPlace, asked: inPlace ? 0 : this.rebuild.asked(msg.tellsTaken === true) });
+        }
+        /* The agent map view, when the page showed it before it was loaded again, or the dependency graph asked for it
+           before the page was ready. */
+        if (this.depGraph && typeof this.depGraph.takeMapWanted === 'function') {
+          try { if (this.depGraph.takeMapWanted(this.ownSourceId(), this.ownConversationId()) === true) this.keepMapView(true); } catch (_) { /* not asked */ }
+        }
+        if (this.mapViewOn) this.post({ type: 'mapView', on: true });
         if (this.suggestion) this.post({ type: 'suggestion', text: this.suggestion });
         this.pauseSuggestions(false);
         for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
@@ -3205,6 +3671,7 @@ ${files.scripts}
           break;
         }
         const extra = this.extraOf(msg);
+        if (this.towerTip && typeof this.towerTip.noteSent === 'function') { try { this.towerTip.noteSent(); } catch (_) { /* the tip's record only */ } }
         /* The key that does the other one of the follow-up behaviour (agentTower.chat.codex.followUpQueueMode) for this
            message while a turn runs. */
         if (msg.reverse === true && this.state.status !== 'idle' && this.takesQueue()) extra.followUp = this.followUpMode() === 'steer' ? 'queue' : 'steer';
@@ -3219,17 +3686,21 @@ ${files.scripts}
           }).catch((err) => this.showError(err));
           break;
         }
-        const ide = this.ideContextText();
+        const ide = msg[RESEND] ? msg[RESEND].ide : this.ideContextText();
         /* Without text, a message goes when the user attached something to it: images, PDF or text files, or a selection
            added with its button. The file or selection the editor offers on its own does not count. */
         const attached = (extra.images && extra.images.length) || (extra.documents && extra.documents.length) || (Array.isArray(msg.selections) && msg.selections.length);
         if (!text.trim() && !attached) break;
         /* One that stands by sends nothing: the message, with what goes with it, starts a conversation in its place. */
         if (this.standsBy()) { this.sendAnew(text, ide ? { ...extra, ideContext: ide } : extra); break; }
+        /* A message sent takes the log to its end: the view's earliest turns may go before its row comes. */
+        this.trimView();
         /* A Claude Code request waiting with no turn running leaves a message to go at once (view-model.js runs()). */
         const queued = vm.runs(this.state);
         if (queued) {
-          this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, documents: (extra.documents || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
+          /* Its row names what went with it until the agent gives it back, as the message it becomes shows it. */
+          this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, documents: (extra.documents || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0,
+            attachments: vm.sentAttachments(extra) });
         } else {
           /* In the conversation at once (view-model ui.sending), until the agent gives it back. */
           this.dispatch({ type: 'ui.sending', text });
@@ -3254,6 +3725,11 @@ ${files.scripts}
            (`before`) itself. */
         const op = crypto.randomBytes(8).toString('hex');
         const words = ide ? { ...extra, ideContext: ide } : extra;
+        /* What went, should its turn end because the agent's program is not installed: Install under that error sends it
+           again as it went (installAndResend). */
+        const sent = { ...msg };
+        delete sent[RESEND];
+        this.lastSent = { msg: sent, ide, text };
         const going = () => (this.conversation.keepsSends === true
           ? this.conversation.send(text, words, { op, before: () => this.saveFirst(op) })
           : this.saveFirst(op).then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, words) : this.conversation.send(text))));
@@ -3505,14 +3981,32 @@ ${files.scripts}
       case 'setSubView':
         if (this.view && typeof this.view.setSub === 'function' && typeof msg.view === 'string') {
           const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
-          Promise.resolve().then(() => this.view.setSub(msg.view, id, this)).catch((err) => this.showError(err));
-        }
+          Promise.resolve().then(() => { try { return this.view.setSub(msg.view, id, this); } finally { this.tookView(msg.seq); } }).catch((err) => this.showError(err));
+        } else this.tookView(msg.seq);
         break;
+      /* The page's agent map view turned on or off, which it shows again when it is loaded again. */
+      case 'setMapView':
+        this.keepMapView(msg.on === true);
+        Promise.resolve().then(() => this.tookView(msg.seq));
+        break;
+      /* The view's picture or tables, which it shows again so when it is loaded again. */
+      case 'setMapMode':
+        if (msg.mode === 'graph' || msg.mode === 'table') this.keepMapMode(msg.mode);
+        Promise.resolve().then(() => this.tookView(msg.seq));
+        break;
+      /* The view's Dependencies: the dependency graph tab, with this conversation's card selected, named as postLinks
+         names it to core.depGraph; a conversation with no id yet opens the graph alone. */
+      case 'openDependencyGraph': {
+        const sessionId = this.ownConversationId();
+        const args = sessionId ? [{ sourceId: this.ownSourceId(), sessionId }] : [];
+        Promise.resolve().then(() => this.vscode.commands.executeCommand('agentTower.openDependencyGraph', ...args)).catch((err) => this.showError(err));
+        break;
+      }
       case 'setFocusView':
         if (this.view && typeof this.view.setFocus === 'function') {
           const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
-          Promise.resolve().then(() => this.view.setFocus(msg.on === true, id, this)).catch((err) => this.showError(err));
-        }
+          Promise.resolve().then(() => { try { return this.view.setFocus(msg.on === true, id, this); } finally { this.tookView(msg.seq); } }).catch((err) => this.showError(err));
+        } else this.tookView(msg.seq);
         break;
       case 'background':
         Promise.resolve().then(() => (typeof this.conversation.checkBackground === 'function' ? this.conversation.checkBackground() : undefined)).catch(() => {});
@@ -3574,12 +4068,22 @@ ${files.scripts}
         this.pickAttachments().catch((err) => this.showError(err));
         break;
       case 'dropFiles': {
-        const paths = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))].slice(0, MAX_FILES);
+        /* At most MAX_FILES of a drop are looked at; the note says how many more were not (refsOfFiles `more`). */
+        const given = [...new Set((Array.isArray(msg.paths) ? msg.paths : []).map(fileRef).filter((p) => p && path.isAbsolute(p)))];
+        const paths = given.slice(0, MAX_FILES);
         if (!paths.length || !this.addFiles) break;
-        Promise.resolve().then(() => this.addFiles(paths)).then((r) => {
+        const more = given.length - paths.length;
+        Promise.resolve().then(() => this.addFiles(paths, more > 0 ? { more, max: MAX_FILES } : {})).then((r) => {
           if (r && Array.isArray(r.refs) && r.refs.length) this.compose({ refs: r.refs, dropped: true });
           if (r && typeof r.note === 'string' && r.note) this.post({ type: 'note', text: r.note });
         }).catch((err) => this.showError(err));
+        break;
+      }
+      /* A drag of files VS Code took from the page because Shift was not held (media/composer.js shiftHint): VS Code
+         says to hold Shift, as the Claude Code panel has it say, with the page's agent named. */
+      case 'dropHint': {
+        const win = this.vscode && this.vscode.window;
+        if (win && typeof win.showInformationMessage === 'function') Promise.resolve(win.showInformationMessage(pageLogic.shiftHintWords(this.agentName()))).catch(() => {});
         break;
       }
       case 'addSelection': {
@@ -3590,7 +4094,9 @@ ${files.scripts}
         break;
       }
       case 'abort':
-        Promise.resolve().then(() => this.conversation.abort()).catch((err) => this.showError(err));
+        /* An OpenCode conversation's interrupt keeps the messages queued behind the turn, as OpenCode's own does. */
+        Promise.resolve().then(() => (typeof this.conversation.interrupt === 'function' ? this.conversation.interrupt() : this.conversation.abort()))
+          .catch((err) => this.showError(err));
         break;
       case 'compact':
         this.compactNow();
@@ -3682,10 +4188,15 @@ ${files.scripts}
         const model = (this.models || []).find((m) => m.id === msg.id) || kept;
         if (!model) break;
         /* A row of an OpenCode page's Recent models names the effort too: the conversation sets it once the model is set,
-           if the model takes it, since OpenCode lists a model's efforts only then (preferEffort). */
+           if the model takes it, since OpenCode lists a model's efforts only then (preferEffort). A model picked without
+           one takes the effort last picked with it, as OpenCode's own interface does (recentPicks.effortFor); the
+           conversation keeps its own where none was. */
         const effort = typeof msg.effort === 'string' ? msg.effort.slice(0, 40) : '';
-        if (effort && typeof this.conversation.preferEffort === 'function') {
-          try { this.conversation.preferEffort(effort); } catch (err) { this.logLine(`the effort ${effort} for ${model.id} was not kept: ${err && err.message}`); }
+        let lastWith = '';
+        if (!effort && this.recentPicks && typeof this.recentPicks.effortFor === 'function') { try { lastWith = String(this.recentPicks.effortFor(model.id) || ''); } catch (_) { lastWith = ''; } }
+        const preferred = effort || lastWith;
+        if (preferred && typeof this.conversation.preferEffort === 'function') {
+          try { this.conversation.preferEffort(preferred); } catch (err) { this.logLine(`the effort ${preferred} for ${model.id} was not kept: ${err && err.message}`); }
         }
         /* A failed pick restores the choice and the row remembered for it, as Claude Code's panel puts its own model
            row back (postModels). */
@@ -3698,6 +4209,7 @@ ${files.scripts}
             settled();
             this.dispatch({ type: 'ui.model', model });
             if (this.recentPicks) this.recentPicks.picked({ model: model.id, ...(effort ? { effort } : {}) });
+            if (this.modelPicked) { try { this.modelPicked(model.id); } catch (err) { this.logLine(`after picking ${model.id}: ${err && err.message}`); } }
             /* Once the pick is set, a Claude Code page gets its list again, marking the conversation's choice as it
                now is. */
             if ((this.conversation.engine || '') === 'claude' && this.ready) this.postModels();
@@ -3725,10 +4237,13 @@ ${files.scripts}
         /* A Codex conversation changing channel waits, up to about a minute, for Codex on the old one to let go of it:
            meanwhile the options the page is given say where it is going (`moving`). */
         const moves = id === 'channel' && this.conversation.engine === 'codex';
+        /* Bypass permissions goes to a Claude Code conversation with the confirmation of its warning (confirmOption). */
+        const confirms = claudeMode && value === 'bypassPermissions';
         Promise.resolve().then(() => this.confirmOption(opt, value, { inPage: msg.inPage === true })).then((go) => {
           if (!go) return undefined;
           if (moves) { this.movingTo = value; this.postOptions(); }
-          return cycle === undefined ? this.conversation.setOption(id, value) : this.conversation.setOption(id, value, { cycle });
+          const how = { ...(cycle === undefined ? {} : { cycle }), ...(confirms ? { confirmed: true } : {}) };
+          return Object.keys(how).length ? this.conversation.setOption(id, value, how) : this.conversation.setOption(id, value);
         }).then(
           () => {
             if (moves) this.movingTo = '';
@@ -3736,6 +4251,7 @@ ${files.scripts}
             this.options = this.readOptions();
             this.postOptions();
             if (this.recentPicks && id === 'effort') this.recentPicks.picked({ effort: value });
+            if (this.effortPicked && id === 'effort') { try { this.effortPicked(value); } catch (err) { this.logLine(`after picking the effort ${value}: ${err && err.message}`); } }
           },
           (err) => {
             if (moves) this.movingTo = '';
@@ -3756,6 +4272,9 @@ ${files.scripts}
         break;
       case 'connectProvider':
         if (this.connectProvider) Promise.resolve().then(() => this.connectProvider()).catch((err) => this.showError(err));
+        break;
+      case 'setNewDefault':
+        if (this.setNewDefault) Promise.resolve().then(() => this.setNewDefault()).catch((err) => this.showError(err));
         break;
       case 'pageCommand': {
         const name = String(msg.name || '');
@@ -3779,6 +4298,14 @@ ${files.scripts}
       /* Show Logs under a turn that failed: Agent Tower's log, as the command of that name shows it. */
       case 'showLogs':
         Promise.resolve(this.vscode.commands.executeCommand(`${brand.prefix}.showLogs`)).catch(() => {});
+        break;
+      /* Install <agent> under an error that says the agent's program is not installed: Install an Agent for that agent,
+         from a page, which stays where it is (chat/index.js), and once the program is found the message whose turn
+         ended with that error goes again (installAndResend). */
+      case 'installAgent':
+        if (typeof msg.engine === 'string' && /^[a-z][a-z0-9-]{0,40}$/.test(msg.engine)) {
+          this.installAndResend(msg.engine, typeof msg.notice === 'string' ? msg.notice.slice(0, 200) : '').catch((err) => this.showError(err));
+        }
         break;
       /* Copy working directory, from the Copy menu under a reply. */
       case 'copyCwd': {
@@ -3924,7 +4451,7 @@ ${files.scripts}
 
   agentName() {
     const e = this.conversation && this.conversation.engine;
-    return e === 'codex' ? 'Codex' : e === 'claude' ? 'Claude Code' : 'OpenCode';
+    return (typeof e === 'string' && AGENT_NAMES[e]) || AGENT_NAMES.opencode;
   }
 
   /* Whether the conversation's agent can take back the messages it holds while a turn runs, or send them at once
@@ -3949,6 +4476,28 @@ ${files.scripts}
       if (this.ready) this.post(msg); else this.waiting.push(msg);
     }, UNSENT_MS);
     if (typeof b.timer.unref === 'function') b.timer.unref();
+  }
+
+  /* Install an Agent for `engine` from Install under notice `noticeId`, the error that its program is not installed; once
+     the command says the program is found (it answers true from a page then), the message whose turn ended with that
+     error is sent again, once, as it went, where nothing was sent since (install-resend.js resendOf), and the page says
+     so ('installResent', which also takes those words out of the message box where the agent gave them back). A second
+     Install under the same notice while the first runs, or after it sent again, sends nothing more. */
+  async installAndResend(engine, noticeId) {
+    const going = this.installing || (this.installing = new Set());
+    const resent = this.resentFor || (this.resentFor = new Set());
+    if (noticeId && going.has(noticeId)) return false;
+    if (noticeId) going.add(noticeId);
+    let found = false;
+    try { found = (await this.vscode.commands.executeCommand('agentTower.installAgent', engine, { from: 'page' })) === true; } finally { if (noticeId) going.delete(noticeId); }
+    if (!found || !noticeId || resent.has(noticeId) || this.disposed) return false;
+    const again = resendOf(this.state, noticeId, this.lastSent);
+    if (!again) return false;
+    resent.add(noticeId);
+    this.logLine(`${this.conversation.id}: ${engine} was installed from the page; its message is sent again`);
+    this.post({ type: 'installResent', text: again.text });
+    this.onMessage({ ...again.msg, type: 'send', [RESEND]: { ide: again.ide } });
+    return true;
   }
 
   /* Whether sendNow() works now, as the agent's queueActions() says. */
@@ -4047,11 +4596,16 @@ ${files.scripts}
     return true;
   }
 
-  /* Whether to set option `opt` to `value`: Codex's Full access asks first, in the words of Codex's own panel; every
-     other choice goes as it is. A cancelled one leaves the option as it was, which the page is sent again. With
-     `inPage` (a Codex page that draws the dialog itself, as Codex's page does) the page asks: it is sent the words
-     ('cxChromeFullAccess') and answers with 'fullAccessAnswer'. Elsewhere VS Code's own warning asks. */
+  /* Whether to set option `opt` to `value`: Codex's Full access asks first, in the words of Codex's own panel, and a
+     Claude Code conversation's Bypass permissions in VS Code's warning (src/host/claude-bypass-ask.js), unless the
+     conversation has been in it (`bypassAgreed`), as Claude Code's panel asks nothing once the mode is allowed; every
+     other choice goes as it is. A cancelled one leaves the option as it was, which the page is
+     sent again. With `inPage` (a Codex page that draws the dialog itself, as Codex's page does) the page asks: it is
+     sent the words ('cxChromeFullAccess') and answers with 'fullAccessAnswer'. Elsewhere VS Code's own warning asks. */
   confirmOption(opt, value, { inPage = false } = {}) {
+    if (this.conversation && this.conversation.engine === 'claude' && opt.id === 'mode' && value === 'bypassPermissions' && opt.value !== value && opt.bypassAgreed !== true) {
+      return this.disposed ? false : askBypass(this.vscode);
+    }
     if (!this.conversation || this.conversation.engine !== 'codex' || opt.id !== 'mode' || value !== FULL_ACCESS || opt.value === FULL_ACCESS) return true;
     let model = '';
     try { model = (this.state.model && this.state.model.id) || (typeof this.conversation.getModel === 'function' && (this.conversation.getModel() || {}).id) || ''; } catch (_) { model = ''; }
@@ -4471,17 +5025,27 @@ ${files.scripts}
     if (this.ready && parent) this.post({ type: 'parent', parent, open: !!this.links });
   }
 
+  /* One of a request no background process took is said as the background process's notices say it (src/host/
+     background.js unreachedNotice). */
   showError(err) {
-    const text = (err && err.message) || String(err);
+    const text = unreachedNotice(err) || (err && err.message) || String(err);
     Promise.resolve(noticeTime.error(this.vscode, text)).catch(() => {});
   }
 
   /* How the page was built again: { reports, built, waiting, gaveUp } (src/ui/page-rebuild.js). */
   rebuilds() { return this.rebuild.state(); }
 
+  /* How the page was built again for a view it asked for and did not take: { asked, built, gaveUp }. */
+  viewBuilds() { return this.rebuild.views(); }
+
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    /* The page saves at once the draft it saves 300 ms after the last key (media/chat.js draftNow). Where the webview
+       stays, as the sidebar's does when it goes to another conversation, the page is still on the screen for a while,
+       and the draft it sends goes to this conversation's record of drafts (src/host/kept-drafts.js followDrafts). A
+       tab's webview has gone with the tab. */
+    try { Promise.resolve(this.panel.webview.postMessage({ type: 'draftNow' })).catch(() => {}); } catch (_) { /* gone with its tab */ }
     if (this.aheadWatch) this.aheadWatch();
     for (const wake of this.readyWaiters.slice()) wake(false);
     for (const [k, done] of [...this.prefills]) if (k.startsWith('f')) done(false);
@@ -4496,7 +5060,6 @@ ${files.scripts}
     if (this.sideAsking) { this.sideAsking.ctl.abort(); this.sideAsking = null; }
     for (const done of [...this.prefills.values()]) done(false);
     if (this.planPreview) { this.planPreview.dispose(); this.planPreview = null; }
-    if (this.held) { this.held = false; try { if (this.onHeld) this.onHeld(false); } catch (_) { /* nobody listening */ } }
     for (const off of this.subs) {
       try {
         off();
@@ -4521,6 +5084,14 @@ function toOff(disposable) {
 function rowsIn(state) {
   const items = state && Array.isArray(state.items) ? state.items : [];
   return items.some((it) => !!it && it.kind !== 'permission' && it.kind !== 'question' && it.kind !== 'dialog');
+}
+
+/* Whether `rows`, the rows a page reports it shows ([{ id, kind }], in its order), are the first rows of view `items`,
+   in the same order and each of the same kind: an update of the view's rows then leaves the page none it should not
+   show, and puts the others after them, where they go. */
+function keptRows(rows, items) {
+  if (!Array.isArray(rows) || !Array.isArray(items) || rows.length > items.length) return false;
+  return rows.every((r, i) => !!r && !!items[i] && typeof r.id === 'string' && r.id === items[i].id && r.kind === items[i].kind);
 }
 
 function readOnlyOf(info) {

@@ -6,7 +6,7 @@
 /*
  * Claude Code's crossSessionInbound for the messages other conversations send a Claude Code conversation through
  * Agent Tower (src/host/peer-inbound.js, engine-source.js deliver()): where it is read, and what 'refuse', 'hold' and
- * 'accept' do to a message.
+ * 'accept' do to a message. Neither 'refuse' nor 'hold' puts it in the message box: each refuses it with its reason.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,7 +15,7 @@ const os = require('os');
 const path = require('path');
 const { crossSessionInbound, inboundSetting, settingsFiles } = require('../../src/host/peer-inbound');
 const { registerAll, busyReason } = require('../../src/host/engine-source');
-const supervisorLine = require('../../src/shared/supervisor-line');
+const supervisorLine = require('../../../src/supervisor-line');
 
 const CC = 'c1a0d000-1111-4222-8333-444455556666';
 const CX = '01a20000-0000-7000-8000-00000000c0d1';
@@ -100,18 +100,20 @@ test('refuse: a Claude Code conversation takes no message from another conversat
   t.dispose();
 });
 
-test('hold: the message waits in the box unsent even where the conversation asks before running tools', async () => {
+test('hold: the message is refused with the reason, and nothing goes into the box, even where the conversation asks before running tools', async () => {
   const t = source({ inbound: 'hold', unasked: false });
-  assert.deepEqual([await t.cc.deliverAnswer(CC, MESSAGE), t.drafted.length, t.sent.length], [{ outcome: 'drafted' }, 1, 0]);
+  assert.deepEqual([await t.cc.deliverAnswer(CC, MESSAGE), t.drafted.length, t.sent.length],
+    [{ outcome: 'notReceived', reason: `its user set Claude Code's "crossSessionInbound" to "hold", so it takes no messages from other conversations; its user, or a supervisor that leads it, can pass this one on` }, 0, 0]);
   t.dispose();
 });
 
-test('accept: the message goes in even where the conversation runs tools unasked; unset keeps that rule', async () => {
+test('accept: the message goes in even where the conversation runs tools unasked, and so it does unset', async () => {
   const accepted = source({ inbound: 'accept', unasked: true });
   assert.deepEqual([await accepted.cc.deliverAnswer(CC, MESSAGE), accepted.drafted.length, accepted.sent], [{ outcome: 'submitted' }, 0, [[CC, MESSAGE]]]);
   accepted.dispose();
   const unset = source({ inbound: '', unasked: true });
-  assert.deepEqual([await unset.cc.deliverAnswer(CC, MESSAGE), unset.drafted.length], [{ outcome: 'drafted' }, 1], 'unset: held where tools run unasked');
+  assert.deepEqual([await unset.cc.deliverAnswer(CC, MESSAGE), unset.drafted.length, unset.sent], [{ outcome: 'submitted' }, 0, [[CC, MESSAGE]]],
+    'unset: sent where tools run unasked too');
   unset.dispose();
   const asks = source({ inbound: '', unasked: false });
   assert.deepEqual(await asks.cc.deliverAnswer(CC, MESSAGE), { outcome: 'submitted' }, 'unset: sent where it asks first');

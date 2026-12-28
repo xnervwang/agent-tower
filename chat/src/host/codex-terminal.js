@@ -62,6 +62,8 @@ function createCodexTerminal({ engine, help = readHelp, platform = process.platf
     pickTitle: 'Open a New Codex Session in Terminal: choose a channel',
     noChannel: 'Codex has no channel in the settings.',
     notFound: 'Codex was not found. Set the program of the channel in the settings.',
+    /* The agent Install an Agent installs from that notice. */
+    install: 'codex',
     cannotStart: (command) => `The terminal could not start ${command}. Set the program of the channel in the settings.`,
     launch: async (c, e) => {
       const l = launchOf(c, { program: await e.program(), args: [], baseEnv: {} });

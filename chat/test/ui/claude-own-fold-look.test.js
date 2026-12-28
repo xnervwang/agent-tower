@@ -17,12 +17,13 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'claude-own-message.css'), 'utf8');
 const MARKS = fs.readFileSync(path.join(ROOT, 'media', 'claude-footer-marks.css'), 'utf8');
 const RULES = css.rulesOf(OWN);
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 /* Your message looks the same on every agent's page (claude-own-message.css), apart from the room above the first
    message and the plus. */
 const A = 'body[data-agent]';
@@ -72,12 +73,12 @@ test('the plus of the message box moves half a pixel right and down on a one-to-
   const at = MARKS.indexOf('@media (max-resolution: 1.1dppx) {');
   assert.ok(at > 0, 'a block for one-to-one screens');
   const block = MARKS.slice(at, MARKS.indexOf('\n}\n', at));
-  assert.match(block, /body:not\(\[data-agent="Codex"\]\) #attach > \.codicon \{\s*translate: 0\.5px 0\.5px;\s*\}/);
+  assert.match(block, /body\[data-look="panel"\] #attach > \.codicon \{\s*translate: 0\.5px 0\.5px;\s*\}/);
   assert.equal(css.of(css.rulesOf(MARKS), `${P} #attach > .codicon`).translate, undefined, 'not outside it');
 });
 
 test('when the log\'s first row is a message you sent, it adds 18px to the log\'s 12px above it, so its box is 30px down', () => {
   assert.equal(css.of(RULES, `${P} #log > .msg.user:first-child`)['margin-top'], '18px');
-  const chat = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const chat = chatText.style();
   assert.match(chat, /\n#log \{[^}]*padding: 12px /, 'the log has 12px of padding above its rows');
 });

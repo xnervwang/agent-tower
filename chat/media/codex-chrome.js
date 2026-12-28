@@ -330,7 +330,7 @@
   const chatMenu = (opts) => chatActions(opts).flatMap((r, i) => (i ? [{ kind: 'sep', id: `sep${i}` }, r] : [r]));
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings', icon: 'settings-gear' }, { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'keyboard' }]);
   /* What a sub-agent's page with no message box turns away (create's noBox): text for its box and the focus. */
-  const NO_BOX_TAKES = Object.freeze(['draftMessage', 'prefill', 'compose', 'focus']);
+  const NO_BOX_TAKES = Object.freeze(['prefill', 'compose', 'focus']);
 
   /*
    * The header's buttons as Codex's page words them: each one's hover (`tip`, none for Chat actions, which has none on
@@ -604,7 +604,7 @@
   /* The space kept clear at the bottom of the log's scrollbar track. */
   const TRACK_MAX = 2000;
   const trackPx = (h) => Math.min(TRACK_MAX, Math.max(0, Math.round(Number(h) || 0)));
-  const trackFootRule = (h) => `body[data-agent="Codex"] #log[data-cx-foot="${trackPx(h)}"]::-webkit-scrollbar-track { margin-bottom: ${trackPx(h)}px; }`;
+  const trackFootRule = (h) => `body[data-look="codex"] #log[data-cx-foot="${trackPx(h)}"]::-webkit-scrollbar-track { margin-bottom: ${trackPx(h)}px; }`;
   /* One rule per height from 0 to TRACK_MAX; trackFoot picks one by setting an attribute on the log. */
   const trackFootRules = () => Array.from({ length: TRACK_MAX + 1 }, (_, k) => trackFootRule(k)).join('\n');
   /* The host's latest 'codexAgents' message about the conversation's sub-agents, which the background agents panel also
@@ -711,6 +711,13 @@
       if (fits(kept.slice())) off.splice(off.indexOf(w), 1);
     }
     return off;
+  }
+  /* Whether IDE context keeps its words in the narrow box (fitWords footerFits): the widths of the parts Codex's
+     composer footer holds on its one line, IDE context's with its words, the row's gap between each two and `keep`
+     between the footer's two groups, inside `room`, give or take `grain`. */
+  function footerWordsFit(widths, room, gap, keep, grain = 0) {
+    const shown = widths.filter((w) => w > 0);
+    return shown.reduce((t, w) => t + w, 0) + gap * Math.max(0, shown.length - 1) + keep <= room + grain;
   }
   /*
    * Lays out the row under a message box wider than 400px, as Codex's composer footer keeps its controls on one line
@@ -2710,8 +2717,9 @@
     /* Lays out a row wider than the narrow box as rowLayout decides: on one line or with a second line under it
        (data-cx-line), and with each of Codex's own buttons showing its label in full or not at all (data-cx-icons). The
        layout is worked out from scratch whenever the row's width or its parts change, and codex-chrome.css draws it. In
-       the narrow box the row follows the layout every page shares (composer-fit.js) and these buttons hide their labels
-       by width (codex-chrome.css), so nothing is marked there. While Retry loading models is shown in full, the row
+       the narrow box the row follows the layout every page shares (composer-fit.js), the approval mode and Plan show
+       their icons alone by width (codex-chrome.css), and only IDE context's words are marked, by the room Codex's
+       footer would leave them (footerFits). While Retry loading models is shown in full, the row
        wraps as Codex's footer does and only the labels are worked out. A pill the agent map shows only for the running
        turn's commands (#background data-turn-only, chat.js) comes and goes with each of them, and the buttons are not
        to move up a line as each starts and back as it ends. So the row is laid out without it, and it is put back only
@@ -2844,6 +2852,25 @@
           if (row.dataset.cxGuess !== undefined) delete row.dataset.cxGuess;
         }
       };
+      /* In the narrow box IDE context shows its words where Codex's composer footer would: its footer keeps on one line
+         the parts it has (attach, the approval mode, Plan or Goal, the model, IDE context and send or stop) and shows IDE
+         context's words by the room left after them (FooterLabel fit), so the words show where those parts, IDE context
+         with its words, fit on one line of the row's width with the row's gaps and ROW_KEEP between its two groups
+         (footerWordsFit). The narrow box has them on two lines (composer-fit.js), but each part is taken at its own
+         width, with what of it is cut short added back, so the answer does not depend on how composer-fit.js has laid
+         the lines out, and the words it gives do not change it. It is read with no mark on the row (fitWords unmarks it
+         first, in the same task, so nothing is laid out or drawn in between), IDE context's words shown. This
+         extension's own buttons (/, the context ring, information, Focus view, sound, …) are not Codex's, and take no
+         room here. */
+      const footerFits = () => {
+        if (!shownEl(ideBtn) || !shownEl(wordsOf.ide())) return true;
+        /* The approval mode and the send (or stop) button each, not the send group that holds them: it holds the mode
+           too, which would count twice. */
+        const parts = ['#attach', '.cx-mode', '#planToggle', ':scope > .goal-chip', '.model-pill', '#ideCtx', '#send', '#stop']
+          .map((q) => row.querySelector(q)).filter((e) => shownEl(e)).map((e) => e.getBoundingClientRect().width + cutBy(e));
+        const s = getComputedStyle(row);
+        return footerWordsFit(parts, row.clientWidth - px(s.paddingLeft) - px(s.paddingRight), px(s.columnGap), ROW_KEEP, GRAIN);
+      };
       let queued = false;
       /* While an approval takes the message box's place (APPROVAL_COVERS) the row is out of the page, of no width. It
          is not laid out meanwhile: that would mark it as having no room at all, and the extra line those marks give
@@ -2855,9 +2882,19 @@
         queued = false;
         if (outOfPage()) { missed = true; return; }
         missed = false;
+        const was = row.dataset.cxIcons || '';
         mark([]);
         markLine(false);
-        if (getComputedStyle(row, '::before').content !== 'none') return;
+        /* In the narrow box only IDE context's words are marked (footerFits). Where that changes them, composer-fit.js
+           lays the lines out again at once (ComposerFit.fitNow), after them and before this frame is drawn: it hears of
+           IDE context's new width only by its size, a frame later. data-cx-icons is not among what either script's
+           observers watch, so neither marking sets off another fitting. */
+        if (getComputedStyle(row, '::before').content !== 'none') {
+          mark(footerFits() ? [] : ['ide']);
+          const fit = window.ComposerFit;
+          if ((row.dataset.cxIcons || '') !== was && fit && typeof fit.fitNow === 'function') fit.fitNow();
+          return;
+        }
         const guess = guessWidth();
         if (guess) guessAt(guess);
         try {
@@ -2900,15 +2937,26 @@
       };
       let width = -1;
       if (typeof ResizeObserver === 'function') {
-        new ResizeObserver(() => {
+        /* The observer hears of a new width once the frame has been laid out with it, before the frame is drawn. A page
+           in a side bar that is dragged now and then gets a new width that way first, its resize event coming a frame
+           late; laid out on the next animation frame, the row would be drawn for that frame with the old width's marks
+           (IDE context with or without its words in the narrow box). So the observer also watches the page's root, as
+           composer-fit.js does, and where the root took a new width with the row, the row is laid out here, before that
+           frame is drawn: the root is the shallowest element of the frame's first round, so what the layout resizes
+           still reaches its observers in this frame. A width the row alone took is laid out on the next animation
+           frame. */
+        const root = document.documentElement || null;
+        const sizes = new ResizeObserver((seen) => {
           if (outOfPage() || (row.clientWidth === width && !missed)) return;
           width = row.clientWidth;
-          if (missed) fitWords(); else later();
-        }).observe(row);
+          const withPage = !!root && Array.isArray(seen) && seen.some((e) => e && e.target === root);
+          if (missed || withPage) fitWords(); else later();
+        });
+        sizes.observe(row);
+        if (root) sizes.observe(root);
       }
-      /* On a resize the row is laid out for its new width at once. The resize event comes before the frame is laid out,
-         while the observer above hears of the new width only after a frame has been laid out with the old width's
-         marks, and that frame would be drawn with a part squeezed or a line too many. */
+      /* On a resize the row is laid out for its new width at once, before the frame is laid out with it, where the
+         resize event comes first. */
       window.addEventListener('resize', () => { if (row.clientWidth !== width) { width = row.clientWidth; fitWords(); } });
       /* Its parts shown or hidden, their words and classes; not the marks this sets (data-cx-icons, data-cx-line,
          data-map-off, data-turn-off, data-cx-guess). The row is laid out at once, in the microtask after the change, as
@@ -3319,7 +3367,6 @@
     /* ---- what the host sends ---- */
     function onMessage(m) {
       /* A page with no message box takes no text for it: the host says why to whoever sent it. */
-      if (m.type === 'draftMessage') { api.postMessage({ type: 'messageDrafted', id: m.id, ok: false, noBox: true }); return; }
       if (m.type === 'prefill') { api.postMessage({ type: 'prefilled', id: m.id, ok: false, noBox: true }); return; }
       if (m.type === 'compose' || m.type === 'focus') return;
       if (m.type === 'cxChromeEffort') {
@@ -3361,7 +3408,7 @@
       else if (m.type === 'cxChromeRecent') showRecent(m);
     }
     /*
-     * The Full access dialog, in the Share feedback dialog's box (codex-composer.css) over the dimmed page; a Cyber
+     * The Full access dialog, in the Share feedback dialog's box (codex-feedback-dialog.css) over the dimmed page; a Cyber
      * model's has its own title and a red line. The host's 'cxChromeFullAccess' opens it. Confirm answers yes
      * ('fullAccessAnswer'); Cancel, Esc and a click beside it answer no, and the focus goes back to the approval mode.
      */
@@ -3666,7 +3713,7 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillName, pillWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, questionCovers, TYPED_FIELD, trackFootRule, trackFootRules, trackPx, TRACK_MAX, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, questionCovers, TYPED_FIELD, trackFootRule, trackFootRules, trackPx, TRACK_MAX, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, footerWordsFit, ROW_KEEP, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, ESC_QUIET_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,

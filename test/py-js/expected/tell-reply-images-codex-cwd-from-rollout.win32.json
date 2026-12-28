@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.images-told": "{\"told\": true, \"folder\": \"{ROOT}/codex-home/scratch/-srv-other-repo/5e000000-0000-0000-0000-0000000000a1\"}",
+  "data/config.json": "{\"replyImages\":true}",
+  "rollout-5e000000-0000-0000-0000-0000000000a1.jsonl": "{\"timestamp\": \"2026-01-01T00:00:00Z\", \"type\": \"session_meta\", \"payload\": {\"id\": \"5e000000-0000-0000-0000-0000000000a1\", \"cwd\": \"/srv/other-repo\", \"originator\": \"codex_vscode\", \"base_instructions\": {\"text\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}}\n{\"timestamp\": \"2026-01-01T00:00:00Z\", \"type\": \"response_item\", \"payload\": {\"type\": \"message\", \"role\": \"assistant\", \"content\": [{\"type\": \"output_text\", \"text\": \"Done.\"}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {ROOT}/codex-home/scratch/-srv-other-repo/5e000000-0000-0000-0000-0000000000a1 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link.\"}}\n"
+}

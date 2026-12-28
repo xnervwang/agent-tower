@@ -11,7 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const R = require('../../src/host/prompt-recall');
-const supervisorLine = require('../../src/shared/supervisor-line');
+const supervisorLine = require('../../../src/supervisor-line');
 
 /* A global state that counts its writes. */
 const memoOf = (init = {}) => {
@@ -48,6 +48,21 @@ test('each kind keeps its own list: a Claude Code page gets what was typed in it
   assert.equal(new Set(Object.values(R.KEYS)).size, 3);
 });
 
+test('a Claude Code page gets what was typed in its folder also when one of the two names the folder through a symbolic link', async (t) => {
+  const base = fs.realpathSync(tmp());
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(base, 'real', 'proj'), { recursive: true });
+  fs.mkdirSync(path.join(base, 'other'));
+  fs.symlinkSync(path.join(base, 'real'), path.join(base, 'link'), 'dir');
+  const real = path.join(base, 'real', 'proj'), link = path.join(base, 'link', 'proj');
+  const r = R.createPromptRecall({ memo: memoOf(), file: '', timers: timersOf() });
+  r.record('claude', 'Typed through the link', link);
+  r.record('claude', 'Typed in the real folder', real);
+  r.record('claude', 'Typed elsewhere', path.join(base, 'other'));
+  assert.deepEqual(await r.list('claude', real), ['Typed through the link', 'Typed in the real folder']);
+  assert.deepEqual(await r.list('claude', link), ['Typed through the link', 'Typed in the real folder']);
+});
+
 test('a message sent again moves to the latest place, and at most MAX of a kind are kept, SHOWN given to a page', async () => {
   let list = [];
   for (const t of ['one', 'two', 'one', '  ', 'three']) list = R.withEntry('opencode', list, t);
@@ -71,14 +86,14 @@ test('only what the user typed is kept: not a message another conversation or a 
     { type: 'userMessage', text: 'typed by hand', at: 1 },
     { type: 'userMessage', text: 'added', at: 1, synthetic: true },
     { type: 'userMessage', text: 'from another', at: 1, sender: { sessionId: 'x' } },
-    { type: 'userMessage', text: '[Wake-up set in this conversation: every hour]\nlook again', at: 1 },
+    { type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nlook again', at: 1 },
     { type: 'userMessage', text: `${supervisorLine.firstLine({ title: 'Lead', key: 'claude-code:11111111-2222-4333-8444-555555555555' })}\nRun the tests.`, at: 1 },
     { type: 'assistantText', text: 'a reply', at: 1 },
   ];
   for (const ev of sent) r.recordEvent('claude', ev, A);
   assert.deepEqual(await r.list('claude', A), ['typed by hand']);
   assert.equal(R.ownWords({ type: 'userMessage', text: 'typed by hand', at: 1 }), 'typed by hand');
-  assert.equal(R.ownWords({ type: 'userMessage', text: '[Wake-up set in this conversation: every hour]\nlook again', at: 1 }), '');
+  assert.equal(R.ownWords({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nlook again', at: 1 }), '');
 });
 
 test('the global state is written once for twenty messages sent in a row, after FLUSH_MS, with what another window wrote meanwhile kept', async () => {
@@ -102,6 +117,32 @@ test('the global state is written once for twenty messages sent in a row, after 
   await r.flush();
   assert.equal(memo.updates, 2, 'flush() writes what came since, as the window closes');
   assert.equal(memo.m.get(R.KEYS.claude).slice(-1)[0].text, 'message 1');
+});
+
+test('for SENT_MS after a write, a list read while the global state is given back as it was before still has the messages written, and then the state as it is', async () => {
+  const memo = memoOf();
+  let clock = 1000;
+  const r = R.createPromptRecall({ memo, file: '', timers: timersOf(), now: () => clock });
+  r.record('codex', 'first here', '');
+  r.record('codex', 'second here', '');
+  await r.flush();
+  assert.deepEqual(memo.m.get(R.KEYS.codex), ['first here', 'second here']);
+  /* VS Code hands the window its global state as it was before the write. */
+  memo.m.delete(R.KEYS.codex);
+  assert.deepEqual(await r.list('codex', ''), ['first here', 'second here'], 'the messages written stay in the list');
+  /* The state as written, with what another window wrote after it: taken as it is, the other window's message last. */
+  memo.m.set(R.KEYS.codex, ['first here', 'second here', 'from window B']);
+  assert.deepEqual(await r.list('codex', ''), ['first here', 'second here', 'from window B']);
+  memo.m.delete(R.KEYS.codex);
+  assert.deepEqual(await r.list('codex', ''), [], 'once the state has held them, they are not put back');
+  /* A write the state never comes to hold: put back for SENT_MS, then the state as it is. */
+  r.record('codex', 'third here', '');
+  await r.flush();
+  memo.m.set(R.KEYS.codex, ['from window B']);
+  clock += R.SENT_MS;
+  assert.deepEqual(await r.list('codex', ''), ['from window B', 'third here']);
+  clock += 1;
+  assert.deepEqual(await r.list('codex', ''), ['from window B']);
 });
 
 test("an OpenCode page also gets the prompts of OpenCode's own prompt history, before the ones typed here, read when it asks and again only once the file changed", async () => {
@@ -158,8 +199,9 @@ test("OpenCode's prompt history is in its state folder: XDG_STATE_HOME, else ~/.
 
 test('the window records a Claude Code and an OpenCode conversation\'s typed messages, gives their pages the list and writes what is left as it closes', () => {
   const index = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
-  assert.match(index, /if \(\['claude', 'opencode', 'codex'\]\.includes\(inner\.engine \|\| 'opencode'\)\) \{ const kind = inner\.engine \|\| 'opencode'; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/);
-  assert.match(index, /promptHistory: \['claude', 'opencode'\]\.includes\(conv\.engine \|\| 'opencode'\) \? \(\) => recall\.list\(conv\.engine \|\| 'opencode', conv\.cwd\) : undefined,/);
+  assert.match(index, /if \(PROMPT_KINDS\.includes\(inner\.engine\)\) \{ const kind = inner\.engine; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/);
+  assert.deepEqual(Object.keys(require('../../src/host/prompt-recall').KEYS).sort(), ['claude', 'codex', 'opencode'], 'the agents whose typed messages are kept');
+  assert.match(index, /promptHistory: \['claude', 'opencode'\]\.includes\(conv\.engine\) \? \(\) => recall\.list\(conv\.engine, conv\.cwd\) : undefined,/);
   assert.match(index, /const kept = recall \? recall\.flush\(\)\.catch\(\(\) => \{\}\) : Promise\.resolve\(\);/);
   assert.match(index, /return Promise\.all\(\[kept, backend\.dispose\(\)\]\)/);
 });

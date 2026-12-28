@@ -41,8 +41,10 @@ const needsYou = (row) => !!row && (!!row.asks || row.activity === 'waiting');
 const runs = (row) => !!row && (row.activity === 'working' || row.activity === 'background');
 const busy = (row) => !!row && (runs(row) || row.activity === 'waiting');
 
-/* 'live': no window or other program shows it, and its agent still runs it (a Session's `live`), as in the conversation
-   host after its tab closed, unless the list counts it closed (closedAt), the agent keeping it idle. */
+/* Where a row is, which places it among the rows of its section (layerOf) and says whether a stripe is drawn at its
+   start: 'here' and 'elsewhere' have one (the page's barOf in src/page/session-row.js), the others none. 'live': no
+   window or other program shows it, and its agent still runs it (a Session's `live`), as in the conversation host after
+   its tab closed, unless the list counts it closed (closedAt), the agent keeping it idle. */
 function stripeOf(row) {
   if (!row) return '';
   if (row.here) return 'here';
@@ -63,8 +65,25 @@ function unread(row) {
 
 /* `elsewhere` holds places such as another VS Code window, a terminal or a command-line run. The page draws a stripe
    for a row open in any of them, as for one open here (stripeOf). A row whose agent still runs it with no tab open
-   (`live`) counts as open too. */
+   (`live`) counts as open too, for the Open filter, unless the list counts it closed. */
 const isOpen = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length) || (!!row.live && !(row.closedAt > 0)));
+
+/* Whether the conversation's program runs, which the row's icon says, filled while it does and a frame otherwise,
+   whether or not a tab shows it (the stripe says that): its source says so for one open here (`alive`), its agent runs
+   it with no tab open (`live`), even once the list counts it closed because the agent keeps it idle, a turn or its
+   background work runs or waits, or another VS Code window, a terminal or another program has it. One open here whose
+   source does not say counts as running; one whose source says its program stopped, with its tab still open, does
+   not. */
+const programRuns = (row) => !!row && (row.alive === true || !!row.live || busy(row) || !!(row.elsewhere && row.elsewhere.length)
+  || (!!row.here && row.alive !== false));
+
+/* Where a row goes in a group or Ungrouped: 0 when open here; 1 when open only somewhere else, or run by its agent
+   with no tab (`live`) and not counted closed; 2 for the rest. The page reads the same from a row's stripe
+   (layerOfRow in src/page/session-list-page.js). */
+function layerOf(row) {
+  const s = stripeOf(row);
+  return s === 'here' ? 0 : s === 'elsewhere' || s === 'live' ? 1 : 2;
+}
 
 /* The start of the 15-minute slot that `ms` falls in, on this machine's clock, whatever the time zone's offset. */
 function slotOf(ms) {
@@ -78,19 +97,20 @@ const byTitle = (a, b) => String(a.title || '').localeCompare(String(b.title || 
 const byActivity = (a, b) => (+b.lastActiveAt || 0) - (+a.lastActiveAt || 0) || byTitle(a, b);
 /* With no earlier showing to keep, a group or Ungrouped comes out in this order. Neither pinning nor running moves
    a row. */
-const compare = (a, b) => (isOpen(b) - isOpen(a)) || byActivity(a, b);
+const compare = (a, b) => (layerOf(a) - layerOf(b)) || byActivity(a, b);
 const byArchive = (a, b) => (+b.archivedAt || 0) - (+a.archivedAt || 0) || byTitle(a, b);
 
 /*
- * The open rows of a group or Ungrouped, newest slot of last activity first. Within a slot, the rows that were in it
- * at the last showing keep the order they had. Rows new to the slot go by last activity, before those rows if they
- * moved up from an older slot since then or their conversation started within the slot, and after them otherwise, as
- * a conversation just opened does. `before` is what placesOf() kept of the last showing for this section; with none,
- * every row counts as new and the slot goes by last activity alone.
+ * The rows of one of the first two layers (layerOf) of a group or Ungrouped, newest slot of last activity first.
+ * Within a slot, the rows that were in it in this layer at the last showing keep the order they had. Rows new to the
+ * slot go by last activity, before those rows if they moved up from an older slot since then or their conversation
+ * started within the slot, and after them otherwise, as a conversation just opened does; a row that was in the other
+ * layer then is new. `before` is what placesOf() kept of the last showing for this section; with none, every row
+ * counts as new and the slot goes by last activity alone.
  */
-function openOrder(rows, before) {
+function openOrder(rows, before, layer) {
   const slot = new Map(rows.map((r) => [r, slotOf(r.lastActiveAt)]));
-  const was = (r) => (before && before.get(r.key)) || null;
+  const was = (r) => { const b = before && before.get(r.key); return b && b.layer === layer ? b : null; };
   const tier = (r) => {
     const b = was(r);
     if (!b) return before && +r.createdAt >= slot.get(r) ? 0 : 2;
@@ -99,7 +119,8 @@ function openOrder(rows, before) {
   return rows.slice().sort((a, b) => (slot.get(b) - slot.get(a)) || (tier(a) - tier(b))
     || (tier(a) === 1 ? was(a).at - was(b).at : byActivity(a, b)));
 }
-const ordered = (list, before) => openOrder(list.filter(isOpen), before).concat(list.filter((r) => !isOpen(r)).sort(byActivity));
+const ordered = (list, before) => openOrder(list.filter((r) => layerOf(r) === 0), before, 0)
+  .concat(openOrder(list.filter((r) => layerOf(r) === 1), before, 1), list.filter((r) => layerOf(r) === 2).sort(byActivity));
 
 /*
  * The sections: Recently closed, then each group in `groups` order, Ungrouped, Archived. A conversation is in its
@@ -125,13 +146,13 @@ function sections(rows, { groups = [], recent = 10, before = null } = {}) {
 }
 
 /* What sections() needs at the next showing to keep this one's order: for each group and Ungrouped, a Map from the
-   key of each open row to { slot, at }, `at` being its place among the open rows. */
+   key of each row in the first two layers to { layer, slot, at }, `at` being its place among those rows. */
 function placesOf(parts) {
   const out = new Map();
   for (const p of parts || []) {
     if (p.key !== 'ungrouped' && !String(p.key).startsWith('group:')) continue;
     const m = new Map();
-    for (const r of p.rows) if (isOpen(r)) m.set(r.key, { slot: slotOf(r.lastActiveAt), at: m.size });
+    for (const r of p.rows) { const layer = layerOf(r); if (layer < 2) m.set(r.key, { layer, slot: slotOf(r.lastActiveAt), at: m.size }); }
     out.set(p.key, m);
   }
   return out;
@@ -166,10 +187,6 @@ function archiveDue(row, { days, now = Date.now(), groups = null } = {}) {
   return last > 0 && now - last >= days * DAY_MS;
 }
 
-/* Whether the user has written in an archived conversation since it was archived (`archiveSetAt`), in this window or
-   anywhere else. The list then unarchives it, as Claude Code's panel does once the user sends a message in one. */
-const writtenSinceArchived = (row) => !!row && !!row.archived && +row.archiveSetAt > 0 && +row.lastUserAt > +row.archiveSetAt;
-
 /* Why a conversation cannot be deleted now, or '' when it can. Any conversation can be deleted by hand, archived or not,
    as in the Claude Code panel's Sessions view; only an archived one is deleted on its own (deleteDueAt). */
 function deleteBlocker(row) {
@@ -196,12 +213,12 @@ function deleteDue(row, { days, on = true, now = Date.now() } = {}) {
 
 /* deletionOf() marks a countdown of 7d left or less `soon`, for the theme's warning colour. */
 const SOON_MS = 7 * DAY_MS;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-/* As "Jan 5", in this machine's zone. */
-function dayOf(ms, now) {
-  const d = new Date(ms);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === new Date(now).getFullYear() ? '' : `, ${d.getFullYear()}`}`;
+/* As "2026-01-05", in this machine's zone: the date as the same hover writes Started and Last active
+   (src/session-list.js stampOf), without the time. */
+function dayOf(ms) {
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 /*
@@ -215,7 +232,7 @@ function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   if (at === null) return null;
   const rule = `${plural(days, 'day')} after it was archived or last active, whichever is later`;
   const ms = at - now, why = deleteBlocker(row);
-  if (ms <= 0 && why) return { left: '', soon: false, hover: `Deleted once it is closed or stops: ${why}\nDue on ${dayOf(at, now)}: ${rule}` };
+  if (ms <= 0 && why) return { left: '', soon: false, hover: `Deleted once it is closed or stops: ${why}\nDue on ${dayOf(at)}: ${rule}` };
   /* Rounded, so that a conversation archived a moment ago shows the full `days`, such as 90d. */
   const d = ms >= DAY_MS ? Math.round(ms / DAY_MS) : 0;
   const h = !d && ms >= 3600e3 ? Math.min(23, Math.round(ms / 3600e3)) : 0;
@@ -223,8 +240,8 @@ function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   const left = d ? `${d}d` : h ? `${h}h` : `${m}m`;
   const until = ms <= 0 ? 'now' : `in ${d ? plural(d, 'day') : h ? plural(h, 'hour') : m ? plural(m, 'minute') : 'less than a minute'}`;
   /* One open or running is not deleted, so it shows no countdown, as one pinned does not. */
-  if (why) return { left: '', soon: false, hover: `Not deleted while ${why}\nDue on ${dayOf(at, now)} (${until}): ${rule}` };
-  return { left, soon: !d || d * DAY_MS <= SOON_MS, hover: `Deleted on ${dayOf(at, now)} (${until}): ${rule}` };
+  if (why) return { left: '', soon: false, hover: `Not deleted while ${why}\nDue on ${dayOf(at)} (${until}): ${rule}` };
+  return { left, soon: !d || d * DAY_MS <= SOON_MS, hover: `Deleted on ${dayOf(at)} (${until}): ${rule}` };
 }
 
 /* Search: the title or branch holds the text, ignoring case; a query of four or more characters with no space also
@@ -241,5 +258,5 @@ function matchesIds(query) {
   return q.length >= 4 && !/\s/.test(q);
 }
 
-module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
-  writtenSinceArchived, deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };
+module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, programRuns, layerOf, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
+  deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };

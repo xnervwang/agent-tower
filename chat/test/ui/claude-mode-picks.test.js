@@ -20,9 +20,10 @@ const { createModePicks } = require('../../src/host/claude-mode-picks');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const pageFiles = require('../../src/ui/page-files');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const flush = () => new Promise((r) => setImmediate(r));
 const MODES = () => [{ value: 'default', name: 'Manual' }, { value: 'acceptEdits', name: 'Accept edits' }, { value: 'plan', name: 'Plan' }];
 const modeOption = (value) => ({ id: 'mode', name: 'Permission mode', value, values: MODES() });

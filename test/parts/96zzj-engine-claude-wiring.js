@@ -164,11 +164,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const c = await engine.createSession(tmp('wire-effort-cwd'), {});
       await withTimeout(c.send('/effort low'), 5000, '/effort low');
       eq(await until(() => kept(c.id).effort === 'low'), true, 'the level a /effort message leaves the conversation on is kept for it, as one picked in the option is');
-      await engine.setRemember({ model: true, effort: false });
       await withTimeout(c.send('/effort high'), 5000, '/effort high');
-      await until(() => (c.options().find((o) => o.id === 'effort') || {}).value === 'high');
-      await settle(50);
-      eq(kept(c.id).effort, 'low', 'not while picks of the effort are not kept per conversation');
+      eq(await until(() => kept(c.id).effort === 'high'), true, 'and each later one');
       c.dispose();
     }
 

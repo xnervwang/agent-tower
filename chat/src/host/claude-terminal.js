@@ -19,7 +19,8 @@
  *
  * Like Claude Code's terminal, it closes once claude, or another `claude ...` run in it, ends with exit code 0. The
  * terminal tab shows Claude Code's logo, like the panel's terminal (its resources/claude-logo.svg, packed here as
- * images/logos/claude.svg).
+ * images/logos/claude.svg). Where a channel names no program and none is found, the warning that says so has an
+ * Install Claude Code button (agent-terminal.js `install`).
  *
  *   vscode
  *   engine()      the Claude Code engine as src/engines/index.js engines() lists it: { id, label, channels(), program() },
@@ -43,7 +44,8 @@ const AGENT = Object.freeze({
   rerun: 'claude',
   pickTitle: 'Open Claude Code in Terminal: choose a channel',
   noChannel: 'Claude Code has no channel in the settings.',
-  notFound: 'Claude Code was not found. Set the program of the channel in the settings.',
+  notFound: 'Claude Code was not found. Install it, or set the program of the channel in the settings.',
+  install: 'claude',
   cannotStart: (command) => `The terminal could not start ${command}. Set the program of the channel in the settings.`,
 });
 

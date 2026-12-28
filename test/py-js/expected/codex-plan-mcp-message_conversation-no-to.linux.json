@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"to is the other conversation's key, <source id>:<session id>, as list_conversations gives it.\"}], \"isError\": true}}\n"
+}

@@ -128,7 +128,7 @@ const extsOf = (call, ids) => call(`const out = {};
 /* A notice of Agent Tower that offers to uninstall the extensions it replaces: its warning that they are installed
    beside it (src/old-extensions.js wording), or the notice that their data came over, which says it instead. */
 const ASKS = /^Uninstall (Them|It)$/;
-/* Agent Tower's notice once the uninstalls its button started are over (src/old-extensions.js uninstall()): "<names>
+/* Agent Tower's notice once the uninstalls started by its button are done (src/old-extensions.js uninstall()): "<names>
    are uninstalled. Reload the window to finish.", or a warning that names those it could not uninstall. Not VS Code's
    "Extensions have been modified on disk. Please reload the window.", which comes with Reload Window too, in the window
    that did not uninstall them, as soon as the first of them is gone: taken for the end, it had both windows reloaded
@@ -381,7 +381,7 @@ async function run(t, { shells = false } = {}) {
     check(!!activated, 'corpus-switch: Agent Tower installs into the running VS Code from its .vsix and starts', { inst, tower });
     check(!!gathered, 'corpus-switch: its first start gathers the old extensions\' data (~/.agent-tower/switchover.json has a gather)', gathered);
     await t.shot('corpus-switch-02-tower', { on: a.page, features: ['corpus-switch'],
-      expect: 'Window S-A just after Agent Tower was installed beside the old extensions: a notice that their data came over, with Uninstall Them and Keep Them for Now. Not: an error notice.' });
+      expect: 'Window S-A just after Agent Tower was installed beside the old extensions: a notice that their data came over, with Uninstall Them and Keep Them for Now, among the notices at the bottom right; over the window there may be Agent Tower\'s question about the conversations open in the official panels, "Open these conversations in Agent Tower?" with Cancel and Move to Agent Tower, which part 5 answers. Not: an error notice.' });
   }
   /* The model and the entry of part 2, in the Claude engine's folder for the machine once Agent Tower has gathered. */
   if (picked.plus && picked.ap) {
@@ -400,10 +400,10 @@ async function run(t, { shells = false } = {}) {
      question about the conversations open in the official panels is answered as it asks, Move to Agent Tower. */
   const dialog = await until(() => dialogAway(a.page, MOVE), 10000, 1000);
   if (dialog) old.dialogs.push(dialog);
-  /* The notice may have hidden into the notification center by now: its button is clicked there then. It is in the
+  /* The notice may have hidden into the notification center by now; if so, its button is clicked there. It is in the
      window whose start gathered, S-A or S-B. Agent Tower says the uninstalls are over in a notice of that window
      (UNINSTALLED); when that does not come within 90 s of a click, the click did not take, and they are uninstalled
-     with the command, as when there is no button, which the step waits for itself. */
+     with the command, as when there is no button, and the step waits for that itself. */
   const both = [['S-A', a], ['S-B', b]].filter(([, x]) => x);
   const doneNotice = async (wins, words) => {
     for (const [label, w] of wins) {

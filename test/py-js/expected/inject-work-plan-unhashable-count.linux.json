@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/1a000000-0000-4000-8000-000000000001.json": "{\"nodes\":[{\"title\":\"Fine\",\"state\":\"todo\"},{\"title\":\"Odd\",\"state\":{\"a\":1}}]}",
+  "data/1a000000-0000-4000-8000-000000000001.turn": "{\"prompt\": \"turn-1\", <masked>, \"changes\": 0, \"reminded\": false, \"notice\": false, \"peer\": false}"
+ },
+ "status": 1,
+ "stdout": ""
+}

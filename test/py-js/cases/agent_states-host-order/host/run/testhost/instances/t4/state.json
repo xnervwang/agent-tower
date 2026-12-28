@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 1,
+ "startedAt": 7,
+ "at": 1,
+ "conversations": {
+  "codex:tie00004": {
+   "engine": "codex",
+   "id": "tie00004",
+   "state": "working",
+   "title": "tie00004",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}

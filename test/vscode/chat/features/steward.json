@@ -1,0 +1,14 @@
+{
+  "id": "steward",
+  "what": "With a real model, a stand-in for Claude Code Plus's source naming a lead and an observer, and the model handing messages to the lead as it changes, is closed and goes away",
+  "steps": [
+    "steward"
+  ],
+  "looks": [
+    "S04-handoff",
+    "S06-no-steward"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

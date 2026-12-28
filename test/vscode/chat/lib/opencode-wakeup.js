@@ -4,15 +4,17 @@
 
 'use strict';
 /*
- * An OpenCode conversation's wake-up, for test/vscode/chat/run.js on the run's fake backend (lib/opencode-turns.js),
- * on every system. The step writes what the work plan plugin's set_wakeup writes, <chat home>/plans/<session>.wakeup,
- * set two minutes ago and due every minute, whose prompt has the fake backend reply WOKE. A turn of the conversation
- * ends, and once it has settled Agent Tower sends the prompt in a turn of its own: a message marked Scheduled wake-up,
- * which the conversation answers, once, and <session>.woke records when it went. The conversation's Agent map lists
- * the wake-up under Wake-ups with Remove; Remove deletes the file and takes it off the map, and nothing more is sent.
- * The messages and replies are counted in what the fake backend recorded of the session (<chat home>/fake-backend.json),
- * since the page shows the prompt's own words, the reply among them.
+ * An OpenCode conversation's wake-up, a step of test/vscode/chat/run.js on the run's fake backend
+ * (lib/opencode-turns.js), run on every system. The step writes the file the work plan plugin's set_wakeup writes,
+ * <chat home>/plans/<session>.wakeup: set two minutes ago, due every minute, with a prompt that makes the fake backend
+ * reply WOKE. A turn of the conversation ends, and once it has settled Agent Tower sends the prompt in a turn of its
+ * own: a message marked Scheduled wake-up, which the conversation answers once, and <session>.woke records when it was
+ * sent. The conversation's Agent map lists the wake-up in its Timers table, which its pill and Table switch show, with
+ * Remove in its row; Remove deletes the file and takes it off the map, and nothing more is sent. The messages and replies are counted from what the fake backend recorded of
+ * the session (<chat home>/fake-backend.json), because the page also shows the prompt's own words, and the reply's word
+ * is among them.
  */
+const MAP_DIALOG = require('./map-dialog');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -22,15 +24,16 @@ const WOKE = 'Woke up and looked at the build.';
 const HEAD = '[Wake-up set in this conversation:';
 const PROMPT = `Look at the build.\nPlay: ${JSON.stringify([{ type: 'text', delta: WOKE }])}`;
 
-/* In the page: the wake-up's messages, the replies they got, and the map's Wake-ups section. */
+/* In the page: the wake-up's messages, the replies they got, and the rows of the map's Timers table with their Remove. */
 function read(woke) {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   /* The mark is a badge after the message's time, or the line a folded message shows (chat/media/line-msg.js). */
   const badges = [...document.querySelectorAll('#log .wake-badge, #log .line-msg')].filter((n) => n.offsetParent !== null).map(text).filter(Boolean);
-  const dlg = document.querySelector('#background .map-dialog');
-  const sec = dlg && dlg.querySelector('.map-wakeups');
-  const remove = sec && sec.querySelector('button.map-act[data-act="remove"]');
-  return { status: document.body.dataset.status || '', badges, open: !!dlg, wakeups: sec ? text(sec) : '', remove: !!remove && !remove.disabled,
+  const rows = [...document.querySelectorAll('#mapView .mv-tables section[data-table="timers"] tr.mv-row')];
+  const timers = rows.map(text).join('\n');
+  const row = rows.find((r) => /Look at the build/.test(text(r)));
+  const remove = row && row.querySelector('button.map-act[data-act="remove"]');
+  return { status: document.body.dataset.status || '', badges, timers, remove: !!remove && !remove.disabled, removeKey: remove ? remove.dataset.key || '' : '',
     pill: !!document.querySelector('#background > summary') };
 }
 
@@ -52,11 +55,11 @@ async function run(t) {
   const now = async () => ({ ...await c.f.evaluate(read, WOKE), ...recorded() });
   const when = (ok, ms = 30000) => until(async () => { const r = await now().catch(() => null); return r && ok(r) ? r : null; }, ms, 250);
   try {
-    // W1. A turn of the conversation's own, so that it is one OpenCode keeps; no wake-up yet, nothing more comes.
+    // W1. The conversation has a turn of its own, so that OpenCode keeps it; with no wake-up yet, nothing more comes.
     await c.play([], 'Ready.', 'Get ready for a wake-up.');
     check(!!await c.ended('Ready.'), 'the first turn ends', await c.state().catch(() => null));
 
-    // W2. The plugin's file, due a minute ago; a turn ends, the conversation settles, and the prompt goes once.
+    // W2. The plugin's file, due a minute ago; a turn ends, the conversation settles, and the prompt is sent once.
     const at = Date.now() / 1000 - 120;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ session: c.id, everyMinutes: 1, prompt: PROMPT, setAt: at, expiresAt: at + 7 * 86400 }));
@@ -67,23 +70,24 @@ async function run(t) {
       'once the conversation has settled, Agent Tower sends the prompt in a message marked Scheduled wake-up, and the conversation answers it', sent || await now());
     let fired = 0;
     try { fired = Number(JSON.parse(fs.readFileSync(woke, 'utf8')).firedAt) || 0; } catch (_) { fired = 0; }
-    check(fired > 0 && fired <= Date.now(), 'and records when it went beside the plan', { woke: fs.existsSync(woke) ? fs.readFileSync(woke, 'utf8') : null });
+    check(fired > 0 && fired <= Date.now(), 'and records when it was sent, in a file beside the plan', { woke: fs.existsSync(woke) ? fs.readFileSync(woke, 'utf8') : null });
     await shot('opencode-wakeup-00-sent', { features: ['opencode-wakeups'], part: oc.EDITOR,
       expect: 'An OpenCode chat tab: after the reply "Second.", one folded grey line "Scheduled wake-up: Look at the build. ..." with a chevron, then the reply "Woke up and looked at the build."; a "1 timer" pill under the message box. No error is shown.' });
 
-    // W3. The map lists it, with Remove; Remove takes it away, and no other message goes.
-    await c.f.evaluate(() => { const s = document.querySelector('#background > summary'); if (s) s.click(); });
-    const listed = await when((r) => r.open && /Look at the build/.test(r.wakeups) && r.remove);
-    check(!!listed, "the conversation's Agent map lists its wake-up under Wake-ups, with Remove", listed || await now());
+    // W3. The map's Timers table lists it, with Remove in its row; Remove takes it away, and no other message is sent.
+    await MAP_DIALOG.table(c.f);
+    const listed = await when((r) => /Look at the build/.test(r.timers) && r.remove);
+    check(!!listed, "the conversation's Agent map lists its wake-up in the Timers table, with Remove in its row", listed || await now());
     await shot('opencode-wakeup-01-map', { features: ['opencode-wakeups'], part: oc.EDITOR,
-      expect: "An OpenCode chat tab with the Agent map open: a Wake-ups section with one card whose title is Look at the build., with its next time, and a Remove button. No error is shown." });
-    await c.f.evaluate(() => { const b = document.querySelector('#background .map-wakeups button.map-act[data-act="remove"]'); if (b) b.click(); });
+      expect: "An OpenCode chat tab with the agent map's tables in the conversation's place: a Timers table with the wake-up's row, Look at the build., its second line saying it is a wake-up, and a framed Remove button at the row's right end. No error is shown." });
+    if (listed) await c.f.click(`#mapView .mv-tables .map-act[data-act="remove"][data-key="${listed.removeKey}"]`);
     const removed = await until(() => (!fs.existsSync(file) ? true : null), 15000, 200);
-    const gone = await when((r) => !r.wakeups, 15000);
+    const gone = await when((r) => !/Look at the build/.test(r.timers), 15000);
     check(!!removed && !!gone, 'Remove deletes the wake-up and takes it off the map', gone || await now());
+    await MAP_DIALOG.leave(c.f).catch(() => {});
     await sleep(15000);
     const after = await now();
-    check(after.sent === 1 && after.replies === 1, 'and the prompt went once in all', after);
+    check(after.sent === 1 && after.replies === 1, 'and the prompt was sent only once', after);
   } finally {
     try { fs.unlinkSync(file); } catch (_) { /* removed */ }
     await c.close();

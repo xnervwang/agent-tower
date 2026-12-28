@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/12345678.skill-search-told": "{\"told\": true, \"command\": \"<run skill-search> 12345678\"}",
+  "data/config.json": "{\"skillSearch\":\"on\"}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"To find a skill for a new task, or for a procedure you do not know well, run <run skill-search> 12345678 <keywords>` with the Bash tool: it lists the skills here that match best; pick the one that fits and load it with the Skill tool. The agent-work-plan:skill-search skill says how to pick keywords.\"}}\n"
+}

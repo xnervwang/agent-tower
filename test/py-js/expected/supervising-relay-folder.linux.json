@@ -1,0 +1,136 @@
+{
+ "calls": [
+  {
+   "value": 10
+  },
+  {
+   "value": 101
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": 10
+  },
+  {
+   "value": {
+    "outcome": "submitted",
+    "reason": "",
+    "ticked": true,
+    "x": 1
+   }
+  },
+  {
+   "value": {
+    "outcome": "5",
+    "reason": "['a', \"it's\", 'é', '\\u2028', '\\x85', '😀', 1.5, None, True, {'k': 'v'}, '\\ud800', '\\xad', '\\x07']"
+   }
+  },
+  {
+   "value": {
+    "outcome": "",
+    "reason": ""
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "outcome": "{'a': None, 'b': [False]}",
+    "reason": "1e+16"
+   }
+  },
+  {
+   "value": {
+    "outcome": "",
+    "reason": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "ok",
+    "reason": "\"quoted\" and 'single'"
+   }
+  },
+  {
+   "value": {
+    "outcome": "[\"it's\"]",
+    "reason": "['a\"b\\'c']"
+   }
+  },
+  {
+   "value": {
+    "outcome": "2.5e-07",
+    "reason": "-0.5"
+   }
+  },
+  {
+   "value": {
+    "outcome": "",
+    "reason": "only a reason"
+   }
+  },
+  {
+   "value": {
+    "outcome": "",
+    "reason": ""
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    {
+     "outcome": "submitted",
+     "reason": "",
+     "ticked": true
+    },
+    "answered"
+   ]
+  },
+  {
+   "value": [
+    null,
+    "unclear"
+   ]
+  },
+  {
+   "value": [
+    null,
+    "untaken"
+   ]
+  },
+  {
+   "value": [
+    null,
+    "untaken"
+   ]
+  },
+  {
+   "value": [
+    {
+     "outcome": "lead",
+     "reason": ""
+    },
+    "answered"
+   ]
+  }
+ ]
+}

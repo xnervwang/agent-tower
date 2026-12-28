@@ -1,0 +1,20 @@
+{
+  "id": "claude-old-bg-open",
+  "what": "Opening an old Claude Code conversation never starts a turn: one whose claude --bg session finished days ago, one whose session record says it works with no process behind it, one whose session waits for an answer, one whose session finished half a minute ago, one that left a nohup command that ended long ago and a plain one, each opened with the end notices on, with agentTower.chat.claude.detachedEndNotices off and with it off in the Custom token mode, and again after a window reload, have their program sent no message and get no new message on their page; a claude --bg session started while the conversation is open that then fails is told to it once, and not again a minute later, after a window reload or after its tab is closed and opened again",
+  "steps": [
+    "claude-old-bg-open"
+  ],
+  "looks": [
+    "claude-old-bg-open-01-old",
+    "claude-old-bg-open-02-told-once"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.claude.detachedEndNotices"
+  ],
+  "commands": [
+    "agentTower.chat.openConversation",
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

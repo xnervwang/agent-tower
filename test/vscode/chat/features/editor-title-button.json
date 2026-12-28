@@ -1,0 +1,16 @@
+{
+  "id": "editor-title-button",
+  "what": "Agent Tower's button in every editor's title bar, drawn as the figure of Agent Tower's Marketplace icon in both themes, brings back the chat tab used last, or starts a conversation when none is open",
+  "steps": [
+    "title-mark"
+  ],
+  "looks": [
+    "07b-editor-title-mark-dark",
+    "07c-editor-title-mark-light"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.openLastConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,17 @@
+{
+  "id": "claude-card-box-typing",
+  "what": "Words typed into a Claude Code request card while its diff opens by itself, as the Claude Code panel keeps the focus where it is when it opens that diff: once the Edit's diff has opened in front of another group, made that group the active one and drawn its change, the page's message box the message was sent from still has the keyboard, the window's focus being on the page and not in the diff, and a letter typed goes into it; then a click in the card's box for other words and the words 'use t2 instead' typed in one go: each key reaches the page and goes into the box, which keeps the focus after every key, and the box holds the words whole; Esc in the box then declines the request and the words go to the message box whole",
+  "steps": [
+    "claude-card-box-typing"
+  ],
+  "looks": [
+    "card-box-typing-01-box"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

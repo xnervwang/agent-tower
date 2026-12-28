@@ -16,11 +16,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { ORDER, at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
 const SHEET = read('tool-file-row.css');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
 /* Each rule of a sheet: its selectors, split at top-level commas, and its declarations. */
 function rules(css) {
@@ -38,7 +39,7 @@ const declared = (body, prop) => {
   return m ? m[1].trim() : null;
 };
 
-const PAGE_BODY = 'body:not([data-agent="Codex"])';
+const PAGE_BODY = 'body[data-look="panel"]';
 const TOOLS = ['Read', 'Edit', 'Write', 'NotebookEdit'];
 /* Rows whose head text other sheets lay out (claude-call-heads.css, claude-call-marks.css, claude-running-rows.css,
    claude-plan-states.css), and a call that asks a question, whose row shows only its name. */
@@ -94,7 +95,7 @@ test('no rule of these waits for the file\'s link, which comes once the file is 
 });
 
 test('chat.js gives a row its tool on every Claude Code or OpenCode page, with the row\'s class, before it names the row', () => {
-  assert.match(PAGE, /\n {2}const SR = AGENT !== 'Codex' && window\.ClaudeSearchRow \? window\.ClaudeSearchRow : null;\n/);
+  assert.match(PAGE, /\n {2}const SR = LOOK === 'panel' && window\.ClaudeSearchRow \? window\.ClaudeSearchRow : null;\n/);
   assert.ok(at('claude-search-row.js') >= 0 && at('claude-search-row.js') < at('chat.js'), 'window.ClaudeSearchRow is there when chat.js starts');
   const start = PAGE.indexOf('entry.el.className = `tool tl state-');
   const mark = PAGE.indexOf("if (SR) entry.el.dataset.tool = String(item.name || '');", start);

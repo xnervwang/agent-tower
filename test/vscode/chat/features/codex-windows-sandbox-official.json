@@ -1,0 +1,18 @@
+{
+  "id": "codex-windows-sandbox-official",
+  "what": "On Windows with Codex's sandbox not set up, Codex's own page and Agent Tower's Codex page, both on the codex of Codex's extension: the same banner and approval mode, the message sent once with no dialog, and its turn run in Codex's Read only mode",
+  "steps": [
+    "cx-winsandbox-official"
+  ],
+  "looks": [
+    "cx-winsandbox-official-01-official",
+    "cx-winsandbox-official-02-tower"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

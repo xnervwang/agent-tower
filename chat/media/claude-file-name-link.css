@@ -5,15 +5,15 @@
 /* The file a call's row names as a link on a Claude Code or OpenCode page (media/claude-file-name-link.js, chat.js
    paintToolFile), as the Claude Code panel's new look draws that link: pointed at, underlined in the colour it has at
    rest, not in chat.css's colour of an active link; in a high contrast theme underlined at rest too. */
-body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover {
+body[data-look="panel"] .tool-head .tool-summary.file-link:hover {
   color: var(--vscode-textLink-foreground);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head .tool-summary.file-link {
+body.vscode-high-contrast[data-look="panel"] .tool-head .tool-summary.file-link {
   text-decoration: underline;
 }
 /* With keyboard focus, the link reaches 2px past its words at either side, as the panel's link does, so its focus ring
    (chat.css) does too; the row's layout does not change. */
-body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:focus-visible {
+body[data-look="panel"] .tool-head .tool-summary.file-link:focus-visible {
   padding-inline: 2px;
   margin-inline: -2px;
 }

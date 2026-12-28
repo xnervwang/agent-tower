@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { ORDER, at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
@@ -53,7 +54,7 @@ test('on every agent\'s page a shell call\'s box starts 6px below what is above 
 });
 
 test('it wins over chat.css\'s rule of 4px', () => {
-  assert.equal(of(rulesOf(read('chat.css')), CHAT_BOX)['margin-top'], '4px', 'chat.css still gives the box 4px');
+  assert.equal(of(rulesOf(chatText.style()), CHAT_BOX)['margin-top'], '4px', 'chat.css still gives the box 4px');
   assert.ok(at('chat.css') >= 0 && at('claude-row-look.css') > at('chat.css'), 'claude-row-look.css loads after chat.css');
   assert.ok(compare(specificity(BOX), specificity(CHAT_BOX)) > 0, 'and its selector is more specific');
   assert.ok(!BOX.includes('Codex'), 'it matches a Codex page too');
@@ -79,7 +80,7 @@ test('the line over a changed command\'s box sits right on it: no margin or padd
   for (const r of sheet.filter((x) => /\.tool-changed\b/.test(x.selector))) {
     for (const k of Object.keys(r.decl)) assert.ok(!/^(margin|padding)/.test(k), `${r.selector} sets no ${k}`);
   }
-  const page = read('chat.js');
+  const page = chatText.script();
   assert.match(page, /entry\.changedEl = el\('div', 'tool-changed'\);/, 'the page makes the line a block of its own');
   assert.match(page, /entry\.el\.insertBefore\(entry\.changedEl, entry\.bodyBox\);/, 'and puts it right before the call\'s box');
 });

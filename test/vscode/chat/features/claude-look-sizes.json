@@ -1,0 +1,20 @@
+{
+  "id": "claude-look-sizes",
+  "what": "A Claude Code conversation's page sized and placed as the Claude Code panel's new look: the model popup 60% of the view high, at least 34em and at most 44em, each model's row with its line 43px high at 13px, the list headed by Model, in 12px and weight 500, scrolling in what Effort and Ultracode leave under a line set in by 12px at each end; an MCP call's box, the editor's problems among them, in 12px where a command's box is in .85em, both in the editor's font; Export session's dialog in the middle of the page, Slash commands' 43px under its top in a view at least 600px high and 8px in a lower one",
+  "steps": [
+    "claude-look-sizes"
+  ],
+  "looks": [
+    "claude-look-sizes-01-boxes",
+    "claude-look-sizes-02-models",
+    "claude-look-sizes-03-export",
+    "claude-look-sizes-04-help"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

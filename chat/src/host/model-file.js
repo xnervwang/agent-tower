@@ -38,6 +38,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../../../src/files');
 
 const FORMAT = 1;
 const ownId = require('./source-id');
@@ -152,9 +153,7 @@ function createModelFiles(deps) {
     if (was && body(was) === body(out)) return false;
     try {
       fs.mkdirSync(path.dirname(f), { recursive: true });
-      const tmp = `${f}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(out));
-      fs.renameSync(tmp, f);
+      writeAtomic(f, JSON.stringify(out));
       return true;
     } catch (e) { log(`writing the model file of ${id} failed: ${e.message}`); return false; }
   }

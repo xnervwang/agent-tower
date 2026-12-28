@@ -1,0 +1,14 @@
+{
+  "id": "step-line-gaps",
+  "what": "The line joining a reply's steps stops 7px short of each dot's middle, above it and below it, as the Claude Code panel's new look draws its rail, so nothing of it shows inside a hollow ring; and the rows on it never overlap, so no stretch of it is drawn twice",
+  "steps": [
+    "timeline-rows"
+  ],
+  "looks": [
+    "tt01-background-ends",
+    "tt03-thinking-rows"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

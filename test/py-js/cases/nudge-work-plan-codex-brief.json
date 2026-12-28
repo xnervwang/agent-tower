@@ -1,0 +1,20 @@
+{
+ "agent": "codex",
+ "script": "nudge-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"todo\", \"opened\": \"2025-12-31T22:00:00+00:00\"}], \"brief\": {\"summary\": \"S\", \"summaryAt\": \"2025-12-31T23:00:00+00:00\", \"status\": {\"doing\": \"d\", \"progress\": \"p\", \"next\": \"n\"}, \"statusAt\": \"2025-12-31T23:00:00+00:00\"}}",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.turn": "{\"prompt\": \"t1\", \"began\": 4102444800.25}",
+  "data/t.jsonl": "{\"timestamp\": \"2100-01-01T00:00:01Z\", \"type\": \"event_msg\", \"payload\": {\"type\": \"item_completed\", \"item\": {\"type\": \"UserMessage\"}}}\n{\"timestamp\": \"2100-01-01T00:00:02Z\", \"type\": \"response_item\", \"payload\": {\"type\": \"function_call\", \"name\": \"exec_command\", \"arguments\": \"{\\\"cmd\\\": \\\"ls\\\"}\"}}\n"
+ },
+ "stdin": {
+  "session_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+  "turn_id": "t1",
+  "hook_event_name": "Stop",
+  "transcript_path": "{ROOT}/data/t.jsonl",
+  "last_assistant_message": "Done.",
+  "stop_hook_active": false
+ }
+}

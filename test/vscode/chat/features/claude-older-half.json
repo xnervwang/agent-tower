@@ -1,0 +1,13 @@
+{
+  "id": "claude-older-half",
+  "what": "A Claude Code conversation whose transcript is over 5 MiB and whose last compaction fell inside a turn, after its question and the reply's call to a tool: it opens with the compaction's line and under it the rest of that reply alone, with no empty message of the user's, then the turns after it; with the log scrolled to its top, the question and the call come in above the compaction's line.",
+  "steps": [
+    "claude-older-half"
+  ],
+  "looks": [
+    "claude-older-half-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

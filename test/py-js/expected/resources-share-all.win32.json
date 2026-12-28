@@ -1,0 +1,11 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": 1, \"resources\": [{\"path\": \"{ROOT}/data\", \"kind\": \"dir\", \"added\": \"<masked>\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"<masked>\", \"ino\": \"<masked>\"}, \"note\": \"n\"}, {\"path\": \"{ROOT}/real.txt\", \"kind\": \"file\", \"added\": \"<masked>\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"<masked>\", \"ino\": \"<masked>\"}}]}\n",
+  "chat/resources/codex/bb000000-0000-4000-8000-0000000000b2.json": "{\n  \"format\": 1,\n  \"resources\": [\n    {\n      \"path\": \"{ROOT}/data\",\n      \"kind\": \"dir\",\n      \"added\": \"<masked>\",\n      \"machine\": \"{HOSTNAME}\",\n      \"stat\": {\n        \"dev\": \"<masked>\",\n        \"ino\": \"<masked>\"\n      },\n      \"note\": \"n\",\n      \"from\": \"aa000000-0000-4000-8000-0000000000a1\"\n    },\n    {\n      \"path\": \"{ROOT}/real.txt\",\n      \"kind\": \"file\",\n      \"added\": \"<masked>\",\n      \"machine\": \"{HOSTNAME}\",\n      \"stat\": {\n        \"dev\": \"<masked>\",\n        \"ino\": \"<masked>\"\n      },\n      \"from\": \"aa000000-0000-4000-8000-0000000000a1\"\n    }\n  ]\n}\n",
+  "data/keep.txt": "x",
+  "real.txt": "x"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "shared 2 resources with codex:bb000000-0000-4000-8000-0000000000b2, kept here too\n"
+}

@@ -19,7 +19,7 @@
  * (src/host/models.js visibleModels).
  */
 const brand = require('../brand');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 
 const SECRET_KEY = `${brand.prefix}.bedrock.apiKey`;
 const OPENCODE_PROVIDER = 'opencode';
@@ -42,7 +42,7 @@ function createProviderConfig({ vscode, secrets, restart, log = () => {}, baseEn
     const c = vscode.workspace.getConfiguration(SECTION);
     return {
       binaryPath: String(c.get('opencode.path') || '').trim(),
-      permissions: c.get('opencode.askPermissions') !== false,
+      permissions: c.get('opencode.askPermissions') === true,
       profile: String(c.get('bedrock.profile') || '').trim(),
       region: String(c.get('bedrock.region') || '').trim(),
       environment: c.get('opencode.environment'),
@@ -87,8 +87,10 @@ function createProviderConfig({ vscode, secrets, restart, log = () => {}, baseEn
     return { binaryPath: s.binaryPath, permissions: s.permissions, env, disabledProviders: s.openCodeModels === 'hide' ? [OPENCODE_PROVIDER] : [] };
   }
 
-  /* The options with the key's value replaced by its length, for comparing and logging. */
-  const shape = (o) => JSON.stringify({ ...o, env: Object.fromEntries(Object.entries(o.env).map(([k, v]) => [k, k === 'AWS_BEARER_TOKEN_BEDROCK' ? `<${v.length} chars>` : v])) });
+  /* The options with the key's value replaced by a digest of it, for comparing: a key renewed with one of the same
+     length is another value, and OpenCode starts again with it. The value itself is not kept. */
+  const shape = (o) => JSON.stringify({ ...o, env: Object.fromEntries(Object.entries(o.env).map(([k, v]) => [k, k === 'AWS_BEARER_TOKEN_BEDROCK'
+    ? `<sha256 ${require('crypto').createHash('sha256').update(String(v)).digest('hex').slice(0, 16)}>` : v])) });
 
   function changed(why) {
     const next = options();

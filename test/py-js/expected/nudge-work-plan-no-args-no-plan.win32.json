@@ -1,0 +1,12 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"doing\", \"since\": \"2025-12-31T23:59:00+00:00\"}]}",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.nudged": "<masked>",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.settled": "[('1', 'A', '2025-12-31T23:59:00+00:00')]",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.turn": "{\"prompt\": \"t1\", \"began\": 4102444800.25}",
+  "data/t.jsonl": "{\"type\": \"user\", \"timestamp\": \"2100-01-01T00:00:01Z\", \"message\": {\"role\": \"user\", \"content\": \"go on\"}}\n{\"type\": \"assistant\", \"timestamp\": \"2100-01-01T00:00:02Z\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"name\": \"Write\", \"input\": {\"file_path\": \"/w/x\", \"content\": \"y\"}}]}}\n{\"type\": \"assistant\", \"timestamp\": \"2100-01-01T00:00:03Z\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"name\": \"Bash\", \"input\": {\"command\": \"echo a > b\"}}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"Stop\", \"additionalContext\": \"This turn changed 2 things and neither read nor updated the work plan ({ROOT}/data\\\\aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json). Reconcile it before finishing: add what this turn opened, close what it finished, and leave the rest alone. Reading it and finding nothing owed is a complete answer, but read it in the turn so this can tell. Only the user's word moves a row to \\\"todo\\\". This will not be said again until the plan has been written to.\\n\\nThis turn is ending with 1 row still `doing`: 1. A. `doing` is shown as work in progress, so move each one on now: `done` if finished; `waiting` with --waiting-on (and --question for the user) if it waits on someone; or keep it `doing` and say in --note what is still running for it. To change a row: <run plan-row> '{ROOT}/data\\\\aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json' set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]. You will not be asked about these rows again. The user reads anything you write after this note, so write it in the language you have been using with them, even though this note is in English.\"}}\n"
+}

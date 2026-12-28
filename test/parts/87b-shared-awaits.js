@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * plan-row.py --awaits, which names what a waiting row waits for (`awaits`, AWAITS_ON in plan_common.py), with each
- * agent's plan_agent.py: writing both forms and reading them back in the core; where the conversation's title comes
+ * plan-row.js --awaits, which names what a waiting row waits for (`awaits`, AWAITS_ON in plan_common.js), with each
+ * agent's plan_agent.js in a copy of that agent's plugin (which node build/copies.js makes from shared/plugin/):
+ * writing both forms and reading them back in the core; where the conversation's title comes
  * from, and the refusal when there is none; the other refusals; what removes `awaits`; and the injected plan naming
  * the target and saying when the row another row waits for is closed or missing.
  */
@@ -20,18 +21,14 @@ const OTHER = { claude: '11111111-2222-3333-4444-555555555555', codex: '11111111
 const CC = '99999999-8888-7777-6666-555555555555';
 
 module.exports = async ({ eq, note, tmp, root, claudeData }) => {
-  const shared = path.join(root, 'shared', 'plugin');
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the row command was not run'); return; }
   const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, '+00:00');
   for (const agent of Object.keys(SIDS)) {
     const SID = SIDS[agent], key = (sid) => (agent === 'claude' ? sid : `${SOURCE[agent]}:${sid}`);
-    const hooks = path.join(tmp(`awaits-hooks-${agent}`), 'hooks');
-    fs.mkdirSync(hooks, { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-    fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+    const plugin = tmp(`awaits-plugin-${agent}`);
+    fs.cpSync(path.join(root, 'chat', `${agent}-plugin`, 'agent-work-plan'), plugin, { recursive: true });
+    const hooks = path.join(plugin, 'hooks');
     const home = tmp(`awaits-home-${agent}`), claudeHome = tmp(`awaits-claude-${agent}`);
-    const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', AGENT_WORK_PLAN_HOME: home, CLAUDE_CONFIG_DIR: claudeHome,
+    const env = { ...process.env, AGENT_WORK_PLAN_HOME: home, CLAUDE_CONFIG_DIR: claudeHome,
       AGENT_TOWER_CHAT_PLAN_TOOLS: 'shell' };
     const fresh = (name) => {
       const data = tmp(`awaits-${agent}-${name}`);
@@ -44,7 +41,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
       ] }, null, 2));
       return { data, file, read: () => JSON.parse(fs.readFileSync(file, 'utf8')), text: () => fs.readFileSync(file, 'utf8') };
     };
-    const row = (p, ...args) => cp.spawnSync(python, ['-B', path.join(hooks, 'plan-row.py'), p.file, ...args], { encoding: 'utf8', env });
+    const row = (p, ...args) => cp.spawnSync(process.execPath, [path.join(hooks, 'plan-row.js'), p.file, ...args], { encoding: 'utf8', env });
     const said = (r) => (r.stdout + r.stderr).trim();
     const at = (p, n) => p.read().nodes[n - 1];
     const attention = (items) => {
@@ -146,7 +143,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
       ] }));
       let turn = 0;
       const inject = () => {
-        const r = cp.spawnSync(python, ['-B', path.join(hooks, 'inject-work-plan.py'), p.data],
+        const r = cp.spawnSync(process.execPath, [path.join(hooks, 'inject-work-plan.js'), p.data],
           { input: JSON.stringify({ session_id: SID, [agent === 'claude' ? 'prompt_id' : 'turn_id']: `t${++turn}`, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8', env });
         try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return `exit ${r.status}: ${r.stderr.slice(-300)}`; }
       };

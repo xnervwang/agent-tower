@@ -21,6 +21,17 @@
  *   placeholder(sel, doc)
  *                     puts at the head of select `sel` an option that holds the button's word while the mode is pending,
  *                     disabled, so that neither the mode menu nor Shift+Tab offers it, and selects it
+ *   WORDS_KEY         the key in the page's storage (localStorage) of the model button's words as it last showed them
+ *                     once a program had said its effort, as Claude Code's panel keeps its pill's words
+ *                     (claude-vscode-last-model-words in its webview, 2.1.358)
+ *   keptWords(name, effort)
+ *                     what goes under WORDS_KEY for the button naming model `name` with effort word `effort` ('' for
+ *                     none), as a string
+ *   heldEffort(kept, name)
+ *                     while no program has said the effort (the engine's effort option is `pending`), the effort word the
+ *                     button showed last when it named `name`, '' for none, from `kept` (what WORDS_KEY holds); null when
+ *                     nothing usable is kept or the button last named another model, which leaves the button's effort as
+ *                     the option gives it. The panel's pill keeps its words in the same way until its program has said.
  *
  * No DOM of its own, so the tests can require it. The pages load it as window.ClaudeStartPills.
  */
@@ -68,5 +79,16 @@
     return o;
   }
 
-  return { unsetName, placeholder, UNKNOWN, PENDING_MODE, PENDING_TIP, PLACEHOLDER };
+  const WORDS_KEY = 'agentTower.claude.modelWords';
+  function keptWords(name, effort) {
+    return JSON.stringify([String(name || ''), String(effort || '')]);
+  }
+  function heldEffort(kept, name) {
+    let words = null;
+    try { words = JSON.parse(String(kept || 'null')); } catch (_) { words = null; }
+    if (!Array.isArray(words) || typeof words[0] !== 'string' || !words[0] || typeof words[1] !== 'string') return null;
+    return words[0] === String(name || '') ? words[1] : null;
+  }
+
+  return { unsetName, placeholder, keptWords, heldEffort, UNKNOWN, PENDING_MODE, PENDING_TIP, PLACEHOLDER, WORDS_KEY };
 }));

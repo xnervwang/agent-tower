@@ -59,13 +59,15 @@ test('sets the webview up with the extension\'s scripts and one inline script wi
       path.posix.join(ROOT, '..', 'node_modules/@vscode/codicons/dist'), path.posix.join(ROOT, '..', 'node_modules/@highlightjs/cdn-assets'),
       path.posix.join(ROOT, '..', 'src/page'), path.posix.join(ROOT, '..', 'node_modules/@mermaid-js/tiny/dist'), path.posix.join(ROOT, 'images'),
       path.posix.join(ROOT, '..', 'node_modules/polygon-clipping/dist')],
-      'the page\'s own folders, the libraries\' folders, the folder of the pictures the page shows by address and the Sketch editor\'s library');
+      'the page\'s own folders, the libraries\' folders, the folder of the pictures the page loads by URL and the Sketch editor\'s library');
     /* The history list draws its rows with the session list's row, from Agent Tower's page folder beside chat/. */
-    assert.match(html, /media\/chat\.css">\n<link rel="stylesheet" href="[^"]*src\/page\/session-row\.css">\n<link rel="stylesheet" href="[^"]*media\/history-list\.css">/,
-      'the row\'s style and then the history list\'s come after the page style');
+    const chatSheets = require('../../src/ui/page-files').chatParts('style').map((e) => e[1].replace(/\./g, '\\.')).join('">\n<link rel="stylesheet" href="[^"]*media\\/');
+    assert.match(html, new RegExp(`media\\/${chatSheets}">\n<link rel="stylesheet" href="[^"]*media\\/codex-accent\\.css">\n<link rel="stylesheet" href="[^"]*src\\/page\\/session-row\\.css">\n<link rel="stylesheet" href="[^"]*media\\/history-list\\.css">`),
+      'the page style and the sheets cut from it, a Codex page\'s green right after them, then the row\'s style and the history list\'s');
     assert.match(html, /media\/chat\.js"><\/script>\n<script src="[^"]*src\/page\/session-row\.js"><\/script>\n<script src="[^"]*media\/history-list\.js"><\/script>/,
       'the history list loads after the drawing of a row');
-    assert.match(html, /codicons\/dist\/codicon\.css">\n<link rel="stylesheet" href="[^"]*media\/chat\.css/, 'the icon font loads before the page style');
+    assert.match(html, /codicons\/dist\/codicon\.css">\n<link rel="stylesheet" href="[^"]*media\/palette\.css">\n<link rel="stylesheet" href="[^"]*media\/chat\.css/,
+      'the icon font loads before the page style, with each agent\'s colours right before it');
     /* Drawn before chat.css applies, an svg without its own size fills the page and a shape without its own fill is black.
        What a <template> holds (the agents' marks for the empty page's rows) is not drawn: a row takes a copy once the page
        runs, the svg with its size and its group's fill. */
@@ -152,6 +154,12 @@ test('permission answers, diffs, queueing and stop reach the right place', async
     panel.fromPage({ type: 'abort' });
     await conversation.idle();
     assert.equal(conversation.aborts, 1);
+    /* A conversation with interrupt() (OpenCode's, which keeps its queued messages) is interrupted instead. */
+    const interrupts = [];
+    conversation.interrupt = () => { interrupts.push('interrupt'); };
+    panel.fromPage({ type: 'abort' });
+    await until(() => interrupts.length > 0, 5000, 'the interrupt');
+    assert.deepEqual([interrupts, conversation.aborts], [['interrupt'], 1], 'the page\'s stop interrupts a conversation that has interrupt(), and does not abort it');
   } finally { chat.dispose(); }
 });
 

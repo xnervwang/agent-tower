@@ -17,12 +17,13 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { at: pageAt, ORDER } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const ROW = read('claude-row-look.css');
 const LOOK = read('claude-look.css');
-const CHAT = read('chat.css');
+const CHAT = chatText.style();
 
 /* The parts of selector list `head` between its commas outside brackets. */
 function topLevel(head) {
@@ -67,7 +68,7 @@ function rulesOf(css) {
 /* What the rules of `css` for `selector` set, the later over the earlier. */
 const of = (css, selector) => Object.assign({}, ...rulesOf(css).filter((r) => r.selector === selector).map((r) => r.decl));
 
-const NOT_CODEX = ':not([data-agent="Codex"])';
+const NOT_CODEX = '[data-look="panel"]';
 const COMMAND = 'body[data-agent] .tool.cc-shell .tool-in pre';
 
 /* ---------- the inks, worked out from the sheet's formulas for a grey text colour ---------- */
@@ -114,7 +115,7 @@ const ink = (kind, fg) => levelOf(resolve(TOKENS[kind], '--cc-ink-read', lightne
 test('a shell call\'s command is drawn in the panel\'s reading ink, on every agent\'s page', () => {
   const rules = rulesOf(ROW).filter((r) => r.selector.includes('.cc-shell') && r.decl.color !== undefined);
   assert.deepEqual(rules.map((r) => r.selector), [COMMAND], 'one rule colours the shell call\'s row, on a Codex page too');
-  assert.match(rulesOf(LOOK).filter((r) => r.selector === 'body[data-agent="Codex"] .tool.cc-shell').map((r) => r.decl['--cc-ink-read'] || '').join(''), /^oklab\(/,
+  assert.match(rulesOf(LOOK).filter((r) => r.selector === 'body[data-look="codex"] .tool.cc-shell').map((r) => r.decl['--cc-ink-read'] || '').join(''), /^oklab\(/,
     'a Codex page sets that ink on a shell call\'s row');
   assert.deepEqual(of(ROW, COMMAND), { color: 'var(--cc-ink-read, var(--vscode-foreground))' }, 'its colour alone, the reading ink');
 });

@@ -1,0 +1,160 @@
+{
+  "module": "tell-skill-search",
+  "files": {
+    "on/config.json": "{}",
+    "d/11111111-2222-4333-8444-555555555555.skills": "{\"format\":1,\"agent\":\"claude-code\",\"writtenAt\":\"2026-01-01T00:00:00Z\",\"fits\":false,\"why\":\"test\",\"skills\":[]}",
+    "e/11111111-2222-4333-8444-555555555555.skills": "{\"format\":1,\"agent\":\"claude-code\",\"writtenAt\":\"2026-01-01T00:00:00Z\",\"fits\":true,\"why\":\"test\",\"skills\":[]}",
+    "f/11111111-2222-4333-8444-555555555555.skills": "{\"fits\": 0}",
+    "g/11111111-2222-4333-8444-555555555555.skills": "{\"fits\": NaN}",
+    "h/11111111-2222-4333-8444-555555555555.skills": "[false]"
+  },
+  "calls": [
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": "on"
+        },
+        "{ROOT}/nowhere/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": "off"
+        },
+        "{ROOT}/d/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": "auto"
+        },
+        "{ROOT}/nowhere/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": "auto"
+        },
+        "{ROOT}/d/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": "auto"
+        },
+        "{ROOT}/e/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": "auto"
+        },
+        "{ROOT}/f/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": "auto"
+        },
+        "{ROOT}/g/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": "auto"
+        },
+        "{ROOT}/h/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": "sometimes"
+        },
+        "{ROOT}/d/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": "ON"
+        },
+        "{ROOT}/d/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": null
+        },
+        "{ROOT}/d/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "skillSearch": true
+        },
+        "{ROOT}/d/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {},
+        "{ROOT}/d/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        {
+          "other": "on"
+        },
+        "{ROOT}/d/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        null,
+        "{ROOT}/d/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        [
+          "on"
+        ],
+        "{ROOT}/d/11111111-2222-4333-8444-555555555555.json"
+      ]
+    },
+    {
+      "function": "search_on",
+      "args": [
+        "on",
+        "{ROOT}/d/11111111-2222-4333-8444-555555555555.json"
+      ]
+    }
+  ]
+}

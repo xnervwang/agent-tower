@@ -1,0 +1,20 @@
+{
+  "id": "claude-answer-number-top",
+  "what": "Where the number of a request card's answer stands when the answer's words wrap, as the Claude Code panel's new look places it: at the answer's top, in its 5px top padding and one line of the words high, so the number is drawn in the rows of the answer's first line and first letter, as far under the answer's top as on a one-line answer, not halfway down a two- or three-line answer; the words, Esc and the arrow stay in the answer's middle. Measured on a Claude Code page's card for a long command and its card for an MCP tool, 393, 314, 230 and 188 pixels wide, in Dark Modern and Light Modern, and on an OpenCode page's card 230 and 188 pixels wide",
+  "steps": [
+    "claude-answer-number-top"
+  ],
+  "looks": [
+    "claude-answer-number-top-01-command-314-dark",
+    "claude-answer-number-top-02-mcp-230-light",
+    "claude-answer-number-top-03-opencode-188-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newOpenCodeConversation"
+  ],
+  "views": []
+}

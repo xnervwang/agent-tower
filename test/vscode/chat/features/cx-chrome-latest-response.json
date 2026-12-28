@@ -1,0 +1,15 @@
+{
+  "id": "cx-chrome-latest-response",
+  "what": "On a Codex conversation's page in a tab, the heading only a screen reader reads first in the page's foot, \"Latest response\", is not there on the page of a new chat and comes with its first message, as Codex's page has no heading before a chat's thread; the conversation runs on a stand-in app-server named in agentTower.chat.codex.channels",
+  "steps": [
+    "cx-chrome"
+  ],
+  "looks": [
+    "cxc1-codex-new-chat"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,17 @@
+{
+  "id": "claude-left-work-ends",
+  "what": "The ends of the work a Claude Code conversation leaves running outside its program, on every system: the Agent map lists a claude -p worker it started under claude -p sessions, by its name and pid, and its Stop ends the worker's process, after which the map no longer lists it; a claude --bg session it started that fails gets the failed dot on its card, and the conversation is told in a notice of its own that says the session has news",
+  "steps": [
+    "t7-bg-ends"
+  ],
+  "looks": [
+    "t7-bg-ends-01-listed"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

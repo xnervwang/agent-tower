@@ -25,8 +25,9 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const CS = require('../../media/claude-call-says.js');
 const X = require('../../media/claude-extras.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SID = 'c0c0c0c0-1111-4222-8333-444444444444';
 const at = (s) => new Date(Date.UTC(2026, 11, 10, 9, 0, 0) + s * 1000).toISOString();
 let n = 0;
@@ -138,7 +139,7 @@ test('a call auto mode refused is Blocked: by the classifier\'s words, or by the
   const blocked = (it) => !!X.blockOf(it);
   const calls = [{ id: 'a', name: 'Bash', state: 'error', result: 'Exit code 2' }, { ...call, id: 'b' }, { id: 'c', name: 'Bash', state: 'done' }];
   assert.equal(FV.lineWords(calls, { blocked, exitCode: (it) => /Exit code/.test(it.result || '') }).text, 'Ran 2 commands · 1 failed · 1 blocked', 'Focus view\'s line counts it as blocked, after the failures');
-  assert.match(PAGE, /blocked: \(it\) => !!CL && !!CL\.blockOf\(it\),/);
+  assert.match(PAGE, /blocked: \(it\) => \(!!CL && !!CL\.blockOf\(it\)\) \|\| \(!!CEW && \(CEW\.heldWord\(it\) \|\| \{\}\)\.word === 'Blocked'\),/);
   assert.match(PAGE, /else if \(blocked\) entry\.state\.textContent = 'Blocked';/);
   assert.match(PAGE, /entry\.el\.classList\.toggle\('auto-blocked', !!blocked\);/);
 });
@@ -189,7 +190,8 @@ test('a TaskStop row reads "Stop task" with the task id and the title of the cal
   const calls = [{ id: 'c', name: 'Bash', state: 'done', backgroundOutcome: 'stopped' }, { id: 's', name: 'TaskStop', state: 'done' }];
   assert.equal(FV.lineWords(calls, {}).text, 'Ran a command, used a tool · 1 stopped', 'the command ran, and was stopped');
   assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item, \{ taskTitle \}\) : null;/);
-  assert.match(PAGE, /const bgStopped = AGENT !== 'Codex' && P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'stopped';/);
+  assert.match(PAGE, /const stoppedOf = hook\('backgroundStopped'\);\n\s*const bgStopped = !!stoppedOf && stoppedOf\(item\);/);
+  assert.match(PAGE, /function backgroundStopped\(item\) \{\n\s*return P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'stopped';/);
   assert.match(PAGE, /else if \(bgStopped\) entry\.state\.textContent = 'Stopped';/);
   assert.match(PAGE, /const listsOut = HD && CSAY && \(mcp \|\| !!\(own && own\.says && own\.says\.listsResult\)\) && item\.state === 'done' && !declined;/);
   assert.match(PAGE, /const fieldsOut = listsOut && !recordsOut \? CSAY\.jsonFields\(result\) : '';/);

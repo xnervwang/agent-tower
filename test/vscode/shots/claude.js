@@ -39,6 +39,27 @@ const closeTab = (t) => t.exec('workbench.action.closeActiveEditor').catch(() =>
 const shown = (selector) => new Function(`const e = document.querySelector(${JSON.stringify(selector)}); return !!e && e.getClientRects().length > 0 && !e.hidden;`);
 /* The frame of the chat page in front that has `selector` on screen, within `ms`. */
 const pageWith = (t, selector, ms = 30000) => t.frame(shown(selector), ms);
+/* Turns agentTower.chat.conversationNavigation off (`off` true) or back to its default, and resolves once chat page `f`
+   has it so: the page names it in body[data-off], whose sheet then leaves out the rail (chat-look.css). */
+async function navOff(t, f, off) {
+  await t.call('await vscode.workspace.getConfiguration().update("agentTower.chat.conversationNavigation", arg ? false : undefined, vscode.ConfigurationTarget.Global); return true;', off);
+  const has = () => f.evaluate(() => String(document.body.dataset.off || '').split(' ').includes('conversationNavigation')).catch(() => null);
+  if (!await t.until(async () => ((await has()) === off ? true : null), 10000, 100)) t.log(`navOff: the page did not turn its rail ${off ? 'off' : 'on'}`);
+}
+/* Puts the log of chat page `f` at its end the page's own way, its Jump to bottom button or, where the page has no room
+   for that, the rail's To the end (chat.js scrollEnd), and resolves once the page has it there: the log scrolled to its
+   foot and the Jump to bottom button hidden again. */
+async function logAtEnd(t, f) {
+  const state = () => f.evaluate(() => {
+    const l = document.getElementById('log');
+    const jump = document.getElementById('toBottom');
+    return { end: !!l && l.scrollHeight - l.scrollTop - l.clientHeight < 1, jump: !!jump && !jump.hidden };
+  }).catch(() => ({ end: false, jump: false }));
+  const s = await state();
+  if (s.end && !s.jump) return;
+  await f.locator(s.jump ? '#toBottom' : '#railBottom').first().click().catch(() => {});
+  if (!await t.until(async () => { const n = await state(); return n.end && !n.jump ? true : null; }, 10000, 100)) t.log('logAtEnd: the log did not come to its end');
+}
 
 let saved = null;
 
@@ -108,11 +129,24 @@ const shots = [
         const last = tables[tables.length - 1];
         const wrap = last && (last.closest('.table-wrap, .md-table, figure') || last);
         const r = wrap && wrap.getBoundingClientRect();
-        return r ? { x: r.left, y: r.top, width: r.width, height: r.height } : null;
+        if (!r) return null;
+        /* The rail stands on the log's right edge, 8px beside the column a full-width table fills; where it shows
+           beside the table, the picture's left of the rail is all the room it has at that side. */
+        const rail = document.getElementById('rail');
+        const rr = rail && rail.getBoundingClientRect();
+        const cs = rail && getComputedStyle(rail);
+        const shows = !!rr && rr.width > 0 && cs.visibility !== 'hidden' && Number(cs.opacity) > 0
+          && rr.bottom > r.top - 14 && rr.top < r.bottom + 14;
+        return { x: r.left, y: r.top, width: r.width, height: r.height, railLeft: shows ? rr.left : null };
       });
       const el = await f.frameElement();
       const fb = el && await el.boundingBox();
-      const b = box && fb ? t.around({ x: fb.x + box.x, y: fb.y + box.y, width: box.width, height: box.height }, 14) : null;
+      /* The same room at both sides, so the table stays in the middle of the picture: 14px, or less when the rail is
+         nearer than that, so that none of its buttons is cut in half at the picture's right edge. */
+      const side = box && box.railLeft != null ? Math.max(1, Math.min(14, Math.floor(box.railLeft - (box.x + box.width)) - 2)) : 14;
+      if (side < 14) t.log(`claude-reply-table: ${side}px of room at the sides, to keep the rail out of the picture`);
+      const b0 = box && fb ? t.around({ x: fb.x + box.x, y: fb.y + box.y, width: box.width, height: box.height }, 14) : null;
+      const b = b0 && { ...b0, x: Math.max(0, fb.x + box.x - side), width: box.width + 2 * side };
       if (!b) return null;
       /* Edges that would cut the line over the table or under it in half go in, clear of it. */
       const top = Math.min(fb.y + box.y, await t.edgeClear(f, b.y, 'down'));
@@ -161,10 +195,17 @@ const shots = [
     },
   },
   {
-    /* The Mode menu, from the mode pill under the message box. */
+    /* The Mode menu, from the mode pill under the message box. The rail at the page's right edge stands over a menu
+       opened over the box where the two meet (claude-menu-look.css), halfway down the page whether or not the log is
+       at its end, and the menu's top, five modes high, reaches it in a window this size. The picture is of the menu,
+       so the rail is turned off for it (agentTower.chat.conversationNavigation, navOff()) and on again after. The log
+       is at its end, so that the page shows no Jump to bottom button over the box. */
     name: 'claude-mode-menu',
     async arrange(t) {
-      const f = await t.open('claude');
+      let f = await t.open('claude');
+      if (f) await navOff(t, f, true);
+      f = await t.open('claude');
+      if (f) await logAtEnd(t, f);
       const pick = f && f.locator('.mode-pick:has(#mode)').first();
       if (pick && await pick.count()) { await pick.click(); await t.sleep(800); } else t.log('claude-mode-menu: no mode pill');
     },
@@ -173,10 +214,25 @@ const shots = [
       const menu = f && await t.box(f, '.mode-menu');
       const pill = f && await t.box(f, '.mode-pick:has(#mode)');
       if (!menu) return null;
+      /* The rail's buttons drawn over the menu, which the picture must not show. */
+      const over = await f.evaluate(() => {
+        const m = document.querySelector('.mode-menu').getBoundingClientRect();
+        const rail = document.getElementById('rail');
+        if (!rail || rail.hidden || getComputedStyle(rail).visibility === 'hidden' || getComputedStyle(rail).opacity === '0') return [];
+        return [...rail.querySelectorAll('.rail-btn')].filter((b) => {
+          const r = b.getBoundingClientRect();
+          return r.width && r.left < m.right && r.right > m.left && r.top < m.bottom && r.bottom > m.top;
+        }).map((b) => b.id);
+      }).catch(() => []);
+      if (over.length) t.log(`claude-mode-menu: the rail's ${over.join(', ')} over the menu`);
       const box = t.around(t.union(menu, pill), 12);
       /* The top edge clear of a line of the page over the menu that it would cut in half. */
       const top = Math.min(menu.y - 2, await t.edgeClear(f, box.y, 'down'));
       return { ...box, y: top, height: box.y + box.height - top };
+    },
+    async restore(t) {
+      const f = await t.open('claude');
+      if (f) await navOff(t, f, false);
     },
   },
   {

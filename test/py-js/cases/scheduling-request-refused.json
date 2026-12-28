@@ -1,0 +1,27 @@
+{
+  "module": "scheduling",
+  "env": {"AGENT_TOWER_HOST_HOME":"{ROOT}/host"},
+  "calls": [
+    {"function":"request","args":["make","claude:x",{}]},
+    {"function":"request","args":[null,"claude:x",{}]},
+    {"function":"request","args":[5,"claude:x",{}]},
+    {"function":"request","args":[1.5,"claude:x",{}]},
+    {"function":"request","args":[true,"claude:x",{}]},
+    {"function":"request","args":[["create"],"claude:x",{}]},
+    {"function":"request","args":[{"op":"create"},"claude:x",{}]},
+    {"function":"request","args":["Create","claude:x",{}]},
+    {"function":"request","args":["it's","claude:x",{}]},
+    {"function":"request","args":["both ' and \"","claude:x",{}]},
+    {"function":"request","args":["tab\tnew\nline\\ \u0007 \u007f \u00e9 \u00a0 \u200b \u2028 \ud800 \ud83d\ude00 \udb40\udc01","claude:x",{}]},
+    {"function":"request","args":["list","",{}]},
+    {"function":"request","args":["list",null,{}]},
+    {"function":"request","args":["list",0,{}]},
+    {"function":"request","args":["list",[],{}]},
+    {"function":"request","args":["list",{},{}]},
+    {"function":"request","args":["list","claude:x",[]]},
+    {"function":"request","args":["list","claude:x","name"]},
+    {"function":"request","args":["list","claude:x",null]},
+    {"function":"request","args":["list",["claude:x"],[1]]},
+    {"function":"request","args":["make","",null],"kwargs":{"wait":0}}
+  ]
+}

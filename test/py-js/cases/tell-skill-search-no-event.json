@@ -1,0 +1,12 @@
+{
+  "script": "tell-skill-search",
+  "args": [
+    "{ROOT}/data"
+  ],
+  "stdin": {
+    "session_id": "11111111-2222-4333-8444-555555555555"
+  },
+  "files": {
+    "data/config.json": "{\"skillSearch\":\"on\"}"
+  }
+}

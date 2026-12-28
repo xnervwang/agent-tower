@@ -97,9 +97,11 @@
     }
     return NAMES[name.toLowerCase()] || 'tool';
   }
-  /* What a call of kind `kind` worked on, which the row counts once however many calls worked on it: a file, a page, or
+  /* What a call of kind `kind` worked on, which the row counts once however many calls worked on it: a file, a page,
+     each question of a call that asks several (`questionCount`, src/ui/view-model.js), as the panel counts them, or
      else the call itself. */
   function targetsOf(it, kind) {
+    if (kind === 'question' && Number.isInteger(it.questionCount) && it.questionCount > 1) return Array.from({ length: it.questionCount }, (_, i) => `${it.id}:${i}`);
     const k = KINDS[kind];
     if (k && k.one === 'a file') {
       if (kind === 'read' && Array.isArray(it.actions) && it.actions.length) return it.actions.map((a, i) => str(a.path) || `${it.id}:${i}`);
@@ -257,10 +259,12 @@
   }
 
   /*
-   * The words of the row for a run of calls `calls` (the conversation's own), in parts. `opts.sub`, where a page gives
-   * it, are the calls of the subagents the run's calls started (a Claude Code page's, { id, name, state, outcome, at }),
+   * The row's words for run `calls` (the conversation's own calls), in parts. `opts.sub`, optional, holds the calls of
+   * the subagents the run's calls started (a Claude Code page's, { id, name, state, outcome, at }),
    * which the Claude Code panel counts with the run's own, failed, stopped and running too, and whose call running last
-   * it names; what the run did (`words`) is the run's own calls' alone.
+   * it names; what the run did (`words`) counts only the run's own calls. With `opts.says` false the row does not say
+   * what they did yet and has their count in its place, as the panel writes a fold that has not settled
+   * (media/focus-folds.js words).
    *   live    what the call running now does ("Running a command…", "Waiting for permission…"), "Thinking…" with none
    *           running while `opts.thinking` says the model thinks, or '';
    *   rest    after `live`, the number of calls and how many failed, once there is more than the one call running, and
@@ -270,7 +274,10 @@
    *   states  [count, word] of the calls that failed, were blocked, declined or stopped, each written after the words with
    *           " · ": the word alone when the run is that one call, else the count and the word;
    *   count   the number of calls, the row's words when there are no others;
-   *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you; `goesOn`
+   *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you; with
+   *           `opts.warns`, 'warning' for a run none of whose calls failed but one was blocked, declined or stopped, as
+   *           the Claude Code panel's new look draws the dot of such a folded row in its warning colour, and 'declined'
+   *           for one whose only miss is a question the user declined, which the panel draws as a ring; `goesOn`
    *           while a command it started still runs in the background (`opts.goOn`), for a dot drawn as a ring;
    *   collapse the Collapse row's name for a screen reader;
    *   text    the whole row as one string.
@@ -284,7 +291,12 @@
     const states = statesOf(all, opts.declined, opts.blocked);
     const running = all.filter((it) => it.state === 'running');
     const failed = states.some(([, w]) => w === 'failed');
-    const state = running.length ? 'running' : failed ? 'error' : 'done';
+    /* The panel's warning dot is for a run with a call blocked, declined or stopped, a question the user declined left
+       out (its t$(): the run's errors less its unanswered questions); a run whose only miss is such a question has the
+       ring of the question's own row ('declined'). */
+    const declinedAsk = (it) => kindOf(it) === 'question' && outcome(it, opts.declined, opts.blocked) === 'declined';
+    const warned = states.length ? statesOf(all.filter((it) => !declinedAsk(it)), opts.declined, opts.blocked) : states;
+    const state = running.length ? 'running' : failed ? 'error' : opts.warns === true && warned.length ? 'warning' : opts.warns === true && states.length ? 'declined' : 'done';
     const statesText = (sep, alone) => states.map(([a, w]) => `${sep}${alone && n === 1 && a === 1 ? w : `${counted(a)} ${w}`}`).join('');
     if (running.length) {
       const now = running.reduce((a, b) => (Number(b.at) >= Number(a.at) ? b : a));
@@ -300,7 +312,7 @@
       return { live: 'Thinking…', rest, words: null, lines: null, states, count, state: 'running', waiting: false, goesOn: false, collapse: `Collapse ${rest}`, text: `Thinking… ${rest}` };
     }
     const goesOn = opts.goOn instanceof Set && list.some((it) => kindOf(it) === 'command' && opts.goOn.has(String(it.id)));
-    const fw = foldWords(list, opts);
+    const fw = opts.says === false ? null : foldWords(list, opts);
     if (!fw) {
       const text = `${count}${statesText(' · ', false)}`;
       return { live: '', rest: '', words: null, lines: null, states, count, state, waiting: false, goesOn, collapse: `Collapse ${text}`, text };
@@ -347,26 +359,29 @@
    * The rows Focus view puts in the log for the runs of calls it hides. `doc` makes elements, `entry(id)` gives a row's
    * { el, item } by its item's id, `isOpen(key)` whether the calls of the run under `key` are shown, `toggle(key)`
    * shows or folds them, `post(message)` sends the host a message; `declined`, `blocked` and `exitCode` as foldWords
-   * takes them; `thinking(key)` whether the model thinks now on that run's row, and `goOn()` the ids of the calls whose
-   * work still runs in the background, as lineWords takes them.
+   * takes them, `warns` as lineWords takes it; `thinking(key)` whether the model thinks now on that run's row, and
+   * `goOn()` the ids of the calls whose work still runs in the background, as lineWords takes them.
    *
    * place(lines) puts each run's row in front of the run's first row, a Run in background row under it while folded,
-   * and a Collapse row after the run's last row while open; lines are the page's focusLines(), by key:
-   * { before, last, ids }, `ids` the run's own calls. paint(key) redraws a run's row from its calls as they are now,
-   * for a call that changed, and paintAll() every row, for what the turn in progress does that changed. answer(toolId,
-   * outcome) takes the host's answer to a Run in background of the row's (the engine's 'moved', 'notFound', 'disabled'
-   * or 'failed'), which the row then says over its button until its calls change. clear() takes them all out.
-   * `refused()`, whether the session has turned moving to the background off (an answer 'disabled' to any call), keeps
-   * the Run in background row away while the row has no answer of its own, as the Claude Code panel keeps its row away;
-   * paintAll() once it changes. A Run in background button that goes while it holds the keyboard's focus hands it to
-   * the run's row (handFocus), as does a Collapse row that goes once its run folds, and a row place() moves keeps the
-   * focus it or its button holds. `under(key)`, where a page gives it, names rows of its own that go between a run's
-   * row and its Run in background row, folded or open (a Claude Code page's rows of the subagents that run,
-   * media/claude-focus-agents.js); place() puts them there and takes out those no run names any more. `subCalls(key)`,
-   * where a page gives it, the calls of the subagents a run's calls started, as they are now, which the run's row counts
-   * with its own (lineWords `opts.sub`; a Claude Code page's, media/chat.js focusSubCalls).
+   * and a Collapse row after the run's last row while open; lines are the page's focusLines(), by key: { before, last,
+   * ids }, `ids` the run's own calls. paint(key) redraws a run's row from its calls as they are now, for a call that
+   * changed, and paintAll() every row, for what the turn in progress does that changed. answer(toolId, outcome) takes
+   * the host's answer when the row's Run in background was pressed (the engine's 'moved', 'notFound', 'disabled' or
+   * 'failed'), which the row then says over its button until its calls change. clear() takes them all out. `refused()`,
+   * whether the session has turned moving to the background off (an answer 'disabled' to any call), keeps the Run in
+   * background row away while the row has no answer of its own, as the Claude Code panel does; paintAll() once it
+   * changes. A Run in background button that goes while it holds the keyboard's focus hands it to the run's row
+   * (handFocus), as does a Collapse row that goes once its run folds, and a row place() moves keeps the focus it or its
+   * button holds. `under(key)`, optional, names rows of its own that go between a run's row and its Run in background
+   * row, folded or open (a Claude Code page's rows of the subagents that run, media/claude-focus-agents.js); place()
+   * puts them there and takes out those no run names any more. `subCalls(key)`, optional, gives a run's subagent calls
+   * as they are now, which the run's row counts with its own (lineWords `opts.sub`; a Claude Code page's, media/chat.js
+   * focusSubCalls). `wordsOf(key, calls, opts)`, optional, gives a run's row its words in lineWords' shape in place of
+   * lineWords(calls, opts), or null for lineWords' (a page that folds its thinking with its calls, media/focus-folds.js
+   * words); `dot` false in them draws the row with no dot (`no-dot`). `stamp(key, box)`, optional, writes the run's one
+   * time line into `box`, a .meta first in its row, each time the row is drawn.
    */
-  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false, under = null, subCalls = null }) {
+  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, warns = false, thinking = () => false, goOn = () => null, refused = () => false, under = null, subCalls = null, wordsOf = null, stamp = null }) {
     const byKey = new Map();
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
@@ -387,7 +402,8 @@
       r.rest = make('span', 'focus-rest');
       r.chev = make('span', 'chev');
       r.chev.setAttribute('aria-hidden', 'true');
-      r.el.append(r.label, r.rest, r.chev);
+      r.stamp = typeof stamp === 'function' ? make('div', 'meta focus-stamp') : null;
+      r.el.append(...(r.stamp ? [r.stamp] : []), r.label, r.rest, r.chev);
       press(r.el, () => toggle(key));
       r.bg = make('div', 'focus-bg tl');
       r.bgNote = make('span', 'focus-bg-note');
@@ -443,11 +459,12 @@
     function paint(r) {
       const list = calls(r);
       const sub = typeof subCalls === 'function' ? subCalls(r.run) : null;
-      const w = lineWords(list, { declined, blocked, exitCode, thinking: thinking(r.run) === true, goOn: goOn(), sub });
+      const o = { declined, blocked, exitCode, warns, thinking: thinking(r.run) === true, goOn: goOn(), sub };
+      const w = (typeof wordsOf === 'function' && wordsOf(r.run, list, o)) || lineWords(list, o);
       const open = isOpen(r.run);
       /* `has-subs` while the page puts rows of its own under the row (`under`). */
       const subs = typeof under === 'function' && (under(r.run) || []).length > 0;
-      const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}${w.goesOn ? ' goes-on' : ''}${subs ? ' has-subs' : ''}`;
+      const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}${w.goesOn ? ' goes-on' : ''}${subs ? ' has-subs' : ''}${w.dot === false ? ' no-dot' : ''}${r.stamp ? ' stamped' : ''}`;
       if (r.el.className !== cls) r.el.className = cls;
       const key = JSON.stringify([w.live, w.rest, w.words, w.lines, w.states, w.count]);
       if (r.key !== key) {
@@ -475,6 +492,7 @@
         r.rest.textContent = w.rest;
         r.rest.hidden = !w.rest;
       }
+      if (r.stamp) stamp(r.run, r.stamp);
       r.el.setAttribute('aria-expanded', open ? 'true' : 'false');
       r.end.setAttribute('aria-label', w.collapse);
       const endCls = `focus-end tl state-${w.state}`;
@@ -492,7 +510,7 @@
       r.bgAnswers.set(id, String(outcome || 'failed'));
       paintBg(r);
     }
-    /* The page's own rows each run had under its row when place() last put them (`under`). */
+    /* The page's own rows that place() last put under each run's row (`under`). */
     const placed = new Map();
     function place(lines) {
       for (const [key, r] of byKey) {

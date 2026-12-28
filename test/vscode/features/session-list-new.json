@@ -1,0 +1,24 @@
+{
+  "id": "session-list-new",
+  "what": "The New bar, which starts with Claude Code, else Codex, else OpenCode, lets another agent be picked from its logo and opens a new conversation in a tab or the sidebar; its default half plainly changes colour under the pointer, even in a theme whose button hover colour is the button colour; after a reload it still starts with the agent picked last; New Session, the plus button in the view's title bar, starts one as the bar's half in the button colour would; an agent turned off in agentTower.sessions.newConversationAgents is left out of its menu, the bar's own agent turned off gives the bar to the next agent still on until it is turned on again, and with every agent off the bar keeps its agent",
+  "steps": [
+    "sessions-new",
+    "sessions-new-remembered"
+  ],
+  "looks": [
+    "sessions-new-hover-dark",
+    "sessions-new-hover-same",
+    "sessions-new-hover-light",
+    "sessions-new-menu",
+    "sessions-title-bar"
+  ],
+  "settings": [
+    "agentTower.sessions.newConversationAgents"
+  ],
+  "commands": [
+    "agentTower.newSession"
+  ],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "cxm-review-mode",
+  "what": "A request for a code review has Review mode under its message at its right, in small words with no box, as Codex's own page and as a goal's Sent as goal",
+  "steps": [
+    "cx-messages-review"
+  ],
+  "looks": [
+    "cxm12-review-mode"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

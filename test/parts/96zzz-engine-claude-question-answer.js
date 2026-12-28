@@ -129,8 +129,35 @@ module.exports = async ({ eq, tmp, root }) => {
     const q = page(r.evs).items.find((it) => it.kind === 'question');
     eq([q && q.decision, q && ticks(q)], ['answered', ['q0=todo.txt', 'q1=lint', 'q1=tests']],
       'a page drawn again from those events ticks the options chosen, one for a question with one answer and each for one with several');
+    const asked = r.evs.find((e) => e.type === 'question');
+    const done = r.evs.find((e) => e.type === 'questionSettled');
+    eq([typeof (asked && asked.at), typeof (done && done.at), !!asked && !!done && done.at >= asked.at], ['number', 'number', true],
+      'the question and its settling carry the times they happened, so that a page drawn again later knows how long the turn waited');
     eq(QA.answerOf(questions, { questions, answers: r.response.updatedInput.answers }), { q0: 'todo.txt', q1: ['lint', 'tests'] },
       'what the program is told reads back as the same choices');
+  }
+  {
+    /* A permission request and its answer carry their times as well. */
+    const fake = scripted(async (api) => {
+      const user = await api.next((x) => x.type === 'user');
+      api.out({ type: 'system', subtype: 'init', session_id: SID, model: 'claude-fake-1', permissionMode: 'default', tools: [], cwd });
+      api.out({ type: 'user', message: user.message, session_id: SID, uuid: user.uuid, isReplay: true });
+      api.out({ type: 'assistant', message: { model: 'claude-fake-1', id: 'm-p1', role: 'assistant', content: [{ type: 'tool_use', id: 'tu-p1', name: 'Bash', input: { command: 'ls' } }] }, parent_tool_use_id: null, session_id: SID });
+      api.out({ type: 'control_request', request_id: 'cr-p1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls' }, tool_use_id: 'tu-p1' } });
+      await api.next((x) => x.type === 'control_response' && x.response.request_id === 'cr-p1');
+      api.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu-p1', content: 'a.txt' }] }, parent_tool_use_id: null, session_id: SID });
+      api.out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', num_turns: 1, total_cost_usd: 0, usage: {}, session_id: SID });
+    });
+    const c = C.createConversation({ ctx: { env, channels: () => [{ name: 'Claude Code', program: '/fake/claude', args: [], env: {} }] },
+      cwd, spawn: fake.spawn, program: async () => '/fake/claude', elsewhere: () => null });
+    const evs = [];
+    c.on((ev) => { evs.push(ev); if (ev.type === 'permission') c.respondPermission(ev.requestId, 'allowOnce'); });
+    await withTimeout(c.send('Go.'), 10000, 'the permission turn');
+    c.dispose();
+    const asked = evs.find((e) => e.type === 'permission');
+    const done = evs.find((e) => e.type === 'permissionSettled');
+    eq([typeof (asked && asked.at), typeof (done && done.at), !!asked && !!done && done.at >= asked.at], ['number', 'number', true],
+      'a permission request and its settling carry the times they happened');
   }
   {
     const r = await askTurn({ action: 'accept', content: own });

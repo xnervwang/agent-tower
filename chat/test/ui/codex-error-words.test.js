@@ -12,8 +12,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const failed = (engine, error) => {
   let s = vm.initialState();
@@ -37,8 +38,8 @@ test('a retry in a Codex conversation carries no label either, and the Codex pag
   s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1000 }, 1000);
   s = vm.reduce(s, { type: 'retry', attempt: 1, waitMs: 0, error: { kind: 'unavailable', message: 'stream disconnected' } }, 1100);
   assert.equal(vm.head(s).retry.error, 'stream disconnected');
-  assert.match(PAGE, /const r = AGENT === 'Codex' \|\| !RN \|\| !head\.retry \|\| RN\.lapsed\(head\.retry, now\) \? null : head\.retry;/);
-  assert.match(PAGE, /const RN = AGENT !== 'Codex' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
+  assert.match(PAGE, /const r = LOOK === 'codex' \|\| !RN \|\| !head\.retry \|\| RN\.lapsed\(head\.retry, now\) \? null : head\.retry;/);
+  assert.match(PAGE, /const RN = LOOK === 'panel' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
 });
 
 test('a Codex retry keeps what Codex says of its reconnects for the page', () => {

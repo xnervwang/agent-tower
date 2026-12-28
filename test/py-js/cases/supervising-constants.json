@@ -1,0 +1,93 @@
+{
+ "module": "supervising",
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:case-machine:pid:[1]"
+ },
+ "calls": [
+  {
+   "get": "RELAY_DIR"
+  },
+  {
+   "get": "REQUEST_SUFFIX"
+  },
+  {
+   "get": "RESULT_SUFFIX"
+  },
+  {
+   "get": "WAIT"
+  },
+  {
+   "get": "RELAY_CLAIMED_WAIT"
+  },
+  {
+   "get": "CLAIMED_WAIT"
+  },
+  {
+   "get": "POLL"
+  },
+  {
+   "get": "TOOLS"
+  },
+  {
+   "get": "ACTIONS"
+  },
+  {
+   "get": "OPS"
+  },
+  {
+   "get": "SWITCH_VALUES"
+  },
+  {
+   "get": "SAID"
+  },
+  {
+   "get": "DROPPED"
+  },
+  {
+   "get": "DRAFTED"
+  },
+  {
+   "get": "TICKED"
+  },
+  {
+   "get": "SOON"
+  },
+  {
+   "get": "SUGGEST_FIRST"
+  },
+  {
+   "get": "SUGGEST_FIRST_TOOL"
+  },
+  {
+   "get": "OLD_BUILD"
+  },
+  {
+   "get": "CARRIED_BY"
+  },
+  {
+   "get": "UNTAKEN_AGENT_TOWER"
+  },
+  {
+   "get": "UNCLEAR"
+  },
+  {
+   "get": "UNCLEAR_TOOL"
+  },
+  {
+   "get": "MAX_MODEL_TEXT"
+  },
+  {
+   "get": "MODEL_CLAIMED_WAIT"
+  },
+  {
+   "get": "SAID_FIRST"
+  },
+  {
+   "get": "windows"
+  }
+ ]
+}

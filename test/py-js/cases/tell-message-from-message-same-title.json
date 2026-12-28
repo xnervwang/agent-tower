@@ -1,0 +1,14 @@
+{
+ "script": "tell-message-from",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "session_id": "0a1b2c3d-1111-4222-8333-444455556666",
+  "transcript_path": "{ROOT}/home/.claude/projects/-w/0a1b2c3d-1111-4222-8333-444455556666.jsonl",
+  "cwd": "{ROOT}/w",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Message from \"Same\" (codex:1), not from the user:\nMessage from \"Same\" (codex:2), not from the user:\nMessage from \"Same\" (codex:1), not from the user:"
+ }
+}

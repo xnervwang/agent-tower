@@ -1,0 +1,20 @@
+{
+ "script": "resources",
+ "args": [
+  "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+  "list"
+ ],
+ "files": {
+  "data/keep.txt": "x",
+  "real.txt": "x",
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": 1, \"resources\": [{\"path\": \"{ROOT/}/data\", \"kind\": \"dir\", \"added\": \"2026-01-02T03:04:05+00:00\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"1\", \"ino\": \"2\"}, \"note\": \"data for the repro\"}, {\"path\": \"{ROOT/}/real.txt\", \"kind\": \"file\", \"added\": \"2026-01-02T03:04:05+00:00\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"1\", \"ino\": \"2\"}, \"from\": \"codex:dd000000-0000-4000-8000-0000000000d4\"}, {\"path\": \"{ROOT/}/gone\", \"kind\": \"dir\", \"machine\": \"{HOSTNAME}\"}, {\"path\": \"{ROOT/}/far\", \"kind\": \"file\", \"machine\": \"another-machine\", \"note\": \"made there\"}, {\"path\": \"{ROOT/}/odd\", \"kind\": null, \"machine\": 5, \"note\": [1, \"two\", 3.5, {\"a\": \"it's\"}], \"from\": {\"k\": true}}, {\"path\": \"{ROOT/}/odd2\", \"kind\": 1e16, \"machine\": \"\", \"note\": 0, \"from\": \"\"}, {\"path\": \"{ROOT/}/odd3\", \"kind\": [], \"note\": \"\", \"machine\": null}, {\"path\": \"{ROOT/}/odd4\", \"kind\": \"dir\", \"note\": {\"z\": 1, \"2\": [true], \"1\": {\"b\": 0, \"0\": null}}, \"machine\": \"elsewhere\"}, \"text\", {\"kind\": \"dir\"}, {\"path\": [\"{ROOT/}/data\"]}]}\n"
+ },
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

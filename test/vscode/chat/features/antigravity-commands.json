@@ -1,0 +1,14 @@
+{
+  "id": "antigravity-commands",
+  "what": "An Antigravity conversation's command menu: the / button and \"/ for commands\" only once agy lists commands, the panel's sections, Export session's \"Save as Markdown\" and Instructions' \"GEMINI.md files\", the page's /bookmarks and /help beside agy's commands, /help's Slash commands dialog, and agy's command put in the box rather than sent",
+  "steps": [
+    "antigravity-commands"
+  ],
+  "looks": [
+    "antigravity-commands-01-menu",
+    "antigravity-commands-02-help"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

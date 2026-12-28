@@ -1,0 +1,14 @@
+{
+  "id": "opencode-whole-folder",
+  "what": "An OpenCode row whose folder is written whole from the root (a file outside the workspace) laid out as a Claude Code row's is, in Dark 2026 and Light 2026: the folder on the file's name's line, 6px after the name and to the row's right end, while that line has room for it and for the room its first line keeps at its end, else from the start of the next line, 1px short of the row's width; an edit's counts at the end of the folder's first line, clear of its words; the room 6em for a read, which has no words there, and for an edit its counts' width, the arrow's icon where one follows and 12px; a folder that fits after the name only without that room goes to the next line, one shorter stays; a file in the workspace keeps its row",
+  "steps": [
+    "opencode-whole-folder"
+  ],
+  "looks": [
+    "opencode-whole-folder-01-dark",
+    "opencode-whole-folder-02-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

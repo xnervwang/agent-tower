@@ -1,0 +1,37 @@
+{
+ "calls": [
+  {
+   "value": "The summary of this conversation has not been written, and the plan has rows. It says what the conversation is for, the stage it has reached, and the decisions made that later work must not forget, at most 400 wide. This turn did work, and the status has not been written yet. It says in three parts what you are doing (at most 80 wide), the latest progress (100), and who it waits on or the next step (60); write none in a part with nothing to say. Write for someone who stepped away and has to pick up the moment they are back: in the language this conversation is held in, with no names coined during it, the gist and not the details. A width counts a CJK character as 2 and any other as 1. Write the summary and the status with <run plan-row> {ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json summary TEXT and <run plan-row> {ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "This turn did work, and the status was last written before the turn began. It says in three parts what you are doing (at most 80 wide), the latest progress (100), and who it waits on or the next step (60); write none in a part with nothing to say. Write for someone who stepped away and has to pick up the moment they are back: in the language this conversation is held in, with no names coined during it, the gist and not the details. A width counts a CJK character as 2 and any other as 1. Write the status with <run plan-row> {ROOT}/data/two.json status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "The summary of this conversation has not been written, and the plan has rows. It says what the conversation is for, the stage it has reached, and the decisions made that later work must not forget, at most 400 wide. Write for someone who stepped away and has to pick up the moment they are back: in the language this conversation is held in, with no names coined during it, the gist and not the details. A width counts a CJK character as 2 and any other as 1. Write the summary with <run plan-row> {ROOT}/data/two.json summary TEXT."
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

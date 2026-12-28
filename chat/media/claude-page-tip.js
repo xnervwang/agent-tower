@@ -215,7 +215,7 @@
     /* The words the tip shows, and the key last pressed, for the focus it moves. */
     let said = '';
     let key = '';
-    const page = () => !(doc.body && doc.body.dataset && doc.body.dataset.agent === 'Codex');
+    const page = () => !(doc.body && doc.body.dataset && doc.body.dataset.look === 'codex');
     const reader = () => !!(doc.body && doc.body.classList && doc.body.classList.contains('vscode-using-screen-reader'));
     const allowed = (el) => page() && !reader() && !(typeof el.closest === 'function' && el.closest('.monaco-editor'));
     const wordsOf = (el) => (el.getAttribute('data-tip') !== null ? el.getAttribute('data-tip') : el.getAttribute('title')) || '';

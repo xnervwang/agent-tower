@@ -1,0 +1,21 @@
+{
+  "id": "claude-reply-body",
+  "what": "What a Claude Code reply is drawn in beyond its markdown, as the Claude Code panel's new look draws it: selected words on the page's accent held to a lightness of at most .66, 55% of it over the page at 85%, in the text colour at a lightness of at least .9, in a light theme on the accent held to .48 at 90% in white, in a high contrast theme in the editor's selection colours; the message box's selected words on 38% of the accent over the raised surface in the strong ink, in a light theme on the accent held to .48 in white; in a dark theme every link of the page in the theme's link colour mixed half and half with the white a middling dark ground lifts it with, once, the theme's own on a darker ground; a reply's first word at its paragraph's left edge and its time line over its words, from their left edge, on one line and whole with the log as wide as it is and 280, 230 and 190 pixels wide, ending before Copy and Bookmark, which sit at the row's right end, or on a row of their own under it in a log under 230 pixels, and take the pointer at their centres; and Copy and Bookmark under the reply of a turn stopped while it was written, shown at rest under the last turn's 24px high, 3px under the words and 5px over its Interrupted row, and under an earlier one's 20px high and hidden at rest; in Dark Modern, Light Modern, Default High Contrast and Monokai",
+  "steps": [
+    "claude-reply-body"
+  ],
+  "looks": [
+    "claude-reply-body-01-select-dark",
+    "claude-reply-body-02-select-light",
+    "claude-reply-body-03-select-hc",
+    "claude-reply-body-04-links-monokai",
+    "claude-reply-body-05-stopped"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

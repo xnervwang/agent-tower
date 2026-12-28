@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const childProcess = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const shared = require('../files');
 
 /* Creates `dir` with mode 0700 where the system has modes, and makes an existing one 0700 too. */
 function privateDir(dir) {
@@ -21,9 +22,7 @@ function privateDir(dir) {
 /* Replaces `file` with `text` through a temporary file beside it, readable by its owner only. */
 function writeAtomic(file, text, mode = 0o600) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const part = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  fs.writeFileSync(part, text, { mode });
-  try { fs.renameSync(part, file); } catch (e) { try { fs.unlinkSync(part); } catch (_) { /* gone */ } throw e; }
+  shared.writeAtomic(file, text, mode);
 }
 
 function readJson(file) {

@@ -7,7 +7,7 @@
  * More of the Codex engine where macOS and Windows differ from Linux, each with stand-ins so that it runs on any
  * system: a queued message whose turn is over before Codex's list of the queue comes back, as on a slower machine
  * (test/fake-codex/late-queue.js); a settings file Windows refuses to replace for a moment (src/engines/codex/settings.js,
- * through replace-file.js); where /init is offered, with Windows' folders (src/engines/codex/review-init.js); and what the
+ * through src/files.js writeAtomic); where /init is offered, with Windows' folders (src/engines/codex/review-init.js); and what the
  * part that finds commands left running gives the session list on a system with no /proc
  * (src/engines/codex/background.js, with ctx.platform standing in for the system).
  */
@@ -50,18 +50,26 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   });
 
   await section('a settings file Windows refuses to replace for a moment', async () => {
-    const replaceFile = require(path.join(dir, 'replace-file.js'));
     const home = tmp('codex-compat2-settings-home');
     const engine = createEngine({ home: tmp('codex-compat2-settings-user'), env: process.env,
       channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { CODEX_HOME: home } }] });
     const file = path.join(home, 'AGENTS.md');
     const realRename = fs.renameSync;
-    const wasWindows = replaceFile.onWindows;
-    /* Windows' refusal of a rename onto AGENTS.md, `times` times (Infinity: for good). */
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    /* Windows' refusal of a rename onto AGENTS.md, `times` times (Infinity: for good). The system is Windows from the
+       first refusal until the write it is part of ends, which it does before any other code runs: the engine's
+       app-server is started as on this system. */
     const refuse = (times) => {
       let n = 0;
       fs.renameSync = function renameRefused(from, to) {
-        if (path.resolve(String(to)) === path.resolve(file) && n < times) { n++; throw Object.assign(new Error(`EPERM: operation not permitted, rename '${from}' -> '${to}'`), { code: 'EPERM' }); }
+        if (path.resolve(String(to)) === path.resolve(file) && n < times) {
+          if (!n) {
+            Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+            queueMicrotask(() => Object.defineProperty(process, 'platform', platform));
+          }
+          n++;
+          throw Object.assign(new Error(`EPERM: operation not permitted, rename '${from}' -> '${to}'`), { code: 'EPERM' });
+        }
         return realRename.apply(fs, arguments);
       };
       return () => n;
@@ -69,7 +77,6 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const strays = () => fs.readdirSync(home).filter((n) => n.startsWith('AGENTS.md') && n !== 'AGENTS.md');
     const text = () => { try { return fs.readFileSync(file, 'utf8'); } catch (_) { return null; } };
     try {
-      replaceFile.onWindows = true;
       const twice = refuse(2);
       let error = '';
       try { await engine.saveInstructions({ contents: 'Keep it short.\n' }); } catch (e) { error = e.code || e.message; }
@@ -83,7 +90,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'a refusal that does not pass fails the save after trying again, leaves AGENTS.md as it was and no copy beside it');
     } finally {
       fs.renameSync = realRename;
-      replaceFile.onWindows = wasWindows;
+      Object.defineProperty(process, 'platform', platform);
       await engine.dispose();
     }
   });

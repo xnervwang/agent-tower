@@ -21,16 +21,17 @@ const EF = require('../../media/claude-ended-fold.js');
 const RC = require('../../media/claude-request-card.js');
 const { el, fakeEl } = require('./codex-fake-page');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const SHEET = rulesOf(read('claude-ended-fold.css'));
 const LOOK = rulesOf(read('claude-row-look.css'));
 const WAITS = rulesOf(read('claude-row-waits.css'));
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(chatText.style());
 
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const COUNT = `${PG} .tool-head > .tool-state.count-fold`;
 const MINUS = '−';
 /* An edit's lines and a new file's (view-model.js changeOf). */
@@ -47,9 +48,9 @@ function slice(from, to) {
 const lineOf = (start) => { const line = PAGE.split('\n').find((l) => l.startsWith(start)); assert.ok(line, `chat.js has ${start.trim()}`); return line; };
 const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text = String(t); return n; } };
 /* chat.js's changeLabel and countRole on a Claude Code page. */
-const MARKS = new Function('AGENT', 'window', `${lineOf('  const MARKS = ')}\nreturn MARKS;`)('Claude Code', { ClaudeRequestCard: RC });
+const MARKS = new Function('AGENT', 'window', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${lineOf('  const MARKS = ')}\nreturn MARKS;`)('Claude Code', { ClaudeRequestCard: RC });
 const PAGE_FNS = new Function('document', 'el', 'inFolder', 'AGENT', 'MARKS',
-  `${slice('  /* `paint`, where given, fills the text of row `i` of the change', '\n  /* A todowrite call\'s list')}\nreturn { changeLabel, countRole };`)(document, el, (t) => t, 'Claude Code', MARKS);
+  `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${slice('  /* `paint`, where given, fills the text of row `i` of the change', '\n  /* A todowrite call\'s list')}\nreturn { changeLabel, countRole };`)(document, el, (t) => t, 'Claude Code', MARKS);
 
 /* The page's document for the caret: elements made as the page makes them. */
 const DOC = { createElementNS: (ns, tag) => Object.assign(fakeEl(tag), { ns }) };

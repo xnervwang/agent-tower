@@ -1,0 +1,774 @@
+{
+ "module": "plan-row",
+ "calls": [
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "title": "First",
+      "state": "todo",
+      "opened": "2020-01-01T00:00:00+00:00",
+      "since": "2020-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Second",
+      "state": "doing",
+      "since": "2020-01-02T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Second child",
+        "state": "waiting",
+        "waitingOn": "user",
+        "question": "Which one?",
+        "asked": "2020-01-03T00:00:00+00:00",
+        "since": "2020-01-03T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "Third",
+      "state": "discussing",
+      "since": "2020-01-04T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Recently done",
+      "state": "done",
+      "since": "2199-01-01T00:00:00+00:00",
+      "closed": "2199-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Waiting on a session",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "5e000000-0000-0000-0000-0000000000b2",
+       "title": "Other work"
+      },
+      "since": "2020-01-05T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Sixth",
+      "state": "todo",
+      "since": "2020-01-06T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Sixth child",
+        "state": "waiting",
+        "waitingOn": "build",
+        "since": "2020-01-06T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "No children",
+      "state": "todo",
+      "since": "2020-01-07T00:00:00+00:00"
+     }
+    ],
+    "2.1"
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "title": "First",
+      "state": "todo",
+      "opened": "2020-01-01T00:00:00+00:00",
+      "since": "2020-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Second",
+      "state": "doing",
+      "since": "2020-01-02T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Second child",
+        "state": "waiting",
+        "waitingOn": "user",
+        "question": "Which one?",
+        "asked": "2020-01-03T00:00:00+00:00",
+        "since": "2020-01-03T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "Third",
+      "state": "discussing",
+      "since": "2020-01-04T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Recently done",
+      "state": "done",
+      "since": "2199-01-01T00:00:00+00:00",
+      "closed": "2199-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Waiting on a session",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "5e000000-0000-0000-0000-0000000000b2",
+       "title": "Other work"
+      },
+      "since": "2020-01-05T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Sixth",
+      "state": "todo",
+      "since": "2020-01-06T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Sixth child",
+        "state": "waiting",
+        "waitingOn": "build",
+        "since": "2020-01-06T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "No children",
+      "state": "todo",
+      "since": "2020-01-07T00:00:00+00:00"
+     }
+    ],
+    "0"
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "title": "First",
+      "state": "todo",
+      "opened": "2020-01-01T00:00:00+00:00",
+      "since": "2020-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Second",
+      "state": "doing",
+      "since": "2020-01-02T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Second child",
+        "state": "waiting",
+        "waitingOn": "user",
+        "question": "Which one?",
+        "asked": "2020-01-03T00:00:00+00:00",
+        "since": "2020-01-03T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "Third",
+      "state": "discussing",
+      "since": "2020-01-04T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Recently done",
+      "state": "done",
+      "since": "2199-01-01T00:00:00+00:00",
+      "closed": "2199-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Waiting on a session",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "5e000000-0000-0000-0000-0000000000b2",
+       "title": "Other work"
+      },
+      "since": "2020-01-05T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Sixth",
+      "state": "todo",
+      "since": "2020-01-06T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Sixth child",
+        "state": "waiting",
+        "waitingOn": "build",
+        "since": "2020-01-06T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "No children",
+      "state": "todo",
+      "since": "2020-01-07T00:00:00+00:00"
+     }
+    ],
+    "a"
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "title": "First",
+      "state": "todo",
+      "opened": "2020-01-01T00:00:00+00:00",
+      "since": "2020-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Second",
+      "state": "doing",
+      "since": "2020-01-02T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Second child",
+        "state": "waiting",
+        "waitingOn": "user",
+        "question": "Which one?",
+        "asked": "2020-01-03T00:00:00+00:00",
+        "since": "2020-01-03T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "Third",
+      "state": "discussing",
+      "since": "2020-01-04T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Recently done",
+      "state": "done",
+      "since": "2199-01-01T00:00:00+00:00",
+      "closed": "2199-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Waiting on a session",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "5e000000-0000-0000-0000-0000000000b2",
+       "title": "Other work"
+      },
+      "since": "2020-01-05T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Sixth",
+      "state": "todo",
+      "since": "2020-01-06T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Sixth child",
+        "state": "waiting",
+        "waitingOn": "build",
+        "since": "2020-01-06T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "No children",
+      "state": "todo",
+      "since": "2020-01-07T00:00:00+00:00"
+     }
+    ],
+    3
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "title": "First",
+      "state": "todo",
+      "opened": "2020-01-01T00:00:00+00:00",
+      "since": "2020-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Second",
+      "state": "doing",
+      "since": "2020-01-02T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Second child",
+        "state": "waiting",
+        "waitingOn": "user",
+        "question": "Which one?",
+        "asked": "2020-01-03T00:00:00+00:00",
+        "since": "2020-01-03T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "Third",
+      "state": "discussing",
+      "since": "2020-01-04T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Recently done",
+      "state": "done",
+      "since": "2199-01-01T00:00:00+00:00",
+      "closed": "2199-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Waiting on a session",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "5e000000-0000-0000-0000-0000000000b2",
+       "title": "Other work"
+      },
+      "since": "2020-01-05T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Sixth",
+      "state": "todo",
+      "since": "2020-01-06T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Sixth child",
+        "state": "waiting",
+        "waitingOn": "build",
+        "since": "2020-01-06T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "No children",
+      "state": "todo",
+      "since": "2020-01-07T00:00:00+00:00"
+     }
+    ],
+    "7.1"
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "title": "First",
+      "state": "todo",
+      "opened": "2020-01-01T00:00:00+00:00",
+      "since": "2020-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Second",
+      "state": "doing",
+      "since": "2020-01-02T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Second child",
+        "state": "waiting",
+        "waitingOn": "user",
+        "question": "Which one?",
+        "asked": "2020-01-03T00:00:00+00:00",
+        "since": "2020-01-03T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "Third",
+      "state": "discussing",
+      "since": "2020-01-04T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Recently done",
+      "state": "done",
+      "since": "2199-01-01T00:00:00+00:00",
+      "closed": "2199-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Waiting on a session",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "5e000000-0000-0000-0000-0000000000b2",
+       "title": "Other work"
+      },
+      "since": "2020-01-05T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Sixth",
+      "state": "todo",
+      "since": "2020-01-06T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Sixth child",
+        "state": "waiting",
+        "waitingOn": "build",
+        "since": "2020-01-06T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "No children",
+      "state": "todo",
+      "since": "2020-01-07T00:00:00+00:00"
+     }
+    ],
+    ""
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     "x",
+     {
+      "title": "b"
+     }
+    ],
+    "1"
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    {},
+    "1"
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "title": "First",
+      "state": "todo",
+      "opened": "2020-01-01T00:00:00+00:00",
+      "since": "2020-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Second",
+      "state": "doing",
+      "since": "2020-01-02T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Second child",
+        "state": "waiting",
+        "waitingOn": "user",
+        "question": "Which one?",
+        "asked": "2020-01-03T00:00:00+00:00",
+        "since": "2020-01-03T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "Third",
+      "state": "discussing",
+      "since": "2020-01-04T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Recently done",
+      "state": "done",
+      "since": "2199-01-01T00:00:00+00:00",
+      "closed": "2199-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Waiting on a session",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "5e000000-0000-0000-0000-0000000000b2",
+       "title": "Other work"
+      },
+      "since": "2020-01-05T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Sixth",
+      "state": "todo",
+      "since": "2020-01-06T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Sixth child",
+        "state": "waiting",
+        "waitingOn": "build",
+        "since": "2020-01-06T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "No children",
+      "state": "todo",
+      "since": "2020-01-07T00:00:00+00:00"
+     }
+    ],
+    "٢.١"
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "title": "First",
+      "state": "todo",
+      "opened": "2020-01-01T00:00:00+00:00",
+      "since": "2020-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Second",
+      "state": "doing",
+      "since": "2020-01-02T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Second child",
+        "state": "waiting",
+        "waitingOn": "user",
+        "question": "Which one?",
+        "asked": "2020-01-03T00:00:00+00:00",
+        "since": "2020-01-03T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "Third",
+      "state": "discussing",
+      "since": "2020-01-04T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Recently done",
+      "state": "done",
+      "since": "2199-01-01T00:00:00+00:00",
+      "closed": "2199-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Waiting on a session",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "5e000000-0000-0000-0000-0000000000b2",
+       "title": "Other work"
+      },
+      "since": "2020-01-05T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Sixth",
+      "state": "todo",
+      "since": "2020-01-06T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Sixth child",
+        "state": "waiting",
+        "waitingOn": "build",
+        "since": "2020-01-06T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "No children",
+      "state": "todo",
+      "since": "2020-01-07T00:00:00+00:00"
+     }
+    ],
+    "①"
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "title": "First",
+      "state": "todo",
+      "opened": "2020-01-01T00:00:00+00:00",
+      "since": "2020-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Second",
+      "state": "doing",
+      "since": "2020-01-02T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Second child",
+        "state": "waiting",
+        "waitingOn": "user",
+        "question": "Which one?",
+        "asked": "2020-01-03T00:00:00+00:00",
+        "since": "2020-01-03T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "Third",
+      "state": "discussing",
+      "since": "2020-01-04T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Recently done",
+      "state": "done",
+      "since": "2199-01-01T00:00:00+00:00",
+      "closed": "2199-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Waiting on a session",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "5e000000-0000-0000-0000-0000000000b2",
+       "title": "Other work"
+      },
+      "since": "2020-01-05T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Sixth",
+      "state": "todo",
+      "since": "2020-01-06T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Sixth child",
+        "state": "waiting",
+        "waitingOn": "build",
+        "since": "2020-01-06T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "No children",
+      "state": "todo",
+      "since": "2020-01-07T00:00:00+00:00"
+     }
+    ],
+    null
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "title": "First",
+      "state": "todo",
+      "opened": "2020-01-01T00:00:00+00:00",
+      "since": "2020-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Second",
+      "state": "doing",
+      "since": "2020-01-02T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Second child",
+        "state": "waiting",
+        "waitingOn": "user",
+        "question": "Which one?",
+        "asked": "2020-01-03T00:00:00+00:00",
+        "since": "2020-01-03T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "Third",
+      "state": "discussing",
+      "since": "2020-01-04T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Recently done",
+      "state": "done",
+      "since": "2199-01-01T00:00:00+00:00",
+      "closed": "2199-01-01T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Waiting on a session",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "5e000000-0000-0000-0000-0000000000b2",
+       "title": "Other work"
+      },
+      "since": "2020-01-05T00:00:00+00:00",
+      "children": []
+     },
+     {
+      "title": "Sixth",
+      "state": "todo",
+      "since": "2020-01-06T00:00:00+00:00",
+      "children": [
+       {
+        "title": "Sixth child",
+        "state": "waiting",
+        "waitingOn": "build",
+        "since": "2020-01-06T00:00:00+00:00",
+        "children": []
+       }
+      ]
+     },
+     {
+      "title": "No children",
+      "state": "todo",
+      "since": "2020-01-07T00:00:00+00:00"
+     }
+    ],
+    "99999999999999999999"
+   ]
+  }
+ ],
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awph",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CLAUDE_PLUGIN_DATA": "",
+  "COLUMNS": "80",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ]
+}

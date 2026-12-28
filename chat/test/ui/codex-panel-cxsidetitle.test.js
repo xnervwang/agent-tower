@@ -37,5 +37,5 @@ test('the tabBarButton setting names the button as its title reads', () => {
   const setting = props['agentTower.chat.tabBarButton'];
   assert.ok(setting, 'the setting is there');
   const title = command('agentTower.chat.tabBarOpenCodexSidebar').title;
-  assert.ok(setting.markdownDescription.includes(`with \`sidebar\`, ${title},`), setting.markdownDescription);
+  assert.ok(setting.markdownDescription.includes(`With \`sidebar\`, the Codex button runs ${title} `), setting.markdownDescription);
 });

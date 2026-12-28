@@ -1,0 +1,22 @@
+{
+  "id": "session-list",
+  "what": "The session list in an activity bar container of its own: every agent's conversations together in sections, each row with its agent's logo, its dot (red, green or a green ring, or none), a stripe for open here or open somewhere else, the bell when unread right before the time, the bells and the icons of rows open somewhere else each lined up in a column, and the filter menu's counts, shown in dark and light themes and in a narrow side bar, where a fork's title cut short keeps the (fork) its agent added, a badge with no room beside the shortest title is left out whole while the red count of processes stays whole, and the bell is not cut",
+  "steps": [
+    "sessions-rows",
+    "sessions-themes",
+    "sessions-late-tab"
+  ],
+  "looks": [
+    "sessions-dark",
+    "sessions-elsewhere",
+    "sessions-envelopes",
+    "sessions-light",
+    "sessions-narrow",
+    "sessions-fork-narrow"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

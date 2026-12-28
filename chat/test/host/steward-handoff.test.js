@@ -21,6 +21,7 @@ process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-st
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const { createStewards, handoffText, readLead, STALE_MS, ORPHAN_MS } = require('../../src/host/steward');
+const { withEnd, NOTICE_END } = require('../../src/notices');
 const workplan = require('../../src/workplan');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => require('../../index').deactivate());
@@ -168,9 +169,11 @@ test("a request for a row that waits on the user is sent with that wording", asy
     const core = fakeCore();
     s.attach(core);
     await s.take(request(dir, A, 'k2000000', { text: 'Row 3 waits on the user.', kind: 'user' }));
-    assert.deepStrictEqual(core.delivered[0], { ...STEWARD, text: handoffText(A, 'Fix the build', 'Row 3 waits on the user.', 'user') });
+    assert.deepStrictEqual(core.delivered[0], { ...STEWARD, text: withEnd(handoffText(A, 'Fix the build', 'Row 3 waits on the user.', 'user')) });
     await s.take(request(dir, A, 'k2000001', { text: 'body', kind: 'other' }));
-    assert.deepStrictEqual(core.delivered[1], { ...STEWARD, text: TITLED(A, 'body') });
+    assert.deepStrictEqual(core.delivered[1], { ...STEWARD, text: withEnd(TITLED(A, 'body')) });
+    assert.ok(core.delivered.every((d) => d.text.endsWith(`\n${NOTICE_END}`)),
+      'a handoff and a report of a row waiting on the user end with the line that says where the notice stops, as Agent Tower\'s own handoffs do');
   } finally { s.dispose(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -186,7 +189,7 @@ test('two takers race for one request: it is sent once and the result is written
     await Promise.all([a.take(name), b.take(name), a.take(name)]);
     const sent = [...ca.delivered, ...cb.delivered];
     assert.strictEqual(sent.length, 1, 'one deliver() between them');
-    assert.deepStrictEqual(sent[0], { ...STEWARD, text: TITLED(A, 'The user wrote: "update the README". It belongs to ses_x.') });
+    assert.deepStrictEqual(sent[0], { ...STEWARD, text: withEnd(TITLED(A, 'The user wrote: "update the README". It belongs to ses_x.')) });
     const result = path.join(dir, `${A}.handoff-k1000000.result.json`);
     assert.deepStrictEqual(read(result), { format: 1, outcome: 'submitted', reason: '', steward: STEWARD.sessionId, title: '' });
     if (POSIX_MODES) assert.strictEqual(fs.statSync(result).mode & 0o777, 0o600);
@@ -205,7 +208,7 @@ test("the result file keeps deliver()'s outcome and reason unchanged, and a requ
     const res = (key) => read(path.join(dir, `${A}.handoff-${key}.result.json`));
     await s.take(request(dir, A, 'k2000000', { text: 'body' }));
     assert.deepStrictEqual(res('k2000000'), { format: 1, outcome: 'notReceived', reason: 'no window shows that conversation', steward: STEWARD.sessionId, title: '' });
-    assert.deepStrictEqual(core.delivered[0], { ...STEWARD, text: UNTITLED(A, 'body') }, 'a conversation still called New conversation is sent without a title');
+    assert.deepStrictEqual(core.delivered[0], { ...STEWARD, text: withEnd(UNTITLED(A, 'body')) }, 'a conversation still called New conversation is sent without a title');
     title = 'Fix the build';
 
     await s.take(request(dir, A, 'k3000000', { at: Date.now() - STALE_MS - 1000 }));
@@ -355,7 +358,7 @@ test("a handoff goes to the lead Agent Tower names when the request is taken, wh
   try {
     s.attach(core);
     await s.take(request(dir, A, 'r1000000'));
-    assert.deepStrictEqual(core.delivered.at(-1), { sourceId: DOCS.sourceId, sessionId: DOCS.sessionId, text: TITLED(A, 'Move this to the docs conversation.') });
+    assert.deepStrictEqual(core.delivered.at(-1), { sourceId: DOCS.sourceId, sessionId: DOCS.sessionId, text: withEnd(TITLED(A, 'Move this to the docs conversation.')) });
     assert.deepStrictEqual(res('r1000000'), { format: 1, outcome: 'submitted', reason: '', steward: DOCS.sessionId, title: 'Docs steward' });
 
     await s.take(request(dir, A, 'r2000000', { to: NIGHT.sessionId }));

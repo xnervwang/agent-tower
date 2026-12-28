@@ -1,0 +1,7 @@
+{
+  "module": "proc_alive",
+  "calls": [
+    { "get": "PID_DOMAIN_ENV" }, { "get": "MACHINE_ID_FILES" }, { "get": "MACHINE_ID" },
+    { "get": "STILL_ACTIVE" }, { "get": "PROCESS_QUERY_LIMITED_INFORMATION" }, { "get": "ERROR_ACCESS_DENIED" }
+  ]
+}

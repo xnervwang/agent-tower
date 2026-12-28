@@ -22,6 +22,14 @@
  * carries its `durationMs`, the way Claude Code's engine reports a thinking block that streamed, so that a page drawn
  * again from the conversation's events still writes "Thought for Ns". A replay's comes from the export (times.js).
  *
+ * Nor does OpenCode say when a part of the reply's text is whole: ACP has text chunks and no end of one. Live, the text
+ * a reply is writing is whole once something other than its next chunk comes: a call, the first sign of which is the
+ * pending tool_call OpenCode sends as the model starts writing the call's input, long before the call can run; the
+ * model's thinking; a permission request; a compaction; a note for the model; text of another reply; or the turn's
+ * end, unless it failed or was stopped. A `textEnd` with the reply's `replyId` then goes before it
+ * (src/engines/contract.js), so that a page holding back the end of the text draws it at once rather than when the
+ * call's row comes. A usage, title or retry update ends nothing, and neither does a replay, whose text is whole.
+ *
  * OpenCode 2.x reports a retry it has scheduled as a session_info_update whose _meta["opencode/retry"] holds the next
  * attempt, and clears it with null when that attempt starts. Each becomes a `retry` event; the clearing one has
  * attempt 0. A retry carries its reason in the Claude Code panel's terms (retryReason()), or else the error's message.
@@ -51,9 +59,15 @@
  * toolResult gets `outcome: 'declined'`, so that it is drawn as when its turn ran, where the request's answer marked it
  * (view-model.js).
  *
- * snapshot() gives the mapper's state as JSON and restore() takes it back, for a conversation host that takes the
- * program on after another (index.js adopt()). Of the tools done it keeps the newest TOOLS_KEPT, with their input only
- * when it is short.
+ * The mapper keeps the newest TOOLS_KEPT calls, letting go of the oldest finished one when another comes, and a
+ * finished call's input only while it is short (keptInput()), so that a long conversation's calls do not pile up in
+ * memory. snapshot() gives the mapper's state as JSON and restore() takes it back, for a conversation host that takes
+ * the program on after another (index.js adopt()).
+ *
+ * `dialect` names the agent: 'opencode' (the default), or 'antigravity' for agy acp (src/antigravity/), which speaks
+ * plain ACP. Everything above that comes from OpenCode alone is left out in the latter: the retry in
+ * _meta["opencode/retry"], the placeholder titles, the question tool and its form, the <system-update> note, the
+ * inline lines of a selection, the names bash and shell, the declined words, and rawOutput.metadata.
  */
 const { fileURLToPath } = require('url');
 const { isTowerNotice } = require('./tower-turns');
@@ -69,9 +83,13 @@ const STOP = Object.freeze({
 const DEFAULT_TITLE = /^(New session|Child session) - \d{4}-\d\d-\d\dT[\d:.]+Z$/;
 const TOOLS_KEPT = 2000;
 const INPUT_KEPT = 2000;
+/* A finished call's input as the mapper keeps it: whole while its JSON is at most INPUT_KEPT characters, else {}. */
+const keptInput = (input) => { try { return JSON.stringify(input || {}).length <= INPUT_KEPT ? input || {} : {}; } catch (_) { return {}; } };
 const RETRY_META = 'opencode/retry';
 /* The kinds of event that end the thought the model is writing (timeThoughts()). */
 const ENDS_THOUGHT = new Set(['text', 'toolCall', 'toolResult', 'userMessage', 'compaction', 'permission', 'turnEnd']);
+/* The kinds of event that end the text a reply is writing (endText()); a reasoning event ends it only with words. */
+const ENDS_TEXT = new Set(['toolCall', 'toolResult', 'question', 'userMessage', 'compaction', 'permission', 'turnEnd']);
 
 function normalizeTitle(t) {
   const s = typeof t === 'string' ? t.trim() : '';
@@ -87,25 +105,73 @@ const replyIdOf = (mid) => {
   return /^msg_/.test(id) ? id : '';
 };
 
+/* The types OpenCode gives a limit of the account's, which waiting does not lift (packages/core/src/session/
+   to-session-error.ts): a failed prompt carries its type in its error's data.errorName, an export in the error's
+   `type`. OpenCode's ACP fails a prompt of type provider.quota with the code QUOTA_CODE (packages/cli/src/acp/error.ts). */
+const LIMIT_TYPES = new Set(['provider.quota', 'provider.chatgpt-limit', 'provider.chatgpt-workspace-limit', 'provider.go-limit', 'provider.free-limit',
+  'provider.budget-limit', 'provider.model-budget-limit']);
+const QUOTA_CODE = -32003;
+/* The words of such a limit, for an error that names no type: a quota, a plan's or a workspace's usage limit, a spend
+   limit or cap, credits run out. */
+const LIMIT_WORDS = /\bquota\b|\busage limits?\b|\bspend(?:ing)? (?:limit|cap)\b|\bcredit balance\b|\bexhausted your capacity\b/i;
+const SIGN_IN_WORDS = /authenticat|credential|not authorized|unauthori[sz]ed|security token|expired token|sign in|login/i;
+/* A rate limit is told before a conversation too long: Bedrock words its ThrottlingException "Too many tokens[ per day],
+   please wait before trying again.", which also holds the words of an overflow. */
+const THROTTLED = /throttl|rate.?limit|too many requests|too many tokens(?: per day)?, please wait|\b429\b/i;
+/* A model the account may not use, that the provider does not serve so, or that does not exist; Bedrock's base model
+   ID of a model it serves only through an inference profile ("… with on-demand throughput isn’t supported"). */
+const MODEL_NOT_ENABLED = /model access|don'?t have access to the model|not enabled|use case details|model identifier is invalid|model.*not.*(available|found|supported)|on-demand throughput isn[’']t supported|\bmodel\b[^.\n]*\bdoes not exist|model_not_found/i;
+
+/* Whether an error says OpenCode's ACP has stopped reading the events of its own server (packages/cli/src/acp/catalog.ts
+   and sessions.ts, in 2.4.1 and 2.6.7 alike), and why: an event was larger than the 10485760 bytes its stream reader
+   takes (effect's Sse), which fails the turn it came in with an error named SseError, or the stream is gone
+   (ServerUnavailable). OpenCode opens neither stream again, so its model list and the model chosen stop following it
+   until it starts again, which its engine then does (index.js). The model is not at fault. */
+const STREAM_LOST = { SseError: 'one of its events was larger than the 10 MB OpenCode reads', ServerUnavailable: '' };
+const STREAM_LOST_WORDS = /Pending SSE event exceeded|OpenCode server is unavailable/i;
+function streamLost(message, data) {
+  const type = data && typeof data === 'object' && typeof data.errorName === 'string' ? data.errorName : '';
+  if (Object.prototype.hasOwnProperty.call(STREAM_LOST, type)) return { why: STREAM_LOST[type] };
+  return STREAM_LOST_WORDS.test(String(message || '')) ? { why: /Pending SSE/i.test(String(message)) ? STREAM_LOST.SseError : '' } : null;
+}
+
 /* ProviderError from an error message OpenCode or the model API gave. `code` 'stuck' marks a turn the extension ended
    after OpenCode failed to stop it (index.js watchStop), 'notStarted' one whose OpenCode did not start (index.js
-   finish). */
-function toProviderError(message, code) {
+   finish); `notInstalled` names the engine of one that did not start because its program is not installed
+   (notInstalledOf), which is an error of kind 'notInstalled' with notInstalled true and that engine. `data` is what
+   OpenCode said of the error besides its words: { errorName, status }, its type and the provider's HTTP status, which
+   tell a limit of the account's, a rate limit and a refused sign-in before the words do. A refused sign-in whose words
+   say the model is not open to the account is a model not enabled (Bedrock answers that with a 403). */
+function toProviderError(message, code, notInstalled = '', data = null) {
   const m = String(message || 'OpenCode reported an error');
+  if (code === 'notStarted' && notInstalled) return { kind: 'notInstalled', message: m, notInstalled: true, engine: notInstalled };
   if (code === 'stuck') return { kind: 'stuck', message: m };
   if (code === 'notStarted') return { kind: 'notStarted', message: m };
+  const lost = streamLost(m, data);
+  if (lost) {
+    return { kind: 'disconnected', message: `OpenCode lost the connection to its own server${lost.why ? `: ${lost.why}` : ''}. Agent Tower starts OpenCode again once no turn is running; then send your message again.` };
+  }
+  const d = data && typeof data === 'object' ? data : {};
+  const type = typeof d.errorName === 'string' ? d.errorName : '';
+  const status = Number(d.status) || 0;
+  const signIn = type === 'ProviderAuthError' || /\bauth/i.test(type) || SIGN_IN_WORDS.test(m);
   const kind =
     /aborted|cancel/i.test(m) ? 'aborted'
-      : /authenticat|credential|not authorized|unauthori[sz]ed|security token|expired token|sign in|login/i.test(m) ? 'auth'
-        : /throttl|rate.?limit|too many requests|\b429\b/i.test(m) ? 'throttled'
-          : /model access|don'?t have access to the model|not enabled|use case details|model identifier is invalid|model.*not.*(available|found|supported)/i.test(m) ? 'modelNotEnabled'
-            : /context|too long|too many tokens|prompt is too long|input.*length/i.test(m) ? 'contextTooLong'
-              : /access ?denied|forbidden|\b403\b|permission/i.test(m) ? 'permission'
-                : /content filter|refus|safety/i.test(m) ? 'refused'
-                  : /invalid|validation|bad request|\b400\b/i.test(m) || code === -32602 ? 'badRequest'
-                    : 'unavailable';
+      : LIMIT_TYPES.has(type) || code === QUOTA_CODE || LIMIT_WORDS.test(m) ? 'usageLimit'
+        : signIn ? (MODEL_NOT_ENABLED.test(m) ? 'modelNotEnabled' : 'auth')
+          : type === 'provider.rate-limit' || status === 429 || THROTTLED.test(m) ? 'throttled'
+            : MODEL_NOT_ENABLED.test(m) ? 'modelNotEnabled'
+              : /context|too long|too many tokens|prompt is too long|input.*length/i.test(m) ? 'contextTooLong'
+                : /access ?denied|forbidden|\b403\b|permission/i.test(m) ? 'permission'
+                  : /content filter|refus|safety/i.test(m) ? 'refused'
+                    : /invalid|validation|bad request|\b400\b/i.test(m) || code === -32602 ? 'badRequest'
+                      : 'unavailable';
   return { kind, message: m };
 }
+
+/* What a turn's error keeps of the EngineError or OpenCodeError its program's start failed with: notInstalled and the
+   engine, where the engine's own search found no program (chat/src/antigravity/program.js, chat/src/opencode/server.js). */
+const notInstalledOf = (e) => (e && e.notInstalled === true && typeof e.engine === 'string' && e.engine ? { notInstalled: true, engine: e.engine } : {});
 
 function contentText(content) {
   if (!Array.isArray(content)) return '';
@@ -141,6 +207,26 @@ const KIND_TOOL = Object.freeze({ execute: 'bash', edit: 'edit', delete: 'delete
 /* Whether call `t` runs a shell command: OpenCode 1's bash, OpenCode 2's shell, or any call of kind 'execute'. */
 const SHELL_TOOLS = new Set(['bash', 'shell']);
 const isShell = (t) => SHELL_TOOLS.has(t.name) || t.kind === 'execute';
+
+/*
+ * The skill OpenCode's skill tool loaded in call `t`, from its result's metadata `meta` and words `text`: { name, file },
+ * `file` the skill's SKILL.md ('' when not known). The metadata names the skill and the folder of its SKILL.md (`dir`,
+ * `directory` in OpenCode's newer tool), and the words end with that folder after "Base directory for this skill: ". A
+ * call is the skill tool's by its name, or, where a replay names it by its title, by metadata that names a skill and a
+ * folder. null for any other call.
+ */
+const SKILL_BASE = /^Base directory for this skill: (.+)$/m;
+function skillOf(t, meta, text) {
+  const m = meta && typeof meta === 'object' ? meta : {};
+  const dirOf = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
+  const said = SKILL_BASE.exec(String(text || ''));
+  const dir = dirOf(m.dir) || dirOf(m.directory) || (said ? dirOf(said[1].replace(/^file:\/\//, '')) : '');
+  const input = t.input && typeof t.input === 'object' ? t.input : {};
+  const name = [m.name, input.name, input.id].find((v) => typeof v === 'string' && v.trim());
+  if (!name || (t.name !== 'skill' && !(dirOf(m.name) && (dirOf(m.dir) || dirOf(m.directory))))) return null;
+  const folder = dir.replace(/[\\/]+$/, '');
+  return { name: name.trim(), file: folder ? `${folder}${folder.includes('\\') && !folder.includes('/') ? '\\' : '/'}SKILL.md` : '' };
+}
 
 function toolNameOf(tc) {
   if (tc && typeof tc.name === 'string' && tc.name) return tc.name;
@@ -290,19 +376,19 @@ function attachmentOf(content) {
 }
 
 /*
- * The reason for an OpenCode retry, as one of those the Claude Code panel shows on its working line
- * (media/retry-note.js REASONS), from the ProviderError `pe` of the retry's error `e` ({ type, message, status }):
- * 'overloaded' for a rate limit or a status of 429 or 529, as the panel calls Anthropic's overloaded status;
- * 'serverError' for any other status of 500 or above, or an error of no particular kind and no status; '' for any
- * other, such as a failed sign-in, a model not enabled or another status under 500, whose retry then shows the error's
- * own message. A provider OpenCode could not reach (2.x's provider.transport) is not a server error, so its message is
- * shown too.
+ * The reason for an OpenCode retry, as one of those the working line names (media/retry-note.js REASONS), from the
+ * ProviderError `pe` of the retry's error `e` ({ type, message, status }): 'overloaded' for a status of 529, Anthropic's
+ * overloaded status; 'serverError' for any other status of 500 or above, or an error of no particular kind and no
+ * status; '' for any other, such as a rate limit, a failed sign-in, a model not enabled or another status under 500,
+ * whose retry then shows the error's own words, as OpenCode's TUI shows a retry's ("Retrying in 3s · attempt 1 ·
+ * Too many tokens, please wait before trying again.", packages/tui/src/routes/session/index.tsx AssistantRetry). A
+ * provider OpenCode could not reach (2.x's provider.transport) is not a server error, so its words are shown too.
  */
 function retryReason(pe, e) {
   const status = e && typeof e === 'object' ? Number(e.status) || 0 : 0;
-  if (pe.kind === 'throttled' || status === 529) return 'overloaded';
+  if (status === 529) return 'overloaded';
   if (status >= 500) return 'serverError';
-  if (status) return '';
+  if (status || pe.kind === 'throttled') return '';
   if (pe.kind === 'unavailable' && !(e && typeof e === 'object' && e.type === 'provider.transport')) return 'serverError';
   return '';
 }
@@ -311,8 +397,7 @@ function retryReason(pe, e) {
 function retryEvent(r, at) {
   if (!r || typeof r !== 'object') return { type: 'retry', attempt: 0, at };
   const e = r.error;
-  const pe = toProviderError(typeof e === 'string' ? e : e && e.message);
-  if (e && e.status === 429) pe.kind = 'throttled';
+  const pe = toProviderError(typeof e === 'string' ? e : e && e.message, undefined, '', e && typeof e === 'object' ? { errorName: e.type, status: e.status } : null);
   const next = Date.parse(r.nextRetryAt || '');
   const waitMs = Number.isFinite(next) ? Math.max(0, next - at) : num(r.retryAfterMs);
   const reason = retryReason(pe, e);
@@ -402,7 +487,13 @@ function settledQuestion(toolId, input, ended) {
   return null;
 }
 
-function createMapper({ now = Date.now } = {}) {
+const DIALECTS = Object.freeze(['opencode', 'antigravity']);
+
+function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
+  if (!DIALECTS.includes(dialect)) throw new TypeError(`createMapper: no dialect ${String(dialect)}`);
+  const oc = dialect === 'opencode';
+  const titleOf = oc ? normalizeTitle : (t) => (typeof t === 'string' ? t.trim() : '');
+  const shell = oc ? isShell : (t) => t.kind === 'execute';
   let turn = null;
   let replaying = false;
   let replayCount = 0;
@@ -415,8 +506,24 @@ function createMapper({ now = Date.now } = {}) {
   let contextWindow = 0;
   /* The thought the model is writing live: the reply it is part of and when its first chunk came. */
   let thought = null;
+  /* The text a reply is writing live, { reply }, until something ends it (endText()). */
+  let texting = null;
   const tools = new Map();
   const summaries = new Map();
+
+  /* Call `t` added as `id`; past TOOLS_KEPT calls, the oldest finished one is let go of (the oldest of all when none
+     has finished). A call let go of is one the mapper no longer knows: an update that comes for it later starts it
+     anew. */
+  function keepTool(id, t) {
+    tools.set(id, t);
+    if (tools.size <= TOOLS_KEPT) return;
+    let oldest = null;
+    for (const [k, v] of tools) {
+      if (oldest === null) oldest = k;
+      if (v.done) { oldest = k; break; }
+    }
+    tools.delete(oldest);
+  }
 
   /* `out`, with the open thought timed as the top of this file says; live only. A chunk of thinking ends the thought
      when the two name different replies, as a page then starts a new thinking row (view-model.js addDelta). */
@@ -437,9 +544,30 @@ function createMapper({ now = Date.now } = {}) {
     return timed;
   }
 
+  /* `out`, with a textEnd before the first event that ends the text a reply is writing, as the top of this file says,
+     and after them all when `callStarts`, an update that names a call not seen before and so far gives no event of its
+     own; live only. */
+  function endText(out, callStarts) {
+    if (replaying) return out;
+    const ended = [];
+    const close = () => {
+      ended.push({ type: 'textEnd', ...(texting.reply ? { replyId: texting.reply } : {}) });
+      texting = null;
+    };
+    for (const e of out) {
+      const reply = typeof e.replyId === 'string' ? e.replyId : '';
+      if (texting && (ENDS_TEXT.has(e.type) || (e.type === 'reasoning' && !!e.delta) || (e.type === 'text' && reply !== texting.reply))) close();
+      if (e.type === 'text' && e.delta) texting = { reply };
+      ended.push(e);
+    }
+    if (texting && callStarts) close();
+    return ended;
+  }
+
   /* `mode`: the mode (OpenCode's agent: build, plan) the turn runs in, where it is known. */
   function turnStart(turnId, t, modelId, effort, mode) {
     thought = null;
+    texting = null;
     turn = { id: turnId, startedAt: t, agentOutput: false };
     const start = { type: 'turnStart', turnId, at: t };
     if (modelId) start.modelId = modelId;
@@ -467,7 +595,7 @@ function createMapper({ now = Date.now } = {}) {
 
   function flushUser() {
     if (!pendingUser && !pendingAttachments.length) return [];
-    const split = replaying ? splitSelections(pendingUser) : { text: pendingUser, shown: [] };
+    const split = replaying && oc ? splitSelections(pendingUser) : { text: pendingUser, shown: [] };
     const ev = { type: 'userMessage', text: split.text, at: turn ? turn.startedAt : now() };
     if (isTowerNotice(ev.text)) ev.synthetic = true;
     /* Rewinding and the export's times look a replayed message up by this id. */
@@ -508,16 +636,16 @@ function createMapper({ now = Date.now } = {}) {
     let t = tools.get(id);
     if (!t) {
       t = { name: toolNameOf(u), input: {}, called: false, done: false, kind: u.kind, reply: turn ? turn.reply || '' : '' };
-      tools.set(id, t);
+      keepTool(id, t);
     }
     if (u.kind) t.kind = u.kind;
-    if (u.rawInput && typeof u.rawInput === 'object' && Object.keys(u.rawInput).length) t.input = u.rawInput;
+    if (u.rawInput && typeof u.rawInput === 'object' && Object.keys(u.rawInput).length) t.input = t.done ? keptInput(u.rawInput) : u.rawInput;
     const status = u.status || '';
     out.push(...agentOutput());
     if (!t.called && (status === 'in_progress' || status === 'completed' || status === 'failed')) out.push(toolCallEvent(id, t));
     if (t.done) return;
-    const meta = u.rawOutput && u.rawOutput.metadata;
-    if (replaying && t.name === QUESTION_TOOL && (status === 'completed' || status === 'failed')) {
+    const meta = oc ? u.rawOutput && u.rawOutput.metadata : null;
+    if (oc && replaying && t.name === QUESTION_TOOL && (status === 'completed' || status === 'failed')) {
       const ended = status === 'completed' ? { answers: meta && meta.answers } : { error: (u.rawOutput && u.rawOutput.error) || contentText(u.content) };
       const asked = settledQuestion(id, t.input, ended);
       if (asked) out.push({ ...asked, at: now() });
@@ -530,18 +658,22 @@ function createMapper({ now = Date.now } = {}) {
       const text = contentText(u.content) || (u.rawOutput && typeof u.rawOutput.output === 'string' ? u.rawOutput.output : '');
       /* OpenCode reports a shell command that exited with a non-zero code as completed, the code only in its result's
          metadata: the call failed, and its row names the code. */
-      const exit = meta && Number.isInteger(meta.exit) && isShell(t) ? meta.exit : null;
+      const exit = meta && Number.isInteger(meta.exit) && shell(t) ? meta.exit : null;
       if (exit !== null) display.exitCode = exit;
       /* Its write says in the same metadata whether the file was there before (`exists`): one that was not is a file
          the call created, which Focus view's row says as the Claude Code panel's does (media/focus-view.js). */
       if (meta && meta.exists === false && t.name === 'write') display.created = true;
+      const skill = skillOf(t, meta, text);
+      if (skill) display.skill = skill;
       out.push({ type: 'toolResult', id, content: text, isError: exit !== null && exit !== 0, display, at: now() });
+      t.input = keptInput(t.input);
     } else if (status === 'failed') {
       t.done = true;
       const text = contentText(u.content) || (u.rawOutput && (u.rawOutput.error || u.rawOutput.output)) || 'The tool failed.';
       const ev = { type: 'toolResult', id, content: String(text), isError: true, at: now() };
-      if (replaying && outcomeOfError(u.rawOutput && u.rawOutput.error)) ev.outcome = 'declined';
+      if (oc && replaying && outcomeOfError(u.rawOutput && u.rawOutput.error)) ev.outcome = 'declined';
       out.push(ev);
+      t.input = keptInput(t.input);
     }
   }
 
@@ -555,7 +687,9 @@ function createMapper({ now = Date.now } = {}) {
 
   /* One session/update payload. */
   function update(u) {
-    return timeThoughts(updateOf(u));
+    const call = !!u && (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') && typeof u.toolCallId === 'string';
+    const callStarts = call && !tools.has(u.toolCallId);
+    return timeThoughts(endText(updateOf(u), callStarts));
   }
   function updateOf(u) {
     const out = [];
@@ -564,8 +698,9 @@ function createMapper({ now = Date.now } = {}) {
       case 'user_message_chunk': {
         const text = u.content && u.content.type === 'text' ? String(u.content.text || '') : '';
         const mid0 = typeof u.messageId === 'string' ? u.messageId : null;
-        if (PLUGIN_NOTE.test(text) && mid0) noteMessage = mid0;
-        if (forModelOnly(u.content) || PLUGIN_NOTE.test(text) || (mid0 && mid0 === noteMessage)) {
+        const note = oc && PLUGIN_NOTE.test(text);
+        if (note && mid0) noteMessage = mid0;
+        if (forModelOnly(u.content) || note || (mid0 && mid0 === noteMessage)) {
           if (text) out.push(...flushUser(), { type: 'userMessage', text, synthetic: true, at: now() });
           return out;
         }
@@ -636,8 +771,8 @@ function createMapper({ now = Date.now } = {}) {
       }
       case 'session_info_update': {
         const meta = u._meta && typeof u._meta === 'object' ? u._meta : null;
-        if (meta && Object.prototype.hasOwnProperty.call(meta, RETRY_META)) out.push(retryEvent(meta[RETRY_META], now()));
-        const title = normalizeTitle(u.title);
+        if (oc && meta && Object.prototype.hasOwnProperty.call(meta, RETRY_META)) out.push(retryEvent(meta[RETRY_META], now()));
+        const title = titleOf(u.title);
         if (title) out.push({ type: 'title', title });
         return out;
       }
@@ -653,14 +788,14 @@ function createMapper({ now = Date.now } = {}) {
     let t = typeof tc.toolCallId === 'string' ? tools.get(tc.toolCallId) : null;
     if (typeof tc.toolCallId === 'string' && !t) {
       t = { name: toolNameOf(tc), input: {}, called: false, done: false, kind: tc.kind, reply: turn ? turn.reply || '' : '' };
-      tools.set(tc.toolCallId, t);
+      keepTool(tc.toolCallId, t);
     }
     if (t && !t.called) out.push(...agentOutput(), toolCallEvent(tc.toolCallId, t, tc.rawInput));
     const request = permissionRequest(tc, t ? t.name : '');
     const ev = { type: 'permission', requestId, request };
     if (typeof tc.toolCallId === 'string' && tc.toolCallId) ev.toolId = tc.toolCallId;
     out.push(ev);
-    return { events: timeThoughts(out), request, tool: request.tool };
+    return { events: timeThoughts(endText(out, false)), request, tool: request.tool };
   }
 
   const settled = (requestId, decision) => [{ type: 'permissionSettled', requestId, decision }];
@@ -688,15 +823,17 @@ function createMapper({ now = Date.now } = {}) {
     }
     const ev = { type: 'turnEnd', turnId: turn.id, at };
     if (error) {
-      const pe = toProviderError(error.message, error.code);
+      const pe = toProviderError(error.message, error.code, error.notInstalled === true && typeof error.engine === 'string' ? error.engine : '', error.data);
       if (pe.kind === 'aborted') ev.reason = 'aborted';
       else { ev.reason = 'error'; ev.error = pe; }
+      /* Text a failed or stopped turn was writing did not end: it was cut off. */
+      texting = null;
     } else {
       ev.reason = STOP[result && result.stopReason] || 'endTurn';
     }
     out.push(ev);
     turn = null;
-    return timeThoughts(out);
+    return timeThoughts(endText(out, false));
   }
 
   return {
@@ -708,7 +845,7 @@ function createMapper({ now = Date.now } = {}) {
     end,
     /* The session's running cost is taken whole from the next usage_update, as for a session just opened. */
     resetCost() { lastCost = null; },
-    replayStart() { replaying = true; replayCount = 0; turn = null; pendingUser = ''; pendingAttachments = []; lastUserMessage = null; noteMessage = null; thought = null; },
+    replayStart() { replaying = true; replayCount = 0; turn = null; pendingUser = ''; pendingAttachments = []; lastUserMessage = null; noteMessage = null; thought = null; texting = null; },
     replayEnd() { const out = endReplayTurn(); replaying = false; return out; },
     get inTurn() { return !!turn; },
     get turnId() { return turn ? turn.id : null; },
@@ -716,9 +853,9 @@ function createMapper({ now = Date.now } = {}) {
     get contextUsed() { return lastUsed; },
     toolName(id) { const t = tools.get(id); return t ? t.name : ''; },
     snapshot() {
-      const small = (input) => { try { return JSON.stringify(input || {}).length <= INPUT_KEPT ? input || {} : {}; } catch (_) { return {}; } };
-      const kept = [...tools].slice(-TOOLS_KEPT).map(([id, t]) => [id, t.done ? { name: t.name, kind: t.kind, called: t.called, done: true, input: small(t.input) } : { ...t }]);
-      return { turn, replaying, replayCount, pendingUser, pendingAttachments, lastUserMessage, noteMessage, lastCost, lastUsed, contextWindow, thought, tools: kept, summaries: [...summaries] };
+      /* A finished call's input is already short (keptInput()), from when it finished or came. */
+      const kept = [...tools].slice(-TOOLS_KEPT).map(([id, t]) => [id, t.done ? { name: t.name, kind: t.kind, called: t.called, done: true, input: t.input } : { ...t }]);
+      return { turn, replaying, replayCount, pendingUser, pendingAttachments, lastUserMessage, noteMessage, lastCost, lastUsed, contextWindow, thought, texting, tools: kept, summaries: [...summaries] };
     },
     restore(s) {
       if (!s || typeof s !== 'object') return;
@@ -733,6 +870,7 @@ function createMapper({ now = Date.now } = {}) {
       lastUsed = Number(s.lastUsed) || 0;
       contextWindow = Number(s.contextWindow) || 0;
       thought = s.thought && typeof s.thought === 'object' && Number.isFinite(s.thought.at) ? { reply: String(s.thought.reply || ''), at: s.thought.at } : null;
+      texting = s.texting && typeof s.texting === 'object' ? { reply: String(s.texting.reply || '') } : null;
       tools.clear();
       for (const [id, t] of Array.isArray(s.tools) ? s.tools : []) if (typeof id === 'string' && t && typeof t === 'object') tools.set(id, { input: {}, called: false, done: false, ...t });
       summaries.clear();
@@ -744,7 +882,7 @@ function createMapper({ now = Date.now } = {}) {
 }
 
 module.exports = {
-  createMapper, permissionRequest, toolNameOf, modelsFromConfig, toProviderError, normalizeTitle, contentText, retryEvent, retryReason, pathOfUri,
+  createMapper, permissionRequest, toolNameOf, skillOf, modelsFromConfig, toProviderError, streamLost, notInstalledOf, normalizeTitle, contentText, retryEvent, retryReason, pathOfUri,
   questionSchema, questionContent, settledQuestion, imageAttachment, STOP, RETRY_META, QUESTION_DISMISSED: DISMISSED,
   DECLINED_ERRORS, outcomeOfError,
 };

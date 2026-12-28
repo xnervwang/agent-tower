@@ -1,0 +1,16 @@
+{
+  "id": "view-settings",
+  "what": "agentTower.workPlanView hiding the Work plan view, and agentTower.conversationsView hiding the Conversations and Answer views and the Conversations status bar entry",
+  "steps": [
+    "view-settings"
+  ],
+  "looks": [
+    "view-settings-off"
+  ],
+  "settings": [
+    "agentTower.workPlanView",
+    "agentTower.conversationsView"
+  ],
+  "commands": [],
+  "views": []
+}

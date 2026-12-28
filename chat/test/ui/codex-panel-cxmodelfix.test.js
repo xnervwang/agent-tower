@@ -21,10 +21,11 @@ const CH = require(path.join(ROOT, 'media', 'codex-chrome.js'));
 const CX = require(path.join(ROOT, 'media', 'codex-composer.js'));
 const CC = require(path.join(ROOT, 'media', 'codex-cmds.js'));
 const HOST = require(path.join(ROOT, 'src', 'host', 'codex-composer.js'));
+const chatText = require('./page-text');
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
 const BOX_SHEET = fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const BEDROCK = 'openai.gpt-oss-120b-1:0';
 
 test('for a model Codex does not list, the pill shows its own name where Codex\'s composer says Custom', () => {

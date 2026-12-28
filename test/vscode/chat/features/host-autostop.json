@@ -1,0 +1,19 @@
+{
+  "id": "host-autostop",
+  "what": "With the conversation host running a Claude Code conversation for a window and a terminal's claude --resume on the same conversation, both idle, closing the window has the host stop the window's process as an old one whose window is gone: the terminal's process goes on, the conversation's lead is told once (as it was idle and its window was gone), and once the window opens again the Supervisor panel's row no longer says two processes",
+  "steps": [
+    "host-autostop"
+  ],
+  "looks": [
+    "ha1-lead-notice",
+    "ha2-supervisor-row"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

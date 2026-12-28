@@ -1,0 +1,230 @@
+{
+ "calls": [
+  {
+   "value": [
+    {
+     "blind-review": "Read a text the way a stranger would",
+     "build-it": "Builds the app and runs its tests",
+     "docs:write": "Write the docs"
+    },
+    {
+     "listing": [
+      [
+       "blind-review",
+       "Read a text the way a stranger would"
+      ],
+      [
+       "build-it",
+       "Builds the app and runs its tests"
+      ],
+      [
+       "docs:write",
+       "Write the docs"
+      ]
+     ],
+     "offset": 479,
+     "transcript": "{ROOT}/t.jsonl"
+    }
+   ]
+  },
+  {
+   "value": [
+    {
+     "docs:write": "Write the docs",
+     "x": "y"
+    },
+    {
+     "listing": [
+      [
+       "x",
+       "y"
+      ],
+      [
+       "docs:write",
+       "Write the docs"
+      ]
+     ],
+     "offset": 479,
+     "transcript": "{ROOT}/t.jsonl"
+    }
+   ]
+  },
+  {
+   "value": [
+    {
+     "x": null
+    },
+    {
+     "listing": [
+      [
+       "x",
+       null
+      ]
+     ],
+     "offset": 479,
+     "transcript": "{ROOT}/t.jsonl"
+    }
+   ]
+  },
+  {
+   "value": [
+    {
+     "blind-review": "Read a text the way a stranger would",
+     "build-it": "Builds the app and runs its tests",
+     "docs:write": "Write the docs"
+    },
+    {
+     "listing": [
+      [
+       "blind-review",
+       "Read a text the way a stranger would"
+      ],
+      [
+       "build-it",
+       "Builds the app and runs its tests"
+      ],
+      [
+       "docs:write",
+       "Write the docs"
+      ]
+     ],
+     "offset": 479,
+     "transcript": "{ROOT}/t.jsonl"
+    }
+   ]
+  },
+  {
+   "value": [
+    {
+     "blind-review": "Read a text the way a stranger would",
+     "build-it": "Builds the app and runs its tests",
+     "docs:write": "Write the docs"
+    },
+    {
+     "listing": [
+      [
+       "blind-review",
+       "Read a text the way a stranger would"
+      ],
+      [
+       "build-it",
+       "Builds the app and runs its tests"
+      ],
+      [
+       "docs:write",
+       "Write the docs"
+      ]
+     ],
+     "offset": 479,
+     "transcript": "{ROOT}/t.jsonl"
+    }
+   ]
+  },
+  {
+   "value": [
+    {
+     "blind-review": "Read a text the way a stranger would",
+     "build-it": "Builds the app and runs its tests",
+     "docs:write": "Write the docs"
+    },
+    {
+     "listing": [
+      [
+       "blind-review",
+       "Read a text the way a stranger would"
+      ],
+      [
+       "build-it",
+       "Builds the app and runs its tests"
+      ],
+      [
+       "docs:write",
+       "Write the docs"
+      ]
+     ],
+     "offset": 479,
+     "transcript": "{ROOT}/t.jsonl"
+    }
+   ]
+  },
+  {
+   "value": [
+    {
+     "blind-review": "Read a text the way a stranger would",
+     "build-it": "Builds the app and runs its tests",
+     "docs:write": "Write the docs"
+    },
+    {
+     "listing": [
+      [
+       "blind-review",
+       "Read a text the way a stranger would"
+      ],
+      [
+       "build-it",
+       "Builds the app and runs its tests"
+      ],
+      [
+       "docs:write",
+       "Write the docs"
+      ]
+     ],
+     "offset": 479,
+     "transcript": "{ROOT}/t.jsonl"
+    }
+   ]
+  },
+  {
+   "value": [
+    null,
+    {
+     "listing": null,
+     "offset": 45,
+     "transcript": "{ROOT}/u.jsonl"
+    }
+   ]
+  },
+  {
+   "value": [
+    null,
+    {
+     "listing": null,
+     "offset": 0,
+     "transcript": "{ROOT}/partial.jsonl"
+    }
+   ]
+  },
+  {
+   "value": [
+    null,
+    {
+     "kept": true
+    }
+   ]
+  },
+  {
+   "value": [
+    null,
+    {
+     "kept": true
+    }
+   ]
+  },
+  {
+   "value": "<masked>"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

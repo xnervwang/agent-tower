@@ -17,8 +17,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const titleBar = (pkg.contributes.menus['view/title'] || []).filter((m) => m.when === 'view == agentTower.sessions');
   const order = (g) => { const i = String(g).lastIndexOf('@'); return i > 0 ? Number(g.slice(i + 1)) || 0 : 0; };
   const shown = titleBar.filter((m) => /^navigation(@|$)/.test(m.group)).sort((a, b) => order(a.group) - order(b.group)).map((m) => m.command);
-  eq(shown, ['agentTower.searchSessions', 'agentTower.filterSessions', 'agentTower.newSession', 'agentTower.newSessionGroup'],
-    'the title bar shows search and the agents\' filter, then New Session and New Group at its end, as the Sessions view has them');
+  eq(shown, ['agentTower.searchSessions', 'agentTower.filterSessions', 'agentTower.newSession', 'agentTower.newSessionGroup', 'agentTower.openDependencyGraph'],
+    'the title bar shows search and the agents\' filter, then New Session and New Group, as the Sessions view has them, and the dependency graph at its end');
   eq(titleBar.filter((m) => !/^navigation(@|$)/.test(m.group)).map((m) => m.command), ['agentTower.reopenClosedConversation', 'agentTower.findConversation'],
     'the "..." menu keeps Reopen Closed Conversation and Find Conversation, without New Group');
   eq([cmd('agentTower.newSession').title, cmd('agentTower.newSession').category, cmd('agentTower.newSession').icon, cmd('agentTower.newSession').enablement],

@@ -1,0 +1,11 @@
+{
+ "files": {
+  "data/1a000000-0000-4000-8000-000000000001.injected": "{\"digest\": \"a2e29928\", \"compacted\": \"\", \"tops\": 2}",
+  "data/1a000000-0000-4000-8000-000000000001.json": "{\"nodes\":[{\"title\":\"实现一个很长的中文标题 😀 café\",\"state\":\"doing\"},{\"title\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"state\":\"todo\"}]}",
+  "data/1a000000-0000-4000-8000-000000000001.turn": "{\"prompt\": \"turn-1\", <masked>, \"changes\": 0, \"reminded\": false, \"notice\": false, \"peer\": false}",
+  "nocrc.js": "delete require('zlib').crc32;\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"This conversation's work plan has not changed since it was last shown: 1 doing, 0 waiting, 2 open in all; the file is {ROOT}/data\\\\1a000000-0000-4000-8000-000000000001.json. Set a row to `doing` as you start on it. If you move a row during this turn, write the status before your final reply.\"}}\n"
+}

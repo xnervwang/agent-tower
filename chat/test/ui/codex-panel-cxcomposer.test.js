@@ -32,7 +32,7 @@ function value(body, prop) {
   const all = [...String(body || '').matchAll(new RegExp(`(?:^|\\n)\\s*${quoted(prop)}:\\s*([^;]+);`, 'g'))];
   return all.length ? all[all.length - 1][1].trim() : null;
 }
-const P = 'body[data-agent="Codex"]';
+const P = 'body[data-look="codex"]';
 
 test('the text 12px under the box\'s edge and 10px over the buttons, 11px in at the left and 3px at the right', () => {
   const input = rule(COMPOSER, `${P} #input`);

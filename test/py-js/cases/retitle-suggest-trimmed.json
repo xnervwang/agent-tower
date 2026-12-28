@@ -1,0 +1,377 @@
+{
+  "script": "retitle",
+  "env": {
+    "CLAUDE_CODE_SESSION_ID": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    "CODEX_THREAD_ID": "",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": "",
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "CODEX_HOME": "{ROOT}/codexhome",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared"
+  },
+  "args": [
+    "--suggest",
+    "{ROOT}/data"
+  ],
+  "stdin": "Title fifty one\nwhy",
+  "files": {
+    "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.titling.json": {
+      "format": 1,
+      "suggested": [
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T0",
+          "why": "w",
+          "at": 1
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T1",
+          "why": "w",
+          "at": 2
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T2",
+          "why": "w",
+          "at": 3
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T3",
+          "why": "w",
+          "at": 4
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T4",
+          "why": "w",
+          "at": 5
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T5",
+          "why": "w",
+          "at": 6
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T6",
+          "why": "w",
+          "at": 7
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T7",
+          "why": "w",
+          "at": 8
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T8",
+          "why": "w",
+          "at": 9
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T9",
+          "why": "w",
+          "at": 10
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T10",
+          "why": "w",
+          "at": 11
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T11",
+          "why": "w",
+          "at": 12
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T12",
+          "why": "w",
+          "at": 13
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T13",
+          "why": "w",
+          "at": 14
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T14",
+          "why": "w",
+          "at": 15
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T15",
+          "why": "w",
+          "at": 16
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T16",
+          "why": "w",
+          "at": 17
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T17",
+          "why": "w",
+          "at": 18
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T18",
+          "why": "w",
+          "at": 19
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T19",
+          "why": "w",
+          "at": 20
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T20",
+          "why": "w",
+          "at": 21
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T21",
+          "why": "w",
+          "at": 22
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T22",
+          "why": "w",
+          "at": 23
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T23",
+          "why": "w",
+          "at": 24
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T24",
+          "why": "w",
+          "at": 25
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T25",
+          "why": "w",
+          "at": 26
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T26",
+          "why": "w",
+          "at": 27
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T27",
+          "why": "w",
+          "at": 28
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T28",
+          "why": "w",
+          "at": 29
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T29",
+          "why": "w",
+          "at": 30
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T30",
+          "why": "w",
+          "at": 31
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T31",
+          "why": "w",
+          "at": 32
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T32",
+          "why": "w",
+          "at": 33
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T33",
+          "why": "w",
+          "at": 34
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T34",
+          "why": "w",
+          "at": 35
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T35",
+          "why": "w",
+          "at": 36
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T36",
+          "why": "w",
+          "at": 37
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T37",
+          "why": "w",
+          "at": 38
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T38",
+          "why": "w",
+          "at": 39
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T39",
+          "why": "w",
+          "at": 40
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T40",
+          "why": "w",
+          "at": 41
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T41",
+          "why": "w",
+          "at": 42
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T42",
+          "why": "w",
+          "at": 43
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T43",
+          "why": "w",
+          "at": 44
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T44",
+          "why": "w",
+          "at": 45
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T45",
+          "why": "w",
+          "at": 46
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T46",
+          "why": "w",
+          "at": 47
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T47",
+          "why": "w",
+          "at": 48
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T48",
+          "why": "w",
+          "at": 49
+        },
+        {
+          "key": "cccccccc-0000-4000-8000-cccccccccccc",
+          "from": "",
+          "to": "T49",
+          "why": "w",
+          "at": 50
+        }
+      ]
+    }
+  },
+  "mask": [
+    "\"at\": \\d{6,}"
+  ]
+}

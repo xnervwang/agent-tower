@@ -1,0 +1,13 @@
+{
+  "id": "host-build-handover",
+  "what": "A window of a build of Agent Tower installed later has the conversation host hand over to that build once nothing is busy, a window of the earlier build reloaded since leaves it there, and a conversation started afterwards is answered by that host",
+  "steps": [
+    "agent-host"
+  ],
+  "looks": [
+    "ah3-after-handover"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

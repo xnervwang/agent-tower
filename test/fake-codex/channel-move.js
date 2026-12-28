@@ -28,9 +28,12 @@ const dir = () => process.env.FAKE_MOVE_DIR || '';
 const file = (id, ext) => path.join(dir(), `${id}.${ext}`);
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
 const holder = (id) => { try { return Number(fs.readFileSync(file(id, 'holder'), 'utf8')) || 0; } catch (_) { return 0; } };
+/* The holder file is written whole through a file of its own beside it: another stand-in reading it mid-write would
+   otherwise find it empty, as held by no one. */
+const setHolder = (id, pid) => { const tmp = `${file(id, 'holder')}.${process.pid}.tmp`; fs.writeFileSync(tmp, String(pid)); fs.renameSync(tmp, file(id, 'holder')); };
 const hold = (id) => {
   if (timers.has(id)) { clearTimeout(timers.get(id)); timers.delete(id); }
-  fs.writeFileSync(file(id, 'holder'), String(process.pid));
+  setHolder(id, process.pid);
 };
 const save = (id) => fs.writeFileSync(file(id, 'saved'), '1');
 const saved = (id) => fs.existsSync(file(id, 'saved'));
@@ -58,7 +61,7 @@ function handle(method, params, fake) {
       if (holder(id) === process.pid) {
         const ms = Number(process.env.FAKE_MOVE_LET_GO_MS);
         if (ms >= 0) {
-          const t = setTimeout(() => { timers.delete(id); if (holder(id) === process.pid) fs.writeFileSync(file(id, 'holder'), '0'); }, ms);
+          const t = setTimeout(() => { timers.delete(id); if (holder(id) === process.pid) setHolder(id, 0); }, ms);
           timers.set(id, t);
         }
       }

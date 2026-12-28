@@ -1,0 +1,16 @@
+{
+  "id": "background-held-list",
+  "what": "With Run in Background turned off and the window reloaded, a conversation the background process still has, its tab closed there, opened from the session list: the tab of one idle there opens at once, the background process letting go of it; the tab of one whose turn runs there shows its history under the banner saying it runs in the Agent Tower background process, and opens by itself once the turn is done; no notice says to close it there first or that it is open in another VS Code window, and a message typed in either afterwards is answered",
+  "steps": [
+    "host-held-list"
+  ],
+  "looks": [
+    "hl1-list-held-running",
+    "hl2-list-held-opened"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

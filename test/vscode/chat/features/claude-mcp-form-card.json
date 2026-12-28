@@ -1,0 +1,18 @@
+{
+  "id": "claude-mcp-form-card",
+  "what": "An MCP server's form on a Claude Code page, as the Claude Code panel's new look draws it, in Dark 2026, Light 2026 and the dark high contrast theme: the server's words under the title in the card's read ink, not a request note's grey, and Send and Decline side by side on one line at the card's left, 8px apart, each at least 91px wide and 28px high with its words in the middle at the regular weight, Send in the main button's colours and Decline in the quiet button's words on a control's fill inside the quiet button's 1px edge; a currency picked and Send pressed, the card goes and the turn ends with the currency the server was given",
+  "steps": [
+    "claude-mcp-form-card"
+  ],
+  "looks": [
+    "claude-mcp-form-card-01-dark",
+    "claude-mcp-form-card-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

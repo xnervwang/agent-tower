@@ -23,8 +23,10 @@ const COMPOSER = require('../../media/codex-composer.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'codex-chrome.css');
-const COMPOSER_CSS = read('media', 'codex-composer.css');
+/* codex-chrome.css and the model popup's sheet after it, as a conversation's page loads them. */
+const CSS = read('media', 'codex-chrome.css') + read('media', 'codex-model-popup.css');
+/* The Share feedback dialog's sheet and codex-composer.css after it, as a conversation's page loads them. */
+const COMPOSER_CSS = read('media', 'codex-feedback-dialog.css') + read('media', 'codex-composer.css');
 const rule = (css, sel) => { const i = css.indexOf(`${sel} {`); assert.ok(i >= 0, `no rule ${sel}`); return css.slice(i, css.indexOf('}', i)); };
 const homeHtml = () => require('../../src/host/chat-sidebar').emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
 
@@ -202,11 +204,8 @@ test('Cmd+Enter in the details submits, as in Codex\'s', () => {
   assert.deepEqual(sent, [{ classification: 'bug', reason: 'It broke.', includeLogs: true }]);
 });
 
-test('the dialog\'s rules are one part of the conversation page\'s style, which the home page embeds as it is', () => {
-  const start = COMPOSER_CSS.indexOf('/* ---- Share feedback dialog: start ----');
-  const end = COMPOSER_CSS.indexOf('/* ---- Share feedback dialog: end ---- */');
-  assert.ok(start >= 0 && end > start);
-  const part = COMPOSER_CSS.slice(start, end);
+test('the dialog\'s rules are a sheet of the conversation page\'s style, which the home page embeds as it is', () => {
+  const part = read('media', 'codex-feedback-dialog.css');
   assert.ok(homeHtml().includes(part), 'the home page has the same rules');
   assert.ok(!/var\(--(rule|muted|pill)\)/.test(part), 'only VS Code\'s colours, which the home page has too');
   assert.ok(!/\.home-dialog|\.home-kind|\.home-cover/.test(homeHtml()), 'no rules of its own');

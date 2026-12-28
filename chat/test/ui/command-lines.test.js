@@ -20,9 +20,10 @@ const { at, ORDER } = require('./page-order');
 const ROOT = path.join(__dirname, '..', '..');
 const MODULE = path.join(ROOT, 'media', 'command-lines.js');
 const C = require(MODULE);
+const chatText = require('./page-text');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'command-lines.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const P = 'body[data-agent]';
 const BOX = `${P} .permission:not(.settled) .perm-what.mono`;
 
@@ -300,7 +301,7 @@ test('a hooked arrow a line high in the 2ch before every row a line wraps onto, 
   assert.equal((svg.match(/<path /g) || []).length, 1);
   /* The control edge's colour is the Claude Code panel's: its quiet ink at 75%, the contrast border in a high contrast theme. */
   const look = rulesOf(LOOK);
-  assert.equal(Object.assign({}, ...look.filter((r) => r.selector === 'body:not([data-agent="Codex"])' && !r.at.length).map((r) => r.decl))['--cc-control-border'], 'color-mix(in srgb, var(--cc-quiet) 75%, transparent)');
+  assert.equal(Object.assign({}, ...look.filter((r) => r.selector === 'body[data-look="panel"]' && !r.at.length).map((r) => r.decl))['--cc-control-border'], 'color-mix(in srgb, var(--cc-quiet) 75%, transparent)');
   assert.ok(look.some((r) => /vscode-high-contrast/.test(r.selector) && r.decl['--cc-control-border'] === 'var(--vscode-contrastBorder)'));
 });
 

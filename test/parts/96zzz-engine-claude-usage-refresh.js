@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The Account and usage dialog of a Claude Code chat page asks the conversation's program for its figures each time it
- * opens, as Claude Code's own dialog asks get_usage on opening: the engine's account (src/engines/claude/account.js
- * refresh()) asks again and resolves once the answer is kept, the engine gives that as refreshUsage() among its
- * remoteCalls, and the page's host (chat/src/host/claude-extras.js) answers 'claudeDialog' { kind: 'usage' } with the
- * figures only once the new answer is there, so that Elapsed time is as of the opening and not of the last turn's end;
- * until then it gives what it kept with state 'loading', for the dialog to show the account while it waits. The get_usage
- * shapes are those of Claude Code 2.1.346, with made-up ids.
+ * Each time the Account and usage dialog of a Claude Code chat page opens, it asks the conversation's program for fresh
+ * usage figures, as Claude Code's own dialog sends get_usage when it opens. The engine's account
+ * (src/engines/claude/account.js refresh()) asks again and resolves once the answer is kept, and the engine offers this
+ * as refreshUsage() among its remoteCalls. The page's host (chat/src/host/claude-extras.js) answers 'claudeDialog' {
+ * kind: 'usage' } with the figures only once the new answer has arrived, so that Elapsed time counts from the opening,
+ * not from the end of the last turn. Until then the host answers with the figures it kept, with state 'loading', so the
+ * dialog can show the account while it waits. The get_usage shapes are those of Claude Code 2.1.346, with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -118,7 +118,7 @@ module.exports = async ({ eq, tmp, root }) => {
     h.x.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 5 });
     await reached;
     eq([asked, h.posted.filter((m) => m.type === 'claudeDialog').map((m) => [m.state, m.data.figures.wallMs])], [['conv-usage'], [['loading', 3000]]],
-      'usage refresh: the host asks the engine again for this conversation, and until it has, gives only what it kept, to show while the dialog waits');
+      'usage refresh: the host asks the engine for fresh figures for this conversation, and until they arrive it gives only what it kept, for the dialog to show while it waits');
     release();
     const m = await h.answered;
     eq([m.seq, m.state, m.data.figures.wallMs], [5, 'ready', 307000], 'usage refresh: the dialog gets the figures of the new answer');

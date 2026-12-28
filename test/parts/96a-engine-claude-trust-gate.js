@@ -166,8 +166,9 @@ module.exports = async ({ eq, tmp, wait, root }) => {
   /* ---------- the setting sources a conversation's program starts with ---------- */
   {
     const a = L.argsFor({ session: { id: '00000000-0000-4000-8000-0000000000a1' }, settingSources: 'user' });
-    eq([a.filter((x) => x.startsWith('--setting-sources')), a.length - L.STREAM_ARGS.length, L.argsFor({ settingSources: 'user;rm' }).filter((x) => x.startsWith('--setting-sources'))],
-      [['--setting-sources=user'], 2, ['--setting-sources=user,project,local']], 'argsFor() passes the setting sources it is given in place of all three, and the three for anything else');
+    eq([a.filter((x) => x.startsWith('--setting-sources')), a.slice(L.STREAM_ARGS.length), L.argsFor({ settingSources: 'user;rm' }).filter((x) => x.startsWith('--setting-sources'))],
+      [['--setting-sources=user'], ['--session-id', '00000000-0000-4000-8000-0000000000a1', '--allow-dangerously-skip-permissions'], ['--setting-sources=user,project,local']],
+      'argsFor() passes the setting sources it is given in place of all three, and the three for anything else');
     const sourcesOf = (st) => st.args.filter((x) => x.startsWith('--setting-sources')).join(' ');
     const make = (name, { hold, home } = {}) => {
       const config = tmp(`trust-gate-config-${name}`);

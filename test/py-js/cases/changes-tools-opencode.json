@@ -1,0 +1,14 @@
+{"agent": "opencode", "module": "changes", "calls": [
+  {"function": "changes", "args": ["edit", {"filePath": "a"}]},
+  {"function": "changes", "args": ["write", {}]},
+  {"function": "changes", "args": ["patch", {}]},
+  {"function": "changes", "args": ["apply_patch", {}]},
+  {"function": "changes", "args": ["multiedit", {}]},
+  {"function": "changes", "args": ["Write", {}]},
+  {"function": "changes", "args": ["read", {"filePath": "a"}]},
+  {"function": "changes", "args": ["bash", {"command": "mv a b", "description": "Move"}]},
+  {"function": "changes", "args": ["bash", {"command": "ls"}]},
+  {"function": "changes", "args": ["shell", {"command": "rm x"}]},
+  {"function": "changes", "args": ["Bash", {"command": "echo hi >> f"}]},
+  {"function": "changes", "args": ["bash", "{\"command\": \"git add .\"}"]}
+]}

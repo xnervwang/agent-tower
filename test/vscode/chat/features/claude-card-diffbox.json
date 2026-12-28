@@ -1,0 +1,15 @@
+{
+  "id": "claude-card-diffbox",
+  "what": "The box Claude Code's request card for a file draws its change in, as the Claude Code panel's new look draws it, in Dark Modern, Light Modern and Default High Contrast: the card's dark well, corners of 8px, a 1px edge drawn in nothing (in the theme's contrast border in a high contrast theme), 2px under the folder line and 6px over the answers, which stand 14px under it; its lines 6px in from its top and bottom, a first or last line added or removed filling to its edge",
+  "steps": [
+    "claude-card-diffbox"
+  ],
+  "looks": [
+    "card-diffbox-01-edit-dark",
+    "card-diffbox-02-edit-light",
+    "card-diffbox-03-edit-hc"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

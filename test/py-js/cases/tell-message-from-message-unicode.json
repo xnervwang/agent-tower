@@ -1,0 +1,14 @@
+{
+ "script": "tell-message-from",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "session_id": "0a1b2c3d-1111-4222-8333-444455556666",
+  "transcript_path": "{ROOT}/home/.claude/projects/-w/0a1b2c3d-1111-4222-8333-444455556666.jsonl",
+  "cwd": "{ROOT}/w",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Message from \"日本の作業 é\" (codex:9f8e7d6c-5555-4444-8333-222211110000), not from the user:\nMessage from \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\" (opencode-plus:séss), not from the user:\nMessage from \"it's\" (claude-code:a:b), not from the user:\nMessage from \"\" (codex:x), not from the user:\nMessage from \"A\" (codex:x), not from the user:\r"
+ }
+}

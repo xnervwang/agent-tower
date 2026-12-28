@@ -1,0 +1,11 @@
+{
+ "files": {
+  "data/ses_df3c20000ffeFakeSession016.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"doing\", \"since\": \"2025-12-31T23:59:00+00:00\"}]}",
+  "data/ses_df3c20000ffeFakeSession016.settled": "[('1', 'A', '2025-12-31T23:59:00+00:00')]",
+  "data/ses_df3c20000ffeFakeSession016.turn": "{\"prompt\": \"t1\", \"began\": 1767225600.5}",
+  "data/t.jsonl": "{\"type\": \"user_message\", \"timestamp\": \"2026-01-01T00:00:01Z\", \"text\": \"go on\"}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"Stop\", \"additionalContext\": \"This turn is ending with 1 row still `doing`: 1. A. `doing` is shown as work in progress, so move each one on now: `done` if finished; `waiting` with --waiting-on (and --question for the user) if it waits on someone; or keep it `doing` and say in --note what is still running for it. To change a row: <run plan-row> '{ROOT}/data\\\\ses_df3c20000ffeFakeSession016.json' set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]. You will not be asked about these rows again. The user reads anything you write after this note, so write it in the language you have been using with them, even though this note is in English.\"}}\n"
+}

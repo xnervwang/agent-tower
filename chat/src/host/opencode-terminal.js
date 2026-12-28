@@ -48,6 +48,8 @@ function createOpenCodeTerminal({ found, env = () => ({}), ...opts }) {
     pickTitle: 'Open a New opencode Session in Terminal',
     noChannel: 'OpenCode is not available here.',
     notFound: 'OpenCode was not found. Set the path of opencode in the settings, or install OpenCode.',
+    /* The agent Install an Agent installs from that notice. */
+    install: 'opencode',
     cannotStart: (command) => `The terminal could not start ${command}. Set the path of opencode in the settings.`,
     launch: async () => {
       const f = await found();

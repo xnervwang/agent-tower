@@ -1,0 +1,21 @@
+{
+  "id": "claude-focus-view-rows",
+  "what": "Focus view's folded row of a Claude Code turn, as the Claude Code panel words it, the turn's thought folded in it: Thinking… and the calls so far while the model thinks between two calls; Running a command… and the count with Run in background under it, which moves the call and hands the keyboard's focus to the row, which gives the count until the turn's last reply comes; Read a file, started a command with a hollow ring while the command runs on in the background after the turn, then what was done; and the reason beside the button when Claude Code did not move a call",
+  "steps": [
+    "t7-bg-focus"
+  ],
+  "looks": [
+    "t7-bg-focus-01-thinking",
+    "t7-bg-focus-02-run-in-background",
+    "t7-bg-focus-03-started",
+    "t7-bg-focus-04-not-moved"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.focusView"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

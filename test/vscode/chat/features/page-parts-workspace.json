@@ -1,0 +1,13 @@
+{
+  "id": "page-parts-workspace",
+  "what": "The chat page's look settings in a workspace's settings: with the times and turn figures turned off there alone, a Claude Code page leaves them out, and shows them again once the workspace's values go; Esc stops, a user setting as in Claude Code, is refused there",
+  "steps": [
+    "page-parts-workspace"
+  ],
+  "looks": [
+    "page-parts-workspace-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

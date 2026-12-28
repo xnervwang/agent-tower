@@ -1,0 +1,15 @@
+{
+  "id": "codex-interrupted-size",
+  "what": "A stopped Codex turn ends with Interrupted unbroken on a line at least as tall as its letters, and the ring before it sits level with the word (held by the unit check chat/test/ui/codex-panel-cx101shared2.test.js)",
+  "steps": [
+    "cx-cx101shared2"
+  ],
+  "looks": [
+    "cxs2-1-interrupted"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

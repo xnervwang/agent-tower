@@ -14,10 +14,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CF = require('../../media/claude-command-fold.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-command-fold.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const rule = (sel) => {
   const i = CSS.indexOf(`${sel} {`);
   assert.ok(i >= 0, `no rule for ${sel}`);
@@ -332,27 +333,27 @@ test('the rows are made from what the page wrote, its program words kept, and pu
 });
 
 test('chat.js folds by lines with the shell named, and a folded command\'s box opens whatever it shows', () => {
-  assert.match(PAGE, /CFD\.paint\(entry, shownInput\(entry, item\.input\), \{ win: window, bash: item\.name !== 'PowerShell', open: /);
+  assert.match(PAGE, /CFD\.paint\(entry, shownInput\(entry, item\.input\), \{ win: window, bash: posixCall\(item\), open: /);
   assert.match(PAGE, /P\.partCut\(\[\.\.\.box\.querySelectorAll\('pre, \.out-line'\)\], \(part === 'input' && !!CFD && CFD\.folds\(entry\)\)\n(?:\s*\|\| \(part === 'output' && typeof WS !== 'undefined'[^\n]*\n)?(?:\s*\|\| \(part === 'output' && typeof TN !== 'undefined'[^\n]*\n)?\s*\|\| part === 'output' && /,
     'the cases for a web search\'s box (claude-web-search.js) and an EnterWorktree box (claude-tool-names.js) may come between');
 });
 
 test('the lines of a folded command take the Claude Code panel\'s look', () => {
-  const pre = rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds.cmd-lines pre');
+  const pre = rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-folds.cmd-lines pre');
   for (const d of ['display: block;', '-webkit-line-clamp: none;', 'max-height: none;', 'overflow: hidden;', 'padding-left: calc(4px + 2ch);']) assert.ok(pre.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre::before'), /position: absolute;\s*top: auto;\s*left: 4px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines.cmd-open pre'), /--rows: 99999;/);
-  const row = rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row');
+  assert.match(rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-lines pre::before'), /position: absolute;\s*top: auto;\s*left: 4px;/);
+  assert.match(rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-lines.cmd-open pre'), /--rows: 99999;/);
+  const row = rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row');
   for (const d of ['display: -webkit-box;', '-webkit-box-orient: vertical;', '-webkit-line-clamp: calc(var(--rows, 2) + var(--spare, 0));', 'overflow: hidden;',
     'margin-left: -2.25ch;', 'padding-left: 2.25ch;']) assert.ok(row.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[data-starts]'), /-webkit-line-clamp: calc\(var\(--rows, 4\) \+ var\(--spare, 0\)\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[data-starts]::before'), /content: "\$" \/ "";[\s\S]*left: \.25ch;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row::after'), /mask: var\(--wrap-mark\) 0 0 \/ 100% 1lh repeat-y;/);
-  const mid = rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid');
+  assert.match(rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[data-starts]'), /-webkit-line-clamp: calc\(var\(--rows, 4\) \+ var\(--spare, 0\)\);/);
+  assert.match(rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[data-starts]::before'), /content: "\$" \/ "";[\s\S]*left: \.25ch;/);
+  assert.match(rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row::after'), /mask: var\(--wrap-mark\) 0 0 \/ 100% 1lh repeat-y;/);
+  const mid = rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid');
   for (const d of ['display: flex;', 'align-items: center;', 'column-gap: 8px;', 'margin: 1px 0 2px;', 'font-size: inherit;', 'user-select: none;']) assert.ok(mid.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid::after'), /flex: 1;\s*margin-left: -6px;\s*border-top: 1px solid var\(--at-hairline\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .cmd-mid > .cmd-more'), /margin-block: -1px;\s*padding-block: 0;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-spare pre'), /padding-bottom: 3px;/);
-  assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-open'), /color: var\(--cc-primary, var\(--vscode-foreground\)\);/,
+  assert.match(rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid::after'), /flex: 1;\s*margin-left: -6px;\s*border-top: 1px solid var\(--at-hairline\);/);
+  assert.match(rule('body[data-look="panel"] .cmd-mid > .cmd-more'), /margin-block: -1px;\s*padding-block: 0;/);
+  assert.match(rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-spare pre'), /padding-bottom: 3px;/);
+  assert.match(rule('body[data-look="panel"].vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-open'), /color: var\(--cc-primary, var\(--vscode-foreground\)\);/,
     'Open in editor in the text\'s colour in a high contrast theme');
 });

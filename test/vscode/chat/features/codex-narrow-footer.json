@@ -1,0 +1,13 @@
+{
+  "id": "codex-narrow-footer",
+  "what": "On a Codex page about 460 pixels wide, with plan mode on and the sub-agent filter shown, the row under the message box stays inside the box with the send button in sight, and the page does not scroll sideways; the Plan and IDE context switches and the approval mode show full labels or just icons, with no overlap between controls and the controls lined up horizontally on each line.",
+  "steps": [
+    "cx-tl-plan"
+  ],
+  "looks": [
+    "cx-tl-plan-narrow"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

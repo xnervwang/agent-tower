@@ -63,4 +63,27 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([b.reply, b.turn, b.turnAt, b.said.map((x) => x.text)], ['Started the build.\n\nThe build passed.', 'The build passed.', 3000, ['Fix the parser.']],
       'a turn a synthetic message started: the reply goes on, the turn\'s own reply has only its words');
   }
+
+  /* A message of the user's that the host sees first, before any turn of that conversation ended, is written at once in
+     `saying`, which a supervisor's peek --said lists, and so is the next one; the turn's end moves them to `said`. */
+  {
+    const { createHostReplies } = H('host-replies.js');
+    const plans = tmp('host-reply-saying');
+    const listeners = new Set();
+    const seen = [];
+    const fire = (ev) => { seen.push(ev); for (const fn of listeners) fn({ key: 'opencode:ses_saying0001', engine: 'opencode', id: 'ses_saying0001', ev }); };
+    const replies = createHostReplies({ onEvent: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
+      events: () => ({ events: seen.slice() }), planOf: () => '' }, { dirOf: () => plans });
+    const read = () => { try { return JSON.parse(fs.readFileSync(path.join(plans, 'ses_saying0001.reply.json'), 'utf8')); } catch (_) { return null; } };
+    fire({ type: 'userMessage', text: 'Port the reader.', at: 1000 });
+    const first = read();
+    fire({ type: 'turnStart', at: 1000 });
+    fire({ type: 'text', delta: 'Porting it.' });
+    fire({ type: 'turnEnd', at: 2000 });
+    const after = read();
+    replies.dispose();
+    eq([first && first.saying, first && first.said, after && after.saying, after && after.said.map((x) => x.text)],
+      [[{ text: 'Port the reader.', at: 1000 }], [], undefined, ['Port the reader.']],
+      'the host writes a message of the user\'s at once, in saying, and moves it to said when the turn ends');
+  }
 };

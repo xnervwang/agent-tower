@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.title.json": "{\n \"format\": 1,\n \"title\": \"Fix the build\",\n \"by\": \"user\",\n \"at\": 1\n}\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: the title is 41 wide, over the limit of 32; shorten it. A CJK or full-width character or an emoji counts 2, any other character 1.\n"
+}

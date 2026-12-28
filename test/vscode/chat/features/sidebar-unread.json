@@ -1,0 +1,14 @@
+{
+  "id": "sidebar-unread",
+  "what": "A reply that lands while the chat sidebar shows its conversation is read, also with a text editor as the tab in front; one that lands while the sidebar is hidden is unread until the sidebar has shown it again",
+  "steps": [
+    "sidebar"
+  ],
+  "looks": [
+    "sidebar-01b-read-beside-a-tab",
+    "sidebar-01c-unread-while-hidden"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

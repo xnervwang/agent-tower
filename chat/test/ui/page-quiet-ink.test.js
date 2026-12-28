@@ -13,10 +13,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
-const CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 /* The declarations of each rule of `css` whose selector is exactly `selector`, outside @media, the later over the earlier. */
 function declsOf(css, selector) {
@@ -74,7 +75,7 @@ test('in a high contrast theme it is the theme\'s own colour for descriptions', 
 /* A rule's selector with its :not() parts taken out, and whether what is left names a Codex page or a part only its
    page has. */
 const outsideNot = (sel) => sel.replace(/:not\([^()]*(\([^()]*\)[^()]*)*\)/g, '');
-const namesCodex = (sel) => /Codex|\bcx-/.test(outsideNot(sel));
+const namesCodex = (sel) => /Codex|data-look="codex"|\bcx-/.test(outsideNot(sel));
 /* The rules of the page's sheets that set the quiet ink or what it is worked out from, as "<sheet>: <selector>". */
 function quietSetters() {
   const setters = [];
@@ -90,7 +91,7 @@ function quietSetters() {
    the .72 the quiet ink is held to, that ground shows in the ink. So a Codex page works the ink out again on its body,
    by the same formulas, from the colour it is drawn on. */
 test('a Codex page works the same quiet ink out on its body, from the colour the page is drawn on', () => {
-  const CODEX = 'body[data-agent="Codex"]';
+  const CODEX = 'body[data-look="codex"]';
   const onPage = (f) => f.replace(/var\(--at-bg\)/g, 'var(--page-bg)');
   const dark = declsOf(CSS, CODEX);
   assert.equal(bare(dark['--at-ink-faded'] || ''), bare(onPage(FADED(PRIMARY_DARK))), "the text colour a fifth of the way into the page's own ground");
@@ -101,8 +102,8 @@ test('a Codex page works the same quiet ink out on its body, from the colour the
   assert.equal(bare(light['--at-ink-quiet'] || ''), bare(QUIET_LIGHT));
   assert.equal(declsOf(CSS, `body.vscode-high-contrast${CODEX.slice(4)}`)['--at-ink-quiet'], 'var(--vscode-descriptionForeground)', 'a high contrast theme keeps its description colour');
   const codex = quietSetters().filter((x) => namesCodex(x));
-  assert.deepEqual(codex, [`chat.css: ${CODEX}`, `chat.css: body.vscode-light${CODEX.slice(4)}`, `chat.css: body.vscode-high-contrast${CODEX.slice(4)}`],
-    'only those three rules, in chat.css, set it for a Codex page');
+  assert.deepEqual(codex, [`codex-chat.css: ${CODEX}`, `codex-chat.css: body.vscode-light${CODEX.slice(4)}`, `codex-chat.css: body.vscode-high-contrast${CODEX.slice(4)}`],
+    'only those three rules, in codex-chat.css (the rules of chat.css for a Codex page alone), set it for a Codex page');
   assert.deepEqual(quietSetters().filter((x) => x.startsWith('chat.css: ') && !namesCodex(x)), ['chat.css: :root', 'chat.css: body.vscode-light', 'chat.css: body.vscode-high-contrast'],
     'and for the other pages chat.css sets it for the three kinds of theme only');
   /* The root rule is the last of the three plain ones, so a theme's rule on the body overrides it, and each Codex rule

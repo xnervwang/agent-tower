@@ -1,0 +1,12 @@
+{
+  "id": "side-questions",
+  "what": "A Claude Code conversation's side questions, as the Claude Code panel's: /btw, Side question on the bar beside words selected in a reply and Ask Side Question About Reply Text open the box above the message box, which asks beside the conversation without interrupting its turn; Quote on that bar quotes the words in the message box",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.askAboutSelection"
+  ],
+  "views": [],
+  "notInWindow": "The window test's only claude program is a stand-in that plays one turn of three calls (claude-tool-rows) and answers no side questions. chat/test/ui/side-question.test.js covers the box, its thread and words and how the page opens it, chat/test/host/side-question-panel.test.js the panel's asking and withdrawing, test/parts/98p-agent-host-side-question.js the conversation host's."
+}

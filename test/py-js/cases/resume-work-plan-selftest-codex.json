@@ -1,0 +1,7 @@
+{
+ "agent": "codex",
+ "script": "resume-work-plan",
+ "args": [
+  "--selftest"
+ ]
+}

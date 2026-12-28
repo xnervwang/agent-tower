@@ -106,13 +106,27 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-note { font-size: .9em; color: var(--vscode-descriptionForeground); padding: 2px 2px; }
 .sl-note.sl-warn { color: var(--vscode-editorWarning-foreground, var(--vscode-descriptionForeground)); }
 .sl-note.sl-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--vscode-foreground); }
+/* A note's words wrap anywhere, so that a setting name or a path longer than the list is wide goes on the next line
+   rather than past the list's edge; its buttons keep their words whole. */
+.sl-note-text, .sl-note:not(.sl-notice) { overflow-wrap: anywhere; }
 .sl-note-text { flex: 1 1 160px; min-width: 0; }
+/* An agent's logo stays beside the first line of its note's words at any width: the words take the rest of the logo's
+   line, and the buttons go on below. Without that, in a narrow list the words wrap under the logo and leave it alone on
+   a line of its own, where it reads as a missing icon. */
+.sl-notice > .sl-logo-img { align-self: flex-start; }
+.sl-notice > .sl-logo-img + .sl-note-text { flex-basis: calc(100% - 24px); }
 .sl-note-btn {
   border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, color-mix(in srgb, var(--vscode-foreground) 35%, transparent)));
   border-radius: 3px; padding: 2px 8px; cursor: pointer; font-family: inherit; font-size: inherit;
   background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);
 }
 .sl-note-btn:hover { background: var(--vscode-button-secondaryHoverBackground); }
+/* A temporary conversation's countdown: its words on a line of their own and Keep, Delete Now and Open together under
+   them at any width, Keep in the primary style, as in the notification with the same three buttons. */
+.sl-countdown > .sl-note-text { flex-basis: 100%; }
+.sl-note-btn.sl-primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground);
+  border-color: var(--vscode-button-border, var(--vscode-contrastBorder, var(--vscode-button-background))); }
+.sl-note-btn.sl-primary:hover { background: var(--sl-primary-hover, var(--vscode-button-hoverBackground)); }
 
 /* Sections. */
 .sl-section { flex: none; }
@@ -159,7 +173,7 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-bar { display: flex; flex-direction: column; gap: 3px; }
 .sl-track { margin-left: 22px; height: 4px; border-radius: 2px; overflow: hidden; background: var(--vscode-input-border, color-mix(in srgb, var(--vscode-foreground) 20%, transparent)); }
 .sl-fill { height: 100%; background: var(--vscode-progressBar-background); }
-.sl-fill.sl-high { background: #d97757; }
+.sl-fill.sl-high { background: var(--palette-claude-code-orange); }
 .sl-reset { margin-left: 22px; text-align: right; font-size: .8em; opacity: .7; font-variant-numeric: tabular-nums; }
 /* A bar its source grades itself (`level`), as Claude Code grades its usage meter: from the program's warning share in
    the warning colour of a Claude Code page, at the limit in its error colour, the share in bold and in that colour's
@@ -302,8 +316,8 @@ body.vscode-high-contrast-light .sl-usage-stop { --sl-warning-mark: #8a6408; }
    top, in Claude's orange (the deeper clay in a light theme), turning once a second, still where motion is reduced;
    at the foot, under the windows the meter holds, it shows a fifth of a second after the dialog opens, as the panel's
    does. This dialog is Claude Code's alone (session-list.js IN_PLACE). */
-.sl-usage-loading { display: flex; align-items: center; --sl-usage-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px); --sl-usage-ring-ink: #d97757; }
-body.vscode-light .sl-usage-loading, body.vscode-high-contrast-light .sl-usage-loading { --sl-usage-ring-ink: #c6613f; }
+.sl-usage-loading { display: flex; align-items: center; --sl-usage-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px); --sl-usage-ring-ink: var(--palette-claude-code-orange); }
+body.vscode-light .sl-usage-loading, body.vscode-high-contrast-light .sl-usage-loading { --sl-usage-ring-ink: var(--palette-claude-code-clay); }
 .sl-usage-loading::before { content: ""; flex: none; box-sizing: border-box; width: var(--sl-usage-ring); height: var(--sl-usage-ring); margin-inline: 1px 8px; border: 1.5px solid var(--sl-usage-ring-ink);
   border-top-color: transparent; border-radius: 50%; animation: sl-usage-turn 1s linear infinite; }
 .sl-usage-foot { animation: sl-usage-late 0s 0.2s backwards; }
@@ -311,3 +325,36 @@ body.vscode-light .sl-usage-loading, body.vscode-high-contrast-light .sl-usage-l
 @keyframes sl-usage-late { from, to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sl-usage-loading::before { animation: none; } }
 @media (forced-colors: active) { .sl-usage-loading::before { border-top-color: Canvas !important; } }
+/* What's contributing to your limits usage? under the usage (session-list-page.js insightsPart), as the chat page draws
+   it: its heading, its notes in the quiet ink, Day and Week a pair of buttons on a well with the one picked raised on the
+   hover fill, the period's span beside them; each row its share first, at the right of a column of its own, then its
+   words, a skill, subagent, plugin or MCP server with its kind a step smaller after its name; Open session to fix a
+   button as wide as its words under the advice, and Show N more in the quiet ink. */
+.sl-insights { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35)); }
+.sl-insights-title { margin-top: 0; }
+.sl-insights-body { display: flex; flex-direction: column; gap: 2px; }
+.sl-insights-period { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 2px 0 4px; }
+.sl-insights-pick { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border-radius: 5px;
+  border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35)); background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent); }
+.sl-insights-choice { min-height: 22px; margin: 0; padding: 0 12px; border: 0; border-radius: 3px; background: transparent; cursor: pointer;
+  font: inherit; font-size: .92em; font-weight: 500; color: var(--vscode-descriptionForeground); }
+.sl-insights-choice:hover, .sl-insights-choice[aria-pressed="true"] { color: var(--vscode-foreground); }
+.sl-insights-choice[aria-pressed="true"] { background: var(--vscode-toolbar-hoverBackground, color-mix(in srgb, var(--vscode-foreground) 14%, transparent));
+  box-shadow: inset 0 0 0 1px var(--vscode-widget-border, rgba(128, 128, 128, 0.35)); }
+.sl-insights-choice:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.sl-insight-row { display: flex; align-items: baseline; line-height: 1.4; }
+.sl-insight-pct { order: -1; flex: none; width: 2.4em; margin-right: .9em; text-align: end; font-variant-numeric: tabular-nums; }
+.sl-insight-advice > .sl-insight-pct { font-weight: 600; }
+.sl-insight-title { display: flex; flex-direction: column; min-width: 0; }
+.sl-insight-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
+.sl-insight-term { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-insight-uses { display: flex; flex-direction: column; margin-top: 6px; }
+.sl-insight-share { margin-bottom: 2px; }
+.sl-insight-fix { align-self: flex-start; margin: 4px 0; padding: 3px 12px; border-radius: 3px; cursor: pointer; font-family: inherit; font-size: inherit;
+  border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, color-mix(in srgb, var(--vscode-foreground) 35%, transparent)));
+  background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+.sl-insight-fix:hover { background: var(--vscode-button-secondaryHoverBackground); }
+.sl-insight-fix:focus-visible, .sl-insight-more:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.sl-insight-more { align-self: flex-start; margin: 2px 0 0; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: .92em;
+  color: var(--vscode-descriptionForeground); }
+.sl-insight-more:hover { color: var(--vscode-foreground); }

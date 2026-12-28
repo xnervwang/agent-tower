@@ -21,9 +21,10 @@ const vm = require('../../src/ui/view-model');
 const { patchOf } = require('../../../src/engines/claude/edit-patch');
 const { at } = require('./page-order');
 const { fakeEl, el, findAll } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const HLJS = path.join(ROOT, '..', 'node_modules', '@highlightjs', 'cdn-assets', 'highlight.min.js');
 const hl = fs.existsSync(HLJS) ? require(HLJS) : null;
 const NO_HL = !hl && 'no highlight.js here';
@@ -169,7 +170,7 @@ test('each stretch between unchanged lines left out is coloured by itself, as th
 });
 
 test('the page thins the change of a call\'s row on a Claude Code or OpenCode page, and loads the file before chat.js', () => {
-  assert.match(PAGE, /const RX = AGENT !== 'Codex' && window\.ClaudeRowContext \? window\.ClaudeRowContext : null;/);
+  assert.match(PAGE, /const RX = LOOK === 'panel' && window\.ClaudeRowContext \? window\.ClaudeRowContext : null;/);
   assert.match(PAGE, /const change = RX \? RX\.rowContext\(item\.change \|\| null\) : item\.change \|\| null;/, 'the row takes the thinned change');
   assert.equal((PAGE.match(/RX\.rowContext\(/g) || []).length, 1, 'and nothing else: the request card keeps its own lines');
   assert.ok(at('claude-request-card.js') > 0 && at('claude-request-card.js') < at('claude-row-context.js') && at('claude-row-context.js') < at('chat.js'),

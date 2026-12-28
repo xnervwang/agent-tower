@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What OpenCode 2 keeps on disk that an OpenCode page shows and changes when the user asks: the permission rules
+ * OpenCode 2's saved data that an OpenCode page shows and, at the user's request, changes: the permission rules
  * Allow always saved, the configured MCP servers, the skills and the instruction files (AGENTS.md). Each is read when
  * the page's command is run and at no other time, in a private server (private-server.js) started for it in the
  * environment and inline configuration `opencode acp` starts with, so that it finds the same configuration, plugins
@@ -48,7 +48,8 @@ const SERVER_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 /* The first OpenCode 2 that reads a CLAUDE.md in place of a missing AGENTS.md. */
 const CLAUDE_MD_FROM = Object.freeze({ major: 2, minor: 3, patch: 1 });
 
-/* Whether `version` ({ major, minor, patch }, or a major alone) is `from` or later; a build numbered 0.0.0 is. */
+/* Whether `version` ({ major, minor, patch }, or a major alone) is `from` or later; a build numbered 0.0.0 counts as
+   later. */
 function atLeast(version, from) {
   const v = typeof version === 'number' ? { major: version, minor: 0, patch: 0 } : version || {};
   const a = [v.major, v.minor, v.patch].map((n) => Number(n) || 0);
@@ -70,8 +71,8 @@ function inside(p, dir, platform = process.platform) {
 
 /* ---------- MCP servers ---------- */
 
-/* What a server's entry in a configuration document is: { type: 'local', command } or { type: 'remote', url }, with
-   `disabled`; null for anything else. */
+/* A server's entry in a configuration document: { type: 'local', command } or { type: 'remote', url }, with `disabled`;
+   null for anything else. */
 function serverOf(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   if (v.type === 'local' && Array.isArray(v.command) && v.command.every((x) => typeof x === 'string')) {
@@ -165,7 +166,7 @@ function mcpAddArgs({ name, global = false, command, url, environment, headers }
 
 /* ---------- skills ---------- */
 
-/* The `description` of the front matter of SKILL.md text `text`, '' when it has none. */
+/* The front matter's `description` in a SKILL.md's text; '' when there is none. */
 function descriptionOf(text) {
   const m = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(String(text || ''));
   if (!m) return '';
@@ -186,7 +187,7 @@ function descriptionOf(text) {
 }
 
 /*
- * The rows of skill.list's skills for folder `cwd`: [{ id, name, description, path, scope }], scope 'builtin' (a
+ * The skills that skill.list gives for folder `cwd`: [{ id, name, description, path, scope }], scope 'builtin' (a
  * skill:// one), 'project' (in the folder's project, `projectDir`), 'global' (in OpenCode's configuration folder,
  * ~/.claude/skills or ~/.agents/skills) or 'other' (a configured source, a folder above the project, a plugin's),
  * sorted by scope and then name. `read(file)` gives a SKILL.md's text for its description.
@@ -215,7 +216,7 @@ function skillRows(list, { projectDir = '', configDir = '', home = os.homedir(),
  * { global: row, folders: [row], claude: whether CLAUDE.md stands in, projectOff }, a row being
  * { file, exists, standsIn } where `standsIn` marks a CLAUDE.md read in place of a missing AGENTS.md. `global.file`
  * is the global AGENTS.md when it is there or nothing stands in for it. folders[0] is `cwd`'s own (its AGENTS.md when
- * neither file is there); the others are only those that are there, nearest first. `version` is OpenCode's
+ * neither file is there); the others are only the folders that have one, nearest first. `version` is OpenCode's
  * ({ major, minor, patch }).
  */
 function instructionFiles({ cwd, configDir, home = os.homedir(), env = process.env, exists = fs.existsSync, platform = process.platform, version = CLAUDE_MD_FROM }) {

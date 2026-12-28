@@ -136,7 +136,8 @@ function writeRollout(home, id, lines) {
  * summary, a function_call or custom_tool_call, a web_search_call), `gapMs` apart when given, a message's and a
  * reasoning summary's text then sent in pieces, so that a picture can catch them arriving. An entry marked `child`
  * answers only a sub-agent's request (one from a conversation other than the first that asked since the queue was
- * filled), and an entry not so marked only the first conversation's. Only a request of a turn, one that gives the model
+ * filled), and an entry not so marked only the first conversation's; a request of a conversation in `state.others`
+ * (those of the other cases, while a case's steps run) takes none. Only a request of a turn, one that gives the model
  * tools, takes an entry; any other (one asking for a conversation's title, say) gets the reply. Each request is kept in
  * `seen` with the conversation it was for, whether it gave tools and what it took, which index.json lists as `model`,
  * marked `dropped` when the client closed its connection before it was answered, as the codex program does with the
@@ -148,7 +149,7 @@ function startModel() {
   let held = null;
   const waiting = [];
   const seen = [];
-  const state = { reply: () => 'Done.', queue: [], first: '' };
+  const state = { reply: () => 'Done.', queue: [], first: '', others: null };
   const sse = (res, type, payload) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...payload })}\n\n`);
   /* The conversation a request is for, from the metadata Codex sends with it. */
   const threadOf = (body) => {
@@ -170,6 +171,10 @@ function startModel() {
     if (last) Object.assign(last, { thread, turn: turnOf(body) });
     if (!state.queue.length) { state.first = ''; return null; }
     if (!turnOf(body)) return null;
+    /* A request of another case's conversation (`state.others`), one that went on by itself after its case was
+       pictured, as a question Codex answers for nobody after a while, takes no entry: they are for the conversation
+       the case sent its message to and for that conversation's sub-agents. */
+    if (thread && state.others instanceof Set && state.others.has(thread.toLowerCase())) { if (last) last.took = "none: another case's conversation"; return null; }
     if (!state.first) state.first = thread;
     const child = !!thread && thread !== state.first;
     const at = state.queue.findIndex((q) => !!(q && typeof q === 'object' && q.child) === child);
@@ -353,6 +358,28 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
   return { cases, model, stop: () => model.close() };
 }
 
+/*
+ * In a page frame: the words of `which` ('log', Agent Tower's #log; 'queued', its queue, which a Codex page lists over
+ * the message box; else the page's body) as innerText gives them, with
+ * every row of Agent Tower's log laid out. That page skips laying out the rows of its log out of sight
+ * (chat/media/chat.css, content-visibility: auto on #log's children), and the browser leaves a skipped row's words out
+ * of innerText, so the words read as the page stands would be those of the rows near its view alone, while the user
+ * finds every row by scrolling. For this one read a sheet adopted by the page (document.adoptedStyleSheets, which the
+ * page's content security policy allows) lays the rows out, and it is gone again before the page next paints. A fold
+ * or a hidden part of a row stays out of the words, as innerText leaves it out. Codex's own page has no #log, and its
+ * words are read as the page stands.
+ */
+const PAGE_TEXT = (which) => {
+  const el = which === 'log' || which === 'queued' ? document.getElementById(which) : document.body;
+  if (!el) return '';
+  const rows = new CSSStyleSheet();
+  rows.replaceSync('#log > * { content-visibility: visible !important; }');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, rows];
+  try { return String(el.innerText || ''); } finally { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== rows); }
+};
+/* A page frame's words, as PAGE_TEXT reads them. */
+const textOf = (frame, which = 'body') => frame.evaluate(PAGE_TEXT, which);
+
 /* The length of a page frame's text and the heights of its scrollers, so that a page still drawing can be told from
    one at rest. */
 const restOf = (frame) => frame.evaluate(() => {
@@ -418,7 +445,7 @@ async function towerFrame(page, id, ready, ms = OPEN_MS) {
         const outer = f.parentFrame();
         const el = outer ? await outer.frameElement() : null;
         if (el && !(await el.isVisible())) continue;
-        if (await f.evaluate((t) => (document.getElementById('log').innerText || '').includes(t), ready)) return f;
+        if ((await textOf(f, 'log')).includes(ready)) return f;
       } catch (_) { /* a frame going away */ }
     }
     return null;
@@ -682,7 +709,7 @@ async function picture(t, file, frame) {
   const el = await page.$(EDITOR);
   const cut = el ? await shotPlace.cutPart(page, el, file, { full }) : { image: null };
   if (!cut.image) fs.copyFileSync(full, file);
-  if (frame) fs.writeFileSync(file.replace(/\.png$/, '.txt'), String(await frame.evaluate(() => document.body.innerText).catch((e) => `not read: ${e.message}`)));
+  if (frame) fs.writeFileSync(file.replace(/\.png$/, '.txt'), String(await textOf(frame).catch((e) => `not read: ${e.message}`)));
   /* And the page's elements, seven levels deep, by tag, id and classes, which says where a part of it went. */
   if (frame) fs.writeFileSync(file.replace(/\.png$/, '.dom.txt'), String(await frame.evaluate(() => {
     const out = [];
@@ -724,8 +751,9 @@ async function boxOf(frame, side) {
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
  *   { wait: text }         waits until the page shows `text`; { wait: { official, tower } } gives each page its own
  *   { allowing: true }     from here on, each wait clicks a button whose words begin with Allow once as soon as it
- *                          shows: for a case that runs a command, which Codex asks about first (on Windows, until
- *                          its sandbox is set up), on both pages
+ *                          shows, before it reads the page: for a case that runs a command, which Codex asks about
+ *                          first (on Windows, until its sandbox is set up; on Linux, where the case runs it outside
+ *                          the sandbox), on both pages
  *   { click: text }        clicks the button, menu item, radio or option (or the element with the role of one) whose
  *                          words, or else aria-label, begin with `text`, the last such on the page; { label } the
  *                          element of that aria-label, the pointer moved onto it first (an icon shown on its row's
@@ -737,20 +765,59 @@ async function boxOf(frame, side) {
  *                          whose words match `words` (a regular expression's source, by default the words Codex's
  *                          page heads its folds of work with) and that holds no other such
  *   { scroll: text }       scrolls the page to `text`, as a mark does
+ *   { drag: <drag> }       makes drag <drag> of lib/dragdrop-probe.js casesFor() on the page (dragIn(); with the drag's
+ *                          `at` 'box', on the message box), and writes what followed (readDrop(), the window's
+ *                          notifications) to <side>-drag-<name>[-box].json
  *   { expect: { side, has, lacks, hasSelector, lacksSelector, whole, what } }   a check of the run (t.check), on `side`
  *                          ('official' or 'tower'; both when not given): the page shows each text of `has` and none of
  *                          `lacks` (a text or a list), and has an element of each selector of `hasSelector` and none of
  *                          `lacksSelector`, and each text of `whole` is the full value of a shown box and fits its
  *                          width, named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
- *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait
+ *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait; a side's
+ *                          { in, text } waits until the part `in` names (PAGE_TEXT) no longer shows it
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
+ *   { measure: name, parts: { <part>: what } }   once the page is at rest, where each part stands (PLACE_OF), written
+ *                          to <side>-<name>.json and noted: `what` is a text, the part being the innermost element
+ *                          drawn that holds it, or { selector }, or a list of those, the first found, or
+ *                          { official, tower }, each page's own
  * Returns the lines of what is missing.
  */
+/* In a page frame: for each part of `parts` (live()'s { measure }, one page's), its box (top, bottom, left, right), its
+   words, and its place in the page's order of elements; null where the page draws no such part. */
+const PLACE_OF = (parts) => {
+  const drawn = (e) => !!e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+  const innermost = (text) => {
+    const all = [...document.querySelectorAll('body *')].filter((e) => drawn(e) && String(e.innerText || '').includes(text));
+    return all.find((e) => !all.some((g) => g !== e && e.contains(g))) || null;
+  };
+  const order = [...document.querySelectorAll('*')];
+  const r2 = (v) => Math.round(v * 10) / 10;
+  const out = {};
+  for (const [name, given] of Object.entries(parts)) {
+    let el = null;
+    for (const w of [].concat(given)) {
+      el = w && typeof w === 'object' ? [...document.querySelectorAll(w.selector)].find(drawn) || null : innermost(String(w));
+      if (el) break;
+    }
+    if (!el) { out[name] = null; continue; }
+    const b = el.getBoundingClientRect();
+    out[name] = { t: r2(b.top), b: r2(b.bottom), l: r2(b.left), r: r2(b.right), words: String(el.innerText || '').trim().slice(0, 120),
+      tag: `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}`,
+      at: order.indexOf(el) };
+  }
+  return out;
+};
+
 async function live(t, frame, side, steps, dir, got) {
   const missing = [];
   const { model } = t.prepared;
   let allowing = false;
   const base = model.turns();
+  /* Every conversation of the other cases, in both pages' copies: a late request of one takes none of this case's
+     entries (startModel()). */
+  const own = String((side === 'official' ? t.current && t.current.officialId : t.current && t.current.towerId) || '').toLowerCase();
+  model.state.others = new Set((t.prepared.cases || []).flatMap((c) => (c.rollouts || []).flatMap((r) => [String(r.id), towerId(r.id)]))
+    .map((id) => id.toLowerCase()).filter((id) => id !== own));
   for (const s of steps) {
     if (s.allowing) allowing = true;
     /* The entries go to the first conversation on this page that asks after they are queued. */
@@ -769,14 +836,17 @@ async function live(t, frame, side, steps, dir, got) {
     /* No click into the box first: it would undo what the key before did (the first Esc that arms the stop). */
     if (s.press) await t.page.keyboard.press(s.press);
     const waitFor = s.wait && (typeof s.wait === 'string' ? s.wait : s.wait[side]);
-    if (waitFor && !(await until(() => frame.evaluate(([x, allow]) => {
-      if (document.body.innerText.includes(x)) return true;
-      if (allow) {
+    /* An approval that shows is answered before the page's words are read, and the words are read once it is gone:
+       Codex's own page shows "Running command" over the approval of the command it asks about, and is then pictured
+       with the command running, as Agent Tower's is. */
+    if (waitFor && !(await until(async () => {
+      const answered = allowing && await frame.evaluate(() => {
         const b = [...document.querySelectorAll('button, [role="button"]')].find((e) => e.offsetParent !== null && String(e.innerText || '').trim().startsWith('Allow once'));
         if (b) b.click();
-      }
-      return false;
-    }, [waitFor, allowing]), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(waitFor)} on the page`);
+        return !!b;
+      }).catch(() => false);
+      return !answered && (await textOf(frame)).includes(waitFor);
+    }, 30000, 300))) missing.push(`${side}: no ${JSON.stringify(waitFor)} on the page`);
     const every = s.clickAll && (typeof s.clickAll === 'string' ? s.clickAll : s.clickAll[side]);
     if (every) {
       await frame.evaluate((w) => {
@@ -808,6 +878,18 @@ async function live(t, frame, side, steps, dir, got) {
       }
     }
     if (s.scroll && !(await scrollToText(t, frame, s.scroll))) missing.push(`${side}: no ${JSON.stringify(s.scroll)} to scroll to`);
+    if (s.drag) {
+      const DD = require('./dragdrop-probe');
+      await t.call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+      const events = await frame.evaluate(DD.dragIn, s.drag).catch((e) => ({ error: e.message }));
+      await new Promise((r) => setTimeout(r, 1800));
+      const after = await frame.evaluate(DD.readDrop).catch((e) => ({ error: e.message }));
+      const notices = await DD.notices(t.page);
+      fs.mkdirSync(dir, { recursive: true });
+      const label = `${s.drag.name}${s.drag.at ? `-${s.drag.at}` : ''}`;
+      fs.writeFileSync(path.join(dir, `${side}-drag-${label}.json`), JSON.stringify({ events, after, notices }, null, 1));
+      console.log(`  note  ${got.case} ${side}, drag ${label}: ${JSON.stringify({ after, notices }).slice(0, 400)}`);
+    }
     const click = s.click && (typeof s.click === 'string' || s.click.label ? s.click : s.click[side]);
     if (click && typeof click === 'object') {
       const target = frame.locator(`[aria-label=${JSON.stringify(click.label)}]`).last();
@@ -827,10 +909,12 @@ async function live(t, frame, side, steps, dir, got) {
       if (!done) missing.push(`${side}: no button ${JSON.stringify(words)} to click`);
     }
     const gone = s.gone && (typeof s.gone === 'string' ? s.gone : s.gone[side]);
-    if (gone && !(await until(() => frame.evaluate((x) => !document.body.innerText.includes(x), gone), 30000, 300))) missing.push(`${side}: ${JSON.stringify(gone)} still on the page`);
+    const goneText = gone && typeof gone === 'object' ? gone.text : gone;
+    const goneIn = gone && typeof gone === 'object' ? gone.in : 'body';
+    if (gone && !(await until(async () => !(await textOf(frame, goneIn)).includes(goneText), 30000, 300))) missing.push(`${side}: ${JSON.stringify(gone)} still on the page`);
     if (s.requests && !(await until(() => model.turns() - base >= s.requests, 90000, 300))) missing.push(`${side}: the model stand-in had ${model.turns() - base} of ${s.requests} requests`);
     if (s.expect && (!s.expect.side || s.expect.side === side)) {
-      const shown = String(await frame.evaluate(() => document.body.innerText).catch(() => ''));
+      const shown = String(await textOf(frame).catch(() => ''));
       const has = [].concat(s.expect.has || []);
       const lacks = [].concat(s.expect.lacks || []);
       const sel = (list) => frame.evaluate((qs) => qs.map((q) => !!document.querySelector(q)), list).catch(() => list.map(() => null));
@@ -846,6 +930,15 @@ async function live(t, frame, side, steps, dir, got) {
       const present = [...lacks.filter((x) => shown.includes(x)), ...lacksSel.filter((q, i) => foundLacks[i] !== false)];
       if (typeof t.check === 'function') t.check(!absent.length && !present.length, `${got.case} ${side}: ${s.expect.what}`, { absent, present });
     }
+    if (s.measure) {
+      await settled(frame, 8000);
+      const parts = Object.fromEntries(Object.entries(s.parts || {}).map(([k, v]) => [k, v && !Array.isArray(v) && typeof v === 'object' && !v.selector ? v[side] : v]).filter(([, v]) => v));
+      const placed = await frame.evaluate(PLACE_OF, parts).catch((e) => ({ error: e.message }));
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, `${side}-${s.measure}.json`), JSON.stringify(placed, null, 2));
+      console.log(`  note  ${got.case} ${side}, ${s.measure}: ${Object.entries(placed).map(([k, v]) => `${k} ${v && typeof v === 'object' ? `${v.t}-${v.b} (#${v.at}, ${v.tag})` : v}`).join('; ')}`);
+      for (const [k, v] of Object.entries(placed)) if (!v) missing.push(`${side}: ${s.measure}: no ${k} on the page`);
+    }
     if (s.picture) {
       await settled(frame, 8000);
       got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame));
@@ -859,15 +952,14 @@ async function live(t, frame, side, steps, dir, got) {
 }
 
 /*
- * A case's checks of Agent Tower's page, each { what, at, has, hasNot, count, title }, made where the picture `at` is
- * taken (by default 'start', the first; else a live step's { picture }, not a mark's): `has` texts the log shows,
- * `hasNot` texts it does not show (its visible text, innerText, so a folded or hidden row's words do not count),
- * `count` { <selector>: n } elements on screen in the log, `title` texts the page's header does not show. Each is a
- * check of the run, named after the case.
+ * A case's checks of Agent Tower's page, each { what, at, in, has, hasNot, count, title }, made where the picture `at` is
+ * taken (by default 'start', the first; else a live step's { picture }, not a mark's): `has` texts the log shows (or the
+ * part `in` names, as PAGE_TEXT reads it: 'queued' for the queue), `hasNot` texts it does not show (`text`, the log's
+ * words as PAGE_TEXT reads them, so a folded or hidden row's words do not count), `count` { <selector>: n } elements on screen in the log, `title` texts the page's header does not show.
+ * Each is a check of the run, named after the case.
  */
-const CHECK_PAGE = ({ has, hasNot, count, title }) => {
+const CHECK_PAGE = ({ has, hasNot, count, title, text }) => {
   const log = document.getElementById('log');
-  const text = log ? log.innerText : '';
   const shown = (e) => !!e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
   const counts = {};
   for (const sel of Object.keys(count || {})) counts[sel] = log ? [...log.querySelectorAll(sel)].filter(shown).length : 0;
@@ -878,7 +970,7 @@ const CHECK_PAGE = ({ has, hasNot, count, title }) => {
 async function checksAt(t, frame, at) {
   for (const k of (t.current && t.current.checks) || []) {
     if ((k.at || 'start') !== at) continue;
-    const r = await frame.evaluate(CHECK_PAGE, { has: k.has, hasNot: k.hasNot, count: k.count, title: k.title }).catch((e) => ({ error: e.message }));
+    const r = await textOf(frame, k.in || 'log').then((text) => frame.evaluate(CHECK_PAGE, { has: k.has, hasNot: k.hasNot, count: k.count, title: k.title, text })).catch((e) => ({ error: e.message }));
     const ok = !r.error && !r.missing.length && !r.present.length && !r.wrong.length && !r.inTitle.length;
     t.check(ok, `cx-compare ${t.current.key}: ${k.what}`, r);
   }
@@ -993,4 +1085,4 @@ async function run(t, part = STEP) {
   await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR, expect: last });
 }
 
-module.exports = { run: ownTabsClosed(run, closeOfficial), closeOfficial, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };
+module.exports = { run: ownTabsClosed(run, closeOfficial), closeOfficial, PAGE_TEXT, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };

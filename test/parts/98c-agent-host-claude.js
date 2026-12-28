@@ -20,6 +20,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const { createRunners } = H('runners.js');
   const remote = H('remote.js');
   const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
+  const { projectName } = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
   const { fakeProgram } = require('./96b-engine-claude.js');
   const until = async (f, ms = 10000, step = 50) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
 
@@ -116,9 +117,15 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     c.dispose();
     const closed = await until(() => !host.records.has(`claude:${c.id}`), 5000);
     eq(!!closed, true, 'let go by its window and with nothing pending, the host closes it after the idle time');
+    /* The stand-in keeps no transcript; one is written as Claude Code's would be, which the conversation opened again
+       is found by and resumes. */
+    const proj = path.join(env.CLAUDE_CONFIG_DIR, 'projects', projectName(fs.realpathSync(cwd)));
+    fs.mkdirSync(proj, { recursive: true });
+    fs.writeFileSync(path.join(proj, `${c.id}.jsonl`), `${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'hello' }] },
+      uuid: `${c.id.slice(0, 24)}000000000001`, parentUuid: null, timestamp: new Date().toISOString(), cwd, sessionId: c.id })}\n`);
     const c2 = await w2.session(c.id);
     const h2 = await c2.history();
-    eq(Array.isArray(h2), true, 'another window opens it again after the host closed it (the stand-in keeps no transcript, so its history is empty)');
+    eq(h2.filter((e) => e.type === 'userMessage').length, 1, 'another window opens it again after the host closed it, from its transcript');
     const seen2 = [];
     c2.on((ev) => seen2.push(ev));
     const end3 = await c2.send('again');

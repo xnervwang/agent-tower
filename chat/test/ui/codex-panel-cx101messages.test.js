@@ -88,7 +88,7 @@ class FakeEl {
 const el = (tag, cls, text) => { const e = new FakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const icon = (n) => el('i', `codicon codicon-${n}`);
 
-const CARD = 'body[data-agent="Codex"] #attachments .att-card.att-paste';
+const CARD = 'body[data-look="codex"] #attachments .att-card.att-paste';
 
 test('the paste card over the message box carries Codex\'s pasted-text mark at 24px in its square', () => {
   const posted = [];
@@ -146,11 +146,11 @@ test('no rule of the message box\'s paste card reaches the chip of a paste on a 
 
 test('the × on each card lets the pointer through until it shows, and takes the pointer once it shows', () => {
   const cases = [
-    { name: 'a paste\'s', base: 'body[data-agent="Codex"] #attachments .att-paste .att-remove',
+    { name: 'a paste\'s', base: 'body[data-look="codex"] #attachments .att-paste .att-remove',
       shown: [`${CARD}:hover .att-remove`, `${CARD}:focus-within .att-remove`] },
-    { name: 'a file range\'s and a whole file\'s', base: 'body[data-agent="Codex"] #attachments .cx-res-remove',
-      shown: ['body[data-agent="Codex"] #attachments .att-card.cx-res:hover .cx-res-remove', 'body[data-agent="Codex"] #attachments .cx-res-remove:focus-visible',
-        'body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover .cx-res-remove'] },
+    { name: 'a file range\'s and a whole file\'s', base: 'body[data-look="codex"] #attachments .cx-res-remove',
+      shown: ['body[data-look="codex"] #attachments .att-card.cx-res:hover .cx-res-remove', 'body[data-look="codex"] #attachments .cx-res-remove:focus-visible',
+        'body[data-look="codex"] #attachments .att-card.cx-file-tile:hover .cx-res-remove'] },
   ];
   for (const c of cases) {
     const base = decls(c.base);

@@ -295,7 +295,7 @@ test('package.json: Accept and Reject Proposed Changes on a Claude Code request\
   const whenOf = (list, id) => list.filter((m) => m.command === id).map((m) => m.when);
   for (const id of ['agentTower.chat.acceptProposedDiff', 'agentTower.chat.rejectProposedDiff']) {
     assert.deepEqual(whenOf(title, id), [`${scheme} && resourcePath in ${PROPOSED_DIFFS_KEY}`]);
-    assert.deepEqual(whenOf(pkg.contributes.menus.commandPalette, id), [`${scheme} && resourcePath in ${PROPOSED_DIFFS_KEY} && isWorkspaceTrusted`]);
+    assert.deepEqual(whenOf(pkg.contributes.menus.commandPalette, id), ['false'], 'left out of the Command Palette: the diff\'s title bar runs it');
   }
   for (const id of ['agentTower.chat.diffAllowOnce', 'agentTower.chat.diffDeny']) {
     assert.deepEqual(whenOf(title, id), [`${scheme} && resourcePath in ${OPEN_DIFFS_KEY} && resourcePath not in ${PROPOSED_DIFFS_KEY}`]);

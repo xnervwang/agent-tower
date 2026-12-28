@@ -75,6 +75,8 @@ function program() {
 module.exports = async ({ eq, tmp, root, wait }) => {
   const C = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
   const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+  /* How long the conversation waits before it counts a record it has not heard as another process's. */
+  const SETTLE = 100;
 
   /* One case: a conversation whose program starts a command in the background in its first turn; with `takeOver`, a
      second conversation takes over the program after that turn, as the next conversation host does. Then the command
@@ -98,7 +100,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const logs = [];
     const make = (prog) => C.createConversation({
       ctx: { env, log: (l) => logs.push(l), channels: () => [{ name: 'Claude Code', program: '/fake/claude', args: [], env: {} }], claudeSettings: () => ({}) },
-      cwd, sessionId: SID, unsent: true, spawn: prog.spawn, program: async () => '/fake/claude', elsewhere: () => null,
+      cwd, sessionId: SID, unsent: true, spawn: prog.spawn, program: async () => '/fake/claude', elsewhere: () => null, staleSettleMs: SETTLE,
     });
     const prog = program();
     const say = prog.say;
@@ -164,7 +166,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     rec({ type: 'user', message: { role: 'user', content: 'From a terminal.' } });
     rec({ type: 'assistant', message: { model: MODEL, id: 'mx', role: 'assistant', content: [{ type: 'text', text: 'From there.' }] } });
     await conv.catchUp();
-    await wait(30);
+    await wait(SETTLE + 300);
     eq(logs.some((l) => l.includes(STALE)), true, `${label}: a turn another process added afterwards still gets the program stopped`);
   };
 

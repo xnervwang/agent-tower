@@ -1,0 +1,21 @@
+{
+ "script": "schedule-task",
+ "files": "schedule-task-host",
+ "env": {
+  "CLAUDE_CODE_SESSION_ID": "5E000000-0000-4000-8000-0000000000A1",
+  "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude-none",
+  "PYTHONPATH": "{ROOT}/sim",
+  "NODE_OPTIONS": "--require {ROOT}/sim/host.js"
+ },
+ "args": [
+  "list",
+  "{ROOT}/data"
+ ],
+ "stdin": "{\"answer\":{\"outcome\":\"listed\",\"tasks\":[{\"name\":\"Build check\",\"id\":\"abcdef012345\",\"revision\":1,\"status\":\"pending\",\"approval\":\"pending\",\"schedule\":\"cron \\\"0 9 * * 1-5\\\"\",\"tz\":\"Europe/Paris\",\"next\":\"2026-01-05T09:00\",\"madeBy\":\"this conversation\",\"prompt\":\"Check\\n the   build.\"},{\"name\":\"Queue\",\"id\":\"0123456789ab\",\"revision\":4,\"status\":\"paused\",\"approval\":\"approved\",\"pausedReason\":\"the user paused it\",\"schedule\":\"every 30 minutes\",\"expiresAt\":\"2026-01-09T00:00\",\"lastRun\":{\"outcome\":\"ok\",\"at\":\"2026-01-02T03:04\"},\"prompt\":\"Look.\"},\"not a task\"]}}\n",
+ "mask": [
+  "\"id\": \"[0-9a-f-]{36}\"",
+  "\"at\": [0-9]+"
+ ]
+}

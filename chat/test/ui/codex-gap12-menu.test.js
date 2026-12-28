@@ -21,7 +21,8 @@ const CH = require('../../media/codex-chrome.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'codex-chrome.css');
+/* codex-chrome.css and the model popup's sheet after it, as a conversation's page loads them. */
+const CSS = read('media', 'codex-chrome.css') + read('media', 'codex-model-popup.css');
 /* The text of the media block opened by `head` and of the rule `sel` in it. */
 function inMedia(head, sel) {
   let at = 0;

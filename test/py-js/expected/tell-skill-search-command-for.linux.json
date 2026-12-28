@@ -1,0 +1,73 @@
+{
+ "calls": [
+  {
+   "value": [
+    "<run skill-search> 11111111-2222-4333-8444-555555555555",
+    false
+   ]
+  },
+  {
+   "value": [
+    "<run skill-search> 'a b'",
+    false
+   ]
+  },
+  {
+   "value": [
+    "<run skill-search> 'it'\"'\"'s'",
+    false
+   ]
+  },
+  {
+   "value": [
+    "<run skill-search> ''",
+    false
+   ]
+  },
+  {
+   "value": [
+    "<run skill-search> ''",
+    false
+   ]
+  },
+  {
+   "value": [
+    "<run skill-search> ''",
+    false
+   ]
+  },
+  {
+   "value": [
+    "<run skill-search> ''",
+    false
+   ]
+  },
+  {
+   "value": [
+    "<run skill-search> ''",
+    false
+   ]
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": [
+    "<run skill-search> 'é'",
+    false
+   ]
+  },
+  {
+   "value": [
+    "<run skill-search> 'a\nb'",
+    false
+   ]
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

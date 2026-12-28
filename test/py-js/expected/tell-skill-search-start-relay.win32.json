@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/11111111-2222-4333-8444-555555555555.skill-search-told": "{\"told\":false}",
+  "data/config.json": "{\"skillSearch\":\"on\",\"quietWhenReplyMatches\":\"^Done\"}",
+  "t.jsonl": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

@@ -1,0 +1,37 @@
+{
+ "calls": [
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "This turn changed 2 things and neither read nor updated the work plan ({ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json). Reconcile it before finishing: add what this turn opened, close what it finished, and leave the rest alone. Reading it and finding nothing owed is a complete answer, but read it in the turn so this can tell. Only the user's word moves a row to \"todo\". This will not be said again until the plan has been written to."
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "not enough values to unpack (expected 5, got 4)",
+   "raised": "ValueError"
+  },
+  {
+   "message": "too many values to unpack (expected 5)",
+   "raised": "ValueError"
+  },
+  {
+   "message": "'nudgeMinChanges'",
+   "raised": "KeyError"
+  }
+ ]
+}

@@ -21,11 +21,12 @@ const tab = require('../../src/host/diagram-tab');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const TOP = path.join(ROOT, '..');
 const SOURCE = fs.readFileSync(path.join(ROOT, 'media', 'mermaid-view.js'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'mermaid-view.css'), 'utf8');
 const BUILD = path.join(TOP, 'node_modules', '@mermaid-js', 'tiny', 'dist', 'mermaid.tiny.js');
 const NO_MODULES = !fs.existsSync(BUILD) ? 'no node_modules' : false;

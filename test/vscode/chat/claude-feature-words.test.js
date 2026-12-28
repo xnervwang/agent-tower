@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests that what test/vscode/chat/ui-features.json says of three Claude Code features holds for the window steps and
+ * Tests that what test/vscode/chat/features/ says of three Claude Code features holds for the window steps and
  * the stand-in claude program as they are:
  *   prompt suggestions  the feature no step reaches names each step whose stand-in turn sends a prompt suggestion, and
  *                       no other step
@@ -21,7 +21,7 @@ const { chatSteps } = require('../../parts/77-ui-features');
 const { CREATES, folderAsked } = require('./helper/stand-in-turns/claude-creates-file');
 
 const TURNS = path.join(__dirname, 'helper', 'stand-in-turns');
-const FEATURES = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-features.json'), 'utf8'));
+const FEATURES = require('./lib/features').load();
 const feature = (id) => FEATURES.find((f) => f.id === id) || {};
 const STEPS = chatSteps(__dirname).byName;
 

@@ -11,8 +11,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { inkRows, cutAnswer, inkOfAnswer } = require('./lib/claude-answer-number-top');
+const palette = require('../../../chat/test/ui/palette');
 
-const CARD = [43, 43, 43], FILL = [195, 84, 34], RING = [89, 125, 175], INK = [255, 255, 255];
+const CARD = [43, 43, 43], FILL = palette.rgb(palette.colour('claude-code', 'deep')), RING = [89, 125, 175], INK = [255, 255, 255];
 /* A lit one-line answer as readAnswers gives it: 8px of padding at its left, 5px at its top, a 16px column for its
    number, a line 18px high, its words from 30.5px. */
 const ANSWER = Object.freeze({ padLeft: 8, padTop: 5, borderTop: 0, number: { width: 16 }, lineHeight: 18, width: 168.5, height: 27.99,

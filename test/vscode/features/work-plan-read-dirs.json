@@ -1,0 +1,13 @@
+{
+  "id": "work-plan-read-dirs",
+  "what": "A source's plans in a folder it names in planReadDirs(), as while another copy of its agent's work plan plugin keeps them: the Work plan view and planSummary read them from there, a change there shows without Refresh, and the plan in the source's own folder is left as it was",
+  "steps": [
+    "plan-read-dir"
+  ],
+  "looks": [
+    "plan-read-dir"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

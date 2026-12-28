@@ -1,0 +1,13 @@
+{
+  "id": "state-stores",
+  "what": "What Agent Tower keeps in VS Code's global and workspace state: every key in the store the table of states gives it, the Amazon Bedrock key in neither, and the work plan plugin's copies in one folder for the whole machine",
+  "steps": [
+    "state-stores"
+  ],
+  "looks": [
+    "state-stores-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

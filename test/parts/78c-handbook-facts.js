@@ -1,0 +1,103 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Statements of the handbook in docs/ and the README that the code decides, each read against the code it describes:
+ * which agents a supervisor of each agent can start and suggest answers for, when the token mode is first asked for,
+ * what /tasks opens on a Claude Code page, that a Claude Code conversation keeps its own permission mode, what a
+ * supervisor's icon is in the Supervisor panel, where the chat page's scheduled task cards are and which buttons they
+ * have, that a Commands table of commands left out of the Command Palette says so, which card the agent map's tables
+ * leave out, and how the 100 active conversations of a supervisor's list limit it.
+ */
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ eq, root }) => {
+  const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+  const doc = (name) => read(path.join('docs', name));
+  /* The section of `text` under the heading `head` (any level), up to the next heading of the same or a higher level. */
+  const section = (text, head) => {
+    const lines = text.split('\n');
+    const at = lines.findIndex((l) => /^#{1,6} /.test(l) && l.replace(/^#+ /, '') === head);
+    if (at < 0) return '';
+    const level = lines[at].match(/^#+/)[0].length;
+    const end = lines.findIndex((l, i) => i > at && /^#{1,6} /.test(l) && l.match(/^#+/)[0].length <= level);
+    return lines.slice(at, end < 0 ? lines.length : end).join('\n');
+  };
+  const docs = fs.readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md'));
+
+  /* A supervisor opens a conversation of any agent in supervising.AGENTS; only those in NOT_TEMPORARY cannot be
+     temporary, whichever agent the supervisor is. */
+  const supervising = read('shared/plugin/hooks/supervising.js');
+  const agents = Object.keys(JSON.parse(supervising.match(/const AGENTS = (\{[^}]*\});/)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"')));
+  const notTemp = JSON.parse(supervising.match(/const NOT_TEMPORARY = (\[[^\]]*\]);/)[1].replace(/'/g, '"'));
+  eq([agents.length > 1, notTemp], [true, ['antigravity']], 'supervising.js lets a supervisor open any agent, and Antigravity conversations cannot be temporary');
+  const onlyOwn = docs.flatMap((f) => doc(f).split('\n').filter((l) => /Antigravity \[?supervisor\]?(?:\([^)]*\))? (?:starts|opens) only Antigravity/i.test(l)).map(() => f));
+  eq(onlyOwn, [], 'no page says an Antigravity supervisor starts only Antigravity conversations');
+
+  /* Every agent's supervisor can suggest an answer: steward-relay.js --draft for Claude Code and Antigravity, the
+     supervise_draft tool for Codex and OpenCode. */
+  const drafts = [read('shared/plugin/claude/steward-relay.js').includes('--draft'),
+    read('chat/codex-plugin/agent-work-plan/hooks/plan-mcp.js').includes("name: 'supervise_draft'"),
+    read('chat/opencode-plugin/agent-work-plan/index.js').includes("name: 'supervise_draft'")];
+  eq(drafts, [true, true, true], 'the supervisors of all four agents have a way to suggest an answer');
+  const someSuggest = docs.flatMap((f) => doc(f).split(/(?<=[.!?])\s+|\n+/).filter((s) => /suggest/i.test(s) && /answer/i.test(s)
+    && /(?:Only a |^A )Claude Code or Antigravity \[?supervisor/.test(s)).map((s) => `${f}: ${s.slice(0, 80)}`));
+  eq(someSuggest, [], 'no page says only Claude Code and Antigravity supervisors suggest answers');
+
+  /* With the chat pages, the token mode is asked for on the card the first message sent from a chat page puts up
+     (src/token-choice.js); the notice at start is only for an extension without them, and Agent Tower has them. */
+  eq([/if \(opts\.chat \|\|/.test(read('src/token-choice.js')), /tokenMode: tokenChoice\.create, chat: true/.test(read('extension.js'))], [true, true],
+    'Agent Tower asks for the token mode on its chat pages and not as it starts');
+  const atStart = ['README.md', 'docs/getting-started.md'].flatMap((f) => read(f).split('\n')
+    .filter((l) => /token mode/i.test(l) && /(?:starts for the first time|first time it starts|first time Agent Tower starts)/i.test(l)).map(() => f));
+  eq(atStart, [], 'the README and Getting started tie the first token mode choice to the first message, not to the first start');
+
+  /* On a Claude Code page /tasks and /workflows open the map's dialog over the page (chat/media/chat.js openMap). */
+  const claudeDoc = doc('claude.md');
+  const tasksRow = claudeDoc.split('\n').find((l) => l.startsWith('| `/tasks`')) || '';
+  eq([/dialog/.test(tasksRow), /Open the \[Agent map\]\([^)]*\) from the background pill under the message box, or type `\/tasks`/.test(claudeDoc)], [true, false],
+    "claude.md says /tasks opens the Agent map's list in a dialog");
+
+  /* Each Claude Code conversation keeps the mode it was last in, and starts again in it (src/engines/claude/index.js,
+     choices.js). */
+  eq(/else if \(id === 'mode'\) choices\.set\(c\.id, \{ mode: value \}\)/.test(read('src/engines/claude/index.js')), true, 'a mode picked for a Claude Code conversation is kept for it');
+  eq(/--permission-mode/.test(section(claudeDoc, 'Permission modes')), true, "claude.md's Permission modes says each conversation starts again in its own mode");
+
+  /* The Supervisor panel draws a supervisor's chat tab icon after its title: its agent's square with the crown in place
+     of the letter (src/supervisors/view.js stewardIcon, chat/src/host/logo.js TAB_STEWARD). */
+  eq(/crown in place of (?:the|its) letter/.test(section(doc('supervisor.md'), 'Read the panel')), true, "the Supervisor panel's page says what a supervisor's icon is");
+
+  /* The chat page's scheduled task cards are in the map's list and have the buttons of chat/media/scheduled-tasks.js
+     ACTS; the Scheduled tasks view's row also has Show All Runs. */
+  const acts = Object.values(JSON.parse(read('chat/media/scheduled-tasks.js').match(/const ACTS = Object\.freeze\((\{[^}]*\})\)/)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"')));
+  const inMap = section(doc('scheduled-tasks-manage.md'), 'In the Agent map');
+  eq([acts.filter((a) => !inMap.includes(`**${a}**`)), /same buttons as a row/.test(inMap), /\/tasks/.test(inMap), /Show All Runs/.test(inMap) === !acts.includes('Show All Runs')],
+    [[], false, true, true], "the Agent map's scheduled task cards are placed and their buttons named as the page draws them");
+
+  /* A Commands table that lists a command left out of the Command Palette says so, or points to the table of
+     docs/settings.md, which says where else each command is. */
+  const pkg = JSON.parse(read('package.json'));
+  const nls = JSON.parse(read('package.nls.json'));
+  const palette = pkg.contributes.menus.commandPalette || [];
+  const titleOf = (c) => (/^%(.+)%$/.test(c.title) ? nls[c.title.slice(1, -1)] : c.title);
+  const hidden = new Set(pkg.contributes.commands.filter((c) => (palette.find((m) => m.command === c.command) || {}).when === 'false').map(titleOf));
+  const unsaid = docs.filter((f) => f !== 'settings.md').filter((f) => {
+    const s = section(doc(f), 'Commands');
+    const rows = s.split('\n').map((l) => (l.match(/^\| \*\*([^*]+)\*\* \|/) || [])[1]).filter(Boolean);
+    return rows.some((t) => hidden.has(t.startsWith('Agent Tower: ') ? t : `Agent Tower: ${t}`)) && !s.includes('](settings.md#commands)');
+  });
+  eq(unsaid, [], 'a Commands table with a command left out of the Command Palette links the Commands table of settings.md');
+
+  /* The agent map's tables leave out the conversation's own card (chat/media/agent-map-tables.js). */
+  eq(/info\.kind === 'me'\) continue/.test(read('chat/media/agent-map-tables.js')), true, "the agent map's tables have no row for the conversation's own card");
+  const tableLine = doc('chat.md').split('\n').find((l) => /has a row in a table/.test(l)) || '';
+  eq(/except the conversation's own\b|own card/.test(tableLine), true, "chat.md says the conversation's own card has no row in the tables");
+
+  /* No conversation joins a list with MAX_ACTIVE active ones, and one on it that becomes active again stays, so a list
+     can have more (src/supervisors/table.js). */
+  eq(/one already on it that becomes active again stays/.test(read('src/supervisors/table.js')), true, 'a list can go past its active limit');
+  eq(/can have at most \d+ active conversations/.test(doc('supervisor.md')), false, "supervisor.md puts the active limit on joining a list, as the table does");
+};

@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/keep.txt": "x"
+ },
+ "status": 2,
+ "stderr": "Not registered: C:\\proc\\self\\cwd\\data does not exist; register a path once it is made.\n",
+ "stdout": ""
+}

@@ -182,21 +182,25 @@ function create(host, opts = {}) {
   };
   /* The command that makes the same change by hand has to be the one this operation was trying to make: offering
      32 -> 1000000 to someone whose restore failed sends them the wrong way. */
-  const stuck = async (failed, from, to) => {
+  const stuck = async (failed, from, to, local) => {
     if (failed[0].why === 'locked') {
       noticeTime.warning(vscode, 'Another window is changing VS Code\'s request limit. Try again in a minute.');
       return;
     }
-    const how = webviewLimit.byHand(failed[0].install, process.platform, from, to);
+    const install = failed[0].install;
+    const how = webviewLimit.byHand(install, process.platform, from, to);
     const denied = /NoPermissions|EACCES|EPERM/.test(failed[0].why);
     const why = denied ? 'no permission to write the file' : failed[0].why;
-    /* The desktop app can retry an editor's save of a file on the client with the reader's password; the web one cannot. */
+    /* The desktop app can retry an editor's save with the reader's password, but only for a file of the file scheme
+       (VS Code's elevated file service): not in the browser, and not in a remote window, where the client's file is
+       reached through the vscode-local scheme. */
     const web = vscode.UIKind && vscode.env.uiKind === vscode.UIKind.Web;
-    const editable = denied && !web && typeof vscode.workspace.openTextDocument === 'function';
-    const pick = await noticeTime.warning(vscode, `Could not change VS Code's request limit (${why}). To change it yourself: ${how}`,
+    const editable = denied && !web && local && typeof vscode.workspace.openTextDocument === 'function';
+    const pick = await noticeTime.warning(vscode, `Could not change VS Code's request limit (${why}). To change it yourself, `
+      + `${webviewLimit.howToRun(install, process.platform)}: ${how}`,
       ...(editable ? [EDIT_BUTTON, COPY_BUTTON] : [COPY_BUTTON]));
     if (pick === COPY_BUTTON) await vscode.env.clipboard.writeText(how);
-    else if (pick === EDIT_BUTTON) await editInEditor(failed[0].install, from, to);
+    else if (pick === EDIT_BUTTON) await editInEditor(install, from, to);
   };
   const editInEditor = async (install, from, to) => {
     try {
@@ -216,8 +220,10 @@ function create(host, opts = {}) {
       const editor = await vscode.window.showTextDocument(doc, { preview: false });
       if (editor && typeof editor.revealRange === 'function') editor.revealRange(range);
       say(`webview request limit: ${install.root} ${from} -> ${to} made in an editor, left for the reader to save`);
-      noticeTime.info(vscode, `The request limit reads ${to} in the editor; save the file, choose Retry as Root `
-        + '(or Retry as Admin) when VS Code offers it, enter your password, then quit and reopen VS Code.');
+      const retry = webviewLimit.retryLabel(install, process.platform);
+      const allow = retry === 'Retry as Admin' ? 'allow the change when Windows asks' : 'enter your password';
+      noticeTime.info(vscode, `The request limit reads ${to} in the editor; save the file, choose ${retry} when VS Code offers it, `
+        + `${allow}, then quit and reopen VS Code.`);
     } catch (e) {
       noticeTime.warning(vscode, `Could not open the file to change the request limit (${(e && e.message) || e}).`);
     }
@@ -227,7 +233,7 @@ function create(host, opts = {}) {
   const recover = async (at, failed, from, to) => {
     const again = await look(at);
     if (again.some((i) => i.restored)) say('webview request limit: after the failure, ' + tell(again));
-    await stuck(failed, from, to);
+    await stuck(failed, from, to, !!at.local);
   };
   /* What find() came back with, as three different things: no installation located at all, one whose file does not
      name the limit the way this build knows, and the limits actually read. */
@@ -244,7 +250,10 @@ function create(host, opts = {}) {
     say('webview request limit: ' + tell(installs));
     const mode = cfg().get(SETTING, 'ask');
     if (mode === 'leave') return;
-    const low = installs.filter((i) => i.limit === webviewLimit.OLD);
+    /* Nothing can change a snap's files, so there is nothing to ask about or offer for one. */
+    const sealed = installs.filter((i) => i.limit === webviewLimit.OLD && webviewLimit.readOnly(i.root));
+    if (sealed.length) say(`webview request limit: ${sealed.map((i) => i.root).join('; ')} is a snap installation, read-only, left alone`);
+    const low = installs.filter((i) => i.limit === webviewLimit.OLD && !webviewLimit.readOnly(i.root));
     if (!low.length) return;
     const linux = low.every((i) => webviewLimit.platformOf(i.root, process.platform) === 'linux');
     if (mode !== 'raise' || linux) {
@@ -272,7 +281,7 @@ function create(host, opts = {}) {
     if (dropped(mine)) { say('webview request limit: the check was dropped, it is no longer wanted'); return; }
     /* Read again: the reader took their time, and in the meantime another window may have raised it, or VS Code may
        have been updated under us. */
-    const again = (await look(at)).filter((i) => i.limit === webviewLimit.OLD);
+    const again = (await look(at)).filter((i) => i.limit === webviewLimit.OLD && !webviewLimit.readOnly(i.root));
     if (!again.length) { say('webview request limit: nothing left at ' + webviewLimit.OLD); return; }
     const { failed, done } = await change(at, again, webviewLimit.OLD, webviewLimit.NEW, mine);
     if (done) {

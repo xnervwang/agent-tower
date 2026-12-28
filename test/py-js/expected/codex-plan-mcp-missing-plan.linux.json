@@ -1,0 +1,8 @@
+{
+ "files": {
+  "codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.json": "{\n  \"format\": 1,\n  \"nodes\": [\n    {\n      \"title\": \"Port the parser\",\n      \"state\": \"doing\",\n      \"opened\": \"<masked>\",\n      \"since\": \"<masked>\",\n      \"children\": [],\n      \"note\": \"now\"\n    }\n  ],\n  \"brief\": {\n    \"summary\": \"What it is for\",\n    \"summaryAt\": \"<masked>\",\n    \"status\": {\n      \"doing\": \"a\",\n      \"progress\": \"b\",\n      \"next\": \"c\"\n    },\n    \"statusAt\": \"<masked>\"\n  }\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"There is no plan at {ROOT}/codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.json yet. Adding a row starts one.\"}], \"isError\": true}}\n{\"jsonrpc\": \"2.0\", \"id\": 2, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"summary written (14 of 400 wide)\"}], \"isError\": false}}\n{\"jsonrpc\": \"2.0\", \"id\": 3, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"status written\"}], \"isError\": false}}\n{\"jsonrpc\": \"2.0\", \"id\": 4, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"row 1 added: doing\"}], \"isError\": false}}\n{\"jsonrpc\": \"2.0\", \"id\": 5, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"row 1: still doing\"}], \"isError\": false}}\n"
+}

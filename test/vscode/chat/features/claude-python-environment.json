@@ -1,0 +1,12 @@
+{
+  "id": "claude-python-environment",
+  "what": "The Python environment the Python extension has selected for each folder, given to the Claude Code engine for the programs it starts (agentTower.chat.claude.usePythonEnvironment)",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.claude.usePythonEnvironment"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The window test has no Python extension, and its only claude program is a stand-in that plays one turn of three calls (claude-tool-rows). chat/test/host/claude-python.test.js covers what the window reports and when, test/parts/96m-engine-claude-program.js the environment a program starts with."
+}

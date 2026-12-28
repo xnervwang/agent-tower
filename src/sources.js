@@ -49,7 +49,7 @@ const MAX_STEWARDS = 20;
 const MAX_STEWARD_ENTRIES = 200;
 const MAX_STEWARD_TITLE = 200;
 /* How many entries are read from each array of a managedBy() answer. */
-const MAX_MANAGED = 100;
+const MAX_MANAGED = 1000;
 
 /* Why a registration was refused, as `code` in the result of registerSource(). */
 const REFUSED = {
@@ -164,12 +164,52 @@ function extensionOf(source) {
   return typeof id === 'string' && /^[\w-]+\.[\w-]+$/.test(id) ? id : '';
 }
 
-function logoOf(source) {
-  const logo = get(source, 'logo');
+/* { light, dark } file paths of `pair`, { light, dark } of file Uris, one standing for the other when only it is given;
+   null for neither. */
+function themeFiles(pair) {
   const file = (u) => { const f = get(u, 'fsPath'); return typeof f === 'string' && f ? f : ''; };
-  const light = file(get(logo, 'light')), dark = file(get(logo, 'dark'));
+  const light = file(get(pair, 'light')), dark = file(get(pair, 'dark'));
   if (!light && !dark) return null;
   return { light: light || dark, dark: dark || light };
+}
+
+function logoOf(source) {
+  return themeFiles(get(source, 'logo'));
+}
+
+/* The states a source's row icons are given for (rowIcons): a started conversation's, as its tab icons draw them, then
+   those of one not started, each of which the started state it names stands in for when the source leaves it out. */
+const ROW_ICON_STATES = Object.freeze(['stopped', 'working', 'waiting', 'background', 'closed', 'closedWorking', 'closedWaiting']);
+const ROW_ICON_STAND_IN = Object.freeze({ closed: 'stopped', closedWorking: 'working', closedWaiting: 'waiting' });
+/* A supervisor's icon of each of those states: 'steward' and the state's name with a capital, as stewardWorking, the
+   names the chat pages draw them under (chat/src/host/logo.js stewardOf). */
+const stewardIconOf = (state) => `steward${state.charAt(0).toUpperCase()}${state.slice(1)}`;
+const STEWARD_ICON_STATES = Object.freeze(ROW_ICON_STATES.map(stewardIconOf));
+/* The icon the New bar's agent button and its menu draw in place of `closed` while the source's agent cannot start a
+   conversation because its program is not installed; a source gives it only then (chat/src/host/logo.js MISSING). */
+const MISSING_ICON = 'missing';
+/* `icons`' files for each of ROW_ICON_STATES under the name `nameOf` gives it, each of the three not started taking the
+   started state's it stands for when left out: { [name]: { light, dark } }, or null unless the first four are there. */
+function iconFilesOf(icons, nameOf) {
+  const out = {};
+  for (const state of ROW_ICON_STATES) {
+    const stand = ROW_ICON_STAND_IN[state];
+    const files = themeFiles(get(icons, nameOf(state))) || (stand ? out[nameOf(stand)] : null) || null;
+    if (!files) return null;
+    out[nameOf(state)] = files;
+  }
+  return out;
+}
+/* The icons of the source's rows in the session list, one for each state: { [state]: { light, dark } } of file paths, or
+   null unless it gives the first four. A supervisor's of each state (STEWARD_ICON_STATES) come after them when the
+   source gives the first four of those; a supervisor's row draws them. Last, MISSING_ICON when the source gives it. */
+function rowIconsOf(source) {
+  const icons = get(source, 'rowIcons');
+  const out = iconFilesOf(icons, (state) => state);
+  if (!out) return null;
+  Object.assign(out, iconFilesOf(icons, stewardIconOf));
+  const missing = themeFiles(get(icons, MISSING_ICON));
+  return missing ? Object.assign(out, { [MISSING_ICON]: missing }) : out;
 }
 
 function planFileOf(source, sessionId) {
@@ -298,7 +338,7 @@ function conversation(raw) {
   const doing = ACTIVITIES.includes(activity) ? activity : activityOfState(state);
   return {
     sessionId,
-    title: titleMarks.withMarks(typeof title === 'string' ? title.slice(0, 500) : '', { steward }),
+    title: titleMarks.withMarks(typeof title === 'string' ? title.slice(0, 500) : ''),
     steward,
     cwd: typeof cwd === 'string' ? cwd : '',
     state,
@@ -310,9 +350,14 @@ function conversation(raw) {
     lastReplyAt: moment(get(raw, 'lastReplyAt')),
     lastUserAt: moment(get(raw, 'lastUserAt')),
     lastTurnByUser: get(raw, 'lastTurnByUser') !== false,
+    /* A supervisor's message for the user started its latest turn, in which the user typed nothing; kept only when
+       true. */
+    ...(get(raw, 'lastTurnBySupervisor') === true ? { lastTurnBySupervisor: true } : {}),
     hasPlan: hasPlan === true,
     /* Closing its page ends none of its work (docs/protocol.md, Conversations); kept only when true. */
     ...(get(raw, 'outlivesPage') === true ? { outlivesPage: true } : {}),
+    /* Its program has stopped though its page is open (docs/protocol.md, Conversations); kept only when false. */
+    ...(get(raw, 'alive') === false ? { alive: false } : {}),
     /* When its latest turn ended, when that turn answered with quiet replies only, which lastReplyAt leaves out; kept only
        when given. */
     ...(moment(get(raw, 'quietAt')) > 0 ? { quietAt: moment(get(raw, 'quietAt')) } : {}),
@@ -515,6 +560,6 @@ async function prefill(source, sessionId, text, waitMs) {
 
 module.exports = {
   PROTOCOL, ACCEPTS, FEATURES, STATES, ACTIVITIES, MAX_ID, MAX_CONVERSATIONS, MAX_STEWARDS, MAX_STEWARD_TITLE, MAX_MANAGED, REFUSED,
-  emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf,
+  emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf, rowIconsOf, stewardIconOf, ROW_ICON_STATES, STEWARD_ICON_STATES, MISSING_ICON,
   planFileOf, planDirOf, planReadDirsOf, noticeOf, stewardOf, stewardsOf, managedBy, keepsStewards, prefill, PREFILL_OUTCOMES, timeZoneOf, conversation, conversations, Registry, Focus,
 };

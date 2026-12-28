@@ -19,9 +19,10 @@ const kit = require('../../media/kit.js');
 const { ChatPanel, contextEventOf, CONTEXT_FRESH_MS } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 async function until(ok, what) {
   const end = Date.now() + 5000;

@@ -1,0 +1,13 @@
+{
+  "id": "claude-list-other-panel",
+  "what": "A Claude Code conversation that Claude Code's own panel has open in another VS Code window is drawn open in another window: the window icon at its end, its hover naming another VS Code window and its folder",
+  "steps": [
+    "claude-list-other-panel"
+  ],
+  "looks": [
+    "claude-list-other-panel-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,32 @@
+{
+ "files": {
+  "cache/searches.jsonl": "{<masked>, \"keywords\": [\"a\", \"b\"], \"results\": [[\"x\", 1.25], [\"y\", 2]]}\nnot json\n{<masked>, \"keywords\": [], \"results\": []}\n\n{<masked>, \"keywords\": [\"c\"], \"results\": [[\"z\", 0.05], [\"w\", 0.15], [\"v\", 2.25]]}\n",
+  "cat.json": "[{\"name\": \"first\", \"path\": \"s/a-basic\"}, {\"path\": \"s/b-block/SKILL.md\", \"invoke\": \"plugin:b-block\"}, {\"path\": \"~/home-skill\"}, {\"path\": \"s/does-not-exist/SKILL.md\"}, {\"name\": \"no path\"}, 5, {\"name\": 7, \"path\": \"s/c-quoted/SKILL.md\", \"invoke\": \"plugin:c-quoted\"}, {\"name\": \"\", \"path\": \"s/./d-multi/../d-multi/SKILL.md\"}]",
+  "config.json": "{\"exclude\": [\"hidden-one\", 5, null, true]}",
+  "home/home-skill/SKILL.md": "---\nname: home-skill\ndescription: under the home folder test\n---\n",
+  "list.skills": "{\"format\": 1, \"agent\": \"claude-code\", \"skills\": [{\"name\": \"j-cjk\", \"path\": \"s/j-cjk/SKILL.md\"}, {\"name\": \"h-greek\", \"path\": \"s/h-greek/SKILL.md\", \"invoke\": \"x:h-greek\"}, {\"name\": \"skill-search\", \"path\": \"s/a-basic/SKILL.md\", \"invoke\": \"agent-work-plan:skill-search\"}, {\"name\": \"gone\", \"path\": \"s/gone/SKILL.md\"}, {\"name\": \"first\", \"path\": \"s/i-numbers/SKILL.md\"}]}",
+  "s/a-basic/SKILL.md": "---\nname: a-basic\ndescription: Extract text from PDF files and test them\n---\n# Basic skill\n\n```\n# not a heading inside a fence\n```\n~~~~\n## also not a heading\n~~~~\n<!-- a comment\n# hidden heading -->\n## Second heading ##\n#\nBody text about testing and skills.\n",
+  "s/b-block/SKILL.md": "---\nname: b-block # the name\n# a comment line\ndescription: >\n  Folded block\n  across lines\n\n  with a test\nnotes: |-\n  kept\n  literal\n---\nBody.\n",
+  "s/c-quoted/SKILL.md": "---\nname: 'it''s quoted'\ndescription: \"Caf\\u00e9 \\\"quoted\\\" path\\\\x\\ttab test\"\n---\nQuoted body.\n",
+  "s/d-multi/SKILL.md": "---\n  indented first\nname: d-multi\ndescription: a plain value\n  that continues # with a comment\n  # comment only\n  on more lines test\nname: d-multi-again\nnot a key line\ntitle: \"unclosed\n---\nBody.\n",
+  "s/e-noclose/SKILL.md": "---\nname: e-noclose\ndescription: never closed test\n",
+  "s/f-crlf/SKILL.md": "﻿---\nname: f-crlf\ndescription: Windows line endings test\n---\n# Heading\rLone CR test\n",
+  "s/h-greek/SKILL.md": "---\nname: h-greek\ndescription: ΟΔΟΣ ΣΟΦΙΑ İstanbul no break ｆｕｌｌ ｗｉｄｔｈ idea　space nelx\n---\nBody.\n",
+  "s/i-numbers/SKILL.md": "---\nname: i-numbers\ndescription: 2026 0 10 1 skills class gas 0 2026\n---\n42 7 test\n",
+  "s/j-cjk/SKILL.md": "---\nname: j-cjk\ndescription: 去 AI 味 检查中文 テスト ひらがな 한국어 𠀀𠀁\n---\n去AI味 again\n",
+  "s/k-long/SKILL.md": "---\nname: k-long\ndescription: word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word abc😀😀😀 tail test words\n---\n",
+  "s/m-nofm/SKILL.md": "# Only a heading\nNo frontmatter test.\n",
+  "s/o/.hidden/SKILL.md": "---\nname: hidden\ndescription: never found test\n---\n",
+  "s/o/references/x/SKILL.md": "---\nname: ref\ndescription: never found test\n---\n",
+  "s/p-dir/SKILL.md/inner/SKILL.md": "---\nname: inner\ndescription: under a folder named SKILL.md test\n---\n",
+  "s/plugin-hidden/SKILL.md": "---\nname: plugin:hidden-one\ndescription: excluded by the configuration test\n---\n",
+  "s/skillfind/SKILL.md": "---\nname: skillfind\ndescription: excluded by default test\n---\n",
+  "s/tie-a/SKILL.md": "---\nname: same\ndescription: identical tie text\n---\nTie body.\n",
+  "s/tie-z/SKILL.md": "---\nname: same\ndescription: identical tie text\n---\nTie body.\n",
+  "s/tie-😀/SKILL.md": "---\nname: same\ndescription: identical tie text\n---\nTie body.\n",
+  "s/tie-！/SKILL.md": "---\nname: same\ndescription: identical tie text\n---\nTie body.\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "2023-11-14 22:13  a b\n    -> x(1.2), y(2.0)\n2023-11-14 23:13  \n    -> no match\n2023-11-15 00:13  c\n    -> z(0.1), w(0.1), v(2.2)\n"
+}

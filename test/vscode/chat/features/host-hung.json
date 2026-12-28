@@ -1,0 +1,20 @@
+{
+  "id": "host-hung",
+  "what": "With agentTower.chat.runInBackground on, the conversation host stops answering (its process stopped) while a Claude Code conversation's turn runs, and the window reloads: the next host takes the lock but neither opens the conversation nor starts a second program of it, and the conversation's tab says that an earlier background process, named by its process number, has it, with a button to end that process. Once that process goes on it hands the conversation over one at a time, the turn ends there once, and it exits. Stopped again and not going on, it is ended from the button once the dialog that names it is confirmed, and the conversation is taken over with the same program, its turn ending once. Linux and macOS: Windows has no way to stop a process this way",
+  "steps": [
+    "host-hung"
+  ],
+  "looks": [
+    "hg1-held",
+    "hg2-ask"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

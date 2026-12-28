@@ -17,10 +17,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { STYLES } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 
 /* Each rule of a sheet: its selectors, one string each, and its declarations as a map. */
 function rules(css) {
@@ -49,7 +50,7 @@ function splitList(s) {
   return out;
 }
 const SHEET_RULES = rules(SHEET);
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 /* The declarations of the rule of the sheet with `selector` among its selectors. */
 function decls(selector) {
   const r = SHEET_RULES.find((x) => x.selectors.includes(selector));
@@ -66,7 +67,7 @@ test('every rule is for Claude Code and OpenCode pages only, except the rules fo
   /* A shell call's box is drawn the same on every agent's page (body[data-agent]); a Codex page sets its colours on the
      shell call's row. */
   const shell = (s) => /\.tool\.cc-shell/.test(s) && !/cc-live/.test(s) && (s.startsWith('body[data-agent] ') || s.startsWith('body[data-agent]:not(.vscode-high-contrast) ')
-    || /^body[.\w-]*\[data-agent="Codex"\] \.tool\.cc-shell$/.test(s));
+    || /^body[.\w-]*\[data-look="codex"\] \.tool\.cc-shell$/.test(s));
   /* The rail with no room over an open request (rail-over.js) is hidden on every agent's page. */
   const railBy = (s) => s === 'body #rail.rail-by';
   for (const r of SHEET_RULES) for (const s of r.selectors) assert.ok(s.startsWith(PAGE) || shell(s) || railBy(s), s);
@@ -163,7 +164,7 @@ test('an open MCP call\'s Request keeps its own caret and the row shows no other
 });
 
 test('the counts are what the page writes for a change (chat.js changeLabel)', () => {
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /parts\.push\(el\('span', 'n-add', `\+\$\{change\.added\}`\)\);/);
   assert.match(page, /parts\.push\(el\('span', 'n-del', `-\$\{change\.removed\}`\)\);/);
 });
@@ -201,7 +202,7 @@ test('on a log 700px wide or wider Open diff is drawn only where it covers neith
 });
 
 test('the buttons are the ones the page puts on an edit\'s and a command\'s row (chat.js)', () => {
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /entry\.diffAct = el\('button', 'tool-act tool-open-diff'\);/);
   assert.match(page, /entry\.copyCmd = el\('button', 'tool-act tool-copy'\);/);
   assert.match(page, /entry\.head\.append\(entry\.name, entry\.summary, entry\.dir, entry\.from, entry\.state, el\('span', 'chev'\), entry\.exit, entry\.bgBtn, entry\.diffAct, entry\.artifactAct, entry\.copyCmd\);/);

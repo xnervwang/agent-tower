@@ -1,0 +1,8 @@
+{
+ "files": {
+  "codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d1.json": "{\n  \"format\": 1,\n  \"nodes\": [\n    {\n      \"title\": \"Fix ��� ��� the parser\",\n      \"state\": \"doing\",\n      \"opened\": \"<masked>\",\n      \"since\": \"<masked>\",\n      \"children\": [],\n      \"note\": \"café\"\n    }\n  ]\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"row 1 added: doing\"}], \"isError\": false}}\n{\"jsonrpc\": \"2.0\", \"id\": 2, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"row 1: still doing\"}], \"isError\": false}}\n"
+}

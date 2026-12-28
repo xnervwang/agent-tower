@@ -15,10 +15,11 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test('a card names the file, its type and a selection\'s lines; a picture by its file shows small', () => {
   assert.deepEqual(P.attachmentCard({ kind: 'file', name: 'README.md', path: '/w/app/README.md' }),
@@ -169,7 +170,7 @@ test('on a Claude Code or OpenCode page your words draw a file named with an @ a
   assert.doesNotMatch(PAGE, /box\.append\(fold, entry\.less, entry\.att\)/, 'a Codex page too');
   assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text, true, item\.command === true\)\);/);
   const words = /function userWords\(text, shaped = true, recorded = false\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(words, /if \(AGENT !== 'Codex'\) \{\n\s*for \(const m of P\.userMentions\(s\)\) if \(!marks\.some\(\(c\) => c\.code && m\.start < c\.end && c\.start < m\.end\)\) marks\.push\(m\);/,
+  assert.match(words, /if \(LOOK === 'panel'\) \{\n\s*for \(const m of P\.userMentions\(s\)\) if \(!marks\.some\(\(c\) => c\.code && m\.start < c\.end && c\.start < m\.end\)\) marks\.push\(m\);/,
     'only beside Codex\'s page, and not in `code`');
   assert.match(PAGE, /const chip = target\.closest\('\.msg\.user \.mention-chip'\);\n\s*if \(chip && chip\.dataset\.path\) \{ api\.postMessage\(\{ type: 'openFile', path: chip\.dataset\.path, line: Number\(chip\.dataset\.line\) \|\| 0, col: 0 \}\); return; \}/);
   assert.match(PAGE, /if \(e\.target\.matches && e\.target\.matches\('\.msg\.user \.mention-chip'\) && \(e\.key === 'Enter' \|\| e\.key === ' '\)\) \{ e\.preventDefault\(\); e\.target\.click\(\); return; \}/);

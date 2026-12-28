@@ -69,9 +69,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
   /* The page's line of it: no label in front, and the row knows it is the usage limit's. */
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
-  const ended = (error) => vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'turnEnd', turnId: 't1', reason: 'error', at: 2, error }], vm.initialState(), 3)
+  const ended = (error, engine) => vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'turnEnd', turnId: 't1', reason: 'error', at: 2, error }], vm.initialState(), 3)
     .items.filter((it) => it.kind === 'notice').map((it) => [it.level, it.text, it.errorKind || null]);
-  eq([ended({ kind: 'usageLimit', message: "You've hit your usage limit. Try again later." }), ended({ kind: 'throttled', message: 'Slow down' })],
+  eq([ended({ kind: 'usageLimit', message: "You've hit your usage limit. Try again later." }, 'codex'), ended({ kind: 'throttled', message: 'Slow down' }, 'opencode')],
     [[['info', "You've hit your usage limit. Try again later.", 'usageLimit']], [['error', 'Throttled: Slow down', null]]],
     'the page\'s line of a turn stopped at the usage limit is the sentence alone, information as on Codex\'s page and marked as the usage limit\'s; other limits keep their label');
 

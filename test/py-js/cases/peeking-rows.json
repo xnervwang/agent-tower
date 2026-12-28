@@ -1,0 +1,834 @@
+{
+  "module": "peeking",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "calls": [
+    {
+      "function": "project_folder",
+      "args": [
+        "/work/x.y_z"
+      ]
+    },
+    {
+      "function": "project_folder",
+      "args": [
+        "C:\\Users\\me\\a b"
+      ]
+    },
+    {
+      "function": "project_folder",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "project_folder",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "project_folder",
+      "args": [
+        5
+      ]
+    },
+    {
+      "function": "project_folder",
+      "args": [
+        "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    },
+    {
+      "function": "project_folder",
+      "args": [
+        "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    },
+    {
+      "function": "project_folder",
+      "args": [
+        "/café/😀x"
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        1700000000000
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        1700000000999.9
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        0
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        -5
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        true
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        "1700000000000"
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        8640000000000000.0
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        1e+17
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        6.7e+19
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        6.8e+19
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        1e+300
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        1e+22
+      ]
+    },
+    {
+      "function": "utc",
+      "args": [
+        253402300800000
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user",
+          "message": {
+            "content": "hi"
+          }
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user",
+          "message": {
+            "content": " 　\n"
+          }
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user",
+          "isMeta": true,
+          "message": {
+            "content": "hi"
+          }
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user",
+          "isSidechain": true,
+          "message": {
+            "content": "hi"
+          }
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "assistant",
+          "message": {
+            "content": "hi"
+          }
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "x"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "x"
+              },
+              {
+                "type": "tool_result"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user",
+          "message": {
+            "content": [
+              {
+                "type": "image"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user"
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user",
+          "message": null
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user",
+          "message": "text"
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user",
+          "message": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        {
+          "type": "user",
+          "message": 5
+        }
+      ]
+    },
+    {
+      "function": "is_prompt",
+      "args": [
+        "a row"
+      ]
+    },
+    {
+      "function": "content_text",
+      "args": [
+        "  hi there  "
+      ]
+    },
+    {
+      "function": "content_text",
+      "args": [
+        [
+          {
+            "type": "text",
+            "text": " a "
+          },
+          {
+            "type": "text",
+            "text": 5
+          },
+          {
+            "type": "text"
+          },
+          {
+            "type": "image",
+            "text": "q"
+          },
+          "str",
+          {
+            "type": "text",
+            "text": true
+          },
+          {
+            "type": "text",
+            "text": 1.5
+          },
+          {
+            "type": "text",
+            "text": [
+              "l",
+              2
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "function": "content_text",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "content_text",
+      "args": [
+        5
+      ]
+    },
+    {
+      "function": "content_text",
+      "args": [
+        []
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        {
+          "rowSource": "local"
+        }
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        {
+          "rowSource": "recorded"
+        }
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        {
+          "rowSource": 0
+        }
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        {
+          "commandMode": "bash"
+        }
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        {
+          "commandMode": "prompt",
+          "rowSource": null
+        }
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        {
+          "isMeta": true
+        }
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        {
+          "origin": {
+            "kind": "human"
+          }
+        }
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        {
+          "origin": {
+            "kind": "peer"
+          }
+        }
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        {
+          "origin": "human"
+        }
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        {
+          "origin": {}
+        }
+      ]
+    },
+    {
+      "function": "queued_typed",
+      "args": [
+        "att"
+      ]
+    },
+    {
+      "function": "queued_text",
+      "args": [
+        {
+          "type": "attachment",
+          "timestamp": "2026-12-01T10:02:00Z",
+          "attachment": {
+            "type": "queued_command",
+            "prompt": "typed while it ran",
+            "timestamp": "2026-12-01T10:02:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "function": "queued_text",
+      "args": [
+        {
+          "type": "attachment",
+          "timestamp": "2026-12-01T10:02:00Z",
+          "attachment": {
+            "type": "queued_command",
+            "prompt": [
+              {
+                "type": "text",
+                "text": "a"
+              },
+              {
+                "type": "text",
+                "text": "b"
+              }
+            ],
+            "timestamp": "2026-12-01T10:02:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "function": "queued_text",
+      "args": [
+        {
+          "type": "attachment",
+          "timestamp": "2026-12-01T10:02:00Z",
+          "attachment": {
+            "type": "queued_command",
+            "prompt": "from a task",
+            "timestamp": "2026-12-01T10:02:00Z",
+            "rowSource": "recorded"
+          }
+        }
+      ]
+    },
+    {
+      "function": "queued_text",
+      "args": [
+        {
+          "type": "attachment",
+          "timestamp": "2026-12-01T10:02:00Z",
+          "attachment": {
+            "type": "queued_command",
+            "prompt": "in a side chain",
+            "timestamp": "2026-12-01T10:02:00Z"
+          },
+          "isSidechain": true
+        }
+      ]
+    },
+    {
+      "function": "queued_text",
+      "args": [
+        {
+          "type": "attachment",
+          "attachment": "x"
+        }
+      ]
+    },
+    {
+      "function": "queued_text",
+      "args": [
+        {
+          "type": "attachment",
+          "attachment": {
+            "type": "other",
+            "prompt": "x"
+          }
+        }
+      ]
+    },
+    {
+      "function": "queued_text",
+      "args": [
+        {
+          "type": "user"
+        }
+      ]
+    },
+    {
+      "function": "prompt_text",
+      "args": [
+        {
+          "type": "attachment",
+          "timestamp": "2026-12-01T10:02:00Z",
+          "attachment": {
+            "type": "queued_command",
+            "prompt": "queued words",
+            "timestamp": "2026-12-01T10:02:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "function": "prompt_text",
+      "args": [
+        {
+          "type": "user",
+          "timestamp": "2026-12-01T10:00:00Z",
+          "message": {
+            "role": "user",
+            "content": " typed words "
+          }
+        }
+      ]
+    },
+    {
+      "function": "prompt_text",
+      "args": [
+        {
+          "type": "user",
+          "timestamp": "2026-12-01T10:00:00Z",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "blocks"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "function": "prompt_text",
+      "args": [
+        {
+          "type": "assistant",
+          "timestamp": "2026-12-01T10:01:00Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "reply"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "function": "prompt_text",
+      "args": [
+        {
+          "type": "attachment"
+        }
+      ]
+    },
+    {
+      "function": "said_of",
+      "args": [
+        {
+          "attachment": {
+            "source_uuid": "u1",
+            "timestamp": "2026-01-02T03:04:05.678Z"
+          },
+          "uuid": "u2",
+          "timestamp": "2026-01-02T09:09:09Z"
+        }
+      ]
+    },
+    {
+      "function": "said_of",
+      "args": [
+        {
+          "uuid": "u3",
+          "timestamp": "2026-01-02T03:04:05Z"
+        }
+      ]
+    },
+    {
+      "function": "said_of",
+      "args": [
+        {
+          "uuid": 5,
+          "timestamp": 1700000000
+        }
+      ]
+    },
+    {
+      "function": "said_of",
+      "args": [
+        {
+          "uuid": "u4",
+          "timestamp": 1.5
+        }
+      ]
+    },
+    {
+      "function": "said_of",
+      "args": [
+        {
+          "attachment": "x",
+          "uuid": "u",
+          "timestamp": "T1T2T3"
+        }
+      ]
+    },
+    {
+      "function": "said_of",
+      "args": [
+        {
+          "attachment": {
+            "timestamp": ""
+          },
+          "timestamp": "2026-02-03T04:05:06+00:00 and more"
+        }
+      ]
+    },
+    {
+      "function": "said_of",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "said_of",
+      "args": [
+        5
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        "Sent by the supervisor \"Codex supervisor\" (codex:019a-Thread1) for the user:\nRun it again."
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        "Sent by the supervisor (aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa) for the user:\nAnd the writer."
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        "From your lead supervisor \"Release\": I hand you over."
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        "  From your new lead supervisor \"New one\" (x): hello"
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        "From your lead supervisor \"A \\\"quoted\\\" one\": x\": y"
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        "From your lead supervisor \"a\rb\": x"
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        "From your lead supervisor \"a b\": x"
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        "From your lead supervisor \"a\nb\": x"
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        "Typed by the user."
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "sent_by",
+      "args": [
+        5
+      ]
+    },
+    {
+      "function": "said_lines",
+      "args": [
+        [
+          [
+            "2026-01-01 00:00:00",
+            "hi\nthere"
+          ],
+          [
+            "",
+            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          [
+            "2026-01-02 00:00:00",
+            "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          ]
+        ]
+      ]
+    },
+    {
+      "function": "said_lines",
+      "args": [
+        [
+          [
+            "2026-01-01 00:00:00",
+            "Sent by the supervisor \"Lead\" (aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa) for the user:\nGo."
+          ]
+        ]
+      ]
+    },
+    {
+      "function": "said_lines",
+      "args": [
+        []
+      ]
+    },
+    {
+      "function": "said_lines",
+      "args": [
+        [
+          [
+            "a",
+            "b",
+            "c"
+          ]
+        ]
+      ],
+      "python_below": "3.14"
+    },
+    {
+      "function": "said_lines",
+      "args": [
+        [
+          [
+            "a"
+          ]
+        ]
+      ]
+    }
+  ]
+}

@@ -25,9 +25,10 @@
  * its own first. start(steps) plays a turn the agent begins by itself, with no user message, once nothing else plays.
  *
  * With opts.holds, a message sent during a turn is held as OpenCode's engine holds one (src/opencode/index.js): a
- * userMessage with `held` and an id of its own (`ownId`) at once, and a `queue` event naming the held ones; its turn
- * gives the userMessage again under that id. takeBack(id) withdraws one ('takenBack'), sendNow(id) stops the turn
- * that plays so that they go next, abort() drops them ('discarded') and dispose() lets them go ('unsent').
+ * userMessage with `held` and an id of its own (`ownId`) at once, with the attachments its turn's userMessage names,
+ * and a `queue` event naming the held ones; its turn gives the userMessage again under that id. takeBack(id) withdraws
+ * one ('takenBack'), sendNow(id) stops the turn that plays so that they go next, abort() drops them ('discarded') and
+ * dispose() lets them go ('unsent').
  */
 
 const TIMED = new Set(['turnStart', 'userMessage', 'toolCall', 'toolResult', 'turnEnd']);
@@ -195,8 +196,14 @@ function createFakeConversation(opts = {}) {
         return true;
       },
       queueActions: () => ({ takeBack: true, sendNow: true }),
-      queued: () => queue.filter((job) => job.heldId).map((job) => ({ messageId: job.heldId, text: job.text, attachments: [] })),
+      queued: () => queue.filter((job) => job.heldId).map((job) => ({ messageId: job.heldId, text: job.text, attachments: carried(job) })),
     });
+  }
+
+  /* What went with a message: the attachments its turn's userMessage names, none when its turn names none. */
+  function carried(job) {
+    const shown = (job.steps || []).find((s) => s && s.type === 'userMessage' && Array.isArray(s.attachments));
+    return shown ? shown.attachments : [];
   }
 
   /* Ends the turn that plays; what waits in the queue plays next. */
@@ -214,7 +221,8 @@ function createFakeConversation(opts = {}) {
       queue.push(job);
       if (holds && !job.own) {
         job.heldId = `held:${++heldNo}`;
-        fake.emit({ type: 'userMessage', text: job.text, messageId: job.heldId, ownId: true, held: true });
+        const att = carried(job);
+        fake.emit({ type: 'userMessage', text: job.text, messageId: job.heldId, ownId: true, held: true, ...(att.length ? { attachments: att } : {}) });
         fake.emit(queueEvent());
       }
     } else playing = play(job);

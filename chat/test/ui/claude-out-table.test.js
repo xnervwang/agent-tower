@@ -17,9 +17,10 @@ const OT = require('../../media/claude-out-table.js');
 const OL = require('../../media/claude-out-lines.js');
 const { OUTPUTS } = require('../../../test/vscode/chat/helper/stand-in-turns/claude-call-outputs.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-table.css'), 'utf8');
 const LINES = OL.trimmed(OUTPUTS.listing.output).split('\n');
 

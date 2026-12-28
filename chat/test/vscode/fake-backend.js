@@ -13,10 +13,17 @@
  * for a window test that makes a turn of its own; the lines before it are the message's words, which name the
  * conversation. Sessions and the events each one emitted are kept in
  * fake-backend.json in the chat pages' folder (chat/src/paths.js: AGENT_TOWER_CHAT_HOME, else ~/.agent-tower-chat), so a
- * reloaded window finds them again.
+ * reloaded window finds them again. Several processes may have that file at once (the window's extension host, the
+ * conversation host, a window test that reads or writes it), so each backend keeps what it last read or wrote in memory
+ * and reads the file again only once its inode, size or modification time says it changed; each change is written at
+ * once.
+ * Each conversation says what it still waits for in a `pending` event, as OpenCode's does (REPORTS_PENDING): its
+ * commands in the background and its subagents that run, sent whenever that list changes, at the end of each turn, and
+ * to a listener that comes while no turn runs; it goes to the listeners alone, not into the session's events.
  *
  * With AGENT_TOWER_CHAT_FAKE_DEMO=1 each session also offers what a real OpenCode 2 does: a mode and an effort to
- * pick, three slash commands, images, PDF and text files, workspace files and selections in a message, and rewinding to
+ * pick (a session started with an effort, createSession `effort`, starts at it, and an effort preferred with
+ * preferEffort() is taken when the next model is set, as the OpenCode engine takes one), three slash commands, images, PDF and text files, workspace files and selections in a message, and rewinding to
  * before a message. A message with images, files or selections gets a reply that describes them (an image by the colour
  * of its first pixel, a PDF by its size, a file by its text). The message shows each PDF and text file under the name
  * the real backend gives it (src/opencode/index.js documentBlocks), and a Pasted text with its words, as an engine that
@@ -33,6 +40,12 @@
  * its own, never with the script's next turn. A supervisor's notice or hand-off, and a notice Agent Tower sends the
  * conversation itself, gets a short reply too.
  * With AGENT_TOWER_CHAT_FAKE_PLAIN=1, for a window test with several agents, a new session has no demo turns.
+ * AGENT_TOWER_CHAT_FAKE_RELEASE in the environment OpenCode is started with (agentTower.chat.opencode.environment,
+ * which a window test sets for a window of its own) names a file, for a step that holds a turn only until it has done
+ * what it needs the turn for: a "Wait <n> seconds, then reply with only the word <w>." turn then ends its wait the
+ * first time that file says something other than it did when the wait began, and replies with <w>. The file is read
+ * every RELEASE_POLL_MS, the same on every system; n seconds remain the longest wait. Without the variable the turn
+ * waits all n seconds.
  * AGENT_TOWER_CHAT_FAKE_REWIND, with DEMO, plays an engine whose rewind offers more than OpenCode's (src/engines/contract.js
  * rewindModes): a comma-separated list of 'both', 'conversation' and 'code', and 'forks' among them for one that goes on
  * in a new conversation, as Claude Code's panel does, 'slow' for a staging of the code that takes a second. Its staging only works out what goes back and answers as Claude
@@ -47,7 +60,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { createFakeConversation, demoTurns, streamText } = require(path.join(__dirname, '..', 'ui', 'fake-conversation.js'));
-const messageLine = require(path.join(__dirname, '..', '..', 'src', 'shared', 'message-line.js'));
+const messageLine = require(path.join(__dirname, '..', '..', '..', 'src', 'message-line.js'));
 const mapper = require(path.join(__dirname, '..', '..', 'src', 'opencode', 'mapper.js'));
 /* A retry event for `attempt` in `waitMs` after OpenCode 2's `error` ({ type, message, status }), as the real backend
    maps it, without `at`: playing it gives it its time. */
@@ -76,6 +89,17 @@ const REWIND_MODES = REWIND_LIST.filter((m) => ['both', 'conversation', 'code'].
 const REWIND_FORKS = REWIND_LIST.includes('forks');
 const REWIND_SLOW_MS = REWIND_LIST.includes('slow') ? 1000 : 0;
 const SLOW_MS = 400;
+/* The time between two steps of a session's turn (fake-conversation.js stepMs). */
+const STEP_MS = 60;
+/* The variable of OpenCode's environment that names the release file, and how often a wait reads it: each read is
+   followed by a { wait } step of the rest, after the step gap. */
+const RELEASE_VAR = 'AGENT_TOWER_CHAT_FAKE_RELEASE';
+const RELEASE_POLL_MS = 100;
+/* What the release file says now: '' when it is not there, null when it cannot be read just now (Windows refuses a read
+   for a moment while another process, such as a virus scanner, has the file open). */
+function releaseText(file) {
+  try { return fs.readFileSync(file, 'utf8'); } catch (e) { return e && e.code === 'ENOENT' ? '' : null; }
+}
 const COMMANDS = [
   { name: 'compact', description: 'Summarize the conversation to make room in the context window' },
   { name: 'init', description: 'Write an AGENTS.md for this project' },
@@ -283,14 +307,14 @@ function pngColour(buf) {
   } catch (_) { return ''; }
 }
 
-/* What a message carried, as the real backend shows it on the message (src/opencode/index.js fileBlocks), and the lines
-   of a reply that says what each was. */
+/* What a message carried, as the real backend shows it on the message (src/opencode/index.js send: a picture with its
+   data, as mapper.js imageAttachment gives it, and fileBlocks), and the lines of a reply that says what each was. */
 function received(extra) {
   const attachments = [];
   const lines = [];
   for (const img of (extra && Array.isArray(extra.images) ? extra.images : [])) {
     const name = String(img.name || 'image');
-    attachments.push({ kind: 'image', name });
+    attachments.push(mapper.imageAttachment(name, img.mediaType, typeof img.data === 'string' ? img.data : ''));
     const colour = pngColour(Buffer.from(String(img.data || ''), 'base64'));
     lines.push(`${name} (${img.mediaType}) is ${colour ? `a ${colour} image` : 'an image'}.`);
   }
@@ -362,25 +386,32 @@ function playedSteps(text) {
   return Array.isArray(steps) && steps.length && steps.every((x) => x && typeof x === 'object' && !Array.isArray(x)) ? steps : null;
 }
 const readText = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (_) { return null; } };
+/* `x` as it reads back from the sessions' file: what goes into the sessions kept in memory, or comes out of them to a
+   caller, is a copy of its own, as each read of the file gave one. */
+const clone = (x) => JSON.parse(JSON.stringify(x));
 
 /*
- * Runs the plugin's own `script` with `args`, `asked` on its standard input, under the Python the extension found
- * (launcher.json beside the scripts) as the plugin does, and resolves to what it prints. The message and supervisor
- * scripts write a request and wait for its answer.
+ * Runs the plugin's own `script` with `args`, `asked` on its standard input, with the Node the extension recorded, as
+ * the plugin does (opencode-plugin/agent-work-plan/index.js startOf()): Agent Tower's Node launcher, and on Windows the
+ * program of this machine's record, started directly (src/node-launcher.js). It resolves to what the script prints.
+ * The message and supervisor scripts write a request and wait for its answer.
  */
 function pluginScript(script, asked, args = [], not = 'Not sent') {
   const hooks = path.join(chatHome(), 'opencode-plugin', 'agent-work-plan', 'hooks');
-  let words = ['python3'];
-  try {
-    const w = JSON.parse(fs.readFileSync(path.join(hooks, 'launcher.json'), 'utf8')).row;
-    if (Array.isArray(w) && w.length && w.every((x) => typeof x === 'string' && x)) words = w;
-  } catch (_) { /* python3 */ }
+  const launcher = require(path.join(__dirname, '..', '..', '..', 'src', 'node-launcher.js'));
+  let command = launcher.launcherPath();
+  const env = { ...process.env };
+  if (process.platform === 'win32') {
+    let lines = [];
+    try { lines = fs.readFileSync(path.join(launcher.binDir(), launcher.NODES, launcher.machineName()), 'utf8').replace(/\r/g, '').split('\n'); } catch (_) { /* none */ }
+    command = lines[0] || process.execPath;
+    if (lines[0] ? (lines[1] || '').trim() === 'electron' : !!process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1';
+  }
   return new Promise((resolve) => {
     let out = '';
     let child;
     try {
-      child = require('child_process').spawn(words[0], [...words.slice(1), path.join(hooks, script), ...args],
-        { env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1' }, windowsHide: true });
+      child = require('child_process').spawn(command, [path.join(hooks, script), ...args], { env, windowsHide: true });
     } catch (e) { resolve(`${not}: ${e.message}`); return; }
     child.stdout.on('data', (d) => { out += d; });
     child.on('error', (e) => resolve(`${not}: ${e.message}`));
@@ -390,10 +421,10 @@ function pluginScript(script, asked, args = [], not = 'Not sent') {
   });
 }
 /* The plugin's message_conversation tool ({ kind, session, to, text }). */
-const messageTool = (asked) => pluginScript('message-tool.py', asked);
+const messageTool = (asked) => pluginScript('message-tool.js', asked);
 /* The plugin's supervise_* tools ({ kind, session, ...the tool's parameters }), with the plans folder as the plugin
    passes it. */
-const superviseTool = (asked) => pluginScript('supervise-tool.py', asked, [path.join(chatHome(), 'plans')], 'Not done');
+const superviseTool = (asked) => pluginScript('supervise-tool.js', asked, [path.join(chatHome(), 'plans')], 'Not done');
 /* The plugin's set_title tool ({ title, asked }) for `session`, played as the plugin's retitle() plays it
    (chat/opencode-plugin/agent-work-plan/index.js): the request in <plans>/retitle/, then the window's answer beside it,
    in the tool's words. */
@@ -468,6 +499,8 @@ const PROMPTS = [
   [/^Use the supervise_manage tool to (take|drop) (\S+)\.$/, (m, t) => supervising(t, 'manage', { op: m[1], key: m[2] }, /^Done/)],
   [/^Use the supervise_manage tool to turn (all|new) (on|off)\.$/, (m, t) => supervising(t, 'manage', { op: m[1], value: m[2] }, /^Done/)],
   [/^Use the supervise_peek tool to read (\S+)\.$/, (m, t) => supervising(t, 'peek', { key: m[1] }, /^(?!Not done)/)],
+  /* supervise_open in a new worktree, as a supervisor asks for one. */
+  [/^Use the supervise_open tool to open (.+?) in the new worktree (\S+) with this message: ([\s\S]+)$/, (m, t) => supervising(t, 'open', { folder: m[1], worktree: m[2], text: m[3] }, /^Opened/)],
   [/^Use the list_conversations tool\.$/, (m, t) => {
     const call = t.id('msg');
     return [
@@ -497,9 +530,16 @@ const PROMPTS = [
         { type: 'toolResult', id: call, content: said, isError: !/^Renamed:/.test(said) }, ...streamText(/^Renamed:/.test(said) ? 'Renamed.' : 'It was not renamed.', 12)]),
     ];
   }],
-  /* A retry of a rate-limited call, from the error OpenCode 2 gives for it, which mapper.js retryEvent maps to a
-     reason. */
+  /* A retry of a call the server is overloaded for, from the error OpenCode 2 gives for it, which mapper.js retryEvent
+     maps to a reason. */
   [/^Retry once, then reply with only the word (\w+)\.$/, (m) => [
+    retryOf(2, 4000, { type: 'provider.unknown', message: 'Overloaded (fake backend)', status: 529 }),
+    { wait: 2500 },
+    { type: 'retry', attempt: 0 },
+    ...streamText(m[1], 12),
+  ]],
+  /* A retry of a rate-limited call: no reason, and the provider's words as the cause, as OpenCode's TUI shows them. */
+  [/^Retry once after a rate limit, then reply with only the word (\w+)\.$/, (m) => [
     retryOf(2, 4000, { type: 'provider.rate-limit', message: 'Too many requests (fake backend)', status: 429 }),
     { wait: 2500 },
     { type: 'retry', attempt: 0 },
@@ -516,6 +556,11 @@ const PROMPTS = [
   [/^Fail with a model the provider does not serve\.$/, () => [
     { wait: 300 },
     { type: 'turnEnd', reason: 'error', error: { kind: 'modelNotEnabled', message: 'The provided model identifier is invalid. (fake backend)' } },
+  ]],
+  /* A turn a limit of the account's stopped, as OpenCode's engine ends one that OpenCode failed with provider.quota. */
+  [/^Stop at a usage limit\.$/, () => [
+    { wait: 300 },
+    { type: 'turnEnd', reason: 'error', error: { kind: 'usageLimit', message: 'You exceeded your current quota (fake backend)' } },
   ]],
   /* A turn whose program quits while it writes, in the words OpenCode's engine gives for it (src/opencode/client.js). */
   [/^Write a little, then quit\.$/, () => [
@@ -649,7 +694,7 @@ const PROMPTS = [
   ]],
   [/^Reply with exactly (?:the following line and nothing else, and do not use any tool|this line and nothing else): ([\s\S]+)$/, (m) => streamText(m[1], 24)],
   [/^Reply with only the word (\w+)\.$/, (m) => streamText(m[1], 12)],
-  [/^Wait (\d{1,2}) seconds, then reply with only the word (\w+)\.$/, (m) => [{ wait: Number(m[1]) * 1000 }, ...streamText(m[2], 12)]],
+  [/^Wait (\d{1,2}) seconds, then reply with only the word (\w+)\.$/, (m, t) => [t.wait(Number(m[1]) * 1000), ...streamText(m[2], 12)]],
   [/^\/compact$/, () => [
     { type: 'compaction', status: 'running' },
     { wait: 300 },
@@ -729,9 +774,39 @@ function createOpenCode(opts = {}) {
   const inHost = typeof (opts && opts.spawn) === 'function';
   /* The program agentTower.chat.opencode.path names, as the extension starts it and restart() changes it. */
   let binaryPath = opts && typeof opts.binaryPath === 'string' ? opts.binaryPath : '';
+  /* The release file the environment names (RELEASE_VAR), as OpenCode is started with it and restart() changes it. */
+  const releaseOf = (env) => String((env && typeof env === 'object' && env[RELEASE_VAR]) || '');
+  let releaseFile = releaseOf(opts && opts.env);
   const file = path.join(chatHome(), 'fake-backend.json');
-  const read = () => { try { return JSON.parse(retried(() => fs.readFileSync(file, 'utf8'))); } catch (_) { return { sessions: {} }; } };
-  const write = (db) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(`${file}.tmp`, JSON.stringify(db)); retried(() => fs.renameSync(`${file}.tmp`, file)); };
+  /* The sessions as this backend last read or wrote the file, { db, key }, key naming the file they came from: its
+     device, inode, size and modification time, which a write by any process changes (a rename puts in a new inode, a
+     write in place a new size or time). A read finds the file as it was and gives the same sessions; a write keeps the
+     sessions it wrote with the key of the file it renamed into place. Each new file is written under a name of this
+     process's, so that two processes writing at once do not write into one file. */
+  let kept = null;
+  const keyOf = (st) => `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}`;
+  const tmpFile = `${file}.${process.pid}.tmp`;
+  const read = () => {
+    let st;
+    try { st = retried(() => fs.statSync(file, { bigint: true })); } catch (_) { kept = null; return { sessions: {} }; }
+    if (kept && kept.key === keyOf(st)) return kept.db;
+    try {
+      const fd = retried(() => fs.openSync(file, 'r'));
+      try {
+        const now = fs.fstatSync(fd, { bigint: true });
+        const db = JSON.parse(fs.readFileSync(fd, 'utf8'));
+        kept = { db, key: keyOf(now) };
+        return db;
+      } finally { fs.closeSync(fd); }
+    } catch (_) { kept = null; return { sessions: {} }; }
+  };
+  const write = (db) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(tmpFile, JSON.stringify(db));
+    const st = fs.statSync(tmpFile, { bigint: true });
+    retried(() => fs.renameSync(tmpFile, file));
+    kept = { db, key: keyOf(st) };
+  };
   const listeners = new Set();
   const changed = (sessionId) => { for (const fn of [...listeners]) { try { fn({ sessionId }); } catch (_) { /* the others still run */ } } };
   const live = new Map();
@@ -782,8 +857,8 @@ function createOpenCode(opts = {}) {
     };
     const copyBefore = (db, s, messageId) => {
       const now = Date.now();
-      const copy = { ...s, id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: s.title ? `${s.title} (fork)` : '', createdAt: now, lastActiveAt: now,
-        lastUserAt: 0, lastReplyAt: 0, cost: 0, tokensIn: 0, tokensOut: 0, viewed: 0, archived: 0, forkOf: s.id, events: eventsBefore(s, messageId), writes: [] };
+      const copy = { ...clone(s), id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: s.title ? `${s.title} (fork)` : '', createdAt: now, lastActiveAt: now,
+        lastUserAt: 0, lastReplyAt: 0, cost: 0, tokensIn: 0, tokensOut: 0, viewed: 0, archived: 0, forkOf: s.id, events: clone(eventsBefore(s, messageId)), writes: [] };
       delete copy.staged;
       db.sessions[copy.id] = copy;
       return copy;
@@ -805,7 +880,7 @@ function createOpenCode(opts = {}) {
         if (mode === 'conversation') return { messageId, tracked: false, files: [], conversationOnly: true, ...(REWIND_FORKS ? { forks: true } : {}) };
         const failed = failedBackups(s, messageId);
         return { messageId, tracked: true, files, insertions: changes.reduce((n, f) => n + f.additions, 0), deletions: changes.reduce((n, f) => n + f.deletions, 0),
-          modes: s.staged.modes, ...(failed ? { skippedForFailedBackup: failed } : {}), ...(REWIND_FORKS && mode !== 'code' ? { forks: true } : {}) };
+          modes: s.staged.modes.slice(), ...(failed ? { skippedForFailedBackup: failed } : {}), ...(REWIND_FORKS && mode !== 'code' ? { forks: true } : {}) };
       },
       async rewindClear(id) {
         const { db, s } = session(id);
@@ -851,13 +926,17 @@ function createOpenCode(opts = {}) {
     };
   }
 
+  /* The conversation of session `saved`, a copy of the record as it was when the conversation opened, which its
+     history() gives. */
   function handle(saved) {
     /* OpenCode 2 loads a session on the effort its last turn ran with, as a recorded session/load answer shows. */
     const picked = { mode: 'build', effort: saved.variant || 'default' };
+    /* An effort preferEffort() named, taken when the next model is set. */
+    let preferred = '';
     const messageId = () => `msg_${crypto.randomBytes(8).toString('hex')}`;
     const plain = process.env.AGENT_TOWER_CHAT_FAKE_PLAIN === '1';
     /* A message sent during a turn is held as OpenCode's engine holds one. */
-    const c = createFakeConversation({ turns: saved.events.length || plain ? [] : demoTurns(), stepMs: 60, messageId, holds: true,
+    const c = createFakeConversation({ turns: saved.events.length || plain ? [] : demoTurns(), stepMs: STEP_MS, messageId, holds: true,
       turnStart: () => ({ ...(picked.effort !== 'default' ? { effort: picked.effort } : {}), mode: picked.mode }) });
     let model = saved.model || MODELS[0].id;
     let asking = 0;
@@ -865,12 +944,30 @@ function createOpenCode(opts = {}) {
     let current = '';
     /* The calls running in the foreground that runInBackground() can move, by id: each ends its wait, true once moved. */
     const movable = new Map();
+    /* A wait of `ms` that ends early the first time `release` says something other than it did when the wait began: a
+       step that reads the file, then a short { wait } step and itself again until the time is up. The waits are the
+       conversation's own, so a stop, Send now and closing end it as they end any wait of the turn. */
+    const releasedWait = (ms, release) => () => {
+      /* What it says as the wait begins, read again while Windows refuses the read for a moment. */
+      let seen = '';
+      try { seen = retried(() => fs.readFileSync(release, 'utf8')); } catch (_) { seen = ''; }
+      const end = Date.now() + ms;
+      const look = () => {
+        const now = releaseText(release);
+        const left = end - Date.now();
+        if ((now !== null && now !== seen) || left <= 0) return null;
+        return [{ wait: Math.min(left, Math.max(1, RELEASE_POLL_MS - STEP_MS)) }, look];
+      };
+      return look();
+    };
     let seq = 0;
     const t = {
       session: saved.id,
       cwd: saved.cwd,
       option: (id) => picked[id] || '',
       id: (kind) => `ci-${kind}-${++seq}`,
+      /* A step that waits `ms`: with a release file, one that ends sooner once the file changes (releasedWait). */
+      wait: (ms) => (releaseFile ? releasedWait(ms, releaseFile) : { wait: ms }),
       write: (file, text) => writeFile(saved.id, current, file, text),
       child: (title) => addChild(saved, title),
       later: (ms, steps) => { setTimeout(() => { if (!c.disposed) c.start(steps); }, ms); },
@@ -932,18 +1029,54 @@ function createOpenCode(opts = {}) {
       }
       return body !== null ? streamText('Noted; on it.', 12) : null;
     };
+    /* What it still waits for once its turn is over, as OpenCode's engine lists it (src/opencode/index.js pendingNow()):
+       its commands in the background and its subagents that run, from the events it gave, its history's first. */
+    const commands = new Map();
+    const children = new Map();
+    const noteWork = (ev) => {
+      if (!ev || (ev.type !== 'background' && ev.type !== 'subagent')) return false;
+      const [of, key] = ev.type === 'background' ? [commands, String(ev.id)] : [children, String(ev.childId)];
+      const label = String(ev.title || (of.get(key) || {}).label || '');
+      if (ev.status === 'running') of.set(key, { kind: ev.type === 'background' ? 'command' : 'subagent', label }); else of.delete(key);
+      return true;
+    };
+    for (const ev of saved.events) noteWork(ev);
+    const pendingNow = () => [...commands.values(), ...children.values()].map((x) => ({ ...x }));
+    /* The listeners other than the record's own (below), which `pending` goes to; sent when the list changed, or always
+       (at the end of a turn), as OpenCode's notePending() sends it. */
+    const subs = new Set();
+    let pendingKey = '';
+    const notePending = (always) => {
+      const items = pendingNow();
+      const key = JSON.stringify(items);
+      if (key === pendingKey && always !== true) return;
+      pendingKey = key;
+      const ev = { type: 'pending', items };
+      for (const fn of [...subs]) { try { fn(ev); } catch (_) { /* the others still hear it */ } }
+    };
     /* A notice of Agent Tower's is synthetic, as the real backend's mapper marks it (src/opencode/mapper.js). */
     const emitAll = c.emit;
-    c.emit = (ev) => emitAll.call(c, ev && ev.type === 'userMessage' && ev.synthetic !== true && isTowerNotice(ev.text) ? { ...ev, synthetic: true } : ev);
+    c.emit = (ev) => {
+      const out = emitAll.call(c, ev && ev.type === 'userMessage' && ev.synthetic !== true && isTowerNotice(ev.text) ? { ...ev, synthetic: true } : ev);
+      if (noteWork(ev)) notePending();
+      else if (ev && ev.type === 'turnEnd') notePending(true);
+      return out;
+    };
     Object.assign(c, {
       id: saved.id, cwd: saved.cwd, title: saved.title, status: 'idle', waitingTool: '', lastUserAt: saved.lastUserAt, lastReplyAt: saved.lastReplyAt,
       respondPermission: (rid, d) => c.respond(rid, d),
       history: async () => replayed(saved.events),
-      reload: async () => replayed((read().sessions[saved.id] || saved).events),
+      reload: async () => replayed(clone((read().sessions[saved.id] || saved).events)),
       checkBackground: () => {},
       runInBackground: (toolId) => { const done = movable.get(String(toolId || '')); if (!done) return 'notFound'; done(true); return 'moved'; },
       getModel: () => model,
-      setModel: (m) => { model = typeof m === 'string' ? m : m.id; const db = read(); if (db.sessions[saved.id]) { db.sessions[saved.id].model = model; write(db); } },
+      setModel: (m) => {
+        model = typeof m === 'string' ? m : m.id;
+        const db = read(); if (db.sessions[saved.id]) { db.sessions[saved.id].model = model; write(db); }
+        if (DEMO && preferred) { picked.effort = preferred; preferred = ''; c.emit({ type: 'options', options: c.options() }); }
+      },
+      /* The effort to take with the next model set, as the OpenCode engine takes one (src/opencode/index.js). */
+      preferEffort: (v) => { if (DEMO && OPTION_VALUES.effort.values.some((x) => x.value === v)) preferred = v; },
     });
     /* For a test that has the model act by itself: plays the turn PROMPTS has for
        `prompt` without a user message. */
@@ -959,7 +1092,8 @@ function createOpenCode(opts = {}) {
       const db = read();
       const s = db.sessions[saved.id];
       if (!s) return;
-      s.events.push(ev);
+      /* As the event is now: the listeners after this one may change theirs. */
+      s.events.push(clone(ev));
       s.lastActiveAt = Date.now();
       if (ev.type === 'turnStart') { c.status = 'working'; s.agent = picked.mode; s.variant = picked.effort === 'default' ? '' : picked.effort; }
       if (ev.type === 'permission') { asking++; c.status = 'waiting'; c.waitingTool = ev.request.tool; c.waitingKind = 'permission'; }
@@ -982,10 +1116,24 @@ function createOpenCode(opts = {}) {
       write(db);
       if (['turnStart', 'turnEnd', 'permission', 'permissionSettled', 'userMessage'].includes(ev.type)) changed(saved.id);
     });
+    /* A listener hears `pending` as well; one that comes while no turn runs, such as the conversation host's for one
+       opened from the list, hears what is left at once, as OpenCode's on() tells it. */
+    const listen = c.on;
+    c.on = (listener) => {
+      const off = listen.call(c, listener);
+      if (typeof listener !== 'function') return off;
+      subs.add(listener);
+      setImmediate(() => {
+        if (!subs.has(listener) || c.disposed || c.busy) return;
+        try { listener({ type: 'pending', items: pendingNow() }); } catch (_) { /* its own failure */ }
+      });
+      return () => { subs.delete(listener); return off(); };
+    };
     if (DEMO) {
       Object.assign(c, {
         commands: () => COMMANDS,
-        attachments: () => ({ images: true, files: true, selection: true, pdf: true, text: true }),
+        /* As the OpenCode engine's, with its limit of a message's files, images and words together (MAX_MESSAGE_BYTES). */
+        attachments: () => ({ images: true, files: true, selection: true, pdf: true, text: true, maxBytes: 7 * 1024 * 1024 }),
         options: () => Object.entries(OPTION_VALUES).map(([id, o]) => ({ id, name: o.name, value: picked[id], values: o.values })),
         /* OpenCode answers a change with the options as they are now. */
         setOption: (id, value) => { if (OPTION_VALUES[id]) { picked[id] = value; c.emit({ type: 'options', options: c.options() }); } },
@@ -1053,6 +1201,7 @@ function createOpenCode(opts = {}) {
     const dispose = c.dispose;
     c.dispose = () => {
       live.delete(saved.id);
+      subs.clear();
       if (inHost) { const db = read(); const s = db.sessions[saved.id]; if (s && s.lingers) { s.heldUntil = Date.now() + HOLD_MS; write(db); } }
       dispose.call(c);
     };
@@ -1086,16 +1235,17 @@ function createOpenCode(opts = {}) {
     runningElsewhere: (id) => (!inHost && Number((read().sessions[id] || {}).heldUntil) > Date.now() ? HOST_PLACE : ''),
     onDidChangeSessions(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     /* `temporary` and `engine` are kept in the record, for checks of what the window asked for. */
-    async createSession(cwd, { model, temporary, engine } = {}) {
+    async createSession(cwd, { model, effort, temporary, engine } = {}) {
       const db = read();
       const now = Date.now();
       const s = { id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: '', cwd, createdAt: now, lastActiveAt: now, lastUserAt: 0, lastReplyAt: 0, model: model || MODELS[0].id, events: [] };
+      if (DEMO && typeof effort === 'string' && effort !== 'default' && OPTION_VALUES.effort.values.some((v) => v.value === effort)) s.variant = effort;
       if (temporary === true) s.temporary = true;
       if (typeof engine === 'string' && engine) s.engine = engine;
       db.sessions[s.id] = s;
       write(db);
       changed(s.id);
-      return handle(s);
+      return handle(clone(s));
     },
     async openSession(id) {
       if (live.has(id)) return live.get(id);
@@ -1105,7 +1255,7 @@ function createOpenCode(opts = {}) {
       if (saved.notKept) {
         throw Object.assign(new Error('the program never kept this conversation'), { code: 'notKept', engine: 'opencode', temporary: saved.notKept.temporary === true });
       }
-      return handle(saved);
+      return handle(clone(saved));
     },
     canRename: () => true,
     async renameSession(id, title) {
@@ -1124,8 +1274,8 @@ function createOpenCode(opts = {}) {
       if (!from) throw new Error(`no session ${id}`);
       const now = Date.now();
       /* Like OpenCode 2, a fork copies the messages and starts with no turn, cost or tokens of its own. */
-      const s = { ...from, id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: from.title ? `${from.title} (fork)` : '', createdAt: now, lastActiveAt: now,
-        lastUserAt: 0, lastReplyAt: 0, cost: 0, tokensIn: 0, tokensOut: 0, viewed: 0, archived: 0, forkOf: id, events: from.events.slice() };
+      const s = { ...clone(from), id: `ses_${crypto.randomBytes(8).toString('hex')}`, title: from.title ? `${from.title} (fork)` : '', createdAt: now, lastActiveAt: now,
+        lastUserAt: 0, lastReplyAt: 0, cost: 0, tokensIn: 0, tokensOut: 0, viewed: 0, archived: 0, forkOf: id };
       db.sessions[s.id] = s;
       write(db);
       changed(s.id);
@@ -1235,9 +1385,16 @@ function createOpenCode(opts = {}) {
     listModels: () => MODELS,
     defaultModel: () => MODELS[0],
     bedrockStatus: () => ({ state: 'notListed', models: 0, opencodeMajor: 1, help: 'The fake backend has no Bedrock.' }),
-    restart: async (o) => { if (o && typeof o.binaryPath === 'string') binaryPath = o.binaryPath; },
+    restart: async (o) => {
+      if (o && typeof o.binaryPath === 'string') binaryPath = o.binaryPath;
+      if (o && o.env && typeof o.env === 'object') releaseFile = releaseOf(o.env);
+    },
     async dispose() { for (const c of [...live.values()]) c.dispose(); listeners.clear(); },
   };
 }
 
-module.exports = { createOpenCode, MODELS, PROMPTS, pngColour, received, playedSteps };
+/* Its conversations send `pending` as OpenCode's do (src/engines/contract.js reportsPending), so the conversation host
+   closes one that is idle as it closes a real one. */
+const REPORTS_PENDING = true;
+
+module.exports = { createOpenCode, REPORTS_PENDING, MODELS, PROMPTS, pngColour, received, playedSteps };

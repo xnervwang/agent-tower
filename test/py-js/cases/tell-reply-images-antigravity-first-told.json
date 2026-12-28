@@ -1,0 +1,19 @@
+{
+ "agent": "antigravity",
+ "script": "tell-reply-images",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat-home"
+ },
+ "files": {
+  "data/config.json": "{\"replyImages\":true}"
+ },
+ "stdin": {
+  "hook_event_name": "UserPromptSubmit",
+  "session_id": "a9000000-0000-4000-8000-0000000000a1",
+  "cwd": "/work/repo",
+  "in_panel": true
+ }
+}

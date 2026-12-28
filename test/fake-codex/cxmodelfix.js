@@ -29,6 +29,11 @@
  * While the file named by FAKE_CXMF_HOLD lists a method (one a line, or comma-separated), the answers to that method
  * are kept back, and go out in order as soon as the file stops listing it, as test/vscode/chat/helper/cx-model-relay.js
  * does for a real codex.
+ *
+ * With FAKE_CXMF_CONFIG_FILE set, `config` is the JSON in that file, which config/read reads and config/batchWrite
+ * writes, so that two stand-ins that name the same file share it as two app-servers share one config.toml. As a real
+ * app-server does, a stand-in reads the file as it starts and again for a config/batchWrite with reloadUserConfig, and
+ * config/read gives what it read last.
  */
 const fs = require('fs');
 
@@ -39,6 +44,13 @@ const MODELS = [
     supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }, { reasoningEffort: 'high', description: '' }] },
 ];
 const state = process.env.FAKE_CXMF_STATE ? JSON.parse(process.env.FAKE_CXMF_STATE) : {};
+const configFile = process.env.FAKE_CXMF_CONFIG_FILE || '';
+/* config.toml as this stand-in last read it, from FAKE_CXMF_CONFIG_FILE. */
+function readConfigFile() {
+  if (!configFile) return;
+  try { state.config = JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch (_) { state.config = {}; }
+}
+readConfigFile();
 const holdFile = process.env.FAKE_CXMF_HOLD || '';
 const HELD = new Set(['config/read', 'configRequirements/read', 'permissionProfile/list']);
 const heldNow = () => {
@@ -86,8 +98,10 @@ function handle(method, params, fake) {
   }
   if (method === 'windowsSandbox/readiness' && state.readiness) { fake.reply({ status: state.readiness }); return true; }
   if (method === 'config/batchWrite') {
+    if (params && params.reloadUserConfig === true) readConfigFile();
     state.config = state.config || {};
     for (const e of (params && params.edits) || []) setPath(state.config, e.keyPath, e.value === undefined ? null : e.value);
+    if (configFile && ((params && params.edits) || []).length) fs.writeFileSync(configFile, JSON.stringify(state.config));
     fake.reply({ status: 'ok', version: 'v', filePath: '/nowhere/config.toml', overriddenMetadata: null });
     return true;
   }

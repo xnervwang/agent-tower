@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "usage: resources.<script> plan add\n       [-h]\n       [--kind {file,dir,worktree}]\n       [--note NOTE]\n       path\n\npositional arguments:\n  path\n\n<masked>\n  -h, --help\n        show this help\n        message and exit\n  --kind {file,dir,worktree}\n        file or dir, guessed\n        when left out; a\n        worktree must say\n        worktree\n  --note NOTE\n        a few words on what\n        it is\n"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "status-streaming",
+  "what": "The item at the right of the status bar for agentTower.chat.replyStreaming, where the item that opened the chat stood: it says how the chat pages draw a reply being written, By paragraphs by default; a click on it lists By paragraphs, By lines and As it arrives, each with its description from the Settings editor, the one in effect marked current and under the cursor; the one clicked is written to the user settings and the item says it; on an OpenCode page a reply by paragraphs whose second paragraph waits for its first line's end shows nothing of that paragraph until As it arrives is clicked in the item's list, and then shows what it has before the turn ends",
+  "steps": [
+    "status-streaming"
+  ],
+  "looks": [
+    "status-streaming-01-item",
+    "status-streaming-02-list",
+    "status-streaming-03-reply"
+  ],
+  "settings": [
+    "agentTower.chat.replyStreaming"
+  ],
+  "commands": [
+    "agentTower.chat.chooseReplyStreaming"
+  ],
+  "views": []
+}

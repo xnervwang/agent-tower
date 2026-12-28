@@ -23,6 +23,7 @@ const L = require('../../media/claude-line-cut.js');
 const F = require('../../media/claude-diff-fold.js');
 const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const FONT = 13 * 0.85;
@@ -164,7 +165,7 @@ test('the request card\'s cut words have the row\'s look, in a sheet after the r
 });
 
 test('the page draws a box it does not fold with those cuts, and a row it folds with them first', () => {
-  const page = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.ok(page.includes("const cuts = typeof DF !== 'undefined' && DF ? DF : cut;"), 'DF, else what the page gives a box of its own (a Codex page\'s request card)');
   assert.ok(page.includes("const capped = !kept && cuts && cuts.capOf ? cuts.capOf(change, !!whole) : null;"));
   assert.ok(page.includes('if (capped) { painter = cuts.painterOf(capped, painter, change.rows); change = capped.change; }'));

@@ -1,0 +1,19 @@
+{
+  "id": "claude-signin-forced",
+  "what": "While the managed settings' forceLoginMethod is claudeai or console, a Claude Code conversation's sign-in page lists only that way of the first two, as its main way in, then Bedrock, Foundry, or Vertex, and says Sign-in method pre-selected: Claude subscription (claude.ai account) or Sign-in method pre-selected: API usage billing (Anthropic Console) in place of How do you want to sign in?",
+  "steps": [
+    "claude-signin-forced"
+  ],
+  "looks": [
+    "claude-signin-forced-01-console",
+    "claude-signin-forced-02-claudeai"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.signIn"
+  ],
+  "views": []
+}

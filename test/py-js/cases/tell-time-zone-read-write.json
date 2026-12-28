@@ -1,0 +1,136 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC"
+ },
+ "files": {
+  "float.tz": "{\"context\": 20000.0, \"offset\": -2.5e4, \"x\": 1E2}",
+  "list.tz": "[1, 2]",
+  "bad.tz": "{\"offset\": ",
+  "bom.tz": "﻿{}"
+ },
+ "calls": [
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/a.tz",
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": 0,
+     "by": "claude"
+    }
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/a.tz"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/missing.tz"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/float.tz"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/list.tz"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/bad.tz"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/bom.tz"
+   ]
+  },
+  {
+   "function": "read_told",
+   "kwargs": {
+    "path": "{ROOT}/a.tz"
+   }
+  },
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/no/such/folder/b.tz",
+    {
+     "context": 1
+    }
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/no/such/folder/b.tz"
+   ]
+  },
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/c.tz",
+    "plain text é"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/c.tz"
+   ]
+  },
+  {
+   "function": "write_told",
+   "kwargs": {
+    "path": "{ROOT}/d.tz",
+    "value": [
+     1,
+     2.5,
+     null,
+     true
+    ]
+   }
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/d.tz"
+   ]
+  },
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/e.tz"
+   ]
+  },
+  {
+   "function": "read_told"
+  }
+ ]
+}

@@ -8,7 +8,7 @@
  * are kept per key and reused, and a field is
  * written only when its value differs, so a one-row change rewrites one row.
  *
- * A row has the stripe at its start (open here, open somewhere else, closed here lately), the agent's logo with the
+ * A row has the stripe at its start (open here, open somewhere else; none for the others), the agent's logo with the
  * status dot at its top right, the title, its marks, and at its end a window or terminal icon when it is open somewhere
  * else, the envelope of an unread reply, and the time; the row's buttons take the place of those three while it is
  * hovered. The time has a fixed width at the row's end, so the envelopes right before it line up. While a row open
@@ -24,7 +24,7 @@
  * While the pointer is on the sections, a menu of the list is open, or the arrow keys are on a row, the rows of each
  * section keep the order they are drawn in, so that a row does not move away from under a click; the model's order is
  * drawn once none of these holds. A row new to a section still appears where the model puts it, and so does a row that
- * opened or closed since it was drawn, the others keeping their order (heldOrder()).
+ * moved to another layer since it was drawn (turnedOf()), the others keeping their order (heldOrder()).
  *
  * The page tells the host which rows are inside its scrolled view ({ kind: 'inView', keys }), once the view has held
  * still for IN_VIEW_MS and only when they differ from the last it told: some fields a source reads only for rows the
@@ -38,8 +38,8 @@ function searchToRestore(saved, boot) {
 /*
  * The order to draw a section's `rows` in while the rows are held: those in `drawn`, the keys of the rows the section
  * draws now in their order, keep that order. A row new to the section, and one whose key is in `moving` (a row that
- * opened or closed since it was drawn), goes where the model puts it: a moving row kept in place would change its
- * stripe among rows of the other kind. A sub-agent's rows move with the nearest top-level row above them.
+ * moved to another layer since it was drawn, turnedOf()), goes where the model puts it: a moving row kept in place
+ * would sit among the rows of another layer. A sub-agent's rows move with the nearest top-level row above them.
  */
 function heldOrder(drawn, rows, moving) {
   const at = new Map(drawn.map((k, i) => [k, i]));
@@ -51,6 +51,19 @@ function heldOrder(drawn, rows, moving) {
   return out.flat();
 }
 
+/* The layer a row goes in within its section, read from its stripe as layerOf() in src/session-rules.js reads it from
+   the row's state: 0 for open here, 1 for open somewhere else or run in the background with no tab, 2 for the rest. */
+function layerOfRow(row) {
+  const s = row && row.stripe;
+  return s === 'here' ? 0 : s === 'elsewhere' || s === 'live' ? 1 : 2;
+}
+
+/* The keys of the `rows` drawn before, as `drawnRow(key)` gives them, whose layer has changed since. A row not drawn
+   yet is new rather than turned. */
+function turnedOf(drawnRow, rows) {
+  return rows.filter((row) => { const r = drawnRow(row.key); return !!r && layerOfRow(r) !== layerOfRow(row); }).map((row) => row.key);
+}
+
 /* The logos the rows were last drawn with, as { sig, version }. A row's signature carries the version, which goes up
    when the logos in the model change, rather than a logo's data URI of many kilobytes. */
 function logosNow(had, logos) {
@@ -58,12 +71,33 @@ function logosNow(had, logos) {
   return had && had.sig === sig ? had : { sig, version: (had ? had.version : 0) + 1 };
 }
 
+/* What the New bar's agent button and the other places that name an agent draw for a source with row icons `set`
+   (rowIcons): { icon, missing }, the grey icon of an agent whose program is not installed while the source gives it
+   (`missing`, docs/protocol.md), else the framed icon of a conversation not started (`closed`), or with `solid` the
+   filled one of a started conversation (`stopped`), which the two menus that pick an agent for a new conversation draw;
+   each with no dot; null when it gives neither. */
+function newBarIcon(set, solid = false) {
+  if (set && set.missing) return { icon: set.missing, missing: true };
+  const icon = set && (solid ? set.stopped : set.closed);
+  return icon ? { icon, missing: false } : null;
+}
+
+/* The agents the New bar's menu and New Conversation in This Group offer: the model's sources that can start
+   conversations, of those its newSources names (agentTower.sessions.newConversationAgents), all of them when it names
+   none, as a model built before that list did. */
+function newAgentsOf(model) {
+  const ids = model && Array.isArray(model.newSources) ? model.newSources : null;
+  return ((model && model.sources) || []).filter((s) => (s.create || []).length && (!ids || ids.includes(s.id)));
+}
+
 /*
  * The filter menu, as Claude Code's Sessions view has it: Active, then Status, then Tabs, any of them chosen at once,
- * and this list's Pinned after them. A conversation has one status: Needs input while it waits on the user (a red dot
+ * and this list's Pinned and Scheduled after them. A conversation has one status: Needs input while it waits on the user (a red dot
  * or ring), else Working while a turn or background work runs (a green dot or ring), else Completed. Active is Needs
- * input, Working or a reply not read yet. Open is open in this window. The flags are the ones the host gives a row:
- * `needs` and `runs` as passes(row, 'needs') and runs() in src/session-rules.js have them, `unread` and `here`.
+ * input, Working or a reply not read yet. Open is open in this window. Scheduled is a conversation a scheduled task
+ * will send its prompt to, the one whose row draws the alarm clock: the same `alarm` flag decides both
+ * (src/scheduled-tasks/alarms.js). The flags are the ones the host gives a row:
+ * `needs` and `runs` as passes(row, 'needs') and runs() in src/session-rules.js have them, `unread`, `here` and `alarm`.
  */
 const STATUSES = [['needs', 'Needs input'], ['working', 'Working'], ['completed', 'Completed']];
 const TABS = [['open', 'Open'], ['closed', 'Closed']];
@@ -75,30 +109,32 @@ const CHIP_CHOICE = { open: { tabs: ['open'] }, running: { statuses: ['working']
 function filterOf(saved) {
   const f = typeof saved === 'string' ? CHIP_CHOICE[saved] || {} : saved && typeof saved === 'object' ? saved : {};
   const pick = (v, all) => (Array.isArray(v) ? all.map(([k]) => k).filter((k) => v.includes(k)) : []);
-  return { active: f.active === true, statuses: pick(f.statuses, STATUSES), tabs: pick(f.tabs, TABS), pinned: f.pinned === true };
+  return { active: f.active === true, statuses: pick(f.statuses, STATUSES), tabs: pick(f.tabs, TABS), pinned: f.pinned === true, scheduled: f.scheduled === true };
 }
 /* How many choices are on. */
-function chosenOf(f) { return (f.active ? 1 : 0) + f.statuses.length + f.tabs.length + (f.pinned ? 1 : 0); }
+function chosenOf(f) { return (f.active ? 1 : 0) + f.statuses.length + f.tabs.length + (f.pinned ? 1 : 0) + (f.scheduled ? 1 : 0); }
 /* What the list says when the filter leaves out every row that the agents shown and the search leave, in Claude Code's
    words: "No active" while Active is the only choice and there is no search. */
 function unmatchedWords(f, searching) { return chosenOf(f) === 1 && f.active && !searching ? 'No active conversations' : 'No conversations match the filter'; }
 /* Whether the filter keeps a row. With nothing chosen it keeps every row, and otherwise no archived one. Active keeps
    what it counts and the conversation in front (`front`), whatever else is chosen. The other choices keep a row with
-   one of the statuses chosen, if any are, one of the tabs chosen, if any are, and a pin, if Pinned is. */
+   one of the statuses chosen, if any are, one of the tabs chosen, if any are, a pin, if Pinned is, and the alarm
+   clock, if Scheduled is. */
 function keeps(r, f, front) {
   if (!chosenOf(f)) return true;
   if (r.archived) return false;
   if (f.active && (front || isActive(r))) return true;
-  if (!f.statuses.length && !f.tabs.length && !f.pinned) return false;
+  if (!f.statuses.length && !f.tabs.length && !f.pinned && !f.scheduled) return false;
   if (f.statuses.length && !f.statuses.includes(statusOf(r))) return false;
   if (f.tabs.length && !f.tabs.includes(r.here ? 'open' : 'closed')) return false;
+  if (f.scheduled && !r.alarm) return false;
   return !f.pinned || !!r.pinned;
 }
 /* The menu's counts, over `rows` (those of every section but Recently closed, which only repeats rows of the others),
    each conversation once, leaving out archived ones and those of an agent hidden (`shown(row)` false). A search does
    not change them, as in Claude Code's view. */
 function filterCounts(rows, shown) {
-  const out = { active: 0, needs: 0, working: 0, completed: 0, open: 0, closed: 0, pinned: 0 };
+  const out = { active: 0, needs: 0, working: 0, completed: 0, open: 0, closed: 0, pinned: 0, scheduled: 0 };
   const seen = new Set();
   for (const r of rows) {
     if (!r || seen.has(r.key)) continue;
@@ -108,6 +144,7 @@ function filterCounts(rows, shown) {
     out[r.here ? 'open' : 'closed']++;
     if (isActive(r)) out.active++;
     if (r.pinned) out.pinned++;
+    if (r.alarm) out.scheduled++;
   }
   return out;
 }
@@ -130,6 +167,20 @@ function dimShare(fg, bg, least) {
     if (contrastOf(fg.map((v, i) => Math.round((v * p + bg[i] * (100 - p)) / 100)), bg) >= DIM_RATIO) return p;
   }
   return 100;
+}
+
+/* The words of a note under the New bar in parts: [{ text }] and { wbr: true } for a place to break after each dot
+   inside a dotted name, such as a setting's (agentTower.chat.opencode.path), so that a list too narrow for the name
+   breaks it between its parts. The words still wrap anywhere (session-list-page.css .sl-note-text) where a line has no
+   such place. */
+function noteParts(text) {
+  const out = [];
+  String(text == null ? '' : text).split(/((?<![\w.])[A-Za-z][\w-]*(?:\.[A-Za-z][\w-]*)+)/).forEach((p, i) => {
+    if (!p) return;
+    if (i % 2 === 0) { out.push({ text: p }); return; }
+    p.split(/(?<=\.)/).forEach((q, k) => { if (k) out.push({ wbr: true }); out.push({ text: q }); });
+  });
+  return out;
 }
 
 (function () {
@@ -172,8 +223,8 @@ function dimShare(fg, bg, least) {
     folder: ['M2 4.5A1 1 0 0 1 3 3.5h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z'],
     account: ['M8 2.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 0 1 0-5z', 'M3 13.5c.5-2.5 2.5-4 5-4s4.5 1.5 5 4'],
     filter: ['M2.5 3h11L9.5 8v4.5l-3 1V8z'],
-    mail: ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5'],
-    crown: ['M3 12.5h10', 'M3.2 11L2.5 5l3.2 2.6L8 3.5l2.3 4.1L13.5 5l-.7 6z'],
+    /* A bell, the mark of a reply not read. */
+    mail: ['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z', 'M6.5 12.5a1.5 1.5 0 0 0 3 0', 'M8 1.5V3'],
     window: ['M5.5 2.5h8v6h-8z', 'M2.5 6.5h8v7h-8z', 'M2.5 9h8'],
     terminal: ['M2.5 3.5h11v9h-11z', 'M5 6.5l2 1.5-2 1.5', 'M8.5 10h3'],
     tab: ['M2.5 12.5v-8h4l1 1.5h6v6.5z'],
@@ -191,13 +242,48 @@ function dimShare(fg, bg, least) {
     return s;
   };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  /* `e` holding a note's words, with their places to break (noteParts()). */
+  const worded = (e, text) => { for (const x of noteParts(text)) e.append(x.wbr ? document.createElement('wbr') : document.createTextNode(x.text)); return e; };
   const button = (cls, title, ...kids) => { const b = el('button', cls); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.append(...kids); return b; };
   const setText = (e, text) => { if (e.textContent !== text) e.textContent = text; };
   const themeColor = (id) => (id ? `var(--vscode-${String(id).replace(/\./g, '-')})` : '');
   const light = () => /\bvscode-(light|high-contrast-light)\b/.test(document.body.className);
   const logoOf = (sourceId) => { const l = model && model.logos && model.logos[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
   const labelOf = (sourceId) => { const s = model && (model.sources || []).find((x) => x.id === sourceId); return s ? s.label : sourceId; };
+  /* A row's icon for its dot and whether its conversation's program runs (`alive`, session-row.js), when its source
+     gives one for each state (rowIcons): the icon its conversation's tab has in that state while it runs, and the framed
+     one otherwise, each with the state's dot; a supervisor's (`steward`) row the supervisor's of
+     that state, when the source gives those, and then the answer is 'steward'. False when there is none, and the row
+     draws the logo and its own dot. Where an agent and no conversation is named, newLogo() draws its icon. */
+  const ROW_STATE = { '': 'stopped', none: 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
+  const NOT_STARTED = { stopped: 'closed', working: 'closedWorking', background: 'closedWorking', waiting: 'closedWaiting' };
+  const stewardIconOf = (state) => `steward${state.charAt(0).toUpperCase()}${state.slice(1)}`;
+  const rowLogo = (img, sourceId, dot, alive = false, steward = false) => {
+    const set = model && model.rowIcons && model.rowIcons[sourceId];
+    const known = Object.prototype.hasOwnProperty.call(ROW_STATE, dot || '') ? ROW_STATE[dot || ''] : '';
+    const state = known && !alive ? NOT_STARTED[known] : known;
+    const own = steward && set && state ? set[stewardIconOf(state)] : null;
+    const icon = own || (set && state && set[state]);
+    const src = icon ? (light() ? icon.light : icon.dark) || '' : '';
+    if (!src) return false;
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    img.alt = labelOf(sourceId);
+    return own ? 'steward' : true;
+  };
   const setLogo = (img, sourceId) => { const src = logoOf(sourceId) || agentTowerSessionRow.letterLogo(labelOf(sourceId)); if (img.getAttribute('src') !== src) img.setAttribute('src', src); img.alt = labelOf(sourceId); };
+  /* Whether the source's agent is not installed: its source gives the New bar the grey icon (newBarIcon). */
+  const notInstalled = (sourceId) => { const n = newBarIcon(model && model.rowIcons && model.rowIcons[sourceId]); return !!(n && n.missing); };
+  /* The icon of a source where an agent and no conversation is named, as the New bar's agent button draws it
+     (newBarIcon): there, in the filter's menu of the agents shown, on a notice's line and at the head of its Account &
+     usage block; with `solid`, the filled one, in the New bar's agent menu and the agents of New Conversation in This
+     Group; its logo when its source gives no row icons. */
+  const newLogo = (img, sourceId, solid = false) => {
+    const n = newBarIcon(model && model.rowIcons && model.rowIcons[sourceId], solid);
+    const src = n ? (light() ? n.icon.light : n.icon.dark) || '' : '';
+    if (!src) { setLogo(img, sourceId); return; }
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    img.alt = n.missing ? `${labelOf(sourceId)} (not installed)` : labelOf(sourceId);
+  };
 
   /* ── the parts above the sections ── */
   const top = el('div', 'sl-top');
@@ -205,8 +291,8 @@ function dimShare(fg, bg, least) {
   const newRow = el('div', 'sl-new-row');
   const newBar = el('div', 'sl-new');
   const newAgent = button('sl-new-agent', 'Choose the agent of a new conversation');
-  const newLogo = el('img', 'sl-logo-img');
-  newAgent.append(newLogo, icon('caret'));
+  const newAgentLogo = el('img', 'sl-logo-img');
+  newAgent.append(newAgentLogo, icon('caret'));
   newAgent.dataset.tool = 'agent';
   const newTab = button('sl-new-half', 'Start a conversation in a new editor tab', icon('plus'), el('span', '', 'New in tab'), icon('tab', 'sl-icon sl-place'));
   newTab.dataset.where = 'tab';
@@ -385,7 +471,7 @@ function dimShare(fg, bg, least) {
      section's rows are a list and each row an item of it, so that a screen reader reads the name the row is given
      (rowName); the buttons in a row stay buttons of their own. */
   const { makeRow, fillRow, markTitle } = agentTowerSessionRow.createRowPainter({
-    el, icon, button, setText, themeColor, setLogo,
+    el, icon, button, setText, doc: document, themeColor, setLogo, rowLogo,
     term: () => term(),
     restricted: () => !!model.restricted,
     sig: () => [ui.searchOpen && ui.search, logos.version, light(), model.restricted],
@@ -451,8 +537,6 @@ function dimShare(fg, bg, least) {
      redraw. */
   let held = false;
   const still = () => body.matches(':hover') || !!cm || (!!hl && document.hasFocus() && root.contains(document.activeElement));
-  /* The open rows as the rules count them (isOpen in src/session-rules.js): those whose stripe is not a closed row's. */
-  const isOpenRow = (row) => !!row && (row.stripe === 'here' || row.stripe === 'elsewhere' || row.stripe === 'live');
   function letRowsMove() {
     if (!held || still() || !model) return;
     held = false;
@@ -461,7 +545,7 @@ function dimShare(fg, bg, least) {
 
   function apply(next) {
     model = next || { sections: [], counts: {}, sources: [], accounts: [], menu: [], colors: [], logos: {}, empty: true };
-    logos = logosNow(logos, model.logos);
+    logos = logosNow(logos, { logos: model.logos, rowIcons: model.rowIcons });
     drawTop();
     drawAccounts(model.accounts || []);
     const hold = still();
@@ -479,9 +563,9 @@ function dimShare(fg, bg, least) {
       se._p.head._ctx = sec.kind === 'group' ? { group: true, made: !!sec.made, first: !!sec.first, last: !!sec.last } : null;
       se._p.head._groupId = sec.groupId || '';
       const rows = sec.rows || [];
-      /* While the rows are held, a row that opened or closed since it was drawn still moves among the open rows or the
-         closed ones, and the other rows stay where they are. */
-      const turned = hold ? rows.filter((row) => { const r = se._p.rows.get(row.key); return !!r && !!r._row && isOpenRow(r._row) !== isOpenRow(row); }).map((row) => row.key) : [];
+      /* While the rows are held, a row that moved to another layer since it was drawn still moves into that layer,
+         and the other rows stay where they are. */
+      const turned = hold ? turnedOf((k) => { const r = se._p.rows.get(k); return (r && r._row) || null; }, rows) : [];
       const drawn = hold ? heldOrder([...se._p.list.children].map((r) => r.dataset.key), rows, turned) : rows;
       if (drawn.some((row, j) => row !== rows[j])) held = true;
       reconcile(se._p.list, se._p.rows, drawn, sec.key);
@@ -498,6 +582,8 @@ function dimShare(fg, bg, least) {
     selection = new Set([...selection].filter((k) => rowsOf(k).length));
     paintSelection();
     if (pendingGroupRename) startRenameGroup(pendingGroupRename);
+    /* Last, once the list is drawn: opening the menu again closes the open one first, which can draw the list. */
+    if (cm && cm.agents && cm.agentsKey !== agentsKey()) cm.agents();
   }
 
   function drawTop() {
@@ -505,8 +591,9 @@ function dimShare(fg, bg, least) {
     const cur = srcs.find((s) => s.id === model.newSource) || srcs[0];
     newRow.classList.toggle('sl-hidden', !cur || !!model.restricted);
     if (cur) {
-      setLogo(newLogo, cur.id);
-      nameButton(newAgent, `New conversations start in ${cur.label}. Click to choose another agent`);
+      newLogo(newAgentLogo, cur.id);
+      nameButton(newAgent, notInstalled(cur.id) ? `New conversations start in ${cur.label}, which is not installed. Click to choose another agent`
+        : `New conversations start in ${cur.label}. Click to choose another agent`);
       takeTemp(model);
       newTemp.disabled = !cur.temporary;
       if (newTemp.disabled) setTempOn(false);
@@ -524,12 +611,21 @@ function dimShare(fg, bg, least) {
         : `${cur.label} cannot start temporary conversations`);
       fitNew();
     }
-    const lines = (model.problems || []).map((p) => el('div', 'sl-note sl-warn', p.text));
+    /* The lines under the New bar are drawn again only when what they show changes, as the accounts are: a model comes
+       on every change in the list, and lines made anew under a pointer pressed on one of their buttons, or a button with
+       the keyboard focus, would lose the click or the focus. */
+    const label = (id) => { const s = (model.sources || []).find((x) => x.id === id); return s ? s.label : ''; };
+    const sig = JSON.stringify([(model.problems || []).map((p) => p.text),
+      (model.notices || []).map((n) => [n.id, label(n.id), n.text, (n.actions || []).map((a) => [a.label, a.i])]),
+      (model.temps || []).map((c) => [c.key, c.text]), !!model.restricted, light(), logos ? logos.version : 0]);
+    if (notes._sig === sig) return;
+    notes._sig = sig;
+    const lines = (model.problems || []).map((p) => worded(el('div', 'sl-note sl-warn'), p.text));
     for (const n of model.notices || []) {
       const line = el('div', 'sl-note sl-notice');
       const img = el('img', 'sl-logo-img');
-      setLogo(img, n.id);
-      line.append(img, el('span', 'sl-note-text', n.text));
+      newLogo(img, n.id);
+      line.append(img, worded(el('span', 'sl-note-text'), n.text));
       for (const a of n.actions) { const b = button('sl-note-btn', '', a.label); b.dataset.notice = n.id; b.dataset.i = String(a.i); line.append(b); }
       lines.push(line);
     }
@@ -538,7 +634,7 @@ function dimShare(fg, bg, least) {
       const line = el('div', 'sl-note sl-notice sl-countdown');
       line.append(el('span', 'sl-note-text', c.text));
       for (const [act, label] of [['keep', 'Keep'], ['deleteNow', 'Delete Now'], ['open', 'Open']]) {
-        const b = button('sl-note-btn', '', label);
+        const b = button(act === 'keep' ? 'sl-note-btn sl-primary' : 'sl-note-btn', '', label);
         b.dataset.tempKey = c.key;
         b.dataset.tempAct = act;
         line.append(b);
@@ -562,7 +658,9 @@ function dimShare(fg, bg, least) {
     /* Folded, the section still shows the bars near or at their limit, as Claude Code's session list opens its usage
        meter by itself for one (session-list-page.css). */
     account.classList.toggle('sl-near', list.some((a) => (a.info.bars || []).some(nearLimit)));
-    const sig = JSON.stringify([list, light(), Object.keys(model.logos || {}).length]);
+    /* A head's icon is the New bar's (newLogo), which turns grey while the agent is not installed. */
+    const icons = Object.entries(model.rowIcons || {}).map(([id, set]) => [id, !!set, !!(set && set.missing)]);
+    const sig = JSON.stringify([list, light(), Object.keys(model.logos || {}).length, icons]);
     if (account._sig === sig) return;
     account._sig = sig;
     const kv = (r) => { const d = el('div', 'sl-kv'); d.append(el('span', 'sl-kv-k', r.label), el('span', 'sl-kv-v', r.value)); if (r.tooltip) d.title = r.tooltip; return d; };
@@ -571,7 +669,7 @@ function dimShare(fg, bg, least) {
       const block = el('div', 'sl-acct');
       const head = el('div', 'sl-acct-head');
       const img = el('img', 'sl-logo-img');
-      setLogo(img, a.id);
+      newLogo(img, a.id);
       head.append(img, el('span', 'sl-acct-name', a.label));
       for (const l of a.info.links || []) {
         const b = button('sl-link', '', l.label);
@@ -731,7 +829,10 @@ function dimShare(fg, bg, least) {
     const holdsAll = (g) => keys.every((k) => { const se = sectionEls.get(`group:${g.id}`); return !!se && se._p.rows.has(k); });
     return (model.groups || []).filter((g) => !holdsAll(g)).map((g) => ({ label: g.name, pick: g.id }));
   }
-  const agentItems = () => (model.sources || []).filter((s) => (s.create || []).length).map((s) => ({ label: s.label, pick: s.id, logo: s.id }));
+  const agentItems = () => newAgentsOf(model).map((s) => ({ label: s.label, pick: s.id, logo: s.id, solid: true }));
+  /* The agents the menus for a new conversation offer now, as one string: a menu of them that is open is drawn again
+     when it changes (apply), as once the window has looked for their programs again. */
+  const agentsKey = () => newAgentsOf(model).map((s) => s.id).join('\n');
   function itemsFor(ctx, keys) {
     const out = [];
     let last = '';
@@ -780,7 +881,7 @@ function dimShare(fg, bg, least) {
     const label = el('span', 'sl-ctx-label');
     if (ticks) { const c = el('span', it.checked ? 'sl-check sl-checked' : 'sl-check'); c.appendChild(icon('check')); label.append(c); }
     if (typeof it.swatch === 'string') { const s = el('span', it.swatch ? 'sl-swatch' : 'sl-swatch sl-swatch-none'); if (it.swatch) s.style.background = it.swatch; label.append(s); }
-    if (it.logo) { const img = el('img', 'sl-logo-img'); setLogo(img, it.logo); label.append(img); }
+    if (it.logo) { const img = el('img', 'sl-logo-img'); newLogo(img, it.logo, !!it.solid); label.append(img); }
     label.append(it.label);
     b.append(label);
     if (it.filter) b.dataset.filter = it.filter;
@@ -825,8 +926,9 @@ function dimShare(fg, bg, least) {
   const rectOf = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.left + b.width, top: b.top, bottom: b.top + b.height }; };
   /* A menu given `rebuild` stays open after a pick and is drawn again from it, as the agents' checkboxes are. One given
      `right` ends there instead of starting at `x`. `opener`, the button that opened the menu, reads as expanded while
-     it is open. */
-  function openCtx(x, y, items, run, { rebuild = null, right = null, opener = null, kind = '' } = {}) {
+     it is open. One given `agents`, a menu that offers the agents for a new conversation, is opened again with it once
+     the agents it offers change while it is open (agentsKey). */
+  function openCtx(x, y, items, run, { rebuild = null, right = null, opener = null, kind = '', agents = null, place = null } = {}) {
     closeCtx();
     hideHover();
     const { box, buttons } = menuBox(items, false, kind);
@@ -841,8 +943,8 @@ function dimShare(fg, bg, least) {
       if (i >= 0) hoverItem(i);
     });
     root.appendChild(box);
-    cm = { box, buttons, items, run, rebuild, right, opener, kind, back: document.activeElement || null, sub: null, subButtons: [], subAt: -1, timer: 0, x, y,
-      moved: false, opening: -1, openTimer: 0 };
+    cm = { box, buttons, items, run, rebuild, right, opener, kind, place, back: document.activeElement || null, sub: null, subButtons: [], subAt: -1, timer: 0, x, y,
+      moved: false, opening: -1, openTimer: 0, agents, agentsKey: agents ? agentsKey() : '' };
     if (opener) opener.setAttribute('aria-expanded', 'true');
     box.style.left = `${mainLeft(right === null ? x : right - box.offsetWidth, box.offsetWidth, items.some((it) => it.submenu))}px`;
     box.style.top = `${fitTop(y, box.offsetHeight)}px`;
@@ -959,8 +1061,11 @@ function dimShare(fg, bg, least) {
     const run = cm.run, pick = j >= 0 ? it.submenu[j].pick : undefined;
     if (cm.rebuild) {
       run(it, pick);
-      const { x, y, rebuild, back, right, opener, kind } = cm;
-      openCtx(x, y, rebuild(), run, { rebuild, right, opener, kind });
+      /* Drawn again where its opener is now: a pick that shortens the list takes away its scrollbar, and the button the
+         menu hangs from moves with the list's right edge. */
+      const { rebuild, back, opener, kind, place } = cm;
+      const at = place ? place() : { x: cm.x, y: cm.y, right: cm.right };
+      openCtx(at.x, at.y, rebuild(), run, { rebuild, right: at.right, opener, kind, place });
       cm.back = back;
       if (cm.buttons[i]) cm.buttons[i].focus();
       return;
@@ -1014,12 +1119,15 @@ function dimShare(fg, bg, least) {
   }
   /* The keys of the rows of section `se` that the list shows now and that can be archived. */
   const shownArchivable = (se) => [...se._p.rows.values()].filter((r) => r._shown !== false && r._row && r._row.archivable).map((r) => r._row.key);
-  function openGroupMenu(head, e) {
+  /* A group's menu. One with New Conversation in This Group has the window look for the agents' programs again as it
+     opens, and is opened again (`again`) once the agents it offers change. */
+  function openGroupMenu(head, e, again = false) {
     if (!model || !head._ctx || head.querySelector('.sl-editing')) return false;
     const se = [...sectionEls.values()].find((x) => x._p.head === head);
     const archive = se ? shownArchivable(se) : [];
     const items = itemsFor({ ...head._ctx, archivable: archive.length > 0, searching: !!term() }, []);
     if (!items.length) return false;
+    const offers = items.some((it) => it.name === 'newInGroup');
     const at = rectOf(head);
     const pointer = !!e && typeof e.clientX === 'number' && !!(e.clientX || e.clientY);
     const groupId = head._groupId;
@@ -1027,15 +1135,19 @@ function dimShare(fg, bg, least) {
       if (it.name === 'renameGroup') startRenameGroup(groupId);
       else if (it.name === 'archiveGroup' || it.name === 'archiveMatching') send({ kind: 'act', name: 'archive', keys: archive });
       else send({ kind: 'groupAct', name: it.name, groupId, pick });
-    });
+    }, { agents: offers ? () => openGroupMenu(head, e, true) : null });
+    if (offers && !again) send({ kind: 'agentsWanted' });
     return true;
   }
-  /* The New bar's agent menu. */
-  function openAgentMenu() {
-    const srcs = (model.sources || []).filter((s) => (s.create || []).length);
-    const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
+  /* The New bar's agent menu. As it opens the window looks for the agents' programs again, and it is opened again
+     (`again`) once the agents it offers change: an agent installed since the last look comes into it, and one removed
+     goes. */
+  function openAgentMenu(again = false) {
+    const srcs = newAgentsOf(model);
+    const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, solid: true, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
     const at = rectOf(newBar);
-    openCtx(at.left, at.bottom + 2, items, (it) => send({ kind: 'newSource', sourceId: it.pick, where: model.newWhere }));
+    openCtx(at.left, at.bottom + 2, items, (it) => send({ kind: 'newSource', sourceId: it.pick, where: model.newWhere }), { agents: () => openAgentMenu(true) });
+    if (!again) send({ kind: 'agentsWanted' });
   }
   /* The filter button's menu: each choice ticks on and off and the menu stays open, as in Claude Code's view. Needs
      input and Working have the dot of their rows before a count that is not 0. */
@@ -1047,13 +1159,14 @@ function dimShare(fg, bg, least) {
       ...STATUSES.map(([k, label], i) => item(k, label, f.statuses.includes(k), { separatorBefore: i === 0, heading: i === 0 ? 'Status' : '',
         dot: k === 'needs' ? 'red' : k === 'working' ? 'green' : '' })),
       ...TABS.map(([k, label], i) => item(k, label, f.tabs.includes(k), { separatorBefore: i === 0, heading: i === 0 ? 'Tabs' : '' })),
-      item('pinned', 'Pinned', f.pinned, { separatorBefore: true })];
+      item('pinned', 'Pinned', f.pinned, { separatorBefore: true }), item('scheduled', 'Scheduled', f.scheduled, {})];
   }
   function toggleChoice(k) {
     const f = ui.filter;
     const flip = (list) => (list.includes(k) ? list.filter((x) => x !== k) : list.concat(k));
     if (k === 'active') f.active = !f.active;
     else if (k === 'pinned') f.pinned = !f.pinned;
+    else if (k === 'scheduled') f.scheduled = !f.scheduled;
     else if (STATUSES.some(([s]) => s === k)) f.statuses = flip(f.statuses);
     else f.tabs = flip(f.tabs);
     ui.filter = filterOf(f);
@@ -1061,8 +1174,9 @@ function dimShare(fg, bg, least) {
     filter();
   }
   function openStatusMenu() {
-    const at = rectOf(filterBtn);
-    openCtx(at.left, at.bottom + 2, statusItems(), (it) => toggleChoice(it.filter), { rebuild: statusItems, right: at.right, opener: filterBtn, kind: 'filter' });
+    const place = () => { const at = rectOf(filterBtn); return { x: at.left, y: at.bottom + 2, right: at.right }; };
+    const at = place();
+    openCtx(at.x, at.y, statusItems(), (it) => toggleChoice(it.filter), { rebuild: statusItems, right: at.right, opener: filterBtn, kind: 'filter', place });
   }
   /* The open menu's counts, kept current as the list changes under it. */
   function setStatusCounts() {
@@ -1084,7 +1198,8 @@ function dimShare(fg, bg, least) {
     const items = () => (model.sources || []).map((s) => ({ label: s.label, pick: s.id, logo: s.id, checkbox: true, checked: !ui.hidden[s.id] }));
     const list = items();
     if (!list.length) return;
-    openCtx(root.clientWidth - 8, 4, list, (it) => { if (ui.hidden[it.pick]) delete ui.hidden[it.pick]; else ui.hidden[it.pick] = true; keep(); filter(); }, { rebuild: items });
+    const place = () => ({ x: root.clientWidth - 8, y: 4, right: null });
+    openCtx(place().x, 4, list, (it) => { if (ui.hidden[it.pick]) delete ui.hidden[it.pick]; else ui.hidden[it.pick] = true; keep(); filter(); }, { rebuild: items, place });
   }
   function aimAt(r, pointer) {
     ctxRow = r;
@@ -1278,7 +1393,10 @@ function dimShare(fg, bg, least) {
     if (tb) { send({ kind: 'tempAction', key: tb.dataset.tempKey, act: tb.dataset.tempAct }); return; }
     if (t.closest('[data-tool="trust"]')) { send({ kind: 'trust' }); return; }
     const link = t.closest('[data-link]');
-    if (link) { send({ kind: 'accountLink', sourceId: link.dataset.source, i: Number(link.dataset.link) }); return; }
+    if (link) {
+      send({ kind: 'accountLink', sourceId: link.dataset.source, i: Number(link.dataset.link) });
+      return;
+    }
     if (t.closest('[data-tool="agent"]')) { openAgentMenu(); return; }
     if (t.closest('[data-tool="temp"]')) { if (!newTemp.disabled) { setTempOn(!tempOn); drawTop(); } return; }
     const half = t.closest('[data-where]');
@@ -1558,9 +1676,99 @@ function dimShare(fg, bg, least) {
       a.href = view.manageUrl;
       parts.push(a);
     }
+    /* What's contributing to your limits usage? once the figures have come, under the usage, as on the chat page. */
+    if (view.insights && typeof view.insights === 'object') parts.push(insightsPart(view.insights));
     /* While the figures are awaited over the windows the meter holds, the words that say so come last. */
     if (typeof view.loading === 'string' && view.loading) parts.push(el('p', 'sl-usage-note sl-usage-loading sl-usage-foot', view.loading));
     content.replaceChildren(...parts);
+  }
+  /* The period What's contributing to your limits usage? shows, and whether its list shows all its rows (Show N more),
+     kept while the page is open, as on the chat page. */
+  let insightPeriod = 'day';
+  let insightAll = false;
+  const INSIGHT_PERIODS = Object.freeze([['day', 'Day', 'Last 24h \u00b7 shares overlap'], ['week', 'Week', 'Last 7d \u00b7 shares overlap']]);
+  const INSIGHT_SHOWN = 5;
+  /*
+   * What's contributing to your limits usage? (`v`, the chat page's insightsView) as the chat page draws it under Usage
+   * (chat/media/claude-extras.js drawInsights): its heading, that it is approximate, Day and Week with the period's span,
+   * the period's advice after its share, and its skills, subagents, plugins and MCP servers after theirs, each with its
+   * kind, the first INSIGHT_SHOWN and Show N more when more than one is over that; or that nothing is over a tenth. A
+   * period's fix is Open session to fix here, as Claude Code's session list words it: it closes the dialog and opens the
+   * Account and usage of the conversation the dialog was opened for (the host keeps that link with the dialog's number,
+   * usageSeq: session-list-view.js accountOpen), whose Fix sends it.
+   */
+  function insightsPart(v) {
+    const part = el('div', 'sl-insights');
+    const title = el('div', 'sl-usage-sub sl-insights-title', 'What\u2019s contributing to your limits usage?');
+    title.setAttribute('role', 'heading');
+    title.setAttribute('aria-level', '4');
+    const group = el('div', 'sl-insights-period');
+    const pick = el('div', 'sl-insights-pick');
+    pick.setAttribute('role', 'group');
+    pick.setAttribute('aria-label', 'Usage window');
+    const span = el('span', 'sl-usage-note sl-insights-span');
+    const body = el('div', 'sl-insights-body');
+    const row = (cls, words, pct) => {
+      const r = el('div', `sl-insight-row ${cls}`);
+      r.append(el('span', 'sl-insight-pct', `${Number(pct) || 0}%`), words);
+      return r;
+    };
+    const paint = () => {
+      const w = v[insightPeriod] && typeof v[insightPeriod] === 'object' ? v[insightPeriod] : {};
+      const advice = Array.isArray(w.advice) ? w.advice : [];
+      const uses = Array.isArray(w.uses) ? w.uses : [];
+      for (const b of pick.children) b.setAttribute('aria-pressed', String(b.dataset.period === insightPeriod));
+      span.textContent = (INSIGHT_PERIODS.find(([k]) => k === insightPeriod) || INSIGHT_PERIODS[0])[2];
+      const out = [];
+      if (!advice.length && !uses.length) out.push(el('p', 'sl-usage-note sl-insights-empty', 'Nothing over 10% in this period. Try the other period.'));
+      for (const a of advice) {
+        const words = el('span', 'sl-insight-title', String(a.title || ''));
+        if (a.detail) words.append(el('span', 'sl-usage-note sl-insight-detail', String(a.detail)));
+        out.push(row('sl-insight-advice', words, a.pct));
+      }
+      if (w.fix && (advice.length || uses.length)) {
+        const fix = el('button', 'sl-insight-fix', 'Open session to fix');
+        fix.type = 'button';
+        fix.addEventListener('click', () => {
+          const seq = usageSeq;
+          closeUsage();
+          send({ kind: 'accountOpen', seq });
+        });
+        out.push(fix);
+      }
+      if (uses.length) {
+        const list = el('div', 'sl-insight-uses');
+        list.append(el('span', 'sl-usage-note sl-insight-share', '% of usage'));
+        const folds = uses.length > INSIGHT_SHOWN + 1;
+        for (const u of folds && !insightAll ? uses.slice(0, INSIGHT_SHOWN) : uses) {
+          const name = el('span', 'sl-insight-name');
+          const term = el('span', 'sl-insight-term', String(u.name || ''));
+          term.title = String(u.name || '');
+          name.append(term, el('span', 'sl-usage-note sl-insight-kind', String(u.kind || '')));
+          list.append(row('sl-insight-use', name, u.pct));
+        }
+        if (folds) {
+          const more = el('button', 'sl-insight-more', insightAll ? 'Show less' : `Show ${uses.length - INSIGHT_SHOWN} more`);
+          more.type = 'button';
+          more.setAttribute('aria-expanded', String(insightAll));
+          more.addEventListener('click', () => { insightAll = !insightAll; paint(); const b = body.querySelector('.sl-insight-more'); if (b) b.focus(); });
+          list.append(more);
+        }
+        out.push(list);
+      }
+      body.replaceChildren(...out);
+    };
+    for (const [key, label] of INSIGHT_PERIODS) {
+      const b = el('button', 'sl-insights-choice', label);
+      b.type = 'button';
+      b.dataset.period = key;
+      b.addEventListener('click', () => { if (insightPeriod !== key) { insightPeriod = key; insightAll = false; paint(); } });
+      pick.append(b);
+    }
+    group.append(pick, span);
+    part.append(title, el('p', 'sl-usage-note sl-insights-note', 'Approximate \u00b7 sessions on this machine only'), group, body);
+    paint();
+    return part;
   }
 
   window.addEventListener('message', (e) => {

@@ -1,0 +1,13 @@
+{
+  "id": "codex-slash-rename",
+  "what": "/rename in the \"/\" menu of a Codex conversation that has begun, in the Claude Code panel's words Rename the current conversation, under Codex and found by \"/re\" beside Resume session; taken, it asks for a new title and names the thread in Codex",
+  "steps": [
+    "cx-composer-turn"
+  ],
+  "looks": [
+    "cx-composer-rename"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

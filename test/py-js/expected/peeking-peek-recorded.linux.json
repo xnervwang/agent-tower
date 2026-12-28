@@ -1,0 +1,86 @@
+{
+ "calls": [
+  {
+   "value": "source: Codex\ntitle: \"Port the parser\", set by the conversation itself at 2023-11-14 22:13 UTC.\nstate: working\nModel: Codex Model (cx-model), effort medium\nIt can switch to: cx-2 (cx-2; low)\nplan:\n  (no work plan)\nlatest reply:\nThe reader is ported."
+  },
+  {
+   "value": "source: OpenCode\ntitle: \"Docs pass\"; who set it is not recorded.\nstate: running background work\nbrief:\n  summary: Docs.\n  doing: Writing the docs\nplan:\n  1. [doing] Write the docs\n  2. [waiting] Which style?\n     question for the user: Short or long?\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Antigravity\ntitle: \"Antigravity work\"; who set it is not recorded.\nstate: idle, or not open in any window\nModel: agy-model (agy-model), effort max\nplan:\n  1. [todo] Agy row\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: waiting for the user to approve Bash in its window\nplan:\n  (no work plan)\nlatest reply:\n(written by a later version of Codex, which this script does not read)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle\nplan:\n  (no work plan)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (no work plan)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (no work plan)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (no work plan)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "2023-11-14 22:13:20 UTC:\n  Port the reader next.\n2023-11-14 22:13:20 UTC (sent by the supervisor aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa, not typed by the user there):\n  Sent by the supervisor (aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa) for the user:\n  And the writer.\n(no time):\n  No time.\n(no time):\n  Bad time\n(no time):\n  Bool time\n2023-11-14 22:13:20 UTC:\n  yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy...\n2023-11-14 22:13:20 UTC (sent by the supervisor \"Codex supervisor\", not typed by the user there):\n  From your new lead supervisor \"Codex supervisor\": Over to me."
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": [
+    "source: Codex",
+    "title: \"Port the parser\", set by the conversation itself at 2023-11-14 22:13 UTC.",
+    "state: working",
+    "Model: Codex Model (cx-model), effort medium",
+    "It can switch to: cx-2 (cx-2; low)",
+    "plan:",
+    "  (no work plan)",
+    "latest reply:",
+    "The reader is ported."
+   ]
+  },
+  {
+   "value": [
+    "2023-11-14 22:13:20 UTC:",
+    "  Port the reader next.",
+    "2023-11-14 22:13:20 UTC (sent by the supervisor aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa, not typed by the user there):",
+    "  Sent by the supervisor (aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa) for the user:\n  And the writer.",
+    "(no time):",
+    "  No time.",
+    "(no time):",
+    "  Bad time",
+    "(no time):",
+    "  Bool time",
+    "2023-11-14 22:13:20 UTC:",
+    "  yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy...",
+    "2023-11-14 22:13:20 UTC (sent by the supervisor \"Codex supervisor\", not typed by the user there):",
+    "  From your new lead supervisor \"Codex supervisor\": Over to me."
+   ]
+  },
+  {
+   "value": "{ROOT}/plans/Managed2.json"
+  },
+  {
+   "value": "{ROOT}/plans/ses_Managed03.json"
+  },
+  {
+   "value": ""
+  }
+ ]
+}

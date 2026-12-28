@@ -119,6 +119,7 @@ function create({ version = '1.145.0', trusted = true } = {}) {
     EventEmitter, Disposable, Uri, TabInputCustom, TabInputText, TabInputWebview, ThemeIcon, ThemeColor, TreeItem, MarkdownString,
     RelativePattern, Range, WorkspaceEdit, FileDecoration,
     UIKind: { Desktop: 1, Web: 2 },
+    QuickPickItemKind: { Separator: -1, Default: 0 },
     version,
     TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
     StatusBarAlignment: { Left: 1, Right: 2 },
@@ -134,8 +135,13 @@ function create({ version = '1.145.0', trusted = true } = {}) {
         onDidChangeTabGroups: groupsChanged.event,
       },
       createTreeView: (id, opts) => {
+        const selected = new EventEmitter();
+        /* select(elements) is the user's click on rows, or a click that clears the selection: the view's selection
+           changes and its listeners hear of it, as VS Code's TreeView does. */
         const view = { id, provider: opts.treeDataProvider, badge: undefined, description: undefined, title: undefined, message: undefined,
           visible: true, revealed: [], reveal: async (element, how) => { view.revealed.push([element, how]); },
+          selection: [], onDidChangeSelection: selected.event,
+          select: (elements) => { view.selection = elements.slice(); selected.fire({ selection: view.selection }); },
           dispose() { view.disposed = true; } };
         state.views[id] = view;
         return view;
@@ -158,13 +164,23 @@ function create({ version = '1.145.0', trusted = true } = {}) {
       showErrorMessage: answer('error'),
       setStatusBarMessage: (text, ms) => { state.statusMessages.push([text, ms]); return new Disposable(() => {}); },
       createQuickPick: () => {
-        const accepted = new EventEmitter(), hidden = new EventEmitter(), typed = new EventEmitter();
-        const qp = { items: [], activeItems: [], selectedItems: [], title: '', placeholder: '', matchOnDetail: false, hidden: false, value: '',
-          onDidAccept: accepted.event, onDidHide: hidden.event, onDidChangeValue: typed.event,
+        const accepted = new EventEmitter(), hidden = new EventEmitter(), typed = new EventEmitter(), selected = new EventEmitter(), pressed = new EventEmitter();
+        const qp = { items: [], activeItems: [], selectedItems: [], buttons: [], title: '', placeholder: '', matchOnDetail: false, canSelectMany: false, hidden: false, value: '',
+          onDidAccept: accepted.event, onDidHide: hidden.event, onDidChangeValue: typed.event, onDidChangeSelection: selected.event, onDidTriggerButton: pressed.event,
           type(v) { qp.value = v; typed.fire(v); },
-          show() { state.quickPicks.push(qp); if (state.onQuickPick) Promise.resolve().then(() => state.onQuickPick(qp)); },
+          /* As VS Code does, a QuickPick that picks one item and is shown with one selected accepts it at once. */
+          show() {
+            state.quickPicks.push(qp);
+            if (state.onQuickPick) Promise.resolve().then(() => state.onQuickPick(qp));
+            if (!qp.canSelectMany && qp.selectedItems.length) Promise.resolve().then(() => { if (!qp.hidden) accepted.fire(); });
+          },
           hide() { if (qp.hidden) return; qp.hidden = true; hidden.fire(); },
           accept(item) { qp.selectedItems = item ? [item] : []; accepted.fire(); },
+          /* As the user ticks the items of a box that picks many: the selection changes, and the box hears of it. */
+          select(items) { qp.selectedItems = items.slice(); selected.fire(qp.selectedItems); },
+          /* Enter or OK with the items ticked as they are. */
+          confirm() { accepted.fire(); },
+          press(button) { pressed.fire(button); },
           dispose() { qp.disposed = true; } };
         return qp;
       },

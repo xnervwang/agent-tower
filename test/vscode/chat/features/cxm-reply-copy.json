@@ -1,0 +1,13 @@
+{
+  "id": "cxm-reply-copy",
+  "what": "The Copy under a Codex reply is the Claude Code panel's: its hover Copy response, its name Copy response to clipboard, and once clicked a check mark alone for two seconds, the reply copied as the agent wrote it",
+  "steps": [
+    "cx-messages-chat"
+  ],
+  "looks": [
+    "cxm4-reply-copied"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

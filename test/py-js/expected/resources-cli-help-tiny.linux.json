@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "usage: resources.<script>\n       [-h]\n       plan\n       {add,drop,list,share}\n       ...\n\nRegister\nfiles,\nfolders and\nworktrees\nthis conver\nsation made\non this\nmachine, so\nthat Agent\nTower can\noffer to\nremove them\nwith the co\nnversation.\n\npositional arguments:\n  plan\n    this conver\n    sation's\n    plan file,\n    as given at\n    the top of\n    the\n    injected\n    block\n  {add,drop,list,share}\n    add\n    register a\n    path that\n    exists now\n    drop\n    stop\n    registering\n    a path; it\n    stays on\n    disk\n    list\n    the paths\n    this conver\n    sation has\n    registered\n    share\n    register\n    paths for\n    another con\n    versation\n    too\n\n<masked>\n  -h, --help\n    show this\n    help\n    message and\n    exit\n"
+}

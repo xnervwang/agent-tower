@@ -21,9 +21,10 @@ const X = require('../../src/host/claude-extras');
 const { stand } = require('../../../test/page-stand');
 const { createFakeVscode } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const EXTRAS_PAGE = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
 const SID = '0b1c2d3e-4f50-4a61-8b72-9c83d4e5f607';
 const ONE = [{ name: 'Claude Code', program: '', args: [], env: {} }];

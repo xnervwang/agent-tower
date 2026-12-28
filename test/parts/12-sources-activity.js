@@ -33,6 +33,6 @@ module.exports = async ({ eq, root }) => {
   eq(src.ACTIVITIES, ['working', 'background', 'waiting', 'stopped'], 'the activities are exported for the other modules');
   eq([c({ title: '对话总管 \u{1F6CE}\uFE0F', steward: true }), c({ title: '\u{1F451} \u{1F451} Steward \u2709\uFE0F', steward: true }),
     c({ title: 'Plain \u2709\uFE0E' }), c({ title: '\u{1F451} Not one' }), c({ title: 'Old \u{1F6CE}', steward: 'yes' })].map((x) => [x.title, x.steward]),
-  [['对话总管 \u{1F451}', true], ['Steward \u{1F451}', true], ['Plain', false], ['Not one', false], ['Old', false]],
-  'every crown, envelope and old bell is taken out of a title, and a steward\'s title gets one crown after it; steward is true only when the source gives true');
+  [['对话总管', true], ['Steward', true], ['Plain', false], ['Not one', false], ['Old', false]],
+  'every crown, envelope and old bell is taken out of a title, a supervisor\'s too, which gets no mark; steward is true only when the source gives true');
 };

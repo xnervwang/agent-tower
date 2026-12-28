@@ -1,0 +1,17 @@
+{
+  "id": "claude-row-tab-order",
+  "what": "What Tab reaches on a call row of a change on a Claude Code page, as the Claude Code panel's new look has it, in Dark Modern: from the element before the Edit's row its file's name, a link of its own with a ring 1 pixel wide on its own edge in the theme's accent, corners of 4 pixels and its underline, then the change's count '+1 −1', the row's button named for the diff, then the change's box; never the row's head, which is no button while its count folds the change; Shift+Tab goes back the same way; Enter on the name opens the file and leaves the row open or shut as it was",
+  "steps": [
+    "claude-diff-open-box"
+  ],
+  "looks": [
+    "claude-diff-open-box-04-name-focus"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

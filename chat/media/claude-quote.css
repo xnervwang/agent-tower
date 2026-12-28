@@ -8,7 +8,7 @@
    margins of its paragraphs meet the reply's own and one quoted line is one line high. After chat.css, whose rules for a
    quote it replaces there. A Codex page keeps chat.css's. */
 
-body:not([data-agent="Codex"]) .md blockquote {
+body[data-look="panel"] .md blockquote {
   padding: 0 0 0 10px;
   border-left: 2px solid var(--cc-control-border);
   background: none;

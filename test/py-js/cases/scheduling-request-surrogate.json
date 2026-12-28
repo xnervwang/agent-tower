@@ -1,0 +1,11 @@
+{
+  "module": "scheduling",
+  "env": {"AGENT_TOWER_HOST_HOME":"{ROOT}/host"},
+  "calls": [
+    {"function":"request","args":["create","claude:x",{"name":"a\ud800b"}],"kwargs":{"wait":0.1}},
+    {"function":"request","args":["create","claude:x",{"name":"\ud83d\ude00\u00e9","prompt":"a\udc00\ud800b\ud800"}],"kwargs":{"wait":0.1}},
+    {"function":"request","args":["list","claude:\udfff",{}],"kwargs":{"wait":0.1}},
+    {"function":"request","args":["list","claude:x",{}],"kwargs":{"zone":"Z\ud83d","wait":0.1}},
+    {"function":"request","args":["list","claude:x",{"ok":"\ud83d\ude00"}],"kwargs":{"wait":0.1}}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "codex-temporary-rename",
+  "what": "A temporary Codex conversation started in a tab from the session list with the hourglass on: before its first message its tab's menu has no Rename Conversation, its header's Chat actions no Rename, and the rename command refuses it, saying why, with no name asked of Codex; once a message is sent and answered, Rename Conversation in its tab's menu and Rename in Chat actions each rename it, Codex keeping each name without the hourglass (thread/name/set), its tab drawing the hourglass before the new title, and the session list still leaving it out; its tab closed, Delete Now deletes it in Codex (held by the unit check chat/test/ui/codex-panel-cxtemprename.test.js)",
+  "steps": [
+    "cx-cxtemprename"
+  ],
+  "looks": [
+    "cxtr1-tab-menu",
+    "cxtr2-renamed"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.renameConversation"
+  ],
+  "views": []
+}

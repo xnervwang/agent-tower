@@ -323,7 +323,8 @@
   /*
    * The conversation as Claude Code's export writes it, from the page's rows `items` (chat/src/ui/view-model.js): a blank
    * line first and between rows, your messages after ❯ (a subagent's after "› Message from <name>"), the replies after
-   * the mark the terminal draws them with on `platform` (⏺ on macOS, ● elsewhere), "Thought for Ns" for the model's
+   * the mark the terminal draws them with on `platform` (⏺ on macOS, ● elsewhere), and so a thought the model wrote as
+   * narration (`narration`), which Claude Code calls the agent's words, "Thought for Ns" for the model's other
    * thinking that says how long it took, and the calls as callRow and foldLine draw them, the files they name relative to
    * `cwd`. '' for a conversation with nothing in it.
    */
@@ -358,6 +359,12 @@
       }
       if (it.kind === 'text') {
         if (it.quiet) continue;
+        end();
+        const r = markedRow(mark, it.text);
+        if (r.length) rows.push(r);
+        continue;
+      }
+      if (it.kind === 'reasoning' && it.narration === true && String(it.text || '').trim()) {
         end();
         const r = markedRow(mark, it.text);
         if (r.length) rows.push(r);

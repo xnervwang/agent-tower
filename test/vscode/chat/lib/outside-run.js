@@ -125,7 +125,7 @@ async function run(t) {
     check(!!held && BANNER.test(held.banner) && held.inert, 'the open tab shows the history under a banner that says where the conversation runs, and its message box is out of use', held && { banner: held.banner, inert: held.inert });
     await page.mouse.move(2, 450);
     await shot('or1-held-tab', { part: '#workbench\\.parts\\.editor', features: ['outside-run'],
-      expect: `The chat tab of "${FIRST.slice(5)}" in front: above the log a yellow-edged banner with a lock, "Open in ${PLACE}. This tab opens it here once it is closed there." and a Retry button; the log shows the message "${FIRST}" and its reply; the message box below is dimmed and takes no input.` });
+      expect: `The chat tab of "${FIRST.slice(5)}" in front: above the log a yellow-edged banner with a lock, "Open in ${PLACE}. This tab opens it here once it is closed there." and a Try again button; the log shows the message "${FIRST}" and its reply; the message box below is dimmed and takes no input.` });
 
     // R4. Its row runs: the green dot of a turn, not the green ring of a detached command. Shown in this window, it has
     // the solid stripe of a row open here, which the list draws in place of the one of a row open elsewhere.
@@ -184,7 +184,11 @@ async function run(t) {
     /* Its end is later than what the page last showed by more than the slack between the two clocks (outside.js). */
     addTurn(db, id, 'once more', 'UNSEEN-DONE', Date.now() + 8000);
     stopRun(second);
-    check(!!await list.wait((r) => { const x = list.find(r, id); return x && !x.dim; }, 40000), 'once the run has ended, its row is no longer held elsewhere');
+    const free = await list.wait((r) => { const x = list.find(r, id); return x && !x.dim; }, 40000);
+    check(!!free, 'once the run has ended, its row is no longer held elsewhere', free ? undefined : {
+      row: list.find(await list.rows().catch(() => []), id) || null, hover: await list.hoverOf(id),
+      backend: ((await ext('return api.test.sessions();').catch(() => null)) || []).filter((r) => r.id === id)
+        .map((r) => ({ status: r.status, open: r.open, live: r.live, elsewhere: r.elsewhere })) });
     await list.row(id).click();
     f = await frameWith(page, '#input', 30000, id);
     const shown = f ? await until(async () => { const s = await pageOf(f); return s.log.includes('UNSEEN-DONE') && !s.banner ? s : null; }, 30000) : null;

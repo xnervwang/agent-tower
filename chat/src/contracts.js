@@ -90,10 +90,17 @@
  *   { kind: 'aborted', message: string } |
  *   { kind: 'stuck', message: string } |
  *   { kind: 'notStarted', message: string } |
- *   { kind: 'exited', message: string, exitCode?: number, signal?: string, stderr?: string }
+ *   { kind: 'notInstalled', message: string, notInstalled: true, engine: string } |
+ *   { kind: 'exited', message: string, exitCode?: number, signal?: string, stderr?: string } |
+ *   { kind: 'disconnected', message: string }
  * )} ProviderError
+ * 'notInstalled': the agent's own program is not installed, so it could not start; `engine` names the agent. An error
+ * of another kind that says so carries `notInstalled: true` and `engine` too; the turn's row on the page carries both
+ * (src/ui/view-model.js endTurn).
  * Claude Code's 'exited' error of a program that wrote to its error output has that output as its message and in
  * `stderr`, with its `exitCode` or `signal`, which the message then no longer names.
+ * 'disconnected': OpenCode no longer reads the events of its own server (src/opencode/mapper.js streamLost), so its
+ * engine starts it again; the model is not at fault.
  */
 
 /**
@@ -148,8 +155,8 @@
  *                    `from` its name; both with `agentId`, the call that started it, where the agent can tell it),
  *                    'scheduled' (a
  *                    scheduled prompt, `wakeup` naming what set it: 'schedule_wakeup', 'loop_wakeup' or 'cron'; when
- *                    Claude Code learns such a prompt's words later, it gives the prompt again under the same
- *                    `messageId`, and that one takes the first one's place) or
+ *                    Claude Code receives such a prompt's text later, it sends the prompt again under the
+ *                    same `messageId`, which replaces the first) or
  *                    'event' (an event from outside the conversation: a channel's message, a timer, a check-in);
  *                    without one, a plugin added it for the model: a work-plan line, a turn-end note. `attachments`
  *                    names what was sent with the text. A replayed one carries `messageId`, the agent's id of that
@@ -215,6 +222,7 @@
  *   { type: 'queue', messageIds: string[] } |
  *   { type: 'text', delta: string, at?: number } |
  *   { type: 'reasoning', delta: string, at?: number } |
+ *   { type: 'textEnd', replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string }, namespace?: string } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: object, at: number } |
@@ -316,7 +324,7 @@
  */
 
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
-const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'stuck', 'notStarted', 'exited']);
+const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'stuck', 'notStarted', 'notInstalled', 'exited', 'disconnected']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 
 module.exports = { STOP_REASONS, ERROR_KINDS, PERMISSION_DECISIONS };

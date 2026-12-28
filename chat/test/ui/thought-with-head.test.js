@@ -16,8 +16,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 function slice(from, to) {
   const a = PAGE.indexOf(from);
@@ -30,12 +31,12 @@ function slice(from, to) {
    each item becomes the last row and is drawn (a thinking row with paintThought), the rows still thinking drawn again
    with the item's time, then the head applied with applyHead. */
 function page(agent) {
-  const code = [/\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
+  const code = [/\n {2}let headComing = null;\n[^]*?\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
     slice('\n  const thinking = new Set();', '\n  /* Entries whose last, still open code block was drawn plain')].join('\n');
   const ordered = [];
   let now = 0;
   const put = (node, text) => { node.textContent = text; };
-  const rows = new Function('ordered', 'resetting', 'hostNow', 'put', 'P', 'AGENT', `let head = { status: 'idle' };
+  const rows = new Function('ordered', 'resetting', 'hostNow', 'put', 'P', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\nlet head = { status: 'idle' };
 ${code}
 return { paintThought, paintThinking, thoughtWithHead, thinking, take: (h) => { head = h; } };`)(ordered, false, () => now, put, P, agent);
   /* A Codex page opens and folds a thinking row (liveThought): a details element as far as that goes. */

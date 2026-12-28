@@ -1,0 +1,9 @@
+{
+ "files": {
+  "plans/config.json": "{\"skillSearch\":\"on\",\"quietWhenReplyMatches\":\"^Done\"}",
+  "turn.jsonl": "{\"type\":\"assistant_text\",\"timestamp\":\"2026-01-01T00:00:00Z\",\"text\":\"Done.\"}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

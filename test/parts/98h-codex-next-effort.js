@@ -12,7 +12,7 @@
  * when Codex reports the change's steps again (thread/settings/updated of each), at the turn's end and at the next
  * message's start; and the change goes when the user picks another effort after that, an effort the change did not pass
  * through before a turn starts, or another model before the conversation reports the change. The notice names the
- * supervisor without the crown a list puts on its title.
+ * supervisor without the crown an earlier build put after its title.
  */
 const fs = require('fs');
 const path = require('path');
@@ -94,11 +94,11 @@ module.exports = async ({ eq, root, tmp, wait }) => {
     t.stop();
   }
 
-  /* ── A supervisor named with the crown a list puts on it ── */
+  /* ── A supervisor named with the crown an earlier build put after it ── */
   {
     const t = setup('crown');
     await t.s.setModel(CX, { model: 'gpt-b', effort: 'low', by: { key: LEAD, title: 'Lead \u{1F451}' } });
-    eq(t.notices, ['Supervisor "Lead" changed the model of "Budget" to GPT B, effort low, as you asked.'], "the notice names the supervisor without the list's crown, as Codex's own extension does");
+    eq(t.notices, ['Supervisor "Lead" changed the model of "Budget" to GPT B, effort low, as you asked.'], "the notice names the supervisor without the crown, as Codex's own extension does");
     t.stop();
   }
 

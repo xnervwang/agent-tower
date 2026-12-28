@@ -23,10 +23,11 @@ const HX = require('../../src/host/claude-extras');
 const sidebarMod = require('../../src/host/chat-sidebar');
 const { createFakeVscode } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE_JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE_JS = chatText.script();
+const CSS = chatText.style();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const how = { agentName: 'Claude Code' };
@@ -299,7 +300,7 @@ test('/workflows and /tasks open the agent map also while nothing runs in the ba
   assert.equal(C.soloMap(null).me.dot, 'stopped');
   assert.equal(C.mapDot(C.soloMap({ status: 'idle' })), 'idle', 'its dot is the quiet one');
   assert.equal(C.mapSummary(C.soloMap({ status: 'idle' }), 'Claude Code'), '');
-  assert.match(PAGE_JS, /function openMap\(\) \{\n\s*if \(bgEl\.hidden\) \{ soloOpen = true; drawMap\(\); \}\n\s*if \(!bgEl\.hidden\) bgEl\.open = true;\n\s*\}/);
+  assert.match(PAGE_JS, /function openMap\(\) \{\n\s*if \(MV\) paneMode = false;\n\s*if \(bgEl\.hidden\) \{ soloOpen = true; drawMap\(\); \}\n\s*if \(!bgEl\.hidden\) bgEl\.open = true;\n\s*\}/);
   assert.match(PAGE_JS, /const shown = shownMap\(agentMap\);\n\s*const m = C\.pillMap\(shown, inTurn, head\);\n(?:\s*\/\*[^]*?\*\/\n)?\s*bgEl\.toggleAttribute\('data-turn-only', [^\n]+\);\n\s*paintMap\(m \|\| \(soloOpen \? C\.soloMap\(head\) : null\), !m\);\n\s*\}/);
   assert.match(PAGE_JS, /function paintMap\(m, solo\) \{\n\s*bgEl\.hidden = !m;\n\s*bgEl\.classList\.toggle\('solo', solo && !!m\);/);
   assert.match(PAGE_JS, /if \(!bgEl\.open\) \{\n\s*if \(soloOpen\) \{ soloOpen = false; drawMap\(\); \}/, 'it goes once closed');

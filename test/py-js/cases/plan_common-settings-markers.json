@@ -1,0 +1,60 @@
+{
+ "module": "plan_common",
+ "about": "The settings of an extension that is gone, with markers that are absolute paths on every system: plan_common-settings.json names its markers as POSIX paths, which Python 3.13 and later on Windows no longer takes as absolute.",
+ "files": {
+  "gone/config.json": {
+   "enabled": true,
+   "brief": false,
+   "skillSearch": "on",
+   "extensionMarkers": [
+    "{ROOT}/nonexistent/agent-tower-marker",
+    "relative/one",
+    5
+   ]
+  },
+  "kept/config.json": {
+   "enabled": true,
+   "brief": false,
+   "skillSearch": "on",
+   "extensionMarkers": [
+    "{ROOT}/nonexistent/agent-tower-marker",
+    "{ROOT}/kept"
+   ]
+  }
+ },
+ "calls": [
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/gone"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/kept"
+   ]
+  },
+  {
+   "function": "extension_gone",
+   "args": [
+    {
+     "extensionMarkers": [
+      "{ROOT}/nonexistent/m"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "extension_gone",
+   "args": [
+    {
+     "extensionMarkers": [
+      "{ROOT}/nonexistent/m",
+      "{ROOT}/kept"
+     ]
+    }
+   ]
+  }
+ ]
+}

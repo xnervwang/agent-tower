@@ -17,12 +17,13 @@ const fs = require('fs');
 const path = require('path');
 const CD = require('../../media/claude-card-diff.js');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-card-diff.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 
 /* The custom properties the block of `css` for selector `sel` declares. */
 function declared(css, sel) {
@@ -192,8 +193,8 @@ test("without the page's style to read, the theme's colours are set as it gives 
 test('the page weighs the colours against its own background and well, the cards, the call rows and the code blocks alike', () => {
   assert.match(PAGE, /CD\.followThemeColors\(\{ doc: document, /, "the page's document, whose window reads its style");
   assert.match(CHAT_CSS, /:root \{\n {2}--at-fg: var\(--vscode-foreground\);\n {2}--at-bg: var\(--page-bg\);/, "the page's background");
-  for (const sel of ['body:not([data-agent="Codex"])', ':root[data-place="tab"] body.vscode-dark:not([data-agent="Codex"])',
-    'body.vscode-light:not([data-agent="Codex"])', 'body.vscode-high-contrast:not([data-agent="Codex"])']) {
+  for (const sel of ['body[data-look="panel"]', ':root[data-place="tab"] body.vscode-dark[data-look="panel"]',
+    'body.vscode-light[data-look="panel"]', 'body.vscode-high-contrast[data-look="panel"]']) {
     assert.ok(declared(LOOK, sel).has('--cc-well'), `the page's well, ${sel}`);
   }
   assert.equal(DARK.get('--cc-code-well'), 'var(--cc-well, transparent)', "the colours are weighed against the page's well");

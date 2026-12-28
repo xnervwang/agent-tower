@@ -8,17 +8,21 @@
  * (chat/src/host/chat-sidebar.js), on the fake backend. From a chat tab, Next lands on the sidebar's conversation and the
  * next Next goes on to the row after it, though the tab is still VS Code's active tab: the step starts from the chat page
  * brought forward last, as the Claude Code panel's Next Session does. A click into a chat tab's page puts the step back
- * on that tab. With the sidebar emptied while New Conversation starts Claude Code, the empty view's new conversation
- * with no message is passed over from a tab, and is where the step starts once its page has the focus.
- * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
+ * on that tab. With the sidebar emptied while New Conversation starts Claude Code, the empty view's new conversation has
+ * no row in either list until its first message (chat/src/host/engine-source.js sidebarStandby), so Next from a tab goes
+ * on to the row after it, and with the view's page focused the step starts from the active tab's conversation.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js), and Claude Code's channel
+ * is the stand-in claude program while the step runs (lib/claude-program.js): with no Claude Code program found, the
+ * New bar moves to an agent whose program is found, and the emptied side bar shows that agent's page, with no new
+ * conversation of Claude Code's.
  */
 const SCHEME = 'agenttowerchat-session:';
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
-const EDITOR = '#workbench\\.parts\\.editor';
 const LIST = '#workbench\\.parts\\.sidebar';
 const { NEW_IN_SIDEBAR } = require('./window');
 const { settle } = require('./trust-ahead');
 const { sideLeftAsFound } = require('./editor-room');
+const { withClaudeProgram } = require('./claude-program');
 
 /* t: { page, call, ext, check, shot, until, sleep, chatUris, folder } */
 async function run(t) {
@@ -45,6 +49,14 @@ async function run(t) {
         if (b && b.width > 50 && b.x + b.width / 2 >= box.x && b.x + b.width / 2 <= box.x + box.width
           && b.y + b.height / 2 >= box.y && b.y + b.height / 2 <= box.y + box.height) return fr;
       } catch (_) { /* detached */ }
+    }
+    return null;
+  }, ms);
+  /* The page of conversation `id`, in a tab or in the sidebar. The editor area can hold groups an earlier step left, with
+     chat pages of their own, so a tab's page is found by its conversation. */
+  const pageOf = (id, ms = 20000) => until(async () => {
+    for (const fr of page.frames()) {
+      if (await fr.evaluate((x) => !!document.body && document.body.dataset.conversation === x && !!document.getElementById('input'), id).catch(() => false)) return fr;
     }
     return null;
   }, ms);
@@ -106,43 +118,45 @@ async function run(t) {
   // N3. Previous goes back to S in the sidebar; a click into T0's page puts the step back on T0.
   await step(-1);
   check(!!await until(async () => ((await current()) === S) || null, 10000), 'Previous from T0 goes back to S in the sidebar', await now());
-  const tabPage = await pageIn(EDITOR, '#input');
+  const tabPage = await pageOf(T0);
   if (tabPage) await tabPage.click('#log').catch(() => tabPage.click('#input').catch(() => {}));
   check(!!tabPage && !!await until(async () => ((await current()) === T0) || null, 10000), 'a click into T0\'s page puts it in front again', await now());
 
-  // N4. The sidebar emptied while New Conversation starts Claude Code: the empty view's new conversation has no message.
+  // N4. The sidebar emptied while New Conversation starts Claude Code: the empty view's new conversation has no message,
+  // and neither list has it until it has one.
   const setEngine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg, vscode.ConfigurationTarget.Global); return true;', v);
   await setEngine('claude');
   await exec('agentTower.chat.closeSidebarConversation').catch(() => {});
   const N = await until(async () => ((await state()) || {}).standby || null, 20000);
-  if (!N) {
-    console.log('  note  the empty view held no new conversation of Claude Code here; the steps that pass over it are left out');
-  } else {
+  if (check(!!N, 'with Claude Code for new conversations, the emptied side bar holds a new conversation of Claude Code\'s', await state())) {
     /* The empty view's page asks about the folder once it is up, in VS Code's modal box, which takes every click in the
        window while it is up: Cancel, so that nothing starts. */
     const standbyPage = await pageIn(part, 'body[data-agent="Claude Code"] #input', 30000);
     const trust = standbyPage ? await settle(t, standbyPage, folder) : '';
     check(trust !== '' && trust !== 'box still up', "Claude Code's question about the folder of the sidebar's new conversation is settled", trust);
     const U = await made(false);
-    const rows = U ? await until(async () => { const ids = await listed(); return ids.indexOf(U) >= 0 && ids.indexOf(N) === ids.indexOf(U) + 1 && ids.indexOf(T) === ids.indexOf(N) + 1 ? ids : null; }, 20000) : null;
-    check(!!rows, 'a new tab U, then the sidebar\'s new conversation N, then T: newest first', { U, N, T, rows: await listed() });
+    const rows = U ? await until(async () => { const ids = await listed(); return ids.indexOf(U) >= 0 && ids.indexOf(T) === ids.indexOf(U) + 1 ? ids : null; }, 20000) : null;
+    check(!!rows && !rows.includes(N), 'a new tab U, then T, newest first, with no row for the sidebar\'s new conversation N, which has had no message',
+      { U, N, T, rows: rows || await listed() });
     if (rows) {
       await exec('agentTower.chat.openConversation', U).catch(() => {});
       check(!!await until(async () => ((await current()) === U) || null, 10000), 'with U\'s tab in front the list has U in front', await now());
       await step(1);
       check(!!await until(async () => { const n = await now(); return n.list === T && n.tab === T ? n : null; }, 10000),
-        'Next from U passes over the sidebar\'s new conversation, which has no message, to T', await now());
+        'Next from U goes on to T, the sidebar\'s new conversation having no row between them', await now());
       await shot('next-03-past-new', { features: ['next conversation'], part: LIST,
-        expect: 'Agent Tower\'s session list with a "New conversation" row near the top that is not highlighted, and the row of the active chat tab, below it, marked as the one in front.' });
+        expect: 'Agent Tower\'s session list with the row of the active chat tab marked as the one in front, and no "New conversation" row: the conversation the chat sidebar\'s empty page holds has had no message and is not listed.' });
       const sidePage = await pageIn(part, '#input');
       /* A Claude Code page with no sign-in shows its sign-in page over the whole page once the host has read the
          account, which may be before or after this click, and the page under it takes no clicks then. The click goes to
          the page's top left corner, where neither has a control. */
       if (sidePage) await sidePage.click('body', { position: { x: 4, y: 4 } }).catch(() => {});
-      check(!!sidePage && !!await until(async () => ((await current()) === N) || null, 10000), 'a click into the sidebar\'s page puts its new conversation in front', await now());
+      await sleep(1500);
+      check(!!sidePage && !!await until(async () => ((await current()) === T) || null, 10000),
+        'a click into the sidebar\'s page leaves T, the active tab, in front in the list, which has no row for the view\'s conversation', await now());
       await step(-1);
       check(!!await until(async () => { const n = await now(); return n.list === U && n.tab === U ? n : null; }, 10000),
-        'and Previous from there is U, the row before it', await now());
+        'and Previous from there is U, the row before T', await now());
     }
   }
   await setEngine('opencode');
@@ -150,4 +164,4 @@ async function run(t) {
   check(!(await chatUris()).some((u) => u.startsWith(`${SCHEME}/${T}`)), 'its tabs close again at the end', await chatUris());
 }
 
-module.exports = { run: sideLeftAsFound(run) };
+module.exports = { run: sideLeftAsFound((t) => withClaudeProgram(t, () => run(t))) };

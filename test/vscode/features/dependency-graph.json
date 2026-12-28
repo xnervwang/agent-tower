@@ -1,0 +1,29 @@
+{
+  "id": "dependency-graph",
+  "what": "The conversation dependency graph tab from the session list's title bar, one per window: the window's conversations and what they wait on, laid out in columns, a supervisor's many managed conversations in two columns half a row apart, Fit, Show all, Supervisor links, a card's popover with Open conversation and Show agent map, cards dragged by hand and kept for the workspace, and Reset layout; opened on a conversation, as an agent map view's Dependencies opens it, with its card selected in the middle of the view, the more box shown first when it holds that card",
+  "steps": [
+    "dep-graph",
+    "dep-graph-drag",
+    "dep-graph-hover"
+  ],
+  "looks": [
+    "dep-graph-dark",
+    "dep-graph-all",
+    "dep-graph-popover",
+    "dep-graph-light",
+    "dep-graph-narrow",
+    "dep-graph-many",
+    "dep-graph-list",
+    "dep-graph-guides",
+    "dep-graph-dragged",
+    "dep-graph-reset",
+    "dep-graph-hover-card"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.openDependencyGraph"
+  ],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

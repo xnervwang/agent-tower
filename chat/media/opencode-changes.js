@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * An OpenCode conversation's changes as one button in its page's header, drawn as a Claude Code page draws its own
- * (claude-extras.js; the look is claude-page-head.css's and claude-extras.css's), which opens them in a multi-file diff
+ * An OpenCode conversation's changes as one button in its page's header, drawn like a Claude Code page's own
+ * (claude-extras.js, styled by claude-page-head.css and claude-extras.css), which opens them in a multi-file diff
  * (src/host/opencode-changes.js). OpenCode counts a conversation's changes in a server started for that alone, so they
  * are read only when the user opens them: the button shows the figures of the last reading, and before any, the Changes
  * mark alone. A turn that ended after that reading leaves the figures in a paler ink, as they may be out of date, until
@@ -25,7 +25,7 @@
   /* A count on the button: 1.2k from 1,000, 12k from 10,000, as a Claude Code page writes it. */
   const shortCount = (n) => (n >= 1000 ? `${Number((n / 1000).toFixed(n < 1e4 ? 1 : 0))}k` : String(n));
   const LABEL = 'Review changes';
-  /* The time of a reading, as the page's clock shows times: "14:05". */
+  /* The time of a reading, in the page clock's format: "14:05". */
   const clock = (at) => {
     const d = new Date(Number(at) || 0);
     return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;

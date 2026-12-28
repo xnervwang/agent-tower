@@ -1,0 +1,13 @@
+{
+ "calls": [
+  {
+   "value": "antigravity:30000000-0000-4000-8000-0000000000a9"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{ROOT}/home/.gemini/plugins/data/agent-work-plan-agent-tower"
+  }
+ ]
+}

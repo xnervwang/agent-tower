@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 2,
+ "stderr": "",
+ "stdout": "Not renamed: --asked and --suggest cannot be used together.\n"
+}

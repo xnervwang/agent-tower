@@ -1,0 +1,28 @@
+{
+ "calls": [
+  {
+   "value": "True"
+  },
+  {
+   "value": "True"
+  },
+  {
+   "value": "True"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  }
+ ]
+}

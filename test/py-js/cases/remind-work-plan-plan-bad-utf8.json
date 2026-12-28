@@ -1,0 +1,33 @@
+{
+ "script": "remind-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": "remind-work-plan-plan-bad-utf8",
+ "stdin": {
+  "session_id": "5e000000-0000-0000-0000-000000000001",
+  "prompt_id": "t1",
+  "hook_event_name": "PostToolBatch",
+  "cwd": "{ROOT}",
+  "tool_calls": [
+   {
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "ls"
+    }
+   },
+   {
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "ls"
+    }
+   },
+   {
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "ls"
+    }
+   }
+  ]
+ }
+}

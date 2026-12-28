@@ -1,0 +1,20 @@
+{
+  "id": "session-list-rules",
+  "what": "Background conversations shown under the one that started them, and archiving and deleting on their own by the settings, which apply as soon as a setting changes",
+  "steps": [
+    "sessions-rules"
+  ],
+  "looks": [
+    "sessions-background"
+  ],
+  "settings": [
+    "agentTower.sessions.hideBackground",
+    "agentTower.sessions.archiveAfterDays",
+    "agentTower.sessions.deleteArchived",
+    "agentTower.sessions.deleteAfterDays"
+  ],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

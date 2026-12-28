@@ -1,0 +1,13 @@
+{
+  "id": "codex-toasts",
+  "what": "A Codex page's notes in one place of toasts, a region named Notifications alt+T: the newest first, three shown and an older one waiting under them, each at its level (red for what could not be done, green for a copy, orange for a warning, neutral for any other note), going by themselves after five seconds unless the pointer holds them",
+  "steps": [
+    "cx-composer-page"
+  ],
+  "looks": [
+    "cx-composer-toasts"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

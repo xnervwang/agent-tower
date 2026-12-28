@@ -15,8 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const RC = require('../../../chat/media/claude-request-card.js');
 const { NAMES, namesFor, relOf, namesFile, lineOf } = require('./helper/stand-in-turns/claude-card-folder-names');
+const chatText = require('../../../chat/test/ui/page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'chat', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const cwdFrom = PAGE.indexOf('  const CWDS = (document.body.dataset.cwd');
 const cwdTo = PAGE.indexOf('\n', PAGE.indexOf('  const inFolder = ', cwdFrom)) + 1;
 /* The card's folder line for a Write of `file` on a page whose conversation is in `cwd`, as chat.js's fileCardOf asks. */

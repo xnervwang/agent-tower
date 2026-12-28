@@ -29,7 +29,7 @@ module.exports = async ({ eq, tmp, root }) => {
     { key: N, title: 'Notes', activity: 'working', running: true, open: true },
     { key: X, title: 'Codex one', activity: 'working', running: true, open: true }];
   const sent = [];
-  const svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => rows, actsFor: () => true, limits: () => messages.limitNotices(home),
+  const svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => rows, actsFor: () => true, limits: () => messages.limitNotices(home), noticeBatchMs: 0,
     deliver: async (k, text) => { sent.push([k, text]); return { outcome: 'submitted', reason: '' }; }, confirm: async () => true });
   const step = async (ms) => { clock += ms; await svc.pass(); };
   const CM = `claude-code:${M}`, CN = `claude-code:${N}`;

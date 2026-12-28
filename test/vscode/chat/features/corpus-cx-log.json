@@ -1,0 +1,15 @@
+{
+  "id": "corpus-cx-log",
+  "what": "On a conversation corpus with OpenAI's codex program, the Codex page's log of a conversation an older Codex wrote, which recorded its commands and file changes only as the model's calls: the turn's items are shown in the order they were recorded, each of the model's messages as a row of its own, each command between them as a call's row that names the command, and each file change as a card that names its files with the lines removed and added; your message with no time starts its first line where its other lines start, in the log and pinned at the top; its fenced code is a block in a font of its own, the fences taking no room",
+  "steps": [
+    "corpus-cx-log"
+  ],
+  "looks": [
+    "corpus-cx-log-01-replies",
+    "corpus-cx-log-02-message",
+    "corpus-cx-log-03-patch"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

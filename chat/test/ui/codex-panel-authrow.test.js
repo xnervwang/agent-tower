@@ -114,7 +114,7 @@ test('the line goes once a later message of yours follows the auth error', () =>
   assert.equal(findIn(auth.el, /\bcx-auth-note\b/).hidden, true);
 });
 
-test("the host runs Sign In to Claude Code or Codex for Codex when the page asks to sign in", async () => {
+test("the host runs Sign In to an Agent for Codex when the page asks to sign in", async () => {
   const ran = [];
   const vscode = { workspace: { getConfiguration: () => ({ get: () => undefined }), onDidChangeConfiguration: () => ({ dispose() {} }) },
     commands: { executeCommand: (...a) => { ran.push(a); return Promise.resolve(true); } } };

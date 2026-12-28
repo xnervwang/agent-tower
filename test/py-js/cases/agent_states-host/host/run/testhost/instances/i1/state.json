@@ -1,0 +1,147 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 1,
+ "startedAt": 5,
+ "at": 1,
+ "conversations": {
+  "claude:C1A0D000-1111-4222-8333-444400000001": {
+   "engine": "claude",
+   "id": "C1A0D000-1111-4222-8333-444400000001",
+   "state": "working",
+   "title": "C1A0D000-1111-4222-8333-444400000001",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  },
+  "codex:01a20000-0000-7000-8000-00000000c0d1": {
+   "engine": "codex",
+   "id": "01a20000-0000-7000-8000-00000000c0d1",
+   "state": "waiting",
+   "title": "01a20000-0000-7000-8000-00000000c0d1",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1,
+   "waitingFor": {
+    "kind": "permission",
+    "tool": "  Bash  "
+   }
+  },
+  "opencode:ses_000000000002Def": {
+   "engine": "opencode",
+   "id": "ses_000000000002Def",
+   "state": "background",
+   "title": "ses_000000000002Def",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  },
+  "antigravity:ag00000010": {
+   "engine": "antigravity",
+   "id": "ag00000010",
+   "state": "stopped",
+   "title": "ag00000010",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  },
+  "antigravity:ag00000011": {
+   "engine": "antigravity",
+   "id": "ag00000011",
+   "state": "working",
+   "title": "ag00000011",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  },
+  "gemini:g1": {
+   "engine": "gemini",
+   "id": "g00000001",
+   "state": "working",
+   "title": "g00000001",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  },
+  "claude:5": {
+   "engine": "claude",
+   "id": 5,
+   "state": "working",
+   "title": "5",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  },
+  "claude:not-hex": {
+   "engine": "claude",
+   "id": "not-hex",
+   "state": "working",
+   "title": "not-hex",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  },
+  "claude:codex:Viaclaude1": {
+   "engine": "claude",
+   "id": "codex:Viaclaude1",
+   "state": "working",
+   "title": "codex:Viaclaude1",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  },
+  "claude:ses_": {
+   "engine": "claude",
+   "id": "SES_000000000004JKL",
+   "state": "working",
+   "title": "SES_000000000004JKL",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  },
+  "codex:c0dex-state-bad": {
+   "engine": "codex",
+   "id": "c0dex-state-bad",
+   "state": "nonsense",
+   "title": "c0dex-state-bad",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1,
+   "waitingFor": {
+    "kind": "question"
+   }
+  },
+  "codex:c0dexwait2": {
+   "engine": "codex",
+   "id": "c0dexwait2",
+   "state": "waiting",
+   "title": "c0dexwait2",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  },
+  "opencode:ses_000000000003Ghi": {
+   "engine": "opencode",
+   "id": "ses_000000000003Ghi",
+   "state": "waiting",
+   "title": "ses_000000000003Ghi",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1,
+   "waitingFor": {
+    "kind": "question",
+    "tool": "x"
+   }
+  },
+  "codex:bad id": {
+   "engine": "codex",
+   "id": "bad id",
+   "state": "working",
+   "title": "bad id",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  },
+  "x": 5
+ }
+}

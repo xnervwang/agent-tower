@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "[{\"format\": 2}]"
+ },
+ "status": 1,
+ "stderr": "{ROOT}\\data\\5e000000-0000-0000-0000-0000000000a1.json has no list of rows in it, so it is not a work plan.\n",
+ "stdout": ""
+}

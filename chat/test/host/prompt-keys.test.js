@@ -12,12 +12,13 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('Ctrl+Alt+Down and Up (Cmd+Alt on macOS) go to the next and previous prompt in a chat tab and in the chat sidebar', () => {
   const k = PKG.contributes.keybindings;
@@ -27,9 +28,12 @@ test('Ctrl+Alt+Down and Up (Cmd+Alt on macOS) go to the next and previous prompt
     assert.equal(keys[0].when, "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus");
     assert.equal(keys[1].when, "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')");
   }
-  for (const [id, title] of [['nextPrompt', 'Go to Next Prompt'], ['previousPrompt', 'Go to Previous Prompt'], ['focusLastMessage', 'Focus Last Message']]) {
+  /* Go to Next and Previous Prompt are left out of the Command Palette, their keys running them; Focus Last Message is
+     in it in a trusted workspace. */
+  for (const [id, title, when] of [['nextPrompt', 'Go to Next Prompt', 'false'], ['previousPrompt', 'Go to Previous Prompt', 'false'],
+    ['focusLastMessage', 'Focus Last Message', 'isWorkspaceTrusted']]) {
     assert.equal(PKG.contributes.commands.find((c) => c.command === `agentTower.chat.${id}`).title, title);
-    assert.ok(PKG.contributes.menus.commandPalette.some((m) => m.command === `agentTower.chat.${id}` && m.when === 'isWorkspaceTrusted'), id);
+    assert.ok(PKG.contributes.menus.commandPalette.some((m) => m.command === `agentTower.chat.${id}` && m.when === when), id);
   }
 });
 

@@ -1,0 +1,18 @@
+{
+  "id": "session-list-hover",
+  "what": "A row's hover box: the agent, the section, the session id, the dates, its supervisors, where the conversation is open or runs, and what its dot means",
+  "steps": [
+    "sessions-hover",
+    "sessions-place"
+  ],
+  "looks": [
+    "sessions-hover",
+    "sessions-hover-supervisors",
+    "sessions-button-tip"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

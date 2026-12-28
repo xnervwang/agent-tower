@@ -1,0 +1,81 @@
+{
+ "calls": [
+  {
+   "value": [
+    "row",
+    "4"
+   ]
+  },
+  {
+   "value": [
+    "row",
+    "2.1"
+   ]
+  },
+  {
+   "value": [
+    "",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "session",
+    "codex:abc"
+   ]
+  },
+  {
+   "message": "--awaits is a row number of this plan, such as 4 or 2.1, or a conversation's key: a Claude Code session id, codex:<thread id> or opencode:<session id>. 'x y' is neither.",
+   "raised": "Refused"
+  },
+  {
+   "message": "--awaits is a row number of this plan, such as 4 or 2.1, or a conversation's key: a Claude Code session id, codex:<thread id> or opencode:<session id>. 'CLAUDE-CODE:5E000000-0000-0000-0000-0000000000B2' is neither.",
+   "raised": "Refused"
+  },
+  {
+   "message": "--awaits is a row number of this plan, such as 4 or 2.1, or a conversation's key: a Claude Code session id, codex:<thread id> or opencode:<session id>. '0' is neither.",
+   "raised": "Refused"
+  },
+  {
+   "message": "--awaits is a row number of this plan, such as 4 or 2.1, or a conversation's key: a Claude Code session id, codex:<thread id> or opencode:<session id>. '1.2.3.4.5.6.7.8.9' is neither.",
+   "raised": "Refused"
+  },
+  {
+   "message": "--awaits is a row number of this plan, such as 4 or 2.1, or a conversation's key: a Claude Code session id, codex:<thread id> or opencode:<session id>. \"it's\" is neither.",
+   "raised": "Refused"
+  },
+  {
+   "value": "row 2 \"Two\""
+  },
+  {
+   "value": "\"Other\" (5e000000-0000-0000-0000-0000000000b2)"
+  },
+  {
+   "value": "other"
+  },
+  {
+   "value": "user"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "session"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  }
+ ]
+}

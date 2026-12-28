@@ -1,0 +1,98 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/* The agent map view's tables (media/agent-map-tables.js): the picture's sections as tables, in their order, with what
+   the cards, chips and lines say, Started here split into subagents, background work and timers, none for a section
+   with nothing in it, and what ended only with Show ended. */
+const test = require('node:test');
+const assert = require('node:assert');
+const G = require('../../media/agent-map-graph.js');
+const T = require('../../media/agent-map-tables.js');
+
+const NOW = 1_800_000_000_000;
+const links = () => ({
+  supervisors: [{ key: 'claude-code:lead', sourceId: 'claude-code', sessionId: 'lead', title: 'Plugin supervisor', lead: true, where: { kind: 'window', label: 'tower' } }],
+  manages: [{ key: 'codex:m1', sourceId: 'codex', sessionId: 'm1', title: 'Managed one', where: { kind: 'here' }, waitsUser: 2 }],
+  rows: [
+    { number: '1', title: 'Lay out the cards', state: 'doing' },
+    { number: '2', title: 'Pick a colour', state: 'waiting', waitingOn: 'user', question: 'Red?' },
+    { number: '3', title: 'Merge', state: 'waiting', waitingOn: 'session', awaits: { kind: 'session', key: 'codex:m1', sourceId: 'codex', sessionId: 'm1', title: 'Managed one' } },
+    { number: '4', title: 'Name it', state: 'waiting', waitingOn: 'user', question: 'A or B?' },
+    { number: '5', title: 'Shots', state: 'waiting', waitingOn: 'other', awaits: { kind: 'row', row: '1', title: 'Lay out the cards', state: '' } },
+  ],
+  waitedBy: [{ key: 'opencode:w1', sourceId: 'opencode', sessionId: 'w1', title: 'Waiter', rows: [{ number: '4', title: 'a' }, { number: '5', title: 'b' }] }],
+  relays: [{ key: 'codex:peer', sourceId: 'codex', sessionId: 'peer', title: 'Peer', direction: 'out', count: 3 }],
+});
+const map = () => ({
+  subagents: [{ key: 'subagent:0:s1', kind: 'subagent', title: 'Explore the parser', startMs: NOW - 120000 },
+    { key: 'subagent:0:s0', kind: 'subagent', title: 'Old look', dot: 'stopped', ended: true }],
+  background: [{ key: 'command:0:b1', kind: 'command', command: 'npm run watch', startMs: NOW - 300000 }],
+  scheduled: [{ key: 'scheduled:0:c1', prompt: 'Look at CI again' }],
+});
+const built = (extra = {}) => G.build({ map: map(), links: links(), me: { title: 'Main', dot: 'working' }, now: NOW, ...extra });
+const byKey = (ts) => Object.fromEntries(ts.map((t) => [t.key, t]));
+
+test('one table a section, in the picture\'s order, Started here as three, none for a section with nothing in it', () => {
+  const ts = T.tables(built());
+  assert.deepStrictEqual(ts.map((t) => t.key), ['supervisedBy', 'waitingOnThis', 'messages', 'rows', 'subagents', 'work', 'timers', 'manages', 'waitsOn']);
+  assert.deepStrictEqual(ts.map((t) => t.title), ['Supervised by', 'Waiting on this', 'Messages', 'Under way', 'Subagents', 'Background tasks', 'Timers', 'Manages', 'Waits on']);
+  const bare = T.tables(G.build({ links: { rows: [{ number: '1', title: 'Only this', state: 'doing' }] }, me: {} }));
+  assert.deepStrictEqual(bare.map((t) => t.key), ['rows'], 'only the sections the picture draws');
+  assert.deepStrictEqual(T.tables(G.build({ me: { title: 'Alone' } })), [], 'this conversation\'s own card has no table');
+  assert.deepStrictEqual(T.tables(null), []);
+});
+
+test('the rows say what the cards, chips and lines say', () => {
+  const t = byKey(T.tables(built()));
+  const rows = (k) => t[k].rows.map((r) => t[k].columns.map((c) => r.cells[c.key]));
+  assert.deepStrictEqual(t.supervisedBy.columns.map((c) => c.key), ['name', 'details', 'acts'], 'a column empty in every row is left out');
+  assert.deepStrictEqual(rows('supervisedBy'), [['Plugin supervisor', 'lead · tower', '']]);
+  assert.deepStrictEqual(rows('waitingOnThis'), [['Waiter', 'not open', '2', '']], 'the count on its line: the rows that wait');
+  assert.deepStrictEqual(rows('messages'), [['Peer', 'not open', '3', '']], 'and the messages');
+  assert.deepStrictEqual(rows('rows'), [['1. Lay out the cards', 'doing', ''], ['2. Pick a colour', 'waits on you', 'You'], ['3. Merge', 'waiting', 'Managed one'],
+    ['4. Name it', 'waits on you', 'You'], ['5. Shots', 'waiting', '1. Lay out the cards']], 'what each row waits on, by its line, its bus or its curve');
+  assert.deepStrictEqual(rows('manages'), [['Managed one', 'this window', 'waits on you 2', '']], 'its badge as its state');
+  assert.deepStrictEqual(t.waitsOn.columns.map((c) => c.key), ['name', 'rows', 'count', 'acts']);
+  assert.deepStrictEqual(rows('waitsOn'), [['You', '2, 4', '2', '']], 'the rows that wait on it, and their count');
+  assert.deepStrictEqual([t.timers.columns.map((c) => c.key), rows('timers')], [['name', 'details', 'acts'], [['Look at CI again', 'scheduled prompt', '']]],
+    'a timer has a column for its buttons (a wake-up\'s Remove, a scheduled task\'s Pause or Resume), which the view fills');
+  for (const k of Object.keys(t)) for (const r of t[k].rows) assert.ok(r.info && r.info.kind, `${k}: each row carries what a click on it picks`);
+});
+
+test('a subagent\'s and background work\'s time and tokens come from numbers(); what ended is in its table only with Show ended', () => {
+  const asked = [];
+  const numbers = (info) => { asked.push(info.kind); return info.kind === 'sub' ? ['2m 0s', '1.2k tokens'] : ['5m 0s']; };
+  const t = byKey(T.tables(built(), { numbers }));
+  assert.deepStrictEqual(t.subagents.columns.map((c) => c.key), ['name', 'details', 'state', 'ran', 'tokens', 'acts']);
+  assert.deepStrictEqual(t.subagents.rows.map((r) => [r.cells.name, r.cells.state, r.cells.ran, r.cells.tokens]), [['Explore the parser', 'working', '2m 0s', '1.2k tokens']]);
+  assert.deepStrictEqual(t.work.rows.map((r) => [r.cells.name, r.cells.ran]), [['npm run watch', '5m 0s']]);
+  assert.deepStrictEqual(asked.sort(), ['sub', 'work'], 'asked only for subagents and background work');
+  const all = byKey(T.tables(built({ showAll: true }), { numbers }));
+  assert.deepStrictEqual(all.subagents.rows.map((r) => [r.cells.name, r.ended, r.cells.state]), [['Explore the parser', false, 'working'], ['Old look', true, 'ended']]);
+  assert.ok(!Object.values(all).some((x) => x.rows.some((r) => r.info.kind === 'ended')), 'the picture\'s Show ended chip is no row');
+});
+
+test("background work's process id and start time come from facts(), as its card in the map's list says them; with none, those columns go", () => {
+  const asked = [];
+  const facts = (info) => { asked.push(info.kind); return { pid: '4242', started: '14:05' }; };
+  const t = byKey(T.tables(built(), { facts }));
+  assert.deepStrictEqual(t.work.columns.map((c) => c.key), ['name', 'details', 'pid', 'started', 'state', 'acts']);
+  assert.deepStrictEqual(t.work.columns.map((c) => c.text), ['Name', 'Details', 'PID', 'Started', 'State', '']);
+  assert.deepStrictEqual(t.work.rows.map((r) => [r.cells.name, r.cells.pid, r.cells.started]), [['npm run watch', '4242', '14:05']]);
+  assert.deepStrictEqual(asked, ['work'], 'asked only for background work');
+  assert.ok(!t.subagents.columns.some((c) => c.key === 'pid' || c.key === 'started'), "a subagent's table has neither");
+  const none = byKey(T.tables(built(), { facts: () => ({ pid: '', started: '' }) }));
+  assert.deepStrictEqual(none.work.columns.map((c) => c.key), ['name', 'details', 'state', 'acts'], 'no process id or start time in any row: no such columns');
+});
+
+test('the words of the tables in both languages', () => {
+  for (const lang of ['en', 'zh']) {
+    const W = T.wordsOf(lang);
+    for (const k of ['subagents', 'work', 'timers', 'empty']) assert.ok(W[k], `${lang}: ${k}`);
+    for (const k of ['name', 'details', 'pid', 'started', 'state', 'count', 'waits', 'rows', 'ran', 'tokens']) assert.ok(W.cols[k], `${lang}: column ${k}`);
+  }
+  const zh = byKey(T.tables(built({ lang: 'zh' }), { lang: 'zh' }));
+  assert.deepStrictEqual([zh.subagents.title, zh.work.title, zh.timers.title, zh.supervisedBy.title], ['子 agent', '后台任务', '定时器', '主管']);
+});

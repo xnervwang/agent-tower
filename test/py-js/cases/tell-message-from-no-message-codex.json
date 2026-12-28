@@ -1,0 +1,17 @@
+{
+ "script": "tell-message-from",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "agent": "codex",
+ "stdin": {
+  "session_id": "0a1b2c3d-1111-4222-8333-444455556666",
+  "turn_id": "turn-1",
+  "transcript_path": "{ROOT}/home/.codex/sessions/rollout-0a1b2c3d-1111-4222-8333-444455556666.jsonl",
+  "cwd": "{ROOT}/w",
+  "hook_event_name": "UserPromptSubmit",
+  "model": "gpt-5",
+  "permission_mode": "default",
+  "prompt": "Message from me: hello"
+ }
+}

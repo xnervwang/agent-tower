@@ -1,0 +1,174 @@
+{
+ "calls": [
+  {
+   "value": {
+    "antigravity": {
+     "context_in_reason": [
+      "Stop"
+     ]
+    },
+    "claude": {
+     "context_in_reason": []
+    },
+    "codex": {
+     "context_in_reason": [
+      "Stop"
+     ]
+    }
+   }
+  },
+  {
+   "value": [
+    "hookSpecificOutput",
+    "decision",
+    "reason",
+    "systemMessage"
+   ]
+  },
+  {
+   "value": 0.5
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {
+    "a": 1,
+    "b": [
+     true,
+     null
+    ]
+   }
+  },
+  {
+   "value": {
+    "a": 1
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "a": {
+     "b": "é😀"
+    }
+   }
+  },
+  {
+   "value": {
+    "decision": "block",
+    "reason": "R1\n\nC1\n\nC2",
+    "systemMessage": "M1"
+   }
+  },
+  {
+   "value": {
+    "decision": "block",
+    "hookSpecificOutput": {
+     "additionalContext": "C1\n\nC2",
+     "hookEventName": "Stop"
+    },
+    "reason": "R1",
+    "systemMessage": "M1"
+   }
+  },
+  {
+   "value": {
+    "decision": "block",
+    "hookSpecificOutput": {
+     "additionalContext": "C1\n\nC2",
+     "hookEventName": "UserPromptSubmit"
+    },
+    "reason": "R1",
+    "systemMessage": "M1"
+   }
+  },
+  {
+   "value": {
+    "decision": "block",
+    "reason": "R1\n\nC1\n\nC2",
+    "systemMessage": "M1"
+   }
+  },
+  {
+   "value": {
+    "hookSpecificOutput": {
+     "additionalContext": "C1",
+     "hookEventName": "Stop"
+    },
+    "systemMessage": "M1\nM2"
+   }
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {
+    "hookSpecificOutput": {
+     "additionalContext": "C1",
+     "hookEventName": "Stop"
+    },
+    "systemMessage": "M1\nM2"
+   }
+  },
+  {
+   "message": "'nobody'",
+   "raised": "KeyError"
+  },
+  {
+   "message": "unknown host 'nobody'",
+   "raised": "ValueError"
+  },
+  {
+   "message": "unknown host 5",
+   "raised": "ValueError"
+  },
+  {
+   "message": "unknown host None",
+   "raised": "ValueError"
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 0
+  }
+ ]
+}

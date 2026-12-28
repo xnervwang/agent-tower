@@ -1,0 +1,13 @@
+{
+  "id": "scheduled-rename",
+  "what": "The name a scheduled task shows for its conversation follows the conversation's rename: the Scheduled tasks view's rows, the card of a task waiting for approval on the conversation's chat page, the task's history tab and its form opened for Edit name the conversation as the lists name it now, drawn again at once when the session list changes, and the host keeps the new name as the tasks' title with no new revision, so a form opened before saves. The rules are in test/parts/66w-scheduled-rename.js",
+  "steps": [
+    "scheduled-rename"
+  ],
+  "looks": [
+    "scheduled-rename-00-renamed"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

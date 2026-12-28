@@ -1,0 +1,16 @@
+{
+  "id": "codex-box-placeholder",
+  "what": "A Codex conversation's message box says what Codex's composer says: \"Ask Codex anything. @ to use plugins or mention files\" in a new conversation's tab, \"Do anything\" in a new one in the side bar, as Codex's home page there, and \"Ask for follow-up changes\" once the conversation has a message, while a turn works too",
+  "steps": [
+    "cx-frame"
+  ],
+  "looks": [
+    "cx-frame-box-working",
+    "cx-frame-side-title"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

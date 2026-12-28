@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"r\", \"state\": \"doing\"}]}\n",
+  "data/5e000000-0000-0000-0000-000000000001.tasks": "{<masked>, \"pid\": 4321, \"domain\": \"linux:0123456789abcdef0123456789abcdef:pid:[4026531836]\", \"event\": \"Stop\", \"tasks\": [{\"id\": \"b1\", \"type\": \"local_bash\", \"status\": \"running\", \"description\": \"Build the engine\"}, {\"id\": \"a1\", \"type\": \"local_agent\", \"status\": \"pending\", \"description\": \"日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x\", \"agent_type\": \"general-purpose\", \"name\": \"worker\"}, {\"id\": \"m1\", \"type\": \"monitor\", \"status\": \"running\", \"description\": \"quote \\\" backslash \\\\ tab \\t newline \\n ctl \\u0001 del  ls   é 日本 😀\", \"server\": \"srv\", \"tool\": \"watch\"}, {}, {\"id\": \"r\", \"type\": \"workflow\", \"recurring\": true}], \"crons\": [{\"id\": \"c1\", \"schedule\": \"*/5 * * * *\", \"prompt\": \"check the build\", \"recurring\": true}, {\"id\": \"c2\", \"schedule\": \"0 9 * * 1\", \"prompt\": \"weekly\", \"recurring\": false}, {\"id\": \"c3\", \"recurring\": false}, {\"id\": \"c4\", \"recurring\": false}, {\"id\": \"c5\", \"recurring\": false}, {\"id\": \"c6\"}]}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

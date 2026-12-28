@@ -22,12 +22,13 @@
  *   bypass     "Switch to bypass permissions?" (dark and high contrast): its lit answer ringed and edged under the
  *              pointer as Export session's main answer is
  * Each colour is worked out in the page from the theme's own colours by the panel's formulas and compared a channel off
- * by one at most; each length within half a pixel. The channel setting, the setting that allows Bypass permissions (on
- * for the step, so that the mode menu lists it), the theme and the tab are put back as they were.
+ * by one at most; each length within half a pixel. The channel setting, the theme and the tab are put back as they
+ * were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -40,7 +41,7 @@ const SUCCESS = Object.freeze({ 'vscode-dark': '#5fb983', 'vscode-light': '#2b94
 
 /* In the page: the colours and size the panel's formulas give for theme class `kind`, worked out from the theme's own
    colours, each [r, g, b, a], and `success` the green for it. */
-function expected({ kind, success }) {
+function expected({ kind, success, deep }) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
   const cx = cv.getContext('2d', { willReadFrequently: true });
@@ -55,7 +56,7 @@ function expected({ kind, success }) {
   const hover = kind === 'vscode-high-contrast'
     ? ink('color-mix(in srgb, oklab(from var(--vscode-editor-background) min(l, .2) a b / 1) 14%, oklab(from var(--vscode-foreground) max(l, .9) a b / 1))')
     : kind === 'vscode-high-contrast-light' ? ink('color-mix(in srgb, var(--vscode-button-foreground) 12%, var(--vscode-button-background))')
-      : ink('color-mix(in srgb, #c35422 88%, black)');
+      : ink(`color-mix(in srgb, ${deep} 88%, black)`);
   probe.style.width = 'clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px)';
   const icon = probe.getBoundingClientRect().width;
   const green = ink(success);
@@ -114,15 +115,11 @@ async function run(t) {
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
-  /* Bypass permissions is listed in the mode menu only while this setting allows it. */
-  const BYPASS = 'agentTower.chat.claude.allowDangerouslySkipPermissions';
-  const bypassWas = await call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', BYPASS);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const log = path.join(root, 'claude-export-marks.jsonl');
   let id = '';
   try {
-    await k.setting(BYPASS, true);
     await k.standIn('Stand-in export marks', 'claude-export-marks', log);
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
@@ -140,7 +137,7 @@ async function run(t) {
       await theme(idOf);
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x) && (x.includes('high-contrast') || !document.body.classList.contains('vscode-high-contrast')), kind)) || null, 15000, 200);
       await pointerAway(page, f, until);
-      const exp = await f.evaluate(expected, { kind, success: SUCCESS[kind] });
+      const exp = await f.evaluate(expected, { kind, success: SUCCESS[kind], deep: palette.colour('claude-code', 'deep') });
       const menu = await k.menuFor(f, '/', (x) => x.open && x.sections.some((s) => s.rows.some((r) => r.name === 'Export session')), 10000);
       if (!check(!!menu, `the command menu lists Export session (${name})`, menu)) continue;
       await f.locator('#menu .menu-item', { hasText: 'Export session' }).first().click({ timeout: 5000 });
@@ -189,7 +186,7 @@ async function run(t) {
           `the check stands 1px left of the line's start and ${down}px down from its top, the words 4px after it (${name})`, { line: { x: s.x, y: s.y, height: s.line }, check: { x: cm.x, y: cm.y, right: cm.right }, words: s.wordsAt });
       }
       const look = { features: ['claude-export-marks'], part: EDITOR,
-          expect: `A Claude Code chat tab in ${THEME_NAMES[name]}, the page dimmed under the dialog "Export session" with a thin cross in its top right corner, then the line "Copied to clipboard" with a ${name === 'light' ? 'darker' : 'light'} green check just before it, at the line's start, and under it the buttons "Copy to clipboard" and "Save to file". The pointer is on Copy to clipboard, which ${exp.hc ? (name === 'high contrast' ? 'is filled light grey with dark words, its edge and the ring round it orange' : 'is filled dark blue with white words, its edge and the ring round it blue') : 'is filled a slightly darker blue than at rest, its edge the same blue as its fill, with a thin blue ring a pixel outside it'}. The cross is drawn in even lines with round ends, as bright as the dialog's quiet words; it is not a font glyph and not thinner or dimmer than the check.${exp.hc ? ' The main button is not black: its words can be read.' : ''} No grey check, no square box round the check.` };
+          expect: `A Claude Code chat tab in ${THEME_NAMES[name]}, the page dimmed under the dialog "Export session" with a thin cross in its top right corner, then the line "Copied to clipboard" with a ${name === 'light' ? 'darker' : 'light'} green check just before it, at the line's start, and under it the buttons "Copy to clipboard" and "Save to file". The pointer is on Copy to clipboard, which ${exp.hc ? (name === 'high contrast' ? 'is filled light grey with dark words, its edge and the ring round it orange' : 'is filled dark blue with white words, its edge and the ring round it blue') : 'is filled in Claude\'s orange, a little darker than at rest, its edge the same orange as its fill, with a thin ring of the theme\'s blue focus colour a pixel outside it'}. The cross is drawn in even lines with round ends, as bright as the dialog's quiet words; it is not a font glyph and not thinner or dimmer than the check.${exp.hc ? ' The main button is not black: its words can be read.' : ''} No grey check, no square box round the check.` };
       if (name === 'dark') await shot('claude-export-marks-01-dark', look);
       else if (name === 'light') await shot('claude-export-marks-02-light', look);
       else if (name === 'high contrast') await shot('claude-export-marks-03-high-contrast', look);
@@ -231,7 +228,6 @@ async function run(t) {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});
-    await k.setting(BYPASS, bypassWas).catch(() => {});
     await sleep(500);
   }
 }

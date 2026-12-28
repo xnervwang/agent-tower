@@ -1,0 +1,13 @@
+{
+  "id": "claude-list-sent-old",
+  "what": "A Claude Code conversation made in Agent Tower is listed as the user's however many were made after it: a message in a new conversation, which rewrites the record of them, does not turn an old one into a hidden background run",
+  "steps": [
+    "claude-list-sent-old"
+  ],
+  "looks": [
+    "claude-list-sent-old-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

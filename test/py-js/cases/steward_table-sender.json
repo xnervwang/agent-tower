@@ -1,0 +1,63 @@
+{
+  "module": "steward_table",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": ""
+  },
+  "calls": [
+    {
+      "function": "sender_of",
+      "args": [
+        "Sent by the supervisor \"Release\" (11111111-1111-4111-8111-111111111111) for the user:\nRun the tests."
+      ]
+    },
+    {
+      "function": "sender_of",
+      "args": [
+        "Sent by the supervisor (11111111-1111-4111-8111-111111111111) for the user:"
+      ]
+    },
+    {
+      "function": "sender_of",
+      "args": [
+        "  \n\tSENT BY THE STEWARD \"Codex one\" (codex:Sup-Thread_01) for the user: \r\nbody"
+      ]
+    },
+    {
+      "function": "sender_of",
+      "args": [
+        "Sent by the supervisor \"x\" (claude-code:11111111-1111-4111-8111-111111111111) for the user:"
+      ]
+    },
+    {
+      "function": "sender_of",
+      "args": [
+        "Sent by the supervisor \"x\" (nobody) for the user:"
+      ]
+    },
+    {
+      "function": "sender_of",
+      "args": [
+        "hello"
+      ]
+    },
+    {
+      "function": "sender_of",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "sender_of",
+      "args": [
+        42
+      ]
+    },
+    {
+      "function": "sender_of",
+      "args": [
+        null
+      ]
+    }
+  ]
+}

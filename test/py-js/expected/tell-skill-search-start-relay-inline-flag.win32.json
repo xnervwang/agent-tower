@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/config.json": "{\"skillSearch\":\"on\",\"quietWhenReplyMatches\":\"(?i)^done\"}",
+  "t.jsonl": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

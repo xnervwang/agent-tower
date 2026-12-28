@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * src/host/opencode-store.js: an OpenCode page's /permissions, /mcp, /skills and /instructions over a stand-in of
- * VS Code's quick pick and input box, each answered from a script, and the backend's savedData().
+ * src/host/opencode-store.js: an OpenCode page's /permissions, /mcp, /skills and /instructions, run against stand-ins
+ * for VS Code's quick pick and input box that answer from a script, and for the backend's savedData().
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,33 +15,55 @@ const path = require('path');
 const { createOpenCodeStore, COMMANDS } = require('../../src/host/opencode-store');
 
 /* A VS Code whose quick picks take the next of `picks` (a function of the items, giving the item, or { item, button },
-   or null), whose input boxes and modals take the next of `inputs` and `modals`. */
-function fakeVscode({ picks = [], inputs = [], modals = [], quick = [] } = {}) {
-  const shown = { picks: [], inputs: [], modals: [], opened: [], written: [] };
+   or null), whose input boxes and modals take the next of `inputs` and `modals`. As in VS Code, a quick pick's hide()
+   only asks for it to be hidden: its onDidHide comes a moment later, once the window has hidden it. `shown.order` is
+   the order of the hides and the calls that open a file. The first `refocus` editors shown lose the focus right after
+   they get it, as when the window puts it back on the page that had it before the pick. `focusTo(editor)` makes
+   `editor` (undefined for the page) the active one later, firing onDidChangeActiveTextEditor. With `tabs`, the window
+   has tab groups: each file shown gets a tab, and `closeTabs(tabsFirst)` closes them all as Close All Editors does,
+   the tabs gone before the active editor changes to none, or after it with `tabsFirst` false. With `page` as well, the
+   page is the tab of a group of its own, locked as a chat tab's is, the files open in another, the active one once one
+   is shown, and `pageToFront()` makes the page's group the active one with the file still the active text editor, as
+   the window does when the page takes the focus back in a moment after the file had it. */
+function fakeVscode({ picks = [], inputs = [], modals = [], quick = [], refocus = 0, tabs = false, page = false } = {}) {
+  const shown = { picks: [], inputs: [], modals: [], opened: [], shows: [], written: [], order: [] };
+  const active = [];
+  const tabbing = [];
+  const grouping = [];
+  const group = { tabs: [], viewColumn: 2, activeTab: null };
+  const pageGroup = { tabs: [{ input: { uri: { toString: () => 'agenttowerchat-session:/ses_page' }, viewType: 'agentTower.chat.chat' } }], viewColumn: 1 };
+  pageGroup.activeTab = pageGroup.tabs[0];
   const Uri = {
-    file: (p) => ({ scheme: 'file', fsPath: p, path: p, with(o) { return { ...this, ...o }; } }),
+    file: (p) => ({ scheme: 'file', fsPath: p, path: p, with(o) { return { ...this, ...o }; }, toString() { return `${this.scheme}:${this.path}`; } }),
   };
   const vscode = {
     Uri,
     ThemeIcon: class { constructor(id) { this.id = id; } },
     QuickPickItemKind: { Separator: -1 },
     workspace: {
-      fs: { stat: async (u) => { if (!fs.existsSync(u.fsPath)) throw new Error('ENOENT'); return {}; }, writeFile: async (u) => { shown.written.push(u.fsPath); } },
-      openTextDocument: async (u) => ({ uri: u }),
+      fs: {
+        stat: async (u) => { shown.order.push('stat'); if (!fs.existsSync(u.fsPath)) throw new Error('ENOENT'); return {}; },
+        writeFile: async (u) => { shown.written.push(u.fsPath); },
+      },
+      openTextDocument: async (u) => { shown.order.push('openTextDocument'); return { uri: u }; },
     },
     window: {
+      activeTextEditor: undefined,
+      onDidChangeActiveTextEditor(f) { active.push(f); return { dispose: () => { const i = active.indexOf(f); if (i >= 0) active.splice(i, 1); } }; },
       createQuickPick() {
         const h = { accept: [], button: [], hide: [] };
+        let hidden = false;
+        const hideNow = () => { if (hidden) return; hidden = true; shown.order.push('hidden'); h.hide.forEach((f) => f()); };
         const q = {
           items: [], selectedItems: [], title: '', placeholder: '',
           onDidAccept: (f) => h.accept.push(f), onDidTriggerItemButton: (f) => h.button.push(f), onDidHide: (f) => h.hide.push(f),
-          hide: () => h.hide.forEach((f) => f()), dispose() {},
+          hide: () => { shown.order.push('hide'); setImmediate(hideNow); }, dispose() {},
           show() {
             shown.picks.push({ title: q.title, placeholder: q.placeholder, items: q.items.map((i) => ({ ...i })) });
             const next = picks.shift();
             setImmediate(() => {
               const r = next ? next(q.items) : null;
-              if (!r) { q.hide(); return; }
+              if (!r) { hideNow(); return; }
               if (r.button) { h.button.forEach((f) => f({ item: r.item, button: r.button })); return; }
               q.selectedItems = [r]; h.accept.forEach((f) => f());
             });
@@ -57,10 +79,31 @@ function fakeVscode({ picks = [], inputs = [], modals = [], quick = [] } = {}) {
         return v;
       },
       showWarningMessage: async (text, o, ...buttons) => { shown.modals.push({ text, detail: o && o.detail, buttons }); return modals.shift(); },
-      showTextDocument: async (doc) => { shown.opened.push(doc.uri); },
+      async showTextDocument(doc, options = {}) {
+        shown.order.push('showTextDocument');
+        shown.opened.push(doc.uri);
+        shown.shows.push({ ...options });
+        const editor = { document: doc, viewColumn: options.viewColumn || 2 };
+        if (tabs && !group.tabs.some((t) => String(t.input.uri) === String(doc.uri))) group.tabs.push({ input: { uri: doc.uri } });
+        if (tabs) { group.activeTab = group.tabs.find((t) => String(t.input.uri) === String(doc.uri)); vscode.window.tabGroups.activeTabGroup = group; }
+        vscode.window.activeTextEditor = refocus > 0 ? (refocus--, undefined) : editor;
+        return editor;
+      },
     },
   };
-  return { vscode, shown };
+  if (tabs) {
+    vscode.window.tabGroups = {
+      all: page ? [pageGroup, group] : [group],
+      activeTabGroup: page ? pageGroup : group,
+      onDidChangeTabs(f) { tabbing.push(f); return { dispose: () => { const i = tabbing.indexOf(f); if (i >= 0) tabbing.splice(i, 1); } }; },
+      onDidChangeTabGroups(f) { grouping.push(f); return { dispose: () => { const i = grouping.indexOf(f); if (i >= 0) grouping.splice(i, 1); } }; },
+    };
+  }
+  const pageToFront = () => { vscode.window.tabGroups.activeTabGroup = pageGroup; for (const f of grouping.slice()) f({ opened: [], closed: [], changed: [pageGroup, group] }); };
+  const focusTo = (editor) => { vscode.window.activeTextEditor = editor; for (const f of active.slice()) f(editor); };
+  const dropTabs = () => { const closed = group.tabs.splice(0); for (const f of tabbing.slice()) f({ opened: [], closed, changed: [] }); };
+  const closeTabs = (tabsFirst = true) => { if (tabsFirst) dropTabs(); focusTo(undefined); if (!tabsFirst) dropTabs(); };
+  return { vscode, shown, focusTo, closeTabs, pageToFront, listening: () => active.length + tabbing.length + grouping.length };
 }
 
 function backendOf(answers) {
@@ -78,7 +121,7 @@ test('the commands: all four on OpenCode 2, /instructions alone on OpenCode 1, a
   assert.deepEqual(COMMANDS.map((c) => c.icon), ['server', 'note', 'law', 'library']);
 });
 
-test('/permissions names the project in the title and the confirmation, removes the rule picked once confirmed, and reads them again', async () => {
+test('/permissions names the project in the title and the confirmation, removes the picked rule once confirmed, and reads the rules again', async () => {
   let rules = [{ id: 'psv_1', action: 'shell', resource: 'echo *', created: 0 }, { id: 'psv_2', action: 'webfetch', resource: 'https://e.example/*', created: 0 }];
   const backend = backendOf({
     permissions: () => ({ project: { id: 'p1', directory: '/work/proj' }, rules: rules.slice() }),
@@ -101,7 +144,7 @@ test('/permissions names the project in the title and the confirmation, removes 
   assert.match(notes[0], /Removed the permission rule "shell: echo \*"/);
 });
 
-test('/permissions in a folder outside a git repository says the rules are every such folder\'s; none saved is said in a note', async () => {
+test('/permissions in a folder outside a git repository says the rules apply to every such folder; a note says when none is saved', async () => {
   const notes = [];
   const store = createOpenCodeStore({ vscode: fakeVscode().vscode, backend: backendOf({ permissions: { project: { id: 'global', directory: '/tmp/x' }, rules: [] } }), twoHere: () => true, note: (t) => notes.push(t) });
   await store.run('permissions');
@@ -161,4 +204,105 @@ test('/instructions: the folder\'s CLAUDE.md when OpenCode reads it in place of 
   assert.deepEqual(shown.opened.at(-1), { ...shown.opened.at(-1), scheme: 'untitled', fsPath: globalFile });
   assert.equal(fs.existsSync(globalFile), false);
   assert.deepEqual(shown.written, [], 'nothing is written before the user saves');
+});
+
+/* An instructions file in a folder of its own, and a backend that lists it as the folder's one. */
+function oneInstructionsFile(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-store-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const claude = path.join(dir, 'CLAUDE.md');
+  fs.writeFileSync(claude, 'x');
+  return { dir, claude, backend: backendOf({ instructions: { folders: [{ file: claude, exists: true, standsIn: true }], global: null, claude: true } }) };
+}
+
+test('/instructions opens the file picked only once the pick is hidden, and the editor takes the focus', async (t) => {
+  const { dir, claude, backend } = oneInstructionsFile(t);
+  const { vscode, shown } = fakeVscode({ picks: [named('CLAUDE.md')] });
+  await createOpenCodeStore({ vscode, backend, cwd: () => dir }).run('instructions');
+  const at = (what) => shown.order.indexOf(what);
+  assert.ok(at('hidden') >= 0, `the pick is hidden: ${shown.order.join(' ')}`);
+  for (const call of ['stat', 'openTextDocument', 'showTextDocument']) {
+    assert.ok(at(call) > at('hidden'), `${call} comes after the pick is hidden, when the focus it had is back on the page: ${shown.order.join(' ')}`);
+  }
+  assert.deepEqual(shown.opened.map((u) => u.fsPath), [claude], 'shown once');
+  assert.ok(shown.shows.every((o) => o.preserveFocus !== true), 'the editor takes the focus');
+  assert.equal(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath, claude);
+});
+
+/* Long enough for a store made with settleMs: SETTLE to look again. */
+const SETTLE = 5;
+const settled = () => new Promise((r) => setTimeout(r, SETTLE * 4));
+
+test('/instructions shows the file again once when the page takes the focus back a moment after the editor has it, and leaves a move to another file', async (t) => {
+  const { dir, claude, backend } = oneInstructionsFile(t);
+  for (const tabs of [false, true]) {
+    const { vscode, shown, focusTo, listening } = fakeVscode({ picks: [named('CLAUDE.md')], tabs });
+    await createOpenCodeStore({ vscode, backend, cwd: () => dir, refocusMs: 1000, settleMs: SETTLE }).run('instructions');
+    assert.equal(shown.opened.length, 1);
+    focusTo(undefined);
+    await settled();
+    assert.deepEqual(shown.opened.map((u) => u.fsPath), [claude, claude], `shown a second time, once the page took the focus (${tabs ? 'with' : 'without'} tab groups)`);
+    assert.equal(shown.shows[1].viewColumn, 2, 'in the column it opened in');
+    assert.equal(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath, claude, 'the file has the focus');
+    assert.equal(listening(), 0, 'and it watches no more');
+    focusTo(undefined);
+    await settled();
+    assert.equal(shown.opened.length, 2, 'the page taking the focus later is left alone');
+  }
+
+  const other = fakeVscode({ picks: [named('CLAUDE.md')] });
+  await createOpenCodeStore({ vscode: other.vscode, backend, cwd: () => dir, refocusMs: 1000, settleMs: SETTLE }).run('instructions');
+  other.focusTo({ document: { uri: { fsPath: path.join(dir, 'notes.txt') } }, viewColumn: 1 });
+  other.focusTo(undefined);
+  await settled();
+  assert.equal(other.shown.opened.length, 1, 'a move to another file first is the user\'s, and nothing is shown again after it');
+
+  const late = fakeVscode({ picks: [named('CLAUDE.md')] });
+  await createOpenCodeStore({ vscode: late.vscode, backend, cwd: () => dir, refocusMs: 30, settleMs: SETTLE }).run('instructions');
+  await new Promise((r) => setTimeout(r, 60));
+  late.focusTo(undefined);
+  await settled();
+  assert.deepEqual([late.shown.opened.length, late.listening()], [1, 0], 'once the time is over the page may take the focus');
+});
+
+test('/instructions shows the file again once when the page\'s group becomes the active one a moment after the file has the focus, the file still the active text editor', async (t) => {
+  const { dir, claude, backend } = oneInstructionsFile(t);
+  const { vscode, shown, pageToFront, listening } = fakeVscode({ picks: [named('CLAUDE.md')], tabs: true, page: true });
+  await createOpenCodeStore({ vscode, backend, cwd: () => dir, refocusMs: 1000, settleMs: SETTLE }).run('instructions');
+  assert.equal(shown.opened.length, 1);
+  assert.equal(vscode.window.tabGroups.activeTabGroup.viewColumn, 2, 'the file opens in the group beside the page\'s, which has the focus');
+  pageToFront();
+  assert.equal(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath, claude, 'the window still names the file the active text editor');
+  await settled();
+  assert.deepEqual(shown.opened.map((u) => u.fsPath), [claude, claude], 'shown a second time, once the page\'s group took the focus');
+  assert.equal(shown.shows[1].viewColumn, 2, 'in the column it opened in');
+  assert.equal(vscode.window.tabGroups.activeTabGroup.viewColumn, 2, 'its group is the active one again');
+  assert.equal(listening(), 0, 'and it watches no more');
+  pageToFront();
+  await settled();
+  assert.equal(shown.opened.length, 2, 'the page taking the focus later is left alone');
+});
+
+test('/instructions leaves the file closed when its tab is closed right after it opened, alone or with every editor, whichever the window reports first', async (t) => {
+  const { dir, backend } = oneInstructionsFile(t);
+  for (const tabsFirst of [true, false]) {
+    const { vscode, shown, closeTabs, listening } = fakeVscode({ picks: [named('CLAUDE.md')], tabs: true });
+    await createOpenCodeStore({ vscode, backend, cwd: () => dir, refocusMs: 1000, settleMs: SETTLE }).run('instructions');
+    assert.equal(shown.opened.length, 1);
+    closeTabs(tabsFirst);
+    await settled();
+    const when = tabsFirst ? 'the tabs gone before the active editor' : 'the active editor gone before the tabs';
+    assert.deepEqual([shown.opened.length, vscode.window.tabGroups.all[0].tabs.length], [1, 0], `not shown again, ${when}`);
+    assert.equal(listening(), 0, `and it watches no more, ${when}`);
+  }
+});
+
+test('/instructions shows the file again, in the same column, when the focus went back to the page as it opened', async (t) => {
+  const { dir, claude, backend } = oneInstructionsFile(t);
+  const { vscode, shown } = fakeVscode({ picks: [named('CLAUDE.md')], refocus: 1 });
+  await createOpenCodeStore({ vscode, backend, cwd: () => dir }).run('instructions');
+  assert.deepEqual(shown.opened.map((u) => u.fsPath), [claude, claude], 'shown a second time');
+  assert.equal(shown.shows[1].viewColumn, 2, 'in the column it opened in');
+  assert.ok(shown.shows.every((o) => o.preserveFocus !== true), 'taking the focus each time');
+  assert.equal(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath, claude, 'the file has the focus');
 });

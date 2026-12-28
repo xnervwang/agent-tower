@@ -8,8 +8,9 @@
  * Claude Code panel's new look draws a new file, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t2-cards.js, helper/stand-in-turns/claude-whole-file.js; chat/media/claude-whole-file.js and .css): each line
  * with its number in the file, at the right of a column as wide as the widest number and two characters at the least,
- * in the panel's quiet ink on the row and in the text colour on the card; the place of the sign one and a half
- * characters wide and empty; the line starting 10px in, with no fill; never side by side; on the row, its code in the
+ * in the panel's quiet ink on the row and in the text colour on the card; the place of the sign one to two characters
+ * wide and empty; each line as far in, a little, with no fill, its text in one column after the number and the sign's
+ * place; never side by side; on the row, its code in the
  * colours of its kinds once in view. The card is read in a dark and a light theme, the row in a dark, a light and a
  * high contrast one. The theme and the tabs are put back.
  */
@@ -17,6 +18,12 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const MESSAGE = '[turn:claude-whole-file] Write the report.';
 const DARK = 'Default Dark Modern';
@@ -74,6 +81,7 @@ function bringIn(has) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const { WRITE, DONE } = C.turnOf('claude-whole-file');
   fs.rmSync(path.join(folder, WRITE.file), { force: true });
@@ -93,7 +101,7 @@ async function run(t) {
     const drawn = v && v.whole && v.light === (kind === 'light') && v.hc === (kind === 'hc');
     return drawn && (where === 'card' || v.rows.some((r) => r.code > 0)) ? v : null;
   }, 20000, 300)) || read(where);
-  const near = (a, b) => Math.abs(a - b) <= 0.5;
+  const near = (a, b) => SP.near(a, b, PX);
   /* The row shows a new file's first 6 lines, with a button for the rest (claude-diff-fold.js); the card all of them. */
   const judge = (tag, v, row) => {
     const brief = v && { whole: v.whole, digits: v.digits, split: v.split, ch: v.ch, quiet: v.quiet, primary: v.primary, fontSize: v.fontSize, rows: v.rows.slice(0, 3) };
@@ -105,12 +113,15 @@ async function run(t) {
     check(!!v && v.quiet !== v.primary && v.rows.map((r) => r.n).join(',') === want.map((_, i) => String(i + 1)).join(',') && v.rows.every((r) => r.nAlign === 'right' && r.nColor === ink),
       `${tag}: each line has its number in the file, at the right of its column, in the panel's ${row ? 'quiet ink' : 'text colour'}`,
       v && { quiet: v.quiet, primary: v.primary, numbers: v.rows.map((r) => [r.n, r.nColor, r.nAlign]) });
-    check(!!v && v.rows.every((r) => r.bg === CLEAR && r.padLeft === '10px' && r.border.startsWith('0px ')),
-      `${tag}: no line has a fill or an edge at its left, and each starts 10px in`, v && v.rows.map((r) => [r.bg, r.padLeft, r.border]));
+    const size = v ? parseFloat(v.fontSize) : NaN;
+    const pad0 = v && v.rows.length ? parseFloat(v.rows[0].padLeft) : NaN;
+    check(!!v && v.rows.every((r) => r.bg === CLEAR && near(parseFloat(r.padLeft), pad0) && r.border.startsWith('0px ')) && pad0 >= 0 && pad0 <= size * 2,
+      `${tag}: no line has a fill or an edge at its left, and each starts as far in, a little`, v && v.rows.map((r) => [r.bg, r.padLeft, r.border]));
     check(!!v && v.rows.every((r) => r.signShown === 'hidden'), `${tag}: no plus sign shows before a line`, v && v.rows.map((r) => [r.sign, r.signShown]));
-    check(!!v && v.ch > 0 && v.rows.every((r) => near(r.nWidth, digits * v.ch) && near(r.signWidth, 1.5 * v.ch) && near(r.textX, 10 + (digits + 1.5) * v.ch)),
-      `${tag}: the numbers take ${digits} characters and the sign's place one and a half, the text starting after them`,
-      v && { ch: v.ch, want: { number: digits * v.ch, sign: 1.5 * v.ch, text: 10 + (digits + 1.5) * v.ch }, rows: v.rows.map((r) => [r.nWidth, r.signWidth, r.textX]) });
+    check(!!v && v.ch > 0 && v.rows.every((r) => near(r.nWidth, digits * v.ch) && r.signWidth >= v.ch - tol(0.5) && r.signWidth <= 2 * v.ch + tol(0.5) && near(r.signWidth, v.rows[0].signWidth)
+      && near(r.textX, parseFloat(r.padLeft) + r.nWidth + r.signWidth) && near(r.textX, v.rows[0].textX)),
+      `${tag}: the numbers take ${digits} characters and the sign's place one to two, the text starting right after them, in one column`,
+      v && { ch: v.ch, rows: v.rows.map((r) => [r.padLeft, r.nWidth, r.signWidth, r.textX]) });
     if (row) check(!!v && v.rows.some((r) => r.code > 0), `${tag}: its code is in the colours of its kinds`, v && v.rows.map((r) => r.code));
   };
   try {

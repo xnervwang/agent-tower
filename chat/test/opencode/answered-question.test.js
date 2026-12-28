@@ -21,11 +21,12 @@ const { createOpenCode } = require('../../src/opencode');
 const { createMapper } = require('../../src/opencode/mapper');
 const { fakeStarter } = require('./fake-agent');
 const { el: fakeEl } = require('../ui/codex-fake-page');
+const chatText = require('../ui/page-text');
 
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
 const CWD = '/work/project';
 const GROK = 'amazon-bedrock/us.xai.grok-4.7';
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 function slice(from, to) {
   const a = PAGE.indexOf(from);

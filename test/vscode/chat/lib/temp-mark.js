@@ -16,11 +16,17 @@
  *             command in the Command Palette, and the chat sidebar's New Session) is temporary as one from the bar is:
  *             registered as temporary, its tab (the chat sidebar's New Session opens none) titled with the hourglass,
  *             and the hourglass off
- *             once it has started
- *   renamed   the hourglass stays before the title of a temporary conversation that renames itself (retitle.py, or
+ *             once it has started. Codex takes every entry. The entries that pass the agent on as a value
+ *             (src/session-list.js takeTemporaryNext and create, chat/index.js newConversationId) are taken once
+ *             between Claude Code and OpenCode: New Session in the title bar and Ctrl+N by Claude Code, New Conversation
+ *             by OpenCode, whose agent it reads off the New bar; each takes its own command, and OpenCode the chat
+ *             sidebar's New Session, which Claude Code has none of. The session list's create with the hourglass on,
+ *             which New Session in the title bar runs, starts each agent's temporary conversation in `again`
+ *   renamed   the hourglass stays before the title of a temporary conversation that renames itself (retitle.js, or
  *             OpenCode's set_title tool) and of another one a supervisor renames (Agent Tower's rename with by
  *             'supervisor'); one conversation cannot take both, since one that renamed itself takes no other rename for
- *             a day
+ *             a day. A Claude Code or Codex conversation renames itself by running retitle.js with Node, as the
+ *             stand-ins do, and the window takes the request from that call
  *   restored  after VS Code quits and opens the folder again, every temporary conversation's tab is back, for each
  *             agent, with the hourglass before its title: the one in front, the ones behind it whose pages are not
  *             made yet, and any VS Code dropped, which the record of the window's chat tabs opens again; each is
@@ -35,7 +41,6 @@ const sessionList = require('./session-list');
 const CORE_ID = 'xnervwang.agent-tower';
 const HOURGLASS = '\u23F3';
 const marked = (label) => typeof label === 'string' && label.startsWith(`${HOURGLASS} `);
-
 /* t: { check, shot, until, sleep, open } */
 async function run(t) {
   const { check, shot, until, sleep } = t;
@@ -167,9 +172,9 @@ async function run(t) {
       + ' if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, t.input.viewType, { viewColumn: t.group.viewColumn, preview: false }); return !!t;', id).catch(() => false); };
     const command = (name, arg) => call(`return !!(await vscode.commands.executeCommand(${JSON.stringify(name)}${arg === undefined ? '' : `, ${JSON.stringify(arg)}`}));`).catch((e) => String(e && e.message));
     const ENTRIES = [
-      { name: 'New Session in the Conversations title bar', where: 'tab', go: () => command('agentTower.newSession') },
-      { name: 'Ctrl+N on a chat page', where: 'tab', before: (A) => front(kept[A.key]), go: () => command('agentTower.chat.newConversationFromPage', { where: 'tab' }) },
-      { name: 'New Conversation in the Command Palette', where: 'tab', go: () => command('agentTower.chat.newConversation') },
+      { name: 'New Session in the Conversations title bar', where: 'tab', only: (A) => A.key !== 'opencode', go: () => command('agentTower.newSession') },
+      { name: 'Ctrl+N on a chat page', where: 'tab', only: (A) => A.key !== 'opencode', before: (A) => front(kept[A.key]), go: () => command('agentTower.chat.newConversationFromPage', { where: 'tab' }) },
+      { name: 'New Conversation in the Command Palette', where: 'tab', only: (A) => A.key !== 'claude', go: () => command('agentTower.chat.newConversation') },
       { name: "the agent's own New Conversation command", where: 'tab', go: (A) => command(A.own) },
       { name: "the chat sidebar's New Session", where: 'sidebar', only: (A) => A.sidebar, go: () => command('agentTower.chat.sidebarNewSession') },
     ];
@@ -227,6 +232,24 @@ async function run(t) {
       /* Once the window opens again, the first tab is in front and the others are behind it with no page. */
       await front(ids[0][1]);
       await sleep(1500);
+      /* The conversation host outlives VS Code: the window that opens again reaches the host that ran before. Read as
+         the instance in the host's lock (src/agent-host/dirs.js) and whether the process holding it still runs: a host
+         that ended leaves its lock behind until the next one takes it. */
+      const hostNow = () => call(`const e = vscode.extensions.getExtension(${JSON.stringify(CORE_ID)}); const p = require("path");
+        const D = require(p.join(e.extensionPath, "src", "agent-host", "dirs.js")); const d = D.dirs(D.home());
+        let h = null; try { h = JSON.parse(require("fs").readFileSync(p.join(d.lock, "instance.json"), "utf8")); } catch (_) { return null; }
+        let alive = false; try { process.kill(Number(h.pid), 0); alive = true; } catch (err) { alive = !!err && err.code === "EPERM"; }
+        return { id: String(h.instanceId || ""), alive };`).catch(() => null);
+      const hostBefore = await hostNow();
+      /* On Windows the window's close() ends VS Code with taskkill /T, which follows the processes' parents and so ends
+         the conversation host as well, which a user quitting VS Code does not: there VS Code quits as the user quits
+         it, and close() only ends what is left. Elsewhere close() signals VS Code's own process group, which the host
+         is not in. */
+      if (process.platform === 'win32') {
+        await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.quit"), 200); return true;').catch(() => {});
+        const quit = await until(() => (w.proc && (w.proc.exitCode !== null || w.proc.signalCode !== null)) || null, 30000, 200);
+        console.log(`  note  temp-mark: VS Code ${quit ? 'quit' : 'had not quit 30 s after Quit'}`);
+      }
       await w.close();
       w = await t.open();
       const openedAt = Date.now();
@@ -247,6 +270,9 @@ async function run(t) {
         was = now;
         if (i < 20) await sleep(500);
       }
+      const hostAfter = await hostNow();
+      check(!!hostBefore && !!hostBefore.id && !!hostAfter && hostAfter.id === hostBefore.id && hostAfter.alive,
+        'once VS Code quits and opens again, the conversation host that ran before still runs and holds its lock', { before: hostBefore, after: hostAfter });
       /* VS Code may drop the tabs opened since it last saved the window's state; the record of the window's chat tabs
          opens them again behind the tab in front, those of every agent (chat/index.js tabRecord). Every tab is back:
          the one in front and the others behind it with no page. */

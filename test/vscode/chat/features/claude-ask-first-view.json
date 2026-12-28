@@ -1,0 +1,18 @@
+{
+  "id": "claude-ask-first-view",
+  "what": "A Claude Code request that comes before the conversation's first message, as the Claude Code panel's new look lays it out, its requests being none of its messages: the auto mode line stays at the top of the message box with the card over it, and the card's view is the log's height and 35px, at most the page's, less the blocks the bar under the log shows in its flow, the line's among them, without the panel's 26px button to the latest message, which it does not lay out in an empty conversation; the command's box held to 40% of that view; the same in Light Modern; in Manual the line goes and the view is the page less the message box alone; No answers the program that asked",
+  "steps": [
+    "claude-ask-first-view"
+  ],
+  "looks": [
+    "claude-ask-first-view-01-dark",
+    "claude-ask-first-view-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

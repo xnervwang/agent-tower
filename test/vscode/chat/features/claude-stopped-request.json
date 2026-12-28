@@ -1,0 +1,15 @@
+{
+  "id": "claude-stopped-request",
+  "what": "A Claude Code call whose request card was still waiting when Stop was pressed, as Claude Code's panel ends it in its new look: its row ends in the word Interrupted and its change is named 'Stopped: Diff of total.js: 1 line added, 1 removed' for a screen reader, where an Edit declined with No ends in Declined and is named 'Not applied: ...'; both end words drawn alike, in a dark and a light theme, and once the conversation is opened again from its transcript both rows end in Declined and are named 'Not applied: ...', the transcript saying neither call ran",
+  "steps": [
+    "claude-stopped-request"
+  ],
+  "looks": [
+    "stopped-request-01-dark",
+    "stopped-request-02-light",
+    "stopped-request-03-reopened"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

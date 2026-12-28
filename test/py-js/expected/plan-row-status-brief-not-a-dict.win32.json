@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"nodes\": [],\n  \"brief\": {\n    \"status\": {\n      \"doing\": \"a\",\n      \"progress\": \"b\",\n      \"next\": \"c\"\n    },\n    \"statusAt\": \"<masked>\"\n  },\n  \"after\": 1\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "status written\n"
+}

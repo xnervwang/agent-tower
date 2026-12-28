@@ -18,12 +18,13 @@ const path = require('path');
 const F = require('../../media/claude-find.js');
 const D = require('../../media/claude-diff-fold.js');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CHAT_CSS = chatText.style();
 const FOLD_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-diff-fold.css'), 'utf8');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 
 /* ---------- a stand-in page whose hidden is its attribute, the page's style hiding what has it ---------- */
 
@@ -325,7 +326,7 @@ test('the page asks the bar to look in the rest only where a row folds its chang
   new Function('window', 'log', 'nodes', 'input', 'boxBack', 'DF', m[0])(...args, null);
   new Function('window', 'log', 'nodes', 'input', 'boxBack', m[0])(...args);
   assert.deepEqual(made.map((o) => o.untilFound), [true, false, false], 'with the fold; without it; where the line runs on its own');
-  assert.match(PAGE, /\n {2}const DF = AGENT !== 'Codex' && CD && window\.ClaudeDiffFold \?/, 'no fold on a Codex page');
+  assert.match(PAGE, /\n {2}const DF = LOOK === 'panel' && CD && window\.ClaudeDiffFold \?/, 'no fold on a Codex page');
 
   const at = PAGE.indexOf('\n  function setOpen(entry, open) {');
   const end = PAGE.indexOf('\n  }\n', at);

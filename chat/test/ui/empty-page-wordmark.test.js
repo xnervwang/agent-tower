@@ -15,10 +15,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const EMPTY_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-empty-page.css'), 'utf8');
 
 function pageHtml(engine) {
@@ -36,7 +37,8 @@ const WORDMARK_PATHS = [...WORDMARK.matchAll(/<path( fill-rule="evenodd" clip-ru
 
 test("every agent's empty page has its wordmark (the official one on Claude Code's) and holds every agent's mark for the rows", () => {
   for (const [engine, name, piece] of [['claude', 'Claude Code', null],
-    ['codex', 'Codex', 'd="M13.795 23.856'], ['opencode', 'OpenCode', 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z']]) {
+    ['codex', 'Codex', 'd="M13.795 23.856'], ['opencode', 'OpenCode', 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z'],
+    ['antigravity', 'Antigravity', 'd="M89.6992 93.695C']]) {
     const w = welcomeOf(pageHtml(engine));
     const head = /^<div id="welcome"><div class="welcome-words"><div class="wordmark">([\s\S]*?)<\/div><p>/.exec(w);
     assert.ok(head, `${engine}: the wordmark first, then the line: ${w.slice(0, 200)}`);
@@ -51,7 +53,7 @@ test("every agent's empty page has its wordmark (the official one on Claude Code
     }
     const marks = /<template id="agentMarks">([\s\S]*?)<\/template>/.exec(w);
     assert.ok(marks, `${engine}: the marks for the rows`);
-    assert.deepEqual([...marks[1].matchAll(/<svg data-agent="([^"]+)"/g)].map((m) => m[1]).sort(), ['Claude Code', 'Codex', 'OpenCode']);
+    assert.deepEqual([...marks[1].matchAll(/<svg data-agent="([^"]+)"/g)].map((m) => m[1]).sort(), ['Antigravity', 'Claude Code', 'Codex', 'OpenCode']);
   }
 });
 
@@ -80,7 +82,7 @@ test("Claude Code's wordmark is the Claude Code panel's own drawing, with the st
 test("the wordmark is as high as --wordmark; Claude Code's is as wide as its drawing at that height, and another agent's mark and name sit where the official starburst and name do", () => {
   assert.deepEqual([declsOf('#welcome .wordmark').display, declsOf('#welcome .wordmark')['align-items'], declsOf('#welcome .wordmark').height],
     ['flex', 'flex-start', 'var(--wordmark)'], 'a row as high as the wordmark, its parts from its top');
-  assert.deepEqual(declsOf('body:not([data-agent="Codex"]) #welcome .wordmark-graphic', EMPTY_CSS), { display: 'block', flex: 'none', width: 'auto', height: 'var(--wordmark)' },
+  assert.deepEqual(declsOf('body[data-look="panel"] #welcome .wordmark-graphic', EMPTY_CSS), { display: 'block', flex: 'none', width: 'auto', height: 'var(--wordmark)' },
     'the official one at its height, as the panel sizes its own');
   /* Where the official drawing, 24 units high, places its starburst and name: the starburst's box; the name's left
      edge; the line the "l" of Claude stands on and the top of its capitals; and the "C"'s overshoot, the same above the
@@ -143,6 +145,8 @@ function paintRecentIn(agent) {
     AGENT: agent, KIT: { age: (at, n) => `${Math.round((n - at) / 60e3)}m` }, hostNow: () => now, stamp: (ms) => `stamp ${ms}`,
     $: (id) => ({ recent, agentMarks: marks, welcome }[id] || null), el: (tag, cls, text) => { const e = new Box(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
     api: { postMessage: (m) => posted.push(m) },
+    /* The day's tip, drawn again once the list has rows (tower-tips.test.js). */
+    recentListed: false, towerTip: null, paintTip() {},
   };
   vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.paintRecent = paintRecent;`, sandbox);
   return { paint: sandbox.paintRecent, recent, welcome, posted, now };
@@ -258,8 +262,8 @@ test("the quiet ink of Recent sessions is worked out from the colour shown under
   /* A Codex page in a tab shows the editor's background through its body and says so on its body; the root's --at-bg is
      the root's --page-bg, the side bar's there. */
   assert.equal(declsOf(':root')['--at-bg'], 'var(--page-bg)', 'the root works --at-bg out from its own --page-bg');
-  assert.equal(codexDeclsOf('body[data-agent="Codex"]').background, 'transparent', 'a Codex page shows what is under it');
-  assert.equal(codexDeclsOf('body[data-agent="Codex"][data-cx-place="tab"]')['--page-bg'], 'var(--vscode-editor-background, var(--vscode-sideBar-background))',
+  assert.equal(codexDeclsOf('body[data-look="codex"]').background, 'transparent', 'a Codex page shows what is under it');
+  assert.equal(codexDeclsOf('body[data-look="codex"][data-cx-place="tab"]')['--page-bg'], 'var(--vscode-editor-background, var(--vscode-sideBar-background))',
     'and says on its body that in a tab that is the editor\'s background');
   const inks = [declsOf('#welcome'), declsOf('body.vscode-light #welcome'), declsOf(HC_WELCOME)];
   for (const d of inks) for (const [k, v] of Object.entries(d)) assert.doesNotMatch(v, /var\(--at-bg\)/, `${k} reads the page as the empty page has it, not the root's`);

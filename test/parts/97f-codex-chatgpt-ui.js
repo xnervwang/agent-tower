@@ -261,15 +261,79 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([lastOf('codexPersistentModels') && lastOf('codexPersistentModels').models, keyConv.getModel().replace(/^codex\//, ''), asked.length - asks],
         [[{ model: 'gpt-next', name: 'GPT Next' }], 'gpt-test', 0],
         '/persistent on a model without the persistent effort lists the one that has it for the page, even alone, and asks nothing in VS Code');
+      const picked = page.length;
       composer.onMessage({ type: 'codexUsePersistent', model: 'gpt-next' });
       await until(() => (keyConv.options().find((o) => o.id === 'effort') || {}).value === 'persistent', 'the model picked in the list');
       eq([keyConv.getModel().replace(/^codex\//, ''), (keyConv.options().find((o) => o.id === 'effort') || {}).value], ['gpt-next', 'persistent'],
         'the model picked puts the conversation on it, on the persistent effort');
       eq(page.filter((m) => m.type === 'note' && /Persistent mode is on/.test(m.text)), [], 'and nothing is said once it is on');
-      await until(() => composer.pageCommands().some((c) => c.name === 'persistent'), 'Persistent mode read again for the new model');
+      /* The change of model has Persistent mode read again. Once a read tells the page after the pick that /persistent
+         has no list, the composer has gpt-next as the conversation's own model, and nothing moves the conversation off
+         it, so the /persistent below has nothing to list. */
+      await until(() => page.slice(picked).some((m) => m.type === 'codexPersistent' && m.submenu === false), 'Persistent mode read again for the new model');
       const lists = page.filter((m) => m.type === 'codexPersistentModels').length;
       await composer.run('persistent');
       eq(page.filter((m) => m.type === 'codexPersistentModels').length, lists, '/persistent on a model with the persistent effort puts it on straight away, with no list');
+    });
+
+    /* A change of the conversation's model has Persistent mode read again for the new model. Here the engine's
+       persistentModels() is held while that read is under way, so that /persistent is typed after the model changed
+       and before the read is over, the order that runs on a slow machine. */
+    await section('/persistent typed before Persistent mode is read again for a new model goes by the new model', async () => {
+      let hold = null;
+      let holding = 0;
+      const holdReads = () => {
+        let go;
+        const released = new Promise((r) => { go = r; });
+        hold = { released, release: () => { hold = null; go(); } };
+        return hold;
+      };
+      const given = new Proxy(keyEngine, { get(t, k) {
+        if (k === 'persistentModels') return async (o) => { const h = hold; if (h) { holding++; await h.released; } return t.persistentModels(o); };
+        const v = t[k];
+        return typeof v === 'function' ? v.bind(t) : v;
+      } });
+      const other = await keyEngine.createSession('/w');
+      const shown = [];
+      const part = composerPart.createCodexComposer({ conversation: other, engine: () => given, post: (m) => shown.push(m), vscode, onCommands: () => {} });
+      const lists = () => shown.filter((m) => m.type === 'codexPersistentModels').length;
+      const effortOf = () => (other.options().find((o) => o.id === 'effort') || {}).value;
+      const toldSince = (i) => shown.slice(i).some((m) => m.type === 'codexPersistent');
+      let h = null;
+      try {
+        part.onMessage({ type: 'codexReady' });
+        await until(() => toldSince(0), 'Persistent mode read for the new conversation');
+        eq([other.getModel(), part.pageCommands().some((c) => c.name === 'persistent')], ['codex/gpt-test', true],
+          'a new conversation is on gpt-test, which does not take the persistent effort, and has /persistent');
+
+        h = holdReads();
+        let reads = holding;
+        await other.setModel('codex/gpt-next', { forNew: false });
+        await until(() => holding > reads, 'the read of Persistent mode for gpt-next, held');
+        let before = lists();
+        await part.run('persistent');
+        eq([lists() - before, other.getModel(), effortOf()], [0, 'codex/gpt-next', 'persistent'],
+          'moved to gpt-next, /persistent puts the persistent effort on straight away, with no list, before Persistent mode is read for gpt-next');
+        let at = shown.length;
+        h.release();
+        await until(() => toldSince(at), 'that read, let go');
+
+        h = holdReads();
+        reads = holding;
+        await other.setModel('codex/gpt-test', { forNew: false });
+        await until(() => holding > reads, 'the read of Persistent mode for gpt-test, held');
+        before = lists();
+        await part.run('persistent');
+        eq([lists() - before, other.getModel()], [1, 'codex/gpt-test'],
+          'moved back to gpt-test, /persistent lists the model that takes the effort and leaves the conversation on its own, before Persistent mode is read for gpt-test');
+        at = shown.length;
+        h.release();
+        await until(() => toldSince(at), 'that read, let go');
+      } finally {
+        if (h) h.release();
+        part.dispose();
+        try { other.dispose(); } catch (_) { /* gone */ }
+      }
     });
     composer.dispose();
   } finally {

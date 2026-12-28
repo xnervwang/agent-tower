@@ -26,8 +26,6 @@
  *   test/stopRelease   answers the turn/start of "stop: slow"
  *   test/stopNoClean { on }   thread/backgroundTerminals/clean is an unknown method while `on`
  */
-/* A stop is noted after the answers read before it in the same chunk of input: those settle their promises first. */
-const noteStop = (entry) => queueMicrotask(() => order.push(entry));
 const commands = new Map();
 const running = new Map();
 const order = [];
@@ -93,9 +91,9 @@ function handle(method, p, fake) {
     return true;
   }
   if (method === 'turn/interrupt') {
-    if (turns.has(p.threadId)) { noteStop({ interrupt: p.threadId, turnId: p.turnId }); reply({}); return true; }
+    if (turns.has(p.threadId)) { order.push({ interrupt: p.threadId, turnId: p.turnId }); reply({}); return true; }
     if (!running.has(p.turnId)) return false;
-    noteStop({ interrupt: p.threadId, turnId: p.turnId });
+    order.push({ interrupt: p.threadId, turnId: p.turnId });
     running.delete(p.turnId);
     reply({});
     fake.send({ method: 'turn/completed', params: { threadId: p.threadId, turn: { id: p.turnId, items: [], status: 'interrupted', error: null } } });
@@ -124,7 +122,7 @@ function handle(method, p, fake) {
   }
   if (method === 'thread/backgroundTerminals/clean') {
     if (noClean) return false;
-    noteStop({ clean: p.threadId });
+    order.push({ clean: p.threadId });
     for (const [id, e] of [...commands]) if (e.threadId === p.threadId) { commands.delete(id); cleanedOut.push(e); }
     reply({});
     return true;

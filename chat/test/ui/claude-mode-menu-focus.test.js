@@ -25,14 +25,15 @@ const path = require('path');
 const MF = require('../../media/model-menu-focus.js');
 const css = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PILL_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-model-pill.css'), 'utf8');
 const RULES = css.rulesOf(PILL_CSS);
 const of = (selector) => css.of(RULES, selector);
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const PICK = `${P} #tools .mode-pick`;
 
 /* The part of chat.js from `from` up to `to`, which must both be there. */
@@ -94,7 +95,7 @@ test('the menu opens with the keys on the mode button, with no focus ring when t
   assert.match(open, /modePick\.setAttribute\('aria-expanded', 'true'\);/, 'the button sets aria-expanded, which its look depends on');
   assert.match(PAGE, /if \(modeMenu\.hidden\) openModeMenu\(true\); else closeModeMenu\(true\);/, 'a click on the button opens it as opened by the pointer');
   /* MF is model-menu-focus.js's API on every page except Codex's, and is declared before the mode menu. */
-  assert.ok(PAGE.indexOf("const MF = AGENT !== 'Codex' && window.ModelMenuFocus ? window.ModelMenuFocus : null;") < PAGE.indexOf('function openModeMenu('));
+  assert.ok(PAGE.indexOf("const MF = LOOK === 'panel' && window.ModelMenuFocus ? window.ModelMenuFocus : null;") < PAGE.indexOf('function openModeMenu('));
   assert.ok(at('model-menu-focus.js') < at('chat.js'), 'the file before chat.js');
 });
 
@@ -203,20 +204,25 @@ test('Shift+Tab moves the mode on from the message box and from the mode button 
   /* Without the Claude Code page's run of presses (MPK, claude-mode-picks.test.js checks it). */
   const make = new Function('optionSels', 'C', 'modeOption', 'CL', 'Event', 'MPK', 'modeCycle', 'stepCycle', `${src}\nreturn stepMode;`);
   const C = require('../../media/composer.js');
-  const run = ({ values, value, refused, asks }) => {
+  const run = ({ values, value, refused, asks, agreed }) => {
     const changes = [];
     const sel = { hidden: false, disabled: false, value, options: values.map((v) => ({ value: v, disabled: false })), dispatchEvent: (e) => changes.push([e.type, sel.value]) };
     const asked = [];
     const cl = { askBypassSwitch: (cycled) => { asked.push(cycled); return !!asks; } };
-    const stepMode = make({ mode: sel }, C, () => ({ id: 'mode', bypassRefused: refused === true }), cl, class { constructor(type) { this.type = type; } }, null, null, undefined);
+    const stepMode = make({ mode: sel }, C, () => ({ id: 'mode', bypassRefused: refused === true, ...(agreed ? { bypassAgreed: true } : {}) }), cl, class { constructor(type) { this.type = type; } }, null, null, undefined);
     return { got: stepMode(), value: sel.value, changes, asked };
   };
   assert.deepEqual(run({ values: ['default', 'acceptEdits', 'plan', 'auto'], value: 'auto' }), { got: 'set', value: 'default', changes: [['change', 'default']], asked: [] }, 'round to the first');
-  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan', refused: true }), { got: 'set', value: 'default', changes: [['change', 'default']], asked: [] },
+  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan' }), { got: 'set', value: 'default', changes: [['change', 'default']], asked: [] },
+    'Bypass permissions passed over in a conversation that has not been in it');
+  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan', agreed: true }), { got: 'set', value: 'bypassPermissions', changes: [['change', 'bypassPermissions']], asked: [true] },
+    'gone round to in one that has, Claude Code\'s question asked first where it has one');
+  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan', agreed: true, refused: true }), { got: 'set', value: 'default', changes: [['change', 'default']], asked: [] },
     'Bypass permissions the program refused passed over for the default mode');
-  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan', asks: true }), { got: 'asked', value: 'plan', changes: [], asked: [true] },
+  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan', agreed: true, asks: true }), { got: 'asked', value: 'plan', changes: [], asked: [true] },
     'Claude Code\'s question in its place, asked as from Shift+Tab');
-  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'plan' }), { got: 'set', value: 'bypassPermissions', changes: [['change', 'bypassPermissions']], asked: [true] });
+  assert.deepEqual(run({ values: ['default', 'plan', 'bypassPermissions'], value: 'bypassPermissions' }), { got: 'set', value: 'default', changes: [['change', 'default']], asked: [] },
+    'from Bypass permissions it goes on to the first mode');
   assert.deepEqual(run({ values: ['default'], value: 'default' }), { got: '', value: 'default', changes: [], asked: [] }, 'one mode, nothing to move on to');
   const box = partOf("/* Shift+Tab moves the permission mode on to the next one, as in Claude Code's panel (stepMode). */", '/* Up and Down in an empty box');
   assert.match(box, /&& stepMode\(\)\) \{\s*e\.preventDefault\(\);\s*return;\s*\}/, 'the message box\'s Shift+Tab is the same function');

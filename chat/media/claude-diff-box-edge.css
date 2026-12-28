@@ -12,10 +12,10 @@
    inside that edge and round its corners, as on the panel. Room for the lines does not change: the box is as wide as
    the body and its lines take what is inside the edge, as before. Where the body shows more than the change (a failed
    call's words above it), the edge stays the body's, round both. */
-body:not([data-agent="Codex"]) .tool > .tool-body:has(> .tool-diff.cc-row:not([hidden])):not(:has(> :not(.tool-diff):not([hidden]))) {
+body[data-look="panel"] .tool > .tool-body:has(> .tool-diff.cc-row:not([hidden])):not(:has(> :not(.tool-diff):not([hidden]))) {
   border-width: 0;
 }
-body:not([data-agent="Codex"]) .tool > .tool-body:has(> .tool-diff.cc-row:not([hidden])):not(:has(> :not(.tool-diff):not([hidden]))) > .tool-diff.cc-row {
+body[data-look="panel"] .tool > .tool-body:has(> .tool-diff.cc-row:not([hidden])):not(:has(> :not(.tool-diff):not([hidden]))) > .tool-diff.cc-row {
   border-width: 1px;
   border-style: inherit;
   border-color: inherit;

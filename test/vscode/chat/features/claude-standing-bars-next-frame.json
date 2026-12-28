@@ -1,0 +1,13 @@
+{
+  "id": "claude-standing-bars-next-frame",
+  "what": "A Claude Code page's body takes data-standing-bars in the frame after the probe's thin bar changes whether it takes room, as a system whose scroll bar setting changes makes it: made to float and then to take room again, the attribute follows each change and the page reports no ResizeObserver loop, the log's bar changing outside the observer's callback",
+  "steps": [
+    "claude-floating-bars"
+  ],
+  "looks": [
+    "claude-floating-bars-01-thin"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

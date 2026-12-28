@@ -1,0 +1,152 @@
+{
+ "module": "skill-list",
+ "files": {
+  "t.jsonl": "{\"type\":\"attachment\",\"isSidechain\":false,\"attachment\":{\"type\":\"skill_listing\",\"content\":\"- blind-review: Read a text the way a stranger would\\n- build-it: Builds the app and runs its tests\",\"skillCount\":2,\"isInitial\":true,\"names\":[\"blind-review\",\"build-it\"]}}\n{\"type\":\"user\",\"message\":{\"content\":\"x\"}}\n{\"type\":\"attachment\",\"isSidechain\":false,\"attachment\":{\"type\":\"skill_listing\",\"content\":\"- docs:write: Write the docs\",\"skillCount\":1,\"isInitial\":false,\"names\":[\"docs:write\"]}}\n",
+  "u.jsonl": "{\"type\":\"user\",\"message\":{\"content\":\"only\"}}\n",
+  "partial.jsonl": "{\"type\":\"attachment\",\"isSidechain\":false,\"attachment\":{\"type\":\"skill_listing\",\"content\":\"- blind-review: Read a text the way a stranger would\",\"skillCount\":1,\"isInitial\":true,\"names\":[\"blind-review\"]}}"
+ },
+ "calls": [
+  {
+   "function": "scan",
+   "args": [
+    "{ROOT}/t.jsonl",
+    {}
+   ]
+  },
+  {
+   "function": "scan",
+   "args": [
+    "{ROOT}/t.jsonl",
+    {
+     "transcript": "{ROOT}/t.jsonl",
+     "offset": 260,
+     "listing": [
+      [
+       "x",
+       "y"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "function": "scan",
+   "args": [
+    "{ROOT}/t.jsonl",
+    {
+     "transcript": "{ROOT}/t.jsonl",
+     "offset": 479,
+     "listing": [
+      [
+       "x",
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "function": "scan",
+   "args": [
+    "{ROOT}/t.jsonl",
+    {
+     "transcript": "{ROOT}/t.jsonl",
+     "offset": 480,
+     "listing": []
+    }
+   ]
+  },
+  {
+   "function": "scan",
+   "args": [
+    "{ROOT}/t.jsonl",
+    {
+     "transcript": "{ROOT}/t.jsonl",
+     "offset": "5",
+     "listing": "no"
+    }
+   ]
+  },
+  {
+   "function": "scan",
+   "args": [
+    "{ROOT}/t.jsonl",
+    null
+   ]
+  },
+  {
+   "function": "scan",
+   "args": [
+    "{ROOT}/t.jsonl",
+    []
+   ]
+  },
+  {
+   "function": "scan",
+   "args": [
+    "{ROOT}/u.jsonl",
+    {}
+   ]
+  },
+  {
+   "function": "scan",
+   "args": [
+    "{ROOT}/partial.jsonl",
+    {}
+   ]
+  },
+  {
+   "function": "scan",
+   "args": [
+    "{ROOT}/missing.jsonl",
+    {
+     "kept": true
+    }
+   ]
+  },
+  {
+   "function": "scan",
+   "args": [
+    5,
+    {
+     "kept": true
+    }
+   ]
+  },
+  {
+   "function": "now_iso"
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "session_id": "bad id",
+     "transcript_path": "{ROOT}/t.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "session_id": "5e000000-0000-4000-8000-0000000000a1"
+    }
+   ],
+   "kwargs": {
+    "directory": "{ROOT}"
+   }
+  },
+  {
+   "function": "respond",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "respond"
+  }
+ ],
+ "mask": [
+  "20[2-9][0-9]-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9]Z"
+ ]
+}

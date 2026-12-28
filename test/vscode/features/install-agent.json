@@ -1,0 +1,15 @@
+{
+  "id": "install-agent",
+  "what": "Agent Tower: Install an Agent, a pick of the four agents, each saying whether its program is installed, a missing one with an Install button that brings up the dialog that installs it (chat/src/host/agent-install.js). Its step is the chat window test's (test/vscode/chat/steps/install-agent.js), in a window of its own with stand-ins for the makers' download tools on its PATH; test/parts/50-views.js counts the command as the chat pages', and chat/test/host/agent-install.test.js covers the pick",
+  "steps": [
+    "chat/install-agent"
+  ],
+  "looks": [
+    "install-agent-03-pick"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.installAgent"
+  ],
+  "views": []
+}

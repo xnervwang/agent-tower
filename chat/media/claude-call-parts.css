@@ -25,11 +25,11 @@
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool > .tool-body {
   border-color: var(--cc-well-border);
 }
-body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool .tool-in pre [data-part="program"] {
+body:is([data-agent="Claude Code"], [data-look="codex"]) .tool .tool-in pre [data-part="program"] {
   font-weight: 600;
   color: var(--at-ink-strong);
 }
-body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool .tool-in pre [data-odd] {
+body:is([data-agent="Claude Code"], [data-look="codex"]) .tool .tool-in pre [data-odd] {
   outline: 1px solid var(--cc-odd-character-border);
   outline-offset: -1px;
   border-radius: 2px;

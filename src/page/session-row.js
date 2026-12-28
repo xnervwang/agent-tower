@@ -4,9 +4,12 @@
 
 /*
  * One row of the session list, as the Conversations view (src/page/session-list-page.js) and the chat pages' history
- * list (chat/media/history-list.js) draw it: the stripe at its start (open here, open somewhere else, running in the
- * background with no tab open, closed here lately), the agent's logo with the status dot at its top right, the title with its marks, and at its end a window or
- * terminal icon when it is open somewhere else, the pin, the orange dot of an unread reply, the time, and the row's
+ * list (chat/media/history-list.js) draw it: the stripe at its start, solid for a row open in this window and an
+ * outline for one open somewhere else, none for the others (barOf), the agent's logo with the status dot at its top
+ * right, or its icon for its state, filled while its program runs and a frame otherwise, a supervisor's gold one for
+ * a supervisor, the alarm clock of a conversation a scheduled task will send to (`alarm`), in an element of its own so
+ * that the title, its search match and its rename in place never hold it, the title with its marks, and at its end a window or
+ * terminal icon when it is open somewhere else, the pin, the envelope of an unread reply, the time, and the row's
  * buttons, which take the place of the last three while the row is hovered. The row's data is what src/session-list.js
  * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row. The
  * row's name for a screen reader (rowName) says what it is doing before its title, as the Claude Code panel's session
@@ -29,17 +32,47 @@
     pencil: ['M10.5 2.5l3 3-7.5 7.5H3v-3z'],
     archive: ['M2.5 3.5h11v3h-11z', 'M3.5 6.5v6h9v-6', 'M6.5 9h3'],
     restore: ['M6 3.5l-3 3 3 3', 'M3 6.5h7a3 3 0 0 1 0 6H8'],
-    mail: ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5'],
-    crown: ['M3 12.5h10', 'M3.2 11L2.5 5l3.2 2.6L8 3.5l2.3 4.1L13.5 5l-.7 6z'],
+    /* A bell, the mark of a reply not read. */
+    mail: ['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z', 'M6.5 12.5a1.5 1.5 0 0 0 3 0', 'M8 1.5V3'],
     window: ['M5.5 2.5h8v6h-8z', 'M2.5 6.5h8v7h-8z', 'M2.5 9h8'],
     terminal: ['M2.5 3.5h11v9h-11z', 'M5 6.5l2 1.5-2 1.5', 'M8.5 10h3'],
   };
+  /* The alarm clock of a conversation a scheduled task will send to, on the same grid but in colour, as the emoji is
+     drawn: its legs, two bells, its body, its face and its hands, each a path of its own that session-row.css fills by
+     its class (.sl-al-*), in the same colours in every theme, as the status dots are. */
+  const ALARM = [
+    ['sl-al-leg', 'M4.9 12.7L3.4 14.4M11.1 12.7l1.5 1.7'],
+    ['sl-al-bell', 'M1.3 5.7A3.4 3.4 0 0 1 5.7 1.3z'],
+    ['sl-al-bell', 'M10.3 1.3A3.4 3.4 0 0 1 14.7 5.7z'],
+    ['sl-al-body', 'M8 3a5.6 5.6 0 1 1 0 11.2a5.6 5.6 0 0 1 0-11.2z'],
+    ['sl-al-face', 'M8 4.6a4 4 0 1 1 0 8a4 4 0 0 1 0-8z'],
+    ['sl-al-hand', 'M8 6.3v2.5l1.7 1.1'],
+  ];
+  /* The alarm clock as an svg element of `doc`. */
+  function alarmClock(doc) {
+    const s = doc.createElementNS(SVG, 'svg');
+    s.setAttribute('viewBox', '0 0 16 16');
+    s.setAttribute('class', 'sl-clock');
+    s.setAttribute('aria-hidden', 'true');
+    for (const [cls, d] of ALARM) { const p = doc.createElementNS(SVG, 'path'); p.setAttribute('class', cls); p.setAttribute('d', d); s.appendChild(p); }
+    return s;
+  }
+  /* The hover of a supervisor's icon. */
+  const STEWARD_WORDS = 'A supervisor: it looks after other conversations';
+  /* The hover of the alarm clock before the title of a conversation a scheduled task will send to. The row draws it
+     (ALARM), as it draws the bell, so that it shows without an emoji font; a chat tab's title, which is text,
+     has the character instead (src/title-marks.js ALARM). */
+  const ALARM_WORDS = 'A scheduled task sends its prompt to this conversation';
   /* The row's buttons, in their order, with their names. */
   const ACTS = [['pin', 'Pin', 'pin'], ['unpin', 'Unpin', 'unpin'], ['rename', 'Rename', 'pencil'], ['archive', 'Archive', 'archive'], ['unarchive', 'Unarchive', 'restore']];
-  const STRIPE_WORDS = { here: 'Open in this window', elsewhere: 'Open somewhere else', live: 'Running in the background, no tab open', closed: 'Closed here lately' };
-  /* The stripe's hover. A grey stripe alone reads as a conversation that has stopped, so one whose turn or background
-     work is still running says so. */
-  const stripeWords = (row) => (row.stripe === 'closed' && row.runs ? 'Closed here lately, still running' : STRIPE_WORDS[row.stripe] || '');
+  /* The stripe drawn at a row's start, from where the row is (src/session-rules.js stripeOf): only where a tab of it is
+     open, 'here' for this window and 'elsewhere' for another place, '' for a row run in the background with no tab open
+     and for one not open anywhere, whose `stripe` still places it among the rows (layerOfRow). */
+  const BARS = ['here', 'elsewhere'];
+  const barOf = (row) => (row && BARS.includes(row.stripe) ? row.stripe : '');
+  const STRIPE_WORDS = { here: 'Open in this window', elsewhere: 'Open somewhere else' };
+  /* The stripe's hover, none where no stripe is drawn. */
+  const stripeWords = (row) => STRIPE_WORDS[barOf(row)] || '';
   /* Where else a row is open, by the icon at its end (src/session-list.js awayOf); the background process's has the
      terminal drawing. AWAY_WORDS is that icon's hover. */
   const AWAY_PLACES = { window: 'another VS Code window', terminal: 'a terminal or another program', background: 'the Agent Tower background process',
@@ -76,7 +109,8 @@
   }
 
   /* The building blocks a row is made of, for a page that has none of its own: el(tag, cls, text), icon(name, cls),
-     button(cls, title, ...kids) and setText(e, text), as the session list page has them. */
+     button(cls, title, ...kids) and setText(e, text), as the session list page has them, and the document they make
+     their elements in (doc). */
   function kit(doc) {
     const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     const icon = (name, cls = 'sl-icon') => {
@@ -89,14 +123,21 @@
     };
     const button = (cls, title, ...kids) => { const b = el('button', cls); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.append(...kids); return b; };
     const setText = (e, text) => { if (e.textContent !== text) e.textContent = text; };
-    return { el, icon, button, setText };
+    return { el, icon, button, setText, doc };
   }
 
   /*
    * The row painter of one page. `o`:
    *   el, icon, button, setText   the page's building blocks (kit())
+   *   doc                         the page's document, in which the row's alarm clock is drawn (alarmClock())
    *   themeColor(id)              the CSS colour of a theme colour id, '' for none
    *   setLogo(img, sourceId)      puts the agent's logo in the row's image
+   *   rowLogo(img, sourceId, dot, alive, steward)  optional: puts the row's icon for its dot and whether its
+   *                               conversation's program runs (`alive`, src/session-rules.js programRuns) in the row's image, which shows both, and returns true, or
+   *                               'steward' when it put a supervisor's icon there for a `steward` row; false when the
+   *                               source has none, and the row draws its logo and dot
+   *   stewardMark(img, sourceId)  optional: puts the source's supervisor icon in `img` and returns true, for a
+   *                               supervisor's row that does not draw it as its icon; false when the source has none
    *   term()                      the search typed, whose match in the title is marked
    *   restricted()                true in Restricted Mode, where the row's buttons do not show
    *   sig()                       what else the row's look depends on, compared with the last fill's
@@ -120,9 +161,14 @@
       const dot = el('span', 'sl-dot');
       logo.append(img, dot);
       const name = el('span', 'sl-name');
+      const alarm = el('span', 'sl-alarm');
+      alarm.appendChild(alarmClock(o.doc));
+      alarm.hidden = true;
+      alarm.title = ALARM_WORDS;
+      alarm.setAttribute('aria-hidden', 'true');
       const title = el('span', 'sl-title');
       const marks = el('span', 'sl-marks');
-      name.append(title, marks);
+      name.append(alarm, title, marks);
       const procs = el('span', 'sl-procs sl-hidden');
       const pinned = el('span', 'sl-pinned');
       pinned.appendChild(icon('pin'));
@@ -135,7 +181,7 @@
       const needs = el('span', 'sl-needs', 'Needs input');
       const mail = el('span', 'sl-mail');
       const box = el('span', 'sl-actions');
-      const parts = { stripe, img, dot, title, marks, procs, pinned, away, time, needs, mail };
+      const parts = { stripe, img, dot, alarm, title, marks, procs, pinned, away, time, needs, mail };
       for (const [act, label, drawing] of acts) {
         const b = button('sl-act', label, icon(drawing));
         b.dataset.act = act;
@@ -163,24 +209,44 @@
       r.dataset.away = row.away || '';
       const name = rowName(row);
       if (r.getAttribute('aria-label') !== name) r.setAttribute('aria-label', name);
-      r._p.stripe.className = `sl-stripe s-${row.stripe || 'none'}`;
+      r._p.stripe.className = `sl-stripe s-${barOf(row) || 'none'}`;
       r._p.stripe.title = stripeWords(row);
-      o.setLogo(r._p.img, row.s);
-      r._p.dot.className = `sl-dot d-${row.dot || 'none'}`;
+      const drawn = typeof o.rowLogo === 'function' ? o.rowLogo(r._p.img, row.s, row.dot || '', !!row.alive, !!row.steward) : false;
+      const dotted = drawn === true || drawn === 'steward';
+      if (!dotted) o.setLogo(r._p.img, row.s);
+      if (drawn === 'steward') r._p.img.title = STEWARD_WORDS; else r._p.img.removeAttribute('title');
+      r._p.dot.className = `sl-dot d-${(!dotted && row.dot) || 'none'}`;
       r.classList.toggle('sl-elsewhere', !!row.elsewhere);
       r.classList.toggle('sl-needs-input', !!row.needs);
       r.style.paddingLeft = row.depth ? `${8 + Math.min(row.depth, 3) * 16}px` : '';
+      if (r._p.alarm.hidden !== !row.alarm) r._p.alarm.hidden = !row.alarm;
       if (!r._editing) markTitle(r);
       r._p.title.style.color = o.themeColor(row.color);
       r._p.title.classList.toggle('sl-tinted', !!row.color);
       const marks = [];
-      if (row.steward) { const c = el('span', 'sl-crown'); c.appendChild(icon('crown')); c.title = 'A supervisor: it looks after other conversations'; marks.push(c); }
+      /* A supervisor's row that draws its logo has its supervisor icon after the title. */
+      if (row.steward && drawn !== 'steward' && typeof o.stewardMark === 'function') {
+        const img = el('img', 'sl-steward-img');
+        img.setAttribute('alt', '');
+        if (o.stewardMark(img, row.s) === true) { const c = el('span', 'sl-steward'); c.appendChild(img); c.title = STEWARD_WORDS; marks.push(c); }
+      }
       for (const b of row.badges || []) { const x = el('span', b.dim ? 'sl-badge sl-dim' : 'sl-badge', b.text); if (b.tooltip) x.title = b.tooltip; marks.push(x); }
       if (row.worktree) marks.push(el('span', 'sl-badge', row.worktree));
+      /* The plan's waits (src/dep-graph.js countsOf): rows waiting on the user, on other conversations, and rows of other
+         conversations waiting on this one; the dependency graph tab draws the same. */
+      if (row.deps) {
+        const d = row.deps;
+        const rows = (n) => `${n} row${n === 1 ? '' : 's'}`;
+        const wait = (n) => (n === 1 ? 'waits' : 'wait');
+        const dep = (cls, text, tip) => { const x = el('span', `sl-dep ${cls}`, text); x.title = tip; marks.push(x); };
+        if (d.user > 0) dep('sl-dep-you', String(d.user), `${rows(d.user)} of its plan ${wait(d.user)} on you`);
+        if (d.others > 0) dep('sl-dep-out', `\u2192${d.others}`, `${rows(d.others)} of its plan ${wait(d.others)} on other conversations`);
+        if (d.waitedBy > 0) dep('sl-dep-in', `\u2190${d.waitedBy}`, `${rows(d.waitedBy)} of other conversations' plans ${wait(d.waitedBy)} on it`);
+      }
       if (row.project) { const p = el('span', 'sl-badge sl-project', row.project); p.title = `Belongs to ${row.project}, which is not this window's project`; marks.push(p); }
       r._p.marks.replaceChildren(...marks);
       if (!!row.unread !== !!r._p.mail.firstChild) {
-        if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(el('span', 'sl-unread-dot')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
+        if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
         else r._p.mail.replaceChildren();
       }
       setText(r._p.procs, row.processes ? `· ${row.processes} processes` : '');
@@ -242,5 +308,5 @@
     return { makeRow, fillRow, markTitle };
   }
 
-  return { ICONS, ACTS, STRIPE_WORDS, AWAY_WORDS, awayWords, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter };
+  return { ICONS, ALARM, ACTS, BARS, STRIPE_WORDS, AWAY_WORDS, awayWords, barOf, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter };
 }));

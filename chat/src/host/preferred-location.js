@@ -5,7 +5,7 @@
 'use strict';
 /*
  * agentTower.chat.preferredLocation, as the Claude Code panel's claudeCode.preferredLocation: where Open (the editor
- * title bar's button and the status bar's item) shows the chat, 'panel' (a chat tab) or 'sidebar' (the chat sidebar).
+ * title bar's button) shows the chat, 'panel' (a chat tab) or 'sidebar' (the chat sidebar).
  * The commands that start a conversation in a new tab set it to 'panel' and Open the Chat Sidebar sets it to 'sidebar',
  * in the user's settings, as Claude Code's Open in New Tab and Open in Side Bar do.
  *

@@ -1,0 +1,22 @@
+{
+  "script": "steward",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_SUPERVISORS": "",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+    "CODEX_HOME": "{ROOT}/codexhome",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": "",
+    "CLAUDE_CODE_SESSION_ID": "",
+    "AGENT_TOWER_OPENCODE_ID": "",
+    "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+  },
+  "args": [],
+  "stdin": {
+    "session_id": "11111111-0000-4000-8000-111111111111"
+  },
+  "stderr": "ignore",
+  "files": "steward-hook-crash-truncated-char"
+}

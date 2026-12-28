@@ -38,6 +38,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const id = c.id;
     c.dispose();
     await until(async () => { const l = await listed(id); return l.length === 1 && l[0].attached === 0; });
+    /* A turn the engine holds until the check lets it go on (fake.release()). */
+    if (text === 'hold') await until(() => fake.holding(id));
     return id;
   };
   try {
@@ -56,12 +58,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([await ask('letGo', { id: shown.id }), await listed(shown.id)], [{ outcome: 'shown' }, [{ state: 'stopped', attached: 1 }]], 'one that a window shows is not let go of');
     shown.dispose();
 
-    const running = await left('stream 40', { ended: false });
+    const running = await left('hold', { ended: false });
     const asked = await ask('letGo', { id: running });
     eq(asked, { outcome: 'later', state: 'working' }, 'one that runs a turn is let go of later, the answer saying what it does');
+    fake.release(running);
     const gone = await until(async () => (await listed(running)).length === 0, 8000);
     const events = (fake.records.get(running) || {}).events || [];
-    eq([gone, events.filter((e) => e.type === 'text').length, events.some((e) => e.type === 'turnEnd'), fake.live.has(running)], [true, 40, true, false],
+    eq([gone, events.filter((e) => e.type === 'text').map((e) => e.delta), events.filter((e) => e.type === 'turnEnd').map((e) => e.reason), fake.live.has(running)], [true, ['working on it'], ['endTurn'], false],
       'and once its turn has run to its end, the host has it no longer');
 
     const waiting = await left('ask', { ended: false });
@@ -69,10 +72,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await wait(300);
     eq(await listed(waiting), [{ state: 'waiting', attached: 0 }], 'and stays open while it waits');
 
-    const kept = await left('stream 40', { ended: false });
+    const kept = await left('hold', { ended: false });
     eq((await ask('letGo', { id: kept })).outcome, 'later', 'another one running a turn');
     const back = await w.session(kept, {});
     await back.history();
+    fake.release(kept);
     await until(async () => { const l = await listed(kept); return l.length === 1 && l[0].state === 'stopped' ? l : null; }, 8000);
     await wait(300);
     eq(await listed(kept), [{ state: 'stopped', attached: 1 }], 'a window that attaches before its turn ends keeps it open');

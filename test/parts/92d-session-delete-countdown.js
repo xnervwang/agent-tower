@@ -16,8 +16,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const R = require(path.join(root, 'src', 'session-rules.js'));
   const L = require(path.join(root, 'src', 'session-list.js'));
   const now0 = 400 * DAY;
-  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const day = (ms) => { const d = new Date(ms); return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === new Date(now0).getFullYear() ? '' : `, ${d.getFullYear()}`}`; };
+  /* The date as the hover writes Started and Last active, without the time. */
+  const day = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const RULE = '90 days after it was archived or last active, whichever is later';
   /* An archived row deleted `left` ms after now0, archived 90 days before its deletion unless `o` says otherwise. */
   const due = (left, o = {}) => Object.assign({ archived: true, archivedAt: now0 + left - 90 * DAY, lastActiveAt: now0 + left - 100 * DAY }, o);
@@ -81,6 +81,8 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(['far', 'near', 'hours'].map((id) => [r[id].time, r[id].due, r[id].dueSoon]), [['23d left', true, false], ['5d left', true, true], ['5h left', true, true]],
       'an archived row ends with how long is left, "23d left", or "5h left" under a day, in the warning colour at 7d left or less');
     eq(r.far.hover.split('\n').includes(`Deleted on ${day(now0 + 23 * DAY)} (in 23 days): ${RULE}`), true, 'the row with 23d left has a hover line with the date and the rule');
+    const dates = r.far.hover.split('\n').map((l) => /^(Started|Last active|Deleted on) (\S+)/.exec(l)).filter(Boolean).map((m) => [m[1], /^\d{4}-\d\d-\d\d$/.test(m[2])]);
+    eq(dates, [['Started', true], ['Last active', true], ['Deleted on', true]], 'and its dates are all written one way, as Started and Last active write them');
   }
   {
     const r = await archivedRows({ deleteArchived: false });

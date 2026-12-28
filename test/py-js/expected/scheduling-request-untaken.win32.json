@@ -1,0 +1,31 @@
+{
+ "calls": [
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "Not done: Agent Tower's background process did not take the request within 0 seconds. Scheduled tasks run in the background process, which runs while agentTower.chat.runInBackground is on."
+   }
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "Not done: Agent Tower's background process did not take the request within 1 seconds. Scheduled tasks run in the background process, which runs while agentTower.chat.runInBackground is on."
+   }
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "Not done: Agent Tower's background process did not take the request within 0 seconds. Scheduled tasks run in the background process, which runs while agentTower.chat.runInBackground is on."
+   }
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "Not done: Agent Tower's background process did not take the request within -1 seconds. Scheduled tasks run in the background process, which runs while agentTower.chat.runInBackground is on."
+   }
+  },
+  {
+   "value": "{ROOT}\\host\\schedules\\requests"
+  }
+ ]
+}

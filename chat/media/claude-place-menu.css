@@ -8,10 +8,10 @@
    solid when it was opened from the place. The sheet comes after claude-look.css, whose rule for the lit arrow it
    follows. A Codex page offers no places. */
 
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] > .perm-more[data-open],
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:has(.perm-place-at[data-open]) > .perm-more {
+body[data-look="panel"] .permission:not(.settled) .perm-actions > button[data-decision] > .perm-more[data-open],
+body[data-look="panel"] .permission:not(.settled) .perm-actions > button[data-decision]:has(.perm-place-at[data-open]) > .perm-more {
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
-body:not([data-agent="Codex"]) .perm-actions button .perm-place-at[data-open] > .perm-place {
+body[data-look="panel"] .perm-actions button .perm-place-at[data-open] > .perm-place {
   text-decoration-style: solid;
 }

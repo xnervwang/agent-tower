@@ -279,7 +279,7 @@ test('the banner of a Codex conversation another program has open has Codex\'s t
   assert.equal(heldText('codex exec in ~/proj', 'codex'), WORDS, 'and where one can: Codex\'s page names none');
   assert.equal(heldText('', 'opencode'), 'Open in another OpenCode process.', 'the other agents\' banners are theirs');
   assert.equal(heldText('the terminal interface on pts/3', 'claude'), 'Open in the terminal interface on pts/3. This tab opens it here once it is closed there.');
-  const rule = /body\[data-agent="Codex"\] \.held-bar:not\(\.held-error\) \.held-text \{[^}]*white-space: pre-line;[^}]*\}/.exec(CSS);
+  const rule = /body\[data-look="codex"\] \.held-bar:not\(\.held-error\) \.held-text \{[^}]*white-space: pre-line;[^}]*\}/.exec(CSS);
   assert.ok(rule, 'on a Codex page the title is a line of its own over the line under it');
-  assert.match(CSS, /body\[data-agent="Codex"\] \.held-bar:not\(\.held-error\) \.held-text::first-line \{[^}]*font-weight: 600;[^}]*\}/, 'the title stands out');
+  assert.match(CSS, /body\[data-look="codex"\] \.held-bar:not\(\.held-error\) \.held-text::first-line \{[^}]*font-weight: 600;[^}]*\}/, 'the title stands out');
 });

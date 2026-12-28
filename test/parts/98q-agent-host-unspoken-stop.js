@@ -175,6 +175,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const end = await b.send('hello');
       const pidB = await until(() => pidOf(b.id), 10000);
       b.dispose();
+      /* Once the host has heard that the tab let go of it, a while for a stop that should not come. */
+      await until(() => host.records.has(key(b.id)) && host.records.get(key(b.id)).clients.size === 0);
       await wait(1500);
       eq([end && end.reason, alive(pidB), host.records.has(key(b.id)), host.records.has(key(b.id)) ? host.records.get(key(b.id)).clients.size : -1], ['endTurn', true, true, 0],
         'a Claude Code conversation that ran a turn keeps its program and its place in the host once its tab closes');

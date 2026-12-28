@@ -18,15 +18,16 @@ const path = require('path');
 const C = require('../../media/composer');
 const { at } = require('./page-order');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const KEY = css.rulesOf(read('claude-suggestion-key.css'));
-const CHAT = css.rulesOf(read('chat.css'));
+const CHAT = css.rulesOf(chatText.style());
 const LOOK = css.rulesOf(read('claude-look.css'));
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const SHOWN = `${P} #input:placeholder-shown + .input-hint`;
 const ROW = `${SHOWN}.has-suggestion`;
 const WORDS = `${P} .input-hint.has-suggestion > .input-hint-words`;

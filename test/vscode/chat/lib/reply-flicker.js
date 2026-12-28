@@ -33,14 +33,19 @@
  * In the side bar's first moment of each conversation, and from the first frame a page shows rows in where it is
  * shown again (tab, here, reload, winreload, switch, back), the page never shows its message box without the box's row
  * of buttons. In a window's reload the opening block shows in one tab only, the one that gets the conversation's page,
- * not first in the restored tab and then in another (lib/flicker-watch.js openings()). The parts inside rows built
- * again with the same words are counted and noted, not checked. The frames, each moment's record and its judgement,
- * and the frames
- * around each thing it found are kept in <out>/reply-flicker/<page>/<moment>/:
+ * not first in the restored tab and then in another (lib/flicker-watch.js openings()), and the Claude Code and Codex
+ * pages show their conversation's rows again, as many messages sent and the same last reply as before; so does the
+ * Codex page as the webviews reload, a page its conversation took over from the one that waited. The parts inside
+ * rows built again with the same words are counted and noted, not checked. The frames, each moment's record and its
+ * judgement, and the frames around each thing it found are kept in <out>/reply-flicker/<page>/<moment>/:
  *   claude-reply-flicker     a Claude Code page on the stand-in claude program (its turn helper/stand-in-turns/
- *                            claude-page-steady.js)
+ *                            claude-page-steady.js), which keeps the conversation's transcript as Claude Code does, so
+ *                            that the window's reload brings the conversation back and `here` finds its Recent
+ *                            sessions row
  *   cx-reply-flicker         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turns driven
- *                            by lib/cx-composer-steady.js
+ *                            by lib/cx-composer-steady.js, which keeps the conversation's turns as Codex keeps its
+ *                            rollout (FAKE_CODEX_KEEP), so that the app-server the window's reload starts gives the
+ *                            conversation back with them
  *   opencode-reply-flicker   an OpenCode page on the fake backend, its turns played from a script
  *   side-reply-flicker       an OpenCode, a Claude Code and a Codex page in the secondary side bar
  * Every tab and setting the step opens or changes goes back as it was, and the secondary side bar is left shown or
@@ -53,7 +58,6 @@ const FW = require('./flicker-watch');
 const common = require('./t3-replies-common');
 const OC = require('./opencode-turns');
 const SB = require('./steady-begun');
-const { sendThroughForm } = require('./claude-page-steady');
 const { sideLeftAsFound } = require('./editor-room');
 const { mediaPieces } = require('../helper/media-reply');
 const CLAUDE_STAND_IN = require('./t3-replies-common').STAND_IN;
@@ -71,6 +75,9 @@ const CLAUDE_FIRST = 'Flicker watch: reply with the single word READY';
 const CLAUDE_ROW = /Flicker watch: reply with/;
 /* The most the layout shifts of a moment may add up to, as a page's score (web.dev counts a page's 0.1 as good). */
 const CLS_MAX = 0.05;
+/* How long the stand-in app-server takes to make the thread of the side bar's Codex conversation (sideFirst): longer
+   than the page that waited takes to draw the message it sends (src/ui/chat-panel.js FLUSH_MS) on a slow machine. */
+const SIDE_CX_START_MS = 400;
 /* The moments in which the log is at its end as the reply comes in. */
 const FOLLOWING = new Set(['stream', 'end', 'card', 'long']);
 /* The moments in which the page may be built again: judged from the first frame it shows rows in. */
@@ -147,7 +154,7 @@ function session(t, page, label) {
 /* The figures of judgement `j` a note and the report carry. */
 function summary(j) {
   if (!j || !j.read) return { read: false };
-  return { read: true, lsOk: j.lsOk, ms: j.ms, pageFrames: j.pageFrames, builtAgain: j.pageBuiltAgain, judgedFrom: j.judgedFrom, cls: j.cls, maxShift: j.maxShift, shifts: j.shifts,
+  return { read: true, lsOk: j.lsOk, ms: j.ms, pageFrames: j.pageFrames, builtAgain: j.pageBuiltAgain, judgedFrom: j.judgedFrom, cls: j.cls, maxShift: j.maxShift, shifts: j.shifts, leftOut: j.shiftsLeftOut,
     rebuilt: j.rebuilt.length, rebuiltRows: j.rebuilt.slice(0, 5), moved: j.moved, redrawn: j.redrawnAll, redrawnRows: Object.keys(j.redrawn).length, rowDels: j.rowDels,
     back: j.back.length, backAt: j.back.slice(0, 3), behind: j.behind.length, behindAt: j.behind.slice(0, 3), shrunk: j.shrunk.length, shrunkAt: j.shrunk.slice(0, 3),
     blank: j.blank.length, blankAt: j.blank.slice(0, 3), bareBox: (j.bareBox || []).length, bareAt: (j.bareBox || []).slice(0, 3),
@@ -188,11 +195,13 @@ function oneOpening(t, label, name, id, m) {
   t.check(o.ok && o.tabs.length === 1, `${label}, ${name}: the opening block shows once, in the one tab that gets the conversation's page, not first in the restored tab and again in another (${o.tabs.length} tab(s))`, o);
 }
 
-/* Moment `winreload` of a page (`d` as for tabMoments): the window reloaded, then the conversation's tab shown again. */
+/* Moment `winreload` of a page (`d` as for tabMoments): the window reloaded, then the conversation's tab shown again.
+   With `d.rows()`, what the page shows of its conversation ({ sent, last }), the page shows the same after the reload. */
 async function windowReload(t, S, label, d) {
   const id = await d.id();
   const before = (await chatTabs(t.call)).find((x) => x.id === id);
-  console.log(`  note  ${label}, winreload: before the reload the tab is ${JSON.stringify(before || null)}`);
+  const rows = d.rows ? await d.rows() : null;
+  console.log(`  note  ${label}, winreload: before the reload the tab is ${JSON.stringify(before || null)}${d.rows ? `; the page shows ${JSON.stringify(rows)}` : ''}`);
   const m = await S.moment('winreload', d.f, async () => {
     await t.reload();
     await S.restart();
@@ -205,6 +214,14 @@ async function windowReload(t, S, label, d) {
   }, { after: 3000 });
   verdict(t.check, label, 'winreload', m);
   oneOpening(t, label, 'winreload', id, m);
+  if (d.rows) {
+    /* What was kept of the conversation (a Claude Code one's transcript, the turns a Codex one's app-server keeps) is all
+       the reloaded window has to draw it from. */
+    const same = (x) => !!x && !!rows && x.sent === rows.sent && x.last === rows.last;
+    const after = (await t.until(async () => { const x = await d.rows(); return same(x) ? x : null; }, 15000, 500)) || await d.rows();
+    t.check(!!rows && rows.sent > 0 && same(after), `${label}, winreload: the page shows the conversation's rows again, as many messages sent (${rows ? rows.sent : '?'}) and the same last reply (${rows ? rows.last : '?'}) as before the reload`,
+      { before: rows, after });
+  }
   console.log(`  note  ${label}, winreload: after the reload the tab is ${JSON.stringify((await chatTabs(t.call)).find((x) => x.id === id) || null)}; the chat tabs: ${JSON.stringify(await chatTabs(t.call))}`);
   return m;
 }
@@ -213,6 +230,15 @@ const statusIs = (until, f, test, ms = 20000) => until(() => f().evaluate((x) =>
   const s = document.body.dataset.status || '';
   return (x === 'idle' ? s === 'idle' : !!s && s !== 'idle') ? true : null;
 }, test).catch(() => null), ms).then((x) => !!x);
+/* What the log of page `f` shows of a conversation whose replies each end with a word done-<id>., as those of the Claude
+   Code stand-in's turn helper/stand-in-turns/claude-page-steady.js (its wordOf()) and of the Codex stand-in's turns of
+   lib/cx-composer-steady.js do: the messages sent in it and the last such word, or null. */
+const pageRows = (f) => (f ? f.evaluate(() => {
+  const log = document.getElementById('log');
+  if (!log) return null;
+  const ends = log.textContent.match(/done-[a-z0-9]+\./g) || [];
+  return { sent: log.querySelectorAll('.msg.user').length, last: ends.length ? ends[ends.length - 1] : '' };
+}).catch(() => null) : Promise.resolve(null));
 const shows = (until, f, words, ms = 30000) => until(() => f().evaluate((x) => (document.getElementById('log').textContent.includes(x) ? true : null), words).catch(() => null), ms).then((x) => !!x);
 /* Scrolls the log of page `f` to its end. */
 const toEnd = (f) => f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; return l.scrollHeight - l.scrollTop - l.clientHeight; }).catch(() => null);
@@ -389,14 +415,14 @@ async function runClaude(t) {
   const ctl = path.join(dir, 'turn.txt');
   fs.writeFileSync(ctl, '');
   const say = (line) => fs.appendFileSync(ctl, `${line}\n`);
-  const c = await common.open(t, 'reply-flicker', { CLAUDE_PAGE_STEADY: ctl });
+  const c = await common.open(t, 'reply-flicker', { CLAUDE_PAGE_STEADY: ctl, CLAUDE_STAND_IN_TRANSCRIPT: '1' });
   if (!c) return;
   const S = session(t, 'claude', label);
   let k = 0;
   let other = '';
   const begin = async () => {
     k++;
-    if (!(await c.f.evaluate(sendThroughForm, `[turn:claude-page-steady] Flicker turn ${k}`).catch(() => false))) throw new Error('the message did not go');
+    if (!(await c.f.evaluate(FW.sendFromBox, `[turn:claude-page-steady] Flicker turn ${k}`).catch(() => false))) throw new Error('the message did not go');
     if (!(await statusIs(until, () => c.f, 'busy'))) throw new Error('the turn did not start');
     await sleep(300);
   };
@@ -422,7 +448,7 @@ async function runClaude(t) {
       shot: () => t.shot('reply-flicker-claude-01', { features: ['reply flicker'], part: EDITOR,
         expect: 'A Claude Code chat tab after several turns, scrolled to its end: the last reply\'s lines of words such as "word0 word1" ending with "done-f6.", and the empty message box under them; nothing is cut off or drawn twice.' }),
     });
-    if (t.reload) await windowReload(t, S, label, { f: () => c.f, again: (ms) => c.again(ms), id: () => c.id });
+    if (t.reload) await windowReload(t, S, label, { f: () => c.f, again: (ms) => c.again(ms), id: () => c.id, rows: () => pageRows(c.f) });
     other = await here(t, S, label, c, 'agentTower.chat.newClaudeConversation', CLAUDE_ROW);
     v2(check, label, 'reload', await S.moment('reload', () => c.f, async () => {
       await t.call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');
@@ -471,18 +497,19 @@ async function runCodex(t) {
   const begin = async () => {
     k++;
     const before = SB.begun(ctl);
-    if (!(await f.evaluate(sendThroughForm, `Hold steady, flicker ${k}`).catch(() => false))) throw new Error('the message did not go');
+    if (!(await f.evaluate(FW.sendFromBox, `Hold steady, flicker ${k}`).catch(() => false))) throw new Error('the message did not go');
     if (!(await statusIs(until, () => f, 'busy')) || !(await SB.startedAfter(until, ctl, before))) throw new Error('the turn did not start');
     await sleep(300);
   };
   const endTurn = async () => { say('end'); if (!(await statusIs(until, () => f, 'idle', 30000))) throw new Error('the turn did not end'); };
   try {
-    await setting('agentTower.chat.codex.channels', [{ name: CX_CHANNEL, program: process.execPath, args: [CX_FAKE], env: { FAKE_CODEX_EXTRA: CX_TURNS, FAKE_CODEX_STEADY: ctl } }]);
+    await setting('agentTower.chat.codex.channels', [{ name: CX_CHANNEL, program: process.execPath, args: [CX_FAKE],
+      env: { FAKE_CODEX_EXTRA: CX_TURNS, FAKE_CODEX_STEADY: ctl, FAKE_CODEX_KEEP: path.join(dir, 'threads.json') } }]);
     await sleep(500);
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     if (!check(!!(await find()), `${label}: a Codex page opens through the stand-in channel`)) return;
     const first = SB.begun(ctl);
-    await f.evaluate(sendThroughForm, 'Hold steady, first');
+    await f.evaluate(FW.sendFromBox, 'Hold steady, first');
     await until(async () => ((await find()) && (await statusIs(until, () => f, 'busy', 2000)) ? true : null), 30000);
     await SB.startedAfter(until, ctl, first);
     say('end');
@@ -507,15 +534,26 @@ async function runCodex(t) {
       shot: () => t.shot('reply-flicker-cx-01', { features: ['reply flicker'], part: EDITOR,
         expect: 'A Codex chat tab after several turns, scrolled to its end: the last reply\'s lines of words such as "word0 word1" ending with "done-f6.", and the empty message box under them; nothing is cut off or drawn twice.' }),
     });
+    /* The conversation took over the page its first message was sent on, and VS Code builds the page again from that
+       page's HTML, which names the conversation that waited (src/ui/page-rebuild.js pageWatch): the page built again
+       shows what the page showed before, as many messages sent and the same last reply. */
+    const shownBefore = await pageRows(f);
     v2(check, label, 'reload', await S.moment('reload', () => f, async () => {
       await call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');
       await sleep(1500);
       await find(true);
     }, { after: 2500 }));
+    {
+      const same = (x) => !!x && !!shownBefore && x.sent === shownBefore.sent && x.last === shownBefore.last;
+      const shownAfter = (await until(async () => { const x = await pageRows(f); return same(x) ? x : null; }, 15000, 500)) || await pageRows(f);
+      const named = await f.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
+      check(!!shownBefore && shownBefore.sent > 0 && same(shownAfter), `${label}, reload: the page built again shows the conversation's rows again, as many messages sent (${shownBefore ? shownBefore.sent : '?'}) and the same last reply (${shownBefore ? shownBefore.last : '?'}) as before the reload`,
+        { before: shownBefore, after: shownAfter, conversation: named, was: id });
+    }
     if (t.reload) {
       /* The tab's own id, which its resource carries; the page may name the conversation by its thread's. */
       const tab = (await chatTabs(call)).find((x) => x.active) || {};
-      await windowReload(t, S, label, { f: () => f, again: () => find(true), id: () => tab.id || id });
+      await windowReload(t, S, label, { f: () => f, again: () => find(true), id: () => tab.id || id, rows: () => pageRows(f) });
     }
   } finally {
     await S.finish().catch(() => {});
@@ -533,8 +571,9 @@ async function runOpenCode(t) {
   const S = session(t, 'opencode', label);
   /* The played script goes through the page's form in one task, as the Codex and Claude Code messages do: typed into
      the box, a script hundreds of characters long would make the box taller for the frames before Enter, which is the
-     box holding what was typed, not the page flickering. */
-  c.play = (steps, done, words) => c.f.evaluate(sendThroughForm, `${words ? `${words}\n` : ''}Play: ${JSON.stringify(done ? [...steps, { type: 'text', delta: done }] : steps)}`);
+     box holding what was typed, not the page flickering. The page keeps the words in its box until its panel takes the
+     message, which a frame or two can show; the watch leaves out what that moves (lib/flicker-watch.js sendFromBox). */
+  c.play = (steps, done, words) => c.f.evaluate(FW.sendFromBox, `${words ? `${words}\n` : ''}Play: ${JSON.stringify(done ? [...steps, { type: 'text', delta: done }] : steps)}`);
   const delta = (s) => ({ type: 'text', delta: s });
   /* A turn whose reply streams in pieces and whose last piece is `last`, then holds `hold` ms before it ends. */
   const streamed = (last, hold = 1500) => pieces(last).flatMap((p) => [delta(p), { wait: 60 }]).concat([{ wait: hold }]);
@@ -623,7 +662,7 @@ async function sideOpenCode(t) {
   const S = session(t, 'side', label);
   const first = id;
   const again = async (want = id) => { const x = await until(() => sidePage(want), 20000, 200); if (x) f = x; return f; };
-  const play = (steps, words) => f.evaluate(sendThroughForm, `${words}\nPlay: ${JSON.stringify(steps)}`);
+  const play = (steps, words) => f.evaluate(FW.sendFromBox, `${words}\nPlay: ${JSON.stringify(steps)}`);
   const delta = (s) => ({ type: 'text', delta: s });
   const streamed = (last, hold = 1500) => pieces(last, 10).flatMap((p) => [delta(p), { wait: 60 }]).concat([{ wait: hold }]);
   try {
@@ -693,7 +732,13 @@ async function sideFirst(t, agent) {
       await setting('agentTower.chat.engine', 'claude');
       if (t.folder) await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
         return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, t.folder).catch(() => false);
-    } else await setting('agentTower.chat.codex.channels', [{ name: CX_CHANNEL, program: process.execPath, args: [CX_FAKE], env: { FAKE_CODEX_EXTRA: CX_TURNS, FAKE_CODEX_STEADY: ctl } }]);
+    } else {
+      /* The page that waits draws the message as it sends while the conversation started in its place is made, which
+         takes Codex a while: the stand-in makes its thread as slowly, so that the page is taken over after it has drawn
+         the message, as it is with Codex, rather than before when the stand-in is quick. */
+      await setting('agentTower.chat.codex.channels', [{ name: CX_CHANNEL, program: process.execPath, args: [CX_FAKE],
+        env: { FAKE_CODEX_EXTRA: CX_TURNS, FAKE_CODEX_STEADY: ctl, FAKE_CODEX_START_MS: String(SIDE_CX_START_MS) } }]);
+    }
     await sleep(500);
     const before = ((await sidebarNow()) || {}).current || '';
     const command = agent === 'claude' ? 'agentTower.chat.newConversationInSidebar' : 'agentTower.chat.newCodexConversationInSidebar';
@@ -707,7 +752,7 @@ async function sideFirst(t, agent) {
     const sent = agent === 'claude' ? '[turn:claude-page-steady] Flicker side first message' : 'Hold steady, side first message';
     verdict(check, label, 'stream', await S.moment('stream', () => f, async () => {
       const started = SB.begun(ctl);
-      if (!(await f.evaluate(sendThroughForm, sent).catch(() => false))) throw new Error('the message did not go');
+      if (!(await f.evaluate(FW.sendFromBox, sent).catch(() => false))) throw new Error('the message did not go');
       if (!(await statusIs(until, () => f, 'busy'))) throw new Error('the turn did not start');
       if (agent === 'codex' && !(await SB.startedAfter(until, ctl, started))) throw new Error('the stand-in did not start the turn');
       await sleep(300);

@@ -1,0 +1,36 @@
+{
+ "script": "remind-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"todo\"}]}",
+  "data/5e000000-0000-0000-0000-000000000001.turn": "{\"prompt\": \"t1\", \"note\": \"\\u00fc\\n\\\"q\\\" \\ud83d\\ude00 \\u2028\", \"began\": 1.5e9}"
+ },
+ "stdin": {
+  "session_id": "5e000000-0000-0000-0000-000000000001",
+  "prompt_id": "t1",
+  "hook_event_name": "PostToolBatch",
+  "cwd": "{ROOT}",
+  "tool_calls": [
+   {
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "ls"
+    }
+   },
+   {
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "ls"
+    }
+   },
+   {
+    "tool_name": "Bash",
+    "tool_input": {
+     "command": "ls"
+    }
+   }
+  ]
+ }
+}

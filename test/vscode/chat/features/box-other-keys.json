@@ -1,0 +1,22 @@
+{
+  "id": "box-other-keys",
+  "what": "The keys of the pages' boxes other than the message box, and three keys Claude Code's panel keeps from VS Code, each pressed as the system's users press it: Alt+Enter (Option+Enter on a Mac) starts a new line and does nothing else in the side question box, Report a problem, a custom style's instructions, Add MCP server's Arguments, a memory being edited and a command changed on its request card on a Claude Code page, in a comment in an OpenCode plan request's tab and in the box that edits the last message on a Codex page; Ctrl+O opens every thinking row and closes them again, from the message box too on the Claude Code and OpenCode pages and from the conversation on every page, going no further off a Mac so that VS Code opens no file, while in a Codex page's message box it is VS Code's; on the Claude Code and OpenCode pages a thinking row that comes after Ctrl+O, live or as the page draws the conversation again, is open or folded as the key left the rows, also when there was no row yet, and a row the user folded stays folded, while a Codex page's later row is drawn as Codex's page draws one; on a Mac, Ctrl+F and Ctrl+P in the side question box and the side bar's home page box move the caret a character on and a line up and go no further. chat/test/ui/other-boxes-keys.test.js covers the page's side",
+  "steps": [
+    "box-other-keys"
+  ],
+  "looks": [
+    "bok1-claude-side-question",
+    "bok2-thought-after-ctrl-o"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newConversation",
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": []
+}

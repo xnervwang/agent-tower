@@ -1,0 +1,21 @@
+{
+  "id": "claude-signin-page",
+  "what": "A Claude Code conversation with no sign-in found is the sign-in page Claude Code's panel shows, over the whole page: the Claude Code panel's welcome art (the theme's file, the column's width and 440 by 189 in shape, a strip cut to the figure and the ground on a page at most 600px high, none at most 400px high), Claude Code's official wordmark, 1.5 times the text size high with 14px under it, How do you want to sign in?, Claude.ai subscription, Anthropic Console and Bedrock, Foundry, or Vertex, and Cancel; Claude.ai subscription and Anthropic Console show Signing in… with Back while VS Code's terminal runs claude auth login (with --console for Anthropic Console), and the terminal closing or Back brings the ways in back; Cancel shows the conversation, and a turn the program refuses for want of a sign-in brings the page back saying why",
+  "steps": [
+    "claude-signin"
+  ],
+  "looks": [
+    "claude-signin-01-page",
+    "claude-signin-02-signing",
+    "claude-signin-03-refused",
+    "claude-signin-04-why"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.signIn"
+  ],
+  "views": []
+}

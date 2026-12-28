@@ -27,6 +27,7 @@ const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
 const SP = require('./screen-px');
+const FS = require('./forced-sweep');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Each theme: its name for the step, its id, the class VS Code puts on the page's body and its editor background. */
@@ -182,7 +183,7 @@ async function run(t) {
       check(slash.every((s) => near(s.end, 7)), "every switch in the command menu ends 7px from its row's right edge", slash.map((s) => ({ name: s.name, end: s.end })));
       await f.evaluate(() => { const r = [...document.querySelectorAll('#menu .menu-item.menu-switch')].find((e) => /Ultracode/.test(e.textContent)); if (r) r.scrollIntoView({ block: 'nearest' }); });
       await shot('claude-switch-parts-04-command-menu', { features: ['claude-switch-parts'], part: EDITOR,
-        expect: 'The command menu open over the message box, which holds "/", in Default Dark Modern, its Model section with rows that end in a switch: Ultracode\'s off, a dark track with a thin grey line round its inside edge and a small grey knob near its left end, not a solid grey bar; Thinking and Switch models when a message is flagged on, each a blue track with a white knob at its right end. Both switches end the same small distance from their rows\' right edge as Effort\'s slider above them.' });
+        expect: 'The command menu open over the message box, which holds "/", in Default Dark Modern, its Model section with rows that end in a switch: Ultracode\'s off, a dark track with a thin grey line round its inside edge and a small grey knob near its left end, not a solid grey bar; Thinking and Switch models when a message is flagged on, each a track in Claude\'s orange with a white knob at its right end. Both switches end the same small distance from their rows\' right edge as Effort\'s slider above them.' });
     }
     await f.fill('#input', '');
     check(await shut(), 'the command menu closes once the box is empty or Escape is pressed');
@@ -204,6 +205,8 @@ async function run(t) {
         'a press turns it on: the track in Highlight, still framed in CanvasText, its knob in HighlightText inside a 1px frame of Highlight', on ? { track: on.u.track, knob: on.u.knob, sys } : await read(true));
         await shot('claude-switch-parts-05-forced', { features: ['claude-switch-parts'], part: EDITOR,
           expect: 'The model popup with the system\'s forced colours emulated, in the forced palette\'s own colours rather than the theme\'s (a white page, black text): Ultracode turned on, its track filled in the palette\'s selection colour (dark blue) with a thin frame in the text colour, and its knob at the right end in the selection\'s text colour (white) inside a thin frame of the selection colour. No purple track and no knob that blends into its track.' });
+        /* The popup's marks with colours forced: the model in use's check, the effort's track and steps, the switches. */
+        await FS.sweep({ page, check }, f, 'the model popup open, Ultracode on');
         await press();
         check(!!await opened('false', true), 'a second press turns it off again');
       }

@@ -1,0 +1,15 @@
+{
+  "id": "codex-request-cards",
+  "what": "On a Codex page, a request for permissions asks its question once with Codex's reason in grey under it and leaves no row once answered; an MCP tool's approval lists its parameters in a grey box, each name and value on one line, its call's row waiting with the blue ringed dot; an MCP server's link is asked as the Claude Code panel asks it, the address with its host in strong type and Open in browser, I'm done, continue and Decline in a row, leaving no row once answered",
+  "steps": [
+    "cx-tl-requests"
+  ],
+  "looks": [
+    "cx-tl-req-permissions",
+    "cx-tl-req-mcp",
+    "cx-tl-req-link"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

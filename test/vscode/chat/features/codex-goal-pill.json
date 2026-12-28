@@ -1,0 +1,17 @@
+{
+  "id": "codex-goal-pill",
+  "what": "A Codex conversation's agent map pill for a goal alone (\"goal paused\", \"goal blocked\"): at the end of the row's left part where the row has room, just left of the context ring on the line under a wider row, and in the narrow box at the right end of the model's line or, where that line has no room, on a line of its own over it, so that the row keeps its buttons, words and lines at every width and the buttons' line stays at the box's foot (held by the unit check chat/test/ui/codex-panel-cxgoalpill.test.js)",
+  "steps": [
+    "cx-goalpill"
+  ],
+  "looks": [
+    "cxgp1-goal-blocked-440"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

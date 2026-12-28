@@ -1,0 +1,17 @@
+{
+  "id": "claude-switch-account",
+  "what": "With an Anthropic sign-in, the command menu's Account section of a Claude Code page has Switch account and Sign out after Account and usage; Switch account, and /login typed in full, show the sign-in page over the conversation, whose Cancel (or Esc) shows the conversation again",
+  "steps": [
+    "claude-switch-account"
+  ],
+  "looks": [
+    "claude-switch-01-page"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

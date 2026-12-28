@@ -1,0 +1,27 @@
+{
+ "calls": [
+  {
+   "value": {
+    "opencode:ses_000000000001Abc": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    },
+    "opencode:ses_000000000002Def": {
+     "activity": "stopped",
+     "unseen": true,
+     "waitingFor": null
+    }
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  }
+ ]
+}

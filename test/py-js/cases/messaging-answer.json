@@ -1,0 +1,70 @@
+{
+ "note": "_answer: an answer read and removed, its outcome and reason made strings; a missing or unreadable answer is none yet and stays",
+ "module": "messaging",
+ "files": {
+  "a/ok.result.json": "{\"format\": 1, \"key\": \"k\", \"outcome\": \"submitted\", \"reason\": \"\", \"to\": \"codex:a\", \"title\": \"Alpha\", \"count\": 2, \"max\": 5.0}",
+  "a/list.result.json": "[1, 2]",
+  "a/noout.result.json": "{\"reason\": 5}",
+  "a/nums.result.json": "{\"outcome\": 7, \"reason\": [\"a\", 1.5]}",
+  "a/empty.result.json": "{\"outcome\": \"\", \"reason\": null, \"extra\": {\"x\": true}}",
+  "a/bad.result.json": "{\"outcome\": ",
+  "a/str.result.json": "\"done\"",
+  "a/dir.result.json/x": "x"
+ },
+ "calls": [
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/a/ok.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/a/list.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/a/noout.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/a/nums.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/a/empty.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/a/bad.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/a/str.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/a/missing.result.json"
+   ]
+  },
+  {
+   "function": "_answer",
+   "args": [
+    "{ROOT}/a/dir.result.json"
+   ]
+  }
+ ]
+}

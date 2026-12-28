@@ -15,9 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const PM = require('../../media/claude-permission-mode.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-mode-line-dock.css'), 'utf8');
 
 /* The declarations of the rule whose selector is exactly `sel`, as a map of property to value. */
@@ -67,7 +68,7 @@ test("the line takes the box's edge and corners at its top and sides, and the bo
      (--cc-trust-at-rest): the page's mark mixed 30% into the raised surface, or the strong hairline in high contrast. */
   assert.equal(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock > .cl-mode-line')['--cl-mode-at-rest'],
     'color-mix(in srgb, var(--at-page-mark) 30%, var(--at-raised))', "at rest the line's edge matches the box's edge, outside high contrast");
-  const chat = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  const chat = chatText.style();
   assert.match(chat, /--box-at-rest: color-mix\(in srgb, var\(--at-page-mark, var\(--at-fg\)\) 30%, var\(--box-raised\)\);/, "the box's own edge at rest is the same mix");
   assert.match(chat, /--cc-trust-at-rest: color-mix\(in srgb, var\(--at-page-mark\) 30%, var\(--at-raised\)\);/, 'and so is the trust line\'s');
   assert.equal(line.position, undefined, "not positioned, so the box's focus ring is drawn over the line's bottom row");

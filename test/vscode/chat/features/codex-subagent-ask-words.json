@@ -1,0 +1,13 @@
+{
+  "id": "codex-subagent-ask-words",
+  "what": "A Codex subagent's request on its parent's page asks in Codex's words that name the subagent, \"Do you want <subagent> to run this command?\", with no \"#from subagent\" tag after the question",
+  "steps": [
+    "cx-cards"
+  ],
+  "looks": [
+    "cx-cards-subagent"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

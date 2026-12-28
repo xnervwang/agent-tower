@@ -99,7 +99,7 @@ async function run(t) {
       { before: before.length, after: after.length, moved: moved.slice(0, 2), last: last && last.v });
     await t.page.mouse.move(2, 450);
     await shot('os1-line-before-call', { features: ['reply before a call'], part: oc.EDITOR,
-      expect: `An OpenCode conversation: your message "A line before a call.", the reply "${LINE}" at the column's left edge with no dot, its time and the model in small grey type on the line under it, then a read row for notes.txt with its dot, then the reply "The notes are read."` });
+      expect: `An OpenCode conversation: your message "A line before a call.", the reply "${LINE}" at the column's left edge with no dot, its time and the model in small grey type on a line of their own over it, then a read row for notes.txt with its dot, then the reply "The notes are read."` });
 
     // OS2. A code block written line by line: its head and its first line stay as they come.
     await c.f.evaluate(watch, { kind: 'code' });

@@ -1,0 +1,159 @@
+{
+ "module": "nudge-work-plan",
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{\"nodes\": [{\"title\": \"On disk\", \"state\": \"doing\"}]}"
+ },
+ "calls": [
+  {
+   "function": "settle",
+   "args": [
+    {},
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "doing"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "settle",
+   "args": [
+    {},
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "doing"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "settle",
+   "args": [
+    {},
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "doing"
+      },
+      {
+       "title": "B",
+       "state": "doing"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "settle",
+   "args": [
+    {
+     "stop_hook_active": true
+    },
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "doing"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "settle",
+   "args": [
+    {},
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    null
+   ]
+  },
+  {
+   "function": "settle",
+   "args": [
+    {},
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "function": "settle",
+   "args": [
+    {},
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "settle",
+   "args": [
+    {},
+    "{ROOT}/data/missing.json"
+   ]
+  },
+  {
+   "function": "settle",
+   "args": [
+    {},
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json"
+   ]
+  },
+  {
+   "function": "settle",
+   "args": [
+    {},
+    "{ROOT}/data/other.json"
+   ],
+   "kwargs": {
+    "plan": {
+     "nodes": [
+      {
+       "state": "doing"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "function": "settle",
+   "args": [
+    {},
+    "{ROOT}/nodir/x.json",
+    {
+     "nodes": [
+      {
+       "state": "doing"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "settle",
+   "args": [
+    null,
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {}
+   ]
+  }
+ ]
+}

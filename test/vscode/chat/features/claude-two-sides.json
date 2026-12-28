@@ -1,0 +1,15 @@
+{
+  "id": "claude-two-sides",
+  "what": "An edit's row draws its change side by side, the removed lines on the left and the added ones on the right in two columns of the same width, only while the box of its lines is 1200 pixels wide or more and the change both adds and removes lines, as Claude Code's panel decides it in its new look; in a narrower box, as with a file open beside the chat, in one column with the same fills, signs and marks, and again side by side as the chat's group is made wider; a write of a new file in one column however wide, in a dark and a light theme",
+  "steps": [
+    "claude-two-sides"
+  ],
+  "looks": [
+    "two-sides-01-wide",
+    "two-sides-02-narrow",
+    "two-sides-03-light-narrow"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

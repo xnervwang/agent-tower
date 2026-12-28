@@ -15,6 +15,7 @@ const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
@@ -228,8 +229,8 @@ test("an MCP tool's parameters on its approval are a grey box, each one's name a
 
 test("a plan's row has the blue ringed dot of a row that waits for your answer while Implement this plan? asks about it, as the Claude Code panel's new look draws a plan's row while it asks Accept this plan?", () => {
   const row = /\nbody\.cx-tl #log \.tool\.plan-row\[data-asked\]::before \{\n  background: ([^;\n]+);\n  box-shadow: ([^;\n]+);\n\}/.exec(CSS);
-  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-  const waiting = /\nbody\[data-agent="Codex"\] \.tl\.state-running\.waiting::before, body\[data-agent="Codex"\] \.tool\.asking::before \{\n  background: ([^;\n]+);\n  box-shadow: ([^;\n]+);\n\}/.exec(CHAT);
+  const CHAT = chatText.style();
+  const waiting = /\nbody\[data-look="codex"\] \.tl\.state-running\.waiting::before, body\[data-look="codex"\] \.tool\.asking::before \{\n  background: ([^;\n]+);\n  box-shadow: ([^;\n]+);\n\}/.exec(CHAT);
   assert.ok(row && waiting, 'the plan row\'s rule and chat.css\'s rule for a Codex row that waits');
   assert.deepEqual([row[1], row[2]], [waiting[1], waiting[2]], 'the dot and ring every row of a Codex page that waits for your answer has');
   assert.equal(row[1], 'var(--at-theme-focus, var(--vscode-focusBorder))', "the theme's own focus colour, worked out on the root, not the page's green");

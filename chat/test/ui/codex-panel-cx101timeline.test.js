@@ -32,13 +32,14 @@ const CT = require('../../media/codex-timeline.js');
 const CU = require('../../media/codex-undo.js');
 const { createCodexHooks } = require('../../src/host/codex-hooks.js');
 const { OFFICIAL, drawing, digest, maskSvg, against } = require('../../../test/vscode/chat/lib/cx-icons.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const TL = read('media', 'codex-timeline.css');
 const TLJS = read('media', 'codex-timeline.js');
 const CXJS = read('media', 'codex-composer.js');
-const CHAT = read('media', 'chat.css');
+const CHAT = chatText.style();
 const CARD = 'body.cx-tl #log .changes-card';
 
 function isOfficial(svg, key, what) {

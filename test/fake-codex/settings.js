@@ -58,7 +58,13 @@ const file = () => process.env.FAKE_CODEX_SETTINGS_FILE || '';
 function load() {
   try { return JSON.parse(fs.readFileSync(file(), 'utf8')); } catch (_) { return { config: {} }; }
 }
-function save(state) { if (file()) fs.writeFileSync(file(), JSON.stringify(state, null, 1)); }
+/* Written whole through a file beside it: a reader, a test or another stand-in, finds the old content or the new. */
+function save(state) {
+  if (!file()) return;
+  const tmp = `${file()}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 1));
+  fs.renameSync(tmp, file());
+}
 
 /* A config key path's parts, quotes taken off. */
 function partsOf(keyPath) {

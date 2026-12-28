@@ -1,0 +1,49 @@
+{
+ "calls": [
+  {
+   "message": "'list' object has no attribute 'tm_gmtoff'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'dict' object has no attribute 'tm_gmtoff'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'str' object has no attribute 'tm_gmtoff'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'tm_gmtoff'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'int' object has no attribute 'tm_gmtoff'",
+   "raised": "AttributeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "message": "'list' object has no attribute 'tm_gmtoff'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'tm_gmtoff'",
+   "raised": "AttributeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "message": "'list' object has no attribute 'tm_gmtoff'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'dict' object has no attribute 'tm_gmtoff'",
+   "raised": "AttributeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

@@ -193,6 +193,47 @@ test('sendNow() stops the running turn, and the held messages go next', async (t
   assert.deepEqual(agents[0].texts(s.id), ['First.', 'Second.']);
 });
 
+test('interrupt() stops the running turn and holds the messages queued behind it, as OpenCode does: none goes until another message is sent, when they go first and in order', async (t) => {
+  const { oc, agents } = setup(t);
+  const { s, events, view } = await opened(oc);
+  const first = s.send('First.');
+  await until(() => agents[0].texts(s.id).length === 1, 'the first prompt');
+  const second = s.send('Second.');
+  const third = s.send('Third.');
+  s.interrupt();
+  assert.equal((await first).reason, 'aborted');
+  await sleep(300);
+  assert.deepEqual([agents[0].texts(s.id), shown(events).filter((e) => e[0] === 'withdrawn'), view().held.length], [['First.'], [], 2],
+    'the queued messages stay queued, nothing is withdrawn, and none is sent');
+  const fourth = s.send('Fourth.');
+  await until(() => agents[0].texts(s.id).length === 2, 'the second prompt');
+  agents[0].finish(s.id);
+  assert.equal((await second).reason, 'endTurn');
+  await until(() => agents[0].texts(s.id).length === 3, 'the third prompt');
+  agents[0].finish(s.id);
+  assert.equal((await third).reason, 'endTurn');
+  await until(() => agents[0].texts(s.id).length === 4, 'the fourth prompt');
+  agents[0].finish(s.id);
+  assert.equal((await fourth).reason, 'endTurn');
+  assert.deepEqual(agents[0].texts(s.id), ['First.', 'Second.', 'Third.', 'Fourth.'], 'the held messages go first, then the one sent after the interrupt');
+});
+
+test('after interrupt(), sendNow() lets the held messages go at once', async (t) => {
+  const { oc, agents } = setup(t);
+  const { s, events } = await opened(oc);
+  const first = s.send('First.');
+  await until(() => agents[0].texts(s.id).length === 1, 'the first prompt');
+  const second = s.send('Second.');
+  s.interrupt();
+  await first;
+  await sleep(200);
+  assert.deepEqual(agents[0].texts(s.id), ['First.'], 'held');
+  assert.equal(await s.sendNow(events.find((e) => e.held).messageId), true);
+  await until(() => agents[0].texts(s.id).length === 2, 'the second prompt');
+  agents[0].finish(s.id);
+  assert.equal((await second).reason, 'endTurn');
+});
+
 test('stopping the turn drops the held messages as discarded, and letting the conversation go withdraws them as unsent', async (t) => {
   const { oc, agents } = setup(t);
   const { s, events, view } = await opened(oc);

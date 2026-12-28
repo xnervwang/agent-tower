@@ -1,0 +1,16 @@
+{
+  "id": "codex-quiet-reply",
+  "what": "A Codex turn that replies with only - or [[quiet]] leaves the conversation's last reply where it was, so its row in the session list gets no bell, whether the conversation is open in a tab behind another or not open here, while a turn that replies in words gives one",
+  "steps": [
+    "cx-quiet-reply"
+  ],
+  "looks": [
+    "cx-quiet-no-envelope",
+    "cx-quiet-envelope"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

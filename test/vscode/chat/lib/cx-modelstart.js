@@ -168,12 +168,23 @@ async function run(t) {
       .filter((r) => r.method === method).map((r) => r.params || {});
     return { sent, release: () => fs.writeFileSync(holdFile, '') };
   };
+  /* The conversations the window's chat tabs name, as the window takes them: a tab handed over to the conversation its
+     first message started names that one. A case's page is the one of the conversation its New Codex Conversation
+     opened, the one the tabs did not name before it (`before`, taken as the case opens it): another Codex page in the
+     window, of a step before or of the sidebar, is never read for it. */
+  const tabConversations = () => ext('return api.test.tabConversations();').then((x) => (Array.isArray(x) ? x : []), () => []);
+  let before = [];
+  const caseFrame = async (ms) => {
+    const id = (await tabConversations()).find((x) => !before.includes(x));
+    return id ? frameWith(page, 'body[data-agent="Codex"] #input', ms, id) : null;
+  };
   /* Waits for New Codex Conversation's page to name a model and an effort on its pill and returns the page as { f, r };
      null if that takes over `ms`. */
   const openNew = async (ms = 45000) => {
+    before = await tabConversations();
     await call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
     return until(async () => {
-      const f = await frameWith(page, 'body[data-agent="Codex"] #input', 2000);
+      const f = await caseFrame(2000);
       const r = f ? await f.evaluate(readStart).catch(() => null) : null;
       return r && r.status && r.name && r.effort && r.state !== 'loading' && r.name !== 'Loading models…' ? { f, r } : null;
     }, ms);
@@ -198,7 +209,7 @@ async function run(t) {
   };
   /* The conversation the first message started, once its page shows `words` among the user's messages. */
   const sentShown = (words, ms = 30000) => until(async () => {
-    const f = await frameWith(page, 'body[data-agent="Codex"] #input', 2000);
+    const f = await caseFrame(2000);
     const r = f ? await f.evaluate(readStart).catch(() => null) : null;
     return r && r.users.some((u) => u.includes(words)) ? { f, r } : null;
   }, ms);
@@ -222,7 +233,7 @@ async function run(t) {
           'cx-modelstart: custom: the first message starts the thread on gpt-test, and the turn runs at low effort', { start: { model: start.model }, turn: { model: turn.model, effort: turn.effort } });
         const first = await sentShown('Custom provider first message');
         const replied = (n) => until(async () => {
-          const f = await frameWith(page, 'body[data-agent="Codex"] #input', 2000);
+          const f = await caseFrame(2000);
           const r = f ? await f.evaluate(() => ({ status: document.body.dataset.status || '', replies: document.querySelectorAll('#log .msg.reply').length })).catch(() => null) : null;
           return r && r.status === 'idle' && r.replies >= n ? { f, r } : null;
         }, 30000);
@@ -334,12 +345,13 @@ async function run(t) {
     {
       const c = await useCase('no-config', { config: { model: 'gpt-test', model_provider: 'local' } }, ['config/read']);
       const asked = Date.now();
+      before = await tabConversations();
       await call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
       const said = await until(async () => {
         const all = await notices(page);
         return all.find((x) => /did not give its settings for this folder/.test(x)) || null;
       }, 90000);
-      const named = await (async () => { const f = await frameWith(page, 'body[data-agent="Codex"] #input', 1000); return f ? f.evaluate(readStart).catch(() => null) : null; })();
+      const named = await (async () => { const f = await caseFrame(1000); return f ? f.evaluate(readStart).catch(() => null) : null; })();
       check(!!said && /Try again\./.test(said) && !(named && named.name),
         'cx-modelstart: no config: while Codex does not answer config/read no page names a model, and when Codex misses its deadline a notification says to try again',
         { said, named, notices: await notices(page), seconds: Math.round((Date.now() - asked) / 1000), starts: c.sent('thread/start').length });

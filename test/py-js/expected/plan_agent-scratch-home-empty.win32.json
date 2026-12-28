@@ -1,0 +1,10 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}\\home\\.claude\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}\\home\\.claude\\scratch\\-work-repo\\5e000000-0000-0000-0000-000000000001"
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "agent-order",
+  "what": "Wherever the three agents stand side by side outside their chat tabs, they come as Claude Code, Codex, OpenCode: the New bar's agent menu, the title bar's filter menu, Account & usage, the model list of Choose Model for New Conversations, agentTower.chat.engine's values in the Settings editor, and Show Status's source and token mode lines",
+  "steps": [
+    "agent-logos"
+  ],
+  "looks": [
+    "agent-order-01-new-menu",
+    "agent-order-02-filter-menu",
+    "agent-order-03-account",
+    "agent-order-04-models"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

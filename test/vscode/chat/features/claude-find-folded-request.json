@@ -1,0 +1,13 @@
+{
+  "id": "claude-find-folded-request",
+  "what": "Find in session on a Claude Code page does not look in an MCP call's input while the call's Request is folded, as Claude Code's panel draws no input there: going to the result's match opens the row and leaves Request folded; with Request open the input is looked in too",
+  "steps": [
+    "claude-find"
+  ],
+  "looks": [
+    "claude-find-02-folded-request"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

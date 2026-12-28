@@ -11,9 +11,9 @@
    way; it keeps its own for the rest. */
 @media (forced-colors: none) {
   @supports (writing-mode: sideways-lr) {
-    body.vscode-dark[data-agent="Codex"] .permission .perm-what.mono > .cmd-line,
-    body.vscode-dark:not([data-agent="Codex"]) .permission .perm-what.mono > .cmd-line,
-    body.vscode-dark:not([data-agent="Codex"]) .permission .perm-box-text {
+    body.vscode-dark[data-look="codex"] .permission .perm-what.mono > .cmd-line,
+    body.vscode-dark[data-look="panel"] .permission .perm-what.mono > .cmd-line,
+    body.vscode-dark[data-look="panel"] .permission .perm-box-text {
       -webkit-text-fill-color: oklab(from currentColor max(l, .76) calc(a * min(1, .15 / hypot(a, b))) calc(b * min(1, .15 / hypot(a, b))) / alpha);
     }
   }

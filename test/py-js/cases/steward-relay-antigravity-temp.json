@@ -1,0 +1,15 @@
+{
+ "agent": "antigravity",
+ "script": "steward-relay",
+ "files": "steward-relay-table",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "ANTIGRAVITY_CONVERSATION_ID": "20000000-0000-4000-8000-000000000008"
+ },
+ "args": [
+  "--open",
+  "{ROOT}/work/app",
+  "--temp"
+ ],
+ "stdin": ""
+}

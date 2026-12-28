@@ -1,0 +1,28 @@
+{
+ "script": "inject-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "mask": [
+  "\"began\": [-0-9.e+]+",
+  "for \\d+d",
+  "\\d+d ago"
+ ],
+ "files": {
+  "data/1a000000-0000-4000-8000-000000000001.json": "{\"nodes\":[{\"title\":\"Done row\",\"state\":\"done\"},{\"title\":\"Waits for a conversation\",\"state\":\"waiting\",\"waitingOn\":\"session\",\"awaits\":{\"session\":\"4D000000-0000-4000-8000-000000000004\",\"title\":\"Review   the\\nparser change, which takes a long while to read through and to answer\"}},{\"title\":\"Waits for one with no title\",\"state\":\"waiting\",\"waitingOn\":\"session\",\"awaits\":{\"session\":\"codex:thread_0123\"}},{\"title\":\"Waits for an open row\",\"state\":\"waiting\",\"waitingOn\":\"other\",\"awaits\":{\"row\":\"5\"}},{\"title\":\"Waits for the done row\",\"state\":\"waiting\",\"waitingOn\":\"other\",\"awaits\":{\"row\":\"1\"}},{\"title\":\"Open one\",\"state\":\"todo\",\"children\":[{\"title\":\"Under it\",\"state\":\"waiting\",\"waitingOn\":\"other\",\"awaits\":{\"row\":\"9.9\"}}]},{\"title\":\"Not waiting but names a row\",\"state\":\"todo\",\"awaits\":{\"row\":\"1\"}},{\"title\":\"Bad awaits\",\"state\":\"waiting\",\"waitingOn\":\"someone\",\"awaits\":{\"row\":\"0\"}},{\"title\":\"Empty row target\",\"state\":\"waiting\",\"waitingOn\":\"other\",\"awaits\":{\"row\":\"10\"}},{}],\"brief\":{\"summary\":\"Shipping the  release\\nfor the team.\",\"summaryAt\":\"2020-01-01T00:00:00+00:00\",\"status\":{\"doing\":\"Building\",\"progress\":\"Half the installers\",\"next\":\"Sign them\",\"extra\":\"ignored\"},\"statusAt\":\"2020-01-01T00:00:00Z\"}}",
+  "data/1a000000-0000-4000-8000-000000000001.injected": "{\"digest\": \"8ece36d7\", \"compacted\": \"\", \"tops\": 10}"
+ },
+ "stdin": {
+  "session_id": "1a000000-0000-4000-8000-000000000001",
+  "prompt_id": "turn-1",
+  "prompt": "Carry on with the release.",
+  "hook_event_name": "UserPromptSubmit"
+ }
+}

@@ -1,0 +1,67 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/chat"
+  },
+  {
+   "value": "{ROOT}/chat\\resources"
+  },
+  {
+   "value": "{ROOT}/chat\\resources\\claude-code\\abcdef01-0000.json"
+  },
+  {
+   "value": "{ROOT}/chat\\resources\\codex\\ABCDEF01-0000.json"
+  },
+  {
+   "value": "{ROOT}/chat\\resources\\opencode-plus\\ses_Ab.json"
+  },
+  {
+   "value": "{ROOT}/chat\\resources\\claude-code\\aa000000-0000-4000-8000-0000000000a1.json"
+  },
+  {
+   "value": "{ROOT}/chat\\resources\\claude-code\\abc.def.json"
+  },
+  {
+   "value": "{ROOT}/chat\\resources\\claude-code\\noext.json"
+  },
+  {
+   "value": "{ROOT}\\b\\c"
+  },
+  {
+   "value": "{ROOT}\\rel\\x"
+  },
+  {
+   "value": "{ROOT}"
+  },
+  {
+   "value": "{ROOT}\\home"
+  },
+  {
+   "value": "{ROOT}\\home\\x"
+  },
+  {
+   "value": "{root}\\no\\x"
+  },
+  {
+   "value": "{tmp}"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  }
+ ]
+}

@@ -14,10 +14,13 @@
  * passed on by that conversation shows as Agent Tower's notice, not as a message from "Agent Tower"
  * (lib/tower-notice-look.js reads its look); an event from outside the conversation is a line without its <channel>
  * tags. With Focus view on the wake-up's box stays and the other conversation's line folds away
- * (lib/claude-fired-box.js checks the box's look and the prompt's words read back while the conversation runs). The
- * settings and the theme go back as they were.
+ * (lib/claude-fired-box.js checks the box's look and the prompt's words read back while the conversation runs). A
+ * scheduled prompt begins a turn of its own, as the panel's does: it pushes the pin of your message up, and while it is
+ * scrolled past where the pin stands nothing is pinned, since the panel pins only a prompt you typed. The settings and
+ * the theme go back as they were.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { LINES } = require('../helper/stand-in-turns/claude-line-msgs');
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']];
@@ -65,6 +68,23 @@ function pressFold({ start, more }) {
   if (!b) return false;
   b.click();
   return true;
+}
+
+/* In the page: scrolls the log so that the top of the row of scheduled prompt `n` (0 the first) is `y`px below the log's
+   top, as far as the log scrolls, and a frame after the pin is placed gives where the row is (`at`) and the item the pin
+   shows ('' for none), with the ids of the first message you typed and of that prompt, and the pin's transform. */
+async function pinAt({ n, y }) {
+  const log = document.getElementById('log');
+  const pin = document.getElementById('pinned');
+  const rows = [...log.querySelectorAll('.msg.user')].filter((r) => r.getClientRects().length > 0);
+  const wakes = rows.filter((r) => r.classList.contains('fired') && !r.classList.contains('line-msg'));
+  const own = rows.find((r) => !r.classList.contains('fired') && !r.classList.contains('line-msg'));
+  const row = wakes[n];
+  if (!row || !pin) return null;
+  log.scrollTop += row.getBoundingClientRect().top - log.getBoundingClientRect().top - y;
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+  return { at: Math.round((row.getBoundingClientRect().top - log.getBoundingClientRect().top) * 10) / 10, pinned: pin.hidden ? '' : pin.dataset.item || '',
+    own: own ? own.dataset.id || '' : '', wake: row.dataset.id || '', up: pin.style.transform || '', room: log.scrollHeight - log.clientHeight };
 }
 
 /* In the page: clicks the folded line of kind `kind`, or presses `key` on it. */
@@ -147,7 +167,7 @@ async function steps(t, reloaded) {
         `${tag}: the event from outside the conversation is a line with its source and words, without its <channel> tags`, r && r.sys);
       if (tag === 'dark') {
         await shot('claude-wake-line-01-folded-dark', { features: ['claude-line-messages'], part: common.EDITOR,
-          expect: 'A Claude Code page in a dark theme drawn from its transcript: a box with a thin grey edge and no blue bar, headed by a small clock, a time and "Loop woke up", holding the first lines of a long prompt "Check the nightly build…" that fade out with "Show more" at the right; a second such box holding all of "Look at the deploy again."; a third headed "Scheduled task started" holding "Post the count of passing tests."; a small grey line "Message from Build helper: The build of the upload client is green again on main." with no box; Agent Tower\'s notice with its mark, "Agent Tower" and the line \'"Release notes" finished its turn\'; a centred small line "Event from outside the conversation: ci: …"; under each a reply. Not: a badge "Scheduled wake-up", a folded line "Scheduled wake-up: …", a sender\'s round mark, or "<channel".' });
+          expect: 'A Claude Code page in a dark theme drawn from its transcript: a box with a thin grey edge and no blue bar, headed by a small clock, a time and "Loop woke up", holding the first lines of a long prompt "Check the nightly build…" that fade out with "Show more" at the right; a second such box holding all of "Look at the deploy again."; a third headed "Scheduled task started" holding "Post the count of passing tests."; a small grey line "Message from Build helper: The build of the upload client is green again on main." with no box; Agent Tower\'s notice with its mark, "Agent Tower" and the line \'"Release notes" finished its turn\'; a centred small line "Event from outside the conversation: ci: …"; under each a reply. Not: a badge "Scheduled wake-up", a folded line "Scheduled wake-up: …", a sender\'s round mark, "<channel", or a copy of a scheduled prompt pinned over the top of the log.' });
       }
       // WL3. Show more and Show less on the long prompt; a click and Enter on the other conversation's line.
       await c.f.evaluate(pressFold, { start: LINES.wake.slice(0, 30), more: true });
@@ -173,6 +193,25 @@ async function steps(t, reloaded) {
     check(!!fv, 'with Focus view on the wake-ups\' boxes stay and the other conversation\'s message folds away with the work', await read());
     check(!!fv && fv.thoughts.length >= 1, 'with Focus view on a thought with text keeps its row, like the Claude Code panel\'s Thought row', fv && fv.thoughts);
     await toggle();
+    // WL5. A scheduled prompt begins its turn: coming up under the pin it pushes your message's pin up, and scrolled past
+    // where the pin stands nothing is pinned over its turn, neither your message nor the prompt. The window is made
+    // 500px tall (screen-px.js sizer), so that the log scrolls far enough for the short prompt, as tall as the pin, to
+    // pass the top, and is given back its size after.
+    await when((x) => !x.focus && x.wakes.length >= 3, 15000);
+    const size = await SP.sizer(t.page, check);
+    try {
+      await size.to(null, 500);
+      const near = await c.f.evaluate(pinAt, { n: 0, y: 40 }).catch(() => null);
+      check(!!near && Math.abs(near.at - 40) < 2 && !!near.own && near.pinned === near.own && /translateY\(-/.test(near.up),
+        "with the first scheduled prompt's row 40px under the log's top, your message is pinned, pushed up by the prompt", near);
+      const past = [];
+      for (let n = 0; n < 3; n++) past.push(await c.f.evaluate(pinAt, { n, y: -20 }).catch(() => null));
+      const reached = past.filter((x) => x && Math.abs(x.at + 20) < 2);
+      check(!!past[1] && Math.abs(past[1].at + 20) < 2 && reached.every((x) => x.pinned === ''),
+        `with a scheduled prompt's row scrolled 20px past the log's top, "${LINES.shortWake}" among them, nothing is pinned over its turn: neither your message nor the prompt`, past);
+    } finally {
+      await size.close();
+    }
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);
   }

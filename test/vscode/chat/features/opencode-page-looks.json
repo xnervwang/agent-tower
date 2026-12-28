@@ -1,0 +1,18 @@
+{
+  "id": "opencode-page-looks",
+  "what": "An OpenCode page draws what it shares with a Claude Code page as the Claude Code panel's new look draws it: hovered, the box over the context ring names OpenCode's model whole, wrapping a long name rather than cutting it, has no line saying the usage could not load and says how much is left until OpenCode compacts on its own, or of the whole window when it does not; a long output's count pressed shows 40 more lines of the middle with Show less at the box's top right and beside the count, drawn as on a Claude Code page, the box growing with what it shows; a running compaction draws no line across the log, the working line saying Compacting…, and a finished one its line between two wavy lines",
+  "steps": [
+    "opencode-page-looks"
+  ],
+  "looks": [
+    "opencode-page-looks-01-ring",
+    "opencode-page-looks-02-fold",
+    "opencode-page-looks-03-compacting",
+    "opencode-page-looks-04-compacted"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

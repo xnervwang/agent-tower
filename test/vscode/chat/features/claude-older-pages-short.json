@@ -1,0 +1,13 @@
+{
+  "id": "claude-older-pages-short",
+  "what": "A compacted Claude Code conversation whose transcript is under 5 MiB opens whole, as Claude Code's panel opens one: the turns before its compaction above the compaction's line from the start, and no Show older messages at the top of the log",
+  "steps": [
+    "claude-older-pages"
+  ],
+  "looks": [
+    "claude-older-pages-02-short"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -6,7 +6,7 @@
 /*
  * The fields of an engine's session row that the window's backend passes on (chat/src/host/backend.js normInfo) for
  * what reads them after it: a Claude Code row's `titleFrom`, from which the Claude Code source records who gave the
- * conversation its title (chat/src/host/claude-titles.js), so that a supervisor's steward-peek.py names it by the title
+ * conversation its title (chat/src/host/claude-titles.js), so that a supervisor's steward-peek.js names it by the title
  * Claude Code gave it rather than the placeholder; and what a waiting row waits for, of every kind src/wait-reason.js
  * knows, with what a permission's call is about.
  */
@@ -16,7 +16,7 @@ const path = require('path');
 
 const ID = '7c000000-0000-4000-8000-0000000000a1';
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, tmp, root }) => {
   const { normInfo } = require(path.join(root, 'chat', 'src', 'host', 'backend.js'));
   const { createTitleRecords } = require(path.join(root, 'chat', 'src', 'host', 'title-record.js'));
   const { noteClaudeTitles } = require(path.join(root, 'chat', 'src', 'host', 'claude-titles.js'));
@@ -34,18 +34,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq([wrote, rec && rec.title, rec && rec.by], [1, 'Quarterly budget notes', 'extension'],
     'so the Claude Code source records the title Claude Code gave the conversation, set by its agent');
 
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) note('no Python 3.7 or later here, so what a supervisor reads of the title was not checked');
-  else {
+  {
     const hooks = path.join(tmp('title-from-hooks'), 'hooks');
     fs.mkdirSync(hooks, { recursive: true });
     for (const f of fs.readdirSync(path.join(root, 'shared', 'plugin', 'hooks'))) fs.copyFileSync(path.join(root, 'shared', 'plugin', 'hooks', f), path.join(hooks, f));
-    for (const f of fs.readdirSync(path.join(root, 'shared', 'plugin', 'claude')).filter((x) => x.endsWith('.py'))) {
+    for (const f of fs.readdirSync(path.join(root, 'shared', 'plugin', 'claude')).filter((x) => x.endsWith('.js'))) {
       fs.copyFileSync(path.join(root, 'shared', 'plugin', 'claude', f), path.join(hooks, f));
     }
+    /* What shared/copies.json puts beside the scripts from elsewhere, and plan_common.js requires. */
+    fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
     const plan = path.join(plans, `${ID}.json`);
-    const r = cp.spawnSync(python, ['-B', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); import peeking; print(peeking.title_line(sys.argv[2], {}, sys.argv[3]))', hooks, plan, ID],
-      { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+    const r = cp.spawnSync(process.execPath, ['-e', 'const peeking = require(require("path").join(process.argv[1], "peeking.js")); '
+      + 'process.stdout.write(peeking.title_line(process.argv[2], {}, process.argv[3]))', hooks, plan, ID], { encoding: 'utf8' });
     eq(/^title: "Quarterly budget notes", set automatically by its agent or extension at /.test(String(r.stdout).trim()), true,
       `a supervisor reading the conversation is told that title, set by its agent: ${String(r.stdout || r.stderr).trim().slice(0, 200)}`);
   }

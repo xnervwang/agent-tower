@@ -8,8 +8,12 @@
  * holds its card (media/claude-card-gap.css, media/claude-card-gap.js): the card reaches that far down into the strip
  * at the top of the bar under the log, in its flow and in its sticky place alike; while the log holds it the bar's strip
  * is clear where the card is and the page's ground in the 6px under it, and the button to the latest message stands
- * 8px over the card. The script marks the bar while such a card waits and gives the button the card's height; it
- * starts itself on a Claude Code page only, and no rule of the sheet reaches another page.
+ * 8px over the card. Of requests waiting at once, which all come last in the log, one after the other, only the last
+ * reaches into the strip: the script marks each with another under it, and the sheet ends that one the gap over the
+ * next. The script marks the bar while such a card waits and gives the button the card's height; it
+ * starts itself on a Claude Code page, on an OpenCode page, whose request or question waiting in the log stands on the
+ * bar with no gap of its own and has the button 8px over it too, and on a Codex page, whose approval or plan waits there
+ * the same way over the hidden message box. No other rule of the sheet reaches another page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,19 +24,22 @@ const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
 const pageFiles = require('../../src/ui/page-files');
 const G = require('../../media/claude-card-gap.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CSS = read('claude-card-gap.css');
 const RULES = rulesOf(CSS);
-const CHAT = rulesOf(read('chat.css'));
-const PAGE = read('chat.js');
+const CHAT = rulesOf(chatText.style());
+const PAGE = chatText.script();
 const SOURCE = read('claude-card-gap.js');
 
 const P = 'body[data-agent="Claude Code"]';
 const CARD = `${P} #log > .permission:not(.settled)`;
 const HOLDS = `${P} #bottom.cc-holds-card`;
 const JUMP = `${HOLDS} #toBottom`;
+const OC_JUMP = 'body[data-agent="OpenCode"] #bottom.cc-holds-card #toBottom';
+const CX_JUMP = 'body[data-look="codex"] #bottom.cc-holds-card #toBottom';
 
 test('the page loads the sheet after chat.css and the script among its scripts', () => {
   assert.ok(at('claude-card-gap.css') > at('chat.css'), 'the sheet after chat.css');
@@ -40,9 +47,10 @@ test('the page loads the sheet after chat.css and the script among its scripts',
   assert.ok(pageFiles.SCRIPTS.some((e) => e[0] === 'media' && e[1] === 'claude-card-gap.js'), 'the script');
 });
 
-test('the gap is the panel\'s 6px, and every rule of the sheet is for a Claude Code page alone', () => {
+test('the gap is the panel\'s 6px, and every rule of the sheet is for a Claude Code page alone but where an OpenCode or a Codex page\'s button stands', () => {
   assert.equal(of(RULES, P)['--cc-card-gap'], '6px');
-  for (const r of RULES) assert.match(r.selector, /^body(?:\.[\w-]+)*\[data-agent="Claude Code"\](?:\s|$)/, `${r.selector}: a Claude Code page's`);
+  for (const r of RULES.filter((x) => x.selector !== OC_JUMP && x.selector !== CX_JUMP)) assert.match(r.selector, /^body(?:\.[\w-]+)*\[data-agent="Claude Code"\](?:\s|$)/, `${r.selector}: a Claude Code page's`);
+  assert.deepEqual(RULES.filter((x) => !/data-agent="Claude Code"/.test(x.selector)).map((x) => x.selector), [OC_JUMP, CX_JUMP], 'the one rule of an OpenCode page and the one of a Codex page');
   assert.ok(!/[+~]/.test(RULES.map((r) => r.selector).join('\n')), 'no sibling combinator');
   assert.ok(!/:has\(/.test(CSS), 'no :has(): the script marks the bar');
 });
@@ -64,6 +72,29 @@ test('the card reaches into the bar\'s strip by its sticky inset, its margin a p
   assert.match(PAGE, /log\.style\.paddingBottom = h;/);
   assert.equal(of(CHAT, ':root')['--fade'], '24px');
   assert.match(of(CHAT, '#bottom').padding, /^var\(--fade\) /, 'the strip is the bar\'s top padding');
+});
+
+test('of requests waiting at once, one with another under it ends the gap over it, in any state, by the script\'s mark', () => {
+  const next = `${P} #log > .permission[data-cc-card-next]:not(.settled)`;
+  const opened = `${P} #log > .permission[data-cc-card-next][data-card-state]:not(.settled)`;
+  for (const sel of [next, opened]) {
+    assert.deepEqual(of(RULES, sel), { 'margin-bottom': 'var(--cc-card-gap)' }, `${sel}: the gap, and nothing else of its place`);
+    assert.ok(compare(specificity(sel), specificity(CARD)) > 0, 'over the rule that reaches into the strip');
+  }
+  const STATES_OPENED = `${P} #log > .permission[data-card-state="opened"]:not(.settled)`;
+  assert.equal(of(rulesOf(read('claude-card-states.css')), STATES_OPENED)['margin-bottom'], '-1px', 'the card opened in the box\'s place reaches a pixel down');
+  assert.ok(compare(specificity(opened), specificity(STATES_OPENED)) > 0, 'and over that one, whichever sheet comes later');
+  assert.equal(G.NEXT, 'data-cc-card-next');
+  /* The log's waiting requests all come last (chat-log.css), so the one under a marked one is the next. */
+  const last = of(CHAT, '#log > .permission:not(.settled)');
+  assert.deepEqual([last.order, last['margin-bottom']], ['1', '-2px'], 'last in the log, its flow 2px under its inset on every page');
+  assert.deepEqual(of(CHAT, '#log > .question:not(.settled)'), last, 'a question waiting in the log as well');
+  for (const kind of ['permission', 'question']) {
+    const sel = `#log > .${kind}[data-cc-card-next]:not(.settled)`;
+    assert.equal(of(CHAT, sel)['margin-bottom'], '2px', `${sel}: ends as far over the next as the next is lifted at most`);
+    assert.ok(compare(specificity(sel), specificity(`#log > .${kind}:not(.settled)`)) > 0);
+    assert.ok(compare(specificity(CARD), specificity(sel)) > 0, 'a Claude Code page\'s own rules over both');
+  }
 });
 
 test('the card stands its 6px over the box: the bar\'s height less the strip, and the gap', () => {
@@ -92,7 +123,7 @@ test('while the log holds the card, the bar\'s strip is clear over it, and the g
   assert.ok(compare(specificity(HC), specificity(CARD)) > 0);
   const LOOK = rulesOf(read('claude-look.css'));
   assert.equal(of(LOOK, 'body[data-agent] .permission:not(.settled)')['box-shadow'], 'var(--cc-card-shadow)', 'the card\'s own shadow');
-  assert.equal(of(LOOK, 'body.vscode-high-contrast:not([data-agent="Codex"])')['--cc-card-shadow'], 'none', 'none in a high contrast theme');
+  assert.equal(of(LOOK, 'body.vscode-high-contrast[data-look="panel"]')['--cc-card-shadow'], 'none', 'none in a high contrast theme');
   assert.ok(compare(specificity(CARD), specificity('body[data-agent] .permission:not(.settled)')) > 0, 'over claude-look.css\'s rule');
   assert.ok(at('claude-card-gap.css') > at('claude-look.css'));
   assert.equal(of(LOOK, 'body[data-agent] .permission:not(.settled)')['border-radius'], '12px');
@@ -111,6 +142,33 @@ test('the ground covers the gap under the card\'s rounded corners, out to the ca
   };
   assert.equal(inside(12, 6), true, 'the 12px corners over a 6px gap');
   assert.equal(inside(12, 4), false, 'not over a gap under 0.42 of the radius');
+});
+
+test('on an OpenCode page the button stands 8px over the request held at the log\'s foot, which stands on the bar with no gap', () => {
+  /* chat.css holds the card at the log's padding, which is the bar's height: the card's foot is --float-h over the
+     page's foot, its top the card's height higher. */
+  assert.equal(of(RULES, OC_JUMP).bottom, 'calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + 8px)');
+  assert.deepEqual(Object.keys(of(RULES, OC_JUMP)), ['bottom'], 'and nothing else');
+  assert.ok(compare(specificity(OC_JUMP), specificity('body #toBottom')) > 0);
+  /* Its foot 8px over the card's top: the page 833px high, the bar 177px, a card 246px high. */
+  const page = 833, floatH = 177, card = 246;
+  const buttonFoot = page - (floatH + card + 8);
+  assert.equal((page - floatH - card) - buttonFoot, 8);
+});
+
+test('on a Codex page the button stands 8px over the approval or plan held at the log\'s foot, which stands on the bar as an OpenCode page\'s does', () => {
+  assert.equal(of(RULES, CX_JUMP).bottom, 'calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + 8px)');
+  assert.deepEqual(Object.keys(of(RULES, CX_JUMP)), ['bottom'], 'and nothing else');
+  assert.ok(compare(specificity(CX_JUMP), specificity('body #toBottom')) > 0);
+  /* As read on a Codex page 799px high: the bar 80px high with the box hidden under the card, the card 225.8px high,
+     its foot 80px over the page's foot. Without the rule the button stood 8px over the bar's top less its 24px strip,
+     its foot 64px over the page's foot, 16px into the card. */
+  const page = 799, floatH = 80, card = 225.8, fade = 24;
+  const cardFoot = page - floatH;
+  const before = page - (floatH - fade + 8);
+  assert.equal(before - cardFoot, 16, 'the button\'s foot 16px under the card\'s foot: on its lower edge');
+  const buttonFoot = page - (floatH + card + 8);
+  assert.equal(Math.round(((cardFoot - card) - buttonFoot) * 10) / 10, 8, '8px over the card\'s top');
 });
 
 test('the button to the latest message stands 8px over the held card, as over the bar without one', () => {
@@ -184,6 +242,67 @@ test('heldCard: the request card in the log that waits, not one answered, hidden
   p.log.children.push(card);
   assert.equal(G.heldCard(p.log), card);
   assert.equal(G.heldCard(null), null);
+});
+
+test('heldCard on an OpenCode page: the request or the question in the log that waits, a question among them', () => {
+  const p = pageOf('OpenCode');
+  const kinds = G.HELD.OpenCode;
+  assert.deepEqual([...kinds].sort(), ['permission', 'question']);
+  assert.deepEqual(G.HELD['Claude Code'], ['permission'], 'a Claude Code page puts its questions in the message box\'s place');
+  assert.deepEqual(G.HELD.Codex, ['permission'], 'a Codex page puts its questions and forms over the message box, in the dock');
+  const answered = elementOf('', ['question', 'settled']);
+  p.log.children.push(elementOf('', ['msg', 'user']), answered);
+  assert.equal(G.heldCard(p.log, kinds), null);
+  const question = elementOf('', ['question']);
+  p.log.children.push(question);
+  assert.equal(G.heldCard(p.log, kinds), question);
+  assert.equal(G.heldCard(p.log), null, 'with no kinds given, a Claude Code page\'s: the request alone');
+});
+
+test('follow on an OpenCode page marks the bar while a question waits in the log and gives the button its height', () => {
+  const p = pageOf('OpenCode');
+  const g = G.follow(p.doc, p.Mutations, p.Sizes);
+  const question = elementOf('', ['question']);
+  p.add(question);
+  assert.equal(p.bar.set.has(G.HOLDS), true, 'the question waits: the bar is marked');
+  assert.equal(g.card(), question);
+  assert.deepEqual(p.watched[1], { target: question, opts: { attributes: true, attributeFilter: ['class', 'hidden'] }, by: p.watched[0].by }, 'watched for its classes and hidden');
+  p.resize(question, 230.5);
+  assert.equal(p.jump.props.get(G.HEIGHT), '230.5px');
+  question.set.add('settled');
+  p.change(question);
+  assert.deepEqual([p.bar.set.has(G.HOLDS), p.jump.props.has(G.HEIGHT)], [false, false], 'answered: the mark and the height go');
+});
+
+test('follow on a Codex page marks the bar while its approval or plan waits in the log, not for a question over the box nor an approval held back', () => {
+  const p = pageOf('Codex');
+  const g = G.follow(p.doc, p.Mutations, p.Sizes);
+  /* Codex's own question waits over the message box, in the dock: it is not in the log. One in the log is answered,
+     or held back until its turn (hidden), as is an approval held back while another request is shown. */
+  const question = elementOf('', ['question']);
+  question.hidden = true;
+  p.add(question);
+  const later = elementOf('', ['permission']);
+  later.hidden = true;
+  p.add(later);
+  assert.equal(p.bar.set.has(G.HOLDS), false, 'nothing that waits shown in the log: no mark');
+  const plan = elementOf('', ['permission']);
+  p.add(plan);
+  assert.equal(p.bar.set.has(G.HOLDS), true, 'the plan waits in the log: the bar is marked');
+  assert.equal(g.card(), plan);
+  p.resize(plan, 212);
+  assert.equal(p.jump.props.get(G.HEIGHT), '212px', 'and the button gets its height');
+  plan.set.add('settled');
+  p.change(plan);
+  assert.deepEqual([p.bar.set.has(G.HOLDS), p.jump.props.has(G.HEIGHT)], [false, false], 'answered: the mark and the height go');
+  later.hidden = false;
+  p.change(later);
+  assert.equal(g.card(), later, 'the approval held back, shown in its turn, is followed');
+  p.resize(later, 140);
+  assert.equal(p.jump.props.get(G.HEIGHT), '140px');
+  question.hidden = false;
+  p.change(question);
+  assert.equal(g.card(), later, 'a question shown in the log is not a Codex page\'s held card');
 });
 
 test('heightOf: the border box\'s block size a resize entry gives', () => {
@@ -260,6 +379,56 @@ test('follow: a hidden card, one taken out of the log, and the next one', () => 
   assert.equal(p.jump.props.has(G.HEIGHT), false);
 });
 
+test('follow marks NEXT on each request waiting with another under it, none answered, hidden or taken out, until it stops', () => {
+  const p = pageOf();
+  const withAttr = () => {
+    const attrs = new Set();
+    return { toggleAttribute: (n, on) => { if (on) attrs.add(n); else attrs.delete(n); return on; }, attrs };
+  };
+  const card = (name) => elementOf(name, ['permission'], withAttr());
+  const a = card('a');
+  p.log.children.push(a);
+  const g = G.follow(p.doc, p.Mutations, p.Sizes);
+  const marked = () => p.log.children.filter((e) => e.attrs && e.attrs.has(G.NEXT)).map((e) => e.id);
+  assert.deepEqual(marked(), [], 'one waiting: no mark');
+  const b = card('b');
+  p.add(b);
+  assert.deepEqual(marked(), ['a'], 'two: the first has another under it');
+  const c = card('c');
+  p.add(c);
+  assert.deepEqual(marked(), ['a', 'b'], 'three: all but the last');
+  assert.equal(g.card(), a, 'the held card is still the first');
+  c.hidden = true;
+  p.change(c);
+  assert.deepEqual(marked(), ['a'], 'the last hidden: the one over it is the last shown');
+  a.set.add('settled');
+  p.change(a);
+  assert.deepEqual(marked(), [], 'the first answered: b waits alone');
+  assert.equal(g.card(), b);
+  c.hidden = false;
+  p.change(c);
+  assert.deepEqual(marked(), ['b'], 'c shown again under b');
+  p.remove(c);
+  assert.deepEqual(marked(), [], 'c taken out');
+  const d = card('d');
+  p.add(d);
+  assert.deepEqual(marked(), ['b']);
+  g.stop();
+  assert.deepEqual(marked(), [], 'stop takes the marks away');
+  /* A page whose rows have no attributes to toggle (as the other tests' are) is left alone. */
+  const q = pageOf();
+  q.log.children.push(elementOf('', ['permission']), elementOf('', ['permission']));
+  assert.doesNotThrow(() => G.follow(q.doc, q.Mutations, q.Sizes));
+});
+
+test('heldCards: every request waiting in the log, in its order', () => {
+  const log = { children: [elementOf('1', ['permission']), elementOf('2', ['tool']), elementOf('3', ['permission', 'settled']), elementOf('4', ['permission']), elementOf('5', ['question'])] };
+  assert.deepEqual(G.heldCards(log).map((e) => e.id), ['1', '4']);
+  assert.deepEqual(G.heldCards(log, G.HELD.OpenCode).map((e) => e.id), ['1', '4', '5']);
+  assert.deepEqual(G.heldCards(null), []);
+  assert.equal(G.heldCard(log).id, '1');
+});
+
 test('follow on a page without a log or a bar, or without observers', () => {
   assert.equal(G.follow({ getElementById: () => null }), null);
   const p = pageOf();
@@ -270,15 +439,15 @@ test('follow on a page without a log or a bar, or without observers', () => {
   assert.equal(p.bar.set.has(G.HOLDS), true, 'marked once as it starts');
 });
 
-test('the page starts it as it loads the file, on a Claude Code page and not on OpenCode\'s or Codex\'s', () => {
-  for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
+test('the page starts it as it loads the file, on a Claude Code, an OpenCode, a Codex and an Antigravity page and on no other', () => {
+  for (const agent of ['Claude Code', 'OpenCode', 'Codex', 'Antigravity', 'Other']) {
     const p = pageOf(agent);
     p.log.children.push(elementOf('', ['permission']));
     const ctx = vm.createContext({ document: p.doc, MutationObserver: p.Mutations, ResizeObserver: p.Sizes });
     ctx.self = ctx;
     vm.runInContext(SOURCE, ctx);
     assert.equal(typeof ctx.ClaudeCardGap.follow, 'function', `${agent}: window.ClaudeCardGap`);
-    assert.equal(p.bar.set.has(G.HOLDS), agent === 'Claude Code', `${agent}: the bar marked`);
-    assert.equal(p.watched.length, agent === 'Claude Code' ? 2 : 0, `${agent}: the log and its card watched`);
+    assert.equal(p.bar.set.has(G.HOLDS), agent !== 'Other', `${agent}: the bar marked`);
+    assert.equal(p.watched.length, agent !== 'Other' ? 2 : 0, `${agent}: the log and its card watched`);
   }
 });

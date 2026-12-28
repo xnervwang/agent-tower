@@ -336,15 +336,217 @@
     return '';
   }
 
+  /* ---------- the skill a read loads ---------- */
+
+  /* A path's folders and file in order, with forward slashes; a relative one put under folder `cwd` first, with its
+     "." and ".." parts worked out, as Codex's page reads the path of a read before it asks which skill it is. */
+  function pathParts(p, cwd) {
+    const slashed = (s) => String(s || '').replace(/\\/g, '/');
+    let s = slashed(p).trim();
+    if (!s) return [];
+    if (cwd && !/^(?:\/|~(?:\/|$)|[A-Za-z]:\/)/.test(s)) s = `${slashed(cwd).replace(/\/+$/, '')}/${s}`;
+    const out = [];
+    for (const part of s.split('/')) {
+      if (!part || part === '.') continue;
+      if (part === '..') out.pop(); else out.push(part);
+    }
+    return out;
+  }
+  const lower = (s) => String(s == null ? '' : s).toLowerCase();
+  const SKILL_FILE = 'skill.md';
+
+  /*
+   * The skill a file Codex reads belongs to, as Codex's page finds it: { id, plugin, system, definition } of a file in
+   * a skill's folder, or null. A skill's folder is <id> in a skills folder of a .codex or .agents folder (in its _import
+   * or .system folder for an imported or a system skill), or in a plugin's skills folder (plugins/<plugin>/..., or
+   * plugins/cache/<marketplace>/<plugin>/<version>/...); a plugin with no skills folder whose SKILL.md is right in its
+   * folder is a skill named for the plugin. Where the path ends in SKILL.md the skill is the folder holding it, so a
+   * skill kept in a folder of skills is named by its own folder. `definition`: the file is the skill's own SKILL.md.
+   */
+  function codexSkillOf(p, cwd) {
+    const seg = pathParts(p, cwd);
+    if (!seg.length) return null;
+    const endsInSkill = lower(seg[seg.length - 1]) === SKILL_FILE;
+    const made = (id, plugin, system, rest) => ({ id, plugin, system, definition: rest.length === 1 && lower(rest[0]) === SKILL_FILE });
+    for (let n = 0; n < seg.length; n++) {
+      if (!['.codex', '.agents'].includes(lower(seg[n])) || lower(seg[n + 1]) !== 'skills') continue;
+      const sub = lower(seg[n + 2]);
+      const first = n + (sub === '_import' || sub === '.system' ? 3 : 2);
+      const at = endsInSkill && seg.length - 2 >= first ? seg.length - 2 : first;
+      if (seg[at]) return made(seg[at], null, sub === '.system' && at === first, seg.slice(at + 1));
+    }
+    for (let n = 0; n < seg.length; n++) {
+      if (lower(seg[n]) !== 'plugins') continue;
+      const cached = lower(seg[n + 1]) === 'cache';
+      const at = n + (cached ? 3 : 1);
+      const plugin = seg[at];
+      if (plugin === undefined) continue;
+      const from = at + (cached ? 1 : 0);
+      const skills = seg.findIndex((s, i) => i > from && lower(s) === 'skills');
+      const folder = skills < 0 ? from : skills + 1;
+      const id = skills < 0 ? plugin : seg[folder];
+      const rest = seg.slice(folder + 1);
+      if (id !== undefined && (skills >= 0 || (rest.length === 1 && lower(rest[0]) === SKILL_FILE))) return made(id, plugin, false, rest);
+    }
+    return null;
+  }
+
+  /* A skill's id in Codex's words for it: its parts at hyphens, underscores and spaces each capitalised, a few short
+     forms in capitals and a few names as their makers write them, the small words after the first part in lower case,
+     and the parts of an id before and after a colon each worded so ("vscode-plus-plugins-workflow" is "Vscode Plus
+     Plugins Workflow", "gh_cli_tools" "GH CLI Tools"). */
+  const SKILL_CAPITALS = new Set(['GH', 'IA', 'MCP', 'API', 'CI', 'CLI', 'LLM', 'PDF', 'PR', 'RCS', 'UI', 'URL', 'SQL', 'TW', 'GPU', 'CPU']);
+  const SKILL_BRANDS = Object.freeze({ openai: 'OpenAI', openaideveloperdocs: 'OpenAI Developer Docs', openapi: 'OpenAPI', github: 'GitHub',
+    imessage: 'iMessage', pagerduty: 'PagerDuty', datadog: 'DataDog', sharepoint: 'SharePoint', sqlite: 'SQLite', fastapi: 'FastAPI' });
+  const SKILL_SMALL = new Set(['and', 'or', 'to', 'up', 'with']);
+  function skillWord(word, i) {
+    const up = word.toUpperCase();
+    if (SKILL_CAPITALS.has(up)) return up;
+    if (/s$/i.test(word) && SKILL_CAPITALS.has(up.slice(0, -1))) return `${up.slice(0, -1)}s`;
+    const low = word.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(SKILL_BRANDS, low)) return SKILL_BRANDS[low];
+    return i > 0 && SKILL_SMALL.has(low) ? low : low.charAt(0).toUpperCase() + low.slice(1);
+  }
+  const codexSkillName = (id) => String(id || '').replaceAll('_', '-').split(':')
+    .map((part) => part.replace(/[_-]+/g, ' ').split(/\s+/).filter(Boolean).map(skillWord).join(' ')).join(': ');
+
+  /* The words a read of skill `skill` (codexSkillOf) has on Codex's page, while it runs and once done: Reading Internal
+     Knowledge for Codex's own internal-knowledge skill, else "Reading <name> skill" and "Read <name> skill". */
+  function codexSkillWords(skill) {
+    const name = codexSkillName(skill.id);
+    const knowledge = skill.system && !skill.plugin && skill.id === 'internal-knowledge';
+    return { live: knowledge ? 'Reading Internal Knowledge' : `Reading ${name} skill`, done: `Read ${name} skill`, name };
+  }
+  /* The words of Codex read action `a` of a command run in folder `cwd` when it reads a skill's SKILL.md, or null. */
+  function codexSkillRead(a, cwd) {
+    if (!a || a.type !== 'read') return null;
+    const skill = codexSkillOf(a.path || a.name, cwd);
+    return skill && skill.definition ? codexSkillWords(skill) : null;
+  }
+
+  /*
+   * The skill whose SKILL.md an Antigravity call reads: its folder's name, or ''. agy reads a skill's SKILL.md when a
+   * task matches it, and has no call of its own for a skill. A skill is a folder in one of the skills folders
+   * Antigravity's documentation lists (skills, Where skills live, and Extra CLI paths): .agents/skills, or .agent/skills
+   * as before, in a workspace or the home folder; ~/.gemini/config/skills; ~/.gemini/config/plugins/<plugin>/skills; and
+   * the CLI's own ~/.gemini/antigravity-cli/skills and ~/.gemini/skills. Its SKILL.md is in that folder, or in a version
+   * folder in it (1.0.0, v2.1.0).
+   */
+  const SKILL_VERSION = /^v?\d+\.\d+\.\d+(?:[-+][\w.-]*)?$/i;
+  function agySkillOf(p) {
+    const parts = pathParts(p);
+    const seg = parts.map(lower);
+    const n = seg.length;
+    if (n < 3 || seg[n - 1] !== SKILL_FILE) return '';
+    /* The skills folder before <skill>/<version>/SKILL.md, then before <skill>/SKILL.md. */
+    for (const at of [...(SKILL_VERSION.test(seg[n - 2]) ? [n - 4] : []), n - 3]) {
+      if (at < 1 || seg[at] !== 'skills') continue;
+      const up = (k) => seg[at - k];
+      const known = ['.agents', '.agent', '.gemini'].includes(up(1))
+        || (['config', 'antigravity-cli'].includes(up(1)) && up(2) === '.gemini')
+        || (up(2) === 'plugins' && up(3) === 'config' && up(4) === '.gemini');
+      if (known) return parts[at + 1];
+    }
+    return '';
+  }
+  /* The calls of Antigravity's that read a file, by their names: the protocol's kind of a read call, and agy's own. */
+  const AGY_READS = new Set(['read', 'read_file', 'view_file']);
+  const AGY_PATH_KEYS = ['filePath', 'file_path', 'filepath', 'path', 'AbsolutePath', 'absolutePath'];
+  /* A call's input as an object, from the object or the JSON text the row keeps; {} for none. */
+  const inputOf = (it) => {
+    let v = {};
+    try { v = typeof it.input === 'string' && it.input.trim() ? JSON.parse(it.input) : it.input; } catch (_) { v = {}; }
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  };
+  /* The skill an Antigravity call reads the SKILL.md of (agySkillOf) and that file's path, { skill, path }; null for
+     any other call. */
+  function agySkillRead(item) {
+    const it = item && typeof item === 'object' ? item : {};
+    const read = AGY_READS.has(String(it.name || '')) || (!!it.display && it.display.kind === 'read');
+    if (it.kind !== 'tool' || !read || it.change) return null;
+    const input = inputOf(it);
+    const path = (it.file && typeof it.file.path === 'string' && it.file.path) || AGY_PATH_KEYS.map((k) => input[k]).find((v) => typeof v === 'string' && v) || '';
+    const skill = agySkillOf(path);
+    return skill ? { skill, path } : null;
+  }
+  /* The row of an Antigravity call that reads a skill's SKILL.md (agySkillOf): "Skill" and the skill's name, as a
+     Claude Code page heads a call of its Skill tool, { name, summary, skill }; null for any other call. */
+  function agySkillRow(item) {
+    const read = agySkillRead(item);
+    return read ? { name: 'Skill', summary: read.skill, skill: read.skill } : null;
+  }
+
+  /* Path `p` of a file read in folder `cwd` as a whole path, its "." and ".." parts worked out (pathParts): from the
+     root, the home folder (~) or a drive as `p` is, or else from `cwd`; '' for none. */
+  function wholePath(p, cwd) {
+    const s = String(p || '').replace(/\\/g, '/').trim();
+    if (!s) return '';
+    const from = /^(?:\/|~(?:\/|$)|[A-Za-z]:\/)/.test(s) ? s : cwd ? String(cwd).replace(/\\/g, '/') : '';
+    const parts = pathParts(s, cwd);
+    return from.startsWith('/') ? `/${parts.join('/')}` : parts.join('/');
+  }
+  /*
+   * The skills a turn read, from its rows `items` in their order, for the line after the turn's Copy and Bookmark:
+   * [{ name, file }], each skill once, in the order the turn first read it, `file` its SKILL.md ('' where the page does
+   * not know it). `agent` is the page's agent. A Claude Code page counts its Skill calls (the skill without a leading
+   * "/", its SKILL.md the one the program loaded, `skillFile`) and the Skill calls of the subagents its calls started,
+   * as its folded rows count a subagent's calls with the turn's; an OpenCode page its skill tool's calls (the skill and
+   * the file its result names, `display.skill`, else the skill its input names); a Codex page each read of a skill's
+   * own SKILL.md (codexSkillOf), named by the skill's folder; an Antigravity page each read of one (agySkillRead). A
+   * call that failed or still runs read none.
+   */
+  function turnSkills(items, agent) {
+    const out = [];
+    const add = (name, file) => {
+      const n = String(name || '').trim();
+      if (!n) return;
+      const had = out.find((x) => x.name === n);
+      if (!had) out.push({ name: n, file: file || '' });
+      else if (!had.file && file) had.file = file;
+    };
+    const string = (v) => (typeof v === 'string' ? v : '');
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it || it.kind !== 'tool' || it.state !== 'done') continue;
+      if (agent === 'Claude Code') {
+        if (it.name === 'Skill') add(string(inputOf(it).skill).trim().replace(/^\//, ''), string(it.skillFile));
+        const steps = it.child && Array.isArray(it.child.entries) ? it.child.entries : [];
+        for (const e of steps) if (e && e.kind === 'tool' && e.name === 'Skill' && e.state === 'done' && e.head) add(string(e.head.skill).trim().replace(/^\//, ''), '');
+      } else if (agent === 'OpenCode') {
+        const loaded = it.display && it.display.skill && typeof it.display.skill === 'object' ? it.display.skill : null;
+        if (loaded) add(string(loaded.name), string(loaded.file));
+        else if (it.name === 'skill') { const i = inputOf(it); add(string(i.name) || string(i.id), ''); }
+      } else if (agent === 'Codex') {
+        const cwd = commandCwd(it.input);
+        for (const a of Array.isArray(it.actions) ? it.actions : []) {
+          if (!a || a.type !== 'read') continue;
+          const skill = codexSkillOf(a.path || a.name, cwd);
+          if (skill && skill.definition) add(skill.id, wholePath(a.path || a.name, cwd));
+        }
+      } else if (agent === 'Antigravity') {
+        const read = agySkillRead(it);
+        if (read) add(read.skill, wholePath(read.path, ''));
+      }
+    }
+    return out;
+  }
+
   /* The name and summary a call's row shows in Codex's words, or null for the call's own: a command Codex read as
      reading, listing or searching files says so (Read report.py, Searched for total in src, Listed src; one that did
-     more than one kind of these, Explored with each), and an MCP call names its server by its title and the tool by what
-     Codex says it is doing or did, else by its title or its name. */
+     more than one kind of these, Explored with each), a read of a skill's SKILL.md by the skill (Read Vscode Plus
+     Plugins Workflow skill, codexSkillRead), and an MCP call names its server by its title and the tool by what Codex
+     says it is doing or did, else by its title or its name. */
   const VERBS = Object.freeze({ read: 'Read', search: 'Searched', listFiles: 'Listed' });
-  function actionWords(a) {
-    if (a.type === 'read') return a.path || a.name || '';
+  function actionWords(a, cwd) {
+    if (a.type === 'read') { const skill = codexSkillRead(a, cwd); return skill ? `${skill.name} skill` : a.path || a.name || ''; }
     if (a.type === 'search') return [a.query ? `for ${a.query}` : '', a.path ? `in ${a.path}` : ''].filter(Boolean).join(' ');
     return a.path || 'files';
+  }
+  /* The folder a Codex command ran in, from its input. */
+  function commandCwd(input) {
+    try {
+      const v = typeof input === 'string' && input.trim() ? JSON.parse(input) : input;
+      return v && typeof v === 'object' && typeof v.cwd === 'string' ? v.cwd : '';
+    } catch (_) { return ''; }
   }
   function callHead(item) {
     const it = item && typeof item === 'object' ? item : {};
@@ -355,8 +557,10 @@
     }
     const acts = Array.isArray(it.actions) ? it.actions.filter((a) => a && VERBS[a.type]) : [];
     if (!acts.length || acts.length !== it.actions.length) return null;
-    if (acts.every((a) => a.type === acts[0].type)) return { name: VERBS[acts[0].type], summary: acts.map(actionWords).filter(Boolean).join(', ') };
-    return { name: 'Explored', summary: acts.map((a) => `${VERBS[a.type].toLowerCase()} ${actionWords(a)}`.trim()).join(', ') };
+    const cwd = commandCwd(it.input);
+    const words = (a) => actionWords(a, cwd);
+    if (acts.every((a) => a.type === acts[0].type)) return { name: VERBS[acts[0].type], summary: acts.map(words).filter(Boolean).join(', ') };
+    return { name: 'Explored', summary: acts.map((a) => `${VERBS[a.type].toLowerCase()} ${words(a)}`.trim()).join(', ') };
   }
 
   /* A Claude Code call of the editor's getDiagnostics tool (mcp__claude-vscode__getDiagnostics, as Claude Code's panel
@@ -450,5 +654,5 @@
     return lines[0] || 'Image generation failed';
   }
 
-  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, failedCode, callHead, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN, blockedPrompt, mcpHead, mcpAbout, mcpAsk };
+  return { otherHead, otherMarkdown, otherOpens, otherHasBody, otherText, otherDetail, forkedLine, cwdNotice, hookStats, hookWarnings, changesCard, FILES_SHOWN, choicesOf, choiceWords, asideLine, failedCode, callHead, codexSkillOf, codexSkillName, codexSkillRead, agySkillOf, agySkillRow, agySkillRead, turnSkills, wholePath, diagnosticsView, effortFixedNote, viewedImage, generatedImage, imageFailure, otherStyle, planHead, reviewLine, MAX_CHOICES, PROBLEMS_SHOWN, blockedPrompt, mcpHead, mcpAbout, mcpAsk };
 }));

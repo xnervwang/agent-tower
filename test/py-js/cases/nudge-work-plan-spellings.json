@@ -1,0 +1,55 @@
+{
+ "module": "nudge-work-plan",
+ "calls": [
+  {
+   "function": "spellings",
+   "args": [
+    "/a/b.json"
+   ]
+  },
+  {
+   "function": "spellings",
+   "args": [
+    "C:\\x\\y.json"
+   ]
+  },
+  {
+   "function": "spellings",
+   "args": [
+    "a\"b\u00e9\u2028\n"
+   ]
+  },
+  {
+   "function": "spellings",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "spellings",
+   "args": [
+    "\\\\srv\\share/x"
+   ]
+  },
+  {
+   "function": "spellings",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "spellings",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "spellings",
+   "args": [
+    [
+     "a"
+    ]
+   ]
+  }
+ ]
+}

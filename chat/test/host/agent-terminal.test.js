@@ -8,7 +8,8 @@
  * Terminal (src/host/codex-terminal.js), on src/host/agent-terminal.js as Open Claude Code in Terminal is: the program,
  * arguments, environment, folder, place, name and icon of the terminal each opens; that the session is a new one;
  * how the command line is quoted on macOS, Linux and Windows; the OpenCode and Codex pages' rows in the command menu
- * (media/composer.js) and their /terminal (index.js), and the commands' registration.
+ * (media/composer.js) and their /terminal (index.js), the commands' registration, and the install button a warning
+ * that found no program offers only for an agent that names its engine to install (agent.install).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,6 +18,7 @@ const os = require('os');
 const path = require('path');
 const { createOpenCodeTerminal, argsFor, COMMAND: OC_COMMAND, NAME: OC_NAME, ICON: OC_ICON, CALLER } = require('../../src/host/opencode-terminal');
 const { createCodexTerminal, listsNoDaemon, readHelp, COMMAND: CX_COMMAND, NAME: CX_NAME, ICON: CX_ICON } = require('../../src/host/codex-terminal');
+const { createAgentTerminal } = require('../../src/host/agent-terminal');
 const C = require('../../media/composer.js');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -31,11 +33,14 @@ function emitter() {
   return event;
 }
 
-/* A fake window that records the terminals made, the channel picks asked and the warnings shown. */
+/* A fake window that records the terminals made, the channel picks asked, the warnings shown with their buttons, and
+   the commands run. */
 function fakeVscode({ shell = '/bin/bash', picked = null } = {}) {
   const terminals = [];
   const picks = [];
   const warnings = [];
+  const buttons = [];
+  const commands = [];
   const integration = emitter();
   const ended = emitter();
   const closed = emitter();
@@ -52,11 +57,13 @@ function fakeVscode({ shell = '/bin/bash', picked = null } = {}) {
         return t;
       },
       showQuickPick: async (list, opts) => { picks.push({ list, opts }); return picked ? list.find((x) => x.label === picked) : undefined; },
-      showWarningMessage: async (m) => { warnings.push(String(m).replace(/^\[[^\]]*\] /, '')); },
+      /* Answered with the first button it offers, as a user who takes it. */
+      showWarningMessage: async (m, ...items) => { warnings.push(String(m).replace(/^\[[^\]]*\] /, '')); buttons.push(items); return items[0]; },
       onDidChangeTerminalShellIntegration: integration,
       onDidEndTerminalShellExecution: ended,
       onDidCloseTerminal: closed,
     },
+    commands: { executeCommand: async (...a) => { commands.push(a); } },
   };
   /* The shell of terminal `x` reports its shell integration, which runs what it is given. */
   const integrate = (x) => {
@@ -64,7 +71,7 @@ function fakeVscode({ shell = '/bin/bash', picked = null } = {}) {
     integration.fire({ terminal: x, shellIntegration: x.shellIntegration });
   };
   const end = (x, value, exitCode) => ended.fire({ terminal: x, execution: { commandLine: { value } }, exitCode });
-  return { vscode, terminals, picks, warnings, integrate, end, events: { integration, ended, closed } };
+  return { vscode, terminals, picks, warnings, buttons, commands, integrate, end, events: { integration, ended, closed } };
 }
 
 const OC2 = { path: '/home/u/.agent-tower-chat/opencode/2.4.1/opencode', version: { major: 2, minor: 4, patch: 1, text: '2.4.1' } };
@@ -115,7 +122,7 @@ test('from an OpenCode page it opens a new opencode beside the editor, named and
   assert.deepEqual([s.events.integration.live, s.events.ended.live, s.events.closed.live], [0, 0, 0]);
 });
 
-test('OpenCode 1 gets no argument; the Command Palette opens it beside the editor with no folder', async () => {
+test('OpenCode 1 gets no argument; run with no argument, it opens beside the editor with no folder', async () => {
   assert.deepEqual(argsFor(OC1.version), []);
   assert.deepEqual(argsFor(OC2.version), ['--standalone']);
   assert.deepEqual(argsFor(undefined), []);
@@ -187,7 +194,7 @@ test('a codex whose help does not list --no-daemon, or whose help cannot be read
   x.dispose();
 });
 
-test('from the Command Palette it asks which Codex channel when there are several, and opens beside the editor', async () => {
+test('run with no argument, it asks which Codex channel when there are several, and opens beside the editor', async () => {
   let s = codex({ picked: 'Work' });
   assert.equal(await s.t.open(), true);
   assert.equal(s.picks.length, 1);
@@ -287,15 +294,15 @@ test('an OpenCode or Codex page\'s command menu lists Open in Terminal in Custom
 test('the terminal\'s prompt at the right of Open in Terminal is an icon\'s size on a Codex page as on the other pages', () => {
   const css = read(ROOT, 'media', 'claude-menu-look.css');
   const rule = (who) => new RegExp(`${who} #menu\\[data-kind="slash"\\] \\.menu-item\\.panel > \\.menu-prompt-icon \\{[^}]*\\bwidth: 16px;[^}]*\\bheight: 16px;[^}]*\\bfill: none;`);
-  assert.match(css, rule('body:not\\(\\[data-agent="Codex"\\]\\)'), 'a Claude Code or OpenCode page\'s, as it was');
-  assert.match(css, rule('body\\[data-agent="Codex"\\]'), 'a Codex page\'s, which the other pages\' rule leaves out');
+  assert.match(css, rule('body\\[data-look="panel"\\]'), 'a Claude Code or OpenCode page\'s, as it was');
+  assert.match(css, rule('body\\[data-look="codex"\\]'), 'a Codex page\'s, which the other pages\' rule leaves out');
 });
 
 test('an OpenCode and a Codex page offer /terminal, which runs the commands for the conversation\'s folder, and a Codex one\'s channel in the panel', () => {
   const index = read(ROOT, 'index.js');
   assert.match(index, /if \(engine === 'opencode' \|\| codex\) list\.push\(\{ name: 'terminal', description: TERMINAL_HOVER\[engine\], icon: 'terminal' \}\);/);
   assert.match(index, /opencode: 'Start a new opencode session in a terminal\. This conversation stays here',\n\s*codex: 'Start a new Codex session in a terminal\. This chat stays here',/);
-  assert.match(index, /if \(name === 'terminal' && \(conv\.engine \|\| 'opencode'\) !== 'claude'\) return terminalHere\(conv\);/);
+  assert.match(index, /if \(name === 'terminal' && conv\.engine !== 'claude'\) return terminalHere\(conv\);/);
   assert.match(index, /executeCommand\(codex \? CODEX_TERMINAL : OPENCODE_TERMINAL, \{ cwd: typeof conv\.cwd === 'string' \? conv\.cwd : '',\n\s*\.\.\.\(channel \? \{ channel \} : \{\}\), \.\.\.\(codex \? \{ location: 'bottom' \} : \{\}\) \}\)/);
   assert.match(index, /find\(\(x\) => x && x\.id === 'channel'\)/, 'a Codex page\'s channel is the one its options name');
   assert.match(index, /createOpenCodeTerminal\(\{ vscode, found: \(\) => Promise\.resolve\(\)\.then\(\(\) => backend\.detect\(\)\)\.catch\(\(\) => null\),\n\s*env: \(\) => settings\.options\(\)\.env, extensionPath: context\.extensionPath, log \}\)/,
@@ -303,7 +310,7 @@ test('an OpenCode and a Codex page offer /terminal, which runs the commands for 
   assert.match(index, /createCodexTerminal\(\{ vscode, engine: \(\) => \(backend\.engines\(\) \|\| \[\]\)\.find\(\(x\) => x && x\.id === 'codex'\) \|\| null,\n\s*extensionPath: context\.extensionPath, log \}\)/);
 });
 
-test('the commands are registered and contributed, in the Command Palette of a trusted folder, their titles saying they open a new session', () => {
+test('the commands are registered and contributed, their titles saying they open a new session, and left out of the Command Palette: a conversation\'s command menu and /terminal run them', () => {
   assert.equal(OC_COMMAND, 'agentTower.chat.openOpenCodeInTerminal');
   assert.equal(CX_COMMAND, 'agentTower.chat.openCodexInTerminal');
   const index = read(ROOT, 'index.js');
@@ -314,5 +321,24 @@ test('the commands are registered and contributed, in the Command Palette of a t
     { command: OC_COMMAND, title: 'Open a New opencode Session in Terminal', category: 'Agent Tower' },
     { command: CX_COMMAND, title: 'Open a New Codex Session in Terminal', category: 'Agent Tower' }]);
   assert.deepEqual(pkg.contributes.menus.commandPalette.filter((x) => [OC_COMMAND, CX_COMMAND].includes(x.command)),
-    [{ command: OC_COMMAND, when: 'isWorkspaceTrusted' }, { command: CX_COMMAND, when: 'isWorkspaceTrusted' }]);
+    [{ command: OC_COMMAND, when: 'false' }, { command: CX_COMMAND, when: 'false' }]);
+});
+
+test('Codex and OpenCode found nowhere: their warnings offer to install them, as an agent that names its engine to install does', async () => {
+  const tick = () => new Promise((r) => setImmediate(r));
+  const cx = codex({ channels: [DEFAULT], program: '' });
+  assert.equal(await cx.t.open({}), false);
+  await tick();
+  assert.deepEqual([cx.buttons, cx.commands], [[['Install Codex']], [['agentTower.installAgent', 'codex']]], 'Codex: Install Codex');
+  const oc = openCode({ found: null });
+  assert.equal(await oc.t.open({}), false);
+  await tick();
+  assert.deepEqual([oc.buttons, oc.commands], [[['Install OpenCode']], [['agentTower.installAgent', 'opencode']]], 'OpenCode: Install OpenCode');
+  /* The field is the agent's: an agent of another id that sets it gets its own button and command argument. */
+  const w = fakeVscode();
+  const t = createAgentTerminal({ vscode: w.vscode, agent: { label: 'Codex', name: 'Codex', notFound: 'Codex was not found.', noChannel: 'none', install: 'codex', cannotStart: () => '' },
+    engine: () => ({ program: async () => '', channels: () => [DEFAULT] }) });
+  assert.equal(await t.open({}), false);
+  await tick();
+  assert.deepEqual([w.warnings, w.buttons, w.commands], [['Codex was not found.'], [['Install Codex']], [['agentTower.installAgent', 'codex']]]);
 });

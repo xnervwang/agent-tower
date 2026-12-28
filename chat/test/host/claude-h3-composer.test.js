@@ -23,7 +23,8 @@ fake.install(vscode);
 process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-h3-'));
 const sidebarMod = require('../../src/host/chat-sidebar');
 const { commandsOf } = require('../../../src/engines/claude/mapper');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const chatText = require('../ui/page-text');
+const PAGE = chatText.script();
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 
 test('the program\'s built-in commands named with "__" are left out, a command of the user\'s or a plugin\'s with that name is kept', () => {

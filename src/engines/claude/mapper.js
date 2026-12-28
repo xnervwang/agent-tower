@@ -13,7 +13,10 @@
  * input only the assistant message has. Each text, reasoning and toolCall event carries `at`, when it came, and
  * `replyId`, the model's reply it is part of: the message.id of the model call, which message_start names for the
  * deltas that follow it in the same thread and each assistant message of that call repeats, as Claude Code's panel
- * tells one reply from the next.
+ * tells one reply from the next. A text block of the main thread's whose words streamed ends with a `textEnd` of its
+ * reply at its content_block_stop, as Claude Code's panel draws the block whole then: the tool call that follows comes
+ * only once its whole input has streamed, and the page need not hold the reply's last paragraph back until then. A
+ * subagent's text block and a text that came whole give none.
  *
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
  * events of that call, titled by the call's description. A subagent the program runs in the background answers its
@@ -71,9 +74,11 @@
  * not when its first content comes, so that its length is the program's.
  *
  * Each thinking block is a reasoning event, one of a signature and no words (as Amazon Bedrock gives them) too, whose
- * event has no words. How long the model thought, where the program says (thoughtOf()), is its `durationMs`: on the
+ * event has no words. One the model wrote as narration, its words to the user between its steps, which the block's
+ * signature says (thoughtMarkOf()), is marked `narration`. One with words in a message that holds words of the
+ * model's too is marked `besideWords` (besideWordsOf()), as a call there is. How long the model thought, where the program says (thoughtOf()), is its `durationMs`: on the
  * event of a block that came whole, and for a block whose words streamed, on a reasoning event without words after
- * them. A redacted thinking block is none, as Claude Code's panel shows none. The reply the program makes up for a
+ * them, which carries the block's marks too. A redacted thinking block is none, as Claude Code's panel shows none. The reply the program makes up for a
  * model call that failed (failedCall(), an API error message) is held back: a turn that ends in an error has its words
  * as the turn's error, so that they show once, and a turn the model goes on in, or that ends otherwise, has it as a
  * reply where it came.
@@ -194,6 +199,19 @@ function userText(content) {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
   return content.filter((p) => p && p.type === 'text' && !IDE_BLOCK.test(String(p.text || ''))).map((p) => String(p.text || '')).join('\n');
+}
+
+/* The words the program's message after a Skill call's result starts with, before the folder of the skill it loaded. */
+const SKILL_BASE = 'Base directory for this skill: ';
+/* The SKILL.md of the skill such a message (`content`) gives the folder of, the folder's own separator before the file's
+   name; '' for any other message, and for a folder the message gives as none. */
+function skillFileOf(content) {
+  const first = Array.isArray(content) ? content.find((p) => p && p.type === 'text') : null;
+  const text = typeof content === 'string' ? content : first ? String(first.text || '') : '';
+  if (!text.startsWith(SKILL_BASE)) return '';
+  const dir = text.slice(SKILL_BASE.length).split('\n')[0].trim().replace(/[\\/]+$/, '');
+  if (!dir || dir === 'none' || dir.startsWith('none ')) return '';
+  return `${dir}${dir.includes('\\') && !dir.includes('/') ? '\\' : '/'}SKILL.md`;
 }
 
 /* An <ide_selection> block `text` without its tags, as Claude Code's panel shows the text that was sent for a
@@ -946,11 +964,59 @@ function thoughtOf(ms, content) {
   return Array.isArray(content) && content.length === 1 && Number.isSafeInteger(ms) && ms > 0 ? { durationMs: ms } : {};
 }
 
+/* The last field `want` of the protobuf message `buf` that holds bytes, or null when there is none or `buf` does not
+   read as such a message. */
+function protoBytes(buf, want) {
+  let at = 0;
+  let found = null;
+  const varint = () => {
+    let v = 0;
+    for (let mul = 1; at < buf.length && mul <= 2 ** 63; mul *= 128) {
+      const c = buf[at++];
+      v += (c & 0x7f) * mul;
+      if (!(c & 0x80)) return v;
+    }
+    return null;
+  };
+  while (at < buf.length) {
+    const key = varint();
+    if (key === null) return null;
+    const type = key % 8, field = Math.floor(key / 8);
+    if (type === 0) { if (varint() === null) return null; }
+    else if (type === 1) at += 8;
+    else if (type === 5) at += 4;
+    else if (type === 2) {
+      const len = varint();
+      if (len === null || len > buf.length - at) return null;
+      if (field === want) found = buf.subarray(at, at + len);
+      at += len;
+    } else return null;
+    if (at > buf.length) return null;
+  }
+  return found;
+}
+
 /*
- * { besideWords: true } for a tool call in a message whose `content` also holds words of the model's (a text that is
- * not empty nor the program's "(no content)"), else {}. Claude Code's panel draws each message the program sends as one
- * row, and its Focus view keeps a row that holds words whole, with each call in it. The program sends each block of a
- * model call as a message of its own, so a call stays in view only where a message holds more than one block.
+ * { narration: true } for thinking block `b` that the model wrote as narration, its words to the user between its
+ * steps, as Claude Code's panel tells one from the block's signature: base64 of a protobuf message whose field 2 holds
+ * a message whose field 1 holds one whose field 8 is the mark, "narration" (the others say "thinking"; Amazon Bedrock's
+ * signatures read the same). {} for any other block, one without words too, and for a signature that does not read so.
+ */
+const NARRATION_MARK = 'narration';
+function thoughtMarkOf(b) {
+  if (!b || typeof b.thinking !== 'string' || !b.thinking.trim() || typeof b.signature !== 'string' || !b.signature) return {};
+  const outer = protoBytes(Buffer.from(b.signature, 'base64'), 2);
+  const inner = outer && protoBytes(outer, 1);
+  const mark = inner && protoBytes(inner, 8);
+  return mark && mark.toString('utf8') === NARRATION_MARK ? { narration: true } : {};
+}
+
+/*
+ * { besideWords: true } for a tool call, or a thought with words, in a message whose `content` also holds words of the
+ * model's (a text that is not empty nor the program's "(no content)"), else {}. Claude Code's panel draws each message
+ * the program sends as one row, and its Focus view keeps a row that holds words whole, with each call and each thought
+ * in it. The program sends each block of a model call as a message of its own, so a call or a thought stays in view
+ * only where a message holds more than one block.
  */
 const NO_CONTENT = '(no content)';
 function besideWordsOf(content) {
@@ -971,14 +1037,29 @@ function failedCall(msg) {
 /* The words of a model call that failed in its connection: refused, reset, timed out, or with no answer. */
 const CONNECTION_FAILED = /\b(?:ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE)\b|\bConnection (?:refused|error|reset|closed)\b|\brequest timed out\b/i;
 
-/* A ProviderError for a failed turn, from the HTTP status of the model call and the program's error text. */
-function errorOf(result) {
+/* The `error` of a failed call's reply (failedCall()) that stops it at a limit of the account's: Claude Code's panel draws
+   such a reply apart from an error, with a dot in the warning colour, unless its words are an API error's (API_ERROR,
+   the panel's own test). */
+const LIMIT_CALLS = new Set(['rate_limit', 'billing_error']);
+const API_ERROR = /^API Error(?::|$)(?! Usage credits required| Request was aborted\.$)/;
+/* Bedrock's words for a ThrottlingException, which also hold an overflow's ("Too many tokens"): a stream Bedrock
+   throttles fails with no status (Claude Code 2.1.358 with its non-streaming fallback off). */
+const BEDROCK_THROTTLED = /too many tokens(?: per day)?, please wait|^API Error(?: \([^)]*\))?: (?:Request rejected \()?429\b/i;
+
+/* A ProviderError for a failed turn, from the HTTP status of the model call, the program's error text and `call`, the
+   `error` of the reply the program made up for the call that failed (failedCall()): a stop at a limit that the program
+   words itself ("You've hit your 5-hour limit · resets 10:46pm") is a usage limit, and a model it says is not there
+   (model_not_found, as for Bedrock's base model ID of a model it serves only through an inference profile) a model not
+   enabled, under which the panel offers Switch model. */
+function errorOf(result, call = '') {
   /* A resume that found no transcript is said as Claude Code's panel says it (channel-pin.js). */
   const words = resumeFailure(Array.isArray(result.errors) && result.errors.length ? result.errors.join('\n')
     : typeof result.result === 'string' && result.result ? result.result : 'Claude Code ended the turn with an error.', result.startup_failure_reason);
   const status = num(result.api_error_status);
+  if (LIMIT_CALLS.has(call) && !API_ERROR.test(words)) return { kind: 'usageLimit', message: words };
+  if (call === 'model_not_found') return { kind: 'modelNotEnabled', message: words };
   if (status === 401 || status === 403 || /authenticat|log ?in|credential|api key/i.test(words) && !status) return { kind: 'auth', message: words };
-  if (status === 429) return { kind: 'throttled', message: words };
+  if (status === 429 || BEDROCK_THROTTLED.test(words)) return { kind: 'throttled', message: words };
   if (/prompt is too long|context (?:length|window)|too many tokens/i.test(words)) return { kind: 'contextTooLong', message: words };
   if (status === 400 || status === 404 || status === 422) return { kind: 'badRequest', message: words };
   /* A call that never reached the provider or got no answer from it may pass when sent again, as Claude Code's panel
@@ -1317,6 +1398,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
      reply saying so arrives; the Claude Code panel draws that reply as a reply, not as a line. */
   let refusedCompaction = '';
   const streamed = new Set();
+  /* The main thread's text block whose words are streaming, as `<message>#<index>` ('' for none): its
+     content_block_stop gives the reply's textEnd. */
+  let textBlock = '';
   /* The model call each thread streams, by its parent ('' for the main thread): the message.id its message_start
      named, which its deltas belong to. */
   const streamReplies = new Map();
@@ -1355,6 +1439,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
+  /* The conversation's own Skill calls whose result came and whose skill's folder has not, oldest first, at most
+     SKILLS_AWAITED. */
+  const skillsAwaited = [];
+  const SKILLS_AWAITED = 20;
   /* `runs`: for each refused call the conversation itself made, whether it ran; and the calls of each reply
      (call-end.js createCallRuns()). `ranSent`: for each such call whose result was already sent, the outcome its own
      result gave (`base`, resultOutcome()) and the outcome that was sent; when another call of its reply changes how it
@@ -1394,7 +1482,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const when = gone.end && typeof gone.end.at === 'number' ? { at: gone.end.at } : {};
     out.push({ type: 'subagent', childId: id, title: gone.title, status: 'done', toolId: id, summary: report, ...when });
   };
-  /* The reply the program made up for a model call of the turn that failed (failedCall()), held back as { ev, text }:
+  /* The reply the program made up for a model call of the turn that failed (failedCall()), held back as { ev, text, call },
+     `call` its `error` (errorOf()):
      a turn that ends in an error says its words as its error, so they show once; when the model goes on after it, or
      the turn ends otherwise, it is a reply where it came. null for none. */
   let failure = null;
@@ -1420,7 +1509,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The context size of the conversation's last model call; the result message's usage covers the whole turn and
      does not give it. */
   let lastContext = 0;
-  /* Each model call's usage as message_start gave it, by message, for the message_delta that may give only output. */
+  /* Each model call's usage as message_start gave it, by message, for the message_delta that may give only output; let go
+     of as the turn ends, with the record of what was streamed, as no message of it is streamed after its result. */
   const started = new Map();
   /* The message whose text came last, by parent, while nothing else came after it: the next message's text in the
      same turn starts a paragraph of its own instead of running on. */
@@ -1443,6 +1533,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The tasks whose notice was sent, so that the program's own replay of it is not shown a second time. */
   const told = new Set();
   const tell = (taskId) => { if (!taskId) return; told.delete(taskId); told.add(taskId); if (told.size > 100) told.delete(told.values().next().value); };
+  /* The ids of the notices the program replayed while a turn ran, each shown once. */
+  const replayedNotices = new Set();
   /* Sends the notices `which` picks, in the order they came, and keeps the rest. */
   const flushNotices = (out, which) => {
     const keep = [];
@@ -1568,7 +1660,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && ev.message.model && !msg.parent_tool_use_id) callModel = ev.message.model;
     if (ev.type === 'message_start' && ev.message && ev.message.usage && !msg.parent_tool_use_id) started.set(key, ev.message.usage);
-    if (ev.type === 'message_start' && !msg.parent_tool_use_id) { unhide(out); streams = true; nextCall(out, key); }
+    if (ev.type === 'message_start' && !msg.parent_tool_use_id) { unhide(out); streams = true; textBlock = ''; nextCall(out, key); }
     if (ev.type === 'message_start') {
       const thread = msg.parent_tool_use_id || '';
       const id = ev.message && typeof ev.message.id === 'string' ? ev.message.id : '';
@@ -1589,13 +1681,21 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const inHidden = !!hidden && !msg.parent_tool_use_id && hidden.key === key && hidden.index === ev.index;
     if (ev.type === 'content_block_delta' && ev.delta) {
       const d = ev.delta;
-      if (d.type === 'text_delta' && d.text) { beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)), at, ...streamReplyOf(msg) })); }
+      if (d.type === 'text_delta' && d.text) {
+        beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)), at, ...streamReplyOf(msg) }));
+        if (!msg.parent_tool_use_id) textBlock = `${key}#${ev.index}`;
+      }
       else if (d.type === 'thinking_delta' && d.thinking) {
         if (inHidden) unhide(out);
         beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'reasoning', delta: String(d.thinking), at, ...streamReplyOf(msg) }));
       } else if (d.type === 'thinking_delta' && inHidden && !counted && typeof d.estimated_tokens === 'number') estimateIs(out, hidden.estimate + Math.max(0, d.estimated_tokens));
     }
     if (ev.type === 'content_block_stop' && inHidden) unhide(out);
+    /* The main thread's text block that streamed words is whole: Claude Code's panel draws it all now. */
+    if (ev.type === 'content_block_stop' && !msg.parent_tool_use_id && textBlock && textBlock === `${key}#${ev.index}`) {
+      textBlock = '';
+      out.push({ type: 'textEnd', ...streamReplyOf(msg) });
+    }
     if (ev.type === 'message_delta' && ev.usage && !msg.parent_tool_use_id) {
       const u = usageOf(mergedUsage(key, ev.usage));
       out.push({ type: 'usage', ...u, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), ...(callModel ? { model: callModel } : {}) });
@@ -1637,14 +1737,18 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (b.type === 'text' && b.text && !streamed.has(key)) {
         beginFor(msg, out, at);
         const ev = wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at, ...reply });
-        if (!msg.parent_tool_use_id && failedCall(msg)) { letGo(out); failure = { ev, text: String(b.text) }; } else out.push(ev);
+        if (!msg.parent_tool_use_id && failedCall(msg)) { letGo(out); failure = { ev, text: String(b.text), call: typeof msg.error === 'string' ? msg.error : '' }; } else out.push(ev);
       } else if (b.type === 'thinking') {
         /* A block of a signature and no words (Amazon Bedrock's) is a reasoning event without words; one whose words
-           streamed has had them, and gets here how long the model thought when the program says. */
+           streamed has had them, and gets here how long the model thought when the program says, whether it is a
+           narration (thoughtMarkOf), which the block's signature says once the block is whole, and whether it came
+           in one message with the model's words (besideWordsOf), which only the whole message says. */
         const words = typeof b.thinking === 'string' ? b.thinking : '';
         const took = thoughtOf(msg.thinking_duration_ms, m.content);
+        const mark = thoughtMarkOf(b);
+        const near = words ? beside : {};
         const delta = words && !streamed.has(key) ? words : '';
-        if (delta || !words || took.durationMs) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'reasoning', delta, at, ...took, ...reply })); }
+        if (delta || !words || took.durationMs || mark.narration || near.besideWords) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'reasoning', delta, at, ...took, ...mark, ...reply, ...near })); }
       } else if (b.type === 'tool_use') {
         beginFor(msg, out, at);
         lastText.delete(msg.parent_tool_use_id || '');
@@ -1687,9 +1791,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (ev) out.push(ev);
         return;
       }
-      /* The notice of a task that ended, which the program replays as it gives it to the model (a subagent stopped in a
-         turn, at the turn's end): one notice of it is shown, this one, unless the one made from its task_notification
-         was sent already. */
+      /* The notice of a task that ended, which the program replays as it gives it to the model (one it took up while a
+         turn runs, a subagent stopped in a turn at the turn's end): while no turn runs, one notice of it is shown, this
+         one, unless the one made from its task_notification was sent already. */
       const origin = msg.origin && typeof msg.origin === 'object' ? msg.origin : {};
       /* An event from outside the conversation (syntheticOrigin()) begins a turn of its own, as no task's end. */
       if (syntheticOrigin(msg) === 'event') {
@@ -1700,14 +1804,22 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (origin.kind === 'task-notification' || /^\s*<task-notification>/.test(text)) {
         const taskId = (/<task-id>([^<]+)<\/task-id>/.exec(text) || [])[1] || '';
         const run = typeof origin.runId === 'string' ? origin.runId : '';
-        if (taskId && told.has(taskId)) return;
+        /* One the program took up while a turn runs, after a call's result, is replayed where the model reads it, each
+           notice of a task on its own (a monitor's events, then the end of its stream), and Claude Code's panel draws
+           each as a line there (2.1.357): it is shown once by its message's id, whatever was sent of its task before. */
+        const during = !!turn;
+        if (during && typeof msg.uuid === 'string' && msg.uuid) {
+          if (replayedNotices.has(msg.uuid)) return;
+          replayedNotices.add(msg.uuid);
+          if (replayedNotices.size > 200) replayedNotices.delete(replayedNotices.values().next().value);
+        } else if (taskId && told.has(taskId)) return;
         /* The notice of a subagent's own task is the subagent's, not the conversation's. */
         if (msg.parent_tool_use_id || ownedBySubagent({ task_id: taskId, tool_use_id: (/<tool-use-id>([^<]+)<\/tool-use-id>/.exec(text) || [])[1] })) return;
         notices = notices.filter((n) => !((taskId && n.taskId === taskId) || (run && n.runId === run)));
         tell(taskId);
         begin(out, at, true, 'task-notification');
-        /* A subagent's, as noteEnd() marks it. */
-        const agent = (tasks.get(taskId) || {}).type === 'local_agent' || /<summary>Agent "/.test(text);
+        /* A subagent's, as noteEnd() marks it, unless it came while a turn runs. */
+        const agent = !during && ((tasks.get(taskId) || {}).type === 'local_agent' || /<summary>Agent "/.test(text));
         out.push({ type: 'userMessage', text, at, synthetic: true, origin: 'task-notification', ...(agent ? { noLine: true } : {}), ...(msg.uuid ? { messageId: msg.uuid } : {}) });
         return;
       }
@@ -1739,6 +1851,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     }
     if (!Array.isArray(content)) return;
     const results = content.filter((b) => b && b.type === 'tool_result');
+    /* The message the program adds after a Skill call's result, which gives the folder of the skill it loaded
+       (skillFileOf): a toolSkill with its SKILL.md for the conversation's own call it follows, the one it names
+       (sourceToolUseID, as its transcript record does) or else the earliest whose result came without one. */
+    const skillFile = !results.length && !msg.parent_tool_use_id ? skillFileOf(content) : '';
+    if (skillFile) {
+      const named = typeof msg.sourceToolUseID === 'string' && skillsAwaited.includes(msg.sourceToolUseID) ? msg.sourceToolUseID : skillsAwaited[0];
+      if (named) { skillsAwaited.splice(skillsAwaited.indexOf(named), 1); out.push({ type: 'toolSkill', id: named, file: skillFile, at }); }
+      return;
+    }
     if (results.length) noteWired(msg, { toolIds: results.map((b) => String(b.tool_use_id || '')).filter(Boolean) });
     /* tool_use_result is the program's own account of the call, given for a message that answers one call. */
     const meta = results.length === 1 && msg.tool_use_result && typeof msg.tool_use_result === 'object' ? msg.tool_use_result : null;
@@ -1753,6 +1874,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const id = String(b.tool_use_id || '');
       const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
       Object.assign(ev, inBlocksOf(toolNames.get(id) || '', b.content));
+      if (!msg.parent_tool_use_id && !ev.isError && toolNames.get(id) === 'Skill') {
+        skillsAwaited.push(id);
+        if (skillsAwaited.length > SKILLS_AWAITED) skillsAwaited.shift();
+      }
       const entry = unansweredEntry(resultMetaOf(msg.tool_result_meta, id), msg);
       if (!msg.parent_tool_use_id) {
         const base = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '', entry });
@@ -1894,6 +2019,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       letGo(out);
       callKey = '';
       streamed.clear();
+      started.clear();
       return;
     }
     begin(out, at, true);
@@ -1910,7 +2036,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     else if (msg.is_error || msg.subtype !== 'success') {
       reason = 'error';
       const said = (Array.isArray(msg.errors) && msg.errors.length) || (typeof msg.result === 'string' && msg.result);
-      error = errorOf(said || !failure ? msg : { ...msg, result: failure.text });
+      error = errorOf(said || !failure ? msg : { ...msg, result: failure.text }, failure ? failure.call : '');
     } else reason = STOP[msg.stop_reason] || 'endTurn';
     /* The words of a failed call are the error of a turn that ends in one, and a reply of any other. */
     if (reason === 'error') failure = null; else letGo(out);
@@ -1922,6 +2048,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     opening = 0;
     callKey = '';
     streamed.clear();
+    started.clear();
     /* What came during the turn and its calls did not take up waits for the next turn, as one that came between turns. */
     for (const n of notices) n.during = '';
   };
@@ -1929,8 +2056,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* A task_notification of a task that ran in the background (or one not seen starting): the program tells the model
      of its end, and a notice waits for it to do so. None for a subagent's own task (ownedBySubagent()). The notice is
      marked noLine. While the conversation runs, Claude Code's panel draws no end line and no subagent report for it,
-     because the program's output has no message for the notice of a task it ran in the background (2.1.351: a
-     subagent, a command, a monitor). The row of the call that started the task says it ended. */
+     because the program's output has no message for the notice of a task it ran in the background that it takes up
+     while no turn runs (2.1.351 to 2.1.357: a subagent, a command, a monitor). The row of the call that started the
+     task says it ended. One it takes up while a turn runs it also replays, and that replay is the line (onUser). */
   const noteEnd = (msg, at) => {
     const task = tasks.get(msg.task_id);
     const toolId = typeof msg.tool_use_id === 'string' ? msg.tool_use_id : '';
@@ -2279,5 +2407,5 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason,
-  rowEndOf, unansweredEntry, ranOutcome };
+  thoughtOf, thoughtMarkOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason,
+  rowEndOf, unansweredEntry, ranOutcome, skillFileOf, SKILL_BASE };

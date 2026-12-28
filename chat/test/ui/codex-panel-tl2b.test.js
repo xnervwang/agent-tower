@@ -18,9 +18,10 @@ const H = require('../../src/host/codex-timeline');
 const T = require('../../media/codex-turn');
 const { PlanPreview, titleOf } = require('../../src/host/plan-preview');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PLAN = '# Import refunds\n\n1. Read the export\n2. Write the rows';
 

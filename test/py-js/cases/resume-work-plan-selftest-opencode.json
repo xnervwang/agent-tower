@@ -1,0 +1,7 @@
+{
+ "agent": "opencode",
+ "script": "resume-work-plan",
+ "args": [
+  "--selftest"
+ ]
+}

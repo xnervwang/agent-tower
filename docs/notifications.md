@@ -6,9 +6,9 @@ You can see how many conversations need you across all VS Code windows on this m
 
 ## The status bar count
 
-Look for the speech-bubble icon on the right of the status bar. The entry reads `1 conversation needs you` or `N conversations need you`. Both the icon and the text use your theme's chart blue. If your theme's status bar is blue and the entry is hard to read, give it another colour with `agentTower.statusBar.attentionForeground` in `workbench.colorCustomizations`, for example `"agentTower.statusBar.attentionForeground": "#ffffff"`. When no conversations need you, the entry uses the status bar's own colours and reads `Conversations M`, where `M` is the number of running conversations in this workspace.
+Look for the speech-bubble icon on the right of the status bar. The entry reads `1 conversation needs you` or `N conversations need you`. Both the icon and the text use your theme's chart blue. On a status bar where that blue is hard to read, such as the blue bar of Dark+ and Light+ or the bar while you debug, the entry keeps the status bar's own text colour instead. To pick the colour yourself, set `agentTower.statusBar.attentionForeground` in `workbench.colorCustomizations`, for example `"agentTower.statusBar.attentionForeground": "#ffffff"`. When no conversations need you, the entry uses the status bar's own colours and reads `Conversations M`, where `M` is the number of running conversations in this workspace.
 
-A conversation needs you while it waits for you to approve a tool call, answer a question, make a choice, or review its plan. It also needs you if [a message from another conversation](messages.md#messages-held-for-you-to-review) is in its message box waiting for you to review and send it.
+A conversation needs you while it waits for you to approve a tool call, answer a question, make a choice, or review its plan. It also needs you while Claude Code holds [a message from another session](claude.md#claude-codes-dialogs-cards-and-commands) for you to review.
 
 In the [Conversations sidebar](conversations.md#read-a-row), a conversation that needs you has a red dot. If its plan has a question for you, the dot stays green while a turn is still running. The status bar counts each conversation once, across all projects, including the conversation in front of you. An unread reply alone doesn't count, but you can get a notification for it. See [When a notification is shown](#when-a-notification-is-shown).
 
@@ -53,7 +53,7 @@ When `agentTower.conversationsView` is off, the status bar entry appears only wh
 
 Beside each title is the reason, such as `waiting for you to approve Bash: npm test` or `2 questions`. An unread reply shows `finished`. The same line shows the agent, and the project if it's another one; the folder appears below it.
 
-Pick a conversation to open it. You can open this list at any time with **Agent Tower: Show the Conversations That Need You**. If the list is empty, you see `No conversation needs you now.`
+Pick a conversation to open it. If the list is empty, you see `No conversation needs you now.`
 
 ## When a notification is shown
 
@@ -61,7 +61,7 @@ You get a notification when a conversation starts waiting for you. You also get 
 
 ![A notification that a conversation is waiting for you, with its Open and Dismiss buttons](../images/shots/notification.png)
 
-Notifications cover conversations in any project in any VS Code window on this machine. They include conversations whose agents keep running in Agent Tower's background process after you close the chat tab. Agents keep running with `agentTower.chat.runInBackground` on, the default. See [Conversations in the background](background.md).
+Notifications cover conversations in any project in any VS Code window on this machine. If you close a conversation's chat tab and its agent keeps running in Agent Tower's background process, you still get a notification when the conversation starts waiting for you. Agents keep running with `agentTower.chat.runInBackground` on, the default. See [Conversations in the background](background.md).
 
 When a conversation asks you a plan question, you get one notification with the question's text at the end of that turn. It comes only if the question is less than an hour old by then. You don't get another notification for the same question, even if later turns leave it unanswered or a timer runs the conversation again after each turn.
 
@@ -73,9 +73,20 @@ A window shows no notifications during its first 10 seconds. If a conversation i
 
 For an unread reply, you get a notification only if the turn counts as yours. Turns started by timers, such as a scheduled prompt or a Codex wake-up, don't count as yours. Neither do turns started by a message from another conversation or an event from outside the conversation.
 
-In Claude Code and Codex conversations, a sub-agent's report or a message it sends while running can also start a turn. That turn doesn't count as yours either.
+In Claude Code conversations, a message a sub-agent sends while running can also start a turn. That turn doesn't count as yours either.
 
-When a background task ends, Claude Code tells the agent. A turn started this way counts as yours because it continues work you asked for. You don't get a notification when background work ends more than 10 minutes after the reply.
+When a background task ends or a sub-agent hands back its report, Claude Code tells the agent. A turn started this way counts as yours because it continues work you asked for. You don't get a notification when background work ends more than 10 minutes after the reply.
+
+### When you get no notification for a reply
+
+Agent Tower skips the `"<title>" finished.` notification in these cases:
+
+- No VS Code window on this machine shows the conversation in a tab or in the **Agent Tower Chat** sidebar.
+- A [supervisor](supervisor.md) manages it.
+- It's a [temporary conversation](temporary-conversations.md).
+- A supervisor sent the message that started the turn, and you didn't write anything before the turn ended.
+
+The reply still counts as unread, and its row in the [Conversations sidebar](conversations.md#read-a-row) keeps the unread bell.
 
 ### What the notification says
 
@@ -128,7 +139,7 @@ If your current window is the project's window, the conversation opens here. If 
 
 ### If no window of the project is open
 
-Nothing opens until you choose a button. You see `"<title>" belongs to <project>, which has no VS Code window open.`, where `<project>` is the name of the conversation's working folder. This applies to Claude Code, Codex and OpenCode whether or not the agent still runs in the background process.
+Nothing opens until you choose a button. You see `"<title>" belongs to <project>, which has no VS Code window open.`, where `<project>` is the name of the conversation's working folder. This applies to Claude Code, Codex, Antigravity and OpenCode whether or not the agent still runs in the background process.
 
 **Open Here** opens the conversation in your current window, even for a Claude Code or Codex conversation this window has never listed. If it can't open here, you see `"<title>" could not be opened in this window.`
 
@@ -140,7 +151,7 @@ If Agent Tower can't identify the working folder, you see `"<title>" is not open
 
 There's one exception when you select a supervisor's badge or label. If the supervisor belongs to your current project but no window shows it and its agent doesn't run in Agent Tower's background process, the supervisor won't open. You see `"<title>" is not open in any VS Code window on this machine.`
 
-In Restricted Mode, any conversation you open in one of the ways listed under [Open the conversation from a notification](#open-the-conversation-from-a-notification) opens in your current window if its agent supports opening conversations there. Otherwise, you see `"<title>" is not open in any VS Code window on this machine.`
+In Restricted Mode, if you use any method in [Open the conversation from a notification](#open-the-conversation-from-a-notification), the conversation opens in your current window when its agent can open conversations there. Otherwise, you see `"<title>" is not open in any VS Code window on this machine.`
 
 ## Turn notifications off
 
@@ -163,7 +174,7 @@ The `agentTower.notifications.finished` setting controls whether you're notified
 
 Your VS Code windows share counts and notifications through the `~/.agent-work-plan` folder on the machine where the extension runs. In a Remote-SSH window, the extension runs on the remote machine, so the window shares them only with other windows connected there. See [Known limits](known-limits.md#vs-code-windows-on-one-machine).
 
-To bring another window to the front, Agent Tower runs VS Code's `code` command with that window's folder or saved workspace. It passes the window's user data folder with `--user-data-dir`. If you started VS Code with your own `--user-data-dir`, Agent Tower uses that folder. In a Remote-SSH window, it runs the remote `code` command without that option. It cannot bring a window with no folder open or an untitled workspace to the front. See [Known limits](known-limits.md#bringing-another-window-to-the-front).
+To bring another window to the front, Agent Tower runs VS Code's `code` command with that window's folder or saved workspace. It passes the window's user data folder with `--user-data-dir`, using the folder you gave at startup if you started VS Code with your own. Agent Tower runs the remote `code` command without that option in a Remote-SSH window. It cannot bring a window with no folder open or an untitled workspace to the front. See [Known limits](known-limits.md#bringing-another-window-to-the-front).
 
 Notifications are always in English. When you set VS Code's display language to Simplified Chinese, the status bar entry and its hover, the hover for the panel's **Conversations** tab badge, and the pick list's placeholder are in Chinese.
 

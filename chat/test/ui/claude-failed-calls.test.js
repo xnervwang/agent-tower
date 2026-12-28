@@ -118,10 +118,10 @@ test('a row painted again for a call that went through loses the failure marks',
 
 test('the OUT label and spacing of a result shown alone, and the red box in a high contrast theme', () => {
   const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, `${sel} has a rule`); return CSS.slice(i, CSS.indexOf('}', i)); };
-  assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
-  assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
+  assert.ok(rule('body[data-look="panel"] .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
+  assert.ok(rule('body[data-look="panel"] .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
   assert.ok(!/\.tool\.ef-failed \.tool-out > \.tool-row-label \{/.test(CSS), 'no rule hides the label of a row that shows its input');
-  assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.tool\.ef-failed > \.tool-body,/);
+  assert.match(CSS, /body\.vscode-high-contrast\[data-look="panel"\] \.tool\.ef-failed > \.tool-body,/);
   /* With the input's row hidden the words are first in the box and get no top border; a list above them keeps it. */
-  assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed > .tool-body:not(:has(> .todo-list:not([hidden]))) > .tool-in[hidden] + .tool-out').includes('border-top: none;'));
+  assert.ok(rule('body[data-look="panel"] .tool.ef-failed > .tool-body:not(:has(> .todo-list:not([hidden]))) > .tool-in[hidden] + .tool-out').includes('border-top: none;'));
 });

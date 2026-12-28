@@ -1,0 +1,15 @@
+{
+  "id": "session-info",
+  "what": "The info box opened under the message box: the session, OpenCode's process and its version, the folder and the session database, and Copy all under them, which copies every row as \"<label>: <value>\" a line; the button that mutes the chimes",
+  "steps": [
+    "fake-chat",
+    "replies"
+  ],
+  "looks": [
+    "04y-info",
+    "21-info"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

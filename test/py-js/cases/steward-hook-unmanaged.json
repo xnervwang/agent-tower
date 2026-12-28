@@ -1,0 +1,58 @@
+{
+  "script": "steward",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+    "CODEX_HOME": "{ROOT}/codexhome",
+    "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+    "PLUGIN_DATA": "",
+    "CLAUDE_CODE_SESSION_ID": "",
+    "AGENT_TOWER_OPENCODE_ID": "",
+    "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+  },
+  "args": [
+    "{ROOT}/data"
+  ],
+  "stdin": {
+    "session_id": "77777777-0000-4000-8000-777777777777",
+    "hook_event_name": "UserPromptSubmit"
+  },
+  "files": {
+    "sup/stewards.json": {
+      "version": 5,
+      "stewards": {
+        "11111111-0000-4000-8000-111111111111": {
+          "manages": [
+            "44444444-0000-4000-8000-444444444444"
+          ],
+          "at": 1,
+          "title": "Release supervisor",
+          "names": {
+            "44444444-0000-4000-8000-444444444444": "Fix the build"
+          }
+        },
+        "22222222-0000-4000-8000-222222222222": {
+          "manages": [
+            "44444444-0000-4000-8000-444444444444"
+          ],
+          "at": 2,
+          "title": "Docs supervisor",
+          "names": {
+            "44444444-0000-4000-8000-444444444444": "Fix the build"
+          }
+        }
+      },
+      "leads": {
+        "44444444-0000-4000-8000-444444444444": {
+          "lead": "11111111-0000-4000-8000-111111111111",
+          "term": 3,
+          "at": 1,
+          "why": "first"
+        }
+      }
+    }
+  }
+}

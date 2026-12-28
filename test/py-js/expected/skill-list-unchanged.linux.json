@@ -1,0 +1,25 @@
+{
+ "files": {
+  "cache/docs/2.0/.claude-plugin/plugin.json": "{\n \"name\": \"docs\",\n \"skills\": [\n  \"./extra\"\n ]\n}\n",
+  "cache/docs/2.0/extra/write/SKILL.md": "---\nname: write\ndescription: Write the docs\n---\n\nBody.\n",
+  "cache/tools/1.0/skills/deploy/SKILL.md": "---\nname: deploy\ndescription: An older copy\n---\n\nBody.\n",
+  "data/5e000000-0000-4000-8000-0000000000a1.skills": "{\n \"format\": 1,\n \"agent\": \"claude-code\",\n \"writtenAt\": \"2001-01-01T00:00:00Z\",\n \"fits\": true,\n \"why\": \"Claude Code listed all 2 skills with their full descriptions\",\n \"skills\": [\n  {\n   \"name\": \"blind-review\",\n   \"path\": \"{ROOT}/home/.claude/skills/blind-review/SKILL.md\"\n  },\n  {\n   \"name\": \"build-it\",\n   \"path\": \"{ROOT}/home/work/app/.claude/skills/build-it/SKILL.md\"\n  }\n ]\n}\n",
+  "data/5e000000-0000-4000-8000-0000000000a1.skills-seen": "{\n \"transcript\": \"{ROOT}/t.jsonl\",\n \"offset\": 260,\n \"listing\": [\n  [\n   \"blind-review\",\n   \"Read a text the way a stranger would\"\n  ],\n  [\n   \"build-it\",\n   \"Builds the app and runs its tests\"\n  ]\n ]\n}\n",
+  "data/config.json": "{}\n",
+  "home/.claude/plugins/installed_plugins.json": "{\n \"version\": 2,\n \"plugins\": {\n  \"tools@local\": [\n   {\n    \"scope\": \"user\",\n    \"installPath\": \"{ROOT}/cache/tools/1.0\"\n   }\n  ],\n  \"docs@gh\": [\n   {\n    \"scope\": \"user\",\n    \"installPath\": \"{ROOT}/cache/docs/2.0\"\n   }\n  ]\n }\n}\n",
+  "home/.claude/plugins/known_marketplaces.json": "{\n \"local\": {\n  \"source\": {\n   \"source\": \"directory\",\n   \"path\": \"{ROOT}/market\"\n  },\n  \"installLocation\": \"{ROOT}/market\"\n },\n \"gh\": {\n  \"source\": {\n   \"source\": \"github\",\n   \"repo\": \"someone/docs\"\n  },\n  \"installLocation\": \"{ROOT}/gh\"\n }\n}\n",
+  "home/.claude/settings.json": "{\n \"enabledPlugins\": {\n  \"tools@local\": true,\n  \"docs@gh\": true\n }\n}\n",
+  "home/.claude/skills/blind-review/SKILL.md": "---\nname: blind-review\ndescription: Read a text the way a stranger would\n---\n\nBody.\n",
+  "home/.claude/skills/on-purpose/SKILL.md": "---\nname: on-purpose\ndescription: Ends on purpose…\n---\n\nBody.\n",
+  "home/work/.claude/skills/outside/SKILL.md": "---\nname: outside\ndescription: Above the git root\n---\n\nBody.\n",
+  "home/work/app/.claude/skills/build-it/SKILL.md": "---\nname: build-it\ndescription: Builds the app and runs its tests\n---\n\nBody.\n",
+  "home/work/app/.git/HEAD": "ref: refs/heads/main\n",
+  "market/.claude-plugin/marketplace.json": "{\n \"plugins\": [\n  {\n   \"name\": \"tools\",\n   \"source\": \"./tools\"\n  }\n ]\n}\n",
+  "market/tools/skills/db/migrate/SKILL.md": "---\nname: migrate\ndescription: Run the migrations\n---\n\nBody.\n",
+  "market/tools/skills/deploy/SKILL.md": "---\nname: deploy\ndescription: Deploy the service\n---\n\nBody.\n",
+  "t.jsonl": "{\"type\":\"attachment\",\"isSidechain\":false,\"attachment\":{\"type\":\"skill_listing\",\"content\":\"- blind-review: Read a text the way a stranger would\\n- build-it: Builds the app and runs its tests\",\"skillCount\":2,\"isInitial\":true,\"names\":[\"blind-review\",\"build-it\"]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

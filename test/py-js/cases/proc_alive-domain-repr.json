@@ -1,0 +1,101 @@
+{
+  "module": "proc_alive",
+  "env": {
+    "AGENT_WORK_PLAN_PID_DOMAIN": "{'k': \"it's\", 'n': [1, 2.5, None, False, True], 'q': 'say \"hi\"', 'b': 'both \\' and \"', 'e': 'é\\x85\\u200b\\t\\x01\\\\', 'x': '😀', 'd': {'z': []}}"
+  },
+  "calls": [
+    {
+      "function": "pid_domain"
+    },
+    {
+      "function": "here",
+      "args": [
+        {
+          "k": "it's",
+          "n": [
+            1,
+            2.5,
+            null,
+            false,
+            true
+          ],
+          "q": "say \"hi\"",
+          "b": "both ' and \"",
+          "e": "é​\t\u0001\\",
+          "x": "😀",
+          "d": {
+            "z": []
+          }
+        }
+      ]
+    },
+    {
+      "function": "claude_record_elsewhere",
+      "args": [
+        {
+          "k": "it's",
+          "n": [
+            1,
+            2.5,
+            null,
+            false,
+            true
+          ],
+          "q": "say \"hi\"",
+          "b": "both ' and \"",
+          "e": "é​\t\u0001\\",
+          "x": "😀",
+          "d": {
+            "z": []
+          }
+        }
+      ]
+    },
+    {
+      "function": "machine_name",
+      "args": [
+        {
+          "k": "it's",
+          "n": [
+            1,
+            2.5,
+            null,
+            false,
+            true
+          ],
+          "q": "say \"hi\"",
+          "b": "both ' and \"",
+          "e": "é​\t\u0001\\",
+          "x": "😀",
+          "d": {
+            "z": []
+          }
+        }
+      ]
+    },
+    {
+      "function": "here",
+      "args": [
+        [
+          {
+            "k": "it's",
+            "n": [
+              1,
+              2.5,
+              null,
+              false,
+              true
+            ],
+            "q": "say \"hi\"",
+            "b": "both ' and \"",
+            "e": "é​\t\u0001\\",
+            "x": "😀",
+            "d": {
+              "z": []
+            }
+          }
+        ]
+      ]
+    }
+  ]
+}

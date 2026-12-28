@@ -1,0 +1,14 @@
+{
+  "id": "restricted-mode",
+  "what": "In Restricted Mode the views still draw, and the Answer view says it sends no answer; the session list still shows conversations, says it changes nothing, and has a button to manage workspace trust",
+  "steps": [
+    "restricted"
+  ],
+  "looks": [
+    "restricted",
+    "sessions-restricted"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

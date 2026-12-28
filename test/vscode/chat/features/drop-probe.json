@@ -1,0 +1,27 @@
+{
+  "id": "drop-probe",
+  "what": "A record, not a check, of what each chat page does with drags of files: a file from the system or from the Explorer that leaves the page at once without Shift, files from the Explorer dropped with Shift (a workspace file, the same named by a vscode-remote: URI, a folder, a path not on this machine, and a list of both), files from the system with their bytes (a text file and a picture, a file of no type an agent takes) and a path not on this machine together with a file. It is taken on a new conversation of each agent in an editor tab, on a conversation's page in the side bar and on the side bar's empty view, and what each page sent its extension, its drop cover, message box, cards, banner and notes, and the window's notifications are written down for the comparison with the official panels, only when the run's list of steps names it",
+  "steps": [
+    "dragdrop-probe"
+  ],
+  "looks": [
+    "dragdrop-probe-01-claude",
+    "dragdrop-probe-02-codex",
+    "dragdrop-probe-03-antigravity",
+    "dragdrop-probe-04-opencode",
+    "dragdrop-probe-05-side-conversation",
+    "dragdrop-probe-06-side-home"
+  ],
+  "settings": [
+    "agentTower.chat.engine"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newAntigravityConversation",
+    "agentTower.chat.newOpenCodeConversation",
+    "agentTower.chat.newConversationInSidebar",
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,15 @@
+{
+  "id": "claude-command-odd",
+  "what": "The characters of a command that do not show as what they are, marked on Claude Code's command card, its page about 393 pixels wide, in Dark Modern, Light Modern and Default High Contrast, as the Claude Code panel's new look marks them: a zero width space, a direction mark written as an escape and a soft hyphen each in a box of its own with a 1px hairline in the theme's colour for the editor's highlight of such characters, set 1px in, with 2px corners and 2px at its sides, and a Cyrillic letter that looks like a Latin one not marked; a line with such a character not split into steps, its words with a hyphen still whole; 'The command has unusual characters.' right before the box for a screen reader alone; while the page is marked as read out for a screen reader, the command as it is and those words over the box as a caution with a warning sign, in the theme's warning ground and edge; the words gone while the card is folded to its title and once the command is allowed",
+  "steps": [
+    "claude-command-odd"
+  ],
+  "looks": [
+    "claude-command-odd-01-dark",
+    "claude-command-odd-02-read-out",
+    "claude-command-odd-03-high-contrast"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

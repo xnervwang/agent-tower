@@ -1,0 +1,12 @@
+{
+ "script": "remind-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/50000000.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"todo\"}]}",
+  "data/50000000.turn": "{\"prompt\": \"t1\", \"began\": 1766361600.25, \"changes\": 0, \"reminded\": false, \"notice\": false, \"peer\": false}",
+  "data/config.json": "{\"remindMinCalls\": 1}"
+ },
+ "stdin": "{\"session_id\": 5.0e7, \"prompt_id\": \"t1\", \"hook_event_name\": \"PostToolBatch\", \"tool_calls\": [{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"ls\"}}]}"
+}

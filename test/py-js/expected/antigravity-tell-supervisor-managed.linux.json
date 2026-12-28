@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/config.json": "{}\n",
+  "sup/stewards-told/antigravity__c0ffee00-0000-4000-8000-0000000000a1.json": "{\"lead\": \"antigravity:c0ffee00-0000-4000-8000-0000000000c3\", \"term\": 1, \"title\": \"Release supervisor\", \"tell\": \"\", \"compacted\": \"\"}",
+  "sup/stewards.json": "{\n \"version\": 5,\n \"stewards\": {\n  \"antigravity:c0ffee00-0000-4000-8000-0000000000c3\": {\n   \"manages\": [\n    \"antigravity:c0ffee00-0000-4000-8000-0000000000a1\"\n   ],\n   \"at\": 1,\n   \"title\": \"Release supervisor\",\n   \"names\": {\n    \"antigravity:c0ffee00-0000-4000-8000-0000000000a1\": \"Fix the parser\"\n   }\n  }\n },\n \"leads\": {\n  \"antigravity:c0ffee00-0000-4000-8000-0000000000a1\": {\n   \"lead\": \"antigravity:c0ffee00-0000-4000-8000-0000000000c3\",\n   \"term\": 1,\n   \"at\": 1,\n   \"why\": \"first\"\n  }\n }\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"Your lead supervisor is \\\"Release supervisor\\\" (antigravity:c0ffee00-0000-4000-8000-0000000000c3). It watches this conversation for the user through Agent Tower: it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each such message starts with the line `Sent by the supervisor \\\"<title>\\\" (<source id>:<session id>) for the user:`. Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement. It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the user for now. If a message plainly belongs elsewhere (meant for another conversation, unrelated to the work here, or better done by another one), do not start background work for it here: <masked><run steward-relay> --handoff with a here-document holding the user's words, where it should go (a session id, or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered.\"}}\n"
+}

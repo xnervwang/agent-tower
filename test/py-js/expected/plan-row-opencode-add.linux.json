@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/ses_fakeSession0001.json": "{\n  \"format\": 1,\n  \"nodes\": [\n    {\n      \"title\": \"OpenCode row\",\n      \"state\": \"todo\",\n      \"opened\": \"<masked>\",\n      \"since\": \"<masked>\",\n      \"children\": []\n    }\n  ]\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "row 1 added: todo\n"
+}

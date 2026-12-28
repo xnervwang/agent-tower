@@ -1,0 +1,16 @@
+{
+  "id": "version-side-by-side-builds",
+  "what": "Two packages of one version, the package under test and a second package of it with a build id of its own and other plugin and host files, in two VS Codes on one home folder, the second installed later: each window's chat log names its version and build id; each copy of the work plan plugin in place, OpenCode's and Antigravity's among them, holds the newer build's files; over 12 minutes neither window writes the user's configuration files or a copy of the plugin, and no other file is written more often than its period; once the older window reloads, and once it closes, neither the copies nor the user's files are written, and the older window's log says it left the newer build's Antigravity copy in place; the host stops no Claude Code program for a change of how its channel starts, hands over at most once and keeps the copy of the claimed build",
+  "steps": [
+    "version-side-by-side-builds"
+  ],
+  "looks": [
+    "vsb1-second-build",
+    "vsb2-older-left-copy"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

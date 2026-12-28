@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}",
+  "data/ses_df3c20000ffeFakeSession016.tz": "{\"offset\": -28800, \"theirDate\": \"<masked>\", \"ourDate\": \"<masked>\", \"context\": 20000}",
+  "t.jsonl": "{\"type\": \"usage\", \"timestamp\": \"<masked>T00:00:00Z\", \"tokens\": 20000, \"window\": 200000}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"The user is in America/Los_Angeles (PST, UTC-08:00), where it is now <masked>. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date OpenCode gives as today. Say times and dates to the user in their zone, converting any you read here.\"}}\n"
+}

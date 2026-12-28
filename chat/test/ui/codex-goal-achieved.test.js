@@ -14,9 +14,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const T0 = Date.parse('2026-12-01T10:00:00Z');
 
@@ -86,7 +87,8 @@ test('only the goal achieved last is shown, and a goal event without an achievem
 
 test('the page draws the label in the reply\'s action row and Sent as goal from the message\'s mark; the window replays what the engine kept', () => {
   assert.match(PAGE, /placeFigures\(entry, item\);\n\s+endedTurns\.add\(item\.turn\);\n\s+placeChanges\(\);\n\s+paintAchieved\(entry, item\);/);
-  assert.match(PAGE, /const on = AGENT === 'Codex' && item\.goalAchieved != null && !!GBar;/);
+  assert.match(PAGE, /const cxMarks = hook\('marksGoal'\);\n\s*const on = \(cxMarks \? cxMarks\(\) : false\) && item\.goalAchieved != null && !!GBar;/);
+  assert.match(PAGE, /\.\.\.\(AGENT === 'Codex' \? \{ callWord, marksGoal: cxYes \} : \{\}\)/);
   assert.match(PAGE, /entry\.achieved\.lastChild\.textContent = GBar\.achievedText\(item\.goalAchieved\);/);
   assert.match(PAGE, /const row = host && host\.acts \? host\.acts : entry\.row;/);
   assert.match(INDEX, /typeof inner\.achievedGoal === 'function'/);

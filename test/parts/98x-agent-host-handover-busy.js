@@ -94,7 +94,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const logs = [];
     const hosts = [];
     const makeHost = (build, installed) => {
-      const h = createHost({ d, version: 't', build, installed, log: (l) => logs.push(l), idleConversationMs: 600000, idleHostMs: 600000,
+      /* stopsEarlier off: the newer host relays what the earlier one still has, as before an update stopped the earlier
+         host's conversations (host.js stopEarlier(), test/parts/98xt-agent-host-relay-upgrade.js). */
+      const h = createHost({ d, version: 't', build, installed, log: (l) => logs.push(l), idleConversationMs: 600000, idleHostMs: 600000, stopsEarlier: false,
         makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => engine }) }),
         onExit: () => { h.exited = true; } });
       h.build = build;

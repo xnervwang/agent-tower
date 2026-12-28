@@ -1,0 +1,43 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/config\\projects\\-work-a\\11111111-0000-4000-8000-111111111111.jsonl"
+  },
+  {
+   "value": "{ROOT}/config\\projects\\-work-a\\11111111-0000-4000-8000-111111111111.jsonl"
+  },
+  {
+   "value": "{ROOT}/config\\projects\\-work-a\\11111111-0000-4000-8000-111111111111.jsonl"
+  },
+  {
+   "value": "{ROOT}/config\\projects\\-work-a\\11111111-0000-4000-8000-111111111111.jsonl"
+  },
+  {
+   "value": "{ROOT}/config\\projects\\-work-a\\11111111-0000-4000-8000-111111111111.jsonl"
+  },
+  {
+   "value": "{ROOT}/config\\projects\\-other\\22222222-0000-4000-8000-222222222222.jsonl"
+  },
+  {
+   "value": "{ROOT}/config\\projects\\-other\\22222222-0000-4000-8000-222222222222.jsonl"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "{ROOT}/config\\projects\\-work-b\\44444444-0000-4000-8000-444444444444.jsonl"
+  },
+  {
+   "value": "{ROOT}/config\\projects\\-work-b\\44444444-0000-4000-8000-444444444444.jsonl"
+  },
+  {
+   "value": ""
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "{ROOT}/config\\projects\\-work-a\\11111111-0000-4000-8000-111111111111.jsonl"
+  }
+ ]
+}

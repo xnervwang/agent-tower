@@ -1,0 +1,15 @@
+{
+  "id": "codex-change-box-sides",
+  "what": "A Codex patch row draws its change side by side only in a box as wide as a Claude Code page's row needs for that, in one column in a narrower one, whatever it removes (held by the unit check chat/test/ui/codex-panel-cx101shared2.test.js)",
+  "steps": [
+    "cx-cx101shared2"
+  ],
+  "looks": [
+    "cxs2-2-one-column"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

@@ -41,7 +41,7 @@
 const fs = require('fs');
 const path = require('path');
 const names = require('./plugin-names');
-const replaceFile = require('./replace-file');
+const { writeAtomic } = require('../../files');
 
 const SUFFIX = '.skills';
 const MAX_CONFIGURED_TOKENS = 10000;
@@ -224,9 +224,7 @@ function create(api) {
     const file = path.join(names.planDir(home), `${conv.id}${SUFFIX}`);
     if (sameAs(file, next)) return { file, written: false };
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`);
-    replaceFile.renameSync(tmp, file);
+    writeAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
     log(`wrote the skill list of conversation ${conv.id}: ${skills.length} skill(s), fits ${verdict.fits} (${verdict.why})`);
     return { file, written: true };
   }

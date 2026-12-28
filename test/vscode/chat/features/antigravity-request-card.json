@@ -1,0 +1,14 @@
+{
+  "id": "antigravity-request-card",
+  "what": "An Antigravity conversation's request cards: \"Make this edit to\" and \"Allow write to\" with the file's line, the answer the focus lights and Enter in the empty box gives, and a denial with words that reach agy as a message of the same turn",
+  "steps": [
+    "antigravity-request-card"
+  ],
+  "looks": [
+    "antigravity-request-card-01-edit",
+    "antigravity-request-card-02-write"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

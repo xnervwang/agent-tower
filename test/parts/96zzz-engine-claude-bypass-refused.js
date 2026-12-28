@@ -5,12 +5,13 @@
 'use strict';
 /*
  * Bypass permissions chosen for a Claude Code conversation whose program runs (src/engines/claude/conversation.js
- * setOption()), as Claude Code's panel chooses it: the running program is asked to switch however it was started. One
- * started before the window's settings allowed Bypass permissions refuses, as the program does without
- * --allow-dangerously-skip-permissions: the mode stays, the program keeps running and takes the next message, the
- * conversation gets the panel's line, and the mode option says that this program refused it, until the program starts
- * again. A program started allowing it switches; a conversation whose program does not run starts it so. The program
- * is a stand-in in this process, which answers control requests as Claude Code 2.1.347 does, with made-up ids.
+ * setOption()), its warning confirmed, as Claude Code's panel chooses it: the running program is asked to switch. Every
+ * program starts with --allow-dangerously-skip-permissions; one that still refuses (here the stand-in told to, as a
+ * program does when it was started without that flag) leaves the mode as it was, keeps running and takes the next
+ * message, the conversation gets the panel's line, and the mode option says that this program refused it, until the
+ * program starts again. A program that does not refuse switches; a conversation whose program does not run starts it
+ * so. The program is a stand-in in this process, which answers control requests as Claude Code 2.1.347 does, with
+ * made-up ids.
  */
 const path = require('path');
 const { EventEmitter } = require('events');
@@ -22,11 +23,11 @@ const LINE = 'Couldn’t switch to bypass permissions · if you just allowed it,
 
 /*
  * A spawn that starts a stand-in program in this process for each start: it answers initialize, get_settings and the
- * rest with success, and set_permission_mode to Bypass permissions with the program's error unless it was started with
- * --allow-dangerously-skip-permissions. api.next(pred) resolves with the next line the conversation writes that `pred`
- * accepts; api.out(msg) writes one to it.
+ * rest with success, and set_permission_mode to Bypass permissions with the program's error while `refusing.on` was set
+ * when it started, or when it was started without --allow-dangerously-skip-permissions. api.next(pred) resolves with
+ * the next line the conversation writes that `pred` accepts; api.out(msg) writes one to it.
  */
-function standIn() {
+function standIn(refusing = { on: false }) {
   const starts = [];
   const spawn = (command, args) => {
     const c = new EventEmitter();
@@ -41,7 +42,7 @@ function standIn() {
         waiting.push({ pred, resolve });
       }),
     };
-    const allows = args.includes('--allow-dangerously-skip-permissions');
+    const allows = args.includes('--allow-dangerously-skip-permissions') && !refusing.on;
     let buf = '';
     c.stdin.on('data', (d) => {
       buf += d;
@@ -73,10 +74,10 @@ module.exports = async ({ eq, tmp, root }) => {
   const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
   const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} timed out`)), ms))]);
   const asked = (api, subtype) => withTimeout(api.next((m) => m.type === 'control_request' && m.request.subtype === subtype), 3000, `the ${subtype} request`);
-  const settings = { allowDangerouslySkipPermissions: false };
-  const fake = standIn();
+  const refusing = { on: true };
+  const fake = standIn(refusing);
   const engine = createEngine({ env: { PATH: '/nowhere', CLAUDE_CONFIG_DIR: tmp('bypass-refused-config') }, storageDir: tmp('bypass-refused-store'), log: () => {},
-    channels: () => [{ name: 'Claude Code', program: process.execPath, args: [], env: {} }], spawn: fake.spawn, claudeSettings: () => ({ ...settings }) });
+    channels: () => [{ name: 'Claude Code', program: process.execPath, args: [], env: {} }], spawn: fake.spawn, claudeSettings: () => ({}) });
   const modeOf = (options) => (options || []).find((o) => o.id === 'mode') || {};
   const lines = (evs) => evs.filter((e) => e.type === 'other' && e.kind === 'localCommand' && e.title === LINE);
   const lastOptions = (evs) => modeOf((evs.filter((e) => e.type === 'options').pop() || {}).options);
@@ -93,18 +94,17 @@ module.exports = async ({ eq, tmp, root }) => {
   };
   const turn = async (api, sending) => { await begin(api); await end(api, sending); };
   try {
-    /* ---------- a program started before the settings allowed Bypass permissions ---------- */
+    /* ---------- a program that refuses Bypass permissions ---------- */
     const c = await engine.createSession(tmp('bypass-refused-work'), {});
     const evs = [];
     c.on((ev) => evs.push(ev));
     await withTimeout(c.start(), 5000, 'the start');
     const first = fake.starts[0];
     await turn(first, c.send('hello'));
-    settings.allowDangerouslySkipPermissions = true;
-    eq([first.args.includes('--allow-dangerously-skip-permissions'), modeOf(c.options()).values.some((v) => v.value === 'bypassPermissions')], [false, true],
-      'the program started without allowing Bypass permissions, which the mode option offers once the settings allow it');
+    eq([first.args.includes('--allow-dangerously-skip-permissions'), modeOf(c.options()).values.some((v) => v.value === 'bypassPermissions')], [true, true],
+      'the program starts allowing Bypass permissions, which the mode option offers');
 
-    const picking = c.setOption('mode', 'bypassPermissions');
+    const picking = c.setOption('mode', 'bypassPermissions', { confirmed: true });
     const sent = await asked(first, 'set_permission_mode');
     const outcome = await withTimeout(picking.then(() => 'resolved', (e) => `rejected: ${e.message}`), 3000, 'the pick');
     eq([sent.request, outcome], [{ subtype: 'set_permission_mode', mode: 'bypassPermissions' }, 'resolved'],
@@ -121,7 +121,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const busy = c.send('a long one');
     await begin(first);
     const working = c.status;
-    const during = await withTimeout(c.setOption('mode', 'bypassPermissions').then(() => 'resolved', (e) => `rejected: ${e.message}`), 3000, 'the pick during a turn');
+    const during = await withTimeout(c.setOption('mode', 'bypassPermissions', { confirmed: true }).then(() => 'resolved', (e) => `rejected: ${e.message}`), 3000, 'the pick during a turn');
     await end(first, busy);
     eq([working, during, lines(evs).length, fake.starts.length, modeOf(c.options()).value], ['working', 'resolved', 2, 1, 'default'],
       'chosen while a turn runs it is asked for and refused the same way, without stopping the program');
@@ -130,7 +130,8 @@ module.exports = async ({ eq, tmp, root }) => {
     await c.setOption('mode', 'plan');
     eq([modeOf(c.options()).value, modeOf(c.options()).bypassRefused, fake.starts.length], ['plan', true, 1], 'another mode is switched to in the same program');
 
-    /* The program started again starts allowing it, and switches. */
+    /* The program started again, one that does not refuse, switches. */
+    refusing.on = false;
     c.stop('the check starts it again');
     await withTimeout(c.stopped(), 3000, 'the stop');
     await withTimeout(c.start(), 5000, 'the second start');
@@ -139,7 +140,7 @@ module.exports = async ({ eq, tmp, root }) => {
       'a program started again starts allowing Bypass permissions, and no refusal is said of it');
     /* The started program is told plan mode again first, the mode chosen before it started. */
     const toBypass = (m) => m.type === 'control_request' && m.request.subtype === 'set_permission_mode' && m.request.mode === 'bypassPermissions';
-    const again = c.setOption('mode', 'bypassPermissions');
+    const again = c.setOption('mode', 'bypassPermissions', { confirmed: true });
     eq((await withTimeout(second.next(toBypass), 3000, 'the switch to Bypass permissions')).request, { subtype: 'set_permission_mode', mode: 'bypassPermissions' }, 'choosing it asks that program');
     await again;
     eq([modeOf(c.options()).value, lines(evs).length, fake.starts.length], ['bypassPermissions', 2, 2], 'which switches, with no line, as before this change');
@@ -148,7 +149,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const idle = await engine.createSession(tmp('bypass-refused-idle'), {});
     const idleEvs = [];
     idle.on((ev) => idleEvs.push(ev));
-    await idle.setOption('mode', 'bypassPermissions');
+    await idle.setOption('mode', 'bypassPermissions', { confirmed: true });
     eq([fake.starts.length, modeOf(idle.options()).value, lines(idleEvs).length], [2, 'bypassPermissions', 0], 'chosen while no program runs it is taken at once, nothing started');
     await withTimeout(idle.start(), 5000, 'the idle conversation\'s start');
     const third = fake.starts[2];

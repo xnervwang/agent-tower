@@ -35,14 +35,14 @@
  *               it starts a turn here. Turns without an injection (no plan, or nothing open in it) are not counted.
  *   working turn   A turn with at least one tool call that is not to the plan. A call to the plan is a shell command
  *               that names a plan file (under agent-work-plan-*-extras), Codex's work_plan MCP tools, or a Read, Write or
- *               Edit of a plan file. A shell command running plan-row.py on some other file, as when the plugin itself is
- *               being worked on, is ordinary work.
- *   changing turn  A turn with at least two calls that changed something, judged the way shared/plugin/hooks/changes.py
+ *               Edit of a plan file. A shell command running plan-row.js (or plan-row.py, as an older copy of the plugin
+ *               ran it) on some other file, as when the plugin itself is being worked on, is ordinary work.
+ *   changing turn  A turn with at least two calls that changed something, judged the way shared/plugin/hooks/changes.js
  *               judges them (nudgeMinChanges defaults to 2).
  *   kept by the agent   A working turn in which, before the first end-of-turn reminder of that turn, the agent wrote a
- *               row: plan-row.py set or add on the plan (also through a variable holding the command, `$R set 3 done`),
- *               Codex's set_row or add_row, a Write or Edit of the plan file, or another shell command that names the
- *               plan file and changes something (changes.py). Writing the brief (summary, status) is not a row.
+ *               row: plan-row.js (or plan-row.py) set or add on the plan (also through a variable holding the command,
+ *               `$R set 3 done`), Codex's set_row or add_row, a Write or Edit of the plan file, or another shell command
+ *               that names the plan file and changes something (changes.js). Writing the brief (summary, status) is not a row.
  *               `keptStrict` also requires the write to come before any other plan reminder in the turn (the one when
  *               work starts with nothing doing, and the context watermark).
  *   end-of-turn reminder   A Stop hook's text from nudge-work-plan.py about rows: "This turn changed" (the plan was not
@@ -63,13 +63,15 @@ const PREFIX = "This conversation's work plan";
 const PERSISTED = '<persisted-output>';
 const STALE_MS = 2 * 60 * 60 * 1000;
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/* The work plan plugin's plan folder in a plugins/data folder, by the name in shared/plugin/hooks/claude_data.py. */
-const CLAUDE_RULE = fs.readFileSync(path.join(__dirname, '..', 'shared', 'plugin', 'hooks', 'claude_data.py'), 'utf8');
-const claudeName = (constant) => CLAUDE_RULE.match(new RegExp(`^${constant} = "([^"]+)"$`, 'm'))[1];
+/* The work plan plugin's plan folder in a plugins/data folder, by the name in shared/plugin/hooks/claude_data.js. */
+const CLAUDE_RULE = fs.readFileSync(path.join(__dirname, '..', 'shared', 'plugin', 'hooks', 'claude_data.js'), 'utf8');
+const claudeName = (constant) => CLAUDE_RULE.match(new RegExp(`^const ${constant} = '([^']+)';$`, 'm'))[1];
 const claudePlans = (data) => path.join(data, claudeName('NAME'));
 /* A plan file in that folder, or under one of the names older transcripts still give it. */
 const PLAN_FILE = /agent-work-plan-(?:agent-tower|[a-z-]+-extras|claude-code-plus)[\\/]+[0-9a-f][0-9a-f-]{7,}\.json\b/;
 /* A row command's `set ROW` or `add STATE`, also when the command line is kept in a variable (`$R set 3 done`). */
+/* The plan's row command, in its Node form or in the Python form an older copy of the plugin ran. */
+const ROW_SCRIPT = /\bplan-row\.(?:js|py)\b/;
 const ROW_WRITE = /(?:^|[\s;&|("'])(?:set\s+\d+(?:\.\d+)*|add\s+(?:discussing|todo|doing|waiting|parked|done|dropped))\b/;
 const ROW_TOOLS = ['set_row', 'add_row'];
 const PLAN_TOOLS = ['set_row', 'add_row', 'set_summary', 'set_status', 'set_wakeup'];
@@ -80,12 +82,15 @@ const WATERMARK = /^The context (?:has passed|is) [\d,]+ tokens/;
 
 /* changes.py, ported: whether a tool call changed something. */
 const CHANGING_TOOLS = ['Write', 'Edit', 'NotebookEdit', 'MultiEdit', 'apply_patch'];
-const SHELL_TOOLS = ['Bash', 'exec_command', 'shell', 'local_shell'];
+const SHELL_TOOLS = ['Bash', 'PowerShell', 'exec_command', 'shell_command', 'shell', 'local_shell'];
 const CHANGING_SHELL = new RegExp(
   '\\bgit\\s+(commit|add|push|mv|rm|apply|checkout|reset|revert|tag|stash)\\b'
   + '|\\b(tee|mkdir|rmdir|touch|mv|cp|rm|chmod|chown|ln|truncate|install)\\s'
   + '|\\bsed\\s+-i'
   + '|(?:^|(?<=[\\s|;&]))\\d?>>?\\s*(?![\\d&=(-]|/dev/)[^\\s|;&]', 'm');
+/* The cmdlets a PowerShell command writes with, whatever their case: the part of CHANGING_SHELL in changes.py read with
+   (?i:...), which a JavaScript pattern cannot scope. */
+const CHANGING_CMDLETS = /\b(?:Remove-Item|Set-Content|Add-Content|Clear-Content|Out-File|New-Item|Copy-Item|Move-Item|Rename-Item|Set-Item|Expand-Archive|Compress-Archive)\b/i;
 const WRITING_OPEN = new RegExp(
   '\\bopen\\(\\s*(?:[^,()\'"]|\'[^\']*\'|"[^"]*"|\\([^()]*\\))+,\\s*(?:mode\\s*=\\s*)?[\'"][^\'"]*[wax]'
   + '|\\bopen\\([^)]*\\bmode\\s*=\\s*[\'"][^\'"]*[wax]'
@@ -125,7 +130,8 @@ function changes(name, input) {
   if (CHANGING_TOOLS.includes(name)) return true;
   if (!SHELL_TOOLS.includes(name)) return false;
   const command = shellCommand(input);
-  return Boolean(command) && (CHANGING_SHELL.test(shellWords(command)) || WRITING_OPEN.test(command));
+  const words = command ? shellWords(command) : '';
+  return Boolean(command) && (CHANGING_SHELL.test(words) || CHANGING_CMDLETS.test(words) || WRITING_OPEN.test(command));
 }
 
 /* How a call relates to the plan: 'row' (writes a row), 'plan' (any other use of the plan), or '' (none). */
@@ -136,7 +142,7 @@ function planCall(name, input, namespace) {
   if (SHELL_TOOLS.includes(name)) {
     const command = shellCommand(input);
     if (!PLAN_FILE.test(command)) return '';
-    if (command.includes('plan-row.py')) return ROW_WRITE.test(command) ? 'row' : 'plan';
+    if (ROW_SCRIPT.test(command)) return ROW_WRITE.test(command) ? 'row' : 'plan';
     return changes(name, input) ? 'row' : 'plan';
   }
   const file = input && typeof input === 'object' ? String(input.file_path || input.path || '') : '';

@@ -19,8 +19,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test("a code block's copy leaves out the line break at its end, as the Claude Code panel copies it", () => {
   assert.equal(P.codeCopyText('x = 1\nprint(x)\n', 'language-python'), 'x = 1\nprint(x)');
@@ -32,10 +33,10 @@ test("a code block's copy leaves out the line break at its end, as the Claude Co
 });
 
 test("on Codex's page a code block's copy leaves out only the line break that ends it, as Codex takes a block's code", () => {
-  assert.equal(P.codeCopyText('x = 1\nprint(x)\n', 'language-python', 'Codex'), 'x = 1\nprint(x)');
-  assert.equal(P.codeCopyText('total 0\n\n', '', 'Codex'), 'total 0\n');
-  assert.equal(P.codeCopyText('a  \n', '', 'Codex'), 'a  ');
-  assert.equal(P.codeCopyText('-a\n+b\n', 'language-diff', 'Codex'), '-a\n+b');
+  assert.equal(P.codeCopyText('x = 1\nprint(x)\n', 'language-python', 'codex'), 'x = 1\nprint(x)');
+  assert.equal(P.codeCopyText('total 0\n\n', '', 'codex'), 'total 0\n');
+  assert.equal(P.codeCopyText('a  \n', '', 'codex'), 'a  ');
+  assert.equal(P.codeCopyText('-a\n+b\n', 'language-diff', 'codex'), '-a\n+b');
   for (const agent of ['Claude Code', 'OpenCode']) assert.equal(P.codeCopyText('total 0\n\n', '', agent), 'total 0', agent);
 });
 
@@ -52,7 +53,7 @@ test('a diff or a patch is copied whole, by its language or its first lines', ()
 });
 
 test("the copy button posts the block's text through codeCopyText, with its <code>'s class", () => {
-  assert.match(PAGE, /const pre = copy\.parentElement\.querySelector\('pre'\);\n\s*const code = pre && pre\.querySelector\('code'\);\n\s*api\.postMessage\(\{ type: 'copy', text: pre \? P\.codeCopyText\(pre\.textContent, code \? code\.className : '', AGENT\) : '' \}\);/);
+  assert.match(PAGE, /const pre = copy\.parentElement\.querySelector\('pre'\);\n\s*const code = pre && pre\.querySelector\('code'\);\n\s*api\.postMessage\(\{ type: 'copy', text: pre \? P\.codeCopyText\(pre\.textContent, code \? code\.className : '', LOOK\) : '' \}\);/);
 });
 
 test("an image at a web address is a link whose hover says it is not loaded here, on every page", () => {
@@ -66,7 +67,7 @@ test('an image file at a relative path on a Claude Code page is "[Image: <alt>]"
   assert.deepEqual(P.imageLink('artifacts/october-2026-spending.png', 'rel', 'Claude Code'), { text: '[Image: rel]', title: '', file: true, link: true });
   assert.deepEqual(P.imageLink('artifacts/october-2026-spending.png', '', 'Claude Code'), { text: '[Image: october-2026-spending.png]', title: '', file: true, link: true }, 'its file name without words');
   assert.deepEqual(P.imageLink('a.SVG', '', 'Claude Code'), { text: '[Image: a.SVG]', title: '', file: true, link: true });
-  for (const ext of ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'avif', 'svg']) assert.equal(P.claudeImageFile(`x.${ext}`), `x.${ext}`, ext);
+  for (const ext of ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'avif', 'svg']) assert.equal(require('../../media/claude-chat.js').claudeImageFile(`x.${ext}`), `x.${ext}`, ext);
 });
 
 test('any other image at a path on a Claude Code page is no link, its hover what was blocked, as the panel draws it', () => {

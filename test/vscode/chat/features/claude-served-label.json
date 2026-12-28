@@ -1,0 +1,18 @@
+{
+  "id": "claude-served-label",
+  "what": "The model button under a Claude Code page's message box names the model a reply came from, as the Claude Code panel's button does: with Default picked, \"Opus 4.8 Medium\" after a reply from claude-opus-4-8, \"Opus 5.5 Medium\" after one from claude-opus-5-5 (the model the Default resolves to, by the provider's id), \"Sonnet 5.5 Medium\" after one from claude-sonnet-5-5; once Sonnet is picked, \"Sonnet 5.5 Medium\" at once and \"Sonnet 4.6 Medium\" after a reply from claude-sonnet-4-6, and \"Sonnet 5.5 Medium\" again at once when Sonnet is picked again; the name in the theme's text colour and the effort in its quiet one, in a dark and a light theme",
+  "steps": [
+    "claude-served-label"
+  ],
+  "looks": [
+    "claude-served-label-01-dark",
+    "claude-served-label-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

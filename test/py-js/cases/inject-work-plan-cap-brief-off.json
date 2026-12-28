@@ -1,0 +1,28 @@
+{
+ "script": "inject-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "mask": [
+  "\"began\": [-0-9.e+]+",
+  "for \\d+d",
+  "\\d+d ago"
+ ],
+ "files": {
+  "data/1a000000-0000-4000-8000-000000000001.json": "{\"nodes\":[{\"title\":\"T0\",\"state\":\"todo\",\"children\":[{\"title\":\"c0\",\"state\":\"done\"},{\"title\":\"c1\",\"state\":\"todo\"},{\"title\":\"c2\",\"state\":\"todo\"},{\"title\":\"c3\",\"state\":\"todo\"},{\"title\":\"c4\",\"state\":\"todo\"},{\"title\":\"c5\",\"state\":\"todo\"},{\"title\":\"c6\",\"state\":\"todo\"},{\"title\":\"c7\",\"state\":\"done\"},{\"title\":\"c8\",\"state\":\"todo\"},{\"title\":\"c9\",\"state\":\"todo\"},{\"title\":\"c10\",\"state\":\"todo\"},{\"title\":\"c11\",\"state\":\"todo\"},{\"title\":\"c12\",\"state\":\"todo\"},{\"title\":\"c13\",\"state\":\"todo\"},{\"title\":\"c14\",\"state\":\"done\"},{\"title\":\"c15\",\"state\":\"todo\"},{\"title\":\"c16\",\"state\":\"todo\"},{\"title\":\"c17\",\"state\":\"todo\"},{\"title\":\"c18\",\"state\":\"todo\"},{\"title\":\"c19\",\"state\":\"todo\"},{\"title\":\"c20\",\"state\":\"todo\"},{\"title\":\"c21\",\"state\":\"done\"},{\"title\":\"c22\",\"state\":\"todo\"},{\"title\":\"c23\",\"state\":\"todo\"},{\"title\":\"c24\",\"state\":\"todo\"},{\"title\":\"c25\",\"state\":\"todo\"},{\"title\":\"c26\",\"state\":\"todo\"},{\"title\":\"c27\",\"state\":\"todo\"},{\"title\":\"c28\",\"state\":\"done\"},{\"title\":\"c29\",\"state\":\"todo\"}]},{\"title\":\"T1\",\"state\":\"todo\",\"children\":[{\"title\":\"c0\",\"state\":\"done\"},{\"title\":\"c1\",\"state\":\"todo\"},{\"title\":\"c2\",\"state\":\"todo\"},{\"title\":\"c3\",\"state\":\"todo\"},{\"title\":\"c4\",\"state\":\"todo\"},{\"title\":\"c5\",\"state\":\"todo\"},{\"title\":\"c6\",\"state\":\"todo\"},{\"title\":\"c7\",\"state\":\"done\"},{\"title\":\"c8\",\"state\":\"todo\"},{\"title\":\"c9\",\"state\":\"todo\"},{\"title\":\"c10\",\"state\":\"todo\"},{\"title\":\"c11\",\"state\":\"todo\"},{\"title\":\"c12\",\"state\":\"todo\"},{\"title\":\"c13\",\"state\":\"todo\"},{\"title\":\"c14\",\"state\":\"done\"},{\"title\":\"c15\",\"state\":\"todo\"},{\"title\":\"c16\",\"state\":\"todo\"},{\"title\":\"c17\",\"state\":\"todo\"},{\"title\":\"c18\",\"state\":\"todo\"},{\"title\":\"c19\",\"state\":\"todo\"},{\"title\":\"c20\",\"state\":\"todo\"},{\"title\":\"c21\",\"state\":\"done\"},{\"title\":\"c22\",\"state\":\"todo\"},{\"title\":\"c23\",\"state\":\"todo\"},{\"title\":\"c24\",\"state\":\"todo\"},{\"title\":\"c25\",\"state\":\"todo\"},{\"title\":\"c26\",\"state\":\"todo\"},{\"title\":\"c27\",\"state\":\"todo\"},{\"title\":\"c28\",\"state\":\"done\"},{\"title\":\"c29\",\"state\":\"todo\"}]},{\"title\":\"T2\",\"state\":\"todo\",\"children\":[{\"title\":\"c0\",\"state\":\"done\"},{\"title\":\"c1\",\"state\":\"todo\"},{\"title\":\"c2\",\"state\":\"todo\"},{\"title\":\"c3\",\"state\":\"todo\"},{\"title\":\"c4\",\"state\":\"todo\"},{\"title\":\"c5\",\"state\":\"todo\"},{\"title\":\"c6\",\"state\":\"todo\"},{\"title\":\"c7\",\"state\":\"done\"},{\"title\":\"c8\",\"state\":\"todo\"},{\"title\":\"c9\",\"state\":\"todo\"},{\"title\":\"c10\",\"state\":\"todo\"},{\"title\":\"c11\",\"state\":\"todo\"},{\"title\":\"c12\",\"state\":\"todo\"},{\"title\":\"c13\",\"state\":\"todo\"},{\"title\":\"c14\",\"state\":\"done\"},{\"title\":\"c15\",\"state\":\"todo\"},{\"title\":\"c16\",\"state\":\"todo\"},{\"title\":\"c17\",\"state\":\"todo\"},{\"title\":\"c18\",\"state\":\"todo\"},{\"title\":\"c19\",\"state\":\"todo\"},{\"title\":\"c20\",\"state\":\"todo\"},{\"title\":\"c21\",\"state\":\"done\"},{\"title\":\"c22\",\"state\":\"todo\"},{\"title\":\"c23\",\"state\":\"todo\"},{\"title\":\"c24\",\"state\":\"todo\"},{\"title\":\"c25\",\"state\":\"todo\"},{\"title\":\"c26\",\"state\":\"todo\"},{\"title\":\"c27\",\"state\":\"todo\"},{\"title\":\"c28\",\"state\":\"done\"},{\"title\":\"c29\",\"state\":\"todo\"}]}],\"brief\":{\"summary\":\"SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS\",\"summaryAt\":\"2020-01-01T00:00:00+00:00\",\"status\":{\"doing\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"progress\":\"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\",\"next\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"},\"statusAt\":\"2020-01-01T00:00:00+00:00\"}}",
+  "data/config.json": "{\"brief\":false}"
+ },
+ "stdin": {
+  "session_id": "1a000000-0000-4000-8000-000000000001",
+  "prompt_id": "turn-1",
+  "prompt": "Carry on with the release.",
+  "hook_event_name": "UserPromptSubmit"
+ }
+}

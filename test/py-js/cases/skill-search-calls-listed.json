@@ -1,0 +1,213 @@
+{
+ "module": "skill-search",
+ "about": "listed_by_path() keys each skill by os.path.realpath() of its path. The fifth call has paths that start with two and three slashes, which Windows reads as a network share (\\\\server\\share), each Python version its own way: it is not made on Windows, and the sixth is the same call without them.",
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/cfg",
+  "SKILLFIND_CACHE_DIR": "{ROOT}/cache",
+  "SKILLFIND_CONFIG": "{ROOT}/none.json",
+  "SKILLFIND_NO_LOG": "",
+  "TZ": "UTC"
+ },
+ "files": {
+  "real/SKILL.md": "x\n"
+ },
+ "calls": [
+  {
+   "function": "listed_by_path",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": [
+    {
+     "skills": 5
+    }
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": [
+    {
+     "skills": {
+      "path": "/x"
+     }
+    }
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": [
+    {
+     "skills": []
+    }
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": [
+    {
+     "skills": [
+      {
+       "name": "a",
+       "path": "{ROOT}/real/SKILL.md"
+      },
+      {
+       "name": "a-again",
+       "path": "{ROOT}/real/./SKILL.md"
+      },
+      {
+       "name": "b",
+       "path": "{ROOT}/missing/../gone/x/../SKILL.md"
+      },
+      {
+       "name": "rel",
+       "path": "rel/SKILL.md"
+      },
+      {
+       "name": "up",
+       "path": "../up/SKILL.md"
+      },
+      {
+       "name": "double",
+       "path": "//double/SKILL.md"
+      },
+      {
+       "name": "triple",
+       "path": "///triple//SKILL.md"
+      },
+      {
+       "name": "dots",
+       "path": "{ROOT}/real/../real/SKILL.md/"
+      },
+      {
+       "name": "empty",
+       "path": ""
+      },
+      {
+       "name": "nonstr",
+       "path": 5
+      },
+      {
+       "name": "none"
+      },
+      5,
+      "str",
+      null,
+      [
+       "l"
+      ]
+     ]
+    }
+   ],
+   "skip_on": [
+    "win32"
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": [
+    {
+     "skills": [
+      {
+       "name": "a",
+       "path": "{ROOT}/real/SKILL.md"
+      },
+      {
+       "name": "a-again",
+       "path": "{ROOT}/real/./SKILL.md"
+      },
+      {
+       "name": "b",
+       "path": "{ROOT}/missing/../gone/x/../SKILL.md"
+      },
+      {
+       "name": "rel",
+       "path": "rel/SKILL.md"
+      },
+      {
+       "name": "up",
+       "path": "../up/SKILL.md"
+      },
+      {
+       "name": "dots",
+       "path": "{ROOT}/real/../real/SKILL.md/"
+      },
+      {
+       "name": "empty",
+       "path": ""
+      },
+      {
+       "name": "nonstr",
+       "path": 5
+      },
+      {
+       "name": "none"
+      },
+      5,
+      "str",
+      null,
+      [
+       "l"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": [
+    "x"
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": [
+    {
+     "skills": [
+      {
+       "path": "/k"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": [
+    {
+     "skills": [
+      {
+       "path": "/k"
+      }
+     ]
+    },
+    1
+   ]
+  },
+  {
+   "function": "listed_by_path",
+   "args": []
+  }
+ ]
+}

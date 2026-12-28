@@ -1,0 +1,7 @@
+{
+ "agent": "claude",
+ "script": "tell-reply-images",
+ "args": [
+  "--selftest"
+ ]
+}

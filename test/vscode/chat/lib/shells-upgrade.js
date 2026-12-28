@@ -9,7 +9,8 @@
  * alone and contribute only their settings (src/old-extensions.js). This build warns about them once (1.1.0 had stayed
  * silent about them), without the second conversation list the full releases drew, and Don't Show Again keeps the next
  * window quiet. In a separate VS Code with its own home folder (run.js instance()), with no Marketplace, so that
- * nothing puts a release from there in place of the stand-ins. Agent Tower 1.1.0 is the one Open VSX has.
+ * nothing puts a release from there in place of the stand-ins. Agent Tower 1.1.0 is a .vsix from old-extensions.js
+ * fetchVsix(): the one beside the repository when it is there, else downloaded.
  *
  * Then, on another home, 1.1.0 beside the full releases records in the workspace that it asked about the official
  * panels' tabs (it does so with none open), and the full releases are uninstalled before this build first starts: this
@@ -22,6 +23,8 @@ const { pack } = require('./tab-icons');
 const corpusHome = require('../../lib/corpus');
 
 const TOWER = 'xnervwang.agent-tower';
+/* The release the upgrade starts from. */
+const FROM = '1.1.0';
 const CORE = 'xnervwang.agent-plus', CLAUDE = 'xnervwang.claude-code-plus';
 const SID = '00000000-1111-4222-8333-0000000000a1';
 const NO_MARKETPLACE = { 'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'],
@@ -53,7 +56,7 @@ async function run(t) {
   const record = {};
   const keep = (part, what) => { record[part] = what; fs.writeFileSync(path.join(t.out, 'shells-upgrade.json'), JSON.stringify(record, null, 2)); };
   let first;
-  try { first = await oldExt.fetchVsix(TOWER, '1.1.0', path.join(dir, 'tower-1.1.0')); } catch (e) { check(false, 'shells-upgrade: Open VSX gives Agent Tower 1.1.0', String(e.message)); return; }
+  try { first = await oldExt.fetchVsix(TOWER, FROM, path.join(dir, `tower-${FROM}`)); } catch (e) { check(false, `shells-upgrade: a marketplace gives Agent Tower ${FROM}`, String(e.message)); return; }
   const full = [
     standIn(dir, CORE, 'Agent Plus', '1.27.0', { contributes: { viewsContainers: { activitybar: [{ id: 'standInAgentPlus', title: 'Agent Plus', icon: 'README.md' }] },
       views: { standInAgentPlus: [{ id: 'standInAgentPlus.list', name: 'Conversations' }] } } }),
@@ -138,14 +141,19 @@ async function run(t) {
   for (const id of [CLAUDE, CORE]) b.code(['--uninstall-extension', id]);
   b = await t.instance('shells-tabs', { home: home2, folder: folder2, extra: extra2, install: [], tower: true, settings: NO_MARKETPLACE });
   try {
-    const st = await until(() => b.ext('return api.test.officialTabsState();').then((x) => (x && x.marked ? x : null)).catch(() => null), 90000);
+    /* offer() (chat/src/host/official-tabs.js) writes its mark before it takes 1.1.0's record and asks, and each write
+       waits for VS Code to store it, so a reading taken just after the mark still shows OLD_SEEN set. With no tab open
+       the offer ends by clearing it: milliseconds after the mark when it asks again, and never when it does not. */
+    const stateOf = () => b.ext('return api.test.officialTabsState();').catch(() => null);
+    const begun = await until(() => stateOf().then((x) => (x && x.marked ? x : null)), 90000);
+    const st = begun && (await until(() => stateOf().then((x) => (x && x.marked && !x.oldSeen ? x : null)), 10000) || await stateOf());
     const logs = [];
     const walk = (d) => { let n = []; try { n = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; } for (const e of n) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/Agent Tower Chat\.log$/.test(e.name)) logs.push(p); } };
     const said = await until(() => { logs.length = 0; walk(path.join(b.profile.user, 'logs')); return logs.some((f) => /asked by an earlier release while the extensions Agent Tower replaces were on this machine/.test(fs.readFileSync(f, 'utf8'))) || null; }, 60000, 1000);
-    keep('tabs', { state: st, said: !!said, logs, gathers: gathers() });
+    keep('tabs', { begun, state: st, said: !!said, logs, gathers: gathers() });
     check(!!st && st.asked && !st.oldSeen && !!said,
-      'shells-upgrade: this build, first started after the full releases were uninstalled, treats 1.1.0\'s record of the official tabs question as one made beside them and asks again, at once since no tab is open', { st, said: !!said, logs });
+      'shells-upgrade: this build, first started after the full releases were uninstalled, treats 1.1.0\'s record of the official tabs question as one made beside them and asks again, at once since no tab is open', { begun, st, said: !!said, logs });
   } finally { await b.close().catch(() => {}); }
 }
 
-module.exports = { run };
+module.exports = { run, FROM };

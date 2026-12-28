@@ -1,0 +1,20 @@
+{
+  "id": "supervisor-panel",
+  "what": "The Supervisor panel in the bottom panel: about the conversation in front, a Codex one too, it lists the other open conversations by agent for it to tick, without first asking for it in the Supervisor box; a tick makes the conversation in front their supervisor and lead, which the core's stewardsOf() reports, and the line under the switches counts them; with the window carrying the supervisors out, the lead is told once of a claude --bg session the conversation started that another program stopped and of a claude -p worker of it that ended in the middle of a turn, as the window's chat pages heard of them, and not of a session the conversation removed itself in a loop; another supervisor chosen in the Supervisor box at the top makes the panel and its ticks about that one; with no other conversation open it says none is open in a VS Code window or running in the background, and of a conversation whose agent does not let it supervise, that it cannot be a supervisor and how to have it managed",
+  "steps": [
+    "supervisor-panel"
+  ],
+  "looks": [
+    "supervisor-panel",
+    "supervisor-panel-ticked",
+    "supervisor-panel-hover",
+    "supervisor-panel-chosen",
+    "supervisor-panel-alone",
+    "supervisor-panel-cannot"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.supervisor"
+  ]
+}

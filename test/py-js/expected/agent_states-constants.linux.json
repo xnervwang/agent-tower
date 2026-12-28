@@ -1,0 +1,57 @@
+{
+ "calls": [
+  {
+   "value": "attention"
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": 60
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": 80
+  },
+  {
+   "value": {
+    "pattern": "^[0-9a-z]+-[0-9a-f]{8}\\.json$"
+   }
+  },
+  {
+   "value": {
+    "background": 2,
+    "stopped": 3,
+    "waiting": 0,
+    "working": 1
+   }
+  },
+  {
+   "value": {
+    "idle": "stopped",
+    "prompt": "waiting",
+    "unread": "stopped",
+    "working": "working"
+   }
+  },
+  {
+   "value": [
+    "permission",
+    "question",
+    "plan",
+    "choice",
+    "planQuestion"
+   ]
+  },
+  {
+   "value": {
+    "antigravity": "antigravity",
+    "claude": "claude-code",
+    "codex": "codex",
+    "opencode": "opencode"
+   }
+  }
+ ]
+}

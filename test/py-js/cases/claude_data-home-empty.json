@@ -1,0 +1,11 @@
+{
+  "module": "claude_data",
+  "env": { "HOME": "", "CLAUDE_CONFIG_DIR": "", "AGENT_WORK_PLAN_HOME": "", "AGENT_TOWER_SUPERVISORS": "" },
+  "calls": [
+    { "function": "config_dir" },
+    { "function": "folder" },
+    { "function": "shared_home" },
+    { "function": "supervisors" },
+    { "function": "claude_plans" }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "script": "steward-send-guard",
+  "files": "steward-send-guard-home",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "",
+    "AGENT_WORK_PLAN_HOME": "",
+    "AGENT_TOWER_SUPERVISORS": "",
+    "CLAUDE_PLUGIN_DATA": "",
+    "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+  },
+  "args": [
+    "{ROOT}/data"
+  ],
+  "stdin": {
+    "session_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "SendMessage",
+    "tool_input": {
+      "to": "scratch",
+      "message": "How is it going?"
+    }
+  },
+  "mask": [
+    "\\b1[0-9]{12}\\b",
+    "in about [0-9]+ minutes"
+  ]
+}

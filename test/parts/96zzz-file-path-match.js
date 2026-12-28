@@ -26,6 +26,21 @@ module.exports = ({ eq, root }) => {
   eq([opensPath('- button "Open /w/ws/tips/notes.txt"'), opensPath('- button "Open C:\\\\w\\\\ws\\\\notes.txt"'), opensPath('- button "Open \\\\\\\\host\\\\share\\\\a.txt"'),
     opensPath('- button "Read notes.txt tips"'), opensPath('- button "Open settings"')],
   [true, true, true, false, false], 'an "Open <path>" is caught with a path from the root on any system, and not in a row\'s own words');
+  const { namesFileAt } = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'file-path-match.js'));
+  const asked = (on) => `Please implement the code as described by the comment on ${on} The comment is: return the sum of a and b`;
+  eq([namesFileAt(asked('c:\\w\\a\\ws\\todo-lens-sample.js:2'), 'C:\\w\\a\\ws\\todo-lens-sample.js', 2, w),
+    namesFileAt(asked('C:\\w\\a\\ws\\todo-lens-sample.js:2'), 'c:\\w\\a\\ws\\todo-lens-sample.js', 2, w),
+    namesFileAt(asked('C:/w/a/ws/todo-lens-sample.js:2'), 'C:\\w\\a\\ws\\todo-lens-sample.js', 2, w),
+    namesFileAt(asked('c:\\w\\a\\ws\\todo-lens-sample.js:20'), 'C:\\w\\a\\ws\\todo-lens-sample.js', 2, w),
+    namesFileAt(asked('c:\\w\\a\\ws\\todo-lens-sample.js:3'), 'C:\\w\\a\\ws\\todo-lens-sample.js', 2, w),
+    namesFileAt(asked('c:\\w\\a\\ws\\other.js:2'), 'C:\\w\\a\\ws\\todo-lens-sample.js', 2, w)],
+  [true, true, true, false, false, false],
+  'on Windows a message names the file at its line whether its drive is in lower case and the test\'s in upper case or the other way, and whatever the kind of slash; not at another line or another file');
+  eq([namesFileAt(asked('/w/a/ws/todo-lens-sample.js:2'), '/w/a/ws/todo-lens-sample.js', 2, x),
+    namesFileAt(asked('/w/a/ws/Todo-lens-sample.js:2'), '/w/a/ws/todo-lens-sample.js', 2, x),
+    namesFileAt(asked('/w/a/ws/todo-lens-sample.js:21'), '/w/a/ws/todo-lens-sample.js', 2, x),
+    namesFileAt(asked('/w/a/ws/todo-lens-sample.js:2'), '', 2, x), namesFileAt(undefined, '/w/a/ws/todo-lens-sample.js', 2, x)],
+  [true, false, false, false, false], 'elsewhere a message names the file only letter for letter, and an empty file or missing message names nothing');
   const { heardWords } = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'file-path-match.js'));
   eq([heardWords('- text: Read\n- link "notes.txt"\n- text: tips'), heardWords('- button "Read notes.txt tips "'),
     heardWords('- text: Read\n- link "outside.txt"\n- text: C:\\w\\a\\home\\tips-outside'), heardWords('- text: Read\n- link "tips-top.txt"'),

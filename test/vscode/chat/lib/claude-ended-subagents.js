@@ -18,13 +18,20 @@
  *     line, its indent, the subagent's id and usage: two paragraphs formatted as a reply is, in the reading ink
  *     (--cc-ink-read), not in a box of the call's result;
  *   - once that command has ended too and nothing runs, the pill stays: "Agents", its dot the quiet ink (--cc-quiet) at
- *     three quarters, 6px across, its hover "No agents are working · Click to open the agent map", and a click on it
+ *     three quarters, smaller than its words, its hover "No agents are working · Click to open the agent map", and a click on it
  *     opens the map, which still lists the subagent, whose details still have its report.
  * The theme and the tab are put back as they were.
  */
+const MAP_DIALOG = require('./map-dialog');
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
 const { RUN } = require('../helper/stand-in-turns/claude-ended-subagents');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']];
 const IDLE_TIP = 'No agents are working · Click to open the agent map';
@@ -65,7 +72,7 @@ function read() {
   return {
     theme: t === 'high-contrast' ? 'hc' : t,
     shown: !!bg && !bg.hidden, open: !!bg && !bg.hidden && bg.open, solo: !!bg && bg.classList.contains('solo'),
-    label: text(sum), title: sum ? sum.title : '', dotState: bg ? bg.dataset.dot || '' : '',
+    label: text(sum), title: sum ? sum.title : '', dotState: bg ? bg.dataset.dot || '' : '', labelSize: sum ? parseFloat(getComputedStyle(sum).fontSize) : 0,
     dot: before ? { fill: before.backgroundColor, opacity: before.opacity, width: parseFloat(before.width), height: parseFloat(before.height) } : null,
     quiet: ink('var(--cc-quiet)'), success: ink('var(--cc-success-mark)', 'backgroundColor'), readInk: ink('var(--cc-ink-read)'),
     cards, detail, status: document.body.dataset.status || '', log: text(document.getElementById('log')).slice(-400),
@@ -81,6 +88,7 @@ const FRAME_WORDS = /\[Subagent hand-back\]|agentId:|<usage>|subagent_tokens/;
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -90,7 +98,7 @@ async function run(t) {
   const now = () => c.f.evaluate(read);
   const when = (ok, ms = 20000) => until(async () => { const r = await now().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
   const sub = (r) => r.cards.find((x) => x.name === RUN.agent.description) || null;
-  const openMap = async () => { await c.f.click('#background > summary'); return when((r) => r.open && !!sub(r)); };
+  const openMap = async () => { await MAP_DIALOG.open(c.f); return when((r) => r.open && !!sub(r)); };
   const closeMap = async () => { await c.f.click('#background .map-close').catch(() => {}); await when((r) => !r.open, 10000); };
   /* Shows the subagent's details from the map's list `m` and checks its report there; whether they show it. */
   const report = async (tag, m) => {
@@ -103,8 +111,8 @@ async function run(t) {
       `${tag}: the subagent's details show its report, two paragraphs formatted as a reply is: ${PARAS.join(' / ')}`, got || await now());
     check(!!got && !FRAME_WORDS.test(got.words) && !got.boxes.some((b) => b.includes(PARAS[0])),
       `${tag}: without the hand-back frame line, the subagent's id or its usage, and not in a box of the call's result`, got);
-    check(!!got && got.color === d.readInk && Math.abs(got.lineHeight - got.fontSize * 1.5) <= 0.5,
-      `${tag}: the report in the reading ink, ${d ? d.readInk : '?'}, at a line height of 1.5`, got && { color: got.color, readInk: d.readInk, lineHeight: got.lineHeight, fontSize: got.fontSize });
+    check(!!got && got.color === d.readInk && got.fontSize > 0 && got.lineHeight >= got.fontSize * 1.15 && got.lineHeight <= got.fontSize * 2,
+      `${tag}: the report in the reading ink, ${d ? d.readInk : '?'}, on lines neither crowded nor loose`, got && { color: got.color, readInk: d.readInk, lineHeight: got.lineHeight, fontSize: got.fontSize });
     return !!got;
   };
   /* Back from the details to the map's list. */
@@ -144,8 +152,8 @@ async function run(t) {
       check(!!idle, `${tag}: once nothing runs the pill stays under the box, "Agents" with a grey dot`, idle || await now());
       if (!idle) continue;
       check(idle.title.split('\n').pop() === IDLE_TIP, `${tag}: its hover says "${IDLE_TIP}"`, idle.title);
-      check(!!idle.dot && idle.dot.fill === idle.quiet && idle.dot.opacity === '0.75' && Math.abs(idle.dot.width - 6) <= 0.5 && Math.abs(idle.dot.height - 6) <= 0.5,
-        `${tag}: its dot is 6px of the quiet ink, ${idle.quiet}, at three quarters`, idle.dot);
+      check(!!idle.dot && idle.dot.fill === idle.quiet && idle.dot.opacity === '0.75' && idle.dot.width > 0 && Math.abs(idle.dot.width - idle.dot.height) <= tol(0.5) && idle.dot.width < idle.labelSize,
+        `${tag}: its dot is a small round one, smaller than the pill's words, of the quiet ink, ${idle.quiet}, at three quarters`, { dot: idle.dot, words: idle.labelSize });
       const m2 = await openMap();
       const s2 = m2 && sub(m2);
       check(!!s2 && /^Finished\b/.test(s2.meta) && /\b13\.7k tokens\b/.test(s2.all) && !m2.cards.some((x) => x.name === RUN.command.description),

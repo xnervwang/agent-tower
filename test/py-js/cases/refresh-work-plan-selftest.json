@@ -1,0 +1,9 @@
+{
+ "script": "refresh-work-plan",
+ "args": [
+  "--selftest"
+ ],
+ "env": {
+  "TZ": "UTC"
+ }
+}

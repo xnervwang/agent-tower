@@ -92,7 +92,7 @@ test('the home page\'s information and chime buttons, after the approval mode, a
   assert.match(html, /#homeSound\.muted \{ opacity: 0\.4; text-decoration: line-through; \}/);
   const kit = fs.readFileSync(path.join(ROOT, 'media', 'kit.js'), 'utf8');
   assert.ok(html.includes(`<script nonce="n0nce">${kit}</script>`), 'the kit, whose chime the chime button plays as the chimes come back on');
-  assert.match(html, /kit: \(\) => window\.agentTowerKit \}\)/);
+  assert.match(html, /kit: \(\) => window\.agentTowerKit,\n  sketch: \{ row: /);
   assert.deepEqual(HOME.INFO_ROWS, [{ label: 'Session', value: 'no session id yet' }], "no conversation is started on the home page yet");
   assert.equal(HOME.INFO_TITLE, C.INFO_TITLE);
   assert.deepEqual([HOME.chimeTitle(true), HOME.chimeTitle(false)], [C.chimeTitle(true, 'Codex'), C.chimeTitle(false, 'Codex')]);

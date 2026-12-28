@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The arrow keys and Enter on the question cards chat.js draws on a Codex page, handled as on Codex's own card
- * (media/chat.js cxCardKey). Up and Down pick the previous or next answer and stop at either end; Down from the last
+ * (media/codex-chat.js cxCardKey). Up and Down pick the previous or next answer and stop at either end; Down from the last
  * answer moves to the box for your own answer, and Up from that box goes back to the last answer. Left and Right
  * switch between the questions of a card that has several. The question's text and the box handle their own keys,
  * and Enter on one of the card's buttons presses that button.
@@ -15,9 +15,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* A stand-in element with a class and tag for simple selectors (`.a`, `tag`, `input.a`), a parent, and focus(). */
 function maker(doc) {
@@ -37,7 +38,7 @@ function maker(doc) {
 }
 
 /* A Codex question card with `questions` questions (several shown one at a time), each with `answers` answers of type
-   `kind` ('radio' or 'checkbox'), and an Other box when `other` is set; chat.js's cxCardKey runs on it. */
+   `kind` ('radio' or 'checkbox'), and an Other box when `other` is set; codex-chat.js's cxCardKey runs on it. */
 function card({ questions = 1, answers = 3, kind = 'radio', other = true } = {}) {
   const doc = { activeElement: null };
   const mk = maker(doc);
@@ -78,10 +79,11 @@ function card({ questions = 1, answers = 3, kind = 'radio', other = true } = {})
   form.querySelectorAll = (sel) => (sel === '.q-field' ? fields.map((f) => f.field) : []);
   entry.showQuestion = (n) => { entry.qPage = n; };
   const a = PAGE.indexOf('  function cxShownField(ask) {');
-  const b = PAGE.indexOf('  /* Answers question `entry` with what its form holds', a);
-  assert.ok(a > 0 && b > a, 'chat.js has cxShownField to cxCardKey');
+  /* codex-chat.js holds them, cxShownField to cxPageArrow. */
+  const b = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function cxPageArrow(', a)) + 4;
+  assert.ok(a > 0 && b > a, 'codex-chat.js has cxShownField to cxCardKey');
   // eslint-disable-next-line no-new-func
-  const { cxCardKey } = new Function('AGENT', 'P', 'document', `${PAGE.slice(a, b)}\nreturn { cxCardKey };`)('Codex', P, doc);
+  const { cxCardKey } = new Function('AGENT', 'P', 'document', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(a, b)}\nreturn { cxCardKey };`)('Codex', P, doc);
   el.focus();
   const press = (key, target = doc.activeElement, more = {}) => {
     const e = { key, target, defaultPrevented: false, isComposing: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more,
@@ -187,13 +189,14 @@ test("on the question's text, in a text box, with a modifier held or on a folded
 });
 
 test('chat.js wires the card\'s arrows on a Codex page, lets them handle Left and Right on a card with several questions, and does not move on after an arrow\'s pick', () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) entry\.el\.addEventListener\('keydown', \(e\) => \{ if \(!cxCovered\(entry\.el\)\) cxCardKey\(entry, e\); \}\);/);
-  assert.match(PAGE, /\(entry\.ccTabs \? entry\.el : entry\.form\)\.addEventListener\('keydown', \(e\) => \{\n\s*\/\*[^\n]*\*\/\n\s*if \(AGENT === 'Codex' \|\| \(e\.key !== 'ArrowLeft' && e\.key !== 'ArrowRight'\)\) return;/);
+  assert.match(PAGE, /const cxCardKeys = hook\('askCardKeys'\);\n\s*if \(cxCardKeys\) cxCardKeys\(entry\);/);
+  assert.match(PAGE, /function askCardKeys\(entry\) \{\n\s*entry\.el\.addEventListener\('keydown', \(e\) => \{ if \(!cxCovered\(entry\.el\)\) cxCardKey\(entry, e\); \}\);/);
+  assert.match(PAGE, /\(entry\.ccTabs \? entry\.el : entry\.form\)\.addEventListener\('keydown', \(e\) => \{\n\s*\/\*[^\n]*\*\/\n\s*const cxArrows = hook\('ownCardArrows'\);\n\s*if \(\(cxArrows \? cxArrows\(\) : false\) \|\| \(e\.key !== 'ArrowLeft' && e\.key !== 'ArrowRight'\)\) return;/);
   assert.match(PAGE, /if \(!t \|\| t\.type !== 'radio' \|\| !t\.checked \|\| t\.dataset\.other \|\| entry\.qPage >= boxes\.length - 1 \|\| entry\.cxArrowPick\) return;/);
 });
 
 test("Enter on one of a Codex question card's buttons presses that button, as on Codex's card; other pages keep their existing rule", () => {
   const block = PAGE.slice(PAGE.indexOf("const can = ask && (ask.ccTabs ? !ask.submit.disabled : !!ask.form.querySelector('input:checked'));"));
-  assert.match(block, /^[^\n]*\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(AGENT === 'Codex' && !!ask && !!at && at\.tagName === 'BUTTON' && ask\.el\.contains\(at\)\) return;\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*const ownButton = AGENT !== 'Codex' && !!ask && !!at && at\.tagName === 'BUTTON' && at !== ask\.submit;/,
+  assert.match(block, /^[^\n]*\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(LOOK === 'codex' && !!ask && !!at && at\.tagName === 'BUTTON' && ask\.el\.contains\(at\)\) return;\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*const ownButton = LOOK === 'panel' && !!ask && !!at && at\.tagName === 'BUTTON' && at !== ask\.submit;/,
     'checked before the card answers, and without preventDefault, so that the browser presses the button');
 });

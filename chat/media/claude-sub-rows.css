@@ -75,28 +75,28 @@ body[data-agent="Claude Code"] .tool.agent-prompt.agent-row > .tool-head .tool-s
 /* The subagent filter's button on a Claude Code or OpenCode page, as on the Claude Code panel: once no subagent runs, a
    text button as tall as its row with no fill at rest; its fill is 20px high while one runs; its focus ring 1px outside
    it, as the task pill's beside it. */
-body:not([data-agent="Codex"]) #tools #subBtn:not(.runs) {
+body[data-look="panel"] #tools #subBtn:not(.runs) {
   height: 26px;
   line-height: 26px;
 }
-body:not([data-agent="Codex"]) #tools #subBtn:not(.runs):not(.filtered):not(:hover) {
+body[data-look="panel"] #tools #subBtn:not(.runs):not(.filtered):not(:hover) {
   background: transparent;
 }
-body:not([data-agent="Codex"]) #tools #subBtn.runs {
+body[data-look="panel"] #tools #subBtn.runs {
   height: 20px;
   line-height: 20px;
 }
-body:not([data-agent="Codex"]) #tools #subBtn:focus-visible {
+body[data-look="panel"] #tools #subBtn:focus-visible {
   outline-offset: 1px;
 }
 /* On a Claude Code or OpenCode page it has no margin: the row's gap alone separates it from its neighbours. */
-body:not([data-agent="Codex"]) #tools #subBtn {
+body[data-look="panel"] #tools #subBtn {
   margin: 0;
 }
 
 /* The second line of a subagent's or a task's row in the agent map on a Claude Code or OpenCode page, one line cut
    short with an ellipsis, as the Claude Code panel's rows have it, not broken inside a word. */
-body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums) {
+body[data-look="panel"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums) {
   display: block;
   overflow: hidden;
   white-space: nowrap;
@@ -108,31 +108,31 @@ body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .m
    a child row on the Claude Code panel's new look: the title takes the width its time leaves on the first line; the
    second line, which gives way first and is cut with an ellipsis, has the tokens at its right. On a narrow page the
    title keeps the width that the tokens took in their own column. */
-body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row {
+body[data-look="panel"] :is(.map-tree, .map-tasks) .map-card.map-row {
   display: flex;
   flex-flow: row wrap;
   align-items: baseline;
   column-gap: 10px;
   row-gap: 0;
 }
-body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row::after {
+body[data-look="panel"] :is(.map-tree, .map-tasks) .map-card.map-row::after {
   content: "";
   order: 1;
   width: 100%;
 }
-body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-line {
+body[data-look="panel"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-line {
   flex: 1 1 0;
   min-width: 0;
 }
-body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta.map-nums {
+body[data-look="panel"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta.map-nums {
   display: contents;
 }
-body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums) {
+body[data-look="panel"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums) {
   order: 2;
   flex: 1 1 0;
   min-width: 0;
 }
-body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-nums > .map-part:not(:first-child) {
+body[data-look="panel"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-nums > .map-part:not(:first-child) {
   order: 2;
   flex: none;
 }

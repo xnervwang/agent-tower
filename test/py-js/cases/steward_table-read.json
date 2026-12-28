@@ -1,0 +1,221 @@
+{
+  "module": "steward_table",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": ""
+  },
+  "files": {
+    "s1/stewards.json": "{\"version\":4,\"rev\":7,\"stewards\":{\"11111111-1111-4111-8111-111111111111\":{\"manages\":[\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\",\"bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb\"],\"names\":{\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\":\"Build\"},\"at\":1,\"title\":\"Lead\"},\"22222222-2222-4222-8222-222222222222\":{\"manages\":[\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\"],\"at\":2,\"title\":\"Watcher\",\"all\":true,\"ticked\":[\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\"]}},\"leads\":{\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\":{\"lead\":\"11111111-1111-4111-8111-111111111111\",\"term\":3,\"at\":10,\"why\":\"takeover\",\"was\":\"22222222-2222-4222-8222-222222222222\"}},\"tickets\":{\"22222222-2222-4222-8222-222222222222 aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\":{\"at\":40,\"term\":3}}}\n",
+    "s2/stewards.json": "{\"version\": 4, \"stew",
+    "s4/stewards.json.lock/held": "",
+    "s5/stewards.json": "[1, 2]",
+    "s6/stewards.json": "null",
+    "s7/stewards.json": "{\"version\": 4.0, \"stewards\": {\"11111111-1111-4111-8111-111111111111\": {\"manages\": [\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\"], \"at\": NaN, \"allSince\": Infinity, \"since\": {\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\": -Infinity}, \"title\": \"NaN and Infinity\"}}, \"leads\": {\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\": {\"lead\": \"11111111-1111-4111-8111-111111111111\", \"term\": NaN, \"at\": Infinity}}}",
+    "s8/stewards.json": "{NaN: 1}",
+    "s9/stewards.json": "﻿{\"version\":4,\"rev\":7,\"stewards\":{\"11111111-1111-4111-8111-111111111111\":{\"manages\":[\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\",\"bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb\"],\"names\":{\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\":\"Build\"},\"at\":1,\"title\":\"Lead\"},\"22222222-2222-4222-8222-222222222222\":{\"manages\":[\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\"],\"at\":2,\"title\":\"Watcher\",\"all\":true,\"ticked\":[\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\"]}},\"leads\":{\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\":{\"lead\":\"11111111-1111-4111-8111-111111111111\",\"term\":3,\"at\":10,\"why\":\"takeover\",\"was\":\"22222222-2222-4222-8222-222222222222\"}},\"tickets\":{\"22222222-2222-4222-8222-222222222222 aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\":{\"at\":40,\"term\":3}}}",
+    "s10/stewards.json": "\"just a string\"",
+    "s11/stewards.json/inner": "",
+    "s12/stewards.json": "{\"stewards\": {\"11111111-1111-4111-8111-111111111111\": {\"manages\": [\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\"], \"at\": NaN, \"title\": \"NaN \\\"Infinity\\\" -Infinity \\\\\"}}, \"x\": [NaN, Infinity, -Infinity]}",
+    "s13/stewards.json": "[1NaN]",
+    "s14/stewards.json": "[-NaN]",
+    "s15/stewards.json": "[1, Infinity1]",
+    "s16/stewards.json": " {\"stewards\": {}} \n\t",
+    "s17/stewards.json": "{\"a\": 1} x",
+    "s18/stewards.json": "{\"stewards\": {\"11111111-1111-4111-8111-111111111111\": {\"manages\": [\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\"], \"at\": 1}}, \"version\": true}",
+    "s19/stewards.json": "{\"stewards\": {\"11111111-1111-4111-8111-111111111111\": {\"manages\": [\"aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\"], \"at\": 1, \"title\": \"\\ud83d\\ude00 pair and lone \\ud83d\"}}, \"version\": 1e2}"
+  },
+  "calls": [
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s1"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s2"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s3"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s4"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s5"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s6"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s7"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s8"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s9"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s10"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s11"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s12"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s16"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s18"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        "{ROOT}/s19"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s1/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s2/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s3/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s5/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s6/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s8/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s9/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s10/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s11/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s13/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s14/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s15/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s16/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s17/stewards.json"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/s1"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        5
+      ]
+    }
+  ]
+}

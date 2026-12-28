@@ -13,8 +13,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const F = require('../../media/claude-diff-fold.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const LINE = "    const page = await fetch('https://example.com/api/v2/items/list?page=1&size=20', options);";
 
 class Text { constructor(v) { Object.assign(this, { nodeType: 3, nodeValue: String(v), parentNode: null }); } get textContent() { return this.nodeValue; } }

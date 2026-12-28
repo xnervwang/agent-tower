@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data": "a file\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not noted: the titling record could not be written ([WinError 183] Cannot create a file when that file already exists: '{ROOT}/data').\n"
+}

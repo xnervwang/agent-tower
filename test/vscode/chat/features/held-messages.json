@@ -1,0 +1,15 @@
+{
+  "id": "held-messages",
+  "what": "A message of your own sent during a turn, held at the end of the conversation with Queued: Remove from queue, Edit and Send now on hover, Edit putting its words back in the box, Send now stopping the turn so that it goes at once and turns into the message, Esc dropping it with its words back in the empty box and a line saying it was not sent",
+  "steps": [
+    "supervisor-message"
+  ],
+  "looks": [
+    "sm2b-own-queued-hover",
+    "sm2c-own-sent-now",
+    "sm2d-own-unsent-back"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

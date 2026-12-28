@@ -8,8 +8,8 @@
  * model the messages still waiting when a turn ends as one message, a notice and then what the user typed with nothing
  * between them; the line says where the notice stops. Here: the notices the supervisors service sends end with it once;
  * a chat page draws a notice without it, and a history record of a notice with the user's words after it as the notice
- * and then the user's message; the shared Python reads the user's words after it (peeking.py user_said) and does not
- * take such a turn for one a notice began (plan_common.py steward_notice).
+ * and then the user's message; the plugin's scripts read the user's words after it (peeking.js user_said) and do not
+ * take such a turn for one a notice began (plan_common.js steward_notice).
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -18,7 +18,7 @@ const path = require('path');
 const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
 const SUP = S(1), M = S(2);
 
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, tmp, root }) => {
   const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
   const notices = require(path.join(root, 'chat', 'src', 'notices.js'));
@@ -76,9 +76,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([queued && queued.text, busy.queued.length], [NOTICE, 0], 'a notice queued behind the turn shows without the end line, and its row goes when the turn takes it up');
   }
 
-  /* ── The shared Python ── */
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the shared Python\'s reading of the end line was not checked'); return; }
+  /* ── The plugin's scripts ── */
   const hooks = path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks');
   const transcript = path.join(tmp('notice-end-transcript'), 't.jsonl');
   const row = (texts, at) => JSON.stringify({ type: 'user', timestamp: at, message: { role: 'user', content: texts.map((text) => ({ type: 'text', text })) } });
@@ -87,14 +85,15 @@ module.exports = async ({ eq, note, tmp, root }) => {
     row([`${withEnd(NOTICE)}\n`, SAID], '2026-01-15T09:01:00.000Z'),
   ].join('\n') + '\n');
   const script = [
-    'import json, sys', `sys.path.insert(0, ${JSON.stringify(hooks)})`, 'import peeking, plan_common',
-    'n = sys.argv[2]',
-    'print(json.dumps({"end": plan_common.NOTICE_END, "said": peeking.user_said(sys.argv[1]),',
-    '  "alone": plan_common.steward_notice(n), "joined": plan_common.steward_notice(n + "\\n\\n" + sys.argv[3])}))',
+    'const path = require("path");', `const H = ${JSON.stringify(hooks)};`,
+    'const peeking = require(path.join(H, "peeking.js")), plan_common = require(path.join(H, "plan_common.js"));',
+    'const n = process.argv[2];',
+    'process.stdout.write(JSON.stringify({ end: plan_common.NOTICE_END, said: peeking.user_said(process.argv[1]),',
+    '  alone: plan_common.steward_notice(n), joined: plan_common.steward_notice(n + "\\n\\n" + process.argv[3]) }));',
   ].join('\n');
-  const r = cp.spawnSync(python, ['-B', '-c', script, transcript, withEnd(NOTICE), SAID], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  const r = cp.spawnSync(process.execPath, ['-e', script, transcript, withEnd(NOTICE), SAID], { encoding: 'utf8' });
   let got = null;
   try { got = JSON.parse(r.stdout); } catch (_) { got = { error: (r.stderr || r.stdout || '').slice(-400) }; }
   eq([got.end === NOTICE_END, got.said, got.alone, got.joined], [true, [['2026-01-15 09:01:00', SAID]], true, false],
-    'the Python has the same end line, steward-peek.py --said finds the user\'s words after a notice, and a turn they began is not a notice\'s');
+    'the scripts have the same end line, steward-peek.js --said finds the user\'s words after a notice, and a turn they began is not a notice\'s');
 };

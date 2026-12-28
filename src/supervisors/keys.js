@@ -7,7 +7,7 @@
  * How the supervisors table (src/supervisors/table.js) and the relay (src/supervisors/relay.js) name a conversation, a
  * managed one and a supervisor alike. A Claude Code conversation is its session id in lower case, as every build has written it; a
  * conversation of another agent that registers with Agent Tower is `<source id>:<session id>`, the session id unchanged,
- * since OpenCode's ids are case sensitive. hooks/steward_table.py checks keys with the same pattern.
+ * since OpenCode's ids are case sensitive. hooks/steward_table.js checks keys with the same pattern.
  *
  * A Windows file name cannot contain a colon. The plan of a conversation is the path its source gives (planPathOf), and
  * the table keeps that path: Claude Code Plus keeps one only for another agent's conversation, Agent Tower for every
@@ -26,18 +26,23 @@
  */
 const path = require('path');
 const sourceIds = require('../source-ids');
+const engineRegistry = require('../engines/registry');
 
 /* A Claude Code session id. */
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const CLAUDE = 'claude-code';
+/* The source id of the agent whose conversations are keyed by session id alone (src/engines/registry.js bareKey). */
+const CLAUDE = engineRegistry.ENGINES.find((d) => d.bareKey).sourceIds[0];
 /* The session id may be anything the chat pages accept in a conversation's URI (sessionOfUri in
    chat/src/host/agenttower-source.js); Agent Tower's docs/protocol.md, "Conversation keys and the supervisors' table", has the
    same pattern. */
 const KEY = /^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$/;
-const OTHER_SOURCES = ['codex', ...sourceIds.OPENCODE_IDS];
+/* Antigravity's session ids are UUIDs, as Claude Code's are, so its conversations are told apart only by their key.
+   Tables older than version 5 do not hold Antigravity back as they do Codex (table.js NEW_IN_5): builds that do not know
+   it keep its keys when they write the table, so "all" in a version 5 table covers its conversations. */
+const OTHER_SOURCES = Object.freeze(engineRegistry.ENGINES.filter((d) => !d.bareKey).flatMap((d) => d.sourceIds));
 /* Source names for a conversation that Agent Tower lists without a label. */
-const LABELS = Object.assign({ codex: 'Codex' }, ...sourceIds.OPENCODE_IDS.map((id) => ({ [id]: 'OpenCode' })));
+const LABELS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.filter((d) => !d.bareKey).flatMap((d) => d.sourceIds.map((id) => [id, d.label]))));
 
 function keyOf(sourceId, sessionId) {
   const id = String(sessionId || '');
@@ -57,6 +62,14 @@ function parse(key) {
 const isClaude = (key) => typeof key === 'string' && SESSION.test(key);
 const isOther = (key) => typeof key === 'string' && !SESSION.test(key) && KEY.test(key) && !key.startsWith(CLAUDE + ':');
 const allowed = (key) => isOther(key) && OTHER_SOURCES.includes(parse(key).sourceId);
+/* The other agents whose supervisors ask with steward-relay.js from a shell tool, as Claude Code's do, and have no
+   supervise_* tools. */
+const SCRIPT_SOURCES = Object.freeze(['antigravity']);
+/* The relay script a supervisor named by `key` runs, as its skill names it: the plugins of Claude Code and of the
+   others of SCRIPT_SOURCES run their scripts on Node. */
+const relayScript = () => 'steward-relay.js';
+/* Whether supervisor `key` asks with the supervise_* tools: another agent's, other than those of SCRIPT_SOURCES. */
+const usesTools = (key) => isOther(key) && !SCRIPT_SOURCES.includes(parse(key).sourceId);
 
 function managedId(x) {
   if (typeof x !== 'string') return '';
@@ -77,7 +90,7 @@ function planFileOk(key, file) {
 const labelOf = (key) => { const p = parse(key); return p ? LABELS[p.sourceId] || p.sourceId : ''; };
 
 /* File name for conversation `key`: its session id for a Claude Code conversation, `<source id>__<session id>` for
-   another agent's, '' for a key that is not well formed. hooks/steward_table.py file_name,
+   another agent's, '' for a key that is not well formed. hooks/steward_table.js file_name(),
    copied from Agent Tower, names them the same way. */
 function fileNameOf(key) {
   const k = managedId(key);
@@ -94,5 +107,5 @@ function fileNamesOf(key) {
   return [name, ...sourceIds.OPENCODE_IDS.filter((id) => id !== p.sourceId).map((id) => `${id}__${p.sessionId}`)];
 }
 
-module.exports = { CLAUDE, SESSION, KEY, OTHER_SOURCES, LABELS, keyOf, parse, isClaude, isOther, allowed, managedId, current, planFileOk,
-  labelOf, fileNameOf, fileNamesOf };
+module.exports = { CLAUDE, SESSION, KEY, OTHER_SOURCES, LABELS, SCRIPT_SOURCES, keyOf, parse, isClaude, isOther, allowed, usesTools, relayScript, managedId,
+  current, planFileOk, labelOf, fileNameOf, fileNamesOf };

@@ -30,15 +30,15 @@ function conversation(model, effort) {
     effort,
     calls,
     options: () => (EFFORTS[c.modelName] && EFFORTS[c.modelName].length ? [{ id: 'effort', value: c.effort, values: EFFORTS[c.modelName].map((v) => ({ value: v, name: v })) }] : []),
-    async setModel(m) { calls.push(['setModel', m.id]); c.modelName = m.id; c.effort = EFFORTS[m.id].length ? 'default' : ''; },
-    async setOption(id, v) { calls.push(['setOption', id, v]); if (id === 'effort') c.effort = v; },
+    async setModel(m, how) { calls.push(['setModel', m.id]); c.how = how; c.modelName = m.id; c.effort = EFFORTS[m.id].length ? 'default' : ''; },
+    async setOption(id, v, o) { calls.push(['setOption', id, v]); c.optionHow = o; if (id === 'effort') c.effort = v; },
     preferEffort(v) { calls.push(['preferEffort', v]); },
     on() { return () => {}; },
   };
   return c;
 }
 
-function setup(t, { open = null, state = 'stopped', keep } = {}) {
+function setup(t, { open = null, state = 'stopped', keep, engineOf } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-set-model-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const files = createModelFiles({ dir: () => dir, models: () => [A, B, C], now: () => 1765555200000 });
@@ -54,6 +54,7 @@ function setup(t, { open = null, state = 'stopped', keep } = {}) {
     language: () => 'en',
     now: () => 1765555300000,
     log: (l) => lines.push(l),
+    ...(engineOf ? { engineOf } : {}),
   });
   return { s, dir, files, notices, lines, kept, read: () => JSON.parse(fs.readFileSync(path.join(dir, `${ID}.model.json`), 'utf8')) };
 }
@@ -64,6 +65,8 @@ test('open here: the model and the effort change as when the user picks them', a
   const r = await s.s.setModel(ID, { model: B.id, effort: 'max', by: BY, shown: true });
   assert.deepEqual(r, { outcome: 'set', reason: '', model: B.id, effort: 'max', label: 'Model B', from: { model: A.id, effort: 'low' } });
   assert.deepEqual(conv.calls, [['setModel', B.id], ['setOption', 'effort', 'max']]);
+  assert.deepEqual([conv.how, conv.optionHow], [{ forNew: false }, { forNew: false }],
+    'for this conversation alone: neither the model nor the effort is saved as the default for new conversations');
   assert.deepEqual([s.read().model, s.read().effort, s.read().change], [B.id, 'max', { by: BY.key, byTitle: BY.title, at: 1765555300000, from: { model: A.id, effort: 'low' } }]);
   assert.deepEqual(s.notices, ['Supervisor "Codex lead" changed the model of "Docs pass" to Model B, effort max, as you asked.']);
   assert.match(s.lines[0], /^the supervisor Codex lead changed the model of ses_0000000000SETMODEL001 to amazon-bedrock\/model-b, effort max, from amazon-bedrock\/model-a low$/);
@@ -224,4 +227,19 @@ test('the notice of a change kept while no window showed the conversation names 
   files.write(TH, conv);
   assert.deepEqual(notices, ['Supervisor "Codex lead" changed the model of "Import bank statements" to GPT-5.1, effort low, as you asked.'],
     'the conversation\'s title, not its id');
+});
+
+test("a conversation whose agent this window does not know is refused and logged, and nothing is written or kept", async (t) => {
+  for (const [how, engineOf] of [['answers no engine', () => ''], ['throws', () => { throw new Error('gone'); }]]) {
+    const s = setup(t, { open: conversation(A.id, 'low'), engineOf });
+    const r = await s.s.setModel(ID, { model: B.id, effort: 'max', by: BY, shown: true });
+    assert.deepEqual([r.outcome, r.reason], ['refused', 'no agent here knows this conversation'], `engineOf ${how}`);
+    assert.ok(s.lines.includes(`a model change for ${ID}: no engine here knows the conversation`), JSON.stringify(s.lines));
+    assert.equal(fs.existsSync(path.join(s.dir, `${ID}.model.json`)), false, 'no model file is written');
+    assert.deepEqual([s.kept, s.notices], [[], []], 'nothing is kept and nobody is told');
+  }
+  const words = async (engineOf) => (await setup(t, { engineOf }).s.setModel('not an id!', { model: B.id, by: BY })).reason;
+  assert.deepEqual([await words(() => ''), await words(() => 'antigravity'), await words(() => 'opencode'), await words(() => 'codex')],
+    ['that is not a conversation id', 'that is not an Antigravity conversation id', 'that is not an OpenCode conversation id', 'that is not a Codex conversation id'],
+    "an id that is no conversation's names the agent only when it is known");
 });

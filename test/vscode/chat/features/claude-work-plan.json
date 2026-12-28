@@ -1,0 +1,16 @@
+{
+  "id": "claude-work-plan",
+  "what": "Claude Code's work plan plugin, agent-work-plan@agent-tower: registered at start, not beside another copy of it that Claude Code loads, what the token mode gives it, with agentTower.chat.tellClaudeYourTimeZone in Custom, the commands to install it and stop loading it, and its removal by the uninstall hook",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.tellClaudeYourTimeZone",
+    "agentTower.chat.claude.detachedEndNotices"
+  ],
+  "commands": [
+    "agentTower.chat.installClaudeWorkPlanPlugin",
+    "agentTower.chat.stopLoadingClaudeWorkPlanPlugin"
+  ],
+  "views": [],
+  "notInWindow": "The window test's only claude program is a stand-in that plays one turn of three calls (claude-tool-rows), so no step checks the plugin a conversation registers. chat/test/claude-workplan/index.test.js covers the registration and the other copies against a stand-in claude program, chat/test/host/claude-work-plan.test.js what the window writes for the hooks under each token mode and the two commands, test/parts/73b-uninstall-hook.js the removal."
+}

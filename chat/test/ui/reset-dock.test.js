@@ -21,9 +21,10 @@ const S = require('../../media/claude-card-states.js');
 const RailOver = require('../../media/rail-over.js');
 const Room = require('../../media/claude-ask-room.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const resetDock = () => require('../../media/reset-dock.js');
 
 /* ---------- the states of the request cards across a reset ---------- */
@@ -248,7 +249,8 @@ test('once the view is drawn the rail is measured again; with no rail or states 
 
 const rect = (top, height) => ({ top, height, bottom: top + height });
 function railStage() {
-  const ids = { log: { id: 'log' }, bottom: { id: 'bottom', classList: classes() }, status: { id: 'status' } };
+  /* The bar at the window's foot, far under the rail. */
+  const ids = { log: { id: 'log' }, bottom: { id: 'bottom', classList: classes(), getBoundingClientRect: () => rect(800, 60) }, status: { id: 'status' } };
   const style = new Map();
   ids.middle = { id: 'middle', getBoundingClientRect: () => rect(60, 800) };
   ids.rail = { id: 'rail', hidden: false, offsetHeight: 166, classList: classes(), getBoundingClientRect: () => rect(300, 166),
@@ -295,7 +297,9 @@ test('chat.js clears the dock in its reset alone, before it forgets its rows, an
   assert.ok(reset.indexOf('resetDock.after()') > reset.indexOf('log.replaceChildren();'));
   assert.equal(PAGE.split('resetDock.before(').length, 2, 'and nowhere else');
   assert.doesNotMatch(PAGE, /querySelectorAll\(':scope > \.question\.docked'\)/, 'chat.js does not take cards out of the dock with a selector of its own');
-  assert.match(PAGE, /const resetDock = window\.ResetDock \? window\.ResetDock\.create\(\{ dock, entries: \(\) => nodes\.values\(\), states: CS, rail: RO, room: window\.ClaudeAskRoom \|\| null, perch: PERCH, doc: document \}\) : null;/);
+  assert.match(PAGE, /const resetDock = window\.ResetDock \? window\.ResetDock\.create\(\{ dock, entries: \(\) => nodes\.values\(\), states: CS, rail: RO \|\| \(CT && CT\.rail\) \|\| null, room: window\.ClaudeAskRoom \|\| null, perch: PERCH, doc: document \}\) : null;/,
+    'the rail measured is the page\'s, or on a Codex page its timeline\'s (codex-timeline.js rail)');
+  assert.ok(PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const CT = '), 'made after the Codex timeline');
   assert.ok(PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const CS = ') && PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const PERCH = '), 'made after the parts it clears');
   assert.match(PAGE, /else if \(RO && \(item\.kind === 'permission' \|\| item\.kind === 'question' \|\| item\.kind === 'dialog'\)\) RO\.request\(entry\);/,
     'a dialog card (an MCP server\'s form, Continue or Stop) keeps the rail off it as a request\'s does');

@@ -1,0 +1,21 @@
+{
+ "agent": "antigravity",
+ "script": "plan-mcp",
+ "args": [],
+ "env": {
+  "HOME": "{ROOT}/home",
+  "USERPROFILE": "{ROOT}/home",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+  "AGENT_TOWER_ANTIGRAVITY_PANEL": "",
+  "PYTHONIOENCODING": "utf-8"
+ },
+ "mask": [
+  "\\b1[0-9]{9}\\.[0-9]+\\b",
+  "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d:\\d\\d)",
+  "[0-9a-f]{32}"
+ ],
+ "stderr": "ignore",
+ "stdin": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"ping\"}\n{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"initialize\", \"params\": [\"x\"]}\n{\"jsonrpc\": \"2.0\", \"id\": 3, \"method\": \"ping\"}\n"
+}

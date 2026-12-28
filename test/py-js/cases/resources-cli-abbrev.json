@@ -1,0 +1,23 @@
+{
+ "script": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "args": [
+  "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+  "add",
+  "{ROOT}/data",
+  "--k",
+  "dir",
+  "--no",
+  "via abbreviations"
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ],
+ "files": {
+  "data/keep.txt": "x"
+ }
+}

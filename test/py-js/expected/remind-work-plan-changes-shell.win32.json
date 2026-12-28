@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"A\", \"state\": \"todo\"}]}",
+  "data/5e000000-0000-0000-0000-000000000001.turn": "{\"prompt\": \"t1\", \"began\": 1766361600.25, \"changes\": 2, \"reminded\": true, \"notice\": false, \"peer\": false, \"calls\": 2}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolBatch\", \"additionalContext\": \"This turn has started working, and no row of the work plan is `doing`. Mark the one you are working on before going on - or, if this is new work the user asked for or something they asked you to look into, add it as `doing`:\\n  <run plan-row> '{ROOT}/data\\\\5e000000-0000-0000-0000-000000000001.json' set <row> doing\\n  <run plan-row> '{ROOT}/data\\\\5e000000-0000-0000-0000-000000000001.json' add doing TITLE [--under <row>]\\nThe tree beside this conversation shows `doing` while the work runs, which is the only time it is any use. This is said once per turn.\"}}\n"
+}

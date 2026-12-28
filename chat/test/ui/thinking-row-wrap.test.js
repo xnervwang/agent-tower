@@ -16,8 +16,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
 
 test('a thinking row breaks only after its time, its delay, the dot and its model, on every page', () => {
@@ -50,7 +51,7 @@ test("a hook's feedback and a notice, drawn as a thinking row, keep their own wr
 
 test('in a narrow log a Codex page\'s thinking row leaves out its model, like the time line under the reply', () => {
   const CODEX = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-timeline.css'), 'utf8');
-  const narrow = /@container \(max-width: (\d+)px\) \{\n  body\[data-agent="Codex"\] details\.reasoning:not\(\.aside\) > summary > \.call-figures \{\n    display: none;\n  \}\n  body\[data-agent="Codex"\] details\.reasoning:not\(\.aside\) > summary > \.time \{\n    margin-right: 8px;\n  \}\n\}/.exec(CODEX);
+  const narrow = /@container \(max-width: (\d+)px\) \{\n  body\[data-look="codex"\] details\.reasoning:not\(\.aside\) > summary > \.call-figures \{\n    display: none;\n  \}\n  body\[data-look="codex"\] details\.reasoning:not\(\.aside\) > summary > \.time \{\n    margin-right: 8px;\n  \}\n\}/.exec(CODEX);
   assert.ok(narrow, 'the model and the "·" before it go, so no "·" is left to end a line, and the time keeps room before the words');
   assert.match(CSS, /\ndetails\.reasoning \.time:has\(\+ \.elapsed\) \{\n  margin-right: 0;/, 'the time has no margin of its own before the hidden delay');
   const reply = /@container \(max-width: (\d+)px\) \{\n  body \.msg\.reply\.tl:not\(\.remark\) > \.meta :is\(\.figures, \.call-figures\) > :is\(\.fig\.cost, \.fig\.modelName\)/.exec(CSS);

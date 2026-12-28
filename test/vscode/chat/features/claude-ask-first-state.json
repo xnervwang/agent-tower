@@ -1,0 +1,19 @@
+{
+  "id": "claude-ask-first-state",
+  "what": "A Claude Code request that comes before the conversation's first message, as the Claude Code panel's new look shows it: the card says under its command's box what the call says it does (the input's description), in the card's quiet ink, though no row of the call is there; the conversation does not run, its message box reading 'Ask Claude' beside the send button, with no stop button and no working line, while the status bar says a conversation needs the user; the empty page, its mark and its words, stays over the card and ends at the card's top; the same in Light Modern; once No answers it and its card stays as a row, the auto mode line and the empty page go in that frame though the program writes nothing, the conversation still does not run and the status bar no longer says it needs the user",
+  "steps": [
+    "claude-ask-first-state"
+  ],
+  "looks": [
+    "claude-ask-first-state-01-dark",
+    "claude-ask-first-state-02-light",
+    "claude-ask-first-state-03-answered-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

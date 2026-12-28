@@ -176,7 +176,7 @@ var agentTowerKit = (function () {
    * it. The conversation the text belongs to is never linked, nor any other with its title.
    */
   var LQ = '\u300C', RQ = '\u300D';
-  var MARKS = /(?:\uD83D\uDC51|\uD83D\uDECE|\uD83D\uDCE9|\u2709)[\uFE0E\uFE0F]?/g;
+  var MARKS = /(?:\uD83D\uDC51|\uD83D\uDECE|\uD83D\uDD14|\uD83D\uDCE9|\u2709)[\uFE0E\uFE0F]?/g;
   var PLACEHOLDERS = { '(untitled)': 1, 'untitled': 1, 'new chat': 1, 'new session': 1, 'new conversation': 1 };
   var UUID = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g;
   var SHORT = /[0-9a-fA-F]{8}/g;
@@ -194,7 +194,8 @@ var agentTowerKit = (function () {
   var SKIP = { pre: 1, a: 1, input: 1, textarea: 1, select: 1, button: 1, script: 1, style: 1 };
   var own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
 
-  /* `title` without the crown, envelope or bell, as withoutMarks() in src/title-marks.js. */
+  /* `title` without the envelope, the hourglass, or the crown or bell of an earlier build, as withoutMarks() in
+     src/title-marks.js. */
   function withoutMarks(title) {
     var s = String(title == null ? '' : title);
     MARKS.lastIndex = 0;

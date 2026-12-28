@@ -1,0 +1,90 @@
+{
+ "module": "tell-time-zone",
+ "agent": "codex",
+ "env": {
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000"
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": " 5e000000-0000-0000-0000-000000000000\n"
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": "not an id"
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {},
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": null
+    },
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000"
+    },
+    ""
+   ]
+  },
+  {
+   "function": "told_file",
+   "kwargs": {
+    "payload": {
+     "session_id": "5e000000-0000-0000-0000-000000000000"
+    },
+    "directory": "{ROOT}/e"
+   }
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000"
+    }
+   ]
+  },
+  {
+   "function": "told_file",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000"
+    },
+    null
+   ]
+  },
+  {
+   "function": "told_file"
+  }
+ ]
+}

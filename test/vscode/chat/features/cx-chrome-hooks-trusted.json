@@ -1,0 +1,15 @@
+{
+  "id": "cx-chrome-hooks-trusted",
+  "what": "Review hooks in a Codex conversation's message box while the work plan's hook waits for trust, which goes from the page open since before once Trust the Work Plan Hooks in Codex has trusted it, the page not opened again",
+  "steps": [
+    "cx-chrome"
+  ],
+  "looks": [
+    "cxc5-codex-hooks-trusted"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.trustCodexWorkPlanHooks"
+  ],
+  "views": []
+}

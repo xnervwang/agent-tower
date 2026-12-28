@@ -45,12 +45,35 @@
  * deps.home() says so (modelState 'loading' or 'failed', with `later` settling once they are listed or could not be,
  * when the page is told again), and the page's Retry loading models (homeRetryModels) tells it again. Its centre stays
  * empty: the page draws no Codex mark.
+ *
+ * On every agent's home page the message takes pictures, as a conversation's page does (media/home-attach.js): pasted
+ * into the box, image files dropped from the system, picked with "+" (Codex's Files and folders, the images of what it
+ * picks; elsewhere a "+" at the box's bottom left with Attach file, VS Code's open dialog, homeAttachPick, which takes
+ * what a drop from the system takes, takeAttached), dragged
+ * from VS Code's Explorer (homeDropFiles: on Codex's home page taken as files picked there, on another's made @
+ * references as a conversation's page makes them, takeRefs), and drawn
+ * with Sketch (media/sketch.js), whose row is in Codex's "+", "@" and "/" and in the other "+", and whose editor's
+ * files the page loads from the extension the first time it opens (sketchParts(), `chatUri`). They go with the
+ * message that starts the conversation (deps.start `images`), as many and as large as a conversation's page sends. A PDF
+ * or a text file dropped from the system or picked with Attach file goes with it too (`documents`, every file dropped
+ * on Codex's home page), and the @
+ * references its words still name (`files`). A drag of files VS Code took from the page because Shift was not held
+ * (homeDropHint) has VS Code say to hold Shift, naming the agent New Conversation starts, as a conversation's page has
+ * it said (src/ui/chat-panel.js dropHint).
  */
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
+const newSettings = require('./new-settings');
 const openingSplash = require('../ui/opening-splash');
+const pageFiles = require('../ui/page-files');
+const { pageUri } = require('../../../src/page-mark');
+const homeAttach = require('../../media/home-attach.js');
+const composer = require('../../media/composer.js');
+const mentions = require('./mentions');
+const { pickedDocument } = require('./picked-files');
+const engineRegistry = require('../../../src/engines/registry');
 
 const VIEW = 'agentTower.chat.sidebar';
 const VIEW_SECONDARY = 'agentTower.chat.sidebarSecondary';
@@ -101,45 +124,52 @@ const INFO = require('../../media/composer.js').INFO_TITLE;
 /* The page files Codex's home page runs, embedded in the page: it loads no file of its own. The message box's keys are
    those of a conversation's page (composer.js, enter-keys.js, codex-cmds.js). */
 const MEDIA = path.join(__dirname, '..', '..', 'media');
+/* Sketch's entry and the home page's pictures come last: sketch.js reads the addresses of the editor's files from its
+   own tag's data-sketch, as on a conversation's page. */
+const EMBEDDED = Object.freeze(['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'composer.js', 'enter-keys.js', 'codex-cmds.js', 'signin-page.js', 'codex-signin.js', 'codex-mcp-reauth.js',
+  'sketch.js', 'home-attach.js', 'tower-tips.js']);
 let embedded = null;
 const embeddedScripts = () => {
   if (embedded === null) {
-    embedded = ['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'composer.js', 'enter-keys.js', 'codex-cmds.js', 'signin-page.js', 'codex-signin.js', 'codex-mcp-reauth.js'].map((f) => {
+    embedded = EMBEDDED.map((f) => {
       try { return fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { return ''; }
     });
   }
   return embedded;
 };
-/* The part of media/codex-composer.css that draws the Share feedback dialog, which the home page builds as a
-   conversation's page does (codex-composer.js feedbackDialog): the page loads no file of its own, so it is embedded. */
-const DIALOG_START = '/* ---- Share feedback dialog: start ----';
-const DIALOG_END = '/* ---- Share feedback dialog: end ---- */';
-/* The same for the model popup of media/codex-chrome.css, which the home page builds as a conversation's page does
-   (codex-chrome.js pickerShell). */
-const PICKER_START = '/* ---- Model popup: start ----';
-const PICKER_END = '/* ---- Model popup: end ---- */';
-/* And the tokens of a Codex page's green in media/chat.css: its part under this heading, up to the rule that points the
-   theme's colours at them, which the home page leaves out. They take effect while the page is Codex's home page (its
-   body's data-agent, set on homeCodex), so that Codex's sign-in page over it gets the same green as in a tab
-   (codex-signin.css), as do the home page's own buttons (emptyPage). */
-const ACCENT_START = "/* ---------- a Codex page's accent: the green of the extension's icon ---------- */";
-const ACCENT_END = '\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {';
-let dialogStyle = null;
-/* The part of `file` from `start` to `end`, with `end` (or, `upTo`, without it). */
-const partOf = (file, start, end, upTo = false) => {
-  try {
-    const css = fs.readFileSync(path.join(MEDIA, file), 'utf8');
-    const from = css.indexOf(start), to = css.indexOf(end, from);
-    return from >= 0 && to > from ? css.slice(from, upTo ? to : to + end.length).replace(/<\/style/gi, '<\\/style') : '';
-  } catch (_) { return ''; }
+/* The style sheets of a conversation's page the home page draws its parts with, each embedded whole, in this order (the
+   page loads no file of its own): media/palette.css, each agent's colours, which the others and the history list's
+   rows take theirs from; media/codex-feedback-dialog.css, the Share feedback dialog, which the home page
+   builds as a conversation's page does (codex-composer.js feedbackDialog); media/codex-model-popup.css, the model
+   popup (codex-chrome.js pickerShell); and media/codex-accent.css, the tokens of a Codex page's green, without the rule
+   of codex-chat.css that points the theme's colours at them. The tokens take effect while the page is Codex's home
+   page (its body's data-look, set on homeCodex), so that Codex's sign-in page over it gets the same green as in a tab
+   (codex-signin.css), as do the home page's own buttons (emptyPage). A conversation's page loads each in its place
+   among its sheets (src/ui/page-files.js STYLES). */
+const HOME_STYLES = Object.freeze(['palette.css', 'codex-feedback-dialog.css', 'codex-model-popup.css', 'codex-accent.css']);
+/* Each sheet the home page could not read, with why, for the sidebar to log (createChatSidebar homePage()): the page is
+   drawn without it. */
+const unread = [];
+/* All of media/`file`, as the page's <style> can hold it; '' when it cannot be read, noted in `unread`. */
+const sheet = (file) => {
+  try { return fs.readFileSync(path.join(MEDIA, file), 'utf8').replace(/<\/style/gi, '<\\/style'); } catch (e) {
+    unread.push(`media/${file} (${(e && e.message) || e})`);
+    return '';
+  }
 };
 /* All of media/signin-page.css, media/codex-signin.css and media/codex-mcp-reauth.css: Codex's sign-in page over the home
    page, on the shared sign-in page's look that comes first, and its prompt to reconnect an MCP server, as a
    conversation's page has it. */
-const signInStyle = () => ['signin-page.css', 'codex-signin.css', 'codex-mcp-reauth.css'].map((f) => { try { return fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/<\/style/gi, '<\\/style'); } catch (_) { return ''; } }).join('\n');
+const signInStyle = () => ['signin-page.css', 'codex-signin.css', 'codex-mcp-reauth.css'].map(sheet).join('\n');
+/* All of media/sketch.css: Sketch's mark in the menus and the picture flying into its card. */
+const sketchStyle = () => sheet('sketch.css');
+/* All of media/tower-tips.css: the day's Agent Tower tip over the message box, its key caps and its link. */
+const tipStyle = () => sheet('tower-tips.css');
+let homeStyle = null;
+/* HOME_STYLES one after another (each ends with a line break), then the sign-in page's, Sketch's and the tip's. */
 const embeddedStyle = () => {
-  if (dialogStyle === null) dialogStyle = `${partOf('codex-composer.css', DIALOG_START, DIALOG_END)}\n${partOf('codex-chrome.css', PICKER_START, PICKER_END)}\n${partOf('chat.css', ACCENT_START, ACCENT_END, true)}\n${signInStyle()}`;
-  return dialogStyle;
+  if (homeStyle === null) homeStyle = `${HOME_STYLES.map(sheet).join('')}${signInStyle()}\n${sketchStyle()}\n${tipStyle()}`;
+  return homeStyle;
 };
 /* The most files the home page holds for its message. */
 const MAX_PICKED = 50;
@@ -212,6 +242,10 @@ const ICONS = Object.freeze({
   /* The round cross Codex's home page draws on a pill (media/codex-home.js CLEAR_MARK): Goal's under the pointer. */
   clear: '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="currentColor"/><path d="M5.9 5.9l4.2 4.2M10.1 5.9l-4.2 4.2" fill="none" stroke-width="1.4" stroke-linecap="round" style="stroke: var(--vscode-input-background)"/></svg>',
   plus: stroke('M8 4v8M4 8h8'),
+  /* Attach file in the "+" of a home page other than Codex's, and the error sign of the banner that says what was left
+     out (media/home-attach.js). */
+  upload: stroke('M4.5 12.5h-.5a3 3 0 0 1-.3-6 4.2 4.2 0 0 1 8.2-.9 2.8 2.8 0 0 1 .6 5.6M8 8v6M5.8 10.2L8 8l2.2 2.2'),
+  error: stroke('M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4'),
   check: stroke('M3.5 8.5l3 3 6-7'),
   chevron: stroke('M6 4l4 4-4 4'),
 });
@@ -225,16 +259,24 @@ const BOX_KEYS = Object.freeze({ ctrlEnter: false, ctrlJ: true, behavior: 'enter
 const boxKeysOf = (k) => ({ ctrlEnter: !!k && k.ctrlEnter === true, ctrlJ: !k || k.ctrlJ !== false,
   behavior: k && ['enter', 'cmdIfMultiline', 'cmdAlways'].includes(k.behavior) ? k.behavior : BOX_KEYS.behavior });
 
-function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null, page = 0, keys = BOX_KEYS) {
-  const src = extra && extra.csp ? `${extra.csp} ` : '';
+/* `sketch`, when given, is where the Sketch editor's files load from: { csp, files } (sketchParts()); without it the
+   page offers no Sketch. `tip`, when given, is what the host says of the day's Agent Tower tip
+   (chat/src/host/tower-tip.js info()), which the page draws over its message box (media/tower-tips.js). */
+function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null, page = 0, keys = BOX_KEYS, sketch = null, tip = null) {
+  const from = (extra && extra.csp) || (sketch && sketch.csp) || '';
+  const src = from ? `${from} ` : '';
+  const sketchFiles = sketch && typeof sketch.files === 'string' ? sketch.files : '';
   const arrow = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${src}'unsafe-inline'; script-src ${src}'nonce-${nonce}';${src ? ` img-src ${src}data:;` : ''}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${src}'unsafe-inline'; script-src ${src}'nonce-${nonce}'; img-src ${src}data:;">
 <style>
 html, body { height: 100%; margin: 0; }
 body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); display: flex; flex-direction: column; box-sizing: border-box; padding: 8px 12px 12px; }
 #recent { flex: 0 0 auto; }
 #recent[hidden] { display: none; }
+.home-space:has(> #homeTip:not([hidden])) { display: flex; flex-direction: column; }
+#homeTip { margin: auto 0 0; padding: 12px 0 10px; text-align: center; text-wrap: balance; line-height: 1.6; color: var(--vscode-descriptionForeground); }
+#homeTip[hidden] { display: none; }
 .home-head { color: var(--vscode-descriptionForeground); padding: 4px 0 6px; }
 .home-row { display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 4px 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .home-row:hover .home-title, .home-row:focus-visible .home-title { color: var(--vscode-textLink-activeForeground, var(--vscode-foreground)); }
@@ -262,7 +304,7 @@ p.hint { color: var(--vscode-descriptionForeground); }
 #start:hover { background: var(--vscode-button-hoverBackground); }
 /* On Codex's home page its send button, the main buttons of its Share feedback dialog and of its prompt to reconnect an
    MCP server, and the edge of the focused message box are in a Codex page's green, as on a Codex conversation's page
-   (the section "a Codex page's accent" of chat.css, embedded below): the theme's button colours are pointed at the
+   (media/codex-accent.css, embedded below): the theme's button colours are pointed at the
    green on those parts alone. The keyboard's focus rings keep the theme's colour, as on a Codex page; a high contrast
    theme keeps its own colours. */
 body[data-agent="Codex"]:not(.vscode-high-contrast) :is(#start, .cx-fb-cover, .cx-toasts) { --vscode-button-background: var(--cx-accent-fill); --vscode-button-foreground: var(--cx-on-accent); --vscode-button-hoverBackground: var(--cx-accent-hover); }
@@ -287,6 +329,52 @@ body[data-agent="Codex"]:not(.vscode-high-contrast) #home:focus-within { border-
 .home-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; border: 1px solid var(--vscode-widget-border, transparent); border-radius: 4px; padding: 1px 2px 1px 6px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
 .home-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-chip button { border: none; background: none; color: inherit; cursor: pointer; padding: 0 4px; font: inherit; }
+/* The pictures going with the message, as a conversation's page draws them over its box (chat.css .att-chip.att-image):
+   a thumbnail 24px by 18px, its name in 11px and × at the right end, on a light fill; on one row that narrows its cards
+   and then scrolls sideways, and on Codex's home page in rows 8px apart, as on a Codex page (codex-messages.css). */
+:root { --home-fill-control: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); --home-fill-hover: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
+  --home-hairline-strong: color-mix(in srgb, var(--vscode-foreground) 19%, transparent); }
+body.vscode-light { --home-fill-control: color-mix(in srgb, var(--vscode-foreground) 7%, transparent); --home-fill-hover: color-mix(in srgb, var(--vscode-foreground) 11%, transparent); }
+body.vscode-high-contrast { --home-fill-control: transparent; --home-fill-hover: transparent; --home-hairline-strong: var(--vscode-contrastBorder); }
+#homeImages { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; gap: 4px; padding: 11px 14px 5px; }
+#homeImages[hidden] { display: none; }
+body[data-agent="Codex"] #homeImages { flex-wrap: wrap; overflow-x: visible; align-items: flex-end; gap: 8px; padding: 12px 12px 4px; }
+#homeImages .att-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; min-width: 0; overflow: hidden; box-sizing: border-box; height: 24px; padding: 0 0 0 2px; border: 1px solid transparent; border-radius: 4px; background: var(--home-fill-control); }
+#homeImages .att-chip > :not(.att-name) { flex-shrink: 0; }
+#homeImages .att-chip:hover { background: var(--home-fill-hover); }
+#homeImages .att-chip[data-sketch] { cursor: pointer; }
+#homeImages .att-chip:focus { outline: none; }
+#homeImages .att-chip:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+#homeImages .att-chip img { width: 24px; height: 18px; object-fit: cover; object-position: top; border-radius: 2px; outline: 1px solid var(--home-hairline-strong); outline-offset: -1px; }
+#homeImages .att-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+#homeImages .att-remove { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: none; background: none; font: inherit; color: var(--vscode-descriptionForeground); cursor: pointer; }
+#homeImages .att-remove:hover { color: var(--vscode-foreground); }
+/* A file going with the message: its icon, its name and ×, as a conversation's page draws a file's card. */
+#homeImages .att-chip.att-document { padding-left: 6px; }
+#homeImages .home-doc-icon { display: inline-flex; width: 14px; height: 14px; color: var(--vscode-descriptionForeground); }
+#homeImages .home-doc-icon svg { width: 14px; height: 14px; }
+/* Words for a screen reader alone (media/home-attach.js tellReader). */
+.live-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* The "+" of a home page other than Codex's, at the box's bottom left and drawn as a Claude Code or OpenCode page draws
+   its own (chat.css .tool-btn, claude-composer-footer.css): 26px with rounded corners, in the text colour, the hover's
+   fill also while its menu is open; the box keeps the room under its words for it and the send button. */
+#homeAttach { position: absolute; left: 8px; bottom: 9px; width: 26px; height: 26px; min-width: 26px; padding: 0; border: none; border-radius: 6px; color: var(--vscode-foreground); }
+#homeAttach:hover, #homeAttach[aria-expanded="true"] { background: var(--home-fill-hover); }
+body.vscode-high-contrast #homeAttach:hover { background: transparent; outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder)); outline-offset: -1px; }
+#homeAttach[hidden], #homeNote[hidden] { display: none; }
+#home.home-attaching #homeInput { padding-bottom: 40px; }
+#homeAttachPop .home-item { align-items: center; }
+#homeAttachPop .home-glyph { padding-top: 0; }
+/* What a paste, a drop or Attach file left out, at the top of the box, as a Claude Code or OpenCode page says it: the
+   error sign, the words with their first sentence brighter, and × to dismiss it. */
+#homeNote { display: flex; align-items: flex-start; gap: 7px; padding: 8px 6px 8px 11px; border-bottom: 1px solid var(--home-hairline-strong); border-radius: 7px 7px 0 0;
+  background: color-mix(in srgb, var(--vscode-errorForeground) 12%, var(--vscode-input-background)); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+body.vscode-high-contrast #homeNote { background: transparent; }
+#homeNote > .home-glyph { padding-top: 3px; color: var(--vscode-errorForeground); }
+.home-note-text { flex: 1 1 auto; min-width: 0; }
+.home-note-head { font-weight: 500; }
+.home-note-x { flex: none; display: flex; align-items: center; padding: 2px 4px; border: none; border-radius: 4px; background: none; color: var(--vscode-descriptionForeground); cursor: pointer; }
+.home-note-x:hover { color: var(--vscode-foreground); background: var(--home-fill-hover); }
 .home-pop { position: fixed; z-index: 10; min-width: 200px; max-width: calc(100vw - 16px); padding: 4px; border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, transparent)); border-radius: 6px; background: var(--vscode-menu-background, var(--vscode-editorWidget-background)); color: var(--vscode-menu-foreground, var(--vscode-foreground)); box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0,0,0,.35)); }
 .home-pop[hidden] { display: none; }
 .home-pop-title { display: flex; gap: 8px; align-items: baseline; padding: 4px 8px 6px; color: var(--vscode-descriptionForeground); }
@@ -367,8 +455,8 @@ body[data-agent="Codex"]:not(.vscode-high-contrast) #home:focus-within { border-
 .home-words.home-line { flex-direction: row; gap: 6px; align-items: baseline; min-width: 0; overflow: hidden; white-space: nowrap; }
 .home-line .home-desc { overflow: hidden; text-overflow: ellipsis; }
 .home-hint-row { color: var(--vscode-descriptionForeground); }
-/* The effort as Codex's slider draws it, in the model popup whose box, head and list are the part of
-   media/codex-chrome.css embedded below: the effort's name at 14px in the chart blue's tint. */
+/* The effort as Codex's slider draws it, in the model popup whose box, head and list are drawn by
+   media/codex-model-popup.css, embedded below: the effort's name at 14px in the chart blue's tint. */
 .home-effort-name { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--home-effort-tint); }
 .home-pair-effort { color: var(--vscode-descriptionForeground); }
 /* Codex's track: 24px, a faint fill of the text colour with a hairline inside and no focus ring; its stops 4px ticks
@@ -410,8 +498,8 @@ body[data-agent="Codex"]:not(.vscode-high-contrast) #home:focus-within { border-
 .home-status-label { color: var(--vscode-descriptionForeground); }
 .home-status-value.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
 .home-status-section { font-weight: 600; }
-/* The Share feedback dialog and the model popup: the same parts of a conversation's page's style
-   (media/codex-composer.css, media/codex-chrome.css). */
+/* Each agent's colours, the Share feedback dialog, the model popup and a Codex page's green: the same sheets a
+   conversation's page has (HOME_STYLES), then Codex's sign-in page's and Sketch's. */
 ${embeddedStyle()}
 /* A note at the top of the page, as Codex's home page gives one. */
 .home-toast { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30; display: flex; gap: 10px; align-items: flex-start; box-sizing: border-box; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent); border-radius: 12px; background: var(--vscode-editorWidget-background, var(--vscode-input-background)); color: var(--vscode-foreground); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); }
@@ -444,12 +532,12 @@ body.vscode-light .home-effort-persistent:not(.current), body.vscode-high-contra
 .home-effort-sparks { position: absolute; left: 0; top: 50%; width: 100%; height: 24px; transform: translateY(-50%); pointer-events: none; }
 .home-effort-name.home-orbit { color: var(--home-persistent-text); }
 </style>${extra && extra.head ? extra.head : ''}</head>
-<body><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
+<body data-look="panel"${tip ? ` data-tower-tip="${esc(JSON.stringify(tip)).replace(/"/g, '&quot;')}"` : ''}><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
 <div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>
-<div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}</div>
-<form id="home"><div id="homeChips" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.clear}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
-<div id="homePop" class="home-pop" role="menu" hidden></div>
-${embeddedScripts().map((code) => `<script nonce="${nonce}">${code}</script>`).join('')}
+<div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}<p id="homeTip" hidden></p></div>
+<form id="home"><div id="homeNote" role="alert" hidden><span class="home-glyph">${ICONS.error}</span><span class="home-note-text"></span><button class="home-note-x" type="button" title="${esc(homeAttach.WORDS.dismiss)}" aria-label="${esc(homeAttach.WORDS.dismiss)}">${ICONS.close}</button></div><div id="homeChips" hidden></div><div id="homeImages" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><button id="homeAttach" class="home-tool" type="button" title="${esc(homeAttach.WORDS.add)}" aria-label="${esc(homeAttach.WORDS.add)}" aria-haspopup="menu" hidden>${PLUS}</button><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.clear}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
+<div id="homePop" class="home-pop" role="menu" hidden></div><div id="homeAttachPop" class="home-pop" role="menu" hidden></div>
+${embeddedScripts().map((code, i) => `<script nonce="${nonce}"${EMBEDDED[i] === 'sketch.js' && sketchFiles ? ` data-sketch="${esc(sketchFiles).replace(/"/g, '&quot;')}"` : ''}>${code}</script>`).join('')}
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
 window.ChatVsCodeApi = () => vscode;
 const box = document.getElementById('homeInput');
@@ -469,10 +557,21 @@ const putIn = (next, caret) => {
   box.setSelectionRange(caret, caret);
   return done;
 };
+/* The pictures that go with the message and Sketch (media/home-attach.js), made after Codex's part, whose "+", "@"
+   and "/" offer Sketch through it. */
+let HA = null;
 /* Codex's part of the page (media/codex-home.js): what it picked goes with the message. */
-const CX = window.CodexHome ? window.CodexHome.create({ api: vscode, box, put: putIn, icons: ${JSON.stringify(ICONS)}, kit: () => window.agentTowerKit }) : null;
-const go = () => { vscode.postMessage({ type: 'start', text: box.value, ...(CX ? CX.picks(box.value) : {}) }); box.value = ''; };
-window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); });
+const CX = window.CodexHome ? window.CodexHome.create({ api: vscode, box, put: putIn, icons: ${JSON.stringify(ICONS)}, kit: () => window.agentTowerKit,
+  sketch: { row: () => (HA ? HA.sketchRow() : false), offered: () => !!HA && HA.sketchOffered(), open: () => { if (HA) HA.openSketch(); } } }) : null;
+HA = window.HomeAttach ? window.HomeAttach.create({ doc: document, win: window, api: vscode, box, C, Sketch: window.ChatSketch || null, icons: ${JSON.stringify({ upload: ICONS.upload, plus: ICONS.plus, file: ICONS.file })},
+  codex: { toast: (t) => { if (CX) CX.toast(t); }, goal: () => !!CX && CX.goalOn(), holdDialog: window.CodexChrome ? window.CodexChrome.holdDialog : null } }) : null;
+const go = () => {
+  const carried = HA ? HA.message(box.value) : { images: [], documents: [], files: [] };
+  vscode.postMessage({ type: 'start', text: box.value, ...(CX ? CX.picks(box.value) : {}), ...(carried.images.length ? { images: carried.images } : {}),
+    ...(carried.documents.length ? { documents: carried.documents } : {}), ...(carried.files.length ? { refs: carried.files } : {}) });
+  box.value = '';
+};
+window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); if (HA) HA.onMessage(ev.data); });
 /* Codex's prompt to reconnect an MCP server whose sign-in expired, as on a conversation's page (media/codex-mcp-reauth.js). */
 const RA = window.CodexMcpReauth ? window.CodexMcpReauth.create({ api: vscode, document, el: (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; },
   icon: (n) => { const e = document.createElement('span'); e.className = 'home-glyph'; e.innerHTML = (${JSON.stringify({ info: ICONS.info, close: ICONS.close })})[n] || ''; return e; } }) : null;
@@ -481,7 +580,8 @@ window.addEventListener('message', (ev) => { const m = ev.data; if (!RA || !m) r
    sign-in page it does not. */
 window.addEventListener('message', (ev) => { const m = ev.data; if (!m || m.type !== 'homeCodex') return; const html = document.documentElement;
   if (m.on && !m.signIn) html.dataset.vscodeContext = JSON.stringify({ agentTowerCodexNewChatMenu: true }); else delete html.dataset.vscodeContext;
-  if (m.on) document.body.dataset.agent = 'Codex'; else delete document.body.dataset.agent; });
+  if (m.on) document.body.dataset.agent = 'Codex'; else delete document.body.dataset.agent;
+  document.body.dataset.look = m.on ? 'codex' : 'panel'; });
 document.getElementById('home').addEventListener('submit', (e) => { e.preventDefault(); go(); });
 /* The message box's keys, as a conversation's page has them (media/chat.js): Select All, Undo and Redo done in the box,
    since VS Code gives Undo and Redo to the chat tab in front, when it is one, rather than to this view; Alt+Enter, and
@@ -494,22 +594,22 @@ const chords = EK.chordWatch();
 document.addEventListener('keydown', (e) => { chordSecond = chords(e); }, true);
 /* On a Mac Ctrl+F and Ctrl+P in the box move its caret and go no further, as on a conversation's page; Codex's home page
    leaves them to VS Code, as Codex's own does. */
-document.addEventListener('keydown', (e) => { if (document.body.dataset.agent !== 'Codex' && EK.macFieldKey(e, MAC, document.activeElement)) e.stopPropagation(); });
+document.addEventListener('keydown', (e) => { if (document.body.dataset.look !== 'codex' && EK.macFieldKey(e, MAC, document.activeElement)) e.stopPropagation(); });
 box.addEventListener('keydown', (e) => {
-  const codex = document.body.dataset.agent === 'Codex';
+  const codex = document.body.dataset.look === 'codex';
   if (C.selectAllKey(e, MAC)) { e.preventDefault(); e.stopPropagation(); box.select(); return; }
   const history = C.historyKey(e, MAC, codex);
   if (history) { e.preventDefault(); e.stopPropagation(); document.execCommand(history); return; }
   const listed = !!(CX && CX.menuOpen());
   if (EK.altEnterKey(e) && !listed) { e.preventDefault(); EK.newLineIn(box, document); return; }
-  if (EK.ctrlJKey(e) && EK.takesCtrlJ(codex ? 'Codex' : '', boxKeys.ctrlJ)) {
+  if (EK.ctrlJKey(e) && EK.takesCtrlJ(codex ? 'codex' : 'panel', boxKeys.ctrlJ)) {
     e.preventDefault();
     if (!EK.ctrlJGoesOn(MAC, chordSecond)) e.stopPropagation();
     EK.newLineIn(box, document);
     return;
   }
   if (listed) return;
-  const ctrlEnter = codex && window.CodexCmds ? window.CodexCmds.sendsWithCtrl(boxKeys.behavior, box.value, boxKeys.ctrlEnter) : boxKeys.ctrlEnter;
+  const ctrlEnter = document.body.dataset.agent === 'Codex' && window.CodexCmds ? window.CodexCmds.sendsWithCtrl(boxKeys.behavior, box.value, boxKeys.ctrlEnter) : boxKeys.ctrlEnter;
   if (C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing: e.isComposing || e.keyCode === 229, ctrlEnter }) === 'send') { e.preventDefault(); go(); }
 });
 const recent = document.getElementById('recent'), rowsEl = document.getElementById('rows'), all = document.getElementById('all');
@@ -535,7 +635,19 @@ const drawChats = () => {
   all.textContent = '${esc(VIEW_ALL)} (' + c.total + ')';
   all.hidden = !c.more;
   recent.hidden = !c.rows.length;
+  if (c.rows.length && !chatsListed) { chatsListed = true; paintTip(); }
 };
+/* The day's Agent Tower tip over the message box (media/tower-tips.js), once a message has been sent from an Agent
+   Tower page or the view lists conversations; the host says it again when one of its settings changes (homeTip). */
+const TT = window.TowerTips, tipEl = document.getElementById('homeTip');
+let tipInfo = TT ? TT.infoOf(document.body.dataset.towerTip) : null, chatsListed = false;
+function paintTip() {
+  if (!TT || !tipEl || !tipInfo) return;
+  tipEl.hidden = !TT.paint({ p: tipEl, doc: document, info: { ...tipInfo, sent: tipInfo.sent || chatsListed }, now: new Date(), mac: MAC,
+    open: (href) => vscode.postMessage({ type: 'openLink', href }) });
+}
+paintTip();
+window.addEventListener('message', (ev) => { const m = ev.data; if (TT && m && m.type === 'homeTip') { tipInfo = TT.infoOf(m.tip); paintTip(); } });
 window.addEventListener('message', (ev) => {
   const m = ev.data;
   if (m && m.type === 'homeCodex') { chatsCodex = m.on === true; drawChats(); return; }
@@ -554,6 +666,43 @@ if (document.hasFocus()) box.focus();
 /* After Codex's sign-in page, which joins the page's messages once the page is parsed (media/codex-signin.js). */
 const homeReady = () => vscode.postMessage({ type: 'homeReady', page: ${Number(page) || 0} });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', homeReady, { once: true }); else homeReady();</script>${extra && extra.tail ? extra.tail : ''}</body></html>`;
+}
+
+/* Where the home page's Sketch editor loads its files from, as a conversation's page does (src/ui/chat-panel.js html(),
+   page-files.js sketchFiles): { csp, files, roots }, the content security policy's source, the addresses for
+   media/sketch.js's data-sketch and the folders they are in, for the webview's localResourceRoots; the package's
+   bundle where it is built. null without the chat pages' folder `chatUri`. */
+function sketchParts(vscode, webview, chatUri) {
+  if (!vscode || !vscode.Uri || !chatUri || !webview || typeof webview.asWebviewUri !== 'function') return null;
+  const withBundle = pageFiles.bundled(chatUri.fsPath);
+  const dir = (k) => vscode.Uri.joinPath(chatUri, ...pageFiles.FOLDERS[k]);
+  const has = (k, f) => { try { return fs.existsSync(path.join(dir(k).fsPath, f)); } catch (_) { return false; } };
+  const uri = (k, f) => String(pageUri(webview, vscode.Uri.joinPath(dir(k), f))).replace(/"/g, '%22');
+  const files = pageFiles.sketchFiles({ uri, has, withBundle });
+  return { csp: webview.cspSource, files, roots: [withBundle ? 'bundle' : 'media', 'polygon-clipping'].map(dir) };
+}
+/* The image types a home page's picked files go as pictures in, and the largest it takes, as a conversation's page
+   (src/ui/chat-panel.js pickAttachments, src/host/codex-chrome.js pick). */
+const IMAGE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' });
+/* Of the absolute paths `picked`, the images as the page takes them ({ name, dataUrl }, or { name, size } for one larger
+   than it takes), and the rest: { images, empty, others }, `empty` the names of the empty images and `others` those of
+   the other files; with `others` true, `others` holds the paths of every file that does not go as a picture, an empty
+   or too large image among them, in their order, as a Codex page's Files and folders sends those as files. */
+async function picturesOf(picked, { others = false } = {}) {
+  const images = [], empty = [], rest = [];
+  for (const p of picked) {
+    const name = path.basename(p);
+    const type = IMAGE_TYPES[path.extname(p).toLowerCase()];
+    let size = -1;
+    if (type) { try { size = (await fs.promises.stat(p)).size; } catch (_) { size = -1; } }
+    if (type && size === 0) { if (others) rest.push(p); else empty.push(name); continue; }
+    if (type && size > homeAttach.MAX_IMAGE_BYTES) { if (others) rest.push(p); else images.push({ name, size }); continue; }
+    let bytes = null;
+    if (type && size > 0) { try { bytes = await fs.promises.readFile(p); } catch (_) { bytes = null; } }
+    if (bytes && bytes.length) images.push({ name, dataUrl: `data:${type};base64,${bytes.toString('base64')}` });
+    else rest.push(others ? p : name);
+  }
+  return { images, empty, others: rest };
 }
 
 /* Whether this VS Code can show the view in its secondary side bar (1.106 and later). Cursor, whose secondary side bar
@@ -603,8 +752,9 @@ function viewPanel(vscode, view, show) {
  *   uriOf(id)       the conversation's agenttowerchat-session URI
  *   tabOf(id)       the panel of the conversation in this window, or null
  *   memo            the workspace state, which keeps the conversation shown
- *   start({ text, mode?, plan?, goal?, files?, model?, effort?, ide?, mentions? })  starts a conversation in the
- *                   view, for the home page's message box, and sends it `text` when that is not blank; from Codex's
+ *   start({ text, images?, mode?, plan?, goal?, files?, model?, effort?, ide?, mentions? })  starts a conversation
+ *                   in the view, for the home page's message box, and sends it `text` when that is not blank, with
+ *                   `images`, the pictures that go with it ({ mediaType, data, name }, home-attach.js fromPage); from Codex's
  *                   home page also the approval mode, plan mode, whether the words are its goal, the absolute paths of
  *                   the files picked for it, the model ('codex/…', one the page was told of) and effort it runs,
  *                   whether IDE context goes with the message, and the plugins named in it
@@ -627,9 +777,13 @@ function viewPanel(vscode, view, show) {
  *   boxKeys()       optional: the settings of the home page's message box keys, { ctrlEnter, ctrlJ, behavior }
  *                   (BOX_KEYS), drawn into the page; boxKeysChanged() sends the new settings to the home page while
  *                   it is shown
+ *   chatUri         optional: the chat pages' folder, which the home page's Sketch editor loads its files from
+ *                   (sketchParts()); without it the home page offers no Sketch
+ *   towerTip        optional: the day's Agent Tower tip (chat/src/host/tower-tip.js), drawn over the home page's
+ *                   message box; tipChanged() sends its new info() to the home page while it is shown
  *   log(line)       optional
  */
-function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, boxKeys = null, log = () => {} }) {
+function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, boxKeys = null, chatUri = null, towerTip = null, log = () => {} }) {
   const secondary = hasSecondary(vscode.version, vscode.env && vscode.env.appName);
   const viewId = secondary ? VIEW_SECONDARY : VIEW;
   let view = null;
@@ -784,10 +938,15 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   function homePage() {
     let extra = null;
     try { extra = history ? history.parts(view.webview) : null; } catch (e) { log(`the sidebar's history list: ${(e && e.message) || e}`); extra = null; }
-    view.webview.options = extra && extra.roots ? { enableScripts: true, localResourceRoots: extra.roots } : { enableScripts: true };
+    let sketch = null;
+    try { sketch = sketchParts(vscode, view.webview, chatUri); } catch (e) { log(`the sidebar's Sketch: ${(e && e.message) || e}`); sketch = null; }
+    const roots = [...(extra && extra.roots ? extra.roots : []), ...(sketch ? sketch.roots : [])]
+      .filter((u, i, all) => all.findIndex((x) => String((x && x.fsPath) || x) === String((u && u.fsPath) || u)) === i);
+    view.webview.options = roots.length ? { enableScripts: true, localResourceRoots: roots } : { enableScripts: true };
     const shownNow = { page: ++homePages, said: null };
     homeShown = shownNow;
-    view.webview.html = emptyPage(undefined, extra, shownNow.page, boxKeysNow());
+    view.webview.html = emptyPage(undefined, extra, shownNow.page, boxKeysNow(), sketch, tipNow());
+    for (const what of unread.splice(0)) log(`the sidebar's home page is drawn without ${what}`);
     const w = view.webview;
     /* What Codex's home page picked for its message: only while it is Codex's, and only files that are absolute paths. */
     const picked = (m) => {
@@ -811,10 +970,40 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       }
       historyHeard(m);
       if (m.type === 'start') {
+        if (towerTip && typeof towerTip.noteSent === 'function') { try { towerTip.noteSent(); } catch (_) { /* the tip's record only */ } }
         const text = typeof m.text === 'string' ? m.text.slice(0, 200000) : '';
         const codex = picked(m);
-        Promise.resolve().then(() => start({ text, ...codex })).catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
+        const images = homeAttach.fromPage(m.images);
+        const documents = homeAttach.documentsFromPage(m.documents, composer);
+        /* The @ references the words name go with the message as files named with @ do from a conversation's page. */
+        const refs = (Array.isArray(m.refs) ? m.refs : []).map((r) => r && r.path).filter((f) => typeof f === 'string' && path.isAbsolute(f));
+        const files = [...new Set([...(codex.files || []), ...refs])].slice(0, MAX_PICKED);
+        Promise.resolve().then(() => start({ text, ...codex, ...(files.length ? { files } : {}), ...(images.length ? { images } : {}), ...(documents.length ? { documents } : {}) }))
+          .catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
+      } else if (m.type === 'openLink') {
+        /* The day's tip's link to the handbook (media/tower-tips.js), which opens in the browser. */
+        const href = typeof m.href === 'string' ? m.href : '';
+        if (/^https:\/\/github\.com\/xnervwang\/agent-tower\//.test(href)) Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(href))).catch(() => {});
       } else if (m.type === 'homePick') pickFiles(w);
+      else if (m.type === 'homeAttachPick') pickAttachments(w);
+      /* Files dragged from VS Code's Explorer or an editor tab, as the page read their paths (media/home-attach.js
+         dropPaths): Codex's home page takes them as its Files and folders does; another's puts them in the box as @
+         references, as a conversation's page does (takeRefs). */
+      else if (m.type === 'homeDropFiles') {
+        const given = [...new Set((Array.isArray(m.paths) ? m.paths : []).filter((x) => typeof x === 'string' && x && x.length <= 1024 && !/[\0\r\n]/.test(x) && path.isAbsolute(x)))];
+        const chosen = given.slice(0, MAX_PICKED);
+        const more = given.length - chosen.length;
+        if (chosen.length) Promise.resolve().then(() => (homeInfo ? takeFiles(w, chosen) : takeRefs(w, chosen, more))).catch((e) => log(`the home page's dropped files: ${(e && e.message) || e}`));
+      }
+      /* A drag of files VS Code took from the home page because Shift was not held (media/composer.js shiftHint). */
+      else if (m.type === 'homeDropHint') {
+        let engine = '';
+        try { engine = typeof standby.engine === 'function' ? String(standby.engine() || '') : ''; } catch (_) { engine = ''; }
+        const win = vscode.window;
+        if (win && typeof win.showInformationMessage === 'function') {
+          Promise.resolve(win.showInformationMessage(composer.shiftHintWords(engineRegistry.labelOf(engine) || brand.displayName))).catch(() => {});
+        }
+      }
       else if (ASKS.includes(m.type) && homeInfo && typeof ask === 'function') {
         /* Init takes what the page picked, as a message does; the Share feedback report only its own fields. */
         const asked = m.type === 'homeInit' ? { type: 'homeInit', ...picked(m) }
@@ -844,6 +1033,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   }
   /* The current key settings for the home page's message box (boxKeys()), or BOX_KEYS when they cannot be read. */
   const boxKeysNow = () => { try { return boxKeysOf(typeof boxKeys === 'function' ? boxKeys() : null); } catch (_) { return BOX_KEYS; } };
+  const tipNow = () => { try { return towerTip && typeof towerTip.info === 'function' ? towerTip.info() || null : null; } catch (_) { return null; } };
   /* What Codex's home page draws, as last told to the page, or null while it is another agent's. */
   let homeInfo = null;
   let homeSeq = 0;
@@ -875,7 +1065,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       if (homeInfo && homeInfo.later && typeof homeInfo.later.then === 'function') homeInfo.later.then(() => { if (n === homeSeq) tellHome(); });
     });
   }
-  /* Files and folders on Codex's home page: VS Code's open dialog, files and folders at once. */
+  /* Files and folders on Codex's home page: VS Code's open dialog, files and folders at once. An image goes with the
+     message as a picture, as on a Codex page (src/host/codex-chrome.js pick), the rest as the files it names. */
   async function pickFiles(w) {
     const win = vscode.window;
     if (!win || typeof win.showOpenDialog !== 'function') return;
@@ -884,21 +1075,83 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     try {
       uris = await win.showOpenDialog({ canSelectFiles: true, canSelectFolders: true, canSelectMany: true, openLabel: 'Add', ...(folders[0] ? { defaultUri: folders[0].uri } : {}) });
     } catch (e) { log(`the home page's files and folders: ${(e && e.message) || e}`); return; }
-    const items = (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_PICKED)
-      .map((p) => ({ path: p, name: path.basename(p) || p }));
-    if (items.length && view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homePicked', items })).catch(() => {});
+    await takeFiles(w, (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_PICKED));
   }
-  /* The agent, model or Claude Code starting mode of new conversations changed (standby.key()): the empty view is drawn
-     again, and the home page switches to or from Codex's. */
+  /* The absolute paths `chosen` on Codex's home page: the images as pictures, the rest as the files it names. */
+  async function takeFiles(w, chosen) {
+    const { images, others } = await picturesOf(chosen, { others: true });
+    const items = others.map((p) => ({ path: p, name: path.basename(p) || p }));
+    if ((items.length || images.length) && view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homePicked', items, ...(images.length ? { images } : {}) })).catch(() => {});
+  }
+  /* Attach file on a home page other than Codex's: VS Code's open dialog, as a Claude Code or OpenCode page's Attach
+     file (src/ui/chat-panel.js pickAttachments), the files picked read by takeAttached. */
+  async function pickAttachments(w) {
+    const win = vscode.window;
+    if (!win || typeof win.showOpenDialog !== 'function') return;
+    let uris = null;
+    try {
+      uris = await win.showOpenDialog({ canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' });
+    } catch (e) { log(`the home page's Attach file: ${(e && e.message) || e}`); return; }
+    const chosen = (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_PICKED);
+    if (chosen.length) await takeAttached(w, chosen);
+  }
+  /* The absolute paths `chosen` dragged from the Explorer to a home page other than Codex's: @ references, as a
+     conversation's page makes them (mentions.refsOfFiles), whose words the page puts into its box ('homeRefs'), with the
+     note that names those left out and `more`, how many past MAX_PICKED were not looked at. */
+  function takeRefs(w, chosen, more = 0) {
+    const folders = ((vscode.workspace && vscode.workspace.workspaceFolders) || []).filter((f) => f && f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+    /* Each path as VS Code names the file on this machine (Uri.fsPath: on Windows with back slashes and a lower-case
+       drive letter), as a conversation's page hands its drop to refsOfFiles (chat/index.js addFiles). */
+    const { refs, note } = mentions.refsOfFiles(chosen.map((p) => vscode.Uri.file(p).fsPath), { folders, more, max: MAX_PICKED });
+    const sent = refs.map((r) => ({ path: r.path, name: r.name, rel: r.rel, token: r.token }));
+    if (view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homeRefs', refs: sent, note })).catch(() => {});
+  }
+  /* The absolute paths `chosen` picked with Attach file on a home page other than Codex's, told apart as a
+     conversation's page's Attach file tells them (src/ui/chat-panel.js pickAttachments) for what the home page takes
+     from the computer, the same as for a drop (media/home-attach.js TAKES): the images read (one too large by its size
+     alone), each PDF or text file read (picked-files.js pickedDocument; one empty, or past the limits by its size
+     alone), and the names of the empty files and the others, which the page names as left out in a drop's words. */
+  async function takeAttached(w, chosen) {
+    const images = [], documents = [], empty = [], unsupported = [], sizes = [];
+    for (const p of chosen) {
+      const one = await picturesOf([p]);
+      if (one.images.length || one.empty.length) { images.push(...one.images); empty.push(...one.empty); continue; }
+      const d = await pickedDocument(p, homeAttach.TAKES.other, sizes);
+      if (d && !d.size) empty.push(d.name);
+      else if (d) documents.push(d);
+      else unsupported.push(path.basename(p));
+    }
+    if (view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homeAttachPicked', images, ...(documents.length ? { documents } : {}),
+      ...(empty.length || unsupported.length ? { refused: { empty, unsupported } } : {}) })).catch(() => {});
+  }
+  /* The agent, the model or effort of an agent's new conversations (new-settings.js), or Claude Code's starting mode
+     changed (standby.key()): the empty view is drawn again, and the home page switches to or from Codex's. */
   const confSub = vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function'
-    ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && ['engine', 'model', 'claude.initialPermissionMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) { restand(); tellHome(); } })
+    ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && (['engine', 'claude.initialPermissionMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`)) || newSettings.affects(e))) { restand(); tellHome(); } })
     : null;
-  /* Shows the view, which builds it when it has not been: VS Code then calls resolveWebviewView. */
+  /* Shows the view, which builds it when it has not been: VS Code then calls resolveWebviewView.
+     The view's own page for a new conversation, already shown, that is to take the keyboard (the + in its title bar on
+     that page) is asked once more FOCUS_AGAIN_MS later, while it still shows that page. VS Code's webview reads whether
+     it has the focus only every 250 ms (its pre/index.html trackFocus): the click on the title bar takes the focus from
+     the page, and when that read lands between the click and the view's focus, the blur it reports comes after the
+     focus and VS Code does not pass the focus on into the page, which then has no keyboard until it is clicked. */
+  const FOCUS_AGAIN_MS = 400;
+  let focusAgain = null;
   function showView(preserveFocus = false) {
     if (view && preserveFocus) { try { view.show(true); return Promise.resolve(); } catch (_) { /* by the command */ } }
+    const ownPage = () => !!view && view.visible === true && !!holder && standing;
+    const shown = ownPage();
     return Promise.resolve(vscode.commands.executeCommand(`${viewId}.focus`)).catch((e) => {
       log(`showing the chat sidebar: ${(e && e.message) || e}`);
       if (view) { try { view.show(preserveFocus); } catch (_) { /* not shown */ } }
+    }).then(() => {
+      if (!shown) return;
+      clearTimeout(focusAgain);
+      focusAgain = setTimeout(() => {
+        focusAgain = null;
+        if (ownPage()) Promise.resolve(vscode.commands.executeCommand(`${viewId}.focus`)).catch(() => {});
+      }, FOCUS_AGAIN_MS);
+      if (focusAgain && typeof focusAgain.unref === 'function') focusAgain.unref();
     });
   }
   /* Takes the conversation out of the view; the chat editor then lets it go as when its tab closes. */
@@ -927,7 +1180,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
        it the conversation shown; or, `anew`, the conversation started for that message is opened in the view (open()),
        and this one is never kept as the one shown. */
     p.waitsToStart = () => holder === p && standing;
-    if (standing && !anew) standSub = view.webview.onDidReceiveMessage((m) => { if (m && m.type === 'send' && holder === p) promote(); });
+    /* Its own page's first message, not one sent on the page shown before, which stays on the screen while this one's
+       loads (its ChatPanel's ownsMessage, src/ui/chat-panel.js). */
+    if (standing && !anew) standSub = view.webview.onDidReceiveMessage((m) => { if (m && m.type === 'send' && holder === p && (typeof p.ownsMessage !== 'function' || p.ownsMessage(m))) promote(); });
     flag();
     /* Taken out from elsewhere, as by a takeover from another window: the view goes back to its empty page, which does
        not show the empty view's conversation again. */
@@ -1053,6 +1308,11 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       if (!view || holder || !homeShown) return;
       Promise.resolve(view.webview.postMessage({ type: 'homeKeys', ...boxKeysNow() })).catch(() => {});
     },
+    tipChanged() {
+      const tip = tipNow();
+      if (!view || holder || !homeShown || !tip) return;
+      Promise.resolve(view.webview.postMessage({ type: 'homeTip', tip })).catch(() => {});
+    },
     /* Draws the home page anew from home(), as after Codex was signed in on it; where a new conversation's page is
        wanted now (standby.key()), the empty view is drawn again, which shows that page once one is made. */
     refreshHome() {
@@ -1094,6 +1354,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     },
     dispose() {
       offBlank();
+      clearTimeout(focusAgain);
       for (const d of viewSubs) { try { d.dispose(); } catch (_) { /* gone */ } }
       viewSubs = [];
       if (confSub) { try { confSub.dispose(); } catch (_) { /* gone */ } }
@@ -1102,4 +1363,4 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
 }
 
-module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, HISTORY, NARROW, NARROW_BELOW, KEY, STANDBY_KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };
+module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, sketchParts, picturesOf, HOME_STYLES, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, HISTORY, NARROW, NARROW_BELOW, KEY, STANDBY_KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };

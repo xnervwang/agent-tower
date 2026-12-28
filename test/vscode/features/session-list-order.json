@@ -1,0 +1,17 @@
+{
+  "id": "session-list-order",
+  "what": "Conversations open in this window come first, then those open only in another window or program or run in the background with no tab, then the rest. In each of the first two layers, rows go by the 15-minute slot of their last message, newest first. A new message moves a row only when it falls in a newer slot, and the row then goes first there, as does a conversation started in that slot; a conversation that comes into a layer, as one opened again in another window, goes last in its slot. The rest follow by last message, and neither running nor a pin moves a row. No row moves while the pointer is on the sections or the arrow keys are on a row: a new row still appears, and a conversation that opens or closes here or elsewhere moves at once into its new layer, the others keeping their places",
+  "steps": [
+    "sessions-order"
+  ],
+  "looks": [
+    "sessions-order-slots",
+    "sessions-order-held",
+    "sessions-order-after"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

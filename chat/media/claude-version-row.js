@@ -13,7 +13,7 @@
  *
  *   textOf(version)                               the row's words for `version`: "v" and the version, '' when it is
  *                                                 not one
- *   rowFor({ kind, query, agent, version }, el)   the row to put after the menu's other rows, or null; `el` makes an
+ *   rowFor({ kind, query, look, version }, el)    the row to put after the menu's other rows, or null; `el` makes an
  *                                                 element as chat.js el(tag, className, text) does
  *   toEnd(list, lit)                              whether the menu `list` is scrolled to its end with row `lit` lit:
  *                                                 it is the list's last row, which the panel's new look keeps 6em
@@ -35,8 +35,8 @@
     return VERSION.test(v) ? `v${v}` : '';
   }
 
-  function rowFor({ kind, query, agent, version } = {}, el) {
-    if (kind !== 'slash' || agent === 'Codex' || String(query == null ? '' : query) !== '' || typeof el !== 'function') return null;
+  function rowFor({ kind, query, look, version } = {}, el) {
+    if (kind !== 'slash' || look === 'codex' || String(query == null ? '' : query) !== '' || typeof el !== 'function') return null;
     const words = textOf(version);
     if (!words) return null;
     const row = el('div', 'menu-version');

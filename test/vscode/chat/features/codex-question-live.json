@@ -1,0 +1,17 @@
+{
+  "id": "codex-question-live",
+  "what": "On a Codex page whose conversation codex itself runs, a question its model asks with request_user_input, which Codex asks without blocking and answers by itself when nobody does, waits in the message box's place as a card with the question, its options and Submit answer, the box out of the page until it is answered, and a line saying Codex answers it itself if you do not, in a tab and in the side bar alike, with nothing of Couldn't show this part; an option picked and submitted goes to Codex as the answer and the turn goes on to its reply, the card gone",
+  "steps": [
+    "cx-ask-live"
+  ],
+  "looks": [
+    "cx-ask-live-tab",
+    "cx-ask-live-side"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newCodexConversationInSidebar"
+  ],
+  "views": []
+}

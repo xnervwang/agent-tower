@@ -19,10 +19,11 @@ const vm = require('../../src/ui/view-model');
 const { historyFor } = require('../../src/host/history');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const MODEL = { id: 'claude-opus-5-5', name: 'Opus 5.5', vendor: 'Anthropic', contextWindow: 200000 };
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 

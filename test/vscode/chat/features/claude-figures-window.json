@@ -1,0 +1,19 @@
+{
+  "id": "claude-figures-window",
+  "what": "The context share and the model on the line over a Claude Code call and over its reply, for a model whose own window is a million and that the settings name with the [1m] mark: the share of the model's whole window ('ctx 2%' for 21,146 tokens), not of the 400,000 the program counts in to compact sooner, which the ring keeps, before the first turn and after it; the model without the mark ('stand-in-1') where the program's list resolves the pick without it, the reply's hover still naming the model as the engine gives it; the call's line in the ink of the row's words at the stamp's size and opacity, in Dark 2026, Light 2026 and Default High Contrast",
+  "steps": [
+    "claude-figures-window"
+  ],
+  "looks": [
+    "claude-figures-window-01-dark",
+    "claude-figures-window-02-light",
+    "claude-figures-window-03-high-contrast"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

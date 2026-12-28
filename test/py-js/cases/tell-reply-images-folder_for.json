@@ -1,0 +1,163 @@
+{
+ "module": "tell-reply-images",
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude-home",
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "calls": [
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "{ROOT}/projects/-work-repo/5e000000-0000-0000-0000-0000000000a1.jsonl",
+     "cwd": "/work/repo",
+     "permission_mode": "default",
+     "prompt": "show me a chart"
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-0000000000a1"
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "cwd": "/a/b.c"
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "/x/proj name/t.jsonl",
+     "cwd": "/a"
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "t.jsonl",
+     "cwd": "/a/é"
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "",
+     "cwd": ""
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": "abc"
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": null
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": 12345678
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": true
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-0000000000a1\n"
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    [
+     "5e000000-0000-0000-0000-0000000000a1"
+    ]
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    "x"
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "folder_for"
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "{ROOT}/projects/-work-repo/5e000000-0000-0000-0000-0000000000a1.jsonl",
+     "cwd": "/work/repo",
+     "permission_mode": "default",
+     "prompt": "show me a chart"
+    },
+    1
+   ]
+  },
+  {
+   "function": "folder_for",
+   "kwargs": {
+    "payload": {
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "cwd": "/k"
+    }
+   }
+  }
+ ]
+}

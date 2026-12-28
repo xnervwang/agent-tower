@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\"format\": 2, \"nodes\": []}"
+ },
+ "status": 1,
+ "stderr": "Nothing was written: {ROOT}\\data\\5e000000-0000-0000-0000-0000000000a1.json is in format 2, newer than format 1, the one this copy of the work plan plugin writes. A newer version of Agent Tower wrote it, and changing it here would lose what that format holds. Track what is left in your reply until this editor runs that version.\n",
+ "stdout": ""
+}

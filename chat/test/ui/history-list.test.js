@@ -210,3 +210,12 @@ test('Codex\'s Recent chats has no heading: a search also finds archived Codex c
 test('an archived row\'s hover button unarchives it', () => {
   assert.match(PAGE, /if \(act && act\.dataset\.act === 'unarchive'\) \{\n      e\.stopPropagation\(\);\n      send\(\{ type: 'historyUnarchive', key: r\._row\.key \}\);/);
 });
+
+test("a supervisor's row, which draws its agent's logo, has its agent's supervisor icon after the title, where the crown was", () => {
+  assert.match(PAGE, /stewardMark: \(img, sourceId\) => \{ const src = stewardOf\(sourceId\); if \(!src\) return false; if \(img\.getAttribute\('src'\) !== src\) img\.setAttribute\('src', src\); return true; \}/,
+    "the row painter is given the list's supervisor icon of the row's source (src/session-history.js stewards)");
+  assert.match(PAGE, /const stewardOf = \(sourceId\) => \{ const l = list && list\.stewards && list\.stewards\[sourceId\]; return l \? \(light\(\) \? l\.light : l\.dark\) \|\| '' : ''; \};/,
+    'in the theme in use');
+  assert.match(PAGE, /JSON\.stringify\(\(list && list\.stewards\) \|\| \{\}\)\.length/, 'and a row is drawn again when the icons change');
+  assert.doesNotMatch(PAGE + CSS, /crown/i, 'no crown is drawn');
+});

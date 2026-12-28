@@ -1,0 +1,217 @@
+{
+ "agent": "opencode",
+ "module": "plan_agent",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_TOWER_CHAT_PLAN_TOOLS": "shell"
+ },
+ "calls": [
+  {
+   "function": "offer_how",
+   "args": [
+    "/p"
+   ]
+  },
+  {
+   "function": "offer_how",
+   "args": [
+    "{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json"
+   ]
+  },
+  {
+   "function": "offer_how",
+   "args": [
+    "{ROOT}/a plan with 'quotes' and spaces.json"
+   ]
+  },
+  {
+   "function": "settle_how",
+   "args": [
+    "/p"
+   ]
+  },
+  {
+   "function": "settle_how",
+   "args": [
+    "{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json"
+   ]
+  },
+  {
+   "function": "settle_how",
+   "args": [
+    "{ROOT}/a plan with 'quotes' and spaces.json"
+   ]
+  },
+  {
+   "function": "ask_how",
+   "args": [
+    "/p"
+   ]
+  },
+  {
+   "function": "ask_how",
+   "args": [
+    "{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json"
+   ]
+  },
+  {
+   "function": "ask_how",
+   "args": [
+    "{ROOT}/a plan with 'quotes' and spaces.json"
+   ]
+  },
+  {
+   "function": "remind_how",
+   "args": [
+    "/p"
+   ]
+  },
+  {
+   "function": "remind_how",
+   "args": [
+    "{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json"
+   ]
+  },
+  {
+   "function": "remind_how",
+   "args": [
+    "{ROOT}/a plan with 'quotes' and spaces.json"
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p",
+    true
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p",
+    1
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p",
+    "whole"
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json",
+    true
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     "summary"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     "status"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     "summary",
+     "status"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     "status",
+     "summary"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    []
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     "other"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    "summary"
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     5
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     true
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    {
+     "summary": 1
+    }
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    null
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/chat/plans/ses_df3c20000ffeFakeSession016.json",
+    [
+     "summary",
+     "status"
+    ]
+   ]
+  }
+ ]
+}

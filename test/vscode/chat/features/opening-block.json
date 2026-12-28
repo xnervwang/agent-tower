@@ -1,0 +1,17 @@
+{
+  "id": "opening-block",
+  "what": "While a chat page opens, it shows a block of its agent in place of an empty page: the agent's official logo, the one beside its conversations in the lists, pulsing slowly; the agent's name with the conversation's title; and Opening…, in the theme's colours on the background of the editor in a tab or of the side bar in the sidebar, in both light and dark themes; after a few seconds, a line under it says what the opening is waiting for. The block appears as soon as the tab opens, before the page's own files load, and is gone once the conversation's page is drawn. This applies to new Claude Code, Codex or OpenCode conversations, conversations opened from the list or in the sidebar, and tabs restored after a reload",
+  "steps": [
+    "opening-splash"
+  ],
+  "looks": [
+    "os1-claude-opening",
+    "os1-codex-opening",
+    "os1-opencode-opening",
+    "os2-opencode-light",
+    "os3-sidebar-opening"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

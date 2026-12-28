@@ -9,16 +9,16 @@
    text colour on a control's fill inside the quiet button's 1px edge (the strong hairline; the contrast border in a
    high contrast theme). After claude-look.css and claude-extras.css, whose rules for a request card's note and answers
    it replaces on this card. */
-body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) .cl-dialog-body > .cl-mcp-message {
+body[data-look="panel"] .permission.cl-mcp-form-card:not(.settled) .cl-dialog-body > .cl-mcp-message {
   color: var(--cc-ink-read);
 }
-body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .perm-actions {
+body[data-look="panel"] .permission.cl-mcp-form-card:not(.settled) > .perm-actions {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
 }
-body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button {
+body[data-look="panel"] .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button {
   justify-content: center;
   width: auto;
   min-width: 91px;
@@ -32,26 +32,26 @@ body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .per
   color: var(--at-quiet-button-text);
   background: var(--at-fill-control);
 }
-body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary {
+body[data-look="panel"] .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary {
   color: var(--at-main-button-text);
   background: var(--at-main-button-fill);
   border-color: var(--at-main-button-fill);
 }
-body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button:hover:not(:disabled) {
+body[data-look="panel"] .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button:hover:not(:disabled) {
   background: var(--at-fill-hover);
 }
-body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary:hover:not(:disabled) {
+body[data-look="panel"] .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary:hover:not(:disabled) {
   background: var(--at-main-button-hover);
   border-color: var(--at-main-button-hover);
 }
 /* A field's name in the primary ink at a weight of 500, a pixel under the chat's text, and "(optional)" after it in the
    quiet ink at the regular weight, as on the panel's new look, in place of claude-extras.css's small grey bold name. */
-body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) .cl-mcp-label {
+body[data-look="panel"] .permission.cl-mcp-form-card:not(.settled) .cl-mcp-label {
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
   font-weight: 500;
   color: var(--cc-primary);
 }
-body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) .cl-mcp-label > span {
+body[data-look="panel"] .permission.cl-mcp-form-card:not(.settled) .cl-mcp-label > span {
   font-weight: 400;
   color: var(--at-ink-quiet);
 }

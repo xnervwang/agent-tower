@@ -1,0 +1,15 @@
+{
+  "id": "box-image-view",
+  "what": "An image pasted into the message box opens larger from its thumbnail on each agent's page, as an image in the conversation does: its card shows the zoom-in pointer, a click on the thumbnail or Enter or Space on its card opens the page's viewer with that image, Esc closes it with the focus back where it was (in the box after a click) and the image still in the box, and the card's × takes the image away and opens nothing; on a Claude Code or OpenCode page the viewer is the Claude Code panel's preview, a box headed Image with Open in editor, which opens the image in an editor tab named Image, and Close preview (Esc), and a picture sent with a message has a card that opens the same box by Enter or a click (chat/test/ui/paste-attach.test.js, chat/test/ui/image-view-box.test.js)",
+  "steps": [
+    "composer-image-view"
+  ],
+  "looks": [
+    "composer-image-view-01-claude",
+    "composer-image-view-02-opencode",
+    "composer-image-view-03-codex"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

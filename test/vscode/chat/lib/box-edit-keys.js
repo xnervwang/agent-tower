@@ -75,28 +75,21 @@ const LONG = Array.from({ length: 1200 }, (_, i) => `line ${i} of the long paste
 function modifiersOf(parts) {
   return (parts.includes('Alt') ? 1 : 0) | (parts.includes('Control') ? 2 : 0) | (parts.includes('Meta') ? 4 : 0) | (parts.includes('Shift') ? 8 : 0);
 }
-/* Presses `combo` ("Meta+z", a letter last) the way macOS's window passes it to a webview: the key and its modifiers,
-   with no editing command attached. */
+/* macOS's virtual key codes (Carbon's kVK_ codes) of the letters the raw combinations use: a Mac's window gives a key its
+   native key code in these, where the Windows codes are other keys (65, Windows' A, is the keypad's decimal point). */
+const MAC_KEY_CODES = Object.freeze({ a: 0x00, z: 0x06, x: 0x07, c: 0x08, v: 0x09, y: 0x10 });
+/* Presses `combo` ("Meta+z", a letter last) the way macOS's window passes it to a webview: the letter, with its Windows
+   and macOS key codes, while its modifiers are held, and no editing command attached. The modifiers get no key events
+   of their own: a Mac's window reports a modifier as a change of flags, and a key down of the Command key by itself, as
+   the protocol would send it, is taken by VS Code's application menu, which opens its About dialog over the window. */
 async function pressRaw(cdp, combo) {
   const parts = combo.split('+');
   const letter = parts.pop();
-  const modifiers = modifiersOf(parts);
-  const code = `Key${letter.toUpperCase()}`;
-  const keyCode = letter.toUpperCase().charCodeAt(0);
-  const key = parts.includes('Shift') ? letter.toUpperCase() : letter;
-  const mods = parts.map((m) => ({ Meta: ['Meta', 'MetaLeft', 91], Shift: ['Shift', 'ShiftLeft', 16], Control: ['Control', 'ControlLeft', 17], Alt: ['Alt', 'AltLeft', 18] }[m]));
-  let held = 0;
-  for (const [k, c, n] of mods) {
-    held |= modifiersOf([k]);
-    await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', modifiers: held, key: k, code: c, windowsVirtualKeyCode: n, nativeVirtualKeyCode: n });
-  }
-  const ev = { modifiers, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode };
+  const ev = { modifiers: modifiersOf(parts), key: parts.includes('Shift') ? letter.toUpperCase() : letter, code: `Key${letter.toUpperCase()}`,
+    windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0),
+    ...(letter.toLowerCase() in MAC_KEY_CODES ? { nativeVirtualKeyCode: MAC_KEY_CODES[letter.toLowerCase()] } : {}) };
   await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...ev });
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...ev });
-  for (const [k, c, n] of mods.reverse()) {
-    held &= ~modifiersOf([k]);
-    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', modifiers: held, key: k, code: c, windowsVirtualKeyCode: n, nativeVirtualKeyCode: n });
-  }
 }
 
 /* In the page: reads the box's words and selection, whether it has the focus, which list is open and how many rows it
@@ -290,4 +283,4 @@ async function run(t) {
   if (cdp) await cdp.detach().catch(() => {});
 }
 
-module.exports = { run, keysOf, pressRaw, WORD_ON };
+module.exports = { run, keysOf, pressRaw, MAC_KEY_CODES, WORD_ON };

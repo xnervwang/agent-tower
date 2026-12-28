@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"This writes the work plan file directly, which the sandbox would stop for an approval. Use the `work_plan` MCP server's `set_row` and `add_row` tools instead: they need no approval and keep the plan's times and limits. To change a title or move a row, which the tools do not do, ask the user to edit the file.\"}}\n"
+}

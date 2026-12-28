@@ -1,0 +1,98 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "named",
+   "args": [
+    [
+     2026,
+     10,
+     18,
+     9,
+     41,
+     0,
+     6,
+     291,
+     1
+    ]
+   ]
+  },
+  {
+   "function": "named",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "named",
+   "args": [
+    "PDT"
+   ]
+  },
+  {
+   "function": "named",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "named",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "named"
+  },
+  {
+   "function": "sentence",
+   "args": [
+    "UTC",
+    [],
+    []
+   ]
+  },
+  {
+   "function": "sentence",
+   "args": [
+    "UTC",
+    null,
+    null
+   ]
+  },
+  {
+   "function": "sentence",
+   "args": [
+    "UTC"
+   ]
+  },
+  {
+   "function": "seen",
+   "args": [
+    [],
+    [],
+    0
+   ]
+  },
+  {
+   "function": "seen",
+   "args": [
+    {
+     "tm_gmtoff": 0
+    },
+    {},
+    0
+   ]
+  },
+  {
+   "function": "seen",
+   "args": [
+    [],
+    []
+   ]
+  }
+ ]
+}

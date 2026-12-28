@@ -7,7 +7,7 @@
  * A Claude Code subagent stopped with stop_task, as the conversation's mapper (src/engines/claude/mapper.js) tells it:
  * one the turn waited for ends stopped with its summary, not failed for the error its call gets; the messages the
  * program still sends for a stopped subagent say it is stopped, not running; and the notice of a background subagent
- * stopped in a turn is shown once when the program replays it. The messages are shaped like those of Claude Code
+ * stopped in a turn is shown once, as a line, when the program replays it. The messages are shaped like those of Claude Code
  * 2.1.346, with made-up ids.
  */
 const path = require('path');
@@ -69,8 +69,10 @@ module.exports = async ({ eq, root }) => {
     const mine = subs(evs, 'tu-bg');
     const end = mine.find((e) => !e.event && e.status !== 'running');
     const after = mine.filter((e) => e.event && e.event.type === 'toolResult');
-    const told = evs.filter((e) => e.type === 'userMessage' && e.origin === 'task-notification');
-    eq([end && end.status, after.map((e) => e.status), told.length], ['stopped', ['stopped'], 1],
+    /* The notice the page draws a line for (one not marked noLine): the replay, which the program sends where the model
+       reads the notice in the turn. */
+    const told = evs.filter((e) => e.type === 'userMessage' && e.origin === 'task-notification' && e.noLine !== true);
+    eq([end && end.status, after.map((e) => e.status), told.length, told[0] && told[0].messageId], ['stopped', ['stopped'], 1, 'u-replay'],
       `a background subagent stopped in a turn ends stopped, what it sends after its end says so, and its notice is shown once when the program replays it ${replayFirst ? 'before' : 'after'} the next model call`);
   }
 };

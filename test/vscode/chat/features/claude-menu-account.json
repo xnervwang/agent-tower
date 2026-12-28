@@ -1,0 +1,19 @@
+{
+  "id": "claude-menu-account",
+  "what": "The Account section of a Claude Code conversation's command menu by how the program signs in: Switch account and Sign out after Account and usage while it signs in to an Anthropic account or a process wrapper decides, neither on Amazon Bedrock, where /logout typed in full says it isn't available in this environment under the message box and goes nowhere",
+  "steps": [
+    "t1-menu-picks",
+    "t1-menu-account"
+  ],
+  "looks": [
+    "t1-menu-account-01-offered",
+    "t1-menu-account-02-unavailable"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

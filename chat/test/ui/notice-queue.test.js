@@ -15,10 +15,11 @@ const path = require('path');
 const Q = require('../../media/notice-queue.js');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 const ids = (q) => q.notices.map((n) => n.id);
 const up = (...list) => list.reduce((q, n) => Q.added(q, n), { notices: [], chosen: undefined });
@@ -156,7 +157,7 @@ test('the page has one queue: made once by chat.js, the same one for the parts o
 
 test('the page loads the queue, puts its banner of files left out in it as an answer, and Codex\'s page has none', () => {
   assert.ok(pageAt('notice-queue.js') > 0 && pageAt('notice-queue.js') < pageAt('chat.js'), 'before chat.js');
-  assert.match(PAGE, /const noticeQueue = AGENT !== 'Codex' && window\.NoticeQueue \? window\.NoticeQueue\.forPage\(\{ el, icon \}\) : null;/);
+  assert.match(PAGE, /const noticeQueue = LOOK === 'panel' && window\.NoticeQueue \? window\.NoticeQueue\.forPage\(\{ el, icon \}\) : null;/);
   const paint = /function paintLeftOut\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(paint, /if \(leftOut\.text\) noticeQueue\.put\(leftOutEl, 'answer', leftOut\.text, leftOutEl\.querySelector\('\.att-banner-close'\)\);\n\s*else noticeQueue\.drop\(leftOutEl\);/);
   assert.doesNotMatch(/function paintTrust\(trusted\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1], /noticeQueue/, 'the trust line always shows, as Claude Code\'s does');

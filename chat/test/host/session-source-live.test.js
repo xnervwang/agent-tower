@@ -38,3 +38,14 @@ test('a row the conversation host keeps open is live, also stopped; the others a
   const failing = sourceOf({ records, hosted: async () => { throw new Error('no host'); } });
   assert.equal((await failing.listSessions({ folders: ['/w/p'] })).sessions.some((s) => 'live' in s), false, 'a host that cannot be read, no live');
 });
+
+test('a row the conversation host keeps open with no page of it here is open in the background process, as a Claude Code or Codex row is', async () => {
+  const records = [rec('ses_run'), rec('ses_idle'), rec('ses_page'), rec('ses_gone')];
+  const here = { ses_page: { title: 'Page', lastUserAt: 0, lastReplyAt: 0 } };
+  const source = sourceOf({ records, here, hosted: async () => [{ id: 'ses_run', state: 'working' }, { id: 'ses_idle', state: 'stopped' }, { id: 'ses_page', state: 'stopped' }] });
+  const by = Object.fromEntries((await source.listSessions({ folders: ['/w/p'] })).sessions.map((s) => [s.sessionId, s]));
+  const place = (id) => (by[id].elsewhere || []).map((e) => [e.kind, e.label, e.running, e.background === true]);
+  assert.deepEqual([place('ses_run'), place('ses_idle'), place('ses_page'), place('ses_gone')],
+    [[['other', 'the Agent Tower background process', true, true]], [['other', 'the Agent Tower background process', false, true]], [], []],
+    'held by the host alone, it is open there, so that a temporary one is not taken for closed; one with a page here, or not held, has no such place');
+});

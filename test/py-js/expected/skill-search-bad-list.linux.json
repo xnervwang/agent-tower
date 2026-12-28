@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e1f0000-0000-4000-8000-00000000aa01.skills": "{\"format\": 1, \"skills\": [\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "This conversation has no skill list yet ({ROOT}/data/5e1f0000-0000-4000-8000-00000000aa01.skills), so there is nothing to search. Carry on without one.\n"
+}

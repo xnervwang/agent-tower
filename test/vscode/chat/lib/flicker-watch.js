@@ -4,39 +4,46 @@
 
 'use strict';
 /*
- * Records what a chat page does to what it has already drawn, for the window steps that look for a page that flickers
- * as a reply comes in (lib/reply-flicker.js) and for the probes that do the same on Claude Code's and Codex's own pages
- * (lib/cc-probe.js, lib/cx-jumps-compare.js). It judges no pixel. In the page, watch() keeps, with the time of each
- * (wall-clock milliseconds, as the window's screencast stamps its frames):
+ * Records the changes a chat page makes to what it has already drawn. The window steps that look for a page that
+ * flickers as a reply comes in (lib/reply-flicker.js) use it, and so do the probes that do the same on Claude Code's
+ * and Codex's own pages (lib/cc-probe.js, lib/cx-jumps-compare.js). It judges no pixel. In the page, watch() keeps,
+ * with the time of each (wall-clock milliseconds, as the window's screencast stamps its frames):
  *   - every layout-shift entry the page's PerformanceObserver gives, with its score, whether input came just before it,
- *     and the elements that moved (their row's data-id where they have one);
+ *     and the elements that moved (their row's data-id where they have one, and whether they are in the part of the
+ *     page that holds the message box);
+ *   - the words the step sends from the message box itself (sendFromBox()), and the frames the box holds them for;
  *   - every element under the log that is taken out or put in once the page has drawn it: a row of the log (a child of
  *     the element that holds the rows) or a part inside a row, each with its row's id (data-id, or its words where the
- *     row has no id), and whether an element put in is one that was taken out a moment before (moved, not built anew);
- *   - the log's scrollTop, scrollHeight and clientHeight on every animation frame where one of them changed;
- *   - how many rows the log shows, whether the page is hidden, whether the opening block (#atSplash) is over it, whether
- *     its message box shows with the box's row of buttons held back (#tools hidden while the page opens), and the
- *     page's turn status, on each frame they change;
+ *     row has no id), and whether an element put in is one that was taken out a moment before;
+ *   - the log's scrollTop, scrollHeight and clientHeight on every animation frame where one of them changed, with its
+ *     padding below the last row then (Agent Tower's log runs down behind the message box and pads its end by the
+ *     box's height, chat-log.css #log);
+ *   - how many rows the log shows, whether the page is hidden, whether the opening block (#atSplash) is over it,
+ *     whether its message box shows with the box's row of buttons held back (#tools hidden while the page opens), and
+ *     the page's turn status, on each frame they change;
  *   - every image and every Mermaid diagram's picture (.diagram-picture) under the log taken out or put in, by its
- *     source, and whether one put in is one the log had shown before (put back, not made anew);
- *   - the names the step gives what it is doing (mark()), and, from the time the watch begins, each message the page is
- *     sent (its type), each change of whether the document is hidden, and each long task (50 ms or more) of the page
- *     (those since its start too), so that what a page did as it was shown again can be read beside the window's
- *     frames;
+ *     source, and whether one put in is one the log had shown before;
+ *   - the labels the step gives its actions (mark()), and, from the time the watch begins, each message the page is
+ *     sent (its type), each time the document is hidden or shown, and each long task (50 ms or more) of the page (those
+ *     since its start too), so that what a page did as it was shown again can be read beside the window's frames.
  * The log is the element `log` names (Agent Tower's #log), or with 'auto' Agent Tower's #log where the page has one and
  * otherwise the largest element of the page that scrolls up and down (Claude Code's and Codex's own pages, which give
- * theirs no id); its rows are the children of the first
- * element under it with more than one child. install() puts watch() in every frame the window loads from then on, so
- * that a page built again (a tab shown again, a reload) is read from its start, and in every page of a webview
- * openingWatch(), which tells the test through a binding each time the page shows or stops showing the opening block,
- * with the webview's origin (one for each tab) and the conversation, so that the tabs which showed it are known after
- * those pages are gone (openings()).
+ * theirs no id); its rows are the children of the first element under it with more than one child. install() puts
+ * watch() in every frame the window loads from then on, so that a page built again (a tab shown again, a reload) is
+ * read from its start. It also puts openingWatch() in every page of a webview: that tells the test through a binding
+ * each time the page shows or stops showing the opening block, with the webview's origin (one for each tab) and the
+ * conversation, so that the tabs which showed it are known after those pages are gone (openings()). It reads the block
+ * from the changes to the document, which come as the page makes them, rather than from a timer of the page's.
  *
  * In the test, judge() reads one stretch of such a record:
- *   cls        the sum of the layout-shift scores with no input just before them, and the largest one
+ *   cls        the sum of the layout-shift scores with no input just before them, and the largest one, leaving out
+ *              what the message box's part of the page alone moves while the box holds the step's own words
  *   rebuilt    rows drawn, taken out and put in again with the same id within REBUILD_MS: the row built anew
  *   redrawn    parts inside a row drawn, taken out and put in again with the same words within REDRAW_MS, by row
- *   back       frames on which a log that was at its end (END_PX) scrolled up by more than a pixel
+ *   back       frames on which a log that was at its end (END_PX) scrolled up by more than a pixel, leaving out a
+ *              frame, while the box holds words the step put in it itself, on which the log's padding below its last
+ *              row fell by as much as its scrollTop or more: the log followed its end down as the box let go of the
+ *              step's words and grew short again
  *   behind     stretches longer than BEHIND_MS in which a log that had been at its end was not, with no scroll of the
  *              step's own between
  *   shrunk     frames on which the log's scrollHeight fell by more than SHRINK_PX
@@ -66,11 +73,24 @@ function watch(cfg) {
     cap: cfg.cap || 60000, lsOk: false, lsErr: '', mark: cfg.mark || 'start', conversation: '' };
   window.__fw = st;
   st.markAt = (name) => { st.mark = name; st.marks.push({ t: epoch(), name }); };
+  /* The words the step puts in the page's message box itself (sendFromBox()), each with the stretch the box holds them
+     for: from the frame before the last one drawn before they went in (`after`) to the frame after the first one drawn
+     once the box no longer holds them (`to`, 0 while it does). The page keeps a message's words in its box until its
+     panel says it took the message (media/chat.js sendTaken), which a frame or two can show. */
+  st.boxes = [];
+  st.ownBox = (words) => {
+    const t = epoch();
+    for (const b of st.boxes) if (!b.to) b.to = t;
+    const f = st.frames;
+    if (st.boxes.length < st.cap) st.boxes.push({ after: f.length > 1 ? f[f.length - 2] : f.length ? f[0] : t, at: t, gone: 0, to: 0, words: String(words || '') });
+    return true;
+  };
   st.marks.push({ t: st.from, name: st.mark });
   const push = (arr, x) => { if (arr.length < st.cap) arr.push(x); };
-  /* The messages the page is sent, its document hidden and shown, and its long tasks (from its start: buffered). Heard
-     once the page has its log, as the watch begins: a webview's page is written into a document that had this script
-     run in it first, which takes away the listeners it had. */
+  /* Listens for the messages the page is sent, for its document being hidden and shown, and for its long tasks
+     (buffered, so those since the page's start are included). The listeners are added when the watch begins, once the
+     page has its log: a webview's page is written into a document that ran this script first, and writing it removes
+     the listeners that document had. */
   const hear = () => {
     addEventListener('message', (e) => { const d = e && e.data; push(st.msgs, { t: epoch(), type: d && typeof d === 'object' ? String(d.type || '?').slice(0, 40) : typeof d }); }, true);
     document.addEventListener('visibilitychange', () => push(st.vises, { t: epoch(), hidden: document.hidden }));
@@ -181,7 +201,10 @@ function watch(cfg) {
       if (rowsAt && !rowsAt.isConnected) observe();
       const top = Math.round(log.scrollTop * 10) / 10, h = log.scrollHeight, ch = log.clientHeight;
       const last = st.scroll[st.scroll.length - 1];
-      if (!last || last.top !== top || last.h !== h || last.ch !== ch) push(st.scroll, { t, top, h, ch, m: st.mark });
+      if (!last || last.top !== top || last.h !== h || last.ch !== ch) {
+        const pb = Math.round((parseFloat(getComputedStyle(log).paddingBottom) || 0) * 10) / 10;
+        push(st.scroll, { t, top, h, ch, pb, m: st.mark });
+      }
       let vis = 0;
       for (const r of rowsAt.children) {
         const b = r.getBoundingClientRect();
@@ -198,6 +221,12 @@ function watch(cfg) {
       const sig = `${vis}|${hid ? 1 : 0}|${s}|${cover ? 1 : 0}|${bare ? 1 : 0}`;
       if (sig !== lastSig) { push(st.seen, { t, vis, hid, s, cover, bare, m: st.mark }); lastSig = sig; }
     }
+    for (const b of st.boxes) {
+      if (b.to) continue;
+      if (b.gone) { b.to = t; continue; }
+      const i = document.getElementById('input');
+      if (!i || !String(i.value || '').includes(b.words)) b.gone = t;
+    }
     if (cfg.maxMs && t - st.from > cfg.maxMs) { st.on = false; if (mo) mo.disconnect(); return; }
     requestAnimationFrame(tick);
   };
@@ -208,13 +237,16 @@ function watch(cfg) {
     st.started = epoch();
     st.conversation = (document.body && document.body.dataset.conversation) || '';
     try {
+      /* The part of the page that holds the message box (Agent Tower's footer#bottom). */
+      const boxPart = () => { const i = document.getElementById('input'); return i ? i.closest('footer') || i.parentElement : null; };
       const po = new PerformanceObserver((list) => {
+        const bp = boxPart();
         for (const e of list.getEntries()) {
           push(st.shifts, { t: Math.round((performance.timeOrigin + e.startTime) * 10) / 10, v: Math.round(e.value * 100000) / 100000, input: !!e.hadRecentInput, m: st.mark,
             src: (e.sources || []).slice(0, 4).map((x) => {
               const n = x.node && x.node.nodeType === 1 ? x.node : x.node && x.node.parentElement;
               const r = n && n.closest ? n.closest('[data-id]') : null;
-              return { n: `${describe(x.node)}${r ? `@${r.dataset.id}` : ''}`, p: rect(x.previousRect), c: rect(x.currentRect) };
+              return { n: `${describe(x.node)}${r ? `@${r.dataset.id}` : ''}`, p: rect(x.previousRect), c: rect(x.currentRect), ...(bp && n && bp.contains(n) ? { box: true } : {}) };
             }) });
         }
       });
@@ -236,12 +268,25 @@ function watch(cfg) {
   look();
   return true;
 }
-/* Names what the step does from now on; false where the page has no watch. */
+/* Labels what the step does from now on; returns false where the page has no watch. */
 function mark(name) {
   const st = window.__fw;
   if (!st) return false;
   st.markAt(name);
   return st.on;
+}
+/* Sends `words` from the page's message box, as lib/claude-page-steady.js sendThroughForm does (the words put in the
+   box and the form submitted, in one task), first telling the page's watch that the box holds words of the step's own
+   (ownBox()); false where the page has no box. */
+function sendFromBox(words) {
+  const input = document.getElementById('input'), form = document.getElementById('composer');
+  if (!input || !form) return false;
+  const st = window.__fw;
+  if (st && typeof st.ownBox === 'function') st.ownBox(words);
+  input.value = words;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  form.requestSubmit();
+  return true;
 }
 /* What the watch kept from wall-clock time `from` on, without stopping it. */
 function take(from = 0) {
@@ -251,6 +296,7 @@ function take(from = 0) {
   return { on: st.on, from: st.from, started: st.started || 0, lsOk: st.lsOk, lsErr: st.lsErr, logs: st.logs, conversation: st.conversation,
     marks: st.marks.filter(after), shifts: st.shifts.filter(after), muts: st.muts.filter(after), scroll: st.scroll.filter(after), seen: st.seen.filter(after),
     frames: st.frames.filter((t) => t >= from), msgs: (st.msgs || []).filter(after), vises: (st.vises || []).filter(after), longs: (st.longs || []).filter(after),
+    boxes: (st.boxes || []).filter((b) => !b.to || b.to >= from).map((b) => ({ after: b.after, at: b.at, gone: b.gone, to: b.to })),
     dpr: window.devicePixelRatio || 1, view: [innerWidth, innerHeight] };
 }
 /* Stops the watch; what it kept. */
@@ -263,27 +309,64 @@ function stop() {
   return got;
 }
 
-/* In every page of a webview: tells the binding __fwOpening each time the page starts or stops showing the opening
-   block (#atSplash), with the time, the webview (the id its frames' addresses carry: every webview of a window has the
-   same origin), the conversation the block or the page names and whether the page is a chat page, until `cfg.until`. */
+/* Runs in every page of a webview until `cfg.until`. Each time the page starts or stops showing the opening block
+   (#atSplash), it calls the binding __fwOpening with the time, the webview (the id its frames' addresses carry, since
+   every webview of a window has the same origin), the conversation the block or the page names, whether the page is
+   a chat page, and what saw it (`by`: a change to the document, or a look every 8 ms).
+   The changes to the document are what it goes by: as a webview's page opens, its timers can be held back for most of
+   a second while the page goes on drawing, long enough for the page to show the block and take it away before the
+   next look. The frame this script starts in gets a blank page of the webview's own, which keeps the frame's window
+   and so this script, and the page is written into that page's document once it has loaded; so the observer moves to
+   the document the frame has as that page loads (its DOMContentLoaded reaches the window), and at each look besides.
+   It is let go of once the page has its log and no block, and a block put in and taken out again between two of its
+   readings is read from the changes themselves. */
 function openingWatch(cfg) {
   if (typeof window === 'undefined' || typeof document === 'undefined' || location.protocol === 'vscode-file:') return false;
   if (cfg.until && Date.now() > cfg.until) return false;
   const epoch = () => Math.round((performance.timeOrigin + performance.now()) * 10) / 10;
+  const end = Date.now() + (cfg.maxMs || 120000);
   let was = null;
-  const tell = (gone = false) => {
-    const sp = document.getElementById && document.getElementById('atSplash');
-    const on = !gone && !!sp;
-    if (on === was) return;
+  const send = (on, sp, by) => {
     was = on;
-    const conv = (sp && sp.dataset.conversation) || (document.body && document.body.dataset.conversation) || '';
+    const conv = (sp && sp.dataset && sp.dataset.conversation) || (document.body && document.body.dataset.conversation) || '';
     /* Every webview of the window has the same origin; its frames' addresses name the webview (id=). */
     let view = '';
     try { view = new URLSearchParams(location.search).get('id') || ''; } catch (_) { view = ''; }
-    try { if (typeof window.__fwOpening === 'function') window.__fwOpening({ t: epoch(), view: view || location.href.slice(0, 160), href: location.href.slice(0, 160), splash: on, conv, chat: !!document.getElementById('log') }); } catch (_) { /* gone */ }
+    try { if (typeof window.__fwOpening === 'function') window.__fwOpening({ t: epoch(), view: view || location.href.slice(0, 160), href: location.href.slice(0, 160), splash: on, conv, chat: !!document.getElementById('log'), by }); } catch (_) { /* gone */ }
   };
-  const end = Date.now() + (cfg.maxMs || 120000);
-  const look = () => { if (Date.now() > end) return; tell(); setTimeout(look, 8); };
+  const tell = (gone = false, by = 'look') => {
+    const sp = document.getElementById && document.getElementById('atSplash');
+    const on = !gone && !!sp;
+    if (on !== was) send(on, sp, by);
+  };
+  const putIn = (recs) => {
+    for (const r of recs) {
+      for (const n of r.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        const b = n.id === 'atSplash' ? n : n.querySelector('#atSplash');
+        if (b) return b;
+      }
+    }
+    return null;
+  };
+  let mo = null, reading = null, done = false;
+  const letGo = () => { done = true; mo.disconnect(); };
+  /* Puts the observer on the document the frame has now. */
+  const read = () => {
+    if (!mo || done || reading === document) return;
+    try { mo.disconnect(); mo.observe(document, { childList: true, subtree: true }); reading = document; } catch (_) { /* the looks only */ }
+  };
+  try {
+    mo = new MutationObserver((recs) => {
+      if (Date.now() > end) { letGo(); return; }
+      if (was !== true && !document.getElementById('atSplash')) { const b = putIn(recs); if (b) send(true, b, 'change'); }
+      tell(false, 'change');
+      if (!was && document.getElementById('log')) letGo();
+    });
+  } catch (_) { mo = null; }
+  read();
+  addEventListener('DOMContentLoaded', read);
+  const look = () => { if (Date.now() > end) return; read(); tell(); setTimeout(look, 8); };
   look();
   addEventListener('pagehide', () => tell(true));
   return true;
@@ -306,9 +389,10 @@ async function install(page, { ms = 20 * 60000, maxMs = 10 * 60000, log = '#log'
     } catch (e) { page.__fwOpenErr = String(e && e.message); }
   }
 }
-/* What the webviews of window `page` told of the opening block of conversation `conv` between wall-clock times `from`
-   and `to`: { ok, tabs } with, for each webview (one tab) that showed it, when it first showed it and when it last
-   stopped showing it, and every event in the stretch (`seen`); `err` where the window could not be told. */
+/* The opening-block events the webviews of window `page` reported for conversation `conv` between wall-clock times
+   `from` and `to`. Returns { ok, tabs }: for each webview (one tab) that showed the block, when it first showed it and
+   when it last stopped showing it, and every event in the stretch (`seen`); `err` when the watch could not be installed
+   in the window. */
 function openings(page, conv, from, to) {
   if (!page.__fwOpenOk) return { ok: false, err: page.__fwOpenErr || 'not installed', tabs: [] };
   const evs = page.__fwOpen.filter((e) => e.t >= from && e.t <= to);
@@ -324,7 +408,7 @@ function openings(page, conv, from, to) {
     x.last = offs.length ? offs[offs.length - 1].t : null;
   }
   return { ok: true, tabs: [...tabs.values()].sort((a, b) => a.first - b.first), events: evs.length,
-    seen: evs.map((e) => ({ t: Math.round(e.t - from), view: String(e.view).slice(0, 12), splash: e.splash, conv: String(e.conv).slice(0, 8), chat: e.chat })) };
+    seen: evs.map((e) => ({ t: Math.round(e.t - from), view: String(e.view).slice(0, 12), splash: e.splash, conv: String(e.conv).slice(0, 8), chat: e.chat, by: e.by || '' })) };
 }
 const begin = (f, opts = {}) => f.evaluate(watch, { log: '#log', maxMs: 10 * 60000, ...opts });
 
@@ -351,9 +435,10 @@ async function screencast(page, { maxWidth = 1100, maxHeight = 1000, quality = 5
   return { frames, stop: end, async restart() { await end(); await start(); } };
 }
 
-/* In the window's page: the share of the pixels of screencast frame `b64` (a JPEG, of a page `w` CSS pixels wide)
-   inside `rect` (CSS pixels) that stand out from the part's most common shade by more than INK_STEP: words, lines and
-   icons. A part showing nothing has none: VS Code's own mark drawn faintly where no editor is stays under the step. */
+/* Runs in the window's page. Returns the share of the pixels of screencast frame `b64` (a JPEG of a page `w` CSS pixels
+   wide) inside `rect` (CSS pixels) that differ from the part's most common shade by more than INK_STEP: words, lines
+   and icons. A part that shows nothing gives 0: VS Code's own faint mark, drawn where no editor is open, stays under
+   the step. */
 const INK_STEP = 32;
 async function inkOf({ b64, w, rect, step }) {
   const bin = atob(b64);
@@ -376,9 +461,9 @@ async function inkOf({ b64, w, rect, step }) {
   for (let j = 0; j < lum.length; j++) if (Math.abs(lum[j] - mode) > step) ink++;
   return Math.round((ink / lum.length) * 1e6) / 1e6;
 }
-/* The ink (inkOf) of each screencast frame of `frames` taken between wall-clock times `from` and `to`, inside the part
-   of window `page` that `sel` names, less `top` pixels at its top (a tab bar) and `bottom` at its foot:
-   [{ at, ink }]. */
+/* Returns [{ at, ink }]: the ink (inkOf) of each screencast frame in `frames` taken between wall-clock times `from` and
+   `to`, inside the part of window `page` that selector `sel` picks, leaving out `top` pixels at its top (a tab bar) and
+   `bottom` pixels at its bottom. */
 async function inks(page, frames, from, to, { sel = '#workbench\\.parts\\.editor', top = 40, bottom = 10 } = {}) {
   const box = await page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }, sel).catch(() => null);
   if (!box) return [];
@@ -390,10 +475,11 @@ async function inks(page, frames, from, to, { sel = '#workbench\\.parts\\.editor
   }
   return out;
 }
-/* The part shows nothing: below BLANK_INK of its pixels stand out. */
+/* The part shows nothing: fewer than BLANK_INK of its pixels stand out. */
 const BLANK_INK = 0.0005;
 /* What `seen` (inks()) shows of a switch at wall-clock time `at`: the frames after it that showed nothing in the part
-   (blank), when the first and the last of them came, and when the first frame after them that shows something came. */
+   (blank), the times of the first and the last of them, and the time of the first frame after them that shows
+   something. */
 function blanks(seen, at) {
   const after = seen.filter((x) => x.at >= at && x.ink >= 0);
   const empty = after.filter((x) => x.ink < BLANK_INK);
@@ -412,18 +498,23 @@ const fromEnd = (s) => s.h - s.top - s.ch;
 function judge(got, from, to, { own = [] } = {}) {
   if (!got) return { read: false };
   const inside = (x) => x.t >= from && x.t <= to;
-  /* Two kinds of layout shift are not seen and are left out. One under the opening block or while the page is hidden,
-     in the frame it came in or the one before it (got.seen, the page's state on each frame it changed): what moved
-     there was not shown before it moved, or not after. And one whose every source had no box in the frame before
-     (previousRect 0x0): a row the browser skipped while it was out of sight (chat.css content-visibility: auto) has
-     no box for anything in it, and the browser reports what is in it as shifted from nowhere when the row is laid
-     out again as it comes into sight; that is something appearing in its place, not moving. */
+  /* Three kinds of layout shift are left out. The first comes under the opening block or while the page is hidden, in
+     the frame it came in or the one before it (got.seen, the page's state on each frame it changed): what moved there
+     was not shown before it moved, or not after. The second is a shift all of whose sources had no box in the frame
+     before (previousRect 0x0): a row the browser skipped while it was out of sight (chat.css content-visibility: auto)
+     has no box for anything in it, and when the row is laid out again as it comes into sight, the browser reports its
+     contents as shifted from nowhere. The third is a shift all of whose sources are in the part of the page that holds
+     the message box, while the box holds words the step put in it itself (got.boxes, sendFromBox()): the box made taller
+     by what the step sent and, once the panel took it, short again. A user's words come with their keys, and the
+     browser leaves out what moves just after them (hadRecentInput); the step's are put in by a script. */
   const stateAt = (t) => { let x = null; for (const y of got.seen || []) { if (y.t > t) break; x = y; } return x; };
   const unseen = (sh) => [stateAt(sh.t - 20), stateAt(sh.t)].some((x) => !!x && (x.cover || x.hid));
   const appearing = (sh) => Array.isArray(sh.src) && sh.src.length > 0 && sh.src.every((x) => Array.isArray(x.p) && x.p[2] === 0 && x.p[3] === 0);
+  const boxes = Array.isArray(got.boxes) ? got.boxes : [];
+  const ownBox = (sh) => Array.isArray(sh.src) && sh.src.length > 0 && sh.src.every((x) => x.box === true) && boxes.some((b) => sh.t > b.after && (!b.to || sh.t <= b.to));
   const all = got.shifts.filter((s) => inside(s) && !s.input);
-  const shifts = all.filter((s) => !unseen(s) && !appearing(s));
-  const leftOut = { unseen: all.filter(unseen).length, appearing: all.filter((s) => !unseen(s) && appearing(s)).length };
+  const shifts = all.filter((s) => !unseen(s) && !appearing(s) && !ownBox(s));
+  const leftOut = { unseen: all.filter(unseen).length, appearing: all.filter((s) => !unseen(s) && appearing(s)).length, ownBox: all.filter((s) => !unseen(s) && !appearing(s) && ownBox(s)).length };
   const cls = Math.round(shifts.reduce((a, s) => a + s.v, 0) * 100000) / 100000;
   const top = [...shifts].sort((a, b) => b.v - a.v).slice(0, 5);
   const muts = got.muts.filter(inside);
@@ -452,10 +543,15 @@ function judge(got, from, to, { own = [] } = {}) {
   const back = [], shrunk = [], behind = [];
   let lost = null;
   const ownNear = (t) => own.some((o) => Math.abs(o - t) < 250);
+  /* The log's end padded by the message box's height, a box made short again as it lets go of the step's own words
+     takes as much off the log's scrollHeight, and the browser brings the scrollTop of a log at its end down with it:
+     the log follows its end, which comes down, and has not scrolled up. Only that much of a fall is the box's, and only
+     while the box holds such words (as ownBox() above). */
+  const boxFall = (a, b) => boxes.some((x) => b.t > x.after && (!x.to || b.t <= x.to)) && (a.pb || 0) - (b.pb || 0) >= a.top - b.top - 1;
   for (let i = 1; i < sc.length; i++) {
     const a = sc[i - 1], b = sc[i];
     if (b.t < from) continue;
-    if (fromEnd(a) <= END_PX && b.top < a.top - 1 && !ownNear(b.t)) back.push({ at: b.t, from: a.top, to: b.top, h: [a.h, b.h], m: b.m });
+    if (fromEnd(a) <= END_PX && b.top < a.top - 1 && !ownNear(b.t) && !boxFall(a, b)) back.push({ at: b.t, from: a.top, to: b.top, h: [a.h, b.h], pb: [a.pb || 0, b.pb || 0], m: b.m });
     if (b.h < a.h - SHRINK_PX && b.ch === a.ch) shrunk.push({ at: b.t, from: a.h, to: b.h, m: b.m });
     if (fromEnd(a) <= END_PX && fromEnd(b) > END_PX && !ownNear(b.t)) lost = { at: b.t, far: fromEnd(b), m: b.m };
     else if (lost && fromEnd(b) <= END_PX) {
@@ -504,8 +600,8 @@ function events(j) {
   return out.sort((a, b) => a.at - b.at).slice(0, 30);
 }
 
-/* Writes the screencast frames of stretch [from, to] to <dir>/frames/ (each named by its order and its ms from
-   `from`), the record and its judgement to <dir>/record.json, and for each event the frames just before and after
+/* Writes the screencast frames of stretch [from, to] to <dir>/frames/ (each named by its position and its milliseconds
+   after `from`), the record and its judgement to <dir>/record.json, and for each event the frames just before and after
    it to <dir>/events.txt. Returns the number of frames written and the event lines. */
 function keep(dir, frames, from, to, got, j, { maxFrames = 600 } = {}) {
   fs.mkdirSync(path.join(dir, 'frames'), { recursive: true });
@@ -536,5 +632,5 @@ function keep(dir, frames, from, to, got, j, { maxFrames = 600 } = {}) {
   return { frames: mine.length, fps: span ? Math.round(mine.length / span) : 0, events: lines };
 }
 
-module.exports = { REBUILD_MS, REDRAW_MS, END_PX, BEHIND_MS, SHRINK_PX, INK_STEP, BLANK_INK, watch, openingWatch, mark, take, stop, install, openings, begin, screencast, judge, events, keep,
+module.exports = { REBUILD_MS, REDRAW_MS, END_PX, BEHIND_MS, SHRINK_PX, INK_STEP, BLANK_INK, watch, openingWatch, mark, sendFromBox, take, stop, install, openings, begin, screencast, judge, events, keep,
   inkOf, inks, blanks };

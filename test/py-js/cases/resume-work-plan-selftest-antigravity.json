@@ -1,0 +1,7 @@
+{
+ "agent": "antigravity",
+ "script": "resume-work-plan",
+ "args": [
+  "--selftest"
+ ]
+}

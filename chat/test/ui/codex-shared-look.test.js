@@ -20,11 +20,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CT = require('../../media/codex-timeline.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
-const PAGE = read('chat.js');
-const CSS = read('chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const TL = read('codex-timeline.js');
 const TL_CSS = read('codex-timeline.css');
 const CM = read('codex-messages.js');
@@ -34,7 +35,7 @@ test('your message is the shared box with its time at the start of its words, wh
   assert.match(PAGE, /box\.append\(entry\.att, fold, entry\.less\);/);
   assert.ok(!PAGE.includes('box.append(fold, entry.less, entry.att)'), 'no order of its own on a Codex page');
   assert.ok(!CM.includes('entry.el.prepend(entry.meta)'), 'its time is not taken out of the box');
-  assert.ok(!CM_CSS.includes('body[data-agent="Codex"] .msg.user:not(.queued-msg) .user-box'), 'no bubble at the right');
+  assert.ok(!CM_CSS.includes('body[data-look="codex"] .msg.user:not(.queued-msg) .user-box'), 'no bubble at the right');
   assert.match(CSS, /\n\.msg\.user \.user-box \{\n\s*border-radius: var\(--at-radius\);/, 'the new look\'s large corners');
 });
 
@@ -65,7 +66,7 @@ test('a turn\'s work stays in the log with no Worked for line, and its reply\'s 
 test('a code block\'s head is named at its top left as the new look names it; only the Wrap button is Codex\'s own', () => {
   assert.match(PAGE, /const langName = X\.codeLangName\(lang \? lang\[1\] : '', code \? code\.textContent : ''\);/);
   assert.match(CSS, /\n\.code > \.code-lang \{\n\s*top: 6px;\n\s*left: 10px;/);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/);
+  assert.match(PAGE, /if \(LOOK === 'codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/);
 });
 
 test('an image a reply\'s page cannot show says why, and a reply\'s buttons show as on the other pages', () => {
@@ -76,7 +77,7 @@ test('an image a reply\'s page cannot show says why, and a reply\'s buttons show
 
 test('the messages sent while a turn runs wait at the end of the log, Codex\'s own queue as queued boxes with Steer among their buttons', () => {
   const paint = /function paintAgentQueue\(q\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(paint, /const row = el\('div', 'msg user queued-msg'\);/);
+  assert.match(paint, /const row = relayed \|\| el\('div', 'msg user queued-msg'\);/);
   assert.match(paint, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/);
   assert.match(paint, /act\('steer', 'arrow-up', W\.steer, /, 'Steer stays, Codex\'s own');
   assert.match(PAGE, /const rows = \[\.\.\.heldRows\(h\), \.\.\.\(h\.queued \|\| \[\]\)\.map\(queuedBox\)\];/);
@@ -98,7 +99,7 @@ test('the message box has no line over its buttons and the model\'s name has no 
 });
 
 test('a click in the log\'s empty room focuses the log, and a failed or stopped turn ends with the new look\'s rows', () => {
-  assert.match(PAGE, /\n  log\.tabIndex = 0;\n  log\.setAttribute\('role', 'region'\);\n  log\.setAttribute\('aria-label', AGENT === 'Codex' \? 'Conversation' :/, "the log, Conversation as on Codex's panel");
+  assert.match(PAGE, /\n  log\.tabIndex = 0;\n  log\.setAttribute\('role', 'region'\);\n  log\.setAttribute\('aria-label', LOOK === 'codex' \? 'Conversation' :/, "the log, Conversation as on Codex's panel");
   assert.match(PAGE, /if \(item\.turnError === true && item\.system !== true\) fillTurnError\(entry, item\);/);
   assert.match(PAGE, /if \(item\.reason !== 'aborted' \|\| stoppedCallEnds\(item\.turn\)\) \{/);
   assert.match(PAGE, /const x = exited && typeof exited === 'object' \? exited : null;/, 'the box of a program that quit');

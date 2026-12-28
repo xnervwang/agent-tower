@@ -1,0 +1,25 @@
+{
+  "id": "session-list-search",
+  "what": "Search from the view's title bar, kept while the view is drawn again and gone after a reload, the filter button's menu (Active, Status, Tabs and Pinned, any of them ticked at once, each ticked box filled in the button colour, the button drawn as a toggle that is on while a choice is, the counts leaving out only the agents hidden), choosing which agents' conversations are shown, and Find Conversation by title or id, the part of the id typed highlighted",
+  "steps": [
+    "sessions-search",
+    "sessions-search-reload"
+  ],
+  "looks": [
+    "sessions-search",
+    "sessions-status-filter-dark",
+    "sessions-status-filter-light",
+    "sessions-filter",
+    "sessions-filter-none",
+    "sessions-find-id"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.searchSessions",
+    "agentTower.filterSessions",
+    "agentTower.findConversation"
+  ],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

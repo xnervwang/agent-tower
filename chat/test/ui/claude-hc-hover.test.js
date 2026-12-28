@@ -18,10 +18,11 @@ const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { fakeEl, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 
 /* The parts of selector list `head` between its commas outside brackets. */
 function topLevel(head) {
@@ -93,9 +94,9 @@ const cmp = (p, q) => (p[0] - q[0]) || (p[1] - q[1]) || (p[2] - q[2]);
 /* Whether the rule for `x` wins over the rule for `y` on an element both match. */
 const beats = (x, y) => cmp(spec(x), spec(y)) > 0 || (cmp(spec(x), spec(y)) === 0 && at(x) > at(y));
 
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
-const HCL = 'body.vscode-high-contrast-light:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
+const HCL = 'body.vscode-high-contrast-light[data-look="panel"]';
 const ROVING = `${P} .cc-place-menu[data-roving]`;
 const POINTER = `${P} .cc-place-menu[data-roving="pointer"]`;
 const ANSWER = '.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option';
@@ -143,7 +144,7 @@ test('the question card in a high contrast theme: an answer under the pointer fr
   assert.ok(beats(`${HCL} ${ANSWER}:hover`, `${ANSWER}:hover`), 'drawn over the fill every theme gives');
   assert.equal(of(`${ANSWER}:hover`, CHAT_RULES).background, 'var(--at-fill-hover, var(--pill-hover))', 'the fill every theme gives an answer under the pointer');
   for (const s of [sel, `${HCL} ${ANSWER}:hover`, `${HC} .cc-place-item:hover:not(:focus-visible)`, `${HC} .cc-place-menu[data-roving="pointer"] .cc-place-item:hover`]) {
-    assert.ok(/^body[.\w-]*:not\(\[data-agent="Codex"\]\) /.test(s) && RULES.some((r) => r.selector === s), `${s}: in the sheet, and not for a Codex page`);
+    assert.ok(/^body[.\w-]*\[data-look="panel"\] /.test(s) && RULES.some((r) => r.selector === s), `${s}: in the sheet, and not for a Codex page`);
   }
 });
 

@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/keep.txt": "x"
+ },
+ "status": 2,
+ "stderr": "Not registered: {ROOT}/data is not the top folder of a git worktree.\n",
+ "stdout": ""
+}

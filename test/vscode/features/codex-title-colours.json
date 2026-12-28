@@ -1,0 +1,15 @@
+{
+  "id": "codex-title-colours",
+  "what": "The title colours a Codex conversation had in the session list of the Codex extension Agent Tower replaces, kept in that extension's global state in VS Code's state database, given to the conversation's row of the session list the first time it lists the project's Codex conversations",
+  "steps": [
+    "cx-title-colours"
+  ],
+  "looks": [
+    "cx-title-colours"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

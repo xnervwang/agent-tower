@@ -1,0 +1,17 @@
+{
+  "id": "codex-toolbar-buttons",
+  "what": "On a Codex page, IDE context, Plan and Goal are Codex's footer buttons, drawn with no rough edge. Each shows one of Codex's own icons before whole words, aligned with the text without overlapping it. Icon and words fit inside the button. Each button lines up with the others in the row and shows another fill and the round x in the icon's place under the pointer; Goal is one Clear goal button, its icon alone in its middle at 262px (held by the unit check chat/test/ui/codex-panel-cx101toolbar.test.js)",
+  "steps": [
+    "cx-cx101toolbar"
+  ],
+  "looks": [
+    "cxtb-ide-hover",
+    "cxtb-plan-hover",
+    "cxtb-goal-hover"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

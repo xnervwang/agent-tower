@@ -1,0 +1,24 @@
+{
+  "id": "own-message-buttons-room",
+  "what": "The buttons shown on pointing at your message on a Claude Code, a Codex and an OpenCode page, each a new conversation in the chat's side bar 300 and 520 pixels wide, its latest message mostly words of one letter, so that each line runs to within a letter of the box's edge: Fork or rewind, and on a Codex page Copy message, Edit message, Fork from here and Rewind to here, lie over none of the message's words, their words on one line and none taller than 26px; on a Codex page they are a row under the message's box, Fork from here and Rewind to here showing their icons alone at 300 pixels, their names in their tooltips, and their words whole at 520; then with the list of your messages open over the log's right side, the buttons at the message's left end lie over none of the words of your latest message or of the message another conversation sent before it, their times and that sender's mark and name included, and no word is cut",
+  "steps": [
+    "own-message-buttons-room"
+  ],
+  "looks": [
+    "own-buttons-01-claude-side-300",
+    "own-buttons-02-claude-side-520",
+    "own-buttons-03-codex-side-300",
+    "own-buttons-04-codex-side-520",
+    "own-buttons-05-opencode-side-300",
+    "own-buttons-06-opencode-side-520",
+    "own-buttons-07-claude-side-300-list",
+    "own-buttons-08-claude-side-520-list",
+    "own-buttons-09-codex-side-300-list",
+    "own-buttons-10-codex-side-520-list",
+    "own-buttons-11-opencode-side-300-list",
+    "own-buttons-12-opencode-side-520-list"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

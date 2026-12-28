@@ -15,9 +15,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
 const COLUMN = 'max(var(--page-side), calc((100% - var(--dock)) / 2))';
 
@@ -50,7 +51,7 @@ test('no rule keeps the page\'s side at 20px, and no Codex page rule moves it bu
   assert.doesNotMatch(CSS, /calc\(-15px - var\(--sb|100% \+ 15px \+ var\(--sb/, 'no request width worked out from a 20px side');
   for (const f of fs.readdirSync(MEDIA).filter((x) => /^codex-.*\.css$/.test(x))) {
     const css = fs.readFileSync(path.join(MEDIA, f), 'utf8')
-      .replace(/\nbody\[data-agent="Codex"\] #log \{\n {2}padding-right: var\(--cx-rail-room\);\n\}/, '');
+      .replace(/\nbody\[data-look="codex"\] #log \{\n {2}padding-right: var\(--cx-rail-room\);\n\}/, '');
     assert.doesNotMatch(css, /(^|[\s,}])(#bottom|#log|#pageHead)\s*\{[^}]*\bpadding/m, `${f} keeps the shared sides`);
   }
 });

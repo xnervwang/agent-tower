@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const cmds = require('../../src/host/codex-cmds');
 const { SCRIPTS, STYLES } = require('../../src/ui/page-files');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
@@ -128,7 +129,7 @@ test('the chat page loads Codex\'s sign-in page, and chat.js gives it the sign-i
   const names = (list) => list.map((x) => x[1]);
   assert.ok(names(SCRIPTS).indexOf('codex-signin.js') > names(SCRIPTS).indexOf('signin-page.js'), 'after the shared sign-in page it is built on');
   assert.ok(names(STYLES).indexOf('codex-signin.css') > names(STYLES).indexOf('signin-page.css'));
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /const CSI = AGENT === 'Codex' && window\.CodexSignIn \? window\.CodexSignIn\.create\(\{ api \}\) : null;/);
   assert.match(page, /if \(CSI && \(m\.type === 'homeCodex' \|\| m\.type === 'homeSignInState' \|\| m\.type === 'homeSignInKey'\)\) \{ CSI\.onMessage\(m\); return; \}/);
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');

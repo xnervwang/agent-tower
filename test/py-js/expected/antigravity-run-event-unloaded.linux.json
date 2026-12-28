@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/antigravity-turns/c0ffee00-0000-4000-8000-0000000000a1.jsonl": "{\"type\": \"user_message\", \"timestamp\": \"<masked>\", \"text\": \"fix the parser\"}\n",
+  "data/antigravity-turns/c0ffee00-0000-4000-8000-0000000000a1.turn.json": "{\"turn\": \"<masked>\", \"open\": true, \"said\": \"fix the parser\"}",
+  "data/config.json": "{\n \"unloaded\": true\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{}\n"
+}

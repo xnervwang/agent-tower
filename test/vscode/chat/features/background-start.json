@@ -1,0 +1,13 @@
+{
+  "id": "background-start",
+  "what": "A conversation that is not running and in no tab, of Claude Code, Codex or OpenCode, resumed by a supervisor with a message, starts in the conversation host with no tab and answers there; its tab opened afterwards takes up the same conversation, with no program started for it again",
+  "steps": [
+    "host-wake"
+  ],
+  "looks": [
+    "hw1-woken-claude"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

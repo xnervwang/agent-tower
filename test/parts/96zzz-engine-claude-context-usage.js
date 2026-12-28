@@ -105,9 +105,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       };
       const h = VM.head(VM.reduceAll([{ type: 'ui.model', model: { id: 'claude-fake-1', name: 'Fake 1', contextWindow: 1000000 } },
         { type: 'usage', input: 3, cacheRead: 18000, cacheWrite: 1885, output: 12, contextUsed: 19900 }, ev], VM.initialState(), 1));
-      eq([h.contextPct, U.ringShare(h), U.ringName(U.ringShare(h), true), U.remainingLine(h), U.usageView(h).figures],
-        [2, 5, '5% context used, see usage or compact', '95% of context remaining until auto-compact.', '19.9k / 400k tokens (5%)'],
-        'the ring, its name, its box and the dialog say one share');
+      eq([h.contextPct, U.ringShare(h), U.ringName(U.ringShare(h)), U.remainingLine(h), U.usageView(h).figures],
+        [2, 5, '5% context used. Opens the context breakdown', '95% of context remaining until auto-compact.', '19.9k / 400k tokens (5%)'],
+        'the ring, its name and its box say the share of where the program compacts, the dialog the count of its window');
     } finally { c.dispose(); }
   }
 

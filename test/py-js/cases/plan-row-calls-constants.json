@@ -1,0 +1,27 @@
+{
+ "module": "plan-row",
+ "calls": [
+  {
+   "get": "NEWER"
+  },
+  {
+   "get": "CREATES"
+  },
+  {
+   "get": "AWAITS_HINT"
+  },
+  {
+   "get": "WAITING_ON_NONE"
+  }
+ ],
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awph",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CLAUDE_PLUGIN_DATA": "",
+  "COLUMNS": "80",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ]
+}

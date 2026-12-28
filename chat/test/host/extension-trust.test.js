@@ -27,8 +27,8 @@ const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'u
 /* package.json also holds Agent Tower's own commands. */
 const COMMANDS = PKG.contributes.commands.map((c) => c.command).filter((c) => c.startsWith('agentTower.chat.'));
 const KEYS = ['agentTower.chat.opencode.path', 'agentTower.chat.opencode.askPermissions', 'agentTower.chat.bedrock.profile', 'agentTower.chat.bedrock.region',
-  'agentTower.chat.opencode.environment', 'agentTower.chat.claude.channels', 'agentTower.chat.claude.initialPermissionMode', 'agentTower.chat.claude.allowDangerouslySkipPermissions',
-  'agentTower.chat.claude.processWrapper', 'agentTower.chat.codex.channels'];
+  'agentTower.chat.opencode.environment', 'agentTower.chat.claude.channels', 'agentTower.chat.claude.initialPermissionMode',
+  'agentTower.chat.claude.processWrapper', 'agentTower.chat.codex.channels', 'agentTower.chat.antigravity.channels'];
 const SESSION = 'ses_00000000000000restricted';
 const loaded = (part) => Object.keys(require.cache).some((k) => k.includes(part));
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
@@ -130,29 +130,29 @@ test('once trust is granted it starts without a reload, and the chat tab already
   assert.deepStrictEqual(Object.keys(control.state.trees), [], 'and still no tree view');
   assert.ok(fs.existsSync(path.join(HOME, 'opencode-plugin', 'agent-work-plan', 'index.js')), 'the work plan plugin is copied now');
   await api.test.registered;
-  assert.deepStrictEqual(sources.map((s) => s.id).slice(1), ['claude-code', 'codex'],
-    'Agent Tower now has the OpenCode source, then the Claude Code and Codex ones');
+  assert.deepStrictEqual(sources.map((s) => s.id).slice(1), ['claude-code', 'codex', 'antigravity'],
+    'Agent Tower now has the OpenCode source, then the Claude Code, Codex and Antigravity ones');
   assert.strictEqual(sources[0], api.test.source);
   /* The window tests give the Claude Code and Codex ids up for their stand-ins, and take them back. */
   const engines = api.test.engineSources;
   assert.equal(engines.dispose(), true);
-  assert.deepStrictEqual(gone, ['claude-code', 'codex'], 'disposing gives up both ids');
+  assert.deepStrictEqual(gone, ['claude-code', 'codex', 'antigravity'], 'disposing gives up their ids');
   assert.equal(engines.dispose(), true, 'twice does nothing more');
-  assert.deepStrictEqual(gone, ['claude-code', 'codex']);
+  assert.deepStrictEqual(gone, ['claude-code', 'codex', 'antigravity']);
   assert.equal(engines.start(), true);
-  assert.deepStrictEqual(sources.map((s) => s.id).slice(3), ['claude-code', 'codex'], 'and starting registers them again');
+  assert.deepStrictEqual(sources.map((s) => s.id).slice(4), ['claude-code', 'codex', 'antigravity'], 'and starting registers them again');
   assert.equal(engines.start(), true, 'once');
-  assert.equal(sources.length, 5);
+  assert.equal(sources.length, 7);
   /* And the OpenCode source, for the stand-in OpenCode source of Agent Tower's own tests. */
   const own = api.test.openCodeSource;
   assert.equal(own.dispose(), true);
-  assert.deepStrictEqual(gone.slice(2), [sources[0].id], 'disposing gives up the OpenCode id');
+  assert.deepStrictEqual(gone.slice(3), [sources[0].id], 'disposing gives up the OpenCode id');
   assert.equal(own.dispose(), true);
-  assert.equal(gone.length, 3, 'twice does nothing more');
+  assert.equal(gone.length, 4, 'twice does nothing more');
   assert.equal(own.start(), true);
-  assert.deepStrictEqual([sources.length, sources[5]], [6, api.test.source], 'starting registers the same source again');
+  assert.deepStrictEqual([sources.length, sources[7]], [8, api.test.source], 'starting registers the same source again');
   assert.equal(own.start(), true);
-  assert.equal(sources.length, 6, 'once');
+  assert.equal(sources.length, 8, 'once');
 
   /* The tab that showed the Restricted Mode page now shows the chat page of its conversation. */
   /* The page is built once the conversation has opened, which takes longer while many tests run at once. */
@@ -183,7 +183,9 @@ test('package.json: the settings that decide how an agent is started are read fr
   const props = PKG.contributes.configuration.properties;
   for (const k of KEYS) assert.strictEqual(props[k].scope, 'machine', k);
   for (const [k, v] of Object.entries(props)) if (!KEYS.includes(k)) assert.notStrictEqual(v.scope, 'machine', `${k} keeps its scope`);
-  assert.strictEqual(props['agentTower.chat.model'].scope, undefined, 'the model may still be set per workspace');
+  for (const a of ['claude', 'codex', 'antigravity', 'openCode']) {
+    for (const part of ['Model', 'Effort']) assert.strictEqual(props[`agentTower.chat.${a}NewConversation${part}`].scope, undefined, `the ${part.toLowerCase()} of new ${a} conversations may still be set per workspace`);
+  }
   const ut = PKG.capabilities.untrustedWorkspaces;
   assert.strictEqual(ut.supported, 'limited');
   assert.deepStrictEqual(ut.restrictedConfigurations, KEYS);
@@ -198,6 +200,16 @@ test('package.json: the commands are hidden in Restricted Mode', () => {
   const sidebarButton = c.menus['editor/title'].find((m) => m.command === 'agentTower.chat.openSidebar');
   assert.deepStrictEqual(sidebarButton, { command: 'agentTower.chat.openSidebar', when: "isWorkspaceTrusted && config.agentTower.chat.tabBarButton == 'sidebar'", group: 'navigation@0.5' },
     'with the setting at sidebar the same place has the button that opens the chat sidebar');
+  const graphButton = c.menus['editor/title'].find((m) => m.command === 'agentTower.openDependencyGraph');
+  assert.deepStrictEqual(graphButton, { command: 'agentTower.openDependencyGraph', when: "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'off'", group: 'navigation@0.7' },
+    'every editor also has the dependency graph\'s button once the workspace is trusted, with either Open button, unless agentTower.chat.tabBarButton turns them off');
+  const order = (m) => Number(String(m.group).split('@')[1]);
+  const codexButtons = c.menus['editor/title'].filter((m) => ['agentTower.chat.newCodexConversation', 'agentTower.chat.tabBarOpenCodexSidebar'].includes(m.command));
+  assert.ok(codexButtons.length === 2 && [titleButton, sidebarButton, ...codexButtons].every((m) => m.group.startsWith('navigation@') && order(m) < order(graphButton)),
+    'it comes after the Open button and Codex\'s button');
+  const graphCommand = c.commands.find((x) => x.command === 'agentTower.openDependencyGraph');
+  assert.deepStrictEqual([graphCommand.icon, graphCommand.title], ['$(type-hierarchy)', 'Agent Tower: Show Conversation Dependencies'],
+    'its icon is the one of the Conversations list\'s button, and its tooltip the command\'s title');
   assert.deepStrictEqual(c.configuration.properties['agentTower.chat.tabBarButton'].enum, ['tab', 'sidebar', 'off']);
   for (const id of COMMANDS) {
     const entry = c.menus.commandPalette.find((e) => e.command === id);

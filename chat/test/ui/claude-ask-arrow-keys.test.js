@@ -15,9 +15,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
 
 /* The page's text from `from` up to `to`, the first `to` after it. */
@@ -91,12 +93,14 @@ function page(agent) {
   const nodes = new Map();
   const deps = {
     el: mk, icon: (n) => mk('span', `codicon codicon-${n}`), put: (node, text) => { if (node.textContent !== text) node.textContent = text; },
-    AGENT: agent, NEW_LOOK: true, dock, form: composer, nodes, api: { postMessage: (m) => posted.push(m) }, noteAsks: () => {}, P: require('../../media/chat.js'),
+    AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', NEW_LOOK: true, dock, form: composer, nodes, api: { postMessage: (m) => posted.push(m) }, noteAsks: () => {}, P: require('../../media/chat.js'),
     A: { approvalChoices: () => null, selfAnswered: () => '', answeredInput: () => ({}) }, DECISION_WORDS: { answered: 'Answered', cancelled: 'Cancelled' },
     CG: null, PERCH: null, CX: null, stampIn: () => {}, stamp: () => '10:00:00', clock: () => '10:00:05', fromSubagent: () => {}, answerText: () => 'picked', paintSelfAnswer: () => {},
     fillApproval: () => {}, metaRow: () => { const meta = mk('div', 'meta'); const time = mk('span', 'time'); meta.append(time); return { meta, time }; },
     setTimeout: later, clearTimeout: cancel, document: doc, cxCovered: () => false,
   };
+  /* hook() as the page has it: on a Codex page the hooks of codex-chat.js. */
+  deps.hook = pageHook(deps);
   const names = Object.keys(deps);
   const body = `${PARTS}
 function create(entry, item) { switch (item.kind) {
@@ -264,7 +268,7 @@ test("on a Codex page the question card handles arrow keys like Codex's card, no
   const p = page('Codex');
   const card = p.ask({ ...ONE, fields: ONE.fields.map((f) => ({ ...f, title: f.description, description: f.title })) });
   answersOf(card, 0)[0].focus();
-  assert.equal(key('ArrowDown').prevented, true, 'Down picks the next answer (chat.js cxCardKey)');
+  assert.equal(key('ArrowDown').prevented, true, 'Down picks the next answer (codex-chat.js cxCardKey)');
   assert.deepEqual([nameOf(doc.activeElement), answersOf(card, 0)[1].checked], ['Coffee', true], 'and the focus goes along');
   assert.equal(key('ArrowLeft').prevented, false, 'one question: Left is not the card\'s');
   assert.equal(key('Enter').prevented, false, 'Enter is left alone');
@@ -276,7 +280,7 @@ test('the answer the keys moved the focus to is ringed in the accent, one clicke
     assert.ok(at >= 0, `claude-look.css has ${sel}`);
     return LOOK.slice(at, LOOK.indexOf('}', at));
   };
-  const on = 'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option';
+  const on = 'body[data-look="panel"] .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option';
   assert.match(rule(`${on}:has(> input:not(.q-other):focus)`), /outline: 1px solid var\(--cc-quiet\);\n\s*outline-offset: -1px;/);
   assert.match(rule(`${on}:has(> input:not(.q-other):focus-visible)`), /outline-color: var\(--at-accent\);/);
 });

@@ -1,0 +1,24 @@
+{
+  "id": "message-box",
+  "what": "The message box and the editor: Ctrl+Enter to send (agentTower.chat.useCtrlEnterToSend), the open file going with a message (agentTower.chat.attachOpenFile), Cmd+Esc between an editor and the box, Alt+K and the Explorer's Add to Conversation putting @ references in it, and the editor's right-click menu with no entry of the kind, as the Claude Code panel's",
+  "steps": [
+    "gap-host"
+  ],
+  "looks": [
+    "host-04-open-file",
+    "host-05-alt-k",
+    "host-06-editor-menu",
+    "host-07-explorer-menu"
+  ],
+  "settings": [
+    "agentTower.chat.useCtrlEnterToSend",
+    "agentTower.chat.attachOpenFile"
+  ],
+  "commands": [
+    "agentTower.chat.focusInput",
+    "agentTower.chat.blurInput",
+    "agentTower.chat.insertAtMention",
+    "agentTower.chat.addToConversation"
+  ],
+  "views": []
+}

@@ -18,8 +18,8 @@ const QUIET_MAX = 64;
 const QUIET_MARK = '[[quiet]]';
 
 /* event(ev) takes each of the conversation's events; quiet() says whether the latest turn has answered with quiet
-   replies only so far; mayBeQuiet() also says so while the reply so far is the start of [[quiet]], as it is between
-   the pieces of a streamed [[quiet]]. */
+   replies only so far; mayBeQuiet() also returns true while the reply so far is a prefix of [[quiet]], as it is
+   between the pieces of a streamed [[quiet]]. */
 function createQuietTurn() {
   let reply = '';
   let loud = false;

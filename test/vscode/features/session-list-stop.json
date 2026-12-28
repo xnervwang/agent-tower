@@ -1,0 +1,15 @@
+{
+  "id": "session-list-stop",
+  "what": "Stop... on a running conversation its agent can stop: a confirmation naming what stops, what keeps running and the messages that wait to go in, with a choice to discard or keep them, then the agent's stop with that choice",
+  "steps": [
+    "sessions-stop"
+  ],
+  "looks": [
+    "sessions-stop-confirm"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

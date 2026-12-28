@@ -21,6 +21,11 @@
  * (its model, effort, approval mode and sandbox, its goal, its queued messages) is its own and stays. No app-server is
  * started for it. Resolves to { reloaded: [channel], failed: [{ channel, error }] }.
  *
+ * Once an app-server has read the file again, what the engine had cached from it for new conversations (the model,
+ * effort and approval settings config/read gave for each folder) is dropped (api.forgetConfig), so that a conversation
+ * started afterwards reads them anew: a model another window or Codex's own panel picked, which it writes there for the
+ * conversations started after it, is the one a new conversation here starts on too.
+ *
  * A page counts the hooks waiting for trust when it loads and when the engine says the hooks changed, and a trust
  * written by another app-server says nothing to this engine. So once a channel's app-server has read the file again,
  * the settings part says the hooks changed (settings.js configReloaded, onDidChangeCodexSettings with what 'hooks'),
@@ -81,6 +86,7 @@ function create(api) {
       try {
         const s = await (background ? quietly(() => api.server(name)) : api.server(name));
         await s.request('config/batchWrite', { edits: [], filePath: null, expectedVersion: null, reloadUserConfig: true });
+        if (typeof api.forgetConfig === 'function') api.forgetConfig(s);
         reloaded.push(name);
         const part = settingsPart();
         if (part) { try { part.configReloaded(name); } catch (e) { api.log(`after config.toml was read again by ${name}: ${(e && e.message) || e}`); } }

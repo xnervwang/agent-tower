@@ -18,8 +18,8 @@ const UNSTARTED = 'it has had no message yet, and Codex keeps no thread of it un
 const OTHER = '01a20000-0000-7000-8000-0000000007a1';
 
 module.exports = async ({ eq, tmp, root, wait }) => {
-  const line = require(path.join(root, 'chat', 'src', 'shared', 'message-line.js'));
-  const supervisorLine = require(path.join(root, 'chat', 'src', 'shared', 'supervisor-line.js'));
+  const line = require(path.join(root, 'src', 'message-line.js'));
+  const supervisorLine = require(path.join(root, 'src', 'supervisor-line.js'));
   const body = line.compose({ title: 'Say hello', sourceId: 'codex', sessionId: OTHER, text: 'Hello from the other one.' });
   const fromLead = supervisorLine.firstLine({ title: 'Lead', key: `codex:${OTHER}` }) + '\nStart on the parser.';
 

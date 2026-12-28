@@ -20,12 +20,13 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
-const PAGE = read('chat.js');
-const CSS = read('chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const ROOM = read('claude-reply-room.css');
 const SHEETS = fs.readdirSync(MEDIA).filter((n) => n.endsWith('.css')).map((n) => [n, read(n)]);
 
@@ -50,7 +51,7 @@ function value(css, sel, prop) {
   return m ? m[1].trim() : null;
 }
 const px = (v) => { assert.match(String(v), /^-?\d+(\.\d+)?px$|^0$/, `a length in px: ${v}`); return parseFloat(v); };
-const CC = 'body:not([data-agent="Codex"]) .msg.reply.tl';
+const CC = 'body[data-look="panel"] .msg.reply.tl';
 
 test('replyRooms sizes the Copy and Bookmark row of each reply that ends its turn by what follows the reply', () => {
   const user = { reply: false, ends: true, acts: false, user: true, row: true };
@@ -72,12 +73,13 @@ test('replyRooms sizes the Copy and Bookmark row of each reply that ends its tur
 });
 
 test('a Claude Code or OpenCode page gives each block of a reply Copy and Bookmark, and marks the room only on a reply that ends its turn', () => {
-  assert.match(PAGE, /if \(item\.kind === 'text' && AGENT !== 'Codex'\) replyActions\(entry\);/, 'each block of a reply, as it is filled');
+  assert.match(PAGE, /const blockActions = hook\('blockActions'\);\n\s*if \(blockActions\) blockActions\(entry, item\);/, 'each block of a reply, as it is filled');
+  assert.match(PAGE, /function blockActions\(entry, item\) \{\n\s*if \(item\.kind === 'text'\) replyActions\(entry\);/, "the panel look's hook");
   assert.match(PAGE, /function replyActions\(host, tail\) \{\n\s*if \(tail\) host\.el\.classList\.add\('turn-tail'\);/, 'a reply that ends its turn gets the turn-tail class');
   assert.match(PAGE, /if \(entry\.row\) \{ entry\.row\.remove\(\); entry\.row = null; \}\n\s*replyActions\(host, true\);/, 'the reply with the turn\'s figures ends its turn');
   const from = PAGE.indexOf('  function markLines() {');
   const body = PAGE.slice(from, PAGE.indexOf('\n  function showStaged(', from));
-  const at = body.indexOf("if (AGENT !== 'Codex') {");
+  const at = body.indexOf("if (LOOK === 'panel') {");
   assert.ok(at >= 0, 'the Claude Code and OpenCode branch of markLines');
   const branch = body.slice(at);
   assert.match(branch, /const rooms = P\.replyRooms\(kids\.map\(/);
@@ -134,7 +136,7 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
   assert.ok(dayTop, 'chat.css\'s room over the date line');
   assert.equal(dayUser + Number(dayTop[1]), 8, 'a new day: its date line 8px under the row, as the panel puts the date between the turns');
   const switchTop = px(v(`${ROOMED}[data-acts-line]`, '--line-room'));
-  assert.match(PAGE, /const line = !!rooms\[i\] && !!n\.nextElementSibling && n\.nextElementSibling\.classList\.contains\('switch-line'\);/, 'marked where the switch line comes right after it');
+  assert.match(PAGE, /const line = !!rooms\[i\] && !!kids\[i \+ 1\] && kids\[i \+ 1\]\.classList\.contains\('switch-line'\);/, 'marked where the switch line comes right after it, in a block or not');
   assert.equal(-3 + 20 + 3 + switchTop, 22, 'in-turn: the switch line 22px under the words, as on the panel');
   assert.equal(3 + 24 + 5 + switchTop, 34, 'last-later: the switch line 34px under the words, as on the panel');
 
@@ -157,12 +159,12 @@ test('in a log under 230px the buttons take a row of their own under the line, w
   assert.equal(value(inner, `${NARROW} > .reply-acts`, 'margin-top'), '0', 'the buttons not drawn back up onto the line');
   assert.equal(value(inner, `${NARROW} > .reply-acts > .reply-act`, 'margin-block'), '0', 'nor a pixel into its box');
   assert.ok(ROOM.indexOf('@container (max-width: 229px)') > ROOM.lastIndexOf('--line-room: 2px;'), 'after the other rules of the sheet');
-  assert.match(read('chat.css'), /#log \{\n  scrollbar-color: auto;\n  container-type: inline-size;\n\}/, 'the log is the container the query measures');
+  assert.match(chatText.style(), /#log \{\n  scrollbar-color: auto;\n  container-type: inline-size;\n\}/, 'the log is the container the query measures');
 });
 
 test('the row under a reply keeps its place whether or not Copy and Bookmark show', () => {
-  const shown = rule(CSS, 'body[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,\n'
-    + 'body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,\n'
+  const shown = rule(CSS, 'body[data-look="codex"] .msg.reply.last-reply > .reply-acts > .reply-act,\n'
+    + 'body[data-agent][data-look="panel"] .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,\n'
     + 'body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,\n'
     + 'body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act');
   assert.ok(shown, 'the rule that shows them under the pointer, with the focus and bookmarked');
@@ -186,12 +188,12 @@ test('the Codex page keeps chat.css\'s room under a reply', () => {
     assert.ok(!/data-acts-room/.test(text) || name === 'claude-reply-room.css', `${name} does not read the mark`);
   }
   assert.doesNotMatch(ROOM, /body\[data-agent=/, 'each rule leaves a Codex page out, an OpenCode page in');
-  assert.match(PAGE.slice(PAGE.indexOf('  function markLines() {')), /if \(AGENT !== 'Codex'\) \{[\s\S]*?P\.replyRooms\(/, 'marked on a Claude Code or OpenCode page, not a Codex one');
+  assert.match(PAGE.slice(PAGE.indexOf('  function markLines() {')), /if \(LOOK === 'panel'\) \{[\s\S]*?P\.replyRooms\(/, 'marked on a Claude Code or OpenCode page, not a Codex one');
 });
 
 test('a turn you stopped keeps Copy and Bookmark under its reply, its Interrupted row not ending the replies before it', () => {
   const marks = PAGE.slice(PAGE.indexOf('  function markLines() {'));
-  assert.match(marks, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/,
+  assert.match(marks, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(LOOK === 'codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/,
     'the Interrupted row is no step that ends the replies before it');
   assert.equal((marks.slice(0, marks.indexOf('\n  }\n')).match(/ends: ends\(c, n\)/g) || []).length, 2, 'the last-reply marks and the reply rooms use the same rule');
   assert.match(PAGE, /if \(NEW_LOOK && item\.reason === 'aborted'\) \{ const stopped = figuresHost\(item\); if \(stopped\) replyActions\(stopped, true\); \}/,

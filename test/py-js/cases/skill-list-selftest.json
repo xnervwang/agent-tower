@@ -1,0 +1,6 @@
+{
+ "script": "skill-list",
+ "args": [
+  "--selftest"
+ ]
+}

@@ -35,6 +35,8 @@ const os = require('os');
 const path = require('path');
 const codexPlans = require('../engines/codex/plugin-plans');
 const claudeData = require('../engines/claude/data-merge');
+const engineRegistry = require('../engines/registry');
+const files = require('../files');
 
 /* ---------------------------------------------------------------------------------------------------------------- */
 /* Names                                                                                                            */
@@ -80,7 +82,7 @@ const CHOICES = 'claude/claude-choices.json';
  * Agent Plus kept for them in its storage folders (<its storage>/<engine>) goes straight into that folder (mergeMachine).
  */
 const ENGINES = 'engines';
-const MACHINE_ENGINES = Object.freeze(['claude', 'codex']);
+const MACHINE_ENGINES = engineRegistry.ids((d) => d.plusFolder);
 /* The files of an engine's folder that hold an entry per conversation, job, channel, model or CODEX_HOME (the Claude
    engine's src/engines/claude/data-merge.js KEYED; the Codex engine's supervisor-choice.js FILE, skill-settings.js
    STATE_FILE and page-info.js WINDOWS_FILE) and the lists (data-merge.js LISTED), merged entry by entry. */
@@ -258,15 +260,8 @@ function walk(root, skip = () => false) {
    too unless `keepTimes` is false. */
 function writeAtomic(file, data, like, keepTimes = true) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.migrate-${process.pid}-${random()}.tmp`;
-  try {
-    fs.writeFileSync(tmp, data);
-    if (like) { fs.chmodSync(tmp, like.mode & 0o7777); if (keepTimes) fs.utimesSync(tmp, like.atime, like.mtime); }
-    fs.renameSync(tmp, file);
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
-    throw e;
-  }
+  const prepare = (tmp) => { fs.chmodSync(tmp, like.mode & 0o7777); if (keepTimes) fs.utimesSync(tmp, like.atime, like.mtime); };
+  files.writeAtomic(file, data, undefined, like ? { prepare } : {});
 }
 
 /* Copies `from` to `to` with its mode and times, through a temporary name. */
@@ -847,13 +842,13 @@ function makeRun(c, command, apply, { print = () => {}, stopAt = '', exit = (cod
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /*
- * Counts the conversations whose files a step copies into a plan folder, for what the notice says came over (index.js
- * movedText): one whose plan (<id>.json, at the top or in closed/) comes over counts under the agent's kind (`claude`,
- * `codex`, `chat`); one with no plan among them but its title record (<id>.title.json) counts under `names`; any other
- * under `sides`, which the notice leaves out. The old extensions write a title record for every conversation they list,
- * plan or none, so on a machine where few conversations had a plan most of what comes over is those records, which are
- * not work plans. The counts only shape the notice: what is copied, and whether a gather has anything to do (run.js),
- * do not depend on them. `files` is [[id, rel]], each file copied, or due, with the conversation it belongs to.
+ * Counts the conversations whose files a step copies into a plan folder (index.js movedText): one whose plan
+ * (<id>.json, at the top or in closed/) comes over counts under the agent's kind (`claude`, `codex`, `chat`); one with
+ * no plan among them but its title record (<id>.title.json) counts under `names`; any other under `sides`, which the
+ * notice leaves out. The old extensions write a title record for every conversation they list, plan or none, so on a
+ * machine where few conversations had a plan most of what comes over is those records. The counts only shape the
+ * notice: what is copied, and whether a gather has anything to do (run.js), do not depend on them. `files` is [[id,
+ * rel]], each file copied, or due, with the conversation it belongs to.
  */
 function countConversations(run, agent, files) {
   const byId = new Map();
@@ -1143,7 +1138,8 @@ const CHAT_SESSION = /^ses_[0-9A-Za-z]{8,64}$/;
 /*
  * What a chat page writes into its plan folder for itself rather than for a conversation, and so is not carried over:
  * config.json, the hook settings each extension writes there when it starts, from its own settings and naming its own
- * storage folder (hook-settings.js writeHookSettings); client-time-zone.json, the time zone its page last reported; and
+ * storage folder (hook-settings.js writeHookSettings); client-time-zone/<machine>.json and, before it,
+ * client-time-zone.json, the time zone its page last reported (hook-settings.js zoneFile); and
  * windows/<pid>.json, what each of its windows shows, rewritten every minute and removed with the window
  * (window-entries.js). OpenCode Agent Plus writes the first and the last as soon as it starts, before it has any
  * conversation, so in a home folder that held nothing of it they are all there is: they are neither counted nor copied,
@@ -1152,7 +1148,7 @@ const CHAT_SESSION = /^ses_[0-9A-Za-z]{8,64}$/;
  * the hooks go by until it writes the file again.
  */
 const CHAT_OWN_FILES = new Set(['config.json', 'client-time-zone.json']);
-const CHAT_OWN_DIRS = new Set(['windows']);
+const CHAT_OWN_DIRS = new Set(['windows', 'client-time-zone']);
 const chatOwn = (rel, isDir) => (isDir ? CHAT_OWN_DIRS.has(rel) : CHAT_OWN_FILES.has(rel));
 
 /* The conversation a file of a chat page's plan folder belongs to: its name up to the first dot, at the top or in
@@ -1207,7 +1203,7 @@ function fillGroup(run, target, g) {
 
 /*
  * The plans of the chat page's OpenCode conversations, merged as plugin-plans.js merges Codex's: a conversation's files
- * move as one group, from the source that has a plan of it and wrote one of the group's files last, unless the target's
+ * move as one group, from the source that has a plan for it and wrote to the group most recently, unless the target's
  * group is as new; a target group that holds no plan is filled file by file (fillGroup). The other folders (retitle/,
  * stewards-told/) are merged file by file. Returns { copied: [id], expect: [id], plans: [id], loose, copiedFiles },
  * `plans` the conversations of `expect` whose plan the target must have, `copiedFiles` [[id, rel]] the files of the

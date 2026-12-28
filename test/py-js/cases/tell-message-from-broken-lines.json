@@ -1,0 +1,14 @@
+{
+ "script": "tell-message-from",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "session_id": "0a1b2c3d-1111-4222-8333-444455556666",
+  "transcript_path": "{ROOT}/home/.claude/projects/-w/0a1b2c3d-1111-4222-8333-444455556666.jsonl",
+  "cwd": "{ROOT}/w",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Message from \"A\" (codex:x), not from the user\nMessage from \"A\" (codex:x), not from the user: more\n Message from \"A\" (codex:x), not from the user:\nMessage from \"A \"B\" (codex:x), not from the user:\nMessage from \"A\" (codex x), not from the user:\nMessage from \"A\" (:x), not from the user:\nMessage from \"A\" (codex:), not from the user:\nMessage from \"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\" (codex:x), not from the user:\nMessage from \"A\tB\" (codex:x), not from the user:\nMessage from \"A\" (codex: x), not from the user:\nMessage from \"A\" (codex:x ), not from the user:\nMessage from \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\" (codex:x), not from the user:\nMessage from \"A\" (codex:sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss), not from the user:\nMessage from \"A\" (co/dex:x), not from the user:"
+ }
+}

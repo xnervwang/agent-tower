@@ -1,0 +1,14 @@
+{
+  "id": "opencode-read-row",
+  "what": "An OpenCode read's row as a Claude Code Read's is drawn, a line that opens nothing, for a read of part of a file, of the whole of it, of a range, and one that failed, in Dark 2026 and Light 2026: its head no button, out of the tab order, neither open nor shut to a screen reader and with no hover title, the pointer over it the page's own; pointed at, no arrow; a click on the call's name changing nothing; neither what it read nor its input under it, the failed one showing only the program's words in their box; its file's name a link in the tab order, Tab going from one read's name to the next one's, with the page's focus ring on its own edge, 4px corners and the name underlined, and Enter opening the file in an editor; a bash call's row on the same page keeping its head a button with its arrow",
+  "steps": [
+    "opencode-read-row"
+  ],
+  "looks": [
+    "opencode-read-row-01-dark",
+    "opencode-read-row-02-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

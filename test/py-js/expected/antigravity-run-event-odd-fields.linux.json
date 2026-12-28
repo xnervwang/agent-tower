@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/antigravity-turns/C0FFEE00-0000-4000-8000-0000000000A1.jsonl": "{\"type\": \"user_message\", \"timestamp\": \"<masked>\", \"text\": \"['not', 'text']\"}\n",
+  "data/antigravity-turns/C0FFEE00-0000-4000-8000-0000000000A1.turn.json": "{\"turn\": \"<masked>\", \"open\": true, \"said\": \"['not', 'text']\"}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{}\n"
+}

@@ -36,11 +36,11 @@ Choose **Title Color** from the row's menu and pick **Red**, **Blue**, **Green**
 
 ## Mark a conversation read or unread
 
-Right-click a read conversation and choose **Mark as Unread**. For an unread conversation, the menu offers **Mark as Read** instead. An orange dot just before the time at the end of a row means you've marked it unread or it has a reply you haven't seen. Point to the dot to see `Has a reply you have not read`.
+Right-click a read conversation and choose **Mark as Unread**. For an unread conversation, the menu offers **Mark as Read** instead. A bell just before the time at the end of a row means you've marked it unread or it has a reply you haven't seen. Point to the bell to see `Has a reply you have not read`.
 
 A conversation counts as read after it's been in front for 1.5 seconds while your VS Code window has focus. The same timing applies to a conversation showing in the [Agent Tower Chat view](chat.md#open-a-conversation-in-the-sidebar) beside the one in front.
 
-You can also mark a conversation unread from its chat tab. Right-click the tab or the chat page and choose **Mark as Unread**, or run **Agent Tower: Mark as Unread** in the Command Palette. With several tabs selected, only the tab you right-click is marked, because VS Code tells extensions only which tab was right-clicked.
+You can also mark a conversation unread from its chat tab. Right-click the tab and choose **Mark as Unread**, or right-click the chat page inside the tab and choose **Mark Session as Unread** (**Mark as Unread** on a Codex page). With several tabs selected, only the tab you right-click is marked, because VS Code tells extensions only which tab was right-clicked.
 
 Marking the conversation in front as unread keeps it unread until you switch to another conversation, leave the VS Code window or open the conversation from the list. With another conversation in front, you can mark the one in the **Agent Tower Chat** view unread. It stays unread until you open it from the list, the view stops showing it or the window loses focus.
 
@@ -76,7 +76,7 @@ In the search box, press Down to highlight the first visible row. Enter opens th
 
 ## Group conversations
 
-You can make your own sections, called groups, and put conversations from any agent in them. Click **New Group** (the folder button) in the **Conversations** sidebar's title bar. You can also choose **New Group** from a group header's menu or run **Agent Tower: New Group** in the Command Palette in a trusted workspace.
+You can make your own sections, called groups, and put conversations from any agent in them. Click **New Group** (the folder button) in the **Conversations** sidebar's title bar. You can also choose **New Group** from [a group header's menu](#the-group-headers-menu).
 
 The new group appears after your other groups with its name, `New group`, ready to edit. Type a name and press Enter or click elsewhere to keep it. If you press Escape or leave the name empty, the group keeps the name `New group`.
 
@@ -92,15 +92,15 @@ To take conversations out of their group, drag them onto **Ungrouped** or choose
 
 ### The group header's menu
 
-To start a conversation in a group, right-click its header, choose **New Conversation in This Group** and pick an agent. The conversation opens in a tab or the sidebar, depending on which half of the **New** bar you last used. It joins the group once it appears in the list.
+To start a conversation in a group, right-click its header, choose **New Conversation in This Group** and pick an agent. The list leaves out the agents you turn off in `agentTower.sessions.newConversationAgents` and those whose program Agent Tower can't find (see [Choose which agents are offered](conversations.md#choose-which-agents-are-offered)). The conversation opens in a tab or the sidebar, depending on which half of the **New** bar (**New in tab** or **New in sidebar**) you last used. It joins the group once it appears in the **Conversations** list.
 
 Use **Rename Group** in the header's menu to change the name. **Move Up** and **Move Down** move the group up or down the list.
 
-Choose **Archive Conversations** from the header's menu to archive the conversations currently visible in that group without confirmation. While you search, choose **Archive Matching Conversations** to archive only the search results in that group. **Delete Group** removes the group without confirmation and moves its conversations to **Ungrouped**.
+Choose **Archive Conversations** from the header's menu to archive the conversations currently visible in that group without confirmation. While you search, choose **Archive Matching Conversations** to archive only the search results in that group. **Delete Group** removes the group and moves its conversations to **Ungrouped**. If the group has conversations, you confirm first; an empty group is removed at once.
 
 ### Add a conversation from its chat page
 
-From a chat page, right-click and choose **Add to Group...**, or run **Agent Tower: Add to Group...** in the Command Palette. The picker, with the prompt `Add this conversation to a group`, lists all groups except the conversation's current group, followed by `New group…`. Picking `New group…` asks for a `New group name`, starting with `New group`.
+From a chat page, right-click and choose **Add to Group...** (on a Claude Code, Antigravity or OpenCode page, **Add Session Tab to Group**). The picker, with the prompt `Add this conversation to a group`, lists all groups except the conversation's current group, followed by `New group…`. Picking `New group…` asks for a `New group name`, starting with `New group`.
 
 If you try to add an archived conversation from its chat page, you'll see `This conversation is archived. Unarchive it to add it to a group.` In Restricted Mode, the chat page shows `Groups change only in a trusted workspace.`
 
@@ -127,9 +127,41 @@ For a conversation open in another VS Code window, **Open in Tab** and **Open in
 | **Mark as Unread**, **Mark as Read** | Whichever it isn't |
 | **Copy Session ID** | One row is selected, except in Restricted Mode |
 | **Fork Conversation**; on a Codex conversation with a goal, **Pause Goal**, **Resume Goal** or **Clear Goal** | One row is selected, and the conversation can be forked, or its goal can be paused, resumed or cleared ([Codex conversations](codex.md)). A conversation another extension adds can have that extension's own items here |
+| **Stop...** | One row is selected, and its agent can stop it from this window now: its turn, its program or its own background work runs. See [Stop a conversation](#stop-a-conversation) |
 | **Make Temporary...** | It is open in this window and not archived, and its agent supports [temporary conversations](temporary-conversations.md) |
 | **Archive**, **Unarchive** | **Archive** when it isn't archived; **Unarchive** when it is |
 | **Delete...** | It isn't pinned and its agent can delete conversations; one that is open or running is [not deleted yet](archive-and-delete.md#delete-a-conversation) |
+
+## Stop a conversation
+
+In the **Conversations** sidebar, right-click a row and choose **Stop...**. It appears only when you select one row and its agent can stop the conversation from this window. It never appears in Restricted Mode.
+
+For Claude Code, the conversation must be open in this window with its `claude` process, turn or background work running. For Codex, OpenCode and Antigravity, the open conversation must have a turn running or waiting for you, or run its own background commands or sub-agents.
+
+Except for OpenCode, you can also choose **Stop...** with no tab open if Agent Tower's background process runs the conversation and its turn or background work is running there.
+
+Before anything stops, the `Stop "<title>"?` dialog lists work under `This stops:` and `These keep running:`.
+
+| Agent | What happens when you confirm |
+|---|---|
+| Claude Code | The turn, background commands, Monitors and background sub-agents stop, then the `claude` process stops. The dialog shows its process ID. If the conversation follows a `claude` process an earlier Agent Tower background process left running, that process stops instead. |
+| Codex | The turn, the background commands it and its sub-agents run, and its sub-agents' turns stop. Other Codex conversations share the app-server, so it keeps running. |
+| OpenCode | The turn stops, as do commands it moved to the background (Linux only) and sub-agents OpenCode can stop individually. Other conversations share OpenCode's program, so it keeps running. |
+| Antigravity | The turn stops. Other Antigravity conversations share `agy`, so it keeps running. |
+
+Work started outside the agent's program keeps running: commands detached with `nohup` or `setsid`, `claude -p` workers and `claude --bg` sessions. Each has its own **Stop** on its card in the conversation's [Agent map](chat.md#agent-map).
+
+If messages you sent during a turn are still waiting, the dialog lists the first 60 characters of each, up to ten messages. **Stop and Keep Messages**, which Enter chooses, keeps them:
+
+- Claude Code sends them to a new `claude` process after the old one stops.
+- Codex leaves them in its queue, as after **Stop** on its chat page.
+- OpenCode runs them after its turn stops.
+
+**Stop and Discard Messages** takes them back before anything stops.
+
+With no waiting messages, choose **Stop** to confirm. **Cancel** stops nothing.
+
+If anything fails to stop, you see `"<title>" did not stop entirely: <reason>`.
 
 ## Show background runs, sub-agents and empty conversations
 
@@ -149,7 +181,7 @@ For the extensions Agent Tower replaces, see [Coming from another extension](mig
 
 Anything you set or cleared in the list yourself stays as it is. Agent Tower skips the unread mark if the list has counted the conversation as read (for example, when you had it in front) or if you marked it read or unread in the list. If a group was folded in Claude Code, it stays that way in the Conversations sidebar until you click its header to unfold it. A group you have already folded or unfolded in the list keeps your choice.
 
-Agent Tower writes nothing back to Claude Code, Codex, OpenCode or the extensions it replaces. Claude Code's panel keeps its lists in VS Code's global state (where VS Code keeps an extension's data for all workspaces). In a remote window, VS Code keeps that state on your local computer, so Agent Tower on the remote machine cannot find or copy those settings.
+Agent Tower writes nothing back to Claude Code, Codex, Antigravity, OpenCode or the extensions it replaces. Claude Code's panel keeps its lists in VS Code's global state (where VS Code keeps an extension's data for all workspaces). In a remote window, VS Code keeps that state on your local computer, so Agent Tower on the remote machine cannot find or copy those settings.
 
 ## Settings
 

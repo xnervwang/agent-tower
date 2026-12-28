@@ -16,12 +16,13 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT = chatText.style();
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const ANSWER = `${P} .permission:not(.settled) .perm-actions > button[data-decision]`;
 const ARROW = `${ANSWER} > .perm-more::before`;
 const SIZE = 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)';

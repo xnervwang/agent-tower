@@ -1,0 +1,109 @@
+{
+ "calls": [
+  {
+   "value": [
+    {
+     "at": 9999999999999,
+     "domain": "linux:other-machine:pid:[2]",
+     "name": "First",
+     "pid": 1,
+     "sessions": [
+      "CCCCCCCC-0000-0000-0000-000000000004"
+     ]
+    },
+    {
+     "at": 9999999999999,
+     "domain": "linux:other-machine:pid:[2]",
+     "name": "Main",
+     "pid": 1,
+     "sessions": [
+      "cccccccc-0000-0000-0000-000000000004",
+      "codex:managed2"
+     ]
+    },
+    {
+     "at": 9999999999999,
+     "domain": "linux:other-machine:pid:[2]",
+     "sessions": [
+      "codex:managed2",
+      "Codex:Managed2"
+     ]
+    },
+    {
+     "at": 9999999999999,
+     "domain": "other",
+     "name": "",
+     "sessions": [
+      "opencode-plus:ses_SuperVisor01",
+      5,
+      null,
+      true,
+      [
+       "a"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": " The VS Code window \"First\" shows it but took no request; it may run an older build of Agent Tower, which does not take requests from this one. Ask the user to reload that window."
+  },
+  {
+   "value": " The VS Code window \"Main\" shows it but took no request; it may run an older build of Agent Tower, which does not take requests from this one. Ask the user to reload that window."
+  },
+  {
+   "value": " The VS Code window \"Main\" shows it but took no request; it may run an older build of Agent Tower, which does not take requests from this one. Ask the user to reload that window."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": " The VS Code window \"(untitled)\" shows it but took no request; it may run an older build of Agent Tower, which does not take requests from this one. Ask the user to reload that window."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": " The VS Code window \"(untitled)\" shows it but took no request; it may run an older build of Agent Tower, which does not take requests from this one. Ask the user to reload that window."
+  },
+  {
+   "value": " The VS Code window \"(untitled)\" shows it but took no request; it may run an older build of Agent Tower, which does not take requests from this one. Ask the user to reload that window."
+  },
+  {
+   "value": " The VS Code window \"(untitled)\" shows it but took no request; it may run an older build of Agent Tower, which does not take requests from this one. Ask the user to reload that window."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  }
+ ]
+}

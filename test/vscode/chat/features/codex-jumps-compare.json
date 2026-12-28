@@ -1,0 +1,13 @@
+{
+  "id": "codex-jumps-compare",
+  "what": "Codex's own page beside Agent Tower's Codex page, read on every frame the same way as the jump watch reads Agent Tower's: as a short, a long and a compacted conversation open (from the frame VS Code shows on), through a turn of a stand-in model that thinks, streams, runs a slow command and four quick ones and streams a long reply, while lines are typed into the box and taken out, while the page changes width and theme, and when the tab is shown again after another; over several switches between two conversations' tabs of one group, how many of the window's frames show the editor area empty; a new conversation's page in a tab and in the side bar, how soon its message box has its buttons, and what moves at its first message; each page's jumps are logged so that the table of jumps can tell which Agent Tower has that Codex's own page has too",
+  "steps": [
+    "cx-jumps-compare"
+  ],
+  "looks": [
+    "cxjc1-official-long"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,10 @@
+{
+  "id": "host-handover-message-taken",
+  "what": "A message the conversation host took just as it handed its conversations to the next host is recorded as taken, so that the next host gives the window the end of the turn it started instead of saying it ended",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The window test cannot time a message into the few milliseconds of a handover. test/parts/98zb-agent-host-handover-written.js hands a host over with a message in flight and checks that the window sent it again gets the turn's end, and that the host's log names the message without its words."
+}

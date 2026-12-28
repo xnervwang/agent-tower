@@ -1,0 +1,28 @@
+{"module": "refresh-work-plan",
+  "calls": [
+    {"function": "text_bytes", "args": ["abc"]},
+    {"function": "text_bytes", "args": ["\u65e5\u672c \u00e9"]},
+    {"function": "text_bytes", "args": ["\ud83d\ude00!"]},
+    {"function": "text_bytes", "args": ["a\ud800b\udc00"]},
+    {"function": "text_bytes", "args": [""]},
+    {"function": "text_bytes", "args": [null]},
+    {"function": "text_bytes", "args": [5]},
+    {"function": "text_bytes", "args": [{"type": "text", "text": "abc"}]},
+    {"function": "text_bytes", "args": [[{"type": "text", "text": "ab"}, {"type": "image", "text": "zzzz"}, "x", {"type": "text"}, {"type": "text", "text": null}, {"type": "text", "text": 5}, {"type": "text", "text": 1.5}, {"type": "text", "text": 1e-05}, {"type": "text", "text": [1, "a", null, true]}, {"type": "text", "text": {"k": "v", "n": []}}, {"type": "text", "text": false}, {"type": "text", "text": ["it's", "a\nb", "\u00e9", "\u0085", "q\"'", "\t\\"]}, {"type": "TEXT", "text": "no"}]]},
+    {"function": "result_bytes", "args": ["{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"content\": \"hello\"}]}}"]},
+    {"function": "result_bytes", "args": ["{\"message\": {\"content\": [{\"type\": \"tool_result\", \"content\": [{\"type\": \"text\", \"text\": \"\u00e9\u00e9\"}, {\"type\": \"image\"}]}, {\"type\": \"tool_result\", \"content\": \"xyz\"}, {\"type\": \"text\", \"text\": \"not a result\"}, \"tool_result\"]}}"]},
+    {"function": "result_bytes", "args": ["{\"message\": {\"content\": [{\"type\": \"tool_result\"}]}}"]},
+    {"function": "result_bytes", "args": ["{\"message\": {\"content\": \"tool_result\"}}"]},
+    {"function": "result_bytes", "args": ["{\"message\": \"tool_result\"}"]},
+    {"function": "result_bytes", "args": ["[\"tool_result\"]"]},
+    {"function": "result_bytes", "args": ["\"tool_result\""]},
+    {"function": "result_bytes", "args": ["not json \"tool_result\""]},
+    {"function": "result_bytes", "args": [""]},
+    {"function": "result_bytes", "args": ["{\"message\": {\"content\": [{\"type\": \"tool_result\", \"content\": \"\\ud83d\\ude00\\ud800\"}]}}"]},
+    {"function": "result_bytes", "args": ["{\"message\": {\"content\": [{\"type\": \"tool_result\", \"content\": [{\"type\": \"text\", \"text\": 1.0}, {\"type\": \"text\", \"text\": NaN}, {\"type\": \"text\", \"text\": -Infinity}, {\"type\": \"text\", \"text\": 1e400}, {\"type\": \"text\", \"text\": -0.0}, {\"type\": \"text\", \"text\": 2.5e-7}, {\"type\": \"text\", \"text\": [1.0, {\"a\": 0.5}]}, {\"type\": \"text\", \"text\": 12345678901234567890}]}]}}"]},
+    {"function": "result_bytes", "args": ["\ufeff{\"message\": {\"content\": [{\"type\": \"tool_result\", \"content\": [{\"type\": \"text\", \"text\": 1.0}, {\"type\": \"text\", \"text\": NaN}, {\"type\": \"text\", \"text\": -Infinity}, {\"type\": \"text\", \"text\": 1e400}, {\"type\": \"text\", \"text\": -0.0}, {\"type\": \"text\", \"text\": 2.5e-7}, {\"type\": \"text\", \"text\": [1.0, {\"a\": 0.5}]}, {\"type\": \"text\", \"text\": 12345678901234567890}]}]}}"]},
+    {"function": "result_bytes", "args": ["{\"message\": {\"content\": [{\"type\": \"tool_result\", \"content\": \"a\u0001b\"}]}}"]},
+    {"function": "result_bytes", "args": ["{\"message\": {\"content\": [{\"type\": \"tool_result\", \"content\": \"ab\"}]}} x"]},
+    {"function": "result_bytes", "args": ["{\"__proto__\": 1, \"message\": {\"content\": [{\"type\": \"tool_result\", \"content\": \"abc\"}]}}"]}
+  ]
+}

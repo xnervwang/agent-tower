@@ -1,0 +1,18 @@
+{
+ "calls": [
+  {
+   "value": [
+    "{ROOT}/codex-home/scratch",
+    2,
+    "ee000000-0000-4000-8000-0000000000e5"
+   ]
+  },
+  {
+   "value": "{ROOT}/chat/resources/codex/ee000000-0000-4000-8000-0000000000e5.json"
+  },
+  {
+   "message": "Not registered: {ROOT}/codex-home/scratch/x is this conversation's scratch folder or a folder above it; Agent Tower offers to remove the scratch folder anyway.",
+   "raised": "Refused"
+  }
+ ]
+}

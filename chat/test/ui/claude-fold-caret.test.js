@@ -23,7 +23,7 @@ const SRC = read('claude-diff-fold.js');
 const SHEET = rulesOf(read('claude-diff-fold.css'));
 const ENDED = rulesOf(read('claude-ended-fold.css'));
 
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const CARET = `${PG} .tool-diff.cc-row .diff-fold-more > .diff-fold-caret`;
 const LESS = `${PG} .tool-diff.cc-row .diff-fold-more.less > .diff-fold-caret`;
 

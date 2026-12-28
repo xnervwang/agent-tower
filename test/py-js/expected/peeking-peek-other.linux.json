@@ -1,0 +1,310 @@
+{
+ "calls": [
+  {
+   "value": "source: Codex\ntitle: \"Port the parser\"; who set it is not recorded.\nstate: working\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": "Not done: CODEX:Managed2 is neither a Claude Code session id nor a key \"<source id>:<session id>\"."
+  },
+  {
+   "value": "source: OpenCode\ntitle: \"Docs pass\"; who set it is not recorded.\nstate: running background work\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": "source: Antigravity\ntitle: \"Antigravity work\"; who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: waiting for the user to answer a question in its window\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "No message from the user was found in that conversation."
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  1. [doing] My own row\nlatest reply:\nMy reply."
+  },
+  {
+   "value": "2023-11-14 22:13:20 UTC:\n  What I was asked."
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  1. [doing] My own row\nlatest reply:\nMy reply."
+  },
+  {
+   "value": [
+    "source: Codex",
+    "title: \"Port the parser\"; who set it is not recorded.",
+    "state: working",
+    "plan:",
+    "  (where its plan is was not recorded; the Supervisor panel records it when the conversation is ticked)",
+    "latest reply:",
+    "(none found)"
+   ]
+  },
+  {
+   "value": [
+    "No message from the user was found in that conversation."
+   ]
+  },
+  {
+   "value": [
+    "source: Codex",
+    "title: who set it is not recorded.",
+    "state: idle, or not open in any window",
+    "plan:",
+    "  1. [doing] My own row",
+    "latest reply:",
+    "My reply."
+   ]
+  },
+  {
+   "value": [
+    "source: Codex",
+    "title: who set it is not recorded.",
+    "state: idle, or not open in any window",
+    "plan:",
+    "  1. [doing] My own row",
+    "latest reply:",
+    "My reply."
+   ]
+  },
+  {
+   "value": [
+    "source: Codex",
+    "title: who set it is not recorded.",
+    "state: idle, or not open in any window",
+    "plan:",
+    "  (no work plan)",
+    "latest reply:",
+    "My reply."
+   ]
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "/x/Managed2.json"
+  },
+  {
+   "value": ""
+  },
+  {
+   "message": "'paths'",
+   "raised": "KeyError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'list' object has no attribute 'values'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": [
+    1,
+    {
+     "at": 1700000000000,
+     "format": 1,
+     "lastUserAt": 1699999999000,
+     "reply": "  The reader is ported.  ",
+     "said": [
+      {
+       "at": 1700000000000,
+       "text": "Port the reader next."
+      },
+      {
+       "at": 1700000000100,
+       "text": "Message from \"Other\" (opencode-plus:ses_X1), not from the user:\nMerge now."
+      },
+      {
+       "at": 1700000000200,
+       "text": "Sent by the supervisor (aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa) for the user:\nAnd the writer."
+      },
+      {
+       "at": 1700000000300,
+       "text": "  "
+      },
+      {
+       "at": 1700000000400,
+       "text": 5
+      },
+      "not an entry",
+      {
+       "text": "  No time.  "
+      },
+      {
+       "at": "yesterday",
+       "text": "Bad time"
+      },
+      {
+       "at": true,
+       "text": "Bool time"
+      },
+      {
+       "at": 1700000000500.7,
+       "text": "From your new lead supervisor \"Codex supervisor\": Over to me."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "value": [
+    1,
+    {
+     "at": 1700000000000,
+     "format": 1,
+     "lastUserAt": 1699999999000,
+     "reply": "  The reader is ported.  ",
+     "said": [
+      {
+       "at": 1700000000000,
+       "text": "Port the reader next."
+      },
+      {
+       "at": 1700000000100,
+       "text": "Message from \"Other\" (opencode-plus:ses_X1), not from the user:\nMerge now."
+      },
+      {
+       "at": 1700000000200,
+       "text": "Sent by the supervisor (aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa) for the user:\nAnd the writer."
+      },
+      {
+       "at": 1700000000300,
+       "text": "  "
+      },
+      {
+       "at": 1700000000400,
+       "text": 5
+      },
+      "not an entry",
+      {
+       "text": "  No time.  "
+      },
+      {
+       "at": "yesterday",
+       "text": "Bad time"
+      },
+      {
+       "at": true,
+       "text": "Bool time"
+      },
+      {
+       "at": 1700000000500.7,
+       "text": "From your new lead supervisor \"Codex supervisor\": Over to me."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "value": [
+    0,
+    null
+   ]
+  },
+  {
+   "value": [
+    0,
+    null
+   ]
+  },
+  {
+   "value": [
+    0,
+    {
+     "format": 0,
+     "reply": "format zero"
+    }
+   ]
+  },
+  {
+   "value": [
+    0,
+    null
+   ]
+  },
+  {
+   "value": [
+    0,
+    null
+   ]
+  },
+  {
+   "value": [
+    0,
+    null
+   ]
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "working"
+  },
+  {
+   "value": "running background work"
+  },
+  {
+   "value": "waiting for the user to answer a question in its window"
+  },
+  {
+   "value": "idle"
+  },
+  {
+   "value": "idle, or not open in any window"
+  }
+ ]
+}

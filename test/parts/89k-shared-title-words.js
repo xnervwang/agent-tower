@@ -20,7 +20,7 @@ module.exports = async ({ eq, root }) => {
   const want = ['a notice about the conversation arrives', 'Do not look for titles to change', 'If you observe the conversation, do not rename it',
     'The title started out generic or as a placeholder', 'clearly turned to different work', 'sums up the conversation\'s work as a whole',
     'at most 32 wide', 'Leave a user-set title in place', '24 hours', 'within the past 30 minutes, ask the user in your reply before renaming',
-    '--suggest-title <session id>', 'Suggest the title to the user once in your reply', '--said-at "<time>"', 'steward-peek.py --said <your own session id>',
+    '--suggest-title <session id>', 'Suggest the title to the user once in your reply', '--said-at "<time>"', 'steward-peek.js --said <your own session id>',
     'only the width limit of 32 applies', 'OpenCode conversation'];
   eq([!!renaming.trim(), want.filter((x) => !renaming.includes(x)), /at most 200 characters/.test(steward), /It refuses `--rename`/.test(steward)], [true, [], false, false],
     'the supervisor skill\'s Renaming subsection says when to consider a rename and for what reasons, to ask the user within 30 minutes '
@@ -34,7 +34,7 @@ module.exports = async ({ eq, root }) => {
     'is kept as a suggestion", suggest the title', 'Any other "Not renamed" answer gives the reason'];
   eq([shared.filter((x) => !body.includes(x)), /80 characters|Fewer than 40|It may be shorter/.test(body), template.split(/^\{\{how\}\}$/m).length - 1],
     [[], false, 1], 'the retitle skill gives the width limit of 32 and says a wider title is refused without being cut, and covers suggestions and the 30 minutes for a rename the user asked for');
-  const parts = { claude: ['hooks/retitle.py', '--asked', '--suggest', 'the reason on the following lines'], codex: ['`set_title`', '`asked`', '`suggest`', 'Do not set `asked` and `suggest` together'],
+  const parts = { claude: ['hooks/retitle.js', '--asked', '--suggest', 'the reason on the following lines'], codex: ['`set_title`', '`asked`', '`suggest`', 'Do not set `asked` and `suggest` together'],
     opencode: ['`set_title`', '`asked`', 'no more than 30 minutes', '`suggest`', 'Do not set `asked` and `suggest` together'] };
   const missing = {};
   for (const [agent, words] of Object.entries(parts)) {

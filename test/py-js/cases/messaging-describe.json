@@ -1,0 +1,1863 @@
+{
+ "note": "describe and _listing: each answer in the words the model reads, with the examples the shared test gives and the edges of each value",
+ "module": "messaging",
+ "calls": [
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": []
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed"
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "submitted",
+     "to": "codex:a",
+     "title": "Alpha",
+     "count": 2,
+     "max": 5
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "drafted",
+     "to": "codex:a",
+     "title": "Alpha"
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "drafted",
+     "to": "codex:a",
+     "title": "Alpha",
+     "count": 1,
+     "max": 1
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "native",
+     "to": "claude-code:b",
+     "title": "Beta",
+     "channel": "claude-code-send-message",
+     "instruction": "Send it with SendMessage to \"Beta\"."
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "native",
+     "to": "claude-code:b"
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "refused",
+     "reason": "the message is empty"
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "notReceived",
+     "reason": "it is waiting for approval of bash in its window"
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "uncertain",
+     "to": "codex:a",
+     "title": "Alpha",
+     "reason": ""
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "uncertain",
+     "reason": "the window closed"
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "untaken",
+     "reason": "neither a VS Code window nor Agent Tower's conversation host took the request within 15 seconds"
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "unclear",
+     "reason": "a VS Code window took the request but gave no answer within 50 seconds"
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "submitted",
+     "to": "codex:a",
+     "title": "Alpha",
+     "count": 2,
+     "max": 0
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "submitted",
+     "to": "codex:a",
+     "title": "Alpha",
+     "count": 0,
+     "max": 5
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "submitted",
+     "to": "codex:a",
+     "title": "Alpha",
+     "count": 2.5,
+     "max": 5
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "submitted",
+     "to": "codex:a",
+     "title": "Alpha",
+     "count": true,
+     "max": true
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "submitted",
+     "to": "codex:a",
+     "title": "Alpha",
+     "count": "2",
+     "max": 5
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "submitted",
+     "title": "Only a title"
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "submitted"
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "submitted",
+     "to": 5,
+     "title": [
+      "t"
+     ]
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "submitted",
+     "to": "",
+     "title": 0
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 0,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": true,
+     "conversations": [
+      {
+       "key": "codex:a"
+      },
+      {
+       "key": ""
+      },
+      {
+       "title": "no key"
+      },
+      "junk",
+      5,
+      null,
+      {
+       "key": "k:1",
+       "channel": "agent-tower",
+       "open": 1,
+       "title": "",
+       "agent": ""
+      },
+      {
+       "key": "k:2",
+       "channel": 7
+      },
+      {
+       "key": "k:3",
+       "channel": [
+        "c"
+       ]
+      },
+      {
+       "key": "k:4",
+       "channel": {
+        "c": 1
+       }
+      },
+      {
+       "key": "k:5",
+       "channel": "x",
+       "instruction": [
+        "do",
+        "this"
+       ]
+      },
+      {
+       "key": 6,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "k:7",
+       "reason": 0
+      },
+      {
+       "key": "k:8",
+       "title": "Q\"uote",
+       "agent": "A",
+       "channel": "agent-tower",
+       "background": "yes"
+      }
+     ]
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 2.5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": "abc"
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": {
+      "key": "x"
+     }
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": 5
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": 0
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "failed",
+     "reason": "the request could not be written ([Errno 13] Permission denied)",
+     "why": " The sandbox refused it."
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "failed",
+     "why": 5
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "weird",
+     "reason": [
+      "x"
+     ]
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {},
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "reason": {
+      "r": 1
+     }
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "the message tool with to=%s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "message_conversation to %r and %%"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "no placeholder"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "%s and %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    5
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "%d"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "%-12s|"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "%12.3s|"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "%(key)s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "%q"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "ends with %"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": {
+        "a": 1
+       },
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "no placeholder"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": {
+        "a": 1
+       },
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "with %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": {
+        "a": 1
+       },
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "by %(a)s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": [
+        1,
+        2
+       ],
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "none"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 15,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%d|%x"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%d"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%i"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%u"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%x"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%X"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%o"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%#x"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%#X"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%#o"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%05d"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%+d"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "% d"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%c"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "[%5d]"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "[%-5d]"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "[%.3d]"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "[%08.3d]"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "[%-+6d]"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%r"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 65,
+       "channel": "agent-tower"
+      },
+      {
+       "key": -7,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%5.1s|"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": "é😀",
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%a"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": "é😀",
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%r"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": "é😀",
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%c"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": "😀",
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "[%c]"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 1114112,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%c"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": true,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%d %%"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": "k",
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%d"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": "k",
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%c"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 2.5,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%d %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 2.5,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%d"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 2.5,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%x"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "outcome": "listed",
+     "conversations": [
+      {
+       "key": 2.5,
+       "channel": "agent-tower"
+      }
+     ]
+    },
+    "%c"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    null,
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    [
+     "outcome"
+    ],
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "submitted",
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "_listing",
+   "args": [
+    {
+     "outcome": "listed",
+     "max": 5,
+     "conversations": [
+      {
+       "key": "codex:a",
+       "title": "Alpha",
+       "agent": "Codex",
+       "open": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:b",
+       "title": "Beta",
+       "agent": "Claude Code",
+       "open": true,
+       "channel": "claude-code-send-message",
+       "instruction": "Send it with SendMessage to \"Beta\"."
+      },
+      {
+       "key": "opencode-plus:c",
+       "title": "Gamma",
+       "agent": "OpenCode",
+       "open": false,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "claude-code:e",
+       "title": "Echo",
+       "agent": "Claude Code",
+       "open": false,
+       "background": true,
+       "channel": "agent-tower"
+      },
+      {
+       "key": "old:d",
+       "title": "Delta",
+       "agent": "Old Plus",
+       "channel": "",
+       "reason": "Old Plus's extension does not take messages"
+      }
+     ]
+    },
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "_listing",
+   "args": [
+    {
+     "conversations": [
+      {
+       "key": "x:y"
+      }
+     ],
+     "max": 3
+    },
+    "go %s"
+   ]
+  },
+  {
+   "function": "_listing",
+   "args": [
+    {},
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "_listing",
+   "args": [
+    5,
+    "message.js send --to %s"
+   ]
+  },
+  {
+   "function": "_quote",
+   "args": [
+    "Alpha"
+   ]
+  },
+  {
+   "function": "_quote",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "_quote",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "_quote",
+   "args": [
+    1.5
+   ]
+  },
+  {
+   "function": "_quote",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "_quote",
+   "args": [
+    true
+   ]
+  },
+  {
+   "function": "_quote",
+   "args": [
+    [
+     "a",
+     "b'c"
+    ]
+   ]
+  },
+  {
+   "function": "_quote",
+   "args": [
+    {
+     "k": "v"
+    }
+   ]
+  },
+  {
+   "function": "_quote",
+   "args": [
+    "é😀"
+   ]
+  }
+ ]
+}

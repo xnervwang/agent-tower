@@ -1,0 +1,1207 @@
+{
+ "calls": [
+  {
+   "value": "stewards.json"
+  },
+  {
+   "value": "windows"
+  },
+  {
+   "value": 120
+  },
+  {
+   "value": 1000
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": "claude-code"
+  },
+  {
+   "value": "Agent Tower's background process carries out such requests only while agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower's own chat pages; otherwise a VS Code window that shows %s carries them out, so it has to be open in a VS Code window"
+  },
+  {
+   "value": [
+    "opencode",
+    "opencode-plus",
+    "codex",
+    "antigravity"
+   ]
+  },
+  {
+   "value": [
+    "codex"
+   ]
+  },
+  {
+   "value": {
+    "antigravity": "Antigravity",
+    "claude-code": "Claude Code",
+    "codex": "Codex",
+    "opencode": "OpenCode",
+    "opencode-plus": "OpenCode"
+   }
+  },
+  {
+   "value": [
+    "codex",
+    "antigravity"
+   ]
+  },
+  {
+   "value": [
+    "first",
+    "opened",
+    "new",
+    "migrated",
+    "takeover",
+    "panel",
+    "dead",
+    "dropped",
+    "archived",
+    "none",
+    "handover"
+   ]
+  },
+  {
+   "value": [
+    "handover",
+    "intro",
+    "farewell"
+   ]
+  },
+  {
+   "value": 4000
+  },
+  {
+   "value": 1800
+  },
+  {
+   "value": [
+    "antigravity"
+   ]
+  },
+  {
+   "value": 0.2
+  },
+  {
+   "value": [
+    "claude-code",
+    "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+   ]
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+  },
+  {
+   "value": "Claude Code"
+  },
+  {
+   "value": "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+  },
+  {
+   "value": [
+    "claude-code",
+    "abcdef12"
+   ]
+  },
+  {
+   "value": "abcdef12"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "abcdef12"
+  },
+  {
+   "value": "Claude Code"
+  },
+  {
+   "value": "abcdef12"
+  },
+  {
+   "value": [
+    "claude-code",
+    "abcdef12\n"
+   ]
+  },
+  {
+   "value": "abcdef12\n"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "abcdef12\n"
+  },
+  {
+   "value": "Claude Code"
+  },
+  {
+   "value": "abcdef12\n"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "abcdef12\n\n"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "abcdef1"
+  },
+  {
+   "value": [
+    "claude-code",
+    "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+   ]
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+  },
+  {
+   "value": "Claude Code"
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+  },
+  {
+   "value": [
+    "opencode-plus",
+    "ses_AbCdEf1234"
+   ]
+  },
+  {
+   "value": "opencode-plus:ses_AbCdEf1234"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "opencode-plus__ses_AbCdEf1234"
+  },
+  {
+   "value": "OpenCode"
+  },
+  {
+   "value": "ses_AbCdEf1234"
+  },
+  {
+   "value": [
+    "opencode-plus",
+    "ses_AbCdEf1234\n"
+   ]
+  },
+  {
+   "value": "opencode-plus:ses_AbCdEf1234\n"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "opencode-plus__ses_AbCdEf1234\n"
+  },
+  {
+   "value": "OpenCode"
+  },
+  {
+   "value": "ses_AbCdEf1234\n"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "ses_short"
+  },
+  {
+   "value": [
+    "codex",
+    "Thr-Id_1"
+   ]
+  },
+  {
+   "value": "codex:Thr-Id_1"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "codex:Thr-Id_1"
+  },
+  {
+   "value": "codex__Thr-Id_1"
+  },
+  {
+   "value": "Codex"
+  },
+  {
+   "value": "codex:Thr-Id_1"
+  },
+  {
+   "value": [
+    "codex",
+    "abc"
+   ]
+  },
+  {
+   "value": "codex:abc"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "codex:abc\n"
+  },
+  {
+   "value": "codex__abc"
+  },
+  {
+   "value": "Codex"
+  },
+  {
+   "value": "codex:abc\n"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "codex:abc\n\n"
+  },
+  {
+   "value": [
+    "claude-code",
+    "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+   ]
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+  },
+  {
+   "value": "Claude Code"
+  },
+  {
+   "value": "claude-code:AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"
+  },
+  {
+   "value": [
+    "claude-code",
+    "xyz"
+   ]
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Claude Code"
+  },
+  {
+   "value": "claude-code:xyz"
+  },
+  {
+   "value": [
+    "claude-code",
+    "abcdef12"
+   ]
+  },
+  {
+   "value": "abcdef12"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "abcdef12"
+  },
+  {
+   "value": "Claude Code"
+  },
+  {
+   "value": "claude-code:abcdef12"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Codex:abc"
+  },
+  {
+   "value": [
+    "opencode-plus",
+    "ses_AbCdEf1234"
+   ]
+  },
+  {
+   "value": "opencode-plus:ses_AbCdEf1234"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "opencode-plus:ses_AbCdEf1234"
+  },
+  {
+   "value": "opencode-plus__ses_AbCdEf1234"
+  },
+  {
+   "value": "OpenCode"
+  },
+  {
+   "value": "opencode-plus:ses_AbCdEf1234"
+  },
+  {
+   "value": [
+    "opencode-plus",
+    "ses_AbCdEf1234"
+   ]
+  },
+  {
+   "value": "opencode-plus:ses_AbCdEf1234"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "opencode-plus:ses_AbCdEf1234"
+  },
+  {
+   "value": "opencode-plus__ses_AbCdEf1234"
+  },
+  {
+   "value": "OpenCode"
+  },
+  {
+   "value": "opencode-plus:ses_AbCdEf1234"
+  },
+  {
+   "value": [
+    "constructor",
+    "abc"
+   ]
+  },
+  {
+   "value": "constructor:abc"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "constructor:abc"
+  },
+  {
+   "value": "constructor__abc"
+  },
+  {
+   "value": "constructor"
+  },
+  {
+   "value": "constructor:abc"
+  },
+  {
+   "value": [
+    "foo",
+    "bar"
+   ]
+  },
+  {
+   "value": "foo:bar"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "foo:bar"
+  },
+  {
+   "value": "foo__bar"
+  },
+  {
+   "value": "foo"
+  },
+  {
+   "value": "foo:bar"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "a:b:c"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ":x"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "x:"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "x"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": 42
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": [
+    "a"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": {
+    "k": 1
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa\n"
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "opencode-plus:ses_x"
+  },
+  {
+   "value": "opencode-plus:Ses_X"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": 5
+  },
+  {
+   "value": 5
+  },
+  {
+   "value": 5.5
+  },
+  {
+   "value": 5.5
+  },
+  {
+   "value": -3
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": [
+    "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+    "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+    "codex:dddddddd-4444-4444-8444-dddddddddddd",
+    "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb\n",
+    "codex:abc"
+   ]
+  },
+  {
+   "value": [
+    "codex:t000",
+    "codex:t001",
+    "codex:t002",
+    "codex:t003",
+    "codex:t004",
+    "codex:t005",
+    "codex:t006",
+    "codex:t007",
+    "codex:t008",
+    "codex:t009",
+    "codex:t010",
+    "codex:t011",
+    "codex:t012",
+    "codex:t013",
+    "codex:t014",
+    "codex:t015",
+    "codex:t016",
+    "codex:t017",
+    "codex:t018",
+    "codex:t019",
+    "codex:t020",
+    "codex:t021",
+    "codex:t022",
+    "codex:t023",
+    "codex:t024",
+    "codex:t025",
+    "codex:t026",
+    "codex:t027",
+    "codex:t028",
+    "codex:t029",
+    "codex:t030",
+    "codex:t031",
+    "codex:t032",
+    "codex:t033",
+    "codex:t034",
+    "codex:t035",
+    "codex:t036",
+    "codex:t037",
+    "codex:t038",
+    "codex:t039",
+    "codex:t040",
+    "codex:t041",
+    "codex:t042",
+    "codex:t043",
+    "codex:t044",
+    "codex:t045",
+    "codex:t046",
+    "codex:t047",
+    "codex:t048",
+    "codex:t049",
+    "codex:t050",
+    "codex:t051",
+    "codex:t052",
+    "codex:t053",
+    "codex:t054",
+    "codex:t055",
+    "codex:t056",
+    "codex:t057",
+    "codex:t058",
+    "codex:t059",
+    "codex:t060",
+    "codex:t061",
+    "codex:t062",
+    "codex:t063",
+    "codex:t064",
+    "codex:t065",
+    "codex:t066",
+    "codex:t067",
+    "codex:t068",
+    "codex:t069",
+    "codex:t070",
+    "codex:t071",
+    "codex:t072",
+    "codex:t073",
+    "codex:t074",
+    "codex:t075",
+    "codex:t076",
+    "codex:t077",
+    "codex:t078",
+    "codex:t079",
+    "codex:t080",
+    "codex:t081",
+    "codex:t082",
+    "codex:t083",
+    "codex:t084",
+    "codex:t085",
+    "codex:t086",
+    "codex:t087",
+    "codex:t088",
+    "codex:t089",
+    "codex:t090",
+    "codex:t091",
+    "codex:t092",
+    "codex:t093",
+    "codex:t094",
+    "codex:t095",
+    "codex:t096",
+    "codex:t097",
+    "codex:t098",
+    "codex:t099",
+    "codex:t100",
+    "codex:t101",
+    "codex:t102",
+    "codex:t103",
+    "codex:t104"
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": {
+    "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "lower",
+    "codex:dddddddd-4444-4444-8444-dddddddddddd": "cx",
+    "opencode-plus:ses_AbCdEf1234": "old"
+   }
+  },
+  {
+   "value": {
+    "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "lower"
+   }
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  }
+ ]
+}

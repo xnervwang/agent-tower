@@ -17,13 +17,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
 const Claude = require('../../media/claude-signin.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const SHARED = read('media', 'signin-page.css');
 const OWN = read('media', 'claude-signin.css');
-const PAGE = read('media', 'chat.css');
+const PAGE = chatText.style();
 
 const quote = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* The declarations of each rule whose selector is exactly `sel` in `css`, comments taken out. */
@@ -72,11 +74,11 @@ test("the welcome art above the heading is laid out as the Claude Code panel's n
 
 test('the first way in on a Claude Code page is the clay of its send button a shade darker, with white words, in every theme', () => {
   const main = '.cl-signin .signin-method.main';
-  assert.equal(value(OWN, main, 'background-color'), 'color-mix(in srgb, var(--cc-clay, #c35422) 92%, black)');
+  assert.equal(resolve(value(OWN, main, 'background-color')), `color-mix(in srgb, var(--cc-clay, ${colour('claude-code', 'deep')}) 92%, black)`);
   assert.equal(value(OWN, main, '--signin-ink-strong'), 'white');
   assert.equal(value(OWN, main, '--signin-quiet'), 'white');
-  const clay = value(PAGE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)', '--cc-clay');
-  assert.equal(clay, '#c35422', 'the deeper orange the page\'s send button is filled with');
+  const clay = resolve(value(PAGE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)', '--cc-clay'));
+  assert.equal(clay, colour('claude-code', 'deep'), 'the deeper orange the page\'s send button is filled with');
   assert.equal(value(PAGE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) .send-btn', 'background'), 'var(--cc-clay)');
   /* 92% of the deeper orange and 8% black, as the panel's main card: about RGB 179, 77, 31. */
   const rgb = [1, 3, 5].map((i) => Math.round(parseInt(clay.slice(i, i + 2), 16) * 0.92));
@@ -403,16 +405,16 @@ test('a Find in session bar open when the sign-in page comes over the conversati
 });
 
 test('the ring before "Signing in…" on a Claude Code page is the panel\'s working mark: the page\'s edge mixed half and half with the faint light, the page\'s orange or its deeper orange in a high contrast theme', () => {
-  assert.equal(value(OWN, '.signin-root.cl-signin', '--signin-working-mark'), 'rgb(from color-mix(in srgb, var(--cc-edge, #ff8a5b), var(--signin-lift)) r g b / 1)');
+  assert.equal(resolve(value(OWN, '.signin-root.cl-signin', '--signin-working-mark')), `rgb(from color-mix(in srgb, var(--cc-edge, ${colour('claude-code', 'icon')}), var(--signin-lift)) r g b / 1)`);
   const hc = 'body.vscode-high-contrast .signin-root.cl-signin, body.vscode-high-contrast-light .signin-root.cl-signin';
-  assert.equal(value(OWN, hc, '--signin-working-mark'), 'var(--cc-mark, #ff8a5b)');
-  assert.equal(value(OWN, 'body.vscode-high-contrast-light .signin-root.cl-signin', '--signin-working-mark'), 'var(--cc-clay, #c35422)');
+  assert.equal(resolve(value(OWN, hc, '--signin-working-mark')), `var(--cc-mark, ${colour('claude-code', 'icon')})`);
+  assert.equal(resolve(value(OWN, 'body.vscode-high-contrast-light .signin-root.cl-signin', '--signin-working-mark')), `var(--cc-clay, ${colour('claude-code', 'deep')})`);
   assert.ok(OWN.indexOf('body.vscode-high-contrast-light .signin-root.cl-signin {') > OWN.indexOf(hc), 'a high contrast light theme\'s after the high contrast one');
   assert.equal(value(OWN, '.cl-signin .signin-signing .signin-busy::before', 'border-color'), 'var(--signin-working-mark)');
   assert.equal(value(OWN, '.cl-signin .signin-signing .signin-busy::before', 'border-top-color'), 'transparent', 'the gap that turns');
   /* The edge: Claude's orange, its clay in a light theme, as the panel's brand edge. */
   const cc = 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)';
-  assert.equal(value(PAGE, cc, '--cc-orange'), '#d97757');
+  assert.equal(resolve(value(PAGE, cc, '--cc-orange')), colour('claude-code', 'orange'));
   assert.equal(value(PAGE, cc, '--cc-edge'), 'var(--cc-mark)');
   assert.equal(value(PAGE, 'body.vscode-light[data-agent="Claude Code"]', '--cc-edge'), 'var(--cc-clay)');
   /* The shared ring keeps the quiet ink, for Codex's page. */

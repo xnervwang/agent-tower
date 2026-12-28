@@ -1,0 +1,9 @@
+{
+ "files": {
+  "afile": "x",
+  "data/keep.txt": "x"
+ },
+ "status": 1,
+ "stderr": "Could not create {ROOT}/afile\\resources\\claude-code (The system cannot find the path specified); nothing was changed.\n",
+ "stdout": ""
+}

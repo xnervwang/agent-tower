@@ -1,0 +1,15 @@
+{
+  "id": "corpus-cx-list",
+  "what": "On a conversation corpus with OpenAI's codex program, the Codex rows of the conversation list: the rows whose reading comes after the list answers are listed in their place and as old as they are; another folder's conversations, the newest of the machine, are not read for or listed; a sub-agent whose conversation is gone is listed at the top and one whose conversation is listed right under it; a conversation a terminal holds is dimmed with its hover naming the terminal, one two processes hold says \"2 processes\" and names each, and a second window's page asking for a held one counts no second process",
+  "steps": [
+    "corpus-cx-list"
+  ],
+  "looks": [
+    "corpus-cx-list-01-subagents",
+    "corpus-cx-list-02-processes",
+    "corpus-cx-list-03-asked-here"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

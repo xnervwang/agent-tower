@@ -20,6 +20,7 @@ const page = require('../../media/codex-undo');
 const wire = require(path.join(REPO, 'src', 'agent-host', 'wire.js'));
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 const tick = () => new Promise((r) => setImmediate(r));
 const ID = '01a30000-0000-7000-8000-0000000a0001';
@@ -116,7 +117,7 @@ test('rewindCheck and the rewind\'s options reach the engine through the convers
 });
 
 test('the page takes the Undo up on the change card, and the host for a Codex conversation', () => {
-  const chat = read(ROOT, 'media', 'chat.js');
+  const chat = chatText.script();
   assert.match(chat, /if \(entry\.item\) fillChanges\(entry, entry\.item\);\n {4}\}\);\n {4}if \(CX\) CX\.undoMount\(entry\);\n {2}\}/, 'the card made, its Undo is mounted');
   assert.match(chat, /if \(CX\) CX\.undoFill\(entry, item\);\n {4}entry\.diffBox\.hidden = /, 'each fill of the card paints it');
   assert.match(chat, /function placeChanges\(\) \{\n {4}if \(CX\) CX\.undoTurns\(endedTurns\);/, 'and the turns that ended show it, as placeChanges follows each fill and each turn\'s end');

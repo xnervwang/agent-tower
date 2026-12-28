@@ -1,0 +1,34 @@
+{
+ "calls": [
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "{ROOT}\\host-file\\schedules\\requests cannot be used"
+   }
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "{ROOT}\\host-file\\sub\\schedules\\requests cannot be used"
+   }
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "{ROOT}\\host-file\\sub\\deeper\\schedules\\requests cannot be used"
+   }
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "{ROOT}\\host2\\schedules\\requests cannot be used"
+   }
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "{ROOT}\\host3\\schedules\\requests cannot be used"
+   }
+  }
+ ]
+}

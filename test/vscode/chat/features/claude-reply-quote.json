@@ -1,0 +1,18 @@
+{
+  "id": "claude-reply-quote",
+  "what": "A quote in a Claude Code reply, as the Claude Code panel's new look draws one: no fill, a 2px bar at its start in the control edge colour (the contrast border in a high contrast theme), its words 10px in from the bar in the primary ink and nothing over or under them, so one quoted line is one line high, in a dark, a light and a high contrast theme",
+  "steps": [
+    "claude-reply-quote"
+  ],
+  "looks": [
+    "claude-reply-quote-01-dark",
+    "claude-reply-quote-02-hc"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

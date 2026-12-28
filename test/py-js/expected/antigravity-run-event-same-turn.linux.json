@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/antigravity-turns/c0ffee00-0000-4000-8000-0000000000a1.turn.json": "{\n \"turn\": \"<masked>\",\n \"open\": true,\n \"said\": \"fix the parser\"\n}\n",
+  "data/c0ffee00-0000-4000-8000-0000000000a1.json": "{\n \"nodes\": [\n  {\n   \"title\": \"Fix the parser\",\n   \"state\": \"doing\"\n  }\n ]\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{}\n"
+}

@@ -24,7 +24,8 @@
  * commands alone, and where the read failed it says why.
  *
  * The page loads it as window.ClaudeSlashDialog after claude-extras.js, whose words for a skill's state it uses, and
- * claude-signs.js, whose cross its close button draws; chat.js makes one with create() on a Claude Code page.
+ * claude-signs.js, whose cross its close button draws; chat.js makes one with create() on a Claude Code page, and one
+ * with `skills` false on an OpenCode page, whose /help opens it.
  * skillOf(), dialogRows(), dialogGroups() and stateChoices() are the logic, for the tests.
  */
 (function (root, factory) {
@@ -132,8 +133,10 @@
    * The dialog on the page. `el(tag, cls, text)` and `icon(name)` make its parts, `post` sends to the host;
    * `commands(typed)` gives the commands it lists (with `typed` true once words are typed in the box), `pick(command)`
    * takes the one picked; `before()` runs as it opens (to close the page's other boxes), `after()` once it closed.
+   * With `skills` false, for a page whose agent has no Claude Code skills, it lists the commands alone: it asks the
+   * host for no skills, says nothing of loading them, and leaves their answers alone.
    */
-  function create({ el, icon, post, commands, pick, before = () => {}, after = () => {} }) {
+  function create({ el, icon, post, commands, pick, before = () => {}, after = () => {}, skills = true }) {
     /* Marks `n` as working: Loading skills…, which a Claude Code page writes after a turning ring
        (media/claude-look.css). */
     const working = (n) => { n.setAttribute('data-working', ''); return n; };
@@ -182,7 +185,7 @@
     }
     function open({ skillsFirst = false } = {}) {
       before();
-      if (d) { d.skillsFirst = skillsFirst === true; paint(); d.filter.focus(); return; }
+      if (d) { d.skillsFirst = skillsFirst === true && skills !== false; paint(); d.filter.focus(); return; }
       const cover = el('div', 'cl-cover');
       const box = el('div', 'cl-dialog-box cl-slash-box');
       box.setAttribute('role', 'dialog');
@@ -214,9 +217,11 @@
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) close(); });
       document.addEventListener('keydown', onKey, true);
       document.body.append(cover);
-      d = { cover, box, filter, content, query: '', seq: ++seq, skills: null, error: '', loading: true, menu: '', saving: '', result: null, skillsFirst: skillsFirst === true };
+      d = { cover, box, filter, content, query: '', seq: ++seq, skills: null, error: '', loading: skills !== false, menu: '', saving: '', result: null,
+        skillsFirst: skillsFirst === true && skills !== false };
       paint();
       filter.focus();
+      if (skills === false) return;
       /* As the panel's dialog asks for them: from a program that runs, starting none; /skills asks for them as the
          panel's /skills does, starting the program where none runs. */
       if (d.skillsFirst) post({ type: 'claudeDialog', kind: 'skills', seq: d.seq });
@@ -365,7 +370,7 @@
         if (w) { waiting.delete(Number(m.seq)); w(m); }
         return;
       }
-      if (m.type !== 'claudeDialog' || m.kind !== 'skills' || !d || Number(m.seq) !== d.seq) return;
+      if (m.type !== 'claudeDialog' || m.kind !== 'skills' || !d || skills === false || Number(m.seq) !== d.seq) return;
       const data = m.data && typeof m.data === 'object' ? m.data : null;
       if (m.again === true) {
         if (data && Array.isArray(data.skills)) d.skills = data.skills;

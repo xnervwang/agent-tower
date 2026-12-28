@@ -4,18 +4,15 @@
 // Source: agent-tower src/envelope.js; sync-shared.js copies it, so edit it there.
 
 'use strict';
-/* A dark theme draws the envelope with an arrow, which a colour emoji font draws clearer there than the plain envelope ✉️.
-   On a light background both are white and faint in that font, and 📩 has no text form, so a light theme draws the plain
-   envelope's text form, a dark outline. */
-const COLOUR = '\u{1F4E9}';
-const TEXT = '\u2709\uFE0E';
-/* vscode.ColorThemeKind: Light is 1 and HighContrastLight 4. */
-const LIGHT_KINDS = [1, 4];
+/* The mark of a reply not read yet: a bell, which a colour emoji font draws as a golden bell that stands out on a dark
+   background and a light one alike, so every theme draws the same one. COLOUR and TEXT, the forms earlier builds drew
+   in a dark and a light theme, are both the bell now. */
+const BELL = '\u{1F514}';
+const COLOUR = BELL;
+const TEXT = BELL;
 
-function envelope(vscode) {
-  let kind = 0;
-  try { kind = vscode.window.activeColorTheme.kind; } catch (_) { kind = 0; }
-  return LIGHT_KINDS.includes(kind) ? TEXT : COLOUR;
+function envelope(_vscode) {
+  return BELL;
 }
 
 function onEnvelopeChange(vscode, changed) {
@@ -23,4 +20,4 @@ function onEnvelopeChange(vscode, changed) {
   return typeof on === 'function' ? on(() => changed()) : { dispose() {} };
 }
 
-module.exports = { envelope, onEnvelopeChange, COLOUR, TEXT };
+module.exports = { envelope, onEnvelopeChange, BELL, COLOUR, TEXT };

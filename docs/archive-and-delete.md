@@ -6,21 +6,21 @@ You can archive a conversation in Agent Tower to move it to the **Archived sessi
 
 Click **Archive** on a conversation's row or choose **Archive** from its menu. You can archive any conversation this way, even one that's open or running. Archiving removes the conversation from its group and unpins it without stopping it or closing it.
 
-From a chat tab, choose **Archive Conversation** from the tab's right-click menu or the **...** menu in the editor title bar. You can also run **Agent Tower: Archive Conversation** in the **Command Palette**. The tab shows `Archived "<title>". It stays open here, and the conversation list shows it under Archived.`
+From a chat tab, choose **Archive Conversation** from the tab's right-click menu or the **...** menu in the editor title bar. The tab shows `Archived "<title>". It stays open here, and the conversation list shows it under Archived.`
 
 For a running Codex conversation, the tab asks `Stop and archive this chat?` first. Choose **Stop and archive**. If a Codex conversation has a scheduled wake-up, choose **Archive and remove** when the tab asks `Archive chat and remove scheduled task?`.
 
 ### Restore an archived conversation
 
-In the sidebar's **Archived sessions**, the most recently archived conversations come first. Opening a conversation leaves it in **Archived sessions**. In a trusted workspace, sending it a message from its [chat page](chat.md) or another program moves it to **Ungrouped**.
+In the sidebar's **Archived sessions**, the most recently archived conversations come first. An archived conversation stays there when you open it or send it a message, from its [chat page](chat.md) or another program.
 
-To move an archived conversation to **Ungrouped** without a message, click **Unarchive** on its row or in its menu. To archive or restore more than one at a time, [select several conversations](organize-conversations.md#select-several-conversations) first.
+To move an archived conversation to **Ungrouped**, click **Unarchive** on its row or in its menu. To archive or restore more than one at a time, [select several conversations](organize-conversations.md#select-several-conversations) first.
 
 ## What the list archives and deletes on its own
 
 By default, the list archives a conversation after 14 days without a message and deletes it 90 days after archiving it. To change how long the list waits before archiving, set `agentTower.sessions.archiveAfterDays`. Set it to 0 to turn off automatic archiving. If you leave it unset, the list uses the Claude Code extension's `claudeCode.archiveInactiveSessions` from your user settings, where Never is 0.
 
-When you unarchive a conversation or the list unarchives it because you sent a message, the wait before archiving starts over. The list counts from when the conversation was unarchived, or from its last message if that's more recent.
+When you unarchive a conversation, the wait before archiving starts over. The list counts from when the conversation was unarchived, or from its last message if that's more recent.
 
 With `agentTower.sessions.deleteArchived` on (the default), the list counts the days until deletion from the time the conversation was archived or its last message, whichever is later. `agentTower.sessions.deleteAfterDays` sets the number of days and defaults to 90.
 
@@ -35,11 +35,13 @@ When more than one row applies to a conversation, a No in any of them wins.
 | Unread, or with a question for you | No | Yes | Yes |
 | None of these | After `agentTower.sessions.archiveAfterDays` days without a message | After `agentTower.sessions.deleteAfterDays` days once archived | Yes |
 
-Agent Tower can delete its own Claude Code, Codex and OpenCode conversations. If another extension adds a conversation but can't delete it, the list never deletes it and doesn't offer **Delete...** in its menu.
+Agent Tower can delete its own Claude Code, Codex and OpenCode conversations, but not its Antigravity ones. If another extension adds a conversation but can't delete it, the list never deletes it and doesn't offer **Delete...** in its menu.
 
 In a trusted workspace, the list checks the project at most once an hour, and only one window of the project checks at a time. It also checks half a second after you change `agentTower.sessions.archiveAfterDays`, `agentTower.sessions.deleteArchived` or `agentTower.sessions.deleteAfterDays`. Both checks skip [temporary conversations](temporary-conversations.md).
 
 You don't get a notification when the list archives or deletes conversations. The **Agent Tower** channel of the **Output** panel lists what it archived and deleted, in lines such as `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`.
+
+When the conversation list deletes an archived conversation automatically, you don't see a list of items to confirm. After the agent deletes the conversation, Agent Tower removes the items that would be ticked by default: the conversation's scratch folder, registered worktrees that git still lists, the local branch of each such worktree if it is merged into the default branch, and registered files and folders inside the temporary folder. It removes an item only if it was created on this machine, has not changed and is held by no other conversation. It also leaves alone an item that is a workspace folder or has one inside it. Other registered items and your other repository files and worktrees stay in place. See [Resources](resources.md#deletions-with-no-list).
 
 A minute after a window starts, Agent Tower deletes [work plans](work-plan.md) left behind by Codex conversations deleted elsewhere, provided the plan hasn't changed for a week.
 
@@ -49,7 +51,7 @@ Agent Tower may set `agentTower.sessions.deleteArchived` or `agentTower.sessions
 
 At the end of a row in the sidebar's **Archived sessions**, you'll see the time left until deletion, such as `23d left`. With 7 days or less left, the time appears in the theme's warning colour, and on the last day the row shows hours or minutes, such as `5h left` or `12m left`.
 
-Open the row's [details](conversations.md#see-the-details-of-a-row) for the date, for example `Deleted on Jan 8 (in 23 days): 90 days after it was archived or last active, whichever is later`.
+Open the row's [details](conversations.md#see-the-details-of-a-row) for the date, for example `Deleted on 2026-01-08 (in 23 days): 90 days after it was archived or last active, whichever is later`.
 
 Some rows in **Archived sessions** show the time since the last message instead, and their details give the reason:
 
@@ -88,6 +90,8 @@ For one conversation, the dialog asks `Delete “<title>”?`, with the title cu
 Below the message, a line names the agent and what deletion removes, for example `Codex: the rollout (91.9 KB)`. Deleting a Codex conversation also deletes its sub-agent conversations, and the line includes them, as in `the rollout and 2 sub-agent conversations`.
 
 When you select several conversations, the `Delete <N> conversations?` dialog warns `This removes them from this computer. You can’t undo this.` The dialog names each agent in your selection, for example `Files that Claude and Codex changed stay as they are.` Each conversation has its own line, as in `“<title>” (Codex): the rollout (91.9 KB)`. A pinned conversation stays in the list and appears as `Left alone: “<title>”: it is pinned`.
+
+A conversation can register files, folders and git worktrees it made on this machine. If a conversation you select has a scratch folder or registered items, **Delete...** shows them in a list with checkboxes, under the same title as the dialog. Once the agent has deleted the conversation, Agent Tower removes the items you leave ticked, except any whose path no longer points to the same file or folder as when it was registered. See [Resources](resources.md#what-deleting-a-conversation-removes).
 
 If any selected conversation is open somewhere, or is still running or waiting for you, the dialog shows `Can’t delete “<title>” yet` instead. It names the first such conversation and deletes none of the selection. The reason depends on where the conversation is open or whether it's running:
 

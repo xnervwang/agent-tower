@@ -9,7 +9,8 @@
  *
  *   rows       OpenCode's own records (src/opencode/session-index.js), with what this window knows of the ones it has
  *              open (src/host/session-manager.js: a turn, a prompt, background work) and what the other windows of
- *              this machine report (allConversations).
+ *              this machine report (allConversations). A reading of the records that takes longer than READ_WAIT_MS
+ *              gives the records read last, and the list reads again once it is done.
  *   elsewhere  the terminal interface, `opencode run`, the background service (src/opencode/elsewhere.js), read every
  *              SCAN_MS (SLOW_SCAN_MS on macOS and Windows, where a reading starts processes) while the list asks for
  *              rows, again when the terminal interface's tabs change, and again after OpenCode's database changes,
@@ -37,12 +38,18 @@
  *              (`by` 'supervisor', its session id in `steward`) must meet the rules of src/host/title-record.js.
  *   notice     why the rows could not be read, above the list: OpenCode not found (no rows, with a button to download
  *              it where a build exists for this platform), or the error; gone once a reading succeeds.
+ *   stop       Stop... on a row open in this window while its turn runs or waits, or it runs background work of its
+ *              own: what src/host/conversation-stop.js stops for OpenCode. OpenCode's program, which other
+ *              conversations share, goes on.
  */
 
+const fs = require('fs');
 const path = require('path');
 const { within } = require('../opencode/session-index');
+const { realPath } = require('../../../src/folders');
 const { descendants } = require('./temporary');
 const { backgroundCount } = require('./background-count');
+const conversationStop = require('./conversation-stop');
 const titles = require('./title-record');
 const { reasonOf } = require('../../../src/wait-reason');
 
@@ -51,16 +58,36 @@ const SLOW_SCAN_MS = 60000;
 const RESCAN_MS = 10000;
 const FEATURES = Object.freeze(['sessions', 'sessionImport', 'sessionSeen', 'sessionsNotice', 'accountInfo']);
 const DB_POLL_MS = 3000;
+/* The place a row the conversation host keeps open is open in (rowOf), as engine-source.js BACKGROUND_PLACE reads it. */
+const HOST_PLACE = 'the Agent Tower background process';
 /* Where a session action's `args` from Agent Tower has a supervisor's conversation open: { background }, a tab behind
    the one in front; { unshown }, no tab; {} as the user opens it. */
 const placeOf = (args) => (args && args.unshown === true ? { unshown: true } : args && args.background === true ? { background: true } : {});
+/* The folder a supervisor's new conversation works in when it is not the window's (Agent Tower's create `folder`, the
+   worktree made for it), absolute; {} for none. */
+const folderOf = (args) => (args && typeof args.folder === 'string' && path.isAbsolute(args.folder) ? { folder: args.folder } : {});
+/* A supervisor's create's `first` { text, supervisor: { sourceId, sessionId } } (docs/protocol.md), passed on as it came
+   where it is well formed, for a start the window keeps while the agent is not installed (chat/src/host/kept-starts.js). */
+const firstOf = (args) => {
+  const f = args && args.first && typeof args.first === 'object' ? args.first : null;
+  if (!f || typeof f.text !== 'string' || !f.text.trim()) return {};
+  const s = f.supervisor && typeof f.supervisor === 'object' && typeof f.supervisor.sourceId === 'string' && typeof f.supervisor.sessionId === 'string'
+    ? { sourceId: f.supervisor.sourceId, sessionId: f.supervisor.sessionId } : null;
+  return { first: { text: f.text, supervisor: s } };
+};
 /* How long a conversation this window had open is listed from what the window last knew of it, while OpenCode's
    records do not have it yet. */
 const KEEP_CLOSED_MS = 15 * 60e3;
-/* How long the first reading of OpenCode's records in this window may hold back the rows of the conversations this
-   window knows: that reading can take as long as starting a private OpenCode (session-index.js). */
-const FIRST_WAIT_MS = 1500;
+/* How long a reading of OpenCode's records may hold back the rows, once an earlier reading for the same folders has
+   records, or, before any reading, when this window knows conversations of its own. A reading can take as long as
+   starting a private OpenCode for each page of the records (session-index.js), and every reading reads them all again
+   once OpenCode's database has changed, as it does all the time while a turn runs anywhere. Past this wait the rows go
+   out with the records read last (before the first reading, with none), and the list reads again once the reading
+   is done. */
+const READ_WAIT_MS = 1500;
 const ACCOUNT_MS = 5000;
+/* A reading of the rows that takes this long is logged with the time each part of it took. */
+const SLOW_ROWS_MS = 2000;
 
 function emitter() {
   const listeners = new Set();
@@ -113,20 +140,26 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *                    for a supervisor
  *   firstPlace()     optional: 'sidebar' while a row of the list that names no place, and was not open before, opens in
  *                    the sidebar (agentTower.chat.preferredLocation), else 'tab'
- *   create(where, { temporary })  Promise<string>: starts a conversation here, in a tab or the sidebar, and returns its
- *                    id
+ *   create(where, { temporary, model, effort, folder })  Promise<string>: starts a conversation here, in a tab or the
+ *                    sidebar, with that model and effort when given, in `folder` instead of the window's when given,
+ *                    and returns its id
+ *   pickModel(engine, { model, effort })  optional: as chat/src/host/engine-source.js takes it; without it a create
+ *                    that names a model is refused
  *   canRename()      whether OpenCode can rename (2.x)
  *   rename(id, t)    Promise
  *   records          optional: title-record.js createTitleRecords. With it the rename action writes who set the
  *                    title before renaming, and refuses a
  *                    supervisor's rename when the title is too wide, the user set the current one, or the last rename
  *                    by the conversation or a supervisor was less than a day ago
- *   remove(id)       Promise: deletes it and its subagents' sessions
+ *   remove(id, { keepScratch })  Promise: deletes it and its subagents' sessions; with keepScratch its scratch folder
+ *                    stays, for Agent Tower to remove
+ *   scratchOf(id)    optional: the path of its scratch folder, whether or not it exists; describeDeletion gives those
+ *                    that exist, of it and its subagents, as `scratch`
  *   temporary        optional: src/host/temporary.js createTemporary, which conversations Agent Tower has registered as
  *                    temporary
- *   removeTemporary(id, { children, gone })  optional, needed with `temporary`: Promise, deletes a temporary conversation
- *                    and its own things (src/host/temporary.js remover); `children` its subagents' session ids, `gone`
- *                    when OpenCode no longer has it
+ *   removeTemporary(id, { children, gone, keepScratch })  optional, needed with `temporary`: Promise, deletes a
+ *                    temporary conversation and its own things (src/host/temporary.js remover); `children` its subagents'
+ *                    session ids, `gone` when OpenCode no longer has it, `keepScratch` to leave the scratch folders
  *   tabbed(id)       optional: whether a tab of this window shows it, its page loaded or not, or the sidebar does
  *   closeTabs(id)    optional, needed with `tabbed` for the close action: Promise<boolean>, closes the chat tabs of this
  *                    window that show it as their close buttons do; false when VS Code did not close them
@@ -141,12 +174,16 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   configuredOpenCode()  optional: true when the path setting names the OpenCode to use
  *   missingNoted()   optional: whether the list says OpenCode is missing when it is; false leaves the note out, as
  *                    for a window where no OpenCode conversation has been started or opened
- *   commands         { download, logs }: the commands the notice's buttons run
+ *   commands         { download, logs, install }: the commands the notice's buttons run (install: Install an Agent)
+ *   programRuns(id)  optional: whether the program of a conversation open in this window runs now, or null when that
+ *                    is not known (chat/index.js programRunsHere): its row's `alive`
+ *   stopCommand(id, entry)  optional: Promise of { ok, said }; stops one of the background commands of conversation
+ *                    `id`'s snapshot (src/host/session-manager.js), by its pid, for Stop... (src/host/agent-stop.js)
  *   noted(records)   optional: called with OpenCode's records each time they are read for the list
  *   steward(id)      optional: true for a supervisor, whose row then has `steward: true`
  *   onPoll()         optional: called before each poll of OpenCode's database, every DB_POLL_MS once the list has
  *                    read rows
- *   now, setInterval, clearInterval, log
+ *   now, setInterval, clearInterval, setTimeout, clearTimeout, log
  */
 function createSessionSource(deps) {
   const now = deps.now || (() => Date.now());
@@ -170,14 +207,16 @@ function createSessionSource(deps) {
     if (e && e.code === 'notFound') {
       if (!missing || old) { missing = true; old = ''; retellAccount(); }
       const can = !!(commands.download && deps.canDownload && deps.canDownload());
-      const download = can ? [{ label: 'Download OpenCode', command: commands.download, arguments: [] }] : [];
+      /* Where no build is published for the machine, Install OpenCode says how to install it (Install an Agent). */
+      const download = can ? [{ label: 'Download OpenCode', command: commands.download, arguments: [] }]
+        : commands.install ? [{ label: 'Install OpenCode', command: commands.install, arguments: ['opencode'] }] : [];
       let noted = true;
       try { noted = typeof deps.missingNoted !== 'function' || deps.missingNoted() !== false; } catch (_) { noted = true; }
       if (!noted) { setNotice(null); log(text); return true; }
       /* The list draws the note as plain text. It reads the rows again on its own, which finds an OpenCode installed
          meanwhile. */
-      setNotice({ text: `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli, ${can
-        ? 'or download it with the button here.' : 'or set the path of the one you have in agentTower.chat.opencode.path.'}`, actions: [...download, ...logs] });
+      setNotice({ text: `OpenCode was not found. ${can ? 'Download it with the button here' : 'Install it with the button here'}, or set the path of the one you have in agentTower.chat.opencode.path.`,
+        actions: [...download, ...logs] });
       log(text);
       return true;
     }
@@ -304,6 +343,16 @@ function createSessionSource(deps) {
      conversation that closes here before OpenCode's records have it, as a new one does when its first turn runs, is
      listed from that until they do, rather than missing from the list. */
   const lastHere = new Map();
+  /* The records of the last reading that came within its wait, and the folders it read them for ({ key, records }):
+     what a reading that takes longer than READ_WAIT_MS gives meanwhile. */
+  let lastRecords = null;
+  const wait = deps.setTimeout || setTimeout;
+  const unwait = deps.clearTimeout || clearTimeout;
+  /* { r } or { e } of promise `p` once it settles, or null when it has not within `ms`. */
+  function soon(p, ms) {
+    let t = null;
+    return Promise.race([p.then((r) => ({ r }), (e) => ({ e })), new Promise((done) => { t = wait(() => done(null), ms); })]).finally(() => unwait(t));
+  }
   /* The conversations this window saw a message sent in: none of them is an empty one, whatever OpenCode's records read
      before that message say. */
   const sentHere = new Set();
@@ -398,6 +447,9 @@ function createSessionSource(deps) {
 
   const platform = deps.platform || process.platform;
   const same = (a, b) => within(a, b, platform) && within(b, a, platform);
+  /* Whether `dir` is in one of `dirs`, as named or with the symbolic links on both sides resolved: Agent Tower passes
+     the folders' real paths, while a conversation open here can name its folder through a link. */
+  const inDirs = (dir, dirs) => dirs.some((d) => within(dir, d, platform)) || dirs.some((d) => within(realPath(dir), realPath(d), platform));
 
   /* The window's folders, plus the linked worktrees of their repositories that are not already among them. */
   async function scope(folders) {
@@ -420,6 +472,13 @@ function createSessionSource(deps) {
     return best ? best.name : '';
   }
 
+  /* The engine's conversation open here, as the session manager holds it, or null. */
+  const convOf = (id) => {
+    try { const e = typeof deps.manager.get === 'function' ? deps.manager.get(id) : null; return (e && e.conversation) || null; } catch (_) { return null; }
+  };
+  /* Whether a row open here offers Stop...: its turn runs or waits, or it runs background work of its own. */
+  const stoppableHere = (id, here) => conversationStop.canStop('opencode', convOf(id))
+    && (['working', 'waiting'].includes(here.activity) || conversationStop.workOf(here).stops.length > 0);
   function rowOf(r, known, far, trees, branches, locked, hosted) {
     const here = deps.manager.has(r.id) ? deps.manager.snapshot(r.id) : null;
     const away = far.get(r.id);
@@ -471,6 +530,20 @@ function createSessionSource(deps) {
     }
     if (places.length) row.elsewhere = places;
     if (host && host.kept) row.live = true;
+    /* The conversation host holding it while this window has no page of it open is named as Claude Code's and Codex's
+       rows name that process (engine-source.js BACKGROUND_PLACE) and marked `background`: with the row `live`, the
+       session list takes it for the host this window runs it in (src/session-list.js inHost), so that a temporary
+       conversation the host runs is not taken for closed, while the row is drawn and deleted as one its agent runs
+       with no tab open, and opens here as one not open elsewhere. */
+    if (host && host.kept && !here) {
+      row.elsewhere = (row.elsewhere || []).concat({ kind: 'other', label: HOST_PLACE, detail: [], running: !!host.activity, background: true });
+    }
+    /* For one open here, whether its program runs now (`alive`, docs/protocol.md Session), which its row's icon shows. */
+    if (here && typeof deps.programRuns === 'function') {
+      let alive = null;
+      try { alive = deps.programRuns(r.id); } catch (_) { alive = null; }
+      if (typeof alive === 'boolean') row.alive = alive;
+    }
     const processes = (here ? 1 : 0) + (locked && !locked.has(r.id) ? 0 : deps.holder(r.id) ? 1 : 0) + places.length;
     if (processes > 1) row.processes = processes;
     const hover = backgroundLines(here && here.background);
@@ -479,6 +552,7 @@ function createSessionSource(deps) {
     const work = backgroundCount(here);
     if (work) row.backgroundCount = work;
     if (deps.canFork && deps.canFork(r.id) && !r.parentId) row.actions = ['fork'];
+    if (here && stoppableHere(r.id, here)) row.stoppable = true;
     let steward = false;
     try { steward = typeof deps.steward === 'function' && deps.steward(r.id) === true; } catch (_) { steward = false; }
     if (steward) row.steward = true;
@@ -486,18 +560,25 @@ function createSessionSource(deps) {
   }
 
   async function allRows(folders) {
+    const t0 = now();
+    const took = [];
+    const mark = (what) => { took.push([what, now()]); };
     startWatching();
-    if (!reading.at) await rescan().catch(() => {});
+    if (!reading.at) { await rescan().catch(() => {}); mark('looking for OpenCode elsewhere'); }
     const { dirs, trees } = await scope(folders);
+    mark('the worktrees');
     let records;
     const read = deps.index.list({ folders: dirs, fresh: takeOwn() });
     let early = false;
     const ownIds = typeof deps.manager.ids === 'function' ? deps.manager.ids() : [];
-    if ((lastHere.size || ownIds.length) && typeof deps.index.readStamp === 'function' && !deps.index.readStamp()) {
-      /* The first reading here: the conversations this window knows are listed without waiting for it, and the list
-         reads again once it is done. */
-      const quick = await Promise.race([read.then((r) => ({ r }), (e) => ({ e })), new Promise((done) => { setTimeout(() => done(null), FIRST_WAIT_MS); })]);
-      if (!quick) { early = true; records = []; read.then(() => fire(), () => fire()); }
+    const key = JSON.stringify(dirs);
+    const before = lastRecords && lastRecords.key === key ? lastRecords.records : null;
+    if (before || ((lastHere.size || ownIds.length) && typeof deps.index.readStamp === 'function' && !deps.index.readStamp())) {
+      /* A reading that takes longer than READ_WAIT_MS gives the records read last for these folders, or before the
+         first reading none, beside the conversations this window knows; the list reads again once it is done. One that
+         fails then says why above the list, as one that fails in time does, until a reading comes in time. */
+      const quick = await soon(read, READ_WAIT_MS);
+      if (!quick) { early = true; records = before || []; read.then(() => fire(), (e) => { noteFailure(e); fire(); }); }
       else if (quick.e) { if (noteFailure(quick.e)) return []; throw quick.e; }
       else records = quick.r;
     } else {
@@ -506,7 +587,9 @@ function createSessionSource(deps) {
         throw e;
       }
     }
+    mark("OpenCode's records");
     if (!early) {
+      lastRecords = { key, records };
       setNotice(null);
       /* No statistics were read while OpenCode was too old; clearing account.at makes Account & usage read them when it
          next asks. */
@@ -515,10 +598,17 @@ function createSessionSource(deps) {
     }
     const known = deps.elsewhere.noteRuns(records, reading);
     const far = await others();
+    mark('the other windows');
     const hosted = await hostRuns();
+    mark('the conversation host');
     const branches = new Map();
     if (deps.git) {
       for (const cwd of new Set(records.map((r) => r.cwd).filter(Boolean))) branches.set(cwd, await deps.git.branchOf(cwd).catch(() => ''));
+      mark(`the branches of ${branches.size} folder${branches.size === 1 ? '' : 's'}`);
+    }
+    if (now() - t0 >= SLOW_ROWS_MS) {
+      let at = t0;
+      log(`reading the rows took ${now() - t0} ms: ${took.map(([what, t]) => { const ms = t - at; at = t; return `${what} ${ms} ms`; }).join(', ')} (${records.length} record${records.length === 1 ? '' : 's'})`);
     }
     /* The stamp of the rows just listed, which is older than the database's while a change waits. */
     if (typeof deps.index.readStamp === 'function') dbStamp = deps.index.readStamp() || dbStamp;
@@ -532,7 +622,7 @@ function createSessionSource(deps) {
       if (listed.has(id) || now() - k.at > KEEP_CLOSED_MS) { lastHere.delete(id); continue; }
       /* A conversation from another project stays listed while its page is in this window, under that project's
          name. */
-      const outside = !k.s.cwd || !dirs.some((d) => within(k.s.cwd, d, platform));
+      const outside = !k.s.cwd || !inDirs(k.s.cwd, dirs);
       if (outside && !(k.s.cwd && deps.manager.has(id))) continue;
       kept.push(Object.assign(recordOfHere(id, k.s), outside ? { project: path.basename(k.s.cwd) || k.s.cwd } : {}));
     }
@@ -564,13 +654,13 @@ function createSessionSource(deps) {
   const canClose = () => typeof deps.tabbed === 'function' && typeof deps.closeTabs === 'function';
 
   /* Agent Tower asks for this delete once a temporary conversation's grace period has run out. */
-  async function removeTemporary(id) {
+  async function removeTemporary(id, args) {
     if (!canTemporary()) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: this window does not keep temporary conversations.' };
     if (!deps.temporary.registered(id)) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: it is not a temporary conversation.' };
     const why = (await busyReason(id)) || (deps.tabbed && deps.tabbed(id) ? 'it has a tab in this window; close it first' : '');
     if (why) return { sessionId: id, outcome: 'refused', reason: `Not deleted: ${why}.` };
     const all = await deps.index.all({ fresh: true });
-    await deps.removeTemporary(id, { children: descendants(all, id), gone: !all.some((r) => r.id === id) });
+    await deps.removeTemporary(id, { children: descendants(all, id), gone: !all.some((r) => r.id === id), ...(args && args.keepScratch === true ? { keepScratch: true } : {}) });
     lastHere.delete(id);
     sentHere.delete(id);
     deps.index.invalidate();
@@ -611,10 +701,11 @@ function createSessionSource(deps) {
         return { sessionId: id, outcome: 'done' };
       }
       case 'delete': {
-        if (args && args.temporary === true) return removeTemporary(id);
+        if (args && args.temporary === true) return removeTemporary(id, args);
         const why = await busyReason(id);
         if (why) return { sessionId: id, outcome: 'refused', reason: `Not deleted: ${why}.` };
-        await deps.remove(id);
+        /* keepScratch: the scratch folder stays, for Agent Tower to remove if the user leaves it ticked. */
+        await (args && args.keepScratch === true ? deps.remove(id, { keepScratch: true }) : deps.remove(id));
         lastHere.delete(id);
         sentHere.delete(id);
         deps.index.invalidate();
@@ -635,6 +726,17 @@ function createSessionSource(deps) {
         await deps.fork(id);
         deps.index.invalidate();
         return { sessionId: id, outcome: 'done' };
+      }
+      /* Stop... once the user confirmed it (docs/protocol.md): the messages that wait to go in are dropped with
+         `discardHeld`, and kept otherwise, to run once the turn has stopped. */
+      case 'stop': {
+        if (!deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'Not stopped: it is not open in this window.' };
+        const discard = !!args && args.discardHeld === true;
+        log(`stopping ${id} from the session list${discard ? ', discarding the messages that wait to go in' : ''}`);
+        const stopCommand = typeof deps.stopCommand === 'function' ? (entry) => deps.stopCommand(id, entry) : null;
+        const r = await conversationStop.stopNow({ engine: 'opencode', conv: convOf(id), snap: deps.manager.snapshot(id), discard, stopCommand });
+        if (r.outcome !== 'done') log(`stopping ${id}: ${r.reason}`);
+        return { sessionId: id, ...r };
       }
       default:
         return { sessionId: id, outcome: 'refused', reason: `Agent Tower has no action named ${action}.` };
@@ -663,7 +765,7 @@ function createSessionSource(deps) {
       try { first = typeof deps.firstPlace === 'function' ? deps.firstPlace() : 'tab'; } catch (_) { /* a tab */ }
       /* The first place of `open` is where the list opens a row that names none and has no last place. */
       return Object.freeze({ open: first === 'sidebar' ? ['sidebar', 'tab'] : ['tab', 'sidebar'], openAsSet: true, create: ['tab', 'sidebar'],
-        rename: !!deps.canRename(), delete: true, close: canClose(),
+        rename: !!deps.canRename(), delete: true, close: canClose(), stop: true,
         own: deps.canFork && deps.canFork() ? [{ id: 'fork', title: 'Fork Conversation' }] : [] });
     },
 
@@ -673,10 +775,18 @@ function createSessionSource(deps) {
         const temporary = !!args && args.temporary === true;
         if (temporary && !canTemporary()) return { results: [{ sessionId: '', outcome: 'refused', reason: 'Not started: this window cannot start temporary conversations.' }] };
         try {
-          const id = await deps.create((args && args.where) || 'tab', Object.assign(temporary ? { temporary: true } : {}, placeOf(args)));
+          /* A model or effort a supervisor named, checked against what OpenCode lists (deps.pickModel). */
+          const want = { model: args && typeof args.model === 'string' ? args.model : '', effort: args && typeof args.effort === 'string' ? args.effort : '' };
+          let picked = null;
+          if (want.model || want.effort) {
+            picked = typeof deps.pickModel === 'function' ? await deps.pickModel('opencode', want) : null;
+            if (!picked || picked.why) return { results: [{ sessionId: '', outcome: 'refused', reason: (picked && picked.why) || 'OpenCode cannot start a conversation with a chosen model in this window' }] };
+          }
+          const chose = Object.assign(picked && picked.model ? { model: picked.model } : {}, picked && picked.effort ? { effort: picked.effort } : {});
+          const id = await deps.create((args && args.where) || 'tab', Object.assign(temporary ? { temporary: true } : {}, placeOf(args), firstOf(args), folderOf(args), chose));
           if (temporary && id) deps.temporary.answered(id);
           fire();
-          return { results: [{ sessionId: id || '', outcome: 'done' }] };
+          return { results: [Object.assign({ sessionId: id || '', outcome: 'done' }, chose)] };
         } catch (e) { return { results: [{ sessionId: '', outcome: 'failed', reason: String((e && e.message) || e).slice(0, 300) }] }; }
       }
       const results = [];
@@ -693,10 +803,28 @@ function createSessionSource(deps) {
       const ids = Array.isArray(sessionIds) ? sessionIds : [];
       let all = await deps.index.all().catch(() => []);
       if (ids.some((id) => !all.some((r) => r.id === id))) all = await deps.index.all({ fresh: true }).catch(() => all);
+      /* The scratch folders of it and its subagents, named apart for Agent Tower to list: it sends keepScratch, and the
+         delete leaves them to it. */
+      const scratchOf = (x) => { try { const d = typeof deps.scratchOf === 'function' ? deps.scratchOf(x) : null; return d && fs.existsSync(d) ? [d] : []; } catch (_) { return []; } };
       return ids.map((id) => {
         const children = all.filter((r) => r.parentId === id).length;
-        return { sessionId: id, what: children ? `The conversation and the sessions of its ${children} subagent${children === 1 ? '' : 's'}, from OpenCode's database` : "The conversation, from OpenCode's database" };
+        const scratch = [id, ...descendants(all, id)].flatMap(scratchOf);
+        return { sessionId: id, what: children ? `The conversation and the sessions of its ${children} subagent${children === 1 ? '' : 's'}, from OpenCode's database` : "The conversation, from OpenCode's database", scratch };
       });
+    },
+
+    /* What Stop... stops and leaves running in each conversation open here, and the messages that wait to go in, for its
+       confirmation (docs/protocol.md describeStop); one not open here is left out. */
+    async describeStop(sessionIds) {
+      const out = [];
+      for (const id of (Array.isArray(sessionIds) ? sessionIds : []).map(String).slice(0, 20)) {
+        const conv = deps.manager.has(id) ? convOf(id) : null;
+        if (!conversationStop.canStop('opencode', conv)) continue;
+        try { out.push({ sessionId: id, ...(await conversationStop.planOf({ engine: 'opencode', conv, snap: deps.manager.snapshot(id) })) }); } catch (e) {
+          log(`what stopping ${id} stops: ${(e && e.message) || e}`);
+        }
+      }
+      return out;
     },
 
     /* Every row comes with its state already read. */

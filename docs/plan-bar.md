@@ -1,6 +1,6 @@
 # Plan bar
 
-In Agent Tower's Claude Code, Codex and OpenCode chats, you can check your conversation's [work plan](work-plan.md#rows-and-states) just above the message box. The plan bar shows how many rows are in each state, how many questions need your answer and who [supervises](supervisor.md) the conversation.
+In Agent Tower's Claude Code, Codex, Antigravity and OpenCode chats, you can check your conversation's [work plan](work-plan.md#rows-and-states) just above the message box. The plan bar shows how many rows are in each state, how many questions need your answer and who [supervises](supervisor.md) the conversation.
 
 ![The plan bar above the message box of a Claude Code conversation, with 11 rows being discussed, 5 to do and 4 questions to decide](../images/shots/plan-bar.png)
 
@@ -12,14 +12,17 @@ From left to right, you'll see a list icon and `Plan`, a bubble for each state t
 | --- | --- | --- | --- |
 | The list icon and `Plan` | | The current row (see below the table), then `N rows not done` and up to 30 open rows, indented by level, then `and N more open` | Shows the plan in the [Work plan view](work-plan.md) |
 | A bubble for doing, waiting, discussing or to do | The state's icon and how many rows are in it; rows that wait for your answer are counted in `to decide` instead | The state and count (such as `3 doing`), up to 30 rows in that state from anywhere in the plan, and `and N more` at the end | Shows the plan in the Work plan view |
+| A bubble with an arrow out of a box | How many waiting rows wait for another conversation; the clock bubble counts the other waiting rows | `N rows handed to other conversations` (`交给别的对话 N 行` in Chinese), then up to 30 of those rows, each with the conversation it waits for | Shows the plan in the Work plan view |
 | `All rows done`, with a green check | No row is open | | Shows the plan in the Work plan view |
-| `N to decide`, with a question mark, in a solid amber capsule | How many rows wait for your answer | `N questions for you`, then each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
+| `N to decide`, with a question mark, in a solid yellow capsule | How many rows wait for your answer | `N questions for you`, then each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
 | The supervisor label | The lead supervisor, or in a supervisor's own conversation what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor's conversation; with no lead, shows the plan in the Work plan view. In a supervisor's own conversation, opens the [Supervisor panel](supervisor.md) |
 | The arrow | | | Shows the plan in the Work plan view |
 
-The state bubbles appear in this order: doing, waiting, discussing, to do. Parked rows have no bubble. The state counts and `to decide` add up to the number of open rows that aren't parked.
+The state bubbles appear in this order: doing, rows handed to another conversation, waiting, discussing, to do. Parked rows have no bubble. The state counts and `to decide` add up to the number of open rows that aren't parked.
 
 Closed rows moved to the plan's `closed` folder don't appear in any count or list. You'll see `All rows done` when no row is open, even if all rows were dropped or moved out.
+
+To move the plan's closed rows there now, right-click the bar, choose **Archive Closed Rows**, then choose **Archive** in the dialog that asks first (see [Archive closed rows](work-plan.md#archive-closed-rows)).
 
 You won't see the bar if your conversation has no plan, or its plan file can't be read or has no rows.
 
@@ -31,7 +34,7 @@ The `Plan` hover list starts with your conversation's current row. Of the doing 
 
 Each row shows its number before its title, as in `2.1 Rewrite the parser`. The lists follow the order of the plan file; the **Work plan** view puts the newest rows first. The `Plan` list indents rows by level, while the state lists show them without indentation.
 
-In the `Plan` list, a question mark replaces the state icon on a row that needs your answer. A parked row has a faint grey pause icon, but its title keeps the normal text colour.
+In the `Plan` list, a question mark replaces the state icon on a row that needs your answer, and the arrow out of a box replaces the clock on a row that waits for another conversation. A parked row has a faint grey pause icon, but its title keeps the normal text colour.
 
 Each part of the bar opens its list after you hover over it for 350 ms. To see the list of open rows, hover over the list icon or, if the bar is wide enough, `Plan`. The gaps between the parts and the arrow don't open a list, so you can move the pointer across the bar to the message box. Once a list is open, moving onto another part shows that part's list right away. The list appears above the bar unless there's room only below it. To open the first question in plan order, click `to decide`.
 
@@ -43,6 +46,8 @@ The supervisor label takes focus when your conversation has a lead or is itself 
 
 ## Waiting rows in the hover lists
 
+When you hover over the bubble with an arrow out of a box on the plan bar, you see each work plan row that waits for another conversation, alongside the name of that conversation.
+
 In the `Plan` list and in a row's state list, look under the title of a waiting row to see the conversation or plan row it names. The list stays open for 300 ms after your pointer leaves the part you hovered, the bar or the list, so you can reach a link. If the list has a link, it stays open as long as your pointer is over it.
 
 For a conversation, the line reads `waiting for "<title>"`. As in the **Work plan** view, you see the current title if this window lists the conversation. Otherwise, you see the title recorded in the row, or the conversation's key if none was recorded. See [Rows that wait for something](work-plan.md#rows-that-wait-for-something).
@@ -51,7 +56,7 @@ Rest your pointer on the line to see `It is doing: <title>`, where `<title>` is 
 
 Click the link to go to that conversation, just as you would with the arrow on its row in the [Conversations view](conversations-panel.md#the-conversations-view). The window showing the conversation comes to the front.
 
-When you follow a link to a conversation, Agent Tower brings the window showing the conversation to the front. If no window shows it, Agent Tower looks for its project's window. See [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
+When you follow a link to a conversation, Agent Tower brings the window showing it to the front. If no window shows it, Agent Tower looks for its project's window. See [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
 
 ### Rows that wait for another row
 
@@ -61,7 +66,7 @@ If row 3 isn't in the plan, the line reads `waiting for row 3 (no such row)`. Cl
 
 ## The supervisor label
 
-Look for the grey capsule with a compass just before the arrow. It shows your conversation's lead supervisor as `Supervisor: <title>`. Click the label to go to the lead's conversation.
+Look for the capsule with a compass just before the arrow. It shows your conversation's [lead supervisor](supervisor.md#see-who-leads-a-conversation) as `Supervisor: <title>`, in the colour of the lead's agent: orange for Claude Code, green for Codex, blue for OpenCode and magenta for Antigravity. Click the label to go to the lead's conversation.
 
 The label adds `not open` in grey when no VS Code window shows the lead and its agent isn't running in Agent Tower's background process. If your conversation has only observing supervisors, the label reads `No lead supervisor`. Clicking the label when there's no lead shows the plan in the **Work plan** view.
 
@@ -88,14 +93,16 @@ You'll see the same theme colours on the bubbles as on rows in the **Work plan**
 | Part | Icon or text | Fill |
 | --- | --- | --- |
 | doing bubble | Blue icon (`charts.blue`) | A light tint of the icon's colour |
+| Bubble for rows handed to another conversation | Blue icon and count, as on the doing bubble | None; a thin blue outline |
 | waiting bubble | Grey icon (`descriptionForeground`) | A tint half as strong as the other bubbles' |
-| discussing bubble | Amber icon (`charts.yellow`) | A light tint of the icon's colour |
+| discussing bubble | Yellow icon (`charts.yellow`) | A light tint of the icon's colour |
 | to do bubble | Purple icon (`charts.purple`) | A light tint of the icon's colour |
-| `N to decide` | Dark text; white in the light high contrast theme | Solid amber (`charts.yellow`) |
+| `N to decide` | Dark text; white in the light high contrast theme | Solid yellow (`charts.yellow`) |
 | `All rows done` | Green check (`charts.green`) and grey text | |
-| The supervisor label | Text colour, with `not open` in grey | A faint grey capsule |
+| The supervisor label, when it names a lead | Compass and text in the colour of the lead's agent, with `not open` in grey | A light tint of the lead's agent colour, with a stronger tint at its edge |
+| Any other supervisor label | Grey compass and text | A faint grey capsule |
 
-In light themes, the doing and discussing icons are darker, as is the question mark in the hover lists. In high contrast themes, each bubble and the supervisor label have an outline.
+In light themes, the doing, handed-off and discussing icons are darker, as is the question mark in the hover lists. In high contrast themes, each bubble and the supervisor label have an outline.
 
 ## Settings
 
@@ -103,7 +110,7 @@ Turn off `agentTower.chat.planBar` to hide the bar. The change applies at once w
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.planBar` | `true` | Shows the bar above the message box of Claude Code, Codex and OpenCode conversations |
+| `agentTower.chat.planBar` | `true` | Shows the bar above the message box of Claude Code, Codex, Antigravity and OpenCode conversations |
 | `agentTower.chat.supervisorBadgeLanguage` | `auto` | The language of the supervisor label, `to decide` and the waiting lines: `auto` (VS Code's display language), `chinese` or `english` (see [Limits](#limits)) |
 
 ## Limits

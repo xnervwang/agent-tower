@@ -17,9 +17,10 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
 const HR = require('../../media/claude-row-waits.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const FILE = '/w/proj/levels.py';
 const EDIT = { file_path: FILE, old_string: 'LEVEL = 3', new_string: 'LEVEL = 4', replace_all: false };

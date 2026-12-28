@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.offered": "",
+  "data/config.json": "{\"offerMinToolCalls\": 1, \"offerMinTurns\": 1}",
+  "data/t.jsonl": "{\"type\": \"user\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"message\": {\"role\": \"user\", \"content\": \"go on\"}}\n{\"type\": \"assistant\", \"timestamp\": \"2026-01-01T00:00:01Z\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"name\": \"Bash\", \"input\": {\"command\": \"ls\"}}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

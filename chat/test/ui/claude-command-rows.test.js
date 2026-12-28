@@ -16,14 +16,15 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare, topLevel } = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-command-rows.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT_CSS = chatText.style();
+const PAGE = chatText.script();
 const RULES = rulesOf(SHEET);
 
-const MENU = 'body:not([data-agent="Codex"]) #menu[data-kind="slash"]';
+const MENU = 'body[data-look="panel"] #menu[data-kind="slash"]';
 const WORDS = `${MENU}:not([data-words=""])`;
 const ROW = `${MENU} .menu-item`;
 const BAR = `${MENU}::-webkit-scrollbar`;
@@ -66,7 +67,7 @@ function layout(width, { words, overflows }) {
 test('the sheet loads after chat.css, whose rules for a row\'s ends it replaces', () => {
   assert.ok(at('claude-command-rows.css') > at('chat.css'), 'the page loads claude-command-rows.css after chat.css');
   /* chat.css's rows of every menu, and of the / and @ lists on a Claude Code or OpenCode page. */
-  for (const theirs of ['.menu-item', 'body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .menu-item']) {
+  for (const theirs of ['.menu-item', 'body[data-look="panel"] #menu:is([data-kind="slash"], [data-kind="at"]) .menu-item']) {
     assert.ok(compare(specificity(ROW), specificity(theirs)) >= 0, `${ROW} is at least as specific as ${theirs}`);
   }
 });

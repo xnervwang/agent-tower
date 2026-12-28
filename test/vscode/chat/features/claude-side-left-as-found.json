@@ -1,0 +1,28 @@
+{
+  "id": "claude-side-left-as-found",
+  "what": "A window step that opens a conversation in the secondary side bar leaves the side bar shown or closed as it found it, so that the steps after it in the same window have the editor area's room: closing the conversation alone leaves the side bar shown, about 300px beside the editor area, and the step then closes it; a Claude Code page in a tab is then laid out 742px wide beside an empty group. Each step that opens a conversation in the side bar checks the same as it ends (the checks of test/parts/95g-window-step-room.js hold the steps' files to it)",
+  "steps": [
+    "claude-side-left-as-found",
+    "cards-file",
+    "claude-h3-composer",
+    "claude-side-fork",
+    "claude-side-head",
+    "claude-slash-filter",
+    "claude-y6-misc",
+    "claude-cache-clock-room",
+    "claude-sidebar-signin",
+    "claude-trust-line",
+    "claude-trust-line-mode",
+    "sidebar",
+    "kept-state",
+    "narrow-sidebar",
+    "next-conversation",
+    "page-ground"
+  ],
+  "looks": [
+    "claude-side-left-as-found-01-room"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

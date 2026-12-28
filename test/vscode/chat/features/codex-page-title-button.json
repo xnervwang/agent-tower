@@ -1,0 +1,16 @@
+{
+  "id": "codex-page-title-button",
+  "what": "A Codex conversation in a tab has the Claude Code panel's title button in its header: \"Untitled\" not drawn at rest, shown with its pencil under the pointer; a click opens a box named Session name with the title selected, Escape leaves it, a new title and Enter rename the conversation through Codex; a Codex sub-agent's page keeps its heading (held by the unit check chat/test/ui/codex-panel-cx101misc.test.js)",
+  "steps": [
+    "cx-cx101misc"
+  ],
+  "looks": [
+    "cxm1-untitled",
+    "cxm2-renamed"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

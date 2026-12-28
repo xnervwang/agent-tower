@@ -37,14 +37,14 @@ body[data-agent="Claude Code"][data-cl-mode="plan"] #status.working {
 /* On a Claude Code or OpenCode page the title of a plan call's row, and of the plan's line on its request card, wraps
    to as many lines as it needs, as the panel's does, and is underlined in a high contrast theme, as the panel underlines
    its links there. */
-body:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,
-body:not([data-agent="Codex"]) .ask-plan-line > [role="link"] {
+body[data-look="panel"] .tool > .tool-head .tool-summary.plan-link,
+body[data-look="panel"] .ask-plan-line > [role="link"] {
   white-space: normal;
   overflow: visible;
   overflow-wrap: anywhere;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,
-body.vscode-high-contrast:not([data-agent="Codex"]) .ask-plan-line > [role="link"] {
+body.vscode-high-contrast[data-look="panel"] .tool > .tool-head .tool-summary.plan-link,
+body.vscode-high-contrast[data-look="panel"] .ask-plan-line > [role="link"] {
   text-decoration: underline;
 }
 /* A plan call's row runs its title on in the line of "Claude's plan", as the panel's row does, and the lines it wraps
@@ -54,14 +54,14 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .ask-plan-line > [role="link
    its title in a column of its own between "Claude's plan" and the ending, as the panel's does there. The name and the
    title are in the row's lead (tool-file-row.js), which takes no box of its own (tool-file-row.css), so they flow as
    part of the row's line. */
-body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) {
+body[data-look="panel"] .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) {
   display: flow-root;
 }
-body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-lead > .tool-name {
+body[data-look="panel"] .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-lead > .tool-name {
   display: inline;
   margin-inline-end: 6px;
 }
-body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-lead > .tool-summary {
+body[data-look="panel"] .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-lead > .tool-summary {
   display: inline;
 }
 /* The row's line height, computed on the row's head, so the ending can be centred on its line. */
@@ -71,18 +71,18 @@ body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(
   initial-value: 0px;
 }
 @container (width < 33em) {
-  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head {
+  body[data-look="panel"] .tool[data-tool="ExitPlanMode"] > .tool-head {
     display: flow-root;
     --cc-plan-row-line: 1lh;
   }
-  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-lead > .tool-name {
+  body[data-look="panel"] .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-lead > .tool-name {
     display: inline;
     margin-inline-end: 6px;
   }
-  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-lead > .tool-summary {
+  body[data-look="panel"] .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-lead > .tool-summary {
     display: inline;
   }
-  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-state:not(:empty) {
+  body[data-look="panel"] .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-state:not(:empty) {
     float: right;
     margin-inline-start: 6px;
     margin-block-start: calc((var(--cc-plan-row-line) - 1lh) / 2);
@@ -91,7 +91,7 @@ body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(
 
 /* On a Claude Code or OpenCode page "API Error" and the other words that name a failed turn's error are in the panel's
    error ink, at weight 500. */
-body:not([data-agent="Codex"]) .turn-error .error-head {
+body[data-look="panel"] .turn-error .error-head {
   color: var(--cc-error-text, var(--vscode-errorForeground));
   font-weight: 500;
 }

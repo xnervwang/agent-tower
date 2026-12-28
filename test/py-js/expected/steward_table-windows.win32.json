@@ -1,0 +1,77 @@
+{
+ "calls": [
+  {
+   "value": [
+    {
+     "at": 1e+300,
+     "domain": "other:machine",
+     "name": "c elsewhere",
+     "pid": 2147483646
+    },
+    {
+     "at": 1e+300,
+     "domain": "other:machine",
+     "name": "r pid 0",
+     "pid": 0
+    }
+   ]
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  }
+ ]
+}

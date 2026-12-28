@@ -14,6 +14,11 @@
  * files back at once: rewindModes() is ['both'] where the module can rewind, and a staging says `restored`. A module
  * with a rewindModes() of its own (the window tests' stand-in, playing an engine with more choices) is taken at its
  * word, and its rewindStage() gets the mode.
+ *
+ * detachedEndNotices() says whether a conversation is told that a command it left running detached ended, as the
+ * window's settings give it (ctx.opencodeSettings(), agentTower.chat.opencode.detachedEndNotices as the token mode
+ * decides it); off when no window said. The conversation host reads it for the conversations no window shows
+ * (src/agent-host/opencode-ends.js); a window tells those its pages show itself (chat/src/host/detached-ends.js).
  */
 
 const { EngineError } = require('../contract');
@@ -48,6 +53,9 @@ function createEngine(ctx) {
     },
     /* The router does not ask the fallback engine; every id the other engines do not own is OpenCode's. */
     owns: () => true,
+    detachedEndNotices: () => {
+      try { const s = typeof ctx.opencodeSettings === 'function' ? ctx.opencodeSettings() : null; return !!s && s.detachedEndNotices === true; } catch (_) { return false; }
+    },
     session: typeof oc.session === 'function' ? (id, o) => oc.session(id, o) : (id, o) => oc.openSession(id, o),
   }, typeof oc.rewindStage === 'function' && typeof oc.rewindModes !== 'function' ? {
     rewindModes: () => (typeof oc.canRewind !== 'function' || oc.canRewind() === true ? ['both'] : []),

@@ -1,0 +1,16 @@
+{
+  "id": "opencode-implement-plan",
+  "what": "Implement this plan? on an OpenCode page, as a Codex page asks it: with Plan picked in the mode picker, a turn that ends as it should with a plan has the question with Yes and No over the message box; No puts it away and sends nothing, and it does not come back for that turn; a turn you stop and one that fails are not asked about; Yes switches the conversation to Build and only then sends 'Please implement the plan.', once however often it is pressed, and that turn, in build, is not asked about (held by chat/test/ui/opencode-plan.test.js and chat/test/opencode/implement-plan.test.js)",
+  "steps": [
+    "opencode-implement-plan"
+  ],
+  "looks": [
+    "opencode-implement-plan-01-asked",
+    "opencode-implement-plan-02-implemented"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

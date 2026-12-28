@@ -1,0 +1,13 @@
+{
+  "id": "message-box-height",
+  "what": "How tall the message box's words grow before they scroll: 36% of the page's height on a Claude Code or OpenCode page, as the Claude Code panel's new look lets its own grow, a quarter of it in whole lines on a Codex page, as Codex's; the empty page's words over the box giving way to it as the panel's do",
+  "steps": [
+    "agent-logos"
+  ],
+  "looks": [
+    "agent-logos-34-tall-box-claude"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

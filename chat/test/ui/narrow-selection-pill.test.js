@@ -14,9 +14,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
-const CSS = read('media', 'chat.css');
+const CSS = chatText.style();
 /* The rules of the narrow box, @container composer (max-width: 400px) or style(--fit-lines: 1). */
 const narrow = (() => {
   const at = CSS.indexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {');

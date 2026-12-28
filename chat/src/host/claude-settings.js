@@ -10,14 +10,12 @@
  *   detachedEndNotices   whether a conversation is told, in a turn of its own, when a command it left running
  *                        detached stops or a `claude --bg` session it started has news (src/engines/claude/notices.js).
  *                        That starts a turn nobody asked for, so it is off in Restricted Mode. Otherwise the token mode
- *                        decides (src/shared/token-mode.js): outside Custom its table, and in Custom
+ *                        decides (../src/token-mode.js): outside Custom its table, and in Custom
  *                        agentTower.chat.claude.detachedEndNotices, on until it is turned off
  *   initialPermissionMode  the mode a new conversation starts in, as Claude Code's own claudeCode.initialPermissionMode
  *                        has it: agentTower.chat.claude.initialPermissionMode, and while that is '' (last used) the mode
  *                        picked last in a Claude Code conversation in any window, Plan and Bypass permissions aside,
  *                        kept in VS Code's global storage (noteChoice); '' when none was
- *   allowDangerouslySkipPermissions  agentTower.chat.claude.allowDangerouslySkipPermissions, which lets a conversation
- *                        switch to Bypass permissions; never in Restricted Mode
  *   thinkingLevel        'off' when Thinking was last turned off in a Claude Code conversation in any window, else
  *                        'default_on'; like Claude Code's panel, it is kept in VS Code's global storage (noteChoice)
  *   windowName           the window's workspace name, '' for none: the notice of the background work that stopped when
@@ -35,6 +33,9 @@
  *   disableLoginPrompt   agentTower.chat.claude.disableLoginPrompt, else Claude Code's own claudeCode.disableLoginPrompt
  *                        (loginPromptOff()): true has no card ask to sign in, for those signed in another way, such as
  *                        through a cloud provider
+ *   newModel, newEffort  agentTower.chat.claudeNewConversationModel and claudeNewConversationEffort (new-settings.js),
+ *                        '' for the last one used: the model and effort of new conversations (src/engines/start-choice.js);
+ *                        while one is set, a pick in a conversation leaves that one of Claude Code's user settings alone
  *
  * Agent Tower declares the two settings of its own rather than Claude Code's names: VS Code keeps only the first
  * extension's declaration of a setting and drops any other's, so whichever of the two extensions registered first would
@@ -47,13 +48,13 @@
  * values of the window's latest configure, which the window sends again then (src/agent-host/remote.js).
  */
 const brand = require('../brand');
-const tokenMode = require('../shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 const { EXTENSION_ID } = require('../../../src/engines/claude/launch');
+const newSettings = require('./new-settings');
 
 const KEYS = Object.freeze({
   detachedEndNotices: `${brand.prefix}.claude.detachedEndNotices`,
   initialPermissionMode: `${brand.prefix}.claude.initialPermissionMode`,
-  allowDangerouslySkipPermissions: `${brand.prefix}.claude.allowDangerouslySkipPermissions`,
   promptSuggestions: `${brand.prefix}.promptSuggestions`,
   processWrapper: `${brand.prefix}.claude.processWrapper`,
   disableLoginPrompt: `${brand.prefix}.claude.disableLoginPrompt`,
@@ -155,7 +156,6 @@ function claudeSettings(vscode, memo) {
   return {
     detachedEndNotices: trusted && tokenMode.effective(vscode, KEYS.detachedEndNotices) !== false,
     initialPermissionMode: initial,
-    allowDangerouslySkipPermissions: trusted && config.get('claude.allowDangerouslySkipPermissions', false) === true,
     thinkingLevel: off ? 'off' : 'default_on',
     windowName: String(vscode.workspace.name || ''),
     promptSuggestions: config.get('promptSuggestions', true) !== false,
@@ -163,13 +163,14 @@ function claudeSettings(vscode, memo) {
     processWrapper: wrapper.value,
     processWrapperSetting: wrapper.setting,
     disableLoginPrompt: loginPromptOff(vscode),
+    ...newSettings.newSettings(vscode, 'claude'),
   };
 }
 
 /* Whether a configuration change `e` may change what claudeSettings() gives. */
 function affects(e) {
   if (!e || typeof e.affectsConfiguration !== 'function') return false;
-  return Object.values(KEYS).some((k) => e.affectsConfiguration(k)) || e.affectsConfiguration(tokenMode.SETTING)
+  return Object.values(KEYS).some((k) => e.affectsConfiguration(k)) || e.affectsConfiguration(tokenMode.SETTING) || newSettings.affects(e, 'claude')
     || e.affectsConfiguration(`${OFFICIAL.section}.${OFFICIAL.wrapper}`) || e.affectsConfiguration(`${OFFICIAL.section}.${OFFICIAL.noLoginPrompt}`);
 }
 

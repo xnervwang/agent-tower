@@ -84,10 +84,11 @@ function write(socket, msg, limit = 0) {
 }
 
 /* An error as it crosses the line: its message and the fields the chat pages read (an EngineError's code, an
-   OpenCodeError's code and kind, notKept's engine and temporary, a refused rewind's detail, why and root, and git's
-   answer to it, `result`, while it is small, and a Claude Code plugin write's `failure`, the program's account of why
-   it failed, which the Plugins dialog's answers are drawn from). */
-const FIELDS = ['code', 'kind', 'engine', 'temporary', 'side', 'detail', 'why', 'root', 'failure'];
+   OpenCodeError's code and kind, notKept's engine and temporary, the notInstalled and engine of any engine's error that
+   says its program is not installed, which a page offers to install it by, a refused rewind's detail, why and root, and
+   git's answer to it, `result`, while it is small, and a Claude Code plugin write's `failure`, the program's account of
+   why it failed, which the Plugins dialog's answers are drawn from). */
+const FIELDS = ['code', 'kind', 'engine', 'notInstalled', 'temporary', 'side', 'detail', 'why', 'root', 'failure'];
 const RESULT_MAX = 20000;
 /* The most of a field that is an object, as JSON. */
 const OBJECT_MAX = 64 * 1024;

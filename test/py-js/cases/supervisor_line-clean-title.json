@@ -1,0 +1,177 @@
+{
+ "module": "supervisor_line",
+ "calls": [
+  {
+   "function": "clean_title",
+   "args": [
+    "Release notes"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Fix \"the\" parser\nnow👑 📩️"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    " ⏳ Temp\ttitle  "
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "👑"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "a\u0000bc"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Unread ✉︎"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "Rung 🔔️ now"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "ab c d\u001fe"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "🛎️️ x"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀yz"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 😀"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  y"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "   "
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "\"\"\""
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "lone \ud83d surrogate"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "A\r\nB"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    " nbsp "
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    "　ideographic　"
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    [
+     "a"
+    ]
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    {
+     "a": 1
+    }
+   ]
+  },
+  {
+   "function": "clean_title",
+   "args": [
+    true
+   ]
+  }
+ ]
+}

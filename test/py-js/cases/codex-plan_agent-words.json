@@ -1,0 +1,1114 @@
+{
+ "agent": "codex",
+ "module": "plan_agent",
+ "calls": [
+  {
+   "function": "row_help",
+   "args": [
+    "/p/plan.json",
+    "python3 /h/plan-row.py '/p/x y.json'",
+    true
+   ]
+  },
+  {
+   "function": "row_gist",
+   "args": [
+    "/p/plan.json",
+    "cmd"
+   ]
+  },
+  {
+   "function": "offer_how",
+   "args": [
+    "/p/plan.json"
+   ]
+  },
+  {
+   "function": "settle_how",
+   "args": [
+    "/p/plan.json"
+   ]
+  },
+  {
+   "function": "ask_how",
+   "args": [
+    "/p/plan.json"
+   ]
+  },
+  {
+   "function": "remind_how",
+   "args": [
+    "/p/plan.json"
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p/plan.json",
+    true
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "C:\\Users\\a b\\plan.json",
+    "python3 /h/plan-row.py '/p/x y.json'",
+    true
+   ]
+  },
+  {
+   "function": "row_gist",
+   "args": [
+    "C:\\Users\\a b\\plan.json",
+    "cmd"
+   ]
+  },
+  {
+   "function": "offer_how",
+   "args": [
+    "C:\\Users\\a b\\plan.json"
+   ]
+  },
+  {
+   "function": "settle_how",
+   "args": [
+    "C:\\Users\\a b\\plan.json"
+   ]
+  },
+  {
+   "function": "ask_how",
+   "args": [
+    "C:\\Users\\a b\\plan.json"
+   ]
+  },
+  {
+   "function": "remind_how",
+   "args": [
+    "C:\\Users\\a b\\plan.json"
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "C:\\Users\\a b\\plan.json",
+    true
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "",
+    "python3 /h/plan-row.py '/p/x y.json'",
+    true
+   ]
+  },
+  {
+   "function": "row_gist",
+   "args": [
+    "",
+    "cmd"
+   ]
+  },
+  {
+   "function": "offer_how",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "settle_how",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "ask_how",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "remind_how",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "",
+    true
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    5,
+    "python3 /h/plan-row.py '/p/x y.json'",
+    true
+   ]
+  },
+  {
+   "function": "row_gist",
+   "args": [
+    5,
+    "cmd"
+   ]
+  },
+  {
+   "function": "offer_how",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "settle_how",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "ask_how",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "remind_how",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    5,
+    true
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    null,
+    "python3 /h/plan-row.py '/p/x y.json'",
+    true
+   ]
+  },
+  {
+   "function": "row_gist",
+   "args": [
+    null,
+    "cmd"
+   ]
+  },
+  {
+   "function": "offer_how",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "settle_how",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "ask_how",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "remind_how",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    null,
+    true
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    [
+     "l"
+    ],
+    "python3 /h/plan-row.py '/p/x y.json'",
+    true
+   ]
+  },
+  {
+   "function": "row_gist",
+   "args": [
+    [
+     "l"
+    ],
+    "cmd"
+   ]
+  },
+  {
+   "function": "offer_how",
+   "args": [
+    [
+     "l"
+    ]
+   ]
+  },
+  {
+   "function": "settle_how",
+   "args": [
+    [
+     "l"
+    ]
+   ]
+  },
+  {
+   "function": "ask_how",
+   "args": [
+    [
+     "l"
+    ]
+   ]
+  },
+  {
+   "function": "remind_how",
+   "args": [
+    [
+     "l"
+    ]
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    [
+     "l"
+    ],
+    true
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p",
+    "'/n/run-node' '/h/plan-row.js' '/p/plan.json'",
+    false
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p",
+    "cmd",
+    0
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p",
+    "cmd",
+    []
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p",
+    "cmd",
+    "yes"
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p",
+    "cmd"
+   ]
+  },
+  {
+   "function": "row_help",
+   "args": [
+    "/p",
+    "cmd"
+   ],
+   "kwargs": {
+    "quoted": true
+   }
+  },
+  {
+   "function": "row_help",
+   "args": [],
+   "kwargs": {
+    "path": "/p",
+    "command": "cmd",
+    "quoted": false
+   }
+  },
+  {
+   "function": "row_gist",
+   "args": [
+    "/p",
+    "c",
+    "x"
+   ]
+  },
+  {
+   "function": "row_gist",
+   "args": [
+    "/p",
+    "c"
+   ],
+   "kwargs": {
+    "path": "/q"
+   }
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p",
+    false
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p",
+    0
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p",
+    {}
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "/p",
+    "x"
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     "summary"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     "status"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     "summary",
+     "status"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     "status",
+     "summary"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    []
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     "other"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     "summary",
+     5
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    [
+     null
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    "status"
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    {
+     "summary": 1
+    }
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "/p",
+    5
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    "python3 /h/plan-row.py /p/plan.json"
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    "'C:\\Users\\a b\\.agent-tower\\bin\\run-node.cmd' 'C:\\h\\plan-row.js' 'C:\\p\\x.json'"
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    "'/h/it'\"'\"'s/plan-row.js' '/p/a’b.json'"
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    "a\\ b \"c \\\" \\\\ \\x\" 'd\\e' ''"
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    "  spaced\ttab\r\nend  "
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    "'unclosed"
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    "trailing\\"
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    "\"open"
+   ]
+  },
+  {
+   "function": "powershell_line",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {
+     "tool_name": "Bash",
+     "tool_input": {
+      "command": "ls"
+     }
+    }
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {
+     "tool_name": "",
+     "tool_input": 1
+    }
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {
+     "tool_input": 1
+    }
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {
+     "tool_name": 0
+    }
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {
+     "tool_name": []
+    }
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {
+     "tool_name": [
+      "x"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    [
+     "tool_name"
+    ]
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "mcp__work_plan__set_row",
+    {},
+    "x.json"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {
+     "command": "cat /p/5e00.json"
+    },
+    "5e00.json"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {
+     "command": "cat /p/other.json"
+    },
+    "5e00.json"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    null,
+    null,
+    "null"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "",
+    "é.json",
+    "é.json"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    0,
+    {
+     "a": [
+      1,
+      "work_plan"
+     ]
+    },
+    "zz"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    [
+     "work_plan"
+    ],
+    {},
+    "q"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    {
+     "k": "work_plan"
+    },
+    {},
+    "q"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {},
+    5
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "function_call",
+      "name": "exec_command",
+      "arguments": "{\"cmd\":\"ls\"}"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "function_call",
+      "name": "exec_command",
+      "arguments": "{\"cmd\":\"ls\"}"
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "custom_tool_call",
+      "name": "apply_patch",
+      "input": "*** Begin"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "custom_tool_call",
+      "name": "apply_patch",
+      "input": "*** Begin"
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "function_call"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "function_call"
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "function_call",
+      "name": 5,
+      "arguments": {
+       "a": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "function_call",
+      "name": 5,
+      "arguments": {
+       "a": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "function_call",
+      "name": null
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "function_call",
+      "name": null
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "message"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "message"
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": "x"
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": "x"
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": {
+      "type": "function_call",
+      "name": "x"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": {
+      "type": "function_call",
+      "name": "x"
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": {
+      "type": "item_completed",
+      "item": {
+       "type": "UserMessage"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": {
+      "type": "item_completed",
+      "item": {
+       "type": "UserMessage"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": {
+      "type": "item_completed",
+      "item": {
+       "type": "AgentMessage"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": {
+      "type": "item_completed",
+      "item": {
+       "type": "AgentMessage"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": {
+      "type": "item_completed",
+      "item": "UserMessage"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": {
+      "type": "item_completed",
+      "item": "UserMessage"
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": {
+      "type": "user_message",
+      "message": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": {
+      "type": "user_message",
+      "message": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": [
+      "user_message"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "event_msg",
+     "payload": [
+      "user_message"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "message",
+      "role": "user"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "response_item",
+     "payload": {
+      "type": "message",
+      "role": "user"
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    [
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    "text"
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "stop_output",
+   "args": [
+    {
+     "session_id": "s"
+    },
+    "go on"
+   ]
+  },
+  {
+   "function": "stop_output",
+   "args": [
+    null,
+    null
+   ]
+  },
+  {
+   "function": "stop_output",
+   "args": [
+    {}
+   ]
+  }
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

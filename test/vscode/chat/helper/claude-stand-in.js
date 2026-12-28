@@ -13,8 +13,8 @@
  * It answers initialize as that version does, but with no account, so the page has no sign-in card for it; it answers
  * get_settings and the few requests a conversation sends as it starts, and every other request with an error, as the
  * program answers one it does not know. Started without --allow-dangerously-skip-permissions (or
- * --dangerously-skip-permissions), it refuses to switch to Bypass permissions with the program's error (BYPASS_REFUSED),
- * whatever its profile says. Each message it reads plays one turn, TURN below: the model's first answer says
+ * --dangerously-skip-permissions), or with CLAUDE_STAND_IN_REFUSE_BYPASS=1, it refuses to switch to Bypass permissions
+ * with the program's error (BYPASS_REFUSED), whatever its profile says. Each message it reads plays one turn, TURN below: the model's first answer says
  * what it is about to do and then calls Bash; the next one calls Read on the folder's README.md; the next calls Agent,
  * whose subagent replies once; each call's result comes in a user message, as the program sends it, and a last answer
  * ends the turn with its result. Messages that come while a turn runs wait for the next one. A message that asks for
@@ -27,7 +27,9 @@
  * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record is parented to the one this
  * process wrote before it. With CLAUDE_STAND_IN_CHAIN=1 the first one is parented to the transcript's last record with
  * a uuid, whatever key its JSON starts with (chainEnd()), since a resumed program continues from that record, and a
- * message read from stdin is recorded under the uuid it came with.
+ * message read from stdin is recorded under the uuid it came with. A program started with neither --resume nor
+ * --session-id, as Claude Code's panel starts one for a new conversation, takes its session's id from
+ * CLAUDE_STAND_IN_SESSION when that is set, else the id of zeros.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -51,7 +53,10 @@
  * answer of the model and each result name that model, as the program's do after a set_model switches it.
  *
  * Started without --input-format (as `claude --version` or `claude plugin list` run it), it prints the version line for
- * --version and exits at once in either case, reading nothing from its input.
+ * --version and exits at once in either case, reading nothing from its input. With CLAUDE_STAND_IN_PLUGINS, the JSON of
+ * an array of installed plugins as `claude plugin list --json` lists them, it answers that command with them (and no
+ * plugin to install), `claude plugin marketplace list --json` with no marketplace, and `claude plugin enable` or
+ * `disable` with the result line the program prints for one that went (pluginAnswer), changing nothing.
  *
  * CLAUDE_STAND_IN_LOG, when set, names a file it appends a JSON line to as it starts ({ pid, args, cwd }) and for each
  * message it reads ({ pid, received, at }, `at` the time it read it). CLAUDE_STAND_IN_START_MS, when set, has it read nothing for that many
@@ -203,6 +208,22 @@ const TURNS_DIR = path.join(__dirname, 'stand-in-turns');
 const PROFILES_DIR = path.join(__dirname, 'stand-in-profiles');
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
+/* What a `claude plugin <verb> …` command prints with CLAUDE_STAND_IN_PLUGINS set: the plugins listed, no marketplace,
+   or a turn on or off that went, as its --json result line with the nonce it was given (CLAUDE_CODE_RESULT_NONCE). */
+function pluginAnswer(args) {
+  if (args[1] === 'list') {
+    let installed = [];
+    try { installed = JSON.parse(process.env.CLAUDE_STAND_IN_PLUGINS); } catch (_) { installed = []; }
+    return `${JSON.stringify({ installed: Array.isArray(installed) ? installed : [], available: [] })}\n`;
+  }
+  if (args[1] === 'marketplace' && args[2] === 'list') return '[]\n';
+  if (args[1] === 'enable' || args[1] === 'disable') {
+    const plugin = String(args[args.indexOf('--') + 1] || '');
+    return `${JSON.stringify({ command: args[1], plugin, outcome: 'ok', nonce: process.env.CLAUDE_CODE_RESULT_NONCE || '' })}\n`;
+  }
+  return '';
+}
+
 function main() {
   const args = process.argv.slice(2);
   /* An option's value from `--name value`, or from `--name=value` as Claude Code's extension passes it. */
@@ -219,13 +240,16 @@ function main() {
   record({ args, cwd: process.cwd() });
   if (!args.includes('--input-format')) {
     if (args.includes('--version')) process.stdout.write(`${VERSION} (Claude Code)\n`);
+    else if (args[0] === 'plugin' && process.env.CLAUDE_STAND_IN_PLUGINS) { process.stdout.write(pluginAnswer(args), () => process.exit(0)); return; }
     process.exit(0);
   }
 
-  const sessionId = opt('--resume') || opt('--session-id') || '00000000-0000-4000-8000-000000000000';
+  const sessionId = opt('--resume') || opt('--session-id') || process.env.CLAUDE_STAND_IN_SESSION || '00000000-0000-4000-8000-000000000000';
   let permissionMode = opt('--permission-mode') || 'default';
-  /* Whether it was started allowing Bypass permissions, without which the program refuses to switch to it. */
-  const allowsBypass = args.includes('--allow-dangerously-skip-permissions') || args.includes('--dangerously-skip-permissions');
+  /* Whether it was started allowing Bypass permissions, without which the program refuses to switch to it; a program
+     told to refuse it (CLAUDE_STAND_IN_REFUSE_BYPASS) refuses it however it was started. */
+  const allowsBypass = (args.includes('--allow-dangerously-skip-permissions') || args.includes('--dangerously-skip-permissions'))
+    && process.env.CLAUDE_STAND_IN_REFUSE_BYPASS !== '1';
   let seq = 0;
   const id = (prefix) => `${prefix}_stand_in_${++seq}`;
   /* The subagents' tasks, { taskId, description, uses }, by the id of the call that started each; `uses` counts the

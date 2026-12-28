@@ -1,0 +1,55 @@
+{
+ "calls": [
+  {
+   "message": "Only a waiting or a discussing row waits on someone, and this one is todo.",
+   "raised": "Refused"
+  },
+  {
+   "message": "Say who this row now waits on, with --waiting-on: user (the person in this conversation), build (CI or a build), someone (a reviewer or anyone else), session (another conversation) or other. When it is the user, add --question.",
+   "raised": "Refused"
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "A row waiting on the user carries what they have to answer: give --question, one sentence they can answer as it stands without reading the conversation.",
+   "raised": "Refused"
+  },
+  {
+   "message": "--waiting-on is one of user, build, someone, session, other, not 'who'.",
+   "raised": "Refused"
+  },
+  {
+   "message": "A discussing row waits on nobody but the user, whose word it needs before it can be agreed.",
+   "raised": "Refused"
+  },
+  {
+   "message": "Only a waiting or a discussing row waits on someone, and this one is todo.",
+   "raised": "Refused"
+  },
+  {
+   "message": "Only a waiting or a discussing row waits on someone, and this one is None.",
+   "raised": "Refused"
+  },
+  {
+   "message": "A question is what the user has to answer, so it goes with --waiting-on user.",
+   "raised": "Refused"
+  },
+  {
+   "message": "That description is 13 lines; the limit is 12 lines and 900 characters, which is where the view cuts it. Say what picking the task up needs, not how it got here.",
+   "raised": "Refused"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

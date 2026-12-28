@@ -53,6 +53,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../../../src/files');
 
 const FORMAT = 1;
 /* More at once is more likely a record gone wrong than tabs a person had open. */
@@ -158,9 +159,7 @@ function createTabRecord(deps) {
     if (key === last) return;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, `${JSON.stringify({ format: FORMAT, at: Date.now(), tabs, ...(closed.length ? { closed } : {}) }, null, 1)}\n`);
-      fs.renameSync(tmp, file);
+      writeAtomic(file, `${JSON.stringify({ format: FORMAT, at: Date.now(), tabs, ...(closed.length ? { closed } : {}) }, null, 1)}\n`);
       last = key;
     } catch (e) { log(`writing the record of the chat tabs failed: ${(e && e.message) || e}`); }
   }

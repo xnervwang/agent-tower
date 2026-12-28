@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { createClaudeClear, ANSWER } = require('../../src/host/claude-clear');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const conversation = (over = {}) => ({ id: 'conv-41', cwd: '/w/project', options: () => [{ id: 'mode', value: 'default' }, { id: 'channel', value: 'Work' }], ...over });
@@ -89,7 +90,7 @@ test('with words after /clear they are not sent: the old conversation is named a
 });
 
 test('a Claude Code page takes /clear with words after it as Clear session with those words, and the host passes them on', () => {
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(page, /const clearWords = AGENT === 'Claude Code' \? \/\^\\\/clear\\s\+\(\\S\[\\s\\S\]\*\)\$\/\.exec\(text\.trim\(\)\) : null;/);
   assert.match(page, /api\.postMessage\(\{ type: 'pageCommand', name: 'clear', text: clearWords\[1\] \}\);/);

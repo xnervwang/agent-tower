@@ -1,0 +1,10 @@
+{
+  "id": "cxm-document-names",
+  "what": "The file names Codex documents get on disk avoid the names Windows keeps for devices (CON, NUL.txt, COM1 and the like) and trailing dots and spaces, the same on every system, while their cards show the names as given",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [],
+  "views": [],
+  "notInWindow": "A document's file name on disk does not show in the window: its card shows the name as given. test/parts/96zp-misc-document-names.js covers the names written for device names, trailing dots and spaces, long names and the documents written to disk."
+}

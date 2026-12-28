@@ -1,0 +1,15 @@
+{
+  "id": "claude-empty-tips",
+  "what": "The line under the wordmark of a new Claude Code conversation's empty page, as the Claude Code panel picks its own: 'What to do first? ...' until a message has been sent from a Claude Code page, and after that one of the panel's eleven tips, picked at random each time an empty page is drawn; the keys a tip names, Shift and Tab, are key caps in the line's colour, 2px under the chat's text size, framed 1px and 2px at the foot, 6px apart, in Default Dark Modern",
+  "steps": [
+    "claude-empty-tips"
+  ],
+  "looks": [
+    "claude-empty-tips-01-dark"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

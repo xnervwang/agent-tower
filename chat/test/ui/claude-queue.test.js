@@ -20,10 +20,11 @@ const vm = require('../../src/ui/view-model.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
 const T = 1700000000000;
@@ -312,15 +313,16 @@ test('the page draws each held message as your message\'s box with Queued, and i
   assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
 });
 
-test('on every agent\'s page the queue is the log\'s last row, each message in it your message\'s box with Queued', () => {
-  assert.ok(!PAGE.includes('QUEUE_IN_LOG'), 'a Codex page too: no queue of its own over the message box');
-  for (const words of ["const [a, b] = AGENT !== 'Codex' && queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];\n    if (log.lastElementChild !== b || b.previousElementSibling !== a) log.append(a, b);",
+test('on a page in the Claude Code panel\'s look the queue is the log\'s last row, each message in it your message\'s box with Queued', () => {
+  assert.ok(!PAGE.includes('QUEUE_IN_LOG'), 'by the look of the page, not by its agent');
+  for (const words of ['if (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl) log.append(statusEl, queuedEl);',
+    "if (LOOK === 'codex') {\n      if (queuedEl.parentNode !== dock) dock.insertBefore(queuedEl, noteEl);\n      if (log.lastElementChild !== statusEl) log.append(statusEl);\n      return;\n    }",
     'if (agentQueueNow) { keepQueuedLast(); return; }',
-    "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) keepQueuedLast();",
+    "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) { keepQueuedLast(); packSoon(); }",
     '        log.replaceChildren();\n        if (loadBar && !loadBar.hidden) log.prepend(loadBar);\n        keepQueuedLast();', '(h.queued || []).map(queuedBox)',
     "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "const by = el('div', 'relay-by queued-from', w.full);", "row.append(el('span', 'queued-state', 'Queued'));",
     "box.append(clip, el('span', 'queued-state', 'Queued'));",
-    "clip.append(meta, el('div', 'bubble', C.queuedText(q)));", "time.textContent = q.at ? stamp(q.at) : '';"]) {
+    "clip.append(meta, el('div', 'bubble', cards.length && !String(q.text || '').trim() ? '' : C.queuedText(q)));", "time.textContent = q.at ? stamp(q.at) : '';"]) {
     assert.ok(PAGE.includes(words), words);
   }
   assert.match(CSS, /#log > #queued \.msg\.user\.queued-msg \{\n\s*margin: 16px 0 8px;/, 'spaced as your messages are');
@@ -334,7 +336,7 @@ test('on every agent\'s page the queue is the log\'s last row, each message in i
     "another conversation's in its own look with the queue's dashed edge");
 });
 
-test('on every agent\'s page the working line is in the log, after its rows and over the queue', () => {
+test('on every agent\'s page the working line is in the log, after its rows', () => {
   assert.ok(PAGE.includes("statusEl.setAttribute('aria-live', 'off');\n  keepQueuedLast();"), 'moved there once the page starts, and quiet to a screen reader as it ticks');
   assert.ok(PAGE.includes('    sized.observe(statusEl);'), 'a log at its end stays there as the line shows, hides or wraps');
   assert.ok(PAGE.includes('if (stick && endTop >= 0 && log.scrollTop > endTop) { scheduleEnd(); return; }'),

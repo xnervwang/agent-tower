@@ -1,0 +1,43 @@
+{
+ "calls": [
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "the request could not be written ([Errno 17] File exists: '{ROOT}/shared/messages')",
+    "why": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "the request could not be written ([Errno 17] File exists: '{ROOT}/shared/messages')",
+    "why": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "the request could not be written ([Errno 20] Not a directory: '{ROOT}/afile/h')",
+    "why": ""
+   }
+  },
+  {
+   "value": {
+    "outcome": "failed",
+    "reason": "the request could not be written ([Errno 20] Not a directory: '{ROOT}/afile/messages')",
+    "why": ""
+   }
+  },
+  {
+   "message": "'utf-8' codec can't encode character '\\ud800' in position 192: surrogates not allowed",
+   "raised": "UnicodeEncodeError"
+  },
+  {
+   "message": "'utf-8' codec can't encode characters in position 192-193: surrogates not allowed",
+   "raised": "UnicodeEncodeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

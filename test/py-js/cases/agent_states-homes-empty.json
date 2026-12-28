@@ -1,0 +1,17 @@
+{
+  "module": "agent_states",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/a/b/../../c/..",
+    "AGENT_TOWER_OPENCODE_ID": "",
+    "HOME": ""
+  },
+  "calls": [
+    {
+      "function": "shared_home"
+    },
+    {
+      "function": "host_home"
+    }
+  ]
+}

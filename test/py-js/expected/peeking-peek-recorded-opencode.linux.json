@@ -1,0 +1,28 @@
+{
+ "calls": [
+  {
+   "value": "source: Codex\ntitle: \"Port the parser\", set by the conversation itself at 2023-11-14 22:13 UTC.\nstate: working\nModel: Codex Model (cx-model), effort medium\nIt can switch to: cx-2 (cx-2; low)\nplan:\n  (no work plan)\nlatest reply:\nThe reader is ported."
+  },
+  {
+   "value": "source: OpenCode\ntitle: \"Docs pass\"; who set it is not recorded.\nstate: running background work\nbrief:\n  summary: Docs.\n  doing: Writing the docs\nplan:\n  1. [doing] Write the docs\n  2. [waiting] Which style?\n     question for the user: Short or long?\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Antigravity\ntitle: \"Antigravity work\"; who set it is not recorded.\nstate: idle, or not open in any window\nModel: agy-model (agy-model), effort max\nplan:\n  1. [todo] Agy row\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: waiting for the user to approve Bash in its window\nplan:\n  (no work plan)\nlatest reply:\n(written by a later version of Codex, which this script does not read)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle\nplan:\n  (no work plan)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (no work plan)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (no work plan)\nlatest reply:\n(none found)"
+  },
+  {
+   "value": "source: Codex\ntitle: who set it is not recorded.\nstate: idle, or not open in any window\nplan:\n  (no work plan)\nlatest reply:\n(none found)"
+  }
+ ]
+}

@@ -12,37 +12,37 @@
    under the panel's sticky message. A second ring of the page's background, besides the one raised over the strip,
    fills the pinned message's rounded lower corners, which the raised ring leaves open, so that no row shows through
    there; the second ring reaches 5px below the pin, one pixel beyond those 4px. */
-body:not([data-agent="Codex"]) #pinned {
+body[data-look="panel"] #pinned {
   box-shadow: 0 -5px 0 5px var(--page-bg), 0 0 0 5px var(--page-bg);
 }
-body:not([data-agent="Codex"]) #pinned::after {
+body[data-look="panel"] #pinned::after {
   height: 18px;
   background: linear-gradient(var(--page-bg) 4px, transparent);
 }
 /* A high contrast theme fades nothing under it: the rows run on up to its frame. */
-body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::after {
+body.vscode-high-contrast[data-look="panel"] #pinned::after {
   background: none;
 }
 
 /* In a high contrast theme the pinned message's arrow (24px square in the text's colour, claude-own-message.css) is
    framed 1px inside in the theme's contrast border all the time, as the panel's is. */
-body.vscode-high-contrast:not([data-agent="Codex"]) #pinned .pin-more {
+body.vscode-high-contrast[data-look="panel"] #pinned .pin-more {
   box-shadow: inset 0 0 0 1px var(--vscode-contrastBorder);
 }
 
 /* In a light theme a reply's table in the side bar is on the editor's background, as its code blocks are and as the
    panel's table box takes the editor's background there. A tab, and a theme whose ground is on the other side of its
    kind (body[data-ground]), keep their wells. */
-:root:not([data-place="tab"]) body.vscode-light:not([data-ground]):not([data-agent="Codex"]) .md .md-table.boxed {
+:root:not([data-place="tab"]) body.vscode-light:not([data-ground])[data-look="panel"] .md .md-table.boxed {
   background: var(--vscode-editor-background);
 }
 
 /* The keyboard's focus ring inside a reply's controls rather than outside them: 2px in on a code block's Copy and on
    the buttons under a reply, 1px in on a link (which claude-reply-prose.css underlines then), as the panel rings them. */
-body:not([data-agent="Codex"]) .md .code .copy:focus-visible,
-body:not([data-agent="Codex"]) .reply-act:focus-visible {
+body[data-look="panel"] .md .code .copy:focus-visible,
+body[data-look="panel"] .reply-act:focus-visible {
   outline-offset: -2px;
 }
-body:not([data-agent="Codex"]) .md a:focus-visible {
+body[data-look="panel"] .md a:focus-visible {
   outline-offset: -1px;
 }

@@ -50,8 +50,9 @@ For a row that is not in that block - a closed one - the number is an index into
 rather than a search: `3` is `nodes[2]`, and `2.1.1` is `nodes[1].children[0].children[0]`. Never search the file for the
 digits; they are not written in it.
 
-A closed row whose whole subtree was closed more than a day ago is a placeholder in the file: `"archived": true`, its state
-and a short title, at the same position, so the arithmetic still holds. The row itself, with its note, detail and
+A closed row whose whole subtree was closed more than a day ago, or sooner when the user archives closed rows in Agent
+Tower, is a placeholder in the file: `"archived": true`, its state and a short title, at the same position, so the
+arithmetic still holds. The row itself, with its note, detail and
 children, is in `closed/<session id>.json` beside the plan, under `"row"` with its number. Changing it with the row command
 or tools puts it back; read that file only for an old row's note or detail, and never edit or delete a placeholder.
 
@@ -296,7 +297,7 @@ above for the first row), and read the clock themselves.
 - `add_row`: `state`, `title`, and any of `under`, `note`, `waiting_on`, `question`, `awaits`, `awaits_title`. It
   creates a missing plan file; `set_row` does not.
 
-An empty `note` removes the note, an empty `detail` the description, an empty `waiting_on` who the row waits on and its
+An empty `note` removes the note, an empty `detail` the description, `waiting_on` `none` who the row waits on and its
 question with it, an empty `question` the question. A description past 12 lines or 900 characters is refused without
 changing the file. Leaving out `state` keeps the row's state; naming its current state does not reset `since`. Each
 call reads the plan file immediately before writing, so hand edits are kept, holds the plan's lock, writes the whole
@@ -316,7 +317,7 @@ a file that is not a plan, and plans switched off. They also refuse a move into 
 without a question, a question on a row not waiting on the user, a question past 200 characters, and `waiting_on` on a
 row that is neither `waiting` nor `discussing`. They leave the file untouched in each case.
 
-The same command exists for a shell, `hooks/plan-row.py <plan file> set|add ...` in this plugin, for a person keeping the
+The same command exists for a shell, `hooks/plan-row.js <plan file> set|add ...` in this plugin, for a person keeping the
 plan by hand; from inside Codex it stops for an approval, and a direct patch or shell write to the plan file is refused
 before it asks.
 
@@ -343,5 +344,5 @@ to.
 ## What it costs to read
 
 Only the open rows are put in front of you each turn, with a count of the closed ones, and closed rows a day old move to
-the archive beside the plan. So a plan can hold the whole history of a long conversation without the history being paid
+the archive beside the plan, or at once when the user archives them. So a plan can hold the whole history of a long conversation without the history being paid
 for on every turn or on every read of the file - which is why closing a row is cheap and deleting it is never necessary.

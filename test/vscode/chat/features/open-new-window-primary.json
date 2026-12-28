@@ -1,0 +1,13 @@
+{
+  "id": "open-new-window-primary",
+  "what": "Open in New Window starts a conversation and moves its tab into a window of its own, its group locked there as agentTower.chat.lockEditorGroups says; Open in Primary Editor starts one in a group of chat tabs, or else the active group, adding and locking none, as the Claude Code panel's commands of those names do",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversationInNewWindow",
+    "agentTower.chat.newConversationInPrimaryEditor"
+  ],
+  "views": [],
+  "notInWindow": "No step of the window test opens a second VS Code window or reads where a tab went among several groups for these. chat/test/host/open-place.test.js covers the group Open in Primary Editor picks, the move to a new window and the lock after it."
+}

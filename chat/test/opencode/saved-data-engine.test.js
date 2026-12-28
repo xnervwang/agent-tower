@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The OpenCode engine's savedData() against a stand-in of OpenCode 2's private server (fake-serve.js): the saved
- * permission rules of the folder's project and their removal, the skills once the folder's plugins have started, the
- * configured MCP servers, `opencode mcp add`, and the environment the private server starts in, which is `acp`'s with
- * its inline configuration; OpenCode 1 has none of it.
+ * The OpenCode engine's savedData(), tested against a stand-in for OpenCode 2's private server (fake-serve.js). It
+ * covers the saved permission rules of the folder's project and removing them, the skills once the folder's plugins
+ * have started, the configured MCP servers, `opencode mcp add`, and the environment the private server starts in, which
+ * is the same as `acp`'s, inline configuration included. OpenCode 1 has none of it.
  */
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 30000 }, fn);
@@ -45,7 +45,7 @@ function setup(t, { version = V2, data = {}, env = {} } = {}) {
   return { oc, folder, served, calls, dataFile, root };
 }
 
-test('permissions: the rules of the folder\'s project from one private server, which starts as acp does and is stopped after', async (t) => {
+test('permissions: the rules of the folder\'s project from one private server, which starts as acp does and is stopped afterwards', async (t) => {
   const { oc, folder, served } = setup(t, { data: { rules: [
     { id: 'psv_1', projectID: 'p1', action: 'shell', resource: 'echo *', time: { created: '2026-12-19T20:00:00.000Z', updated: '2026-12-19T20:00:00.000Z' } },
     { id: 'psv_2', projectID: 'other', action: 'edit', resource: '*', time: { created: 1, updated: 1 } }] } });
@@ -60,7 +60,7 @@ test('permissions: the rules of the folder\'s project from one private server, w
   assert.equal(start.env.level, 'WARN');
   assert.equal(start.env.autoupdate, '1');
   const config = JSON.parse(start.env.config);
-  assert.deepEqual(config.plugins, ['/tower/plugin-for-2'], 'the inline configuration acp gets, its plugins among it');
+  assert.deepEqual(config.plugins, ['/tower/plugin-for-2'], 'the inline configuration acp gets, including its plugins');
   assert.ok(Array.isArray(config.permissions) && config.permissions.some((r) => r.action === 'shell' && r.effect === 'ask'), 'with the permission rules acp starts with');
   const deny = [{ action: 'integration.use', resource: 'mcp:*', effect: 'deny' }];
   assert.deepEqual(config.experimental.policies, deny, 'and every MCP server denied, so that the reading starts none');
@@ -81,7 +81,7 @@ test('an OPENCODE_CONFIG of the settings is kept, and the deny goes in the inlin
   assert.equal(fs.existsSync(path.join(root, 'opencode-no-mcp.json')), false);
 });
 
-test('removing a rule deletes it by its id; an id that is not one is refused before anything starts', async (t) => {
+test('removing a rule deletes it by its id; an invalid id is refused before anything starts', async (t) => {
   const { oc, folder, dataFile, served } = setup(t, { data: { rules: [{ id: 'psv_1', projectID: 'p1', action: 'shell', resource: 'ls *', time: { created: 1, updated: 1 } }] } });
   assert.equal(await oc.savedData('removePermission', { id: 'psv_1', cwd: folder }), true);
   assert.deepEqual(JSON.parse(fs.readFileSync(dataFile, 'utf8')).rules, []);
@@ -128,7 +128,7 @@ test('an OpenCode 2 before 2.0.29 is refused with what to update to, before anyt
   assert.deepEqual([path.basename(got.folders[0].file), got.folders[0].standsIn], ['AGENTS.md', false], 'OpenCode 2 before 2.3.1 reads no CLAUDE.md');
 });
 
-test('OpenCode 1 has no private server: the readings but the instructions are refused', async (t) => {
+test('OpenCode 1 has no private server: every reading but the instructions is refused', async (t) => {
   const { oc, folder, served } = setup(t, { version: V1 });
   for (const op of ['permissions', 'mcpServers', 'skills', 'addMcpServer']) await assert.rejects(oc.savedData(op, { cwd: folder }), (e) => e.code === 'unsupported', op);
   assert.equal(served().length, 0);

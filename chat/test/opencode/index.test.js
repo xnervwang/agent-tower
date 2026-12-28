@@ -164,6 +164,17 @@ test('2.x: the model is chosen with session/set_config_option; a rejection ends 
   assert.equal((await oc.listSessions()).some((x) => x.open), false);
 });
 
+test('2.x: a new conversation started on no model asked for has the one it starts on set in OpenCode\'s record of it; 1.x keeps it with each message', async (t) => {
+  const { oc, agents } = setup(t, 'v2-run.jsonl', V2);
+  const s = await oc.createSession(CWD, {});
+  const sets = agents[0].received.filter((m) => m.method === 'session/set_config_option').map((m) => [m.params.configId, m.params.value]);
+  assert.deepEqual([s.getModel(), sets], ['opencode/tidepool-alpha-free', [['model', 'opencode/tidepool-alpha-free']]],
+    'so that it opens on that model again whatever OpenCode\'s default becomes, as a session OpenCode 2 never set a model in follows that default');
+  const v1 = setup(t, 'v1-run.jsonl', V1);
+  await v1.oc.createSession(CWD, {});
+  assert.equal(v1.agents[0].methods().includes('session/set_config_option'), false, 'OpenCode 1 records the model with each message sent');
+});
+
 test('2.x: list across folders, open a saved one, and the placeholder titles stay blank', async (t) => {
   const { oc } = setup(t, 'v2-load.jsonl', V2);
   const list = await oc.listSessions();
@@ -181,8 +192,10 @@ test('a background listing starts no OpenCode: it answers with the last listing,
   assert.deepEqual((await oc.listSessions({ background: true })).map((x) => x.id), list.map((x) => x.id), 'while it runs, a background listing lists');
   await oc.restart({});
   assert.equal(oc.info(), null, 'stopped');
-  assert.deepEqual([(await oc.listSessions({ background: true })).map((x) => x.id), agents.length], [list.map((x) => x.id), 1],
+  const kept = await oc.listSessions({ background: true });
+  assert.deepEqual([kept.map((x) => x.id), agents.length], [list.map((x) => x.id), 1],
     'with OpenCode stopped, the rows of the last listing, and still one start');
+  assert.equal(kept[require('../../../src/list-wanted').NOT_ASKED], true, 'and they are marked as not asked of OpenCode, so that a listing failure stays logged once');
 });
 
 test('1.x has no session/delete: deleting runs `opencode session delete`', async (t) => {

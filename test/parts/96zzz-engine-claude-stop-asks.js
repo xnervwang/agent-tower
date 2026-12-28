@@ -24,9 +24,9 @@ const AGENT = 'a9b8c7d6e5f40312';
 const REFUSED = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).';
 const LEAD = `${REFUSED} The user provided the following reason for the rejection:`;
 
-/* A spawn() for the stand-in program; `script(api)` runs once per start: api.next(pred) resolves
-   with the next message from the conversation that `pred` accepts, api.out(msg) writes a line to the conversation. A
-   control request the script does not take is answered with success. */
+/* A spawn() for the stand-in program; `script(api)` runs once per start: api.next(pred) resolves with the next message
+   from the conversation that `pred` accepts, api.out(msg) writes a line to the conversation. A control request the
+   script does not take is answered with success. */
 function scripted(script) {
   const spawn = () => {
     const c = new EventEmitter();

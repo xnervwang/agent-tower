@@ -1,0 +1,48 @@
+{
+ "agent": "opencode",
+ "module": "tell-reply-images",
+ "env": {
+  "PLUGIN_DATA": "",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CODEX_HOME": "{ROOT}/codex-home",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat-home"
+ },
+ "calls": [
+  {
+   "get": "NO_LONGER"
+  },
+  {
+   "get": "IMAGES_TOLD_SUFFIX"
+  },
+  {
+   "get": "PANEL_FIXED"
+  },
+  {
+   "get": "in_panel"
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": "ses_df3c20000ffeFakeSession0a1",
+     "cwd": "/work/repo"
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": "nope",
+     "cwd": "/work/repo"
+    }
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    "/f"
+   ]
+  }
+ ]
+}

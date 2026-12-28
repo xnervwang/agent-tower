@@ -1,0 +1,12 @@
+{
+  "id": "agent-files-reveal",
+  "what": "Reveal in Folder on a row of the Agent Files view: the system's file manager opened at the file or folder (revealFileInOS), not offered in a remote window other than WSL",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.agentFiles.reveal"
+  ],
+  "views": [],
+  "notInWindow": "It opens the system's file manager, a window outside VS Code that the test cannot read. test/parts/50s-agent-files.js checks that it runs revealFileInOS on the row's path, that it does not in a remote window, and that the manifest offers it only outside one."
+}

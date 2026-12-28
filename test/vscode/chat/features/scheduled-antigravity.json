@@ -1,0 +1,14 @@
+{
+  "id": "scheduled-antigravity",
+  "what": "Scheduled tasks of Antigravity conversations, on the stand-in agy (test/fake-agy.js): New Scheduled Task's list offering an Antigravity conversation, with Run while VS Code is closed off and greyed since the host cannot continue one with no window; the permission mode a task keeps, agy's mode and whether agy starts with --dangerously-skip-permissions; Run now sending agy the scheduled task's first line and the prompt, its record done with agy's reply, and the message folded to its Scheduled task line on the page; a wider mode chosen on the page holding the next run back and pausing the task until Resume; and Start a new conversation offering Antigravity, greyed the same way, whose run starts a new Antigravity conversation with no tab. The rules are in test/parts/98td-schedule-dispatch.js, 98tc-schedule-caps.js and 66e-scheduled-form.js",
+  "steps": [
+    "scheduled-antigravity"
+  ],
+  "looks": [
+    "scheduled-antigravity-00-form",
+    "scheduled-antigravity-01-page"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

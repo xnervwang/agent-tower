@@ -45,18 +45,18 @@
     return svg;
   }
 
-  /* Whether `item`'s row opens the text its call writes rather than a diff: a call of a page other than Codex's whose
+  /* Whether `item`'s row opens the text its call writes rather than a diff: a call of a page not in Codex's look whose
      change `wf` (claude-whole-file.js) draws as a whole file's text. */
-  function opensText(item, agent, wf) {
-    return agent !== 'Codex' && !!wf && typeof wf.wholeFile === 'function' && !!item && item.kind === 'tool' && !!item.change && !!wf.wholeFile(item.change);
+  function opensText(item, look, wf) {
+    return look !== 'codex' && !!wf && typeof wf.wholeFile === 'function' && !!item && item.kind === 'tool' && !!item.change && !!wf.wholeFile(item.change);
   }
 
   /* Sets the row's button `button` for `item`: its name, what it is called, and, for a row that opens its text, its icon
      (iconOf), added once beside the button's own, and the button shown where its call ended in an error. Whether it
      opens the text. */
-  function paint(button, item, { agent, wf } = {}) {
+  function paint(button, item, { look, wf } = {}) {
     if (!button) return false;
-    const text = opensText(item, agent, wf);
+    const text = opensText(item, look, wf);
     const label = text ? LABELS.text : LABELS.diff;
     if (button.title !== label) {
       button.title = label;

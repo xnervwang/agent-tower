@@ -1,0 +1,26 @@
+{
+ "script": "skill-search",
+ "args": [
+  "5e1f0000-0000-4000-8000-00000000aa01",
+  "pdf"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/cfg",
+  "SKILLFIND_CACHE_DIR": "{ROOT}/cache",
+  "SKILLFIND_CONFIG": "{ROOT}/none.json",
+  "SKILLFIND_NO_LOG": "",
+  "TZ": "UTC"
+ },
+ "files": {
+  "skills/a/SKILL.md": "---\nname: a\ndescription: pdf one.\n---\n# a\n\n\n",
+  "skills/b/SKILL.md": "---\nname: b\ndescription: pdf two.\n---\n# b\n\n\n",
+  "skills/c/SKILL.md": "---\nname: c\ndescription: pdf three.\n---\n# c\n\n\n",
+  "skills/d/SKILL.md": "---\nname: d\ndescription: pdf four.\n---\n# d\n\n\n",
+  "data/5e1f0000-0000-4000-8000-00000000aa01.skills": "{\n \"format\": 1,\n \"agent\": \"claude-code\",\n \"writtenAt\": \"2026-01-01T00:00:00Z\",\n \"fits\": false,\n \"why\": \"made up\",\n \"skills\": [\n  {\n   \"name\": true,\n   \"path\": \"{ROOT/}/skills/a/SKILL.md\",\n   \"invoke\": \"plugin:a\"\n  },\n  {\n   \"name\": [\n    \"q\",\n    1\n   ],\n   \"path\": \"{ROOT/}/skills/b/SKILL.md\",\n   \"invoke\": \"plugin:b\"\n  },\n  {\n   \"name\": 1.5,\n   \"path\": \"{ROOT/}/skills/c/SKILL.md\",\n   \"invoke\": \"plugin:c\"\n  },\n  {\n   \"name\": 0,\n   \"path\": \"{ROOT/}/skills/d/SKILL.md\",\n   \"invoke\": \"plugin:d\"\n  }\n ]\n}\n"
+ },
+ "mask": [
+  "\"time\": [0-9.]+",
+  "\"stamp\":\\[[0-9]+,[0-9]+\\]"
+ ]
+}

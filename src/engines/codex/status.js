@@ -14,8 +14,9 @@
  *   the work plan plugin  for each CODEX_HOME of the channels, whether its config.toml has Codex load the plugin
  *                         (agent-work-plan@agent-tower), or the token mode unloaded it, which version Codex's plugin
  *                         cache holds, whether that copy is the one Agent Tower ships (with the version it ships) and
- *                         was fitted to the Python found now, and the same plugin from any other marketplace
- *                         config.toml names
+ *                         was fitted to the Python found now, which build of Agent Tower staged the copy Codex
+ *                         installs from (its version, and its package's build id where the record beside the copy has
+ *                         one), and the same plugin from any other marketplace config.toml names
  *   the state database    for each CODEX_HOME, the state_<n>.sqlite Codex keeps there, the newest when there are several
  *   the account           for each CODEX_HOME, the model provider its config.toml signs in with, by the name config.toml
  *                         gives it: as the running app-server's config/read gives it, else read from config.toml itself
@@ -282,15 +283,14 @@ function shippedState(home, source, { python, platform = process.platform, machi
   else if (!versions.includes(want)) why = 'other version';
   else {
     const have = plugin.installedDigest(home, want);
-    const others = () => platform !== 'win32' && plugin.othersHavePython(home, machine || require('../../../chat/src/claude-workplan/pythons').machineName());
     why = !have ? 'no digest' : have !== digest ? 'files differ'
-      : python !== undefined && plugin.installedFit(home, want) !== plugin.fitOf(python, { platform, othersHavePython: others() }) ? 'python differs' : 'current';
+      : python !== undefined && plugin.installedFit(home, want) !== plugin.fitOf(python, { platform }) ? 'launcher differs' : 'current';
   }
   return { current: why === 'current', why, versions, want };
 }
 
 /* What a copy that is not the one Agent Tower ships is, for the plugin's line. */
-const WHY_WORDS = { 'python differs': 'files fitted to another Python than the one found now, reinstall to update it' };
+const WHY_WORDS = { 'launcher differs': 'hooks that start another program than this build\'s launcher, reinstall to update it' };
 
 /* Whether Codex's copy of the plugin in `home` is the one Agent Tower ships (shippedState), as words for the plugin's
    line, with the version Agent Tower ships; '' when there is no copy to compare. `source` is the plugin's tree to
@@ -300,6 +300,16 @@ function copyWords(home, source, fit = {}) {
   if (!st || !st.versions.length) return '';
   return st.current ? `; the same as the copy Agent Tower ships (${st.want})`
     : `; NOT the copy Agent Tower ships (${WHY_WORDS[st.why] || st.why}: Agent Tower ships ${st.want})`;
+}
+
+/* The build of Agent Tower that staged the copy Codex installs from in `home` (marketplaceSource), as the record beside
+   it names it (plugin.js STAGED_BY), for the plugin's line: '; staged by Agent Tower <version> (build <id>)', without the
+   id where the record has none, and '' where there is no record naming a version, as the Claude Code plugin's line
+   has it (chat/src/claude-workplan/status.js). */
+function stagerWords(home) {
+  const staged = marketplaceSource(home);
+  const by = staged ? require('./plugin').stagedBy(staged) : null;
+  return by && by.version ? `; staged by Agent Tower ${by.version}${by.id ? ` (build ${by.id})` : ''}` : '';
 }
 
 /* Left beside the plans when the token mode, not the user, stopped Codex from loading the plugin (plugin.js). */
@@ -323,7 +333,7 @@ function pluginLine(home, { source, python, platform, machine } = {}) {
       ? `in Codex's plugin cache (${PLUGIN_ID}${held}), but config.toml has no [plugins."${PLUGIN_ID}"], so Codex does not load it`
       : `not installed (config.toml has no [plugins."${PLUGIN_ID}"])`;
   }
-  if (state !== 'no entry') what += copyWords(home, source, { ...(python !== undefined ? { python } : {}), ...(platform ? { platform } : {}), ...(machine ? { machine } : {}) });
+  if (state !== 'no entry') what += copyWords(home, source, { ...(python !== undefined ? { python } : {}), ...(platform ? { platform } : {}), ...(machine ? { machine } : {}) }) + stagerWords(home);
   const others = otherCopiesIn(home).map((id) => [id, pluginLoadState(home, id)]);
   const loaded = others.filter(([, s]) => s === 'loaded').map(([id]) => id);
   const off = others.filter(([, s]) => s === 'not loaded').map(([id]) => id);
@@ -424,14 +434,16 @@ function create(api) {
         }
         const program = this && typeof this.program === 'function' ? await Promise.resolve().then(() => this.program()).catch(() => '') : '';
         const lines = [];
+        const platform = ctx.platform || process.platform;
         if (program) {
           let where = 'on PATH';
           try {
-            const { codexExtension, bundledCodex, reportedExtension } = require('./index');
+            const { codexExtension, bundledCodex, reportedExtension, desktopPrograms } = require('./index');
             if (program === bundledCodex(reportedExtension(ctx)) || program === bundledCodex(codexExtension(userHome()))) where = 'in Codex\'s VS Code extension';
+            else if (desktopPrograms({ env: baseEnv, platform, home: userHome() }).includes(program)) where = 'in the ChatGPT desktop app';
           } catch (_) { /* taken as found on PATH */ }
           lines.push(`Codex program: ${program} (${where})`);
-        } else lines.push('Codex program: none on PATH or in Codex\'s VS Code extension');
+        } else lines.push(`Codex program: none ${require('./program-check').searched(platform)}`);
 
         /* The running app-servers' handles are taken before anything is awaited, so none of them can have exited and
            been started again by asking for it. */

@@ -6,10 +6,11 @@
 /*
  * A Codex supervisor with every VS Code window closed: the conversation host, asked once to carry the supervisors'
  * requests out (src/agent-host/modules.js), takes the requests the Codex plugin's own MCP server writes
- * (chat/codex-plugin/agent-work-plan/hooks/plan-mcp.py, started as Codex starts it) and carries them out, confirmed by
+ * (chat/codex-plugin/agent-work-plan/hooks/plan-mcp.js, started as Codex starts it, by Agent Tower's Node launcher)
+ * and carries them out, confirmed by
  * the supervisor's own work_plan_supervise_* call in its events (src/agent-host/checks.js), as the supervisor skill of
  * that plugin says. A list change and a message are carried out; a message the supervisor made no call for is refused,
- * and so is a close request in its name, which only a Claude Code supervisor's steward-relay.py makes.
+ * and so is a close request in its name whose call names the relay script rather than its supervise_close tool.
  * With the Codex engine in a host started in this process, the stand-in app-server of test/fake-codex-app-server.js
  * and its part test/fake-codex/supervise-call.js, which reports a turn's call of a work_plan tool.
  */
@@ -19,8 +20,6 @@ const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, note, tmp, root, wait }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the Codex plugin\'s MCP server could not be run'); return; }
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -56,8 +55,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 
   /* The plugin's MCP server, as Codex runs it for one call: it writes the request and waits for its answer. */
   const callTool = (name, args) => new Promise((resolve) => {
-    const child = cp.spawn(python, [path.join(plugin, 'hooks', 'plan-mcp.py')], { cwd: plugin,
-      env: { ...process.env, CODEX_HOME: codexHome, AGENT_WORK_PLAN_HOME: shared }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = cp.spawn(process.execPath, [path.join(plugin, 'hooks', 'plan-mcp.js')], { cwd: plugin,
+      env: { ...process.env, CODEX_HOME: codexHome, AGENT_WORK_PLAN_HOME: shared, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     child.stdout.on('data', (b) => { out += b; });
     child.stderr.on('data', () => {});
@@ -116,7 +115,8 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     eq([unasked.isError, /Codex does not confirm that this conversation itself ran supervise_relay/.test(unasked.text), userTexts(kC).some((t) => t.endsWith('Never called for.'))],
       [true, true, false], 'a request the supervisor made no call for is refused, and nothing reaches the conversation');
 
-    /* Closing a tab is a request only steward-relay.py makes, so no call of a Codex conversation confirms one. */
+    /* A close request from a Codex conversation has to name its tool, supervise_close: one whose call names the relay
+       script, which a Codex conversation does not run, is refused. */
     const id = crypto.randomUUID();
     const relayDir = path.join(shared, 'supervisors', 'relay');
     fs.writeFileSync(path.join(relayDir, `${id}.v4.json`), JSON.stringify({ id, action: 'close', to: kC, text: '', at: Date.now(), seq: 1, steward: kS,
@@ -125,14 +125,25 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     await until(() => fs.existsSync(closeFile));
     let closed = null;
     try { closed = JSON.parse(fs.readFileSync(closeFile, 'utf8')); } catch (_) { closed = null; }
-    eq([closed && closed.outcome, /Codex does not confirm that this conversation itself ran steward-relay\.py --close/.test((closed && closed.reason) || ''), !!api.record(kC)],
-      ['refused', true, true], 'a close request in the Codex supervisor\'s name is refused: only a Claude Code supervisor closes a tab');
+    eq([closed && closed.outcome, closed && closed.reason, !!api.record(kC)],
+      ['refused', 'the call the request carries does not ask for what the request says', true], 'a close request in the Codex supervisor\'s name whose call names the relay script is refused');
+
+    /* The same close made with its tool: the host takes it as the supervisor's own call and carries it out, and with no
+       window, no tab of it is open anywhere, so there is none to close; with no call for it, it is refused. An open of
+       another agent with a model needs no window, and gets as far as the model, which that agent does not list. */
+    const byTool = await turnCalling('supervise_close', { thread: S, to: kC });
+    const uncalled = await callTool('supervise_close', { thread: S, to: kC, confirmed: true });
+    const opened = await turnCalling('supervise_open', { thread: S, folder: base, text: 'Start on the docs.', agent: 'codex', model: 'gpt-5.1' });
+    eq([byTool.isError, byTool.text, uncalled.isError, /Codex does not confirm that this conversation itself ran supervise_close/.test(uncalled.text),
+      opened.isError, /^Not done: Codex cannot start a conversation with gpt-5\.1; it can start with: /.test(opened.text)],
+    [true, 'Not done: no VS Code window on this machine has a tab of it open, so there is no tab to close; it goes on in the background as before.', true, true, true, true],
+    'the Codex supervisor\'s supervise_close is confirmed from its own call and carried out by the host, one it did not call is refused, and its supervise_open reaches the host\'s checks');
 
     /* What the plugin's supervisor skill tells the model, which the above bears out. */
     const skill = fs.readFileSync(path.join(plugin, 'skills', 'supervisor', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
     eq(['`agentTower.chat.runInBackground` is on', 'Agent Tower\'s background process carries out these requests, also with every VS Code window closed',
-      'Only a Claude Code supervisor can open a new conversation', 'close a conversation\'s tab'].filter((w) => !skill.includes(w)), [],
-    'the Codex plugin\'s supervisor skill says that the background process carries the requests out with every window closed, and that only a Claude Code supervisor closes a tab');
+      'To close a conversation, call `supervise_close`', '`supervise_open` starts a new conversation of any agent'].filter((w) => !skill.includes(w)), [],
+    'the Codex plugin\'s supervisor skill says that the background process carries the requests out with every window closed, and that the supervisor closes a tab and opens a conversation with its tools');
   } finally {
     await chat.dispose().catch(() => {});
     await host.close({});

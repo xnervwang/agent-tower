@@ -1,0 +1,25 @@
+{
+ "calls": [
+  {
+   "value": {
+    "codex:future01": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    }
+   }
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  }
+ ]
+}

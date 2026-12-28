@@ -39,4 +39,20 @@ module.exports = async ({ eq, root }) => {
   w2.onProtocol({ closed: true, handle() {}, request: async () => { throw new Error('closed'); } });
   eq([await closed.skillsInfo({ start: false }), closed.starts], [{ skills: [] }, 0], 'a program that has ended counts as none running');
   eq(await closed.skillsInfo('not an object'), { error: 'Claude Code is not running.' }, 'any other argument reads them as the Skills dialog does');
+
+  /* A program that does not know get_skills_dialog: no skills and no error, as the panel draws the dialog then; any
+     other failure is said. */
+  const refusing = (err) => {
+    const r = { id: '00000000-0000-4000-8000-0000000005a3', cwd: '/w', status: 'idle', starts: 0, channel: () => 'Default' };
+    const w = ex.wire(() => r);
+    r.start = async () => { r.starts++; };
+    ex.attach(r);
+    w.onProtocol({ closed: false, handle() {}, request: async () => { throw err; } });
+    return r;
+  };
+  const coded = Object.assign(new Error('Unsupported control request subtype: get_skills_dialog'), { code: 'unsupported_request' });
+  eq([await refusing(coded).skillsInfo({ start: false }), await refusing(new Error('Unsupported: get_skills_dialog')).skillsInfo(),
+    await refusing(new Error('the skills could not be read')).skillsInfo()],
+  [{ skills: [] }, { skills: [] }, { error: 'the skills could not be read' }],
+  'a program that does not know the request gives no skills and no error, by its code or its words; another failure is said');
 };

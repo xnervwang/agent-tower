@@ -26,10 +26,10 @@
  * reach (index.js tellLocalKeys). It is written whole to a temporary name and renamed into place, so a reader sees one
  * or the other.
  */
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { writeAtomic } = require('../files');
 
 const FORMAT = 1;
 /* A gather's record of its own is in its backup (gather.json and report.txt); this list only says when they ran. */
@@ -64,14 +64,7 @@ function update(change, home) {
   change(d);
   d.gathers = d.gathers.slice(-MAX_GATHERS);
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  try {
-    fs.writeFileSync(tmp, `${JSON.stringify(d, null, 1)}\n`);
-    fs.renameSync(tmp, file);
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
-    throw e;
-  }
+  writeAtomic(file, `${JSON.stringify(d, null, 1)}\n`);
   return d;
 }
 

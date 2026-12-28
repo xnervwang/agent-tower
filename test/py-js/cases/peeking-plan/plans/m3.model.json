@@ -1,0 +1,13 @@
+{
+ "format": 1,
+ "agent": "codex",
+ "model": "m3",
+ "label": "",
+ "effort": "",
+ "change": {
+  "by": "codex:Sup1",
+  "from": {
+   "effort": "max"
+  }
+ }
+}

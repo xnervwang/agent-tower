@@ -1,0 +1,16 @@
+{
+  "id": "claude-diff-edge",
+  "what": "The left edge of a change's lines on Claude Code's request card and on its row once answered, as the Claude Code panel's new look draws it, in Dark Modern, Light Modern and High Contrast: every line's text 10px in from its left side; a line added or removed with a clear 2px edge in a dark or a light theme; in High Contrast a 3px bar at its left end, green for a line added and red for one removed, and in one column a 1px red line over the first of a run of removed lines and under the last, that last line 2px higher; side by side the bars without the red lines; no edge on a new file's whole text or on a declined edit's row",
+  "steps": [
+    "claude-diff-edge"
+  ],
+  "looks": [
+    "diff-edge-01-card-hc",
+    "diff-edge-02-row-dark",
+    "diff-edge-03-row-hc",
+    "diff-edge-04-sides-hc"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

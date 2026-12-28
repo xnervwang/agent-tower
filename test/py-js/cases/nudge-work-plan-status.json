@@ -1,0 +1,216 @@
+{
+ "module": "nudge-work-plan",
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{}"
+ },
+ "calls": [
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "statusAt": null
+    },
+    [
+     1767225600.0,
+     1,
+     0,
+     0,
+     false
+    ],
+    {}
+   ]
+  },
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "statusAt": null
+    },
+    [
+     4102444800.0,
+     1,
+     0,
+     0,
+     false
+    ],
+    {}
+   ]
+  },
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "statusAt": null
+    },
+    [
+     4102444800.0,
+     0,
+     0,
+     0,
+     false
+    ],
+    {}
+   ]
+  },
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "statusAt": null
+    },
+    [
+     1767225600.0,
+     0,
+     0,
+     0,
+     false
+    ],
+    {}
+   ]
+  },
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "statusAt": 4102444800.0
+    },
+    [
+     4102444800.75,
+     1,
+     0,
+     0,
+     false
+    ],
+    {}
+   ]
+  },
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "statusAt": 4102444799.0
+    },
+    [
+     4102444800.75,
+     1,
+     0,
+     0,
+     false
+    ],
+    {}
+   ]
+  },
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "statusAt": null
+    },
+    [
+     4102444800.75,
+     1,
+     0,
+     0,
+     false
+    ],
+    {
+     "statusTurn": 4102444800.75
+    }
+   ]
+  },
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "statusAt": null
+    },
+    [
+     4102444800.0,
+     1,
+     0,
+     0,
+     false
+    ],
+    {
+     "statusTurn": 4102444800
+    }
+   ]
+  },
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "statusAt": null
+    },
+    [
+     1.0,
+     1,
+     0,
+     0,
+     false
+    ],
+    {
+     "statusTurn": true
+    }
+   ]
+  },
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "statusAt": null
+    },
+    [
+     null,
+     1,
+     0,
+     0,
+     false
+    ],
+    {}
+   ]
+  },
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/nofile.json",
+    {
+     "statusAt": null
+    },
+    [
+     1767225600.0,
+     0,
+     0,
+     0,
+     false
+    ],
+    {}
+   ]
+  },
+  {
+   "function": "status_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {},
+    [
+     1767225600.0,
+     1,
+     0,
+     0,
+     false
+    ],
+    {}
+   ]
+  }
+ ]
+}

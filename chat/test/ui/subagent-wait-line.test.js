@@ -18,9 +18,10 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const WAITS = 'Waiting for your permission: see the request below';
 const T = 1700000000000;
 const AGENT_CALL = 'toolu_bg7k2m';
@@ -148,5 +149,6 @@ test("a question is the same; another subagent's request and another agent's pag
 test('the page draws the call again at the end of fill(), once the row it drew is drawn, and the line itself is read as before', () => {
   const fill = PAGE.slice(PAGE.indexOf('  function fill(entry, item) {'), PAGE.indexOf('  function upsert(item) {'));
   assert.match(fill, /else if \(view\.pin\) schedulePin\(\);\n(?:\s*\/\*.*\*\/\n)?\s*refillChildCalls\(item\);\n {2}\}\n/);
-  assert.match(PAGE, /const line = AGENT === 'Claude Code' && item\.state !== 'running' \? C\.backgroundAgentLine\(item\.child, childWaits\(item\.child\.childId\)\) : '';/);
+  assert.match(PAGE, /const lineOf = hook\('agentGoesOn'\);\n\s*const line = lineOf \? lineOf\(item\) : '';/);
+  assert.match(PAGE, /function agentGoesOn\(item\) \{\n\s*return item\.state !== 'running' \? C\.backgroundAgentLine\(item\.child, childWaits\(item\.child\.childId\)\) : '';/);
 });

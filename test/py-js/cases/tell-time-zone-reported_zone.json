@@ -1,0 +1,200 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "test:one"
+ },
+ "files": "tell-time-zone-reported_zone",
+ "calls": [
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/good"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/climb"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/half"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/nan"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/bom"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/badutf8"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/newline"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/twonewlines"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/crnewline"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/notdict"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/number"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/dup"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/digits"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/gmtplus"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/space"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/isdir"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/proto"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/nested"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/empty"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/nullzone"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/trailing"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/machine"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/machine-bad"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/machine-noname"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/machine-only"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/nothing"
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "kwargs": {
+    "directory": "{ROOT}/good"
+   }
+  },
+  {
+   "function": "reported_zone"
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "reported_zone",
+   "args": [
+    "{ROOT}/good",
+    1
+   ]
+  }
+ ]
+}

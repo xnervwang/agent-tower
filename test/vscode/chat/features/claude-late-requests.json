@@ -1,0 +1,19 @@
+{
+  "id": "claude-late-requests",
+  "what": "Requests of Claude Code subagents run in the background that come after their turn has ended, in the conversation host (agentTower.chat.runInBackground): after another turn has begun and ended, Yes on the card still answers one, and Accept Proposed Changes in a diff's title bar answers another, its tab closing once the answer is taken",
+  "steps": [
+    "cards-late"
+  ],
+  "looks": [
+    "cards-late-01-waiting",
+    "cards-late-02-answered"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.acceptProposedDiff"
+  ],
+  "views": []
+}

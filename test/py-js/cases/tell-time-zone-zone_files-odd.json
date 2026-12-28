@@ -1,0 +1,15 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:0123456789abcdef0123456789abcdef:pid:[4026531836]"
+ },
+ "calls": [
+  {
+   "function": "zone_files",
+   "args": [
+    "{ROOT}/d"
+   ]
+  }
+ ]
+}

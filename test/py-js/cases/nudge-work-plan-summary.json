@@ -1,0 +1,545 @@
+{
+ "module": "nudge-work-plan",
+ "files": {
+  "data/c.compacted": "2026-01-01T00:00:00+00:00"
+ },
+ "calls": [
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {
+     "summary": "S",
+     "summaryAt": 1767222000.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {
+     "summary": "S",
+     "summaryAt": 1767222000.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {
+     "summaryAt": "2025-12-31T23:00:00+00:00",
+     "top": 3,
+     "asked": [
+      "2025-12-31T23:00:00+00:00",
+      [
+       2
+      ],
+      [
+       3
+      ],
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {
+     "summary": "S",
+     "summaryAt": 1767222000.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {
+     "summaryAt": "2025-12-31T23:00:00+00:00",
+     "top": 5
+    }
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {
+     "summary": "",
+     "summaryAt": 1767222000.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": []
+    },
+    {
+     "summary": "",
+     "summaryAt": 1767222000.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {
+     "summary": "",
+     "summaryAt": 1767222000.0,
+     "summaryStamp": null,
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {
+     "asked": [
+      "none",
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {
+     "summary": "S",
+     "summaryAt": null,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {
+     "summary": "S",
+     "summaryAt": 1767225600.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {
+     "summaryAt": "2025-12-31T23:00:00+00:00",
+     "top": 3
+    }
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {
+     "summary": "S",
+     "summaryAt": 1767222000.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {
+     "compacted": "2026-01-01T00:00:00+00:00"
+    },
+    {}
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/c.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {
+     "summary": "S",
+     "summaryAt": 1767222000.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {
+     "summaryAt": "2025-12-31T23:00:00+00:00",
+     "top": 3,
+     "asked": [
+      "2025-12-31T23:00:00+00:00",
+      [
+       2
+      ],
+      [
+       3
+      ],
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/c.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {
+     "summary": "S",
+     "summaryAt": 1767222000.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {
+     "compacted": "2026-01-01T00:00:00+00:00"
+    },
+    {
+     "summaryAt": "2025-12-31T23:00:00+00:00",
+     "top": 3,
+     "asked": [
+      "2025-12-31T23:00:00+00:00",
+      [
+       2
+      ],
+      [
+       3
+      ],
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/c.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {
+     "summary": "S",
+     "summaryAt": 1767225610.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {
+     "summaryAt": "2025-12-31T23:00:00+00:00",
+     "top": 3
+    }
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": "x"
+    },
+    {
+     "summary": "S",
+     "summaryAt": 1767222000.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    [
+     1
+    ],
+    {
+     "summary": "S",
+     "summaryAt": 1767222000.0,
+     "summaryStamp": "2025-12-31T23:00:00+00:00",
+     "status": {},
+     "statusAt": null
+    },
+    {},
+    {}
+   ]
+  },
+  {
+   "function": "summary_owed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    {
+     "nodes": [
+      {
+       "title": "A",
+       "state": "todo",
+       "opened": "2025-12-31T22:00:00+00:00"
+      },
+      {
+       "title": "B",
+       "state": "done",
+       "opened": "2025-12-31T22:00:00+00:00",
+       "closed": "2025-12-31T23:59:00+00:00"
+      },
+      {
+       "title": "C",
+       "state": "todo",
+       "opened": "2025-12-31T23:59:00+00:00"
+      },
+      "x"
+     ]
+    },
+    {},
+    {},
+    {}
+   ]
+  }
+ ]
+}

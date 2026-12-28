@@ -15,8 +15,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const EF = require('../../media/claude-ended-fold.js');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const change = { kind: 'edit', rows: [{ k: '-', t: 'a', o: 1 }, { k: '+', t: 'b', n: 1 }] };
 
 test('such a row counts its change and folds it, as one whose card was answered does', () => {
@@ -29,7 +31,9 @@ test('such a row counts its change and folds it, as one whose card was answered 
 });
 
 test('the page counts a running edit or write with no request on a Claude Code page, and frees its row for the caret', () => {
-  assert.match(PAGE, /const unasked = AGENT === 'Claude Code' && item\.state === 'running' && !item\.permissionItem && !card && !freed;/);
+  assert.match(PAGE, /const unaskedOf = hook\('runsUnasked'\);\n\s*const unasked = !!unaskedOf && unaskedOf\(item, card, freed\);/);
+  assert.match(PAGE, /function runsUnasked\(item, card, freed\) \{\n\s*return item\.state === 'running' && !item\.permissionItem && !card && !freed;/);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('runsUnasked'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
   assert.match(PAGE, /else if \(\(freed \|\| unasked\) && change\) changeLabel\(entry\.state, change\);/);
   assert.match(PAGE, /EFOLD\.counts\(\{ counted: !!entry\.state\.querySelector\(':scope > :is\(\.n-add, \.n-del, \.n-lead\)'\), lines: !!lines, freed, waiting, change \}\)/,
     'the count written is a count that folds the change');

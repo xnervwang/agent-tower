@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "work_plan": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/hooks/plan-mcp.js"
+      ]
+    }
+  }
+}

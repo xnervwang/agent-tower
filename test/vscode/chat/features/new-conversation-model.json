@@ -1,0 +1,18 @@
+{
+  "id": "new-conversation-model",
+  "what": "New OpenCode Conversation from the Command Palette, and Choose Model for New Conversations setting agentTower.chat.openCodeNewConversationModel, the model the next new OpenCode conversation starts on",
+  "steps": [
+    "palette"
+  ],
+  "looks": [
+    "palette-01-choose-model"
+  ],
+  "settings": [
+    "agentTower.chat.openCodeNewConversationModel"
+  ],
+  "commands": [
+    "agentTower.chat.newOpenCodeConversation",
+    "agentTower.chat.chooseModel"
+  ],
+  "views": []
+}

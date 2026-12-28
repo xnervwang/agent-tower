@@ -13,7 +13,7 @@
  * turns, the last two of these messages show, and Show older messages brings in the first two.
  */
 const path = require('path');
-const line = require(path.join(__dirname, '..', '..', '..', '..', '..', 'chat', 'src', 'shared', 'message-line.js'));
+const line = require(path.join(__dirname, '..', '..', '..', '..', '..', 'src', 'message-line.js'));
 
 const PEERS = Object.freeze({
   done: 'Noted.',

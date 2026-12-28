@@ -41,17 +41,6 @@ module.exports = async ({ eq, tmp, root }) => {
     return [after.length - before, after[after.length - 2] === shared, after[after.length - 1] === old];`),
   [2, true, true], 'the candidates end with the shared download and then one an earlier version left in its storage');
   eq(run(`
-    const n = offer.notice([['py', '-3'], ['python']], { download: 'x.download', install: 'x.install', without: 'Nothing is written.' });
-    return [n.command, /tried py -3, python\\)/.test(n.detail), /Nothing is written\\.$/.test(n.detail)];`),
-  ['x.download', true, true], 'the row above the plan names what was tried and offers the download where there is one');
-  eq(run(`
-    const asked = [];
-    const ask = async (m, ...b) => { asked.push(m); return 'Not now'; };
-    const first = await offer.offer({ ask, get: async () => true, home: ${JSON.stringify(home)} });
-    const second = await offer.offer({ ask, get: async () => true, home: ${JSON.stringify(home)} });
-    return [first, second, asked.length];`),
-  [false, false, 1], 'the download is offered once per version on the machine, whichever extension asks first');
-  eq(run(`
     let calls = 0, release;
     const gate = new Promise((r) => { release = r; });
     const get = offer.single(async () => { calls++; await gate; return 'done'; });

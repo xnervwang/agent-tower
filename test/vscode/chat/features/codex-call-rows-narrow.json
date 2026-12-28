@@ -1,0 +1,16 @@
+{
+  "id": "codex-call-rows-narrow",
+  "what": "On a Codex page 262 pixels wide, each call row shows a single-line summary, as Codex's page draws one, for a read, a search, a command that printed nothing, a long command or a failed command, its words with all the room the row leaves them, cut short with an ellipsis where they do not fit, never broken one or two letters to a line, and crossing neither its state nor its arrow; hovering over a row shows its Copy command inside the row, the point at its centre hitting Copy command itself, clear of the row's state, arrow and exit code; in a dark and a light theme.",
+  "steps": [
+    "cx-cx101settings"
+  ],
+  "looks": [
+    "cxst-7-rows-262-dark",
+    "cxst-7b-rows-262-light"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

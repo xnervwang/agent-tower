@@ -127,7 +127,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const made = AGENTS.map((a) => createEngineSource(a, deps));
     const [ccSource, cxSource] = made.map((m) => m.source);
     const regs = made.map((m) => b.api.registerSource(m.source));
-    eq(regs.map((r) => r.accepted), [true, true], 'both sources register with the core');
+    eq(regs.map((r) => r.accepted), [true, true, true], 'every source registers with the core');
     eq([ccSource.planPath(CC), ccSource.planReadDirs(), cxSource.planPath(CX)], [path.join(claudeOwn, `${CC}.json`), [], path.join(codexOwn, `${CX}.json`)],
       'before the passes have looked, each source reads its agent\'s own plan folder');
     const watched = () => b.control.state.watchers.filter((w) => !w.disposed).map((w) => w.pattern.base.fsPath);

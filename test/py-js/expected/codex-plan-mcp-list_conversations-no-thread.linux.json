@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"thread is this conversation's thread id ($CODEX_THREAD_ID), not ''.\"}], \"isError\": true}}\n"
+}

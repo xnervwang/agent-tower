@@ -1,0 +1,102 @@
+{
+ "calls": [
+  {
+   "value": "not told yet"
+  },
+  {
+   "value": "not told yet"
+  },
+  {
+   "value": "not told yet"
+  },
+  {
+   "value": "the offset changed"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "the context grew"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "the context grew"
+  },
+  {
+   "value": "the context grew"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "the offset changed"
+  },
+  {
+   "value": "the offset changed"
+  },
+  {
+   "value": "the offset changed"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "a date turned over"
+  },
+  {
+   "value": "a date turned over"
+  },
+  {
+   "value": "a date turned over"
+  },
+  {
+   "value": "a date turned over"
+  },
+  {
+   "value": ""
+  },
+  {
+   "message": "'offset'",
+   "raised": "KeyError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "message": "'context'",
+   "raised": "KeyError"
+  },
+  {
+   "value": "a date turned over"
+  },
+  {
+   "value": "a date turned over"
+  },
+  {
+   "value": ""
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "scheduled-temp-conversations",
+  "what": "A scheduled task that starts a new temporary conversation each time: New Scheduled Task's Start a new temporary conversation under Each time, with Antigravity refused for it; Run now on OpenCode, Claude Code and Codex starting a conversation that no tab and no session list shows, its run saying how long it has left and, once agentTower.temporaryConversations.deleteAfterMinutes have passed after its turn, that it was deleted; Open Conversation making one the user's temporary conversation, with the usual notice and Keep; Delete of such a task; and the deletion with VS Code closed. The rules, the wait while a turn runs or waits for the user, the next run held back and a host started later are in test/parts/98tt-schedule-temp.js, 98tt-schedule-temp-host.js, 92bs-session-temp-scheduled.js and 66t-scheduled-temp.js",
+  "steps": [
+    "scheduled-temp"
+  ],
+  "looks": [
+    "scheduled-temp-00-form",
+    "scheduled-temp-01-countdown",
+    "scheduled-temp-02-deleted"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

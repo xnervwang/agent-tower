@@ -1,0 +1,30 @@
+{
+  "id": "tower-tips",
+  "what": "The day's Agent Tower tip (chat/media/tower-tips.js) with agentTower.chat.dailyTip on: once a message has been sent, under the wordmark of a new Claude Code, Codex, OpenCode and Antigravity conversation's page the same tip, the one the date picks, ending in Learn more in the theme's link colour, which links to its heading in the handbook at the installed version's tag; with Recent sessions listed the tip stays under the wordmark and the list comes 16px under it; one or two lines; a tip's keys as key caps in the line's colour; in Chinese with 了解更多; the setting turned off gives the page its own line back and turned on again the tip, on the open page; on the chat sidebar's home page the same tip right over the message box",
+  "steps": [
+    "tower-tips"
+  ],
+  "looks": [
+    "tower-tips-01-claude-dark",
+    "tower-tips-02-claude-keys-dark",
+    "tower-tips-03-claude-zh-light",
+    "tower-tips-04-codex-dark",
+    "tower-tips-05-opencode-dark",
+    "tower-tips-06-antigravity-dark",
+    "tower-tips-07-sidebar-home-dark"
+  ],
+  "settings": [
+    "agentTower.chat.dailyTip"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newOpenCodeConversation",
+    "agentTower.chat.newAntigravityConversation",
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": [
+    "agentTower.chat.sidebar",
+    "agentTower.chat.sidebarSecondary"
+  ]
+}

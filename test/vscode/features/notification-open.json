@@ -1,0 +1,16 @@
+{
+  "id": "notification-open",
+  "what": "Open on a notification bringing its conversation to the front, and two conversations that start to wait together getting one notification each, whose Open brings that conversation to the front",
+  "steps": [
+    "notify-open",
+    "notify-several"
+  ],
+  "looks": [
+    "notify-several"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.openAttention"
+  ],
+  "views": []
+}

@@ -71,7 +71,7 @@ let started = null;
 function setUp() {
   if (started) return started;
   started = (async () => {
-    control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+    control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
     const api = extension.activate(context, { core });
     await api.test.registered;
     const opened = [];

@@ -15,7 +15,7 @@
  *   renameSession(id, title)     Promise; OpenCode 1 refuses it
  *   canRename(id)                whether the conversation's engine can rename it; without an id, whether OpenCode can
  *                                (version 2 or later). Asking loads the module but does not start OpenCode
- *   deleteSession(id)            Promise
+ *   deleteSession(id, opts)      Promise; opts { keepScratch } leaves the scratch folders (docs/protocol.md, Actions)
  *   forkSession(id), canFork(id) a copy of the whole conversation: Promise of { id, cwd }; whether its engine offers
  *                                it (for OpenCode, known once it has started)
  *   forkBefore(id, messageId, opts?), canForkBefore(id)
@@ -50,6 +50,8 @@
  *   statusEngine(id)             for Show Status (src/engine-status.js): the loaded engine of that id, or with `host` the
  *                                host's engine as the window sees it, whose statusRows() is there when the engine lists it
  *                                among its remoteCalls; null before the engines have been made
+ *   ownerOf(id)                  Promise of the engine id a conversation goes to, as session() picks it; ''
+ *                                when the backend cannot say
  *   isChild(id)                  whether a session is a subagent's; false until the module is loaded
  *   listModels(), defaultModel() Promise<ModelInfo[]>, Promise<ModelInfo | string | null>
  *   modelErrors()                Promise of { [engine id]: words }: why each engine whose last listing of its models
@@ -60,8 +62,14 @@
  *   onDidReset(fn)               { dispose }; fn({ id, events }) when the conversation host gave a conversation's
  *                                events anew (after it restarted, or reloaded it for another window): its pages draw
  *                                it again from them
+ *   onDidReconnect(fn)           { dispose }; with the host, fn() each time the window connects to it, the first time
+ *                                too
  *   usesHost                     whether the engines run in the conversation host
  *   hostStarts()                 how many conversation hosts this window started (0 without the host)
+ *   endHeldHost({ instanceId, pid })
+ *                                with the host: ends an earlier host that has stopped answering and still has
+ *                                conversations open, as its leaseHeld error named it (src/agent-host/host.js endHeld);
+ *                                Promise of { ended, reason? }, or null without the host
  *   dispose()                    Promise; with the host, its conversations go on
  *
  * SessionInfo (normInfo): { id, title, cwd, createdAt, lastActiveAt, status: 'working' | 'waiting' | 'idle',
@@ -139,6 +147,8 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
   let hooked = null;
   const resets = new Set();
   let resetHooked = null;
+  const reaches = new Set();
+  let reachHooked = null;
   const hook = () => {
     if (hooked) return;
     const b = get();
@@ -159,6 +169,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     if (typeof made.onDidReset === 'function') {
       resetHooked = made.onDidReset((e) => { for (const fn of [...resets]) { try { fn(e); } catch (_) { /* the others still run */ } } });
     }
+    if (typeof made.onDidReconnect === 'function') reachHooked = made.onDidReconnect(() => { for (const fn of [...reaches]) { try { fn(); } catch (_) { /* the others still run */ } } });
     return made;
   };
   const call = (name, ...args) => Promise.resolve().then(() => {
@@ -174,6 +185,9 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     get started() { return !!made; },
     get usesHost() { return host === true; },
     onDidReset(fn) { resets.add(fn); return { dispose: () => resets.delete(fn) }; },
+    /* With the host, fn() each time the window connects to it (src/agent-host/remote.js onDidReconnect); never
+       without it. */
+    onDidReconnect(fn) { reaches.add(fn); return { dispose: () => reaches.delete(fn) }; },
     listSessions: (opts) => call('listSessions', opts).then((l) => (Array.isArray(l) ? l.map(normInfo).filter(Boolean) : [])),
     onDidChangeSessions(fn) {
       listeners.add(fn);
@@ -190,7 +204,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
         return typeof b.canRename === 'function' ? b.canRename(id) === true : typeof b.renameSession === 'function';
       } catch (_) { return false; }
     },
-    deleteSession: (id) => call('deleteSession', id),
+    deleteSession: (id, opts) => (opts ? call('deleteSession', id, opts) : call('deleteSession', id)),
     forkSession: (id) => call('forkSession', id),
     canFork: (id) => { try { const b = made; return !!b && typeof b.canFork === 'function' && b.canFork(id) === true; } catch (_) { return false; } },
     canRewind: (id) => { try { const b = get(); return typeof b.canRewind === 'function' && b.canRewind(id) === true; } catch (_) { return false; } },
@@ -216,9 +230,14 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     info: () => { try { return made && typeof made.info === 'function' ? made.info() || null : null; } catch (_) { return null; } },
     /* How many conversation hosts this window started (0 without the host). */
     hostStarts: () => { try { return made && typeof made.hostStarts === 'function' ? Number(made.hostStarts()) || 0 : 0; } catch (_) { return 0; } },
+    endHeldHost: (p) => (made && typeof made.endHeldHost === 'function' ? Promise.resolve().then(() => made.endHeldHost(p)) : Promise.resolve(null)),
     session: (id, opts) => call(typeof get().session === 'function' ? 'session' : 'openSession', id, opts || {}),
     /* 'opencode', 'claude' or 'codex', or '' for a conversation the backend has not listed or opened yet. */
     engineOf: (id) => { try { return made && typeof made.engineOf === 'function' ? String(made.engineOf(id) || '') : ''; } catch (_) { return ''; } },
+    /* Promise of the engine id the backend gives conversation `id` to, as session() picks it (src/engines/index.js
+       ownerOf); '' when it cannot say. */
+    ownerOf: (id) => Promise.resolve().then(() => { const b = get(); return typeof b.ownerOf === 'function' ? b.ownerOf(id) : (typeof b.engineOf === 'function' ? b.engineOf(id) : ''); })
+      .then((e) => String(e || ''), () => ''),
     /* The loaded engine of that id, or null; null too before the engines have been made, which this does not do. */
     engine: (id) => { try { return made && typeof made.engine === 'function' ? made.engine(id) || null : null; } catch (_) { return null; } },
     statusEngine: (id) => {
@@ -228,7 +247,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
         return e || (typeof made.engineView === 'function' ? made.engineView(id) || null : null);
       } catch (_) { return null; }
     },
-    /* The engines that loaded: [{ id, label, loginArgs, channels(), program() }]. */
+    /* The engines that loaded: [{ id, label, loginArgs, channels(), program(), askProgram() }] (src/engines/index.js). */
     engines: () => { try { const b = get(); return typeof b.engines === 'function' ? b.engines() : []; } catch (_) { return []; } },
     isChild: (id) => { try { return !!made && typeof made.isChild === 'function' && made.isChild(id) === true; } catch (_) { return false; } },
     listModels: () => call('listModels').then((l) => (Array.isArray(l) ? l : [])),
@@ -242,8 +261,10 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     dispose() {
       listeners.clear();
       resets.clear();
+      reaches.clear();
       try { if (hooked && typeof hooked.dispose === 'function') hooked.dispose(); } catch (_) { /* gone */ }
       try { if (resetHooked && typeof resetHooked.dispose === 'function') resetHooked.dispose(); } catch (_) { /* gone */ }
+      try { if (reachHooked && typeof reachHooked.dispose === 'function') reachHooked.dispose(); } catch (_) { /* gone */ }
       return Promise.resolve().then(() => (made && typeof made.dispose === 'function' ? made.dispose() : undefined)).catch(() => {});
     },
   };

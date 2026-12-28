@@ -19,9 +19,12 @@ const fs = require('fs');
 const path = require('path');
 const { fakeEl, matches } = require('./codex-fake-page');
 const P = require('../../media/chat.js');
+/* The log's rows as the page walks them (media/chat.js LB). */
+const { logRows } = require('./log-rows');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const WORD = 'BOOM';
 
 function slice(from, to) {
@@ -73,7 +76,7 @@ function node(tag = 'div', cls = '', text) {
    while they are drawn, as Markdown a page cannot draw does. */
 function page(agent) {
   const code = [
-    /\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
+    /\n {2}let headComing = null;\n[^]*?\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
     slice('\n  function drawEntry(e) {', '\n  function drawFrame() {'),
     slice('\n  const NEW_LOOK = !CH;', '\n  /* A streaming reply is drawn at the pace P.pacer sets'),
     slice('\n  function upsert(item) {', '\n  /* ---------- links to other conversations ---------- */'),
@@ -105,14 +108,14 @@ function page(agent) {
     body.textContent = text;
   };
   const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
-    'staged', 'keepQueuedLast', 'paintThinking', 'el', 'icon', 'api', 'console', 'AGENT', 'document', 'earlierEl', 'P', 'head', 'CH', 'CM',
+    'staged', 'keepQueuedLast', 'paintThinking', 'el', 'icon', 'api', 'console', 'AGENT', 'LOOK', 'document', 'earlierEl', 'P', 'head', 'CH', 'CM',
     'renderMarkdown', 'filesSeen', 'linksSeen', 'convLinksHere', 'unlinked', 'repaintPlanMarks', 'frame', 'requestAnimationFrame', 'drawFrame',
-    'held', 'paintFolds', 'letGo', 'schedulePin', 'statusEl', 'queuedEl'];
+    'held', 'paintFolds', 'letGo', 'schedulePin', 'statusEl', 'queuedEl', 'LB'];
   const values = [new Map(), [], [], new Map(), toRender, new Set(), new Set(), false, 0, create, fill, log,
     node('div'), () => {}, () => {}, (tag, cls, text) => node(tag, cls, text), (n) => node('span', `codicon codicon-${n}`),
-    { postMessage: () => {} }, { error: () => {} }, agent, document, node('div', 'earlier'), P, head, null, null,
+    { postMessage: () => {} }, { error: () => {} }, agent, agent === 'Codex' ? 'codex' : 'panel', document, node('div', 'earlier'), P, head, null, null,
     renderMarkdown, null, null, true, new Set(), () => {}, 0, () => 1, () => {},
-    null, () => {}, () => {}, () => {}, node('div', 'status'), node('div', 'queued')];
+    null, () => {}, () => {}, () => {}, node('div', 'status'), node('div', 'queued'), logRows(log, { doc: document })];
   const rows = new Function(...names, `${code}
 return { upsert, markLines, drawEntry, scheduleRender,
   reset: (items) => { resetting = true; try { for (const it of items) upsert(it); } finally { resetting = false; } showStaged(); } };`)(...values);
@@ -134,6 +137,8 @@ const USER = { id: 'u1', kind: 'user', turn: 't1', text: 'Print a word.' };
 /* The remark and the call of one reply of the model, as a Claude Code or OpenCode turn has them. */
 const REMARK = { id: 'r1', kind: 'text', turn: 't1', replyId: 'm1', text: `I will print the word ${WORD}.` };
 const CALL = { id: 'c1', kind: 'tool', turn: 't1', replyId: 'm1', name: 'bash', summary: 'echo after', state: 'done' };
+/* On a Claude Code page the remark's card stands as its step, on the line down to the call. */
+const STEP = ['u1', 'step card first', '[r1]', 'c1 last'];
 const BOX = ['u1', 'card', '[r1]', 'c1'];
 
 /* The orders the rows can come in: all in one update; the remark first, drawn (and thrown) before its call comes; the
@@ -156,24 +161,24 @@ for (const [order, play] of Object.entries(ORDERS)) {
 
 for (const agent of ['Claude Code']) {
   for (const [order, play] of Object.entries(ORDERS)) {
-    test(`${agent}: a reply's text that cannot be drawn, ${order}: its card is a box at the column's edge, off the call's line`, () => {
+    test(`${agent}: a remark that cannot be drawn, ${order}: its card is the step it was, on the line down to the call`, () => {
       const p = page(agent);
       play(p);
-      assert.deepEqual(p.shown(), BOX);
+      assert.deepEqual(p.shown(), STEP);
     });
   }
 
-  test(`${agent}: the remark first, alone at the turn's end it is a box, and it stays one once its call comes`, () => {
+  test(`${agent}: the remark first, alone at the turn's end it is a box; once its call comes the card becomes that step`, () => {
     const p = page(agent);
     p.post([USER]);
     p.post([REMARK]);
     p.frame();
     assert.deepEqual(p.shown(), ['u1', 'card', '[r1]'], 'still being written, with no call after it, it is a reply\'s words');
     p.post([{ ...CALL, state: 'running' }]);
-    assert.deepEqual(p.shown(), BOX, 'the call comes running');
+    assert.deepEqual(p.shown(), STEP, 'the call comes running');
     p.post([CALL]);
     p.frame();
-    assert.deepEqual(p.shown(), BOX, 'and is done');
+    assert.deepEqual(p.shown(), STEP, 'and is done');
   });
 
   test(`${agent}: the remark first and written out in pieces, the last of them throwing, then its call`, () => {
@@ -187,21 +192,21 @@ for (const agent of ['Claude Code']) {
     assert.deepEqual(p.shown(), ['u1', 'card', '[r1]']);
     p.post([CALL]);
     p.frame();
-    assert.deepEqual(p.shown(), BOX);
+    assert.deepEqual(p.shown(), STEP);
   });
 
-  test(`${agent}: the remark posted again after its call, still throwing, keeps its card a box`, () => {
+  test(`${agent}: the remark posted again after its call, still throwing, keeps its card the step it is`, () => {
     const p = page(agent);
     ORDERS['the remark first'](p);
     p.post([REMARK]);
     p.frame();
-    assert.deepEqual(p.shown(), BOX);
+    assert.deepEqual(p.shown(), STEP);
     p.post([{ ...REMARK, text: `${REMARK.text} ` }]);
     p.frame();
-    assert.deepEqual(p.shown(), BOX, 'with other words that throw too');
+    assert.deepEqual(p.shown(), STEP, 'with other words that throw too');
   });
 
-  test(`${agent}: when a remark throws as its row is filled, its call follows and the remark is posted again, its card stays a box`, () => {
+  test(`${agent}: a remark that throws while its row is filled, its call after it, posted again: its card is that step`, () => {
     const p = page(agent);
     const at = { ...REMARK, fillThrows: true };
     p.post([USER]);
@@ -209,18 +214,18 @@ for (const agent of ['Claude Code']) {
     assert.deepEqual(p.shown(), ['u1', 'card', '[r1]']);
     p.post([CALL]);
     p.frame();
-    assert.deepEqual(p.shown(), BOX, 'its call comes');
+    assert.deepEqual(p.shown(), STEP, 'its call comes');
     p.post([at]);
     p.frame();
-    assert.deepEqual(p.shown(), BOX, 'posted again, it throws again as it is filled');
+    assert.deepEqual(p.shown(), STEP, 'posted again, it throws again as it is filled');
   });
 
-  test(`${agent}: posted again with words that draw, the reply is drawn in its own place, not a step, and the card goes`, () => {
+  test(`${agent}: posted again with words that draw, the remark is the step in its own place and the card goes`, () => {
     const p = page(agent);
     ORDERS['the remark first'](p);
     p.post([{ ...REMARK, text: 'I will print a word.' }]);
     p.frame();
-    assert.deepEqual(p.shown(), ['u1', 'r1', 'c1']);
+    assert.deepEqual(p.shown(), ['u1', 'r1 first', 'c1 last']);
   });
 
   test(`${agent}: a reply's words that cannot be drawn stay a box, whatever comes after them`, () => {
@@ -243,21 +248,21 @@ for (const agent of ['Claude Code']) {
     assert.deepEqual(q.shown(), BOX, 'words of more than a line are no remark, a call after them or not');
   });
 
-  test(`${agent}: a call that cannot be drawn is a step, and a reply's text that cannot be drawn before it stays a box`, () => {
+  test(`${agent}: a call that cannot be drawn is a step too, and a remark that cannot be drawn before it is one`, () => {
     const p = page(agent);
     p.post([USER]);
     p.post([REMARK]);
     p.frame();
     p.post([{ ...CALL, fillThrows: true }]);
     p.frame();
-    assert.deepEqual(p.shown(), ['u1', 'card', '[r1]', 'step card', '[c1]']);
+    assert.deepEqual(p.shown(), ['u1', 'step card first', '[r1]', 'step card last', '[c1]']);
   });
 
-  test(`${agent}: loaded with its conversation, a reply's text that cannot be drawn is a box`, () => {
+  test(`${agent}: loaded with its conversation, a remark that cannot be drawn is the step it was`, () => {
     const p = page(agent);
     p.head.status = 'idle';
     p.reset([USER, REMARK, CALL]);
-    assert.deepEqual(p.shown(), BOX);
+    assert.deepEqual(p.shown(), STEP);
   });
 
   test(`${agent}: a call of another turn after the remark leaves its card a box`, () => {

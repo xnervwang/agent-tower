@@ -122,8 +122,8 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf,
-  rowEndOf, ranOutcome } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, thoughtMarkOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf,
+  rowEndOf, ranOutcome, skillFileOf } = require('./mapper');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
@@ -132,7 +132,7 @@ const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, addedFilesOf, pastesRestored } = require('./attachments');
 const { splitEnd } = require('../../../chat/src/notices');
-const { ASK_TOOL, settledQuestion } = require('./question-answer');
+const { ASK_TOOL, settledQuestion, questionForm, earlierAnswers } = require('./question-answer');
 const { withEnding, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL } = require('./background');
 const { callReport, handedReport } = require('./subagent-report');
 const { agentStopped, createCallRuns, callEnd, unansweredOf } = require('./call-end');
@@ -272,9 +272,16 @@ function addedOf(rec) {
 
 /* Whether a typed record starts a turn: it shows text, an image, a document or a file that went with it. */
 const startsTurn = (rec) => !!shownText(userText(shownContentOf(rec))).trim() || imagesOf(rec).length > 0 || documentsOf(rec).length > 0 || addedOf(rec).length > 0;
+/* What activeBranch() asks of a user record: its origin (originOf()) and, for a typed one, whether it starts a turn. A
+   record may carry it worked out already under TURN, as the index of a transcript a copy reads (fork.js) keeps none of
+   a message's content. */
+const TURN = Symbol('turn');
+const turnOf = (rec) => { const origin = originOf(rec); return { origin, starts: origin === 'typed' && startsTurn(rec) }; };
 const SYNTHETIC = new Set(['task-notification', 'peer', 'subagent-message', 'subagent-report', 'scheduled', 'event']);
-/* What a message the program took up while a turn ran is replayed for: another conversation's or a subagent's words. */
-const SPOKEN = new Set(['peer', 'subagent-message', 'subagent-report']);
+/* What a message the program took up while a turn ran is replayed for: another conversation's or a subagent's words,
+   and a task's notice (a background command's or subagent's end, a monitor's event), which the Claude Code panel draws
+   as a line of its own where the model read it when it opens the transcript. */
+const SPOKEN = new Set(['peer', 'subagent-message', 'subagent-report', 'task-notification']);
 
 /*
  * Whether `q`, queued_command attachment `rec` as mapper.js queuedUserOf() gives it, is a message the user sent while a
@@ -306,6 +313,33 @@ function typedMessage(rec, at) {
   const attached = [...ideContextOf(contentOf(rec)), ...imagesOf(rec), ...documentsOf(rec), ...addedFilesOf(said).added];
   if (attached.length) ev.attachments = attached;
   return ev;
+}
+
+/*
+ * The AskUserQuestion calls of `out` the transcript keeps no result of (`asks`: { input, at } by id), as when the
+ * program was stopped while the question waited: one the user answered since with a message in Claude Code's panel's
+ * words (question-answer.js earlierAnswers) is answered with that message's answers, its question settled just before
+ * it; the last one with no message of the user's after it waits for an answer again, as the panel offers its card again
+ * for it: its question, `earlier` (the answer goes as such a message, conversation.js respondQuestion) and not
+ * `blocking`, since no program waits on it. Any other stays a call with no result.
+ */
+function earlierAsks(out, asks) {
+  const typedAfter = (from) => out.findIndex((e, k) => k > from && e && e.type === 'userMessage' && !e.synthetic && typeof e.text === 'string' && e.text.trim() && !e.text.startsWith('<'));
+  let waits = null;
+  for (const [id, ask] of asks) {
+    const i = out.findIndex((e) => e && e.type === 'toolCall' && e.id === id);
+    if (i < 0) continue;
+    const qs = ask.input && Array.isArray(ask.input.questions) ? ask.input.questions : [];
+    const j = typedAfter(i);
+    if (j < 0) { waits = { id, ask, qs }; continue; }
+    const answers = earlierAnswers(out[j].text, qs);
+    const asked = answers ? settledQuestion(id, ask.input, { account: { questions: qs, answers } }, ask.at) : null;
+    if (asked) out.splice(j, 0, asked);
+  }
+  if (waits && waits.qs.length) {
+    const form = questionForm(waits.ask.input);
+    out.push({ type: 'question', requestId: `ask:${waits.id}`, message: form.message, schema: form.schema, toolId: waits.id, blocking: false, earlier: true, questions: waits.qs, at: waits.ask.at });
+  }
 }
 
 /* A model's name as the price table and the context windows know it: without a provider's prefix, the [1m] mark or a
@@ -668,14 +702,16 @@ function activeBranch(records, { leaf = '', parents = null, dropped = null } = {
     if (r) return typeof r.parentUuid === 'string' ? r.parentUuid : '';
     return parents && parents.has(u) ? parents.get(u) : '';
   };
-  const beginsTurn = (r) => r.isSidechain !== true && originOf(r) === 'typed' && startsTurn(r);
+  const originHere = (r) => (r[TURN] ? r[TURN].origin : originOf(r));
+  const startsHere = (r) => (r[TURN] ? r[TURN].starts : startsTurn(r));
+  const beginsTurn = (r) => r.isSidechain !== true && originHere(r) === 'typed' && startsHere(r);
   /* A record a turn is made of: a reply, a tool's result, a message that begins a turn or one the program sent in the
      user's place, a compaction's summary, the note of a stopped turn. */
   const ofTurn = (r) => {
     if (r.type === 'assistant') return true;
     if (r.type !== 'user') return false;
-    const o = originOf(r);
-    return o === 'result' || o === 'compact' || o === 'interrupted' || SYNTHETIC.has(o) || (o === 'typed' && startsTurn(r));
+    const o = originHere(r);
+    return o === 'result' || o === 'compact' || o === 'interrupted' || SYNTHETIC.has(o) || (o === 'typed' && startsHere(r));
   };
   /* For a message whose parent is `p`: the place it follows, and the records passed on the way there. */
   const placeOf = (p) => {
@@ -932,7 +968,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
      where the last of them is; each ended turn as settle() takes it. */
   let replies = [], replyAt = -1;
   /* The reply the program made up for a model call of the turn that failed (mapper.js failedCall()), while nothing the
-     model said came after it: { ev, words, status }. null for none. */
+     model said came after it: { ev, words, status, call }, `call` its `error` (mapper.js errorOf()). null for none. */
   let failed = null;
   const ended = [];
   const callsOpen = new Map();
@@ -1019,7 +1055,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const i = out.lastIndexOf(failed.ev);
       if (i >= 0) out.splice(i, 1);
       reason = 'error';
-      error = errorOf({ api_error_status: failed.status, result: failed.words });
+      error = errorOf({ api_error_status: failed.status, result: failed.words }, failed.call);
     }
     failed = null;
     for (const [id, c] of callsOpen) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(at) });
@@ -1178,7 +1214,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const own = !!q && !q.isSidechain && sentWhileRunning(r, q);
       const qo = q && !q.isSidechain ? originOf(q) : '';
       /* A task's notice the program took up while a turn ran, often kept only so: the commands and monitors it ends, and
-         the background subagent it ends, unless the notice's own record, which gives that end, is in the transcript. */
+         the background subagent it ends, unless the notice's own record, which gives that end, is in the transcript;
+         then the notice itself (SPOKEN). */
       if (qo === 'task-notification') {
         out.push(...noticedEnds(q));
         const done = recordIds.has(q.uuid) ? null : backgroundEnd(q, lastAt);
@@ -1209,6 +1246,13 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     }
     if (r.type !== 'user' && r.type !== 'assistant') continue;
     if (r.isSidechain === true) continue;
+    /* The record the program adds after a Skill call's result, which gives the folder of the skill it loaded and names
+       the call (sourceToolUseID): the call's SKILL.md, as it came while the program ran (mapper.js skillFileOf). */
+    if (r.type === 'user' && r.isMeta === true && typeof r.sourceToolUseID === 'string' && tools.get(r.sourceToolUseID) === 'Skill') {
+      const file = open ? skillFileOf(contentOf(r)) : '';
+      if (file) out.push({ type: 'toolSkill', id: r.sourceToolUseID, file, at });
+      continue;
+    }
     /* A command the program ran for the chat page outside a message (the model a set_model request switched to) is
        kept as if it had been typed, then its output: the output is the command's line, between turns, as it came while
        the program ran (mapper.js), with the command and its arguments that record names. */
@@ -1318,9 +1362,13 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         if (b.type === 'text' && b.text) {
           const ev = { type: 'text', delta: String(b.text), at, ...reply };
           out.push(ev);
-          if (failing) failed = { ev, words: String(b.text), status: num(r.apiErrorStatus) };
-        } else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...reply });
-        else if (b.type === 'tool_use') {
+          if (failing) failed = { ev, words: String(b.text), status: num(r.apiErrorStatus), call: typeof r.error === 'string' ? r.error : '' };
+        } else if (b.type === 'thinking') {
+          /* A thought with words in a record that holds words of the model's too stays in view with them, as a call
+             there does (besideWordsOf). */
+          const words = typeof b.thinking === 'string' ? b.thinking : '';
+          out.push({ type: 'reasoning', delta: words, at, ...thoughtOf(r.thinkingDurationMs, content), ...thoughtMarkOf(b), ...reply, ...(words ? beside : {}) });
+        } else if (b.type === 'tool_use') {
           const input = b.input && typeof b.input === 'object' ? b.input : {};
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply, ...beside });
           tools.set(String(b.id), String(b.name));
@@ -1479,6 +1527,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
      endUnknown: the Claude Code panel draws such a task as ended without saying how. No `background` event
      says it ended: its program may still be running it. */
   for (const c of taskCalls.values()) if (c.taskId && !c.ended && c.result) c.result.endUnknown = true;
+  if (asks.size) earlierAsks(out, asks);
   decorate(out, (id) => fieldsOf(subData.get(id)));
   const recorded = cost && typeof cost.totalCostUSD === 'number' ? cost.totalCostUSD : null;
   const shown = settle(out, ended, { total: carry ? recorded : null, newest: carry, lead: firstAt > 0, from: costFrom, until: carry ? null : recorded, figures, costAt, onNewest });
@@ -1648,7 +1697,7 @@ async function subagentEvents(file, priced, seen = () => {}, meta = null) {
       for (const b of content) {
         if (!b) continue;
         if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at, ...reply });
-        else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...reply });
+        else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...thoughtMarkOf(b), ...reply });
         else if (b.type === 'tool_use') {
           tools.set(String(b.id), String(b.name));
           if (b.name === 'WebSearch') searchInputs.set(String(b.id), b.input && typeof b.input === 'object' ? b.input : {});
@@ -1801,5 +1850,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, withoutRetracted, lastLeafOf, costSoFar, originOf, startsTurn, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, TURN, turnOf, withoutRetracted, lastLeafOf, costSoFar, originOf, startsTurn, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, READ_MAX, EARLIER_MESSAGES, EARLIER_BYTES, EARLIER_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };

@@ -1,0 +1,32 @@
+{
+  "module": "refresh-work-plan",
+  "files": {
+    "full.watermark": "# Water-mark state\n\nSafe to delete.\n\n- fired: 170000, 180000\n- asked-at: 1734567890.125\n- nagged: 170000\n- context: 175000\n- window: standard claude-opus-5 12345\n- last-checked: 2026-01-01 00:00:00 ctx=175000 pending=0 window=standard event=Stop\n",
+    "crlf.watermark": "- fired: 170000\r\n- asked-at: 12.5\r\n- context: 007\r\n- window: 1M m 5\r\n",
+    "cr.watermark": "- fired: 170000\r- nagged: 180000\r- context: 5\r",
+    "bom.watermark": "\ufeff- fired: 170000\n- nagged: 180000\n",
+    "sep.watermark": "- fired: 170000\u2028- context: 5\n- asked-at: 00012.50000\n",
+    "digits.watermark": "- fired: \uff11\uff17\uff10\uff10\uff10\uff10\n- asked-at: 1.\n- context: 1.5\n- window: unknown m 12 \n",
+    "spaces.watermark": "- window: 1M a\u00a0b 5\n- asked-at:3\n- context:\t4\n",
+    "tight.watermark": "- window:standard x\u00e9 7\n- window: 1M y 8\n",
+    "odd.watermark": "- window: 1m m 5\n- window: unknown m\t\t9\n",
+    "bad-int.watermark": "- fired: \u00b2\n",
+    "ctrl.watermark": "- nagged: \u001c5\n",
+    "dir.watermark/keep": "x\n"
+  },
+  "calls": [
+    { "function": "read_state", "args": ["{ROOT}/full.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/crlf.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/cr.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/bom.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/sep.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/digits.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/spaces.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/tight.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/odd.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/bad-int.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/ctrl.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/dir.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/missing.watermark"] }
+  ]
+}

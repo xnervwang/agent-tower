@@ -8,12 +8,14 @@
  * zoomed out (window.zoomLevel below 0, as the macOS runners' window is, to give a 1440 by 900 page on a smaller
  * screen) has fewer screen pixels than page pixels: the page lays an edge on whole screen pixels, so a 1px edge reads
  * as one screen pixel (1.44px at level -2) and a box's sides and height can be off by up to one screen pixel. At level
- * 0 a screen pixel is a page pixel or less, and these give what the plain comparisons do.
+ * 0 a screen pixel is a page pixel or less, and these give what the plain comparisons do, but for an edge of a fraction
+ * of a pixel, which is drawn on whole page pixels where a screen pixel is one (a 1.5px edge reads as 1px).
  *
  *   screenPx(f)          one screen pixel in page f's pixels (1 / devicePixelRatio), read from the page
  *   near(a, b, px, d)    whether a and b differ by no more than d (0.5 by default), or by one screen pixel where that
  *                        is more than a page pixel
- *   edge(w, px)          the width an edge of w page pixels is drawn with: a whole number of screen pixels, one at least
+ *   edge(w, px)          the width an edge of w page pixels is drawn with: a whole number of screen pixels, one at least,
+ *                        where a screen pixel is a page pixel or more; w where it is less
  *   isEdge(v, w, px)     whether a computed width v (a number, or a length such as '1.44px') is an edge of w pixels
  *   sizer(page, check)   sizes the window of page (the workbench's), keeping its scale: { to(w, h), back(), close() };
  *                        with a step's check, each to() also checks that the size is reached and the scale unchanged
@@ -41,7 +43,7 @@ function near(a, b, px = 1, d = 0.5) {
 
 function edge(w, px = 1) {
   const dots = Math.max(1, Math.floor(w / px + 1e-6));
-  return px > 1 ? dots * px : w;
+  return px >= 1 ? dots * px : w;
 }
 
 function isEdge(v, w, px = 1) {

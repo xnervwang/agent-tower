@@ -1,0 +1,64 @@
+{
+ "calls": [
+  {
+   "value": "agent-work-plan-agent-tower"
+  },
+  {
+   "value": "AGENT_TOWER_SUPERVISORS"
+  },
+  {
+   "value": "supervisors"
+  },
+  {
+   "value": "{ROOT}/home/.claude"
+  },
+  {
+   "value": "{ROOT}/home/.claude/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}/home/.agent-work-plan"
+  },
+  {
+   "value": "{ROOT}/home/.agent-work-plan/supervisors"
+  },
+  {
+   "value": "{ROOT}/home/.agent-work-plan/supervisors"
+  },
+  {
+   "value": "{ROOT}/home/.agent-work-plan/supervisors"
+  },
+  {
+   "value": "{ROOT}/home/.claude/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "/given/data"
+  },
+  {
+   "value": "{ROOT}/home/.claude/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}/home/.claude/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}/config/plugins/data/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "agent-work-plan-agent-tower"
+  },
+  {
+   "value": "/a/b/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "/a//b/../c/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "./x/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "/agent-work-plan-agent-tower"
+  },
+  {
+   "value": "/p/agent-work-plan-agent-tower"
+  }
+ ]
+}

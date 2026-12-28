@@ -16,7 +16,8 @@ const fs = require('fs');
 const path = require('path');
 
 const DY = require('../../media/dock-yield.js');
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 
 /* ---- stand-ins: elements with a place, a parent and the overflow their style gives ---- */
 

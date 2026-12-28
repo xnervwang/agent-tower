@@ -19,11 +19,12 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 const PM = require('../../media/claude-permission-mode.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-permission-mode.css'), 'utf8');
-const EXTRAS_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8') + fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.css'), 'utf8');
+const EXTRAS_CSS = chatText.style() + fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.css'), 'utf8');
 const { createEngine } = require(path.join(ROOT, '..', 'src', 'engines', 'claude', 'index.js'));
 
 /* ---------- the page's line ---------- */
@@ -162,7 +163,7 @@ test('a Claude Code page creates the line and passes it the auto mode, the mode 
 /* ---------- the model menu ---------- */
 
 test('a Claude Code model row with its line under its name has its check at the right end; a switch row has its name only', () => {
-  assert.match(PAGE, /if \(current && AGENT === 'Claude Code' && cls\.includes\('described'\)\) row\.append\(el\('span', 'cl-grow'\)\);\n\s*if \(current\) row\.append\(AGENT === 'Codex' \? icon\('check'\) : drawnCheck\(\)\);/);
+  assert.match(PAGE, /if \(current && AGENT === 'Claude Code' && cls\.includes\('described'\)\) row\.append\(el\('span', 'cl-grow'\)\);\n\s*if \(current\) row\.append\(LOOK === 'codex' \? icon\('check'\) : drawnCheck\(\)\);/);
   assert.match(EXTRAS_CSS, /\.cl-grow \{\n\s*flex: 1 1 auto;/, 'the gap takes the room');
   assert.match(EXTRAS_CSS, /\.menu-item\.model-row\.described \.menu-desc \{[^}]*order: 3;[^}]*flex-basis: 100%;/, 'and the line wraps under the name, the check on the name\'s line');
   const rows = PAGE.slice(PAGE.indexOf('  function renderSwitches() {'), PAGE.indexOf("  switchBox.addEventListener('click'"));

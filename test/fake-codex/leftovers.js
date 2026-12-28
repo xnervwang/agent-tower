@@ -11,9 +11,14 @@
  *   turn/start "edit-choice"         a file change approval that asks to write under /w/src; the reply names the decision
  *   turn/start "nonblocking"         an input request Codex answers by itself in 30 s (isBlocking false)
  *   turn/start "mcp-approval"        Codex asking, through an elicitation, to approve the docs server's search tool
- *   turn/start "settings-elsewhere"  another client changes the thread's settings during the turn
+ *   turn/start "settings-elsewhere"  another client changes the thread's settings during the turn; with
+ *                                    FAKE_CODEX_ONE_WRITE=1 the answer and all of the turn go out in one write
  *   turn/start "unarchived"          another client takes UNARCHIVED out of the archive
- *   thread/settings/update           answered, and written to the request log like every request
+ *   thread/settings/update           answered, and written to the request log like every request; refused with
+ *                                    FAKE_CODEX_SETTINGS_REFUSE=1, an error other than a missing method; with
+ *                                    FAKE_CODEX_SETTINGS_THEN, the JSON of the settings another client sets right after
+ *                                    (thread/settings/updated), then thread/name/updated naming the thread THEN_READ,
+ *                                    all in the answer's write, as a reader that was busy reads them together
  *   thread/name/set of EPHEMERAL     refused as Codex refuses a thread it keeps nothing of
  *   thread/turns/list                the turns of a thread the stand-in started or resumed, oldest first for "asc"
  *   skills/list                      the JSON of FAKE_CODEX_SKILL_LIST, as Codex's answer for the folder asked
@@ -23,6 +28,17 @@
 const CHILD = '01a2cccc-0000-7000-8000-0000000000c1';
 const EPHEMERAL = '01a2eeee-0000-7000-8000-0000000000e9';
 const UNARCHIVED = '01a2aaaa-0000-7000-8000-0000000000a1';
+/* The name a thread/settings/update's FAKE_CODEX_SETTINGS_THEN lines end with: once the page has it, all of them are read. */
+const THEN_READ = 'Settings read';
+
+/* Runs fn with what it writes held, and writes it all at once at its end. */
+function inOneWrite(fn) {
+  const write = process.stdout.write;
+  const parts = [];
+  process.stdout.write = (s) => { parts.push(String(s)); return true; };
+  try { fn(); } finally { process.stdout.write = write; }
+  if (parts.length) process.stdout.write(parts.join(''));
+}
 
 const textOf = (params) => ((params.input || []).find((c) => c.type === 'text') || {}).text || '';
 
@@ -65,11 +81,24 @@ const TEXTS = new Set(['subagent', 'edit-choice', 'nonblocking', 'mcp-approval',
 function handle(method, params, fake) {
   if (method === 'turn/start' && TEXTS.has(textOf(params))) {
     const turnId = `turn-${fake.uuid()}`;
-    fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
-    setImmediate(() => { run(params.threadId, turnId, textOf(params), fake); });
+    const answer = () => fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+    /* Only a turn that asks nothing runs to its end at once. */
+    if (process.env.FAKE_CODEX_ONE_WRITE === '1') inOneWrite(() => { answer(); run(params.threadId, turnId, textOf(params), fake); });
+    else { answer(); setImmediate(() => { run(params.threadId, turnId, textOf(params), fake); }); }
     return true;
   }
-  if (method === 'thread/settings/update') { fake.reply({}); return true; }
+  if (method === 'thread/settings/update') {
+    const then = process.env.FAKE_CODEX_SETTINGS_THEN ? JSON.parse(process.env.FAKE_CODEX_SETTINGS_THEN) : null;
+    inOneWrite(() => {
+      if (process.env.FAKE_CODEX_SETTINGS_REFUSE === '1') fake.fail('thread/settings/update failed: the thread is busy');
+      else fake.reply({});
+      if (then) {
+        fake.send({ method: 'thread/settings/updated', params: { threadId: params.threadId, threadSettings: { modelProvider: 'test', ...then } } });
+        fake.send({ method: 'thread/name/updated', params: { threadId: params.threadId, threadName: THEN_READ } });
+      }
+    });
+    return true;
+  }
   if (method === 'skills/list' && process.env.FAKE_CODEX_SKILL_LIST) {
     fake.reply({ data: [{ cwd: (params.cwds || [])[0] || '/w', skills: JSON.parse(process.env.FAKE_CODEX_SKILL_LIST), errors: [] }] });
     return true;
@@ -94,4 +123,4 @@ function handle(method, params, fake) {
   return false;
 }
 
-module.exports = { handle, CHILD, EPHEMERAL, UNARCHIVED };
+module.exports = { handle, CHILD, EPHEMERAL, UNARCHIVED, THEN_READ };

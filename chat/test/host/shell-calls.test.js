@@ -21,7 +21,7 @@ const CX = 'codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
 const OC = 'opencode:ses_0000000000TARGET00000001';
 const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';
 /* OC as steward_table.managed_id() gives it: with OpenCode's id in use. */
-const OC_KEY = `${require('../../src/shared/source-ids').canonical('opencode')}:ses_0000000000TARGET00000001`;
+const OC_KEY = `${require('../../../src/source-ids').canonical('opencode')}:ses_0000000000TARGET00000001`;
 
 test('shell words: quotes, backslashes, operators and here-document delimiters', () => {
   assert.deepEqual(lineWords(`a 'b c' "d \\"e\\"" f\\ g`).segments, [['a', 'b c', 'd "e"', 'f g']]);
@@ -58,6 +58,8 @@ test('steward-relay.py: the request each form writes through supervising.py', ()
   assert.deepEqual(r(`${RELAY} --hand-over ${CX} <<'EOF'\nOver to the release supervisor.\nEOF`), [{ kind: 'hand-over', text: 'Over to the release supervisor.', fields: { key: CX } }]);
   assert.deepEqual(r(`${RELAY} --model ${CX} '' --effort high --said-at "2026-01-15 09:30:00 UTC"`), [{ kind: 'model', text: '', fields: { key: CX, model: '', effort: 'high' } }]);
   assert.deepEqual(r(`${RELAY} --model ${CC} sonnet --said-at 1760000000000 /data/dir`), [{ kind: 'model', text: '', fields: { key: CC, model: 'sonnet', effort: '' } }]);
+  assert.deepEqual(r(`${RELAY} --model ${CX} --effort high --said-at "2026-01-15 09:30:00 UTC" /data/dir`), [{ kind: 'model', text: '', fields: { key: CX, model: '', effort: 'high' } }],
+    'with no model, --effort alone changes the effort only, as an empty model does');
 });
 
 test('steward-relay.py: close, open, resume and handoff, which the script writes itself', () => {
@@ -101,7 +103,8 @@ test('steward-relay.py: forms that write no such request, or that the script ref
   for (const args of [
     ['--handoff', CX],
     ['--windows'], ['--suggest-title', CX], ['--transfer', CC], ['--transfer', '--auto', CX],
-    ['--model', CX, 'sonnet'], ['--rename', '--take', CX], ['--all', 'maybe'], ['--ask', CX], [CX, '--said-at', 'x'],
+    ['--model', CX, 'sonnet'], ['--model', CX, '--said-at', '1'], ['--model', CX, '--effort', 'high'],
+    ['--rename', '--take', CX], ['--all', 'maybe'], ['--ask', CX], [CX, '--said-at', 'x'],
     [CX, '/a', '/b'],
   ]) assert.equal(relayRequest(args, 'text\n'), null, args.join(' '));
   assert.equal(relayRequest([CX], undefined), null, 'a here-document the shell would expand');
@@ -188,6 +191,8 @@ test('a Claude Code supervisor\'s steward-relay.py commands confirm the requests
   t.conv.call('Bash', { command: `${RELAY} --model ${CX} gpt-5 --effort high --said-at 1760000000000` });
   assert.equal(await ask('model', '', { key: CX, model: 'gpt-5', effort: 'medium' }), false);
   assert.equal(await ask('model', '', { key: CX, model: 'gpt-5', effort: 'high' }), true);
+  t.conv.call('Bash', { command: `${RELAY} --model ${CX} --effort low --said-at 1760000000000` });
+  assert.equal(await ask('model', '', { key: CX, model: '', effort: 'low' }), true, 'the effort only, with no model given');
   t.conv.call('Bash', { command: `${RELAY} --close ${CX}` });
   assert.equal(await ask('relay', '', { to: CX, action: 'send', asked: false }), false, '--close is not a relay');
   assert.equal(await ask('close', '', { to: CX, confirmed: true }), false, 'a close without --confirmed is not a confirmed one');

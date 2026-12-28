@@ -16,10 +16,11 @@ const path = require('path');
 const vm = require('../../src/ui/view-model');
 const C = require('../../media/composer.js');
 const { createSessionManager } = require('../../src/host/session-manager');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const T0 = Date.UTC(2026, 10, 23, 12, 0, 0);
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
 

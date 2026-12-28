@@ -1,0 +1,19 @@
+{
+  "id": "conversations-view",
+  "what": "The Conversations view in the panel: one row per running conversation of this workspace with its state, questions and open rows, stopped ones with open rows under a group of their own, and a warning row when an agent could not list its conversations",
+  "steps": [
+    "conversation-dots",
+    "stopped-group",
+    "problem-row"
+  ],
+  "looks": [
+    "conversation-dots",
+    "stopped-group",
+    "problem-row"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.conversations"
+  ]
+}

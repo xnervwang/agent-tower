@@ -1,0 +1,19 @@
+{
+ "script": "steward-relay",
+ "files": "steward-relay-table",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+  "CLAUDE_CODE_SESSION_ID": "a0000000-0000-4000-8000-000000000001"
+ },
+ "args": [
+  "--transfer",
+  "d0000000-0000-4000-8000-000000000004",
+  "d0000000-0000-4000-8000-000000000004",
+  "f0000000-0000-4000-8000-000000000006",
+  "c0000000-0000-4000-8000-000000000003",
+  "a0000000-0000-4000-8000-000000000001",
+  "codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61"
+ ],
+ "stdin": ""
+}

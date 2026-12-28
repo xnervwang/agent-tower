@@ -27,12 +27,19 @@
  * windows showing one conversation lose nothing to each other short of writing in the same instant. A file keeps the
  * newest MAX_REPLIES replies and times, dropping the oldest first; when a new file makes more than MAX_FILES, the ones
  * changed longest ago are deleted. Deleting the conversation deletes its file (index.js deleteSession).
+ *
+ * A file whose `v` is above FORMAT, as a later build would write it, is only read: its replies and times are read as
+ * this build reads its own, and nothing writes it, prunes it or deletes it with its conversation, which the build that
+ * wrote it does. Builds before this one take any other shape as empty and write theirs over it, so a later format is to
+ * be written to files of another name, leaving these to the format they have.
  */
 const fs = require('fs');
 const path = require('path');
 const { writeAtomic } = require('../../files');
 
 const DIR = 'reply-figures';
+/* The format this build writes (`v`). */
+const FORMAT = 1;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* About 80 bytes a reply, so a full file is under 250 KB. */
 const MAX_REPLIES = 3000;
@@ -64,6 +71,14 @@ function load(file) {
   return data && typeof data === 'object' && Array.isArray(data.replies) ? data : null;
 }
 
+/* Whether `file` is of a later format than FORMAT, which is only read. */
+function newer(file) {
+  if (!file) return false;
+  let data;
+  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return false; }
+  return !!data && typeof data === 'object' && typeof data.v === 'number' && data.v > FORMAT;
+}
+
 /** The rows kept in a file, oldest first; [] for anything that is not such a file. */
 function read(file) {
   const data = load(file);
@@ -85,12 +100,13 @@ function readTimes(file) {
 /* Writes a file of `rows` and `times` (a Map), each cut to its newest `max`; `times` only when there are any. */
 function write(file, rows, times, max) {
   const keep = Math.max(1, max);
-  const body = { v: 1, replies: rows.slice(-keep) };
+  const body = { v: FORMAT, replies: rows.slice(-keep) };
   if (times && times.size) body.times = [...times].slice(-keep);
   writeAtomic(file, JSON.stringify(body));
 }
 
-/* Deletes the conversation files changed longest ago until at most `max` are left, never `spare`. */
+/* Deletes the conversation files changed longest ago until at most `max` are left, never `spare` nor a file of a later
+   format. */
 function prune(dir, max, spare) {
   let names;
   try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.json') && ID.test(n.slice(0, -5))); } catch (_) { return; }
@@ -102,8 +118,11 @@ function prune(dir, max, spare) {
     try { aged.push([fs.statSync(p).mtimeMs, p]); } catch (_) { /* gone already */ }
   }
   aged.sort((a, b) => a[0] - b[0]);
-  for (let i = 0; i < aged.length && names.length - i > max; i++) {
+  let left = names.length;
+  for (let i = 0; i < aged.length && left > max; i++) {
+    if (newer(aged[i][1])) continue;
     try { fs.unlinkSync(aged[i][1]); } catch (_) { /* gone already, or tried again next time */ }
+    left--;
   }
 }
 
@@ -111,7 +130,7 @@ function prune(dir, max, spare) {
 function keep(dir, id, f, { max = MAX_REPLIES, maxFiles = MAX_FILES } = {}) {
   const file = fileOf(dir, id);
   const row = file ? rowOf(f) : null;
-  if (!row) return false;
+  if (!row || newer(file)) return false;
   const existed = fs.existsSync(file);
   const all = new Map(read(file).map((r) => [r[0], r]));
   const had = all.get(row[0]);
@@ -136,7 +155,7 @@ const figuresOf = (r) => ({ contextUsed: r[1], contextWindow: r[2], costUsd: r[3
  */
 function copy(dir, from, to, rows, { times = null, figures = true, max = MAX_REPLIES, maxFiles = MAX_FILES } = {}) {
   const file = fileOf(dir, to);
-  if (!file || !(rows instanceof Map)) return false;
+  if (!file || !(rows instanceof Map) || newer(file)) return false;
   const lower = new Map([...rows].map(([k, v]) => [String(k).toLowerCase(), String(v).toLowerCase()]));
   const source = fileOf(dir, from);
   const moved = !figures ? [] : read(source).filter((r) => lower.has(r[0])).map((r) => [lower.get(r[0]), ...r.slice(1)]).filter((r) => ID.test(r[0]));
@@ -167,8 +186,8 @@ function copy(dir, from, to, rows, { times = null, figures = true, max = MAX_REP
  *   copy(from, to, rows, times, { figures })   gives a copy `to` the replies of `from` it holds and their times, `rows`
  *                    mapping their uuids to the copy's, and `times` (optional, a Map of the copy's uuid to ms) the time a
  *                    record the copy stamped had in `from`; with `figures` false (a fork) the times only
- *   forget(id)       deletes conversation id's file
- *   measure(id)      { path, files: 1, bytes } for its file, null when it has none
+ *   forget(id)       deletes conversation id's file, unless it is of a later format
+ *   measure(id)      { path, files: 1, bytes } for the file forget() deletes, null when it has none
  */
 function create({ dir = '', log = () => {} } = {}) {
   const say = (e) => log(`reply figures: ${(e && e.message) || e}`);
@@ -186,15 +205,15 @@ function create({ dir = '', log = () => {} } = {}) {
     copy(from, to, rows, times, { figures = true } = {}) { try { return copy(dir, from, to, rows, { times, figures }); } catch (e) { say(e); return false; } },
     forget(id) {
       const file = fileOf(dir, id);
-      if (!file) return;
+      if (!file || newer(file)) return;
       try { fs.unlinkSync(file); } catch (e) { if (!e || e.code !== 'ENOENT') say(e); }
     },
     measure(id) {
       const file = fileOf(dir, id);
-      try { return file ? { path: file, files: 1, bytes: fs.statSync(file).size } : null; } catch (_) { return null; }
+      try { return file && !newer(file) ? { path: file, files: 1, bytes: fs.statSync(file).size } : null; } catch (_) { return null; }
     },
     fileOf: (id) => fileOf(dir, id),
   };
 }
 
-module.exports = { create, read, readTimes, keep, copy, prune, rowOf, fileOf, DIR, MAX_REPLIES, MAX_FILES };
+module.exports = { create, read, readTimes, keep, copy, prune, rowOf, fileOf, newer, DIR, FORMAT, MAX_REPLIES, MAX_FILES };

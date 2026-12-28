@@ -1,0 +1,21 @@
+{
+  "id": "claude-row-carets",
+  "what": "The new look's caret at the end of a Claude Code call's row, as the Claude Code panel's new look draws it: after Declined in its pill one button 'Declined, diff' whose caret, pointed at on the pill or on the caret, is in the text's colour while the pill keeps its ink and no underline; after Failed in its pill the same button 'Failed, diff', the caret 12px at the chat's 13px, 1.67px wide in the quiet ink, the row's own arrow not drawn, a click folding the change; a count's button whose figures and the space between them stay in a selection, a double click on the figures or a press on its caret selecting nothing; a Write's '3 lines' while it writes with no request waiting, one button '3 lines, diff' with the caret; Command while a command's request waits, one button 'Command' with the caret, its words out of a selection, pointed at in the text's colour and underlined, a click showing the command with Command kept and the caret down; in Dark 2026, Light 2026 and Default High Contrast",
+  "steps": [
+    "claude-row-carets"
+  ],
+  "looks": [
+    "claude-row-carets-01-writing-dark",
+    "claude-row-carets-02-pills-dark",
+    "claude-row-carets-03-pills-light",
+    "claude-row-carets-04-pills-high-contrast",
+    "claude-row-carets-05-command-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

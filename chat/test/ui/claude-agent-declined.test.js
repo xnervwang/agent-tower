@@ -14,11 +14,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CR = require('../../media/claude-running-rows.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-running-rows.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-const SHEET = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const SHEET = chatText.style();
 
 /* Just enough of a document for paintAgent(): elements with classes, attributes, children in order and siblings. */
 function fakeDoc() {

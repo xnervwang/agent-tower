@@ -175,7 +175,7 @@ async function run(t) {
         check(near(l.line, l.quiet, NEAR_INK), `claude-start-look, ${name}: the line under the wordmark is the panel's quiet ink for this theme's foreground and page`, { line: l.line, quiet: l.quiet });
         if (kind === 'dark') {
           await shot('claude-start-look-01-line-dark', { features: ['claude-start-look'], part: EDITOR,
-            expect: 'A new Claude Code chat tab in Dark Modern with no messages. Under the "Claude Code" wordmark with its orange starburst, the line "What to do first? Ask about this" over "codebase or we can start writing code." in a mid grey, a little lighter than VS Code\'s own grey descriptions and clearly dimmer than the wordmark\'s near-white letters. No list of Recent sessions shows under the wordmark.' });
+            expect: 'A new Claude Code chat tab in Dark Modern with no messages. Under the "Claude Code" wordmark with its orange starburst, the line "What to do first? Ask about this" over "codebase or we can start writing code." in a mid grey, a little lighter than VS Code\'s own grey descriptions and clearly dimmer than the wordmark\'s near-white letters. Under the line there may be a "Recent sessions" heading over up to three rows of the folder\'s latest conversations from earlier steps, each starting with its agent\'s mark and ending with how long ago, as the Claude Code panel\'s new look lists them.' });
         }
       }
       await f.evaluate(readLine, 'back').catch(() => {});
@@ -193,7 +193,7 @@ async function run(t) {
           `claude-start-look, ${name}: the line under it is ${kind === 'dark' ? "the panel's quiet ink .03 lighter" : kind === 'light' ? "the panel's quiet ink" : "the theme's text colour"}`, { got: b.box[1] && b.box[1].colour, want: b.hint });
         if (kind === 'dark') {
           await shot('claude-start-look-02-ring-box-dark', { features: ['claude-start-look'], part: EDITOR,
-            expect: 'A new Claude Code chat tab in Dark Modern with no messages, the pointer on the context ring left of the model\'s name. Over the left part of the message box a small rounded box holds "100% of context remaining until auto-compact." in light text, either on one line or broken so that "auto-compact." starts the second line whole (never "auto-" at a line\'s end and "compact." alone under it), and under it in smaller, dimmer grey "Click to see usage or compact.". No model name, figures or table in the box.' });
+            expect: 'A new Claude Code chat tab in Dark Modern with no messages, the pointer on the context ring left of the model\'s name. Over the left part of the message box a small rounded box holds "100% of context remaining until auto-compact." in light text, either on one line or broken so that "auto-compact." starts the second line whole (never "auto-" at a line\'s end and "compact." alone under it), and under it in smaller, dimmer grey "Click to see what fills the context. You can compact from there.", on one line or two. No model name, figures or table in the box.' });
         }
       }
       await pointerAway(t.page, f, until);

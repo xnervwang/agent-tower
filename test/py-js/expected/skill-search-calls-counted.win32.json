@@ -1,0 +1,43 @@
+{
+ "calls": [
+  {
+   "value": "0 skills"
+  },
+  {
+   "value": "1 skill"
+  },
+  {
+   "value": "2 skills"
+  },
+  {
+   "value": "-1 skills"
+  },
+  {
+   "value": "1 skill"
+  },
+  {
+   "value": "0 skills"
+  },
+  {
+   "value": "2 skills"
+  },
+  {
+   "value": "100000000000000000000 skills"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "1 skill"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

@@ -17,8 +17,9 @@ const fs = require('fs');
 const path = require('path');
 const vmod = require('vm');
 const A = require('../../media/asks.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 function node(tag = 'div') {
   const n = {

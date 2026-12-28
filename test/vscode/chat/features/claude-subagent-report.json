@@ -1,0 +1,18 @@
+{
+  "id": "claude-subagent-report",
+  "what": "The details of a subagent on a Claude Code conversation's agent map show its report once it has finished, as the Claude Code panel's new look does: for one its turn waited for, the report its call's result gave, without the '[Subagent hand-back]' frame line, the two spaces each of its lines is indented by, the subagent's 'agentId:' line and its usage; two paragraphs formatted as a reply is, in the reading ink at a line height of 1.5, not in a box of the call's result; while a command it left in the background runs and again once nothing runs, in a dark, a light and the high contrast theme (a report handed back as a message, which ends the subagent again with it, and the replay of a transcript are held by the unit checks test/parts/96zzz-engine-claude-subagent-report.js)",
+  "steps": [
+    "claude-ended-subagents"
+  ],
+  "looks": [
+    "claude-ended-subagents-04-report",
+    "claude-ended-subagents-05-report-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

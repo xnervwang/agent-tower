@@ -1,0 +1,15 @@
+{
+ "enabled": false,
+ "nudgeMinChanges": 5,
+ "remindMinCalls": 2.9,
+ "offerMinToolCalls": 0.5,
+ "offerMinTurns": true,
+ "quietWhenReplyMatches": "^RELAY",
+ "tellTimeZone": 1,
+ "replyImages": true,
+ "brief": "yes",
+ "skillSearch": "on",
+ "unloaded": true,
+ "scheduleTools": null,
+ "extra": 1
+}

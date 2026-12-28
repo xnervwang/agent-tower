@@ -1,0 +1,18 @@
+{
+  "id": "send-keep",
+  "what": "An OpenCode page whose conversation runs in the conversation host: a message queued behind a turn still shows Queued after the tab is closed and reopened and after a window reload, and gets exactly one reply after the turn ends; messages still go through while a save of the edited files hangs, including a message sent just before the tab closes or the window reloads",
+  "steps": [
+    "send-keep"
+  ],
+  "looks": [
+    "sk1-opencode-queued"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.newConversation",
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

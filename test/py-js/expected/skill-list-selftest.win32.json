@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "PASS no file while the transcript holds no listing\nPASS a whole listing fits\nPASS the why says every skill had its full description\nPASS a user skill is found in the config folder, with no invoke name of its own\nPASS a project skill is found in a .claude/skills above the working folder\nPASS a plugin from a directory marketplace is read where it lies, not from the installed copy\nPASS a nested plugin skill takes the folders between as parts of its name\nPASS a plugin from another marketplace is read from its installed copy, in the folders its manifest names\nPASS a bundled skill, a command and a skill above the git root are left out, having no SKILL.md found\nPASS a listing of changed skills adds to the last whole one, and a description that ends in an ellipsis of its own is not taken for a shortened one\nPASS an unchanged list is not written again\nPASS a skill with only its name and a shortened description make it not fit\nPASS a skill the user set to name-only does not count as cut\nPASS changed skills with no whole listing to add them to give no file\nPASS a listing further back than one run reads gives no file\nPASS the next whole listing is found once it is written\nPASS nothing is written while the work plan is switched off\nall checks pass\n"
+}

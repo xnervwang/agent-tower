@@ -11,9 +11,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 /* The declarations of the rules of chat.css whose selector is `sel` exactly, a later rule's over an earlier one's, each
    value with its runs of white space made one space. */
@@ -31,11 +32,11 @@ function declsOf(sel) {
 }
 
 test("a Claude Code or OpenCode page's box grows to 36% of the page's height, a Codex page's to a quarter in whole lines, as each panel's", () => {
-  assert.equal(declsOf('body:not([data-agent="Codex"]) #input')['max-height'], 'calc(36vh + 22px)');
-  assert.equal(declsOf('body[data-agent="Codex"] #input')['max-height'], 'calc(min(25vh, max(1lh, round(down, 25vh, 1lh))) + 20px)');
+  assert.equal(declsOf('body[data-look="panel"] #input')['max-height'], 'calc(36vh + 22px)');
+  assert.equal(declsOf('body[data-look="codex"] #input')['max-height'], 'calc(min(25vh, max(1lh, round(down, 25vh, 1lh))) + 20px)');
   /* 22px is the padding over and under the words of claude-composer-rows.css, 20px the base rule's. */
   const rows = fs.readFileSync(path.join(ROOT, 'media', 'claude-composer-rows.css'), 'utf8');
-  assert.match(rows, /\nbody:not\(\[data-agent="Codex"\]\) #input \{\n\s*padding-top: 12px;\n\s*padding-bottom: 10px;\n\}/);
+  assert.match(rows, /\nbody\[data-look="panel"\] #input \{\n\s*padding-top: 12px;\n\s*padding-bottom: 10px;\n\}/);
   assert.match(declsOf('#input').padding, /^10px /);
   /* Dark 2026, a page 393 by 799: the panel's text box measured 309.6px high with 16 lines in it. */
   assert.equal(Math.round((0.36 * 799 + 22) * 10) / 10, 309.6);

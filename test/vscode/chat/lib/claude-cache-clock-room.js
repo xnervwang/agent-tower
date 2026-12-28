@@ -12,12 +12,16 @@
  * the clock stays right after the ring. Each width with and without lines selected, in a dark theme, and 240 pixels in
  * a light one; sizes within half a pixel. The side bar's width, the theme and the engine for new conversations are put
  * back as they were.
- * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js), and Claude Code's channel
+ * is the stand-in claude program while the step runs (lib/claude-program.js): with no Claude Code program found, the
+ * New bar moves to an agent whose program is found, and the empty side bar shows that agent's page rather than Claude
+ * Code's. The step sends no message from the Claude Code page, so the stand-in never starts.
  */
 const fs = require('fs');
 const path = require('path');
 const { pointerAway } = require('./pointer-away');
 const { sideLeftAsFound } = require('./editor-room');
+const { withClaudeProgram } = require('./claude-program');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -216,4 +220,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(run), clockRow };
+module.exports = { run: sideLeftAsFound((t) => withClaudeProgram(t, () => run(t))), clockRow };

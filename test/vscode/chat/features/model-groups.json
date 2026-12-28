@@ -1,0 +1,15 @@
+{
+  "id": "model-groups",
+  "what": "The model list in groups, and agentTower.chat.openCodeModels showing or hiding OpenCode's free models",
+  "steps": [
+    "model-groups"
+  ],
+  "looks": [
+    "24-model-picker"
+  ],
+  "settings": [
+    "agentTower.chat.openCodeModels"
+  ],
+  "commands": [],
+  "views": []
+}

@@ -13,11 +13,15 @@
  *                   when `ms` is up (its _meta.autoResolutionMs). Answered at once with { id }, the request's id; once
  *                   the client answers it, the notification fake/answered { id, result } follows.
  *   fake/pid        { pid }, this process's id.
+ *   fake/notify     { notifications: [{ method, params }] }  writes each of them, in order, as a notification from
+ *                   Codex, and then answers {}: once the answer is read, so are they.
  *   turn/start      for the message "ask approval", a turn that asks to run a command
  *                   (item/commandExecution/requestApproval, with an id from this module) and replies
  *                   "approved: <decision>" once answered; for "ask question", a turn that asks "Red or blue?"
  *                   (item/tool/requestUserInput) and replies "You chose <answer>." once answered; for
- *                   "stream <n> <ms>", a turn whose reply comes in n pieces "0," "1," ..., one every ms milliseconds.
+ *                   "stream <n> <ms>", a turn whose reply comes in n pieces "0," "1," ..., one every ms milliseconds;
+ *                   for "tokens <n> after <ms>", a turn that replies "counted", ends, and ms milliseconds later is
+ *                   followed by thread/tokenUsage/updated with n tokens, as Codex sends a count between turns.
  *                   Each of these turns ends after its reply. Other messages go to the next module.
  *
  * Each answer the client writes to one of these requests, or to any request whose id it does not know, is logged as
@@ -59,7 +63,8 @@ const textOf = (input) => ((input || []).find((c) => c && c.type === 'text') || 
 function startTurn(params, fake) {
   const text = textOf(params.input);
   const stream = /^stream (\d+) (\d+)$/.exec(text);
-  if (text !== 'ask approval' && text !== 'ask question' && !stream) return false;
+  const tokens = /^tokens (\d+) after (\d+)$/.exec(text);
+  if (text !== 'ask approval' && text !== 'ask question' && !stream && !tokens) return false;
   const threadId = String(params.threadId || '');
   const turnId = `turn-a${process.pid}-${++turns}`;
   const n = (m, p) => fake.send({ method: m, params: { threadId, turnId, ...p } });
@@ -73,6 +78,13 @@ function startTurn(params, fake) {
     n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
     n('item/started', { item: user, startedAtMs: Date.now() });
     n('item/completed', { item: user, completedAtMs: Date.now() });
+    if (tokens) {
+      end('counted');
+      const n = Number(tokens[1]);
+      setTimeout(() => fake.send({ method: 'thread/tokenUsage/updated', params: { threadId, turnId,
+        tokenUsage: { last: { inputTokens: n, outputTokens: 0, cachedInputTokens: 0, reasoningOutputTokens: 0, totalTokens: n }, total: null, modelContextWindow: null } } }), Number(tokens[2]));
+      return;
+    }
     if (stream) {
       const count = Number(stream[1]);
       const every = Number(stream[2]);
@@ -114,6 +126,11 @@ function startTurn(params, fake) {
 function handle(method, params, fake) {
   if (method === 'initialize' || method === 'thread/resume') { note({ method, pid: process.pid }); return false; }
   if (method === 'fake/pid') { fake.reply({ pid: process.pid }); return true; }
+  if (method === 'fake/notify') {
+    for (const n of Array.isArray(params.notifications) ? params.notifications : []) if (n && n.method) fake.send({ method: n.method, params: n.params || {} });
+    fake.reply({});
+    return true;
+  }
   if (method === 'turn/start') return startTurn(params, fake);
   if (method !== 'fake/ask') return false;
   const id = nextAsk++;

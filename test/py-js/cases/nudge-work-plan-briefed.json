@@ -1,0 +1,48 @@
+{
+ "module": "nudge-work-plan",
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.briefed": "{\"top\": 2, \"f\": 1.0, \"e\": 1e2, \"s\": \"\\u00e9\", \"asked\": [\"none\", 2]}",
+  "data/b.briefed": "[1]",
+  "data/c.briefed": "{bad",
+  "data/d.briefed": "\ufeff{}",
+  "data/e.briefed": " {\"a\": {}} \r\n"
+ },
+ "calls": [
+  {
+   "function": "read_briefed",
+   "args": [
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json"
+   ]
+  },
+  {
+   "function": "read_briefed",
+   "args": [
+    "{ROOT}/data/b.json"
+   ]
+  },
+  {
+   "function": "read_briefed",
+   "args": [
+    "{ROOT}/data/c.json"
+   ]
+  },
+  {
+   "function": "read_briefed",
+   "args": [
+    "{ROOT}/data/d.json"
+   ]
+  },
+  {
+   "function": "read_briefed",
+   "args": [
+    "{ROOT}/data/e.json"
+   ]
+  },
+  {
+   "function": "read_briefed",
+   "args": [
+    "{ROOT}/nodir/x.json"
+   ]
+  }
+ ]
+}

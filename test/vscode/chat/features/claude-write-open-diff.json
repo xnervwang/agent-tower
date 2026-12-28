@@ -1,0 +1,17 @@
+{
+  "id": "claude-write-open-diff",
+  "what": "Open diff on the row of a Claude Code Write that replaced a file that existed: the diff has the file as it was before the write on its left, not an empty document, so that only the lines the write changed are marked; after a review in its diff that rejected part of the change, it shows what was written",
+  "steps": [
+    "cards-file"
+  ],
+  "looks": [
+    "cards-file-06-open-diff"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

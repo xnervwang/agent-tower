@@ -35,7 +35,7 @@ body[data-off~="userMessageEdge"][data-agent] #pinned:not(.supervisor) {
 }
 /* The first of the log's rows, when it is a message of yours, has its box 30px under the log's top, the 12px of the
    log's room and 18px of its own, as the panel's first turn starts 20px down and keeps its message 10px into it. */
-body:not([data-agent="Codex"]) #log > .msg.user:first-child {
+body[data-look="panel"] #log > .msg.user:first-child {
   margin-top: 18px;
 }
 /* 7px above and below the words and 11px after them, inside an edge of 1px, the bar 3px wide down its left side and
@@ -216,15 +216,15 @@ body:not(.vscode-high-contrast)[data-agent] .msg.user .fold-less {
    at 7% in a light theme; a high contrast theme gives it the theme's own colours for code in text, which a light one
    draws white on dark blue. A Codex page keeps the code in its words' colour, as Codex's own page draws it
    (codex-messages.css). */
-body:not([data-agent="Codex"]) .msg.user .bubble code {
+body[data-look="panel"] .msg.user .bubble code {
   font-size: 0.9em;
   padding: 1px 3px;
   color: var(--at-ink-strong);
 }
-body.vscode-light:not([data-agent="Codex"]) .msg.user .bubble code {
+body.vscode-light[data-look="panel"] .msg.user .bubble code {
   background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .bubble code {
+body.vscode-high-contrast[data-look="panel"] .msg.user .bubble code {
   color: var(--vscode-textPreformat-foreground, var(--at-ink-strong));
   background: var(--vscode-textPreformat-background, transparent);
 }

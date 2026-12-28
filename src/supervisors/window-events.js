@@ -9,7 +9,9 @@
  * got last, and when a supervisor's message reached a conversation. The chat pages (chat/index.js) emit each
  * conversation's userMessage events here; nothing outside this extension reaches this module, so no other extension can
  * report a message as typed by the user. They also emit its `background` events and its Bash tool calls, from which
- * src/views.js learns of the background work it started that ended without finishing (turn-ends.js createEndedWork).
+ * src/views.js learns of the background work it started that ended without finishing (turn-ends.js createEndedWork),
+ * and its turnStart and turnEnd events, from which it learns whether its latest turn ended with an error
+ * (createFailedTurns).
  *
  *   emit({ key, ev })   key as src/supervisors/keys.js makes it
  *   onEvent(fn)         { dispose }

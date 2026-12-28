@@ -1,0 +1,18 @@
+{
+  "id": "log-end-room",
+  "what": "The room a Claude Code page keeps under the last row when its log is at rest and scrolled to the bottom, in Dark 2026: the same room under a reply, the note /copy leaves and a finished compaction's line, the bottom of each row 40px above the message box, clear of the bar's fading strip, the row the log ends with alone marked; and as much room before a reply under either a call whose subagent's steps are hidden or an answered question's form as under an open call's box",
+  "steps": [
+    "log-end-room"
+  ],
+  "looks": [
+    "log-end-room-01-reply",
+    "log-end-room-02-compaction"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * How a call made by a subagent ends in the agent map's list of that subagent's tool calls, as Claude Code's panel
- * works it out (src/engines/claude/call-end.js callEnd, mapper.js, history.js):
+ * How each tool call of a subagent ends in the agent map's list of its calls, as Claude Code's panel works it out
+ * (src/engines/claude/call-end.js callEnd, mapper.js, history.js):
  *  - A call the user turned down (kind user-rejected, or, when a message answers only that call, the program's account
  *    "User rejected tool use") is Blocked when the settings refused it, or when there is no decision and the program's
  *    words say it needs an approval; Declined when the user answered No to it on the page, or when its entry says it
@@ -44,7 +44,7 @@ module.exports = async ({ eq, root, tmp }) => {
   eq([end(STOP, kind('user-rejected', { permission_decision: { decision: 'reject', source: 'config' } })), end('This command requires approval', kind('user-rejected')),
     end('You haven\'t granted it yet.', null, { account: ACCOUNT }), end('This command requires approval', kind('user-rejected', { permission_decision: { decision: 'reject', source: 'user_reject' } })),
     end(STOP, kind('user-rejected', { permission_decision: { decision: 'reject', source: 'config', reason_type: 'rule' } }))],
-  ['Blocked', 'Blocked', 'Blocked', 'Stopped', 'Stopped'], 'Blocked when the settings refused it with no reason type, or when there is no decision and the words ask for an approval');
+  ['Blocked', 'Blocked', 'Blocked', 'Stopped', 'Stopped'], 'Blocked when the settings refused it with no reason type, or when there is no decision and its text asks for an approval');
   eq([end(STOP, kind('user-rejected', { permission_decision: { decision: 'reject', source: 'hook' } })), end(STOP, kind('user-rejected'), { unanswered: true }), end(STOP, null, { account: ACCOUNT, unanswered: true })],
     ['Blocked', 'Stopped', 'Stopped'], 'a hook\'s refusal is Blocked, and a request left unanswered is Stopped');
   eq([end(LINE), end(STOP), end(REFUSED), end('Cancelled: parallel tool call Bash(ls) errored'), end('denied', { id: 't', refused_by: 'hook' }), end('Exit code 1')],
@@ -61,10 +61,10 @@ module.exports = async ({ eq, root, tmp }) => {
   eq([end('x', kind('automode-blocked')), end('x', kind('automode-unavailable', { remedy: { kind: 'check_failed', check_failure: 'timed_out' } })),
     end('x', kind('automode-unavailable', { remedy: { kind: 'check_failed', check_failure: 'timed_out' }, permission_decision: { decision: 'reject', source: 'config', reason_type: 'mode' } })),
     end('x', kind('automode-unavailable', { remedy: { check_failure: 'timeout' } })), end('x', kind('interrupted')), end('x', kind('cut'))],
-  ['Blocked', 'Not run', 'Not run', 'Blocked', 'Stopped', 'Interrupted'], 'auto mode\'s refusals, a call it could not check (named by a remedy in the program\'s format), interruptions and a cut call each end with their own word');
+  ['Blocked', 'Not run', 'Not run', 'Blocked', 'Stopped', 'Interrupted'], 'auto mode\'s refusals, a call it could not check (named by a remedy in the program\'s format), interruptions and a cut call each get their own end word');
 
-  /* mapper.js: a subagent's call is Declined when the user answered No to it on the page and Stopped otherwise; the
-     program's account of a message that answers several results gives no kind. */
+  /* mapper.js: a subagent's call is Declined after a No on the page and Stopped otherwise; the program's account of a
+     message that answers several results gives no kind. */
   let clock = Date.parse('2026-12-18T10:00:00.000Z');
   const m = M.createMapper({ now: () => clock, durable: () => [], newTurnId: () => 'own-1', claudeDir: () => '', transcript: () => '' });
   const S = 'f6a7b8c9-d0e1-4f2a-8b3c-4d5e6f7a8b93';
@@ -79,7 +79,7 @@ module.exports = async ({ eq, root, tmp }) => {
   eq(['tu-1', 'tu-2', 'tu-3', 'tu-4'].map((id) => (evs.find((e) => e.type === 'subagent' && e.event && e.event.type === 'toolResult' && e.event.id === id) || { event: {} }).event.end),
     ['Declined', 'Stopped', 'Failed', 'Failed'], 'mapper.js: the page\'s own No makes a subagent\'s refused call Declined; the account counts only for a message that answers one call');
 
-  /* history.js: reading the subagents' transcripts gives each result the end its call had. */
+  /* history.js: read from the subagents' transcripts, each result keeps the end word its call had. */
   const dir = tmp('claude-sub-ends');
   const R = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0e';
   const file = path.join(dir, `${R}.jsonl`);
@@ -114,5 +114,5 @@ module.exports = async ({ eq, root, tmp }) => {
     ['Stopped', 'Stopped', 'Blocked', 'Blocked', 'Failed', 'Stopped', 'Declined', 'Blocked', 'Failed', ''],
     'history.js: a subagent\'s results read back from its transcript end as the panel shows them; only the settings\' decision is kept, and a subagent in the foreground has no before_run');
   eq(['tu-2a', 'tu-2b', 'tu-3a', 'tu-4a'].map((id) => ends[id]), ['Stopped', 'Declined', 'Stopped', 'Stopped'],
-    'history.js: in a subagent run in the background, only a refused call of its last reply that never ran is Declined; it is Stopped once the user stopped the subagent, or when no call was turned down');
+    'history.js: in a subagent run in the background, only a call of its last reply that was refused and never ran is Declined; it is Stopped once the user stopped the subagent, or when no call was turned down');
 };

@@ -47,12 +47,12 @@ const THINKING_BUDGET = 31999;
 const MODES = Object.freeze(['dontAsk', 'default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions']);
 /* The permission mode a new conversation starts in, from the window's Claude Code settings `s` (the chat host's
    claudeSettings()). initialPermissionMode is the mode the setting names, or else the mode picked last, in the
-   values of claudeCode.initialPermissionMode. '' when no mode is named: Claude Code then chooses. */
+   values of claudeCode.initialPermissionMode. '' when no mode is named: Claude Code then chooses. Bypass permissions
+   named there is the mode a new conversation starts in, as in Claude Code's panel once the mode is allowed. */
 function startingMode(s) {
   const asked = s && typeof s.initialPermissionMode === 'string' ? s.initialPermissionMode : '';
   const m = asked === 'manual' ? 'default' : asked;
-  if (!MODES.includes(m)) return '';
-  return m === 'bypassPermissions' && s.allowDangerouslySkipPermissions !== true ? 'default' : m;
+  return MODES.includes(m) ? m : '';
 }
 /* The folders VS Code and its remote servers install extensions in, under the home folder. */
 const EXTENSION_DIRS = Object.freeze(['.vscode/extensions', '.vscode-server/extensions', '.vscode-insiders/extensions', '.vscode-server-insiders/extensions']);
@@ -65,14 +65,15 @@ const text = (v) => (typeof v === 'string' ? v.trim() : '');
  * The engine's arguments for one start. `session` is { resume } for a conversation that exists, or { id } for a new one
  * with its id chosen here; `at`, with resume, is the uuid of the record the conversation goes on from
  * (--resume-session-at): a rewind to before a message. A copy has a transcript of its own (fork.js) and is resumed.
- * `model`, `effort` and `permissionMode` are passed only when given and valid. `allowBypass` lets the program
- * switch to bypassPermissions while it runs (--allow-dangerously-skip-permissions), which it refuses without.
+ * `model`, `effort` and `permissionMode` are passed only when given and valid. Every start passes
+ * --allow-dangerously-skip-permissions, which lets the program switch to bypassPermissions while it runs (it refuses
+ * without) and does not start it in that mode: --permission-mode, or else the settings' defaultMode, decides that.
  * `settingSources`, a list of user, project and local such as 'user', replaces the setting sources STREAM_ARGS names.
  * `thinking` is 'on' or 'off' as Claude Code's panel starts the program: off with --thinking=disabled, on with
  * THINKING_BUDGET (--max-thinking-tokens); neither when not given. Whether thinking shows summaries is the user's
  * showThinkingSummaries setting, which the program reads itself.
  */
-function argsFor({ session = {}, model = '', effort = '', permissionMode = '', allowBypass = false, settingSources = '', thinking = '' } = {}) {
+function argsFor({ session = {}, model = '', effort = '', permissionMode = '', settingSources = '', thinking = '' } = {}) {
   const sources = SOURCE_LIST.test(String(settingSources)) ? `--setting-sources=${settingSources}` : '';
   const args = STREAM_ARGS.map((a) => (sources && a.startsWith('--setting-sources=') ? sources : a));
   if (session.resume && SESSION_ID.test(session.resume)) args.push('--resume', session.resume);
@@ -81,7 +82,7 @@ function argsFor({ session = {}, model = '', effort = '', permissionMode = '', a
   if (text(model)) args.push('--model', text(model));
   if (EFFORTS.includes(effort)) args.push('--effort', effort);
   if (MODES.includes(permissionMode)) args.push('--permission-mode', permissionMode);
-  if (allowBypass === true) args.push('--allow-dangerously-skip-permissions');
+  args.push('--allow-dangerously-skip-permissions');
   if (thinking === 'off') args.push('--thinking=disabled');
   else if (thinking === 'on') args.push(`--max-thinking-tokens=${THINKING_BUDGET}`);
   return args;
@@ -304,6 +305,31 @@ function withProcessWrapper(channels, wrapper, bundled = '', setting = '') {
     : c));
 }
 
+/* A file named as Claude Code's program is: the one inside its extension (programIn()) and the native installer's. */
+const CLAUDE_FILE = /^claude(\.exe)?$/i;
+
+/*
+ * The paths a start of `channel` needs on disk: its program when it is named by a path (a bare name is looked for on
+ * PATH), and the claude program it hands that program, which is the first argument of a channel started through the
+ * process wrapper and any argument that is an absolute path to a file named claude.
+ */
+function startPaths(channel) {
+  const out = [];
+  const program = text(channel && channel.program);
+  if (program && /[\\/]/.test(program)) out.push(program);
+  const args = Array.isArray(channel && channel.args) ? channel.args : [];
+  args.forEach((a, i) => {
+    if (typeof a !== 'string' || !path.isAbsolute(a)) return;
+    if ((i === 0 && channel.wrapper) || CLAUDE_FILE.test(path.basename(a))) out.push(a);
+  });
+  return [...new Set(out)];
+}
+
+/* The first of startPaths(channel) that is not on disk, or '' when they all are. */
+function missingStartPath(channel, exists = fs.existsSync) {
+  return startPaths(channel).find((p) => { try { return !exists(p); } catch (_) { return true; } }) || '';
+}
+
 /* The setting a channel started through the process wrapper names it by (withProcessWrapper()). */
 const wrapperSettingOf = (channel) => (channel && text(channel.wrapperSetting)) || WRAPPER_SETTING;
 
@@ -316,8 +342,14 @@ const wrapperMissing = (wrapper, setting = '') => `Claude Code could not be star
 const NOT_FOUND = 'Claude Code was not found: install Claude Code\'s VS Code extension, or install Claude Code so that `claude` runs in a '
   + 'terminal, or set "program" in a channel of the agentTower.chat.claude.channels setting to the path of the claude program.';
 
+/* The error of a start whose program is the engine's own and is not there to run: none found (findProgram()), or the one
+   found cannot be run. Its code is notFound, and it says Claude Code is not installed (`notInstalled`, `engine`), which a
+   page offers to install it by. A program a channel names, and the process wrapper, are settings that an install would
+   not mend, and give no such error. */
+const notInstalledError = (message = NOT_FOUND) => Object.assign(new Error(message), { code: 'notFound', notInstalled: true, engine: 'claude' });
+
 module.exports = {
-  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND, EXTENSION_ID, THINKING_BUDGET, argsFor, cleanEnv, atStart,
+  STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND, notInstalledError, EXTENSION_ID, THINKING_BUDGET, argsFor, cleanEnv, atStart,
   sessionNamed, pythonActivated, findProgram, programAndPlace, extensionPrograms, programIn, givenExtension, installedPrograms, npmPrefix,
-  processWrapperOf, processWrapperSettingOf, withProcessWrapper, wrapperSettingOf, wrapperMissing, WRAPPER_SETTING,
+  processWrapperOf, processWrapperSettingOf, withProcessWrapper, wrapperSettingOf, wrapperMissing, WRAPPER_SETTING, startPaths, missingStartPath,
 };

@@ -13,6 +13,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+/* A home folder of this file's own, set before anything reads one: the extras read what the user closed on this
+   computer and Claude Code's settings from the home folder, and a real one has its own. */
+const home = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cl-extras-home-'));
+process.env.HOME = home;
+process.env.USERPROFILE = home;
+delete process.env.CLAUDE_CONFIG_DIR;
+delete process.env.AGENT_WORK_PLAN_HOME;
+process.on('exit', () => { try { fs.rmSync(home, { recursive: true, force: true }); } catch (_) { /* left for the system to clear */ } });
 const X = require('../../src/host/claude-extras');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('../ui/fake-vscode');
@@ -465,6 +473,52 @@ test('a CLAUDE.md or a memory opens in the editor, and Restart Claude saves the 
   s.extras.dispose();
 });
 
+test('a memory file replaced since it was opened is told apart from it where file ids are 64-bit numbers, as on NTFS', async (t) => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cl-memory-ids-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const claudeMd = path.join(dir, 'CLAUDE.md');
+  fs.writeFileSync(claudeMd, '# Rules\n');
+  /* The folder's files get ids above 2^53, as NTFS gives them once a record's sequence number, the id's top bits, is
+     high: there two neighbouring ids are one Number, as a stat without bigint reads them on Windows. */
+  const BASE = 0x7ffe000000000000n;
+  assert.equal(Number(BASE), Number(BASE + 1n), 'two such ids are one Number');
+  const lstat = fs.lstatSync;
+  const ids = new Map();
+  fs.lstatSync = (p, o) => {
+    const st = lstat(p, o);
+    if (typeof p === 'string' && p.startsWith(dir + path.sep)) {
+      const own = lstat(p, { bigint: true });
+      const key = `${own.dev}:${own.ino}`;
+      if (!ids.has(key)) ids.set(key, BASE + BigInt(ids.size));
+      st.ino = o && o.bigint ? ids.get(key) : Number(ids.get(key));
+    }
+    return st;
+  };
+  t.after(() => { fs.lstatSync = lstat; });
+  const calls = [];
+  const conv = Object.fromEntries(DIALOG_CALLS.map((n) => [n, async (...a) => { calls.push([n, ...a]); return {}; }]));
+  conv.memoryFileToOpen = async () => ({ path: claudeMd, created: false });
+  conv.restartProgram = async () => { calls.push(['restartProgram']); return true; };
+  const s = setup({ conv });
+  const saved = [];
+  s.vscode.window.showTextDocument = async () => {};
+  s.vscode.workspace.textDocuments = [{ isDirty: true, uri: { scheme: 'file', fsPath: claudeMd }, save: async () => { saved.push(claudeMd); return true; } }];
+  let pick;
+  const picked = new Promise((r) => { pick = r; });
+  s.vscode.window.showInformationMessage = async () => picked;
+  s.chat.onMessage({ type: 'claudeOp', seq: 1, kind: 'instructionsOpen', row: { kind: 'project', path: claudeMd, label: 'CLAUDE.md' } });
+  await settle();
+  fs.writeFileSync(`${claudeMd}.new`, '# Replaced\n');
+  fs.renameSync(`${claudeMd}.new`, claudeMd);
+  pick('Restart Claude');
+  await settle();
+  assert.equal(ids.size, 2, 'the file opened and the one renamed over it were read, each with an id of its own');
+  assert.deepEqual(saved, [], 'the editor\'s copy is not saved over the file that replaced it');
+  assert.deepEqual(s.posted('note').map((m) => m.text), [`${claudeMd} changed on disk after it was opened and was not saved, so Claude restarted with the file as last saved.`]);
+  assert.deepEqual(calls.filter((c) => c[0] === 'restartProgram').length, 1);
+  s.extras.dispose();
+});
+
 test('a hook edit\'s refusal opens only a settings file, the servers are read with mcpStatus, and a marketplace is added and removed through the engine', async () => {
   const s = setup({ conv: { mcpStatus: async () => ({ mcpServers: [{ name: 'plugin:a:b', status: 'connected' }] }), statusInfo: async () => { throw new Error('not this'); } } });
   const opened = [];
@@ -520,8 +574,9 @@ test('the window\'s conversation, behind the model choice, has the settings dial
 });
 
 test('Show MCP Servers lists a Claude Code conversation\'s own servers, worded as its Status dialog words them', async () => {
-  assert.match(INDEX, /if \(of && backend\.engineOf\(of\) === 'claude'\) \{\n\s*const e = manager\.get\(of\);\n\s*const listed = await require\('\.\/src\/host\/claude-extras'\)\.mcpText\(e && e\.conversation,/,
-    'a Claude Code conversation in front, or the one named, gets its own list, not OpenCode\'s');
+  assert.match(INDEX, /claudeText: \(id\) => \{\n\s*const e = manager\.get\(id\);\n\s*return require\('\.\/src\/host\/claude-extras'\)\.mcpText\(e && e\.conversation,/,
+    'a Claude Code conversation in front, or the one named, gets its own list, not OpenCode\'s (src/host/mcp-servers.js picks it by the engine)');
+  assert.match(INDEX, /const \{ lines, value \} = await mcpServers\.shown\(of\);/);
   const calls = [];
   const running = {
     mcpStatus: async () => { calls.push('mcpStatus'); return { mcpServers: [{ name: 'github', status: 'connected', scope: 'user', tools: 3 }, { name: 'db', status: 'failed', error: 'spawn ENOENT' }] }; },

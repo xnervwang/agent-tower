@@ -1,0 +1,14 @@
+{
+  "id": "supervisor-tabs",
+  "what": "A conversation a supervisor resumes or starts gets no tab unless the supervisor asks for one: with --tab its tab opens behind the tab in front of the window it belongs in, that window does not take the focus, and the window the user is in says which conversation opened where, with a Show button that brings it to the front there; with --show it opens in front and its window comes to the front",
+  "steps": [
+    "supervisor-tab"
+  ],
+  "looks": [
+    "st1-tab-notice",
+    "st2-codex-shown"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

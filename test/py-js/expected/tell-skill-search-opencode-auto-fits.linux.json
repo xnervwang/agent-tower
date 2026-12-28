@@ -1,0 +1,9 @@
+{
+ "files": {
+  "plans/config.json": "{\"skillSearch\":\"auto\"}",
+  "plans/ses_0123456789abcdefFake.skills": "{\"format\":1,\"agent\":\"opencode\",\"writtenAt\":\"2026-01-01T00:00:00Z\",\"fits\":true,\"why\":\"test\",\"skills\":[]}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

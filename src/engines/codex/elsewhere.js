@@ -59,12 +59,14 @@
  *                      another process has just opened is marked before it is clicked. The rows a listing gives again
  *                      with no app-server read get their places the same way (keptRows), and are watched from then on,
  *                      so that a row is marked while no Codex program runs for this window.
- *   describeDeletion(ids, { planDir })   engine method, Promise of [{ sessionId, what }]: what deleting each removes,
- *                      for the confirmation: the rollout and how many sub-agent conversations,
+ *   describeDeletion(ids, { planDir })   engine method, Promise of [{ sessionId, what, scratch }]: what deleting each
+ *                      removes, for the confirmation: the rollout and how many sub-agent conversations,
  *                      with their size on disk, or that Codex has none (one sent no message, which Codex never writes
  *                      down), the work plan and the wake-up in `planDir` when the caller, which removes those, gives it,
- *                      the long pastes and the text documents it was sent (pasted.js, documents.js), and a word when
- *                      it or a sub-agent is open elsewhere and so cannot be deleted now.
+ *                      the long pastes it was sent (pasted.js), and a word when it or a sub-agent is open elsewhere and
+ *                      so cannot be deleted now. `scratch` names the work plan plugin's scratch folders of it and its
+ *                      sub-agents, which hold the text documents it was sent (documents.js): Agent Tower lists them and
+ *                      removes them itself, as deleteSession(id, { keepScratch: true }) leaves them.
  *   stoppedPlaces()    not part of the engine: the places of the rows a window gives again while the user has the
  *                      conversation host stopped, and no engine runs to give them (below).
  *
@@ -78,7 +80,7 @@ const os = require('os');
 const path = require('path');
 const H = require('./holders');
 const { pastesOf } = require('./pasted');
-const documents = require('./documents');
+const { scratchFoldersOf } = require('./temporary');
 
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WATCH_FAST_MS = 2000;
@@ -490,9 +492,12 @@ function create(api) {
           if (planDir && fs.existsSync(path.join(planDir, `${id}.wakeup`))) side.push('the wake-up');
           const pastes = pastesOf(api.codexHomeOf(s), id).length;
           if (pastes) side.push(pastes === 1 ? 'the pasted text' : `${pastes} pasted texts`);
-          const docs = documents.foldersOf(api.codexHomeOf(s), id).length;
-          if (docs) side.push(docs === 1 ? 'the attached document' : `${docs} attached documents`);
           if (side.length) what += `${kept ? ',' : '; and'} ${side.join(', ')}`;
+          /* The scratch folders, which hold the documents its messages were sent with: named apart, for Agent Tower to
+             list and remove, as the delete leaves them to it (keepScratch). */
+          const scratch = [];
+          const home = api.codexHomeOf(s);
+          for (const x of [id, ...subs]) for (const rel of scratchFoldersOf(home, x)) scratch.push(path.join(home, rel));
           if (kept) what += ` (${sizeText(bytes)})`;
           for (const x of [id, ...subs]) {
             const h = H.holderOfThread(x, optsFor(s));
@@ -502,7 +507,7 @@ function create(api) {
               : `; ${who} is open in ${h.where}, so it is not deleted until it is closed there`;
             break;
           }
-          out.push({ sessionId: id, what });
+          out.push({ sessionId: id, what, scratch });
         }
         return out;
       },

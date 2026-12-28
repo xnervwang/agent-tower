@@ -15,22 +15,24 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const SHEET = read('claude-folded-ask.css');
 const RULES = rulesOf(SHEET);
-const CHAT_TEXT = read('chat.css');
+const CHAT_TEXT = chatText.style();
 const CHAT_CSS = rulesOf(CHAT_TEXT);
 const LOOK_TEXT = read('claude-look.css');
 const LOOK = rulesOf(LOOK_TEXT);
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
 const P = 'body[data-agent="Claude Code"]';
 const CARD = `${P} .question.cc-ask.cc-tabs.docked.q-folded`;
 const HEAD = `${P} .question.cc-ask.cc-tabs.q-folded > .q-card-head`;
 const ONE = `${P} .question.cc-ask.cc-tabs.q-folded .q-tab.q-tab-one`;
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
+const NOT_CODEX = 'body[data-look="panel"]';
 /* The chat's text size the lengths below are taken at, the usual one. */
 const TEXT = 13;
 
@@ -124,7 +126,8 @@ test('one question\'s header is in the strong ink while folded and quiet while o
 
 test('the rules are for a Claude Code page only, whose question cards alone carry cc-tabs', () => {
   assert.ok(RULES.length > 0 && RULES.every((r) => r.selector.startsWith(`${P} .question.cc-ask.cc-tabs`)), 'every rule is for a Claude Code page\'s new-look card');
-  assert.match(PAGE, /entry\.ccTabs = AGENT === 'Claude Code' && NEW_LOOK;/);
+  assert.match(PAGE, /const tabbed = hook\('askTabs'\);\n\s*entry\.ccTabs = !!tabbed && tabbed\(NEW_LOOK\);/);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('askTabs'), null);
   /* An OpenCode page builds no such card; a Codex page's has no headers' row of its own. */
   assert.match(PAGE, /if \(AGENT === 'Claude Code' \|\| \(AGENT === 'Codex' && !cxOwn\)\) ccAskCard\(entry\);/);
   assert.ok(!/@media/.test(SHEET.replace(/\/\*[\s\S]*?\*\//g, '')), 'the sheet has no rule that depends on the page\'s width');

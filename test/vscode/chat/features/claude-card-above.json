@@ -1,0 +1,15 @@
+{
+  "id": "claude-card-above",
+  "what": "A stretch of Claude Code's request card for an Edit that begins, after a row saying how many unchanged lines are left out, inside a string running over several lines is coloured as Claude Code's panel colours its card in its new look, the same as a call's row: each stretch by itself, from the line above it, so a Python docstring's closing quotes are in the colour of strings and the code after them in the colours of its kinds, and the code after a JavaScript template's closing backquote the same, in a dark and a light theme",
+  "steps": [
+    "claude-card-above"
+  ],
+  "looks": [
+    "card-above-01-dark",
+    "card-above-02-light",
+    "card-above-03-dark-page"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

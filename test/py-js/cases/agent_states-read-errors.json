@@ -1,0 +1,55 @@
+{
+  "module": "agent_states",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "AGENT_TOWER_OPENCODE_ID": ""
+  },
+  "files": "agent_states-read-errors",
+  "calls": [
+    {
+      "function": "read",
+      "args": [
+        1700000000000,
+        "{ROOT}/a"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        1700000000000,
+        "{ROOT}/b"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        1700000000000,
+        "{ROOT}/c"
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        1700000000000,
+        "{ROOT}/d"
+      ]
+    },
+    {
+      "function": "shown",
+      "args": [
+        "codex:list0001",
+        1700000000000,
+        "{ROOT}/a"
+      ]
+    },
+    {
+      "function": "open_now",
+      "args": [
+        "codex:dict0001",
+        1700000000000,
+        "{ROOT}/b"
+      ]
+    }
+  ]
+}

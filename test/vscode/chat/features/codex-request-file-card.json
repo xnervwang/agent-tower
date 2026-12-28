@@ -1,0 +1,15 @@
+{
+  "id": "codex-request-file-card",
+  "what": "A Codex request to change one file appears as it would in a card on a Claude Code page: under its question a line with the file's folder and, at its right, the lines added and removed in the panel's green and red, with space between that line and both the question and the change; the change stays within the card's well without overlapping the answers; the words of its lines in one column, with the same indentation for added, removed and unchanged lines, and clear of the line's start; the card given its view.",
+  "steps": [
+    "cx-cx101shared7"
+  ],
+  "looks": [
+    "cxs7-1-file-card"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

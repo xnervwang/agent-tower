@@ -1,0 +1,13 @@
+{
+  "id": "claude-list-data-dir",
+  "what": "The Claude Code engine keeps its files in one folder for the whole machine: what the storage folders of two VS Code profiles held comes into it once, as the engine first starts, so that the conversations made in Agent Tower in either profile are listed as the user's, and after a reload the same",
+  "steps": [
+    "claude-list-data-dir"
+  ],
+  "looks": [
+    "claude-list-data-dir-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

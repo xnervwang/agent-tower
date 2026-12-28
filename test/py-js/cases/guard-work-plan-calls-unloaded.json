@@ -1,0 +1,203 @@
+{
+ "module": "guard-work-plan",
+ "calls": [
+  {
+   "get": "TITLE_SHOWN"
+  },
+  {
+   "get": "MAX_DETAIL_CHARS"
+  },
+  {
+   "get": "MAX_DETAIL_LINES"
+  },
+  {
+   "get": "PLAN_NAME"
+  },
+  {
+   "get": "SETTING_PREFIX"
+  },
+  {
+   "get": "data_dir"
+  },
+  {
+   "get": "questions_in"
+  },
+  {
+   "get": "settings"
+  },
+  {
+   "get": "over"
+  },
+  {
+   "function": "several",
+   "args": [
+    "a? b?"
+   ]
+  },
+  {
+   "function": "several",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "several",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "walk",
+   "args": [
+    [
+     {
+      "title": "t",
+      "detail": "d"
+     }
+    ],
+    []
+   ]
+  },
+  {
+   "function": "walk",
+   "args": [
+    [],
+    []
+   ]
+  },
+  {
+   "function": "walk",
+   "args": [
+    "not a list",
+    []
+   ]
+  },
+  {
+   "function": "walk",
+   "args": [
+    [
+     {
+      "detail": "d"
+     }
+    ],
+    []
+   ],
+   "kwargs": {
+    "depth": 17
+   }
+  },
+  {
+   "function": "from_json",
+   "args": [
+    "{\"nodes\": [{\"detail\": \"d\"}]}"
+   ]
+  },
+  {
+   "function": "from_json",
+   "args": [
+    "{\"nodes\": []}"
+   ]
+  },
+  {
+   "function": "from_json",
+   "args": [
+    "not json"
+   ]
+  },
+  {
+   "function": "from_fragment",
+   "args": [
+    "\"detail\": \"x\""
+   ]
+  },
+  {
+   "function": "guarded",
+   "args": [
+    "{ROOT}/x.json"
+   ]
+  },
+  {
+   "function": "guarded",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "guarded",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "may_be_plan",
+   "args": [
+    "x.json"
+   ]
+  },
+  {
+   "function": "may_be_plan",
+   "args": [
+    "{ROOT}/x.md"
+   ]
+  },
+  {
+   "function": "may_be_plan",
+   "args": [
+    "{ROOT}"
+   ]
+  },
+  {
+   "function": "may_be_plan",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "may_be_plan",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "may_be_plan",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "may_be_plan",
+   "args": [
+    [
+     "x.json"
+    ]
+   ]
+  },
+  {
+   "function": "may_be_plan",
+   "args": [
+    "a\u0000b"
+   ]
+  },
+  {
+   "function": "may_be_plan",
+   "args": [
+    "a.JSON"
+   ]
+  },
+  {
+   "function": "read_event"
+  },
+  {
+   "function": "load_plan_path"
+  },
+  {
+   "get": "MAX_DETAIL_CHARS"
+  },
+  {
+   "function": "several",
+   "args": [
+    "a? b?"
+   ]
+  }
+ ]
+}

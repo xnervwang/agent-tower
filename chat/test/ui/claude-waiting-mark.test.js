@@ -6,8 +6,8 @@
 /*
  * The panel's blue for what waits for an answer (--cc-status-pending) and the mark drawn in it (--cc-waiting-mark) are
  * declared once, in claude-look.css's tokens, on the body of every page but a Codex one; the sheets that draw a dot in
- * it only use it: chat.css for a Claude Code page's row that waits (its call or its question), claude-folded-dot.css for
- * a folded card on a Claude Code or OpenCode page.
+ * it only use it: claude-chat.css for a Claude Code page's row that waits (its call or its question),
+ * claude-folded-dot.css for a folded card on a Claude Code or OpenCode page.
  *
  * The checks walk the cascade of the page's own style sheets, in the order the page loads them (src/ui/page-files.js),
  * for the body of each kind of page in each kind of theme, and read which declaration of each token wins there and
@@ -66,7 +66,7 @@ function selectors(list) {
 
 /* The first compound of `sel` when it is the body's: { test(page), spec: [classes, types], more }, `more` whether the
    selector goes on past the body; null when the selector does not start at the body. Throws on a part it does not
-   know, so that a new shape of rule is not passed over. `page` is { agent, classes: Set }. */
+   know, so that a new shape of rule is not passed over. `page` is { agent, look, classes: Set }. */
 function bodyCompound(sel) {
   let depth = 0, end = sel.length;
   for (let i = 0; i < sel.length; i++) {
@@ -83,6 +83,7 @@ function bodyCompound(sel) {
     let x;
     if ((x = /^\.([\w-]+)/.exec(rest))) { const k = x[1]; tests.push((p) => p.classes.has(k)); b++; }
     else if ((x = /^\[data-agent="([^"]+)"\]/.exec(rest))) { const a = x[1]; tests.push((p) => p.agent === a); b++; }
+    else if ((x = /^\[data-look="([^"]+)"\]/.exec(rest))) { const v = x[1]; tests.push((p) => p.look === v); b++; }
     else if ((x = /^:not\(\[data-agent="([^"]+)"\]\)/.exec(rest))) { const a = x[1]; tests.push((p) => p.agent !== a); b++; }
     else if ((x = /^:is\(((?:\.[\w-]+(?:, )?)+)\)/.exec(rest))) { const ks = x[1].split(', ').map((s) => s.slice(1)); tests.push((p) => ks.some((k) => p.classes.has(k))); b++; }
     else throw new Error(`a part of ${sel} the check does not know: ${rest}`);
@@ -93,7 +94,7 @@ function bodyCompound(sel) {
 
 /* Every declaration of the tokens on the body in the page's sheets, in cascade order: { file, sel, test, spec, order,
    prop, value }. A rule that declares one on anything but the body would be a second definition: it throws. */
-const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent="Codex"\]\S* (\.tool\.cc-shell|\.permission)$/;
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-look="(?:codex|panel)"\]\S* (\.tool\.cc-shell|\.permission)$/;
 const DECLS = [];
 for (const { file, text } of SHEETS) {
   for (const r of allRules(text)) {
@@ -126,16 +127,16 @@ const THEMES = {
   'light high contrast': ['vscode-high-contrast', 'vscode-high-contrast-light'],
 };
 const AGENTS = ['Claude Code', 'OpenCode', 'Codex'];
-const page = (agent, theme) => ({ agent, theme, classes: new Set(THEMES[theme]) });
+const page = (agent, theme) => ({ agent, look: agent === 'Codex' ? 'codex' : 'panel', theme, classes: new Set(THEMES[theme]) });
 const PAGES = AGENTS.flatMap((a) => Object.keys(THEMES).map((t) => page(a, t)));
 
 test('the blue and the mark are declared once, in claude-look.css, and no other sheet of the chat folder declares either', () => {
   assert.deepEqual([...new Set(DECLS.map((d) => d.file))], ['claude-look.css']);
   assert.deepEqual(DECLS.map((d) => [d.sel, d.prop, d.value]), [
-    ['body:not([data-agent="Codex"])', '--cc-status-pending', '#3b82f6'],
-    ['body:not([data-agent="Codex"])', '--cc-waiting-mark', DARK],
-    ['body.vscode-light:not([data-agent="Codex"])', '--cc-waiting-mark', LIGHT],
-    ['body.vscode-high-contrast-light:not([data-agent="Codex"])', '--cc-waiting-mark', LIGHT],
+    ['body[data-look="panel"]', '--cc-status-pending', '#3b82f6'],
+    ['body[data-look="panel"]', '--cc-waiting-mark', DARK],
+    ['body.vscode-light[data-look="panel"]', '--cc-waiting-mark', LIGHT],
+    ['body.vscode-high-contrast-light[data-look="panel"]', '--cc-waiting-mark', LIGHT],
   ]);
   /* Neither a sheet the page loads nor one another page loads (the plan's tab loads chat.css) has another. */
   const css = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css'));
@@ -145,7 +146,7 @@ test('the blue and the mark are declared once, in claude-look.css, and no other 
   }
   /* The table at the head of claude-look.css's tokens names them. */
   const look = fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8');
-  const table = look.slice(look.indexOf('/* ---------- tokens ---------- */'), look.indexOf('body:not([data-agent="Codex"]) {'));
+  const table = look.slice(look.indexOf('/* ---------- tokens ---------- */'), look.indexOf('body[data-look="panel"] {'));
   assert.match(table, /--cc-status-pending, --cc-waiting-mark {3}the panel's blue for what waits for you/);
 });
 
@@ -189,18 +190,18 @@ test('each rule that draws in the mark reaches only pages that have it', () => {
 });
 
 test("the rows' dot and the folded card's dot are a Claude Code and an OpenCode page's", () => {
-  assert.deepEqual(reach('chat.css'), ['Claude Code', 'OpenCode']);
-  assert.deepEqual(USES.filter((u) => u.file === 'chat.css').map((u) => u.sel).sort(), [
-    'body:not([data-agent="Codex"]) .tl.state-running.waiting::before',
-    'body:not([data-agent="Codex"]) .tool.asking::before',
+  assert.deepEqual(reach('claude-chat.css'), ['Claude Code', 'OpenCode']);
+  assert.deepEqual(USES.filter((u) => u.file === 'claude-chat.css').map((u) => u.sel).sort(), [
+    'body[data-look="panel"] .tl.state-running.waiting::before',
+    'body[data-look="panel"] .tool.asking::before',
   ]);
   assert.deepEqual(reach('claude-folded-dot.css'), ['Claude Code', 'OpenCode']);
   assert.deepEqual(USES.filter((u) => u.file === 'claude-folded-dot.css').map((u) => u.sel), [
-    'body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title::before',
-    'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.q-folded > .q-card-head::before',
+    'body[data-look="panel"] .permission.folded:not(.settled) > .perm-title::before',
+    'body[data-look="panel"] .question.cc-ask.cc-tabs.q-folded > .q-card-head::before',
   ]);
-  /* claude-look.css, which has the tokens, comes before the folded card's sheet; chat.css's rule takes the body's
+  /* claude-look.css, which has the tokens, comes before the folded card's sheet; claude-chat.css's rule takes the body's
      value whatever the order, as a custom property is read where it is used. */
   const at = (f) => SHEETS.findIndex((s) => s.file === f);
-  assert.ok(at('claude-look.css') >= 0 && at('chat.css') >= 0 && at('claude-folded-dot.css') > at('claude-look.css'));
+  assert.ok(at('claude-look.css') >= 0 && at('claude-chat.css') >= 0 && at('claude-folded-dot.css') > at('claude-look.css'));
 });

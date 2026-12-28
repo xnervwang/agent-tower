@@ -1,0 +1,20 @@
+{
+  "id": "claude-edit-search",
+  "what": "A click on the file an Edit's row names on a Claude Code page, as the Claude Code panel opens it: the file opens beside the chat in a preview tab with the call's new text selected from its start to its end, the cursor at its end, in the middle of the editor, in Dark 2026 and in Light 2026; a file of CRLF lines has the new text the call wrote with LF found and selected; where the file was changed again since and no longer holds the new text, it opens at its first line with nothing selected, and an editor already open keeps its cursor and its scroll",
+  "steps": [
+    "claude-edit-search"
+  ],
+  "looks": [
+    "claude-edit-search-01-found-dark",
+    "claude-edit-search-02-found-light",
+    "claude-edit-search-03-gone-dark",
+    "claude-edit-search-04-crlf-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

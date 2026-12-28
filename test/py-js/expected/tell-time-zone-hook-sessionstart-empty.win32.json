@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

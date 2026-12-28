@@ -1,0 +1,22 @@
+{
+ "script": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "COLUMNS": ""
+ },
+ "args": [
+  "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+  "add",
+  "--=x",
+  "/a"
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*",
+  "(?:optional arguments|options):",
+  "\\[paths (?:\\[paths \\.\\.\\.\\]\\]|\\.\\.\\.\\])",
+  "\\(choose from [^)]*\\)",
+  "required: key(?:, paths)?(?=\\n)"
+ ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "reload",
+  "what": "A window reload brings each chat tab back in its group with its conversation, history and the times it was sent; a turn that waited on a request stops with one notice; a tab behind another builds its page only once it is clicked",
+  "steps": [
+    "reload"
+  ],
+  "looks": [
+    "07-after-reload",
+    "07d-reload-stopped-turn"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

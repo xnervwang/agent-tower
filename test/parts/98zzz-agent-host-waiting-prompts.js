@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * The conversation host's account of a conversation whose pending list holds only prompts that wait for its next
- * program (src/agent-host/host.js pendingItems()): a prompt a Claude Code conversation's session scheduled stays on
- * that list once its program has exited, not to be delivered (durable false, armed false: src/engines/claude/
- * background.js ended()), and nothing goes on for it until a program runs the conversation again, so the conversation
- * is not busy for it. A prompt to be delivered, a durable one and a wake-up that is not armed (another engine's) still
- * are. Against the scripted engine of test/fake-host-engine.js, made-up ids.
+ * How the conversation host reports a conversation whose pending list holds only prompts waiting for its next program
+ * (src/agent-host/host.js pendingItems()). A prompt that a Claude Code conversation's session scheduled stays on that
+ * list after its program exits, marked not to be delivered (durable false, armed false:
+ * src/engines/claude/background.js ended()). Nothing runs for it until a program runs the conversation again, so the
+ * conversation is not busy because of it. A prompt to be delivered, a durable one, and a wake-up that is not armed
+ * (another engine's) still make it busy. The tests run against the scripted engine of test/fake-host-engine.js, with
+ * made-up ids.
  */
 const path = require('path');
 

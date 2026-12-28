@@ -1,0 +1,13 @@
+{
+ "files": {
+  "data/5e000000-0000-4000-8000-0000000000a1.skills": "{\n \"format\": 1,\n \"agent\": \"claude-code\",\n \"writtenAt\": \"<masked>\",\n \"fits\": false,\n \"why\": \"Claude Code listed 1 description shortened\",\n \"skills\": [\n  {\n   \"name\": \"bad\",\n   \"path\": \"{ROOT}/home/.claude/skills/bad/SKILL.md\"\n  },\n  {\n   \"name\": \"ok\",\n   \"path\": \"{ROOT}/home/.claude/skills/ok/SKILL.md\"\n  }\n ]\n}\n",
+  "data/5e000000-0000-4000-8000-0000000000a1.skills-seen": "{\"transcript\": \"{ROOT}/t.jsonl\", \"offset\": 227, \"listing\": [[\"ok\", \"Fine����� here\"], [\"bad\", \"Ends…\"]]}",
+  "data/config.json": "{}\n",
+  "home/.claude/skills/bad/SKILL.md": "---\nname: bad\ndescription: Ends�…\n---\n",
+  "home/.claude/skills/ok/SKILL.md": "---\nname: ok\ndescription: Fine\n---\n\nBody.\n",
+  "t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"�(\"}}\n{\"type\": \"attachment\", \"isSidechain\": false, \"attachment\": {\"type\": \"skill_listing\", \"isInitial\": true, \"content\": \"- ok: Fine����� here\\n- bad: Ends…\", \"names\": [\"ok\", \"bad\"]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

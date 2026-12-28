@@ -1,0 +1,16 @@
+{
+  "id": "bedrock-api-key",
+  "what": "Set Amazon Bedrock API Key, in a box that hides it, and Clear Amazon Bedrock API Key: the key goes to OpenCode as AWS_BEARER_TOKEN_BEDROCK, or not, with a notice each",
+  "steps": [
+    "palette"
+  ],
+  "looks": [
+    "palette-02-api-key"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.setBedrockApiKey",
+    "agentTower.chat.clearBedrockApiKey"
+  ],
+  "views": []
+}

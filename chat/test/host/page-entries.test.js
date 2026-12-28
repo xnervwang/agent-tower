@@ -24,7 +24,7 @@ test("each agent's instructions file of the folder the conversation works in", (
   assert.equal(instructionsFile('opencode', '/w/app'), path.join('/w/app', 'AGENTS.md'));
   assert.equal(instructionsFile('claude', ''), '', 'no folder, no command');
   assert.equal(instructionsFile('claude', 'relative'), '');
-  assert.deepEqual(Object.keys(INSTRUCTIONS).sort(), ['claude', 'codex', 'opencode']);
+  assert.deepEqual(Object.keys(INSTRUCTIONS).sort(), ['antigravity', 'claude', 'codex', 'opencode']);
 });
 
 test('/instructions opens the file, made empty when there is none, and leaves one there as it is', async (t) => {
@@ -54,6 +54,6 @@ test('the three commands are on every page, Agent Tower\'s settings too, and run
 });
 
 test("a Claude Code conversation's /instructions is its Memory dialog's, which takes the folder's file's place", () => {
-  assert.match(HOST, /if \(instructionsFile\(engine, instructionsFolder\(\)\) && !\(clExtras && clExtras\.runs\('instructions'\)\)\) \{/);
+  assert.match(HOST, /if \(instructionsFile\(engine, instructionsFolder\(\)\) && !\(clExtras && clExtras\.runs\('instructions'\)\) && !\(ocStore && ocStore\.runs\('instructions'\)\)\) \{/);
   assert.doesNotMatch(HOST, /Open a Claude Code settings file/, 'no picker of settings files for /hooks and /permissions');
 });

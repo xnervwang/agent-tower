@@ -1,0 +1,12 @@
+{
+  "script": "message",
+  "args": [
+    "list"
+  ],
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+    "CLAUDE_CODE_SESSION_ID": "not a session",
+    "ANTIGRAVITY_CONVERSATION_ID": "",
+    "CODEX_THREAD_ID": ""
+  }
+}

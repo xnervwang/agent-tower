@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/keep.txt": "x"
+ },
+ "status": 1,
+ "stderr": "Nothing was changed, because the lock could not be taken: could not make {ROOT}/chat/resources/claude-code/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json.lock (File name too long). Run the same command again.\n",
+ "stdout": ""
+}

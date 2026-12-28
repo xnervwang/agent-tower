@@ -14,6 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const palette = require('../../../../chat/test/ui/palette');
 const { DOCS, STAND_IN, SET_LIST } = require('./steward');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -22,7 +23,8 @@ const MIN = 60000;
 const HEAD = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n';
 const { NOTICE_END } = require('../../../../chat/src/notices');
 const TAIL = '\nFor each of these: if a command can tell when the wait is over, ask the conversation to start one background command that exits then. If none can, ask it to check once now. If the row waits for a person to act, leave it.'
-  + '\nRead one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the user, reply with exactly [[quiet]] or a single dash.'
+  /* How a notice to a Claude Code lead ends, as the core words it. */
+  + require('../../../../src/supervisors/table').PEEK_SKILL
   + `\n${NOTICE_END}`;
 const ROW = { title: 'Wait for the nightly build', state: 'waiting', waitingOn: 'build', note: 'CI run on main' };
 const SYSTEM = { darwin: 'macOS', win32: 'Windows' }[process.platform];
@@ -78,8 +80,10 @@ async function run(t) {
         const words = sup && sup.querySelector('.apb-text');
         if (!sup || !words || bar.style.display === 'none') return null;
         const b = bar.getBoundingClientRect(), s = sup.getBoundingClientRect();
+        const svg = sup.querySelector('svg');
         return { text: words.textContent, lang: sup.lang, button: sup.getAttribute('role') === 'button', compact: bar.getAttribute('data-compact'),
-          compass: !!sup.querySelector('svg'), inside: s.left >= b.left - 0.5 && s.right <= b.right + 0.5, cut: words.scrollWidth > words.clientWidth + 1 };
+          compass: !!svg, inside: s.left >= b.left - 0.5 && s.right <= b.right + 0.5, cut: words.scrollWidth > words.clientWidth + 1,
+          kind: sup.getAttribute('data-lead'), color: getComputedStyle(words).color, icon: svg ? getComputedStyle(svg).color : '' };
       });
       const labelIs = (text, compact) => until(async () => { const l = await label(); return l && l.text === text && l.compact === compact ? l : null; }, 15000);
       const { setting } = require('./window').helpers(call);
@@ -89,13 +93,31 @@ async function run(t) {
       const en = await labelIs(`Supervisor: ${DOCS.title}`, '0');
       check(!!en && en.lang === 'en' && en.button && en.compass && en.inside && !en.cut,
         'the plan bar ends with a compass and "Supervisor: <lead>" as a button that opens the lead', en || await label());
+      // The lead is a Claude Code conversation, so its words and compass are Claude Code's orange.
+      const ORANGE = palette.rgbText(palette.colour('claude-code', 'icon'));
+      check(!!en && en.kind === 'claude-code' && en.color === ORANGE && en.icon === ORANGE,
+        'the label of a Claude Code lead has its words and compass in Claude Code\'s orange', en);
       await picture('uw1-plan-bar-supervisor', { features: ['plan bar', 'supervisor label'],
-        expect: `Right above the message box, the plan bar as wide as the box: a list icon, "Plan", a bubble with a grey clock and "1" for the row waiting on the build, and at the right end a small compass and "Supervisor: ${DOCS.title}" followed by an arrow. The label is not cut off and does not overlap the bubble or the arrow.` });
+        expect: `Right above the message box, the plan bar as wide as the box: a list icon, "Plan", a bubble with a grey clock and "1" for the row waiting on the build, and at the right end a small orange compass and "Supervisor: ${DOCS.title}" in orange, on a faint orange capsule with a thin orange edge, followed by an arrow. The label looks like a button, not greyed out; it is not cut off and does not overlap the bubble or the arrow.` });
+      const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+      const setTheme = async (theme, cls) => {
+        await call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', theme);
+        return until(() => page.evaluate((c) => document.querySelector('.monaco-workbench').classList.contains(c) || null, cls), 20000);
+      };
+      if (await setTheme('Default Light Modern', 'vs')) {
+        /* In a light theme the label takes Claude Code's deeper orange, which reads on the pale bar. */
+        const DEEP = palette.rgbText(palette.colour('claude-code', 'deep'));
+        const light = await until(async () => { const l = await label(); return l && l.color === DEEP ? l : null; }, 15000);
+        check(!!light && light.inside && !light.cut && light.icon === DEEP, "in a light theme the label's words and compass are in Claude Code's deeper orange and it is not cut", light || await label());
+        await picture('uw1b-plan-bar-supervisor-light', { features: ['plan bar', 'supervisor label'],
+          expect: `The same plan bar in a light theme: at the right end the deep orange compass and "Supervisor: ${DOCS.title}" in a deep orange that reads clearly on the pale bar, on a pale orange capsule with a thin orange edge that shows on the light bar. The label looks like a button, is not cut off and does not run into the bubble or the arrow.` });
+      }
+      await setTheme(themeWas || 'Default Dark Modern', 'vs-dark');
       await setLang('chinese');
       const zh = await labelIs(`主管：${DOCS.title}`, '0');
       check(!!zh && zh.lang === 'zh-CN' && zh.inside && !zh.cut, 'with the badge language set to chinese the label reads "主管：<lead>"', zh || await label());
       await picture('uw2-plan-bar-supervisor-chinese', { features: ['plan bar', 'supervisor label', 'badge language'],
-        expect: `The same plan bar, its supervisor label now in Chinese: the compass and "主管：${DOCS.title}", the lead's title unchanged. The Chinese characters are drawn as characters, not boxes. "Plan" and the bubble are as before.` });
+        expect: `The same plan bar, its supervisor label now in Chinese: the orange compass and "主管：${DOCS.title}" on the same orange capsule, the lead's title unchanged. The Chinese characters are drawn as characters, not boxes. "Plan" and the bubble are as before.` });
       await setLang(langWas);
       await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
       const narrowLabel = await labelIs(DOCS.title, '1');

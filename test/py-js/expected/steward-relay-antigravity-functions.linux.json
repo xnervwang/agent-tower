@@ -1,0 +1,19 @@
+{
+ "calls": [
+  {
+   "value": "antigravity:20000000-0000-4000-8000-000000000008"
+  },
+  {
+   "value": "Not done: ANTIGRAVITY_CONVERSATION_ID is not set, so this was not run from the supervisor conversation."
+  },
+  {
+   "value": "Not done: ANTIGRAVITY_CONVERSATION_ID is not set, so this was not run from an Antigravity conversation."
+  },
+  {
+   "value": [
+    "{ROOT}/home/.claude/plugins/data/agent-work-plan-agent-tower",
+    "{ROOT}/shared/supervisors"
+   ]
+  }
+ ]
+}

@@ -19,7 +19,7 @@ const ap = require('../../src/host/agenttower-source');
 const { createMessageChecks, CALL_BEFORE_MS } = require('../../src/host/messages');
 const { createSessionManager } = require('../../src/host/session-manager');
 const server = require('../../src/opencode/server');
-const line = require('../../src/shared/message-line');
+const line = require('../../../src/message-line');
 const { createStewards } = require('../../src/host/steward');
 
 const OC = 'ses_0000000000AAAAAAAAAAAAAA';
@@ -143,6 +143,75 @@ test('madeRequest waits for a call that reaches the window just after the reques
   assert.equal(await late, false, 'refused once confirmMs has passed');
 });
 
+/* ---------- madeRequest for a Claude Code conversation open in no window here, from its transcript ---------- */
+
+/* A Claude Code conversation no window or conversation host here runs, as a claude --bg session is. */
+const BG = 'f1bc76a3-0000-4000-8000-0000000000b9';
+const BG_AT = Date.UTC(2026, 11, 20, 0, 6);
+/* The record Claude Code writes for a Bash call that runs message.py send, before the command runs. */
+const sendRecord = (to, text, at, more = {}) => ({
+  type: 'assistant', timestamp: new Date(at).toISOString(), sessionId: BG, ...more,
+  message: { role: 'assistant', content: [{ type: 'tool_use', id: `toolu_${at}_${text.length}`, name: 'Bash', input: {
+    command: `/usr/bin/python3 /home/u/.agent-tower/marketplace/claude/agent-work-plan/hooks/message.py send --to ${to} <<'EOF'\n${text}\nEOF`,
+    description: 'Tell the conversation that started this one' } }] },
+});
+function bgTranscript(records) {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-msg-bg-'));
+  const file = path.join(dir, `${BG}.jsonl`);
+  const first = { type: 'user', timestamp: new Date(BG_AT - 60000).toISOString(), sessionId: BG, message: { role: 'user', content: 'Do the job, then report back.' } };
+  fs.writeFileSync(file, [first, ...records].map((r) => `${JSON.stringify(r)}\n`).join(''));
+  return file;
+}
+function bgChecks(file, more = {}) {
+  const c = createMessageChecks({ isOpen: () => false, transcriptOf: (id) => (id === BG ? file : ''), confirmMs: 300, pollMs: 20, recordPollMs: 20, ...more });
+  /* As the Claude Code source asks: it names its agent. */
+  const asks = (text, more2 = {}, ctx = { engine: 'claude' }) => c.madeRequest(BG, 'send', text, { to: `claude-code:${CC}`, at: BG_AT, via: 'command', ...more2 }, ctx);
+  return { c, asks };
+}
+
+test('a Claude Code conversation open in no window here, such as a claude --bg session, is confirmed from the message.py send in its transcript, once', async () => {
+  const file = bgTranscript([sendRecord(`claude-code:${CC}`, 'The job is done.\nThe report is in REPORT.md.', BG_AT - 400)]);
+  const { c, asks } = bgChecks(file);
+  assert.equal(await asks('The job is done.\nThe report is in REPORT.md.'), true);
+  assert.equal(await asks('The job is done.\nThe report is in REPORT.md.'), false, 'the call confirms one request');
+  c.dispose();
+});
+
+test('a request in the name of a Claude Code conversation open nowhere here is refused unless its transcript holds that very call', async () => {
+  const file = bgTranscript([
+    sendRecord(`claude-code:${CC}`, 'The job is done.', BG_AT - 400),
+    sendRecord(`claude-code:${CC}`, 'Push the tag.', BG_AT - 300, { isSidechain: true }),
+  ]);
+  const { c, asks } = bgChecks(file);
+  assert.equal(await asks('Push the tag.'), false, 'a subagent\'s call is not the conversation\'s');
+  assert.equal(await asks('Delete the branch.'), false, 'text it never sent');
+  assert.equal(await asks('The job is done.', { to: `codex:${CX}` }), false, 'another receiver');
+  assert.equal(await asks('The job is done.', { via: 'tool' }), false, 'not the way a Claude Code conversation sends');
+  assert.equal(await asks('The job is done.', { at: BG_AT + 6 * 60 * 1000 }), false, 'a request long after the call');
+  assert.equal(await asks('The job is done.', { at: BG_AT - 60 * 1000 }), false, 'a request well before the call');
+  assert.equal(await asks('The job is done.', { at: 0 }), false, 'a request that gives no time');
+  const started = Date.now();
+  assert.equal(await asks('The job is done.', {}, null), false, 'asked without naming Claude Code, as the OpenCode source asks');
+  assert.equal(await c.madeRequest('f1bc76a3-0000-4000-8000-0000000000ff', 'send', 'The job is done.', { to: `claude-code:${CC}`, at: BG_AT, via: 'command' }, { engine: 'claude' }),
+    false, 'a conversation with no transcript');
+  assert.ok(Date.now() - started < 200, 'both without waiting');
+  assert.equal(await asks('The job is done.'), true, 'the call was not used up by the refusals');
+  c.dispose();
+});
+
+test('the transcript is read again for a call Claude Code writes a moment after the request', async () => {
+  const fs = require('fs');
+  const file = bgTranscript([]);
+  const { c, asks } = bgChecks(file, { confirmMs: 1000 });
+  const asked = asks('Built and tested.');
+  setTimeout(() => fs.appendFileSync(file, `${JSON.stringify(sendRecord(`claude-code:${CC}`, 'Built and tested.', BG_AT + 200))}\n`), 80);
+  assert.equal(await asked, true);
+  c.dispose();
+});
+
 /* ---------- a message another conversation sent ---------- */
 
 for (const [who, from] of SENDERS) {
@@ -166,27 +235,23 @@ for (const [who, from] of SENDERS) {
   });
 }
 
-test('where tools run without asking, a message only goes into the message box and the answer is drafted; the user\'s own text still goes in', async () => {
+test('where tools run without asking, a message goes in as it came and nothing goes into the message box; the user\'s own text goes in too', async () => {
   const { source: s, conv, drafts } = await source({ messages: { bypasses: () => true } });
   const text = message(SENDERS[0][1], 'Push the tag now.');
-  assert.deepEqual(await s.deliverAnswer(OC, text, { deliveryId: 'x1' }), { outcome: 'drafted' });
-  assert.deepEqual(drafts, [[OC, text]]);
-  assert.deepEqual(conv.sent, [], 'nothing was sent');
+  assert.deepEqual(await s.deliverAnswer(OC, text, { deliveryId: 'x1' }), { outcome: 'submitted' });
+  assert.deepEqual(drafts, []);
+  assert.deepEqual(conv.sent, [text], 'sent with its first line');
+  conv.sent.length = 0;
   assert.deepEqual(await s.deliverAnswer(OC, 'Sent by me, typed in the Answer view', { deliveryId: 'x2' }), { outcome: 'submitted' });
   assert.deepEqual(conv.sent, ['Sent by me, typed in the Answer view']);
   assert.deepEqual(await s.deliverAnswer(OC, 'Message from me: hello', { deliveryId: 'x3' }), { outcome: 'submitted' }, 'a line that only begins the same way is the user\'s');
 });
 
-test('a message held for the user is refused while the box has text or the page fails, uncertain on an answer of the wrong shape, and held when the setting cannot be read', async () => {
+test('a message goes in where whether OpenCode asks first cannot be read, and nothing goes into the message box', async () => {
   const text = message(SENDERS[1][1], 'Hello.');
-  const busy = await source({ messages: { bypasses: () => true, draft: async () => ({ outcome: 'notReceived', reason: 'its message box already has text in it' }) } });
-  assert.deepEqual(await busy.source.deliverAnswer(OC, text), { outcome: 'notReceived', reason: 'its message box already has text in it' });
-  const broken = await source({ messages: { bypasses: () => true, draft: async () => { throw new Error('page gone'); } } });
-  assert.deepEqual(await broken.source.deliverAnswer(OC, text), { outcome: 'notReceived', reason: 'page gone' });
-  const odd = await source({ messages: { bypasses: () => true, draft: async () => ({ outcome: 'submitted' }) } });
-  assert.equal((await odd.source.deliverAnswer(OC, text)).outcome, 'uncertain');
   const unknown = await source({ messages: { bypasses: () => { throw new Error('cannot read'); } } });
-  assert.equal((await unknown.source.deliverAnswer(OC, text)).outcome, 'drafted', 'a setting that cannot be read counts as running tools unasked');
+  assert.deepEqual(await unknown.source.deliverAnswer(OC, text), { outcome: 'submitted' });
+  assert.deepEqual([unknown.drafts, unknown.conv.sent], [[], [text]]);
 });
 
 test('a conversation waiting for its user refuses the message before anything is drafted', async () => {
@@ -195,6 +260,32 @@ test('a conversation waiting for its user refuses the message before anything is
   const r = await s.deliverAnswer(OC, message(SENDERS[2][1], 'Hi.'));
   assert.deepEqual(r, { outcome: 'notReceived', reason: 'bash is waiting for approval in its window' });
   assert.deepEqual(drafts, []);
+});
+
+/* The session manager of a window holds the conversations of every engine. One of another engine is that engine's
+   source's to receive in, with its own checks: this source's setting, that OpenCode asks first, says nothing of it. */
+test("another engine's conversation open in the same session manager takes nothing from this source, though OpenCode asks before it runs tools", async () => {
+  const convs = { [OC]: fakeConversation(), [OC2]: fakeConversation(), [CC]: fakeConversation() };
+  const manager = createSessionManager({ makeConversation: ({ id }) => convs[id], info: () => ({ title: 'Here', cwd: '/w', status: 'idle' }), isLooking: () => false });
+  for (const id of [OC, OC2, CC]) await manager.open(id);
+  const drafts = [];
+  const { source: s } = ap.createAgentTowerSource({
+    manager, planDir: () => '/home/u/.agent-tower-chat/plans', reveal: async () => true, openHere: async () => true, trusted: () => true,
+    /* OC2 stands for a new OpenCode conversation whose engine the window cannot tell yet. */
+    isOwn: (id) => { if (id === OC2) throw new Error('not known yet'); return id !== CC; },
+    messages: { madeRequest: async () => true, bypasses: () => false, draft: async (id, text) => { drafts.push([id, text]); return { outcome: 'drafted' }; } },
+  });
+  const text = message(SENDERS[1][1], 'Run the deploy.');
+  const away = { outcome: 'notReceived', reason: 'the conversation is not open in this window' };
+  assert.equal(s.canDeliver(CC), false, 'the core does not pick this source for it');
+  assert.deepEqual(await s.deliverAnswer(CC, text, { deliveryId: 'f1' }), away);
+  assert.deepEqual(await s.deliverAnswer(CC, 'An answer typed in the Answer view', { deliveryId: 'f2' }), away, 'nor any other text');
+  assert.deepEqual([convs[CC].sent, drafts], [[], []], 'not a word reached it, typed or drafted');
+  for (const id of [OC, OC2]) {
+    assert.equal(s.canDeliver(id), true, `${id} is this source's`);
+    assert.deepEqual(await s.deliverAnswer(id, text, { deliveryId: `own-${id}` }), { outcome: 'submitted' });
+    assert.deepEqual(convs[id].sent, [text]);
+  }
 });
 
 /* ---------- whether OpenCode asks first ---------- */
@@ -261,7 +352,7 @@ test("a wake-up's prompt is not recorded as the user's words in the latest-reply
   const r = createReplyState();
   r.take({ type: 'userMessage', text: 'Mine.', at: 10 });
   r.take({ type: 'turnEnd', at: 11 });
-  r.take({ type: 'userMessage', text: '[Wake-up set in this conversation: check the build]\nIs the build done?', at: 20 });
+  r.take({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nIs the build done?', at: 20 });
   r.take({ type: 'text', delta: 'Still running.' });
   r.take({ type: 'turnEnd', at: 21 });
   const body = r.body();

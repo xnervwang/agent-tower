@@ -1,0 +1,20 @@
+{
+  "id": "claude-monitor-started",
+  "what": "A started Monitor's line on a Claude Code page as the Claude Code panel's new look draws it: while the watch runs, 'Started in the background · 5m timeout · <task>' with Show output at the right end of the line, in the quiet ink and underlined in its colour at 75%, named 'Show output: <description>' for a screen reader, and the words not underlined until the pointer is on them; the task's id in the editor's font; a click on the words opens 'Monitor output' in an editor, the input as JSON, a blank line and what the program said; a click on Show output opens the agent map on the task's details; in Light 2026 the same in its inks, in High Contrast both in the primary ink and the words underlined; once the watch ends Show output hidden in its room and nameless, the words underlined; on the same wide page a declined Edit's Open diff, clicked with the pointer, opens its change in a diff beside the conversation",
+  "steps": [
+    "claude-monitor-started"
+  ],
+  "looks": [
+    "claude-monitor-started-01-runs-dark",
+    "claude-monitor-started-02-show-output",
+    "claude-monitor-started-03-runs-light",
+    "claude-monitor-started-04-ended-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

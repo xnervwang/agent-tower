@@ -1,0 +1,17 @@
+{
+  "id": "claude-ask-keys-fold",
+  "what": "The keys and the folding of a Claude Code question's card over the message box, as the Claude Code panel's new look takes them: Shift, Ctrl and Alt with Right and Left turn the questions, the focus on the answer of the one shown; after a pick the 300 ms before the card goes on stay with the first pick, a second pick being the answer while the mark stays, a header shown meanwhile not ending them so that the card then goes on from the question picked, and Next question cannot be pressed in them after a pick that answered the question; folded with the mouse the focus goes to the message box and a screen reader is told it is back, the card has no cancel button, says Waiting for your answer... and is 38.4px high, Left and Right turn nothing, folded from a key the focus stays on the fold button, and a letter typed on it goes into the message box; Other picked has no fill with the pointer away; Enter on an answer of several just unticked sends without ticking it again, and Enter on one ticked sends it with the others",
+  "steps": [
+    "claude-ask-keys-fold"
+  ],
+  "looks": [
+    "claude-ask-keys-fold-01-folded-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

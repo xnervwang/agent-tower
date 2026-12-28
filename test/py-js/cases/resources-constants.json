@@ -1,0 +1,37 @@
+{
+ "module": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "calls": [
+  {
+   "get": "FORMAT"
+  },
+  {
+   "get": "KINDS"
+  },
+  {
+   "get": "MAX_NOTE"
+  },
+  {
+   "get": "GIT_SECONDS"
+  },
+  {
+   "get": "EXACT_IN_JS"
+  },
+  {
+   "get": "OFF"
+  },
+  {
+   "get": "CLAUDE_SOURCE"
+  },
+  {
+   "get": "PLAN_NAME"
+  }
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

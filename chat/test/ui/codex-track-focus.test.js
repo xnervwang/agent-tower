@@ -23,22 +23,23 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CH = require('../../media/codex-chrome.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
-const SHARED_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const SHARED_CSS = chatText.style();
 const OWN_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
 const FIT = fs.readFileSync(path.join(ROOT, 'media', 'composer-fit.js'), 'utf8');
 
 /* ---- the scrollbar ---- */
 
 test("on a Codex page the log's scrollbar track stops above the bottom bar", () => {
-  assert.equal(CH.trackFootRule(142), 'body[data-agent="Codex"] #log[data-cx-foot="142"]::-webkit-scrollbar-track { margin-bottom: 142px; }');
-  assert.equal(CH.trackFootRule(141.6), 'body[data-agent="Codex"] #log[data-cx-foot="142"]::-webkit-scrollbar-track { margin-bottom: 142px; }', 'whole pixels');
-  assert.equal(CH.trackFootRule(-3), 'body[data-agent="Codex"] #log[data-cx-foot="0"]::-webkit-scrollbar-track { margin-bottom: 0px; }');
-  assert.equal(CH.trackFootRule(undefined), 'body[data-agent="Codex"] #log[data-cx-foot="0"]::-webkit-scrollbar-track { margin-bottom: 0px; }');
-  assert.equal(CH.trackFootRule(5000), 'body[data-agent="Codex"] #log[data-cx-foot="2000"]::-webkit-scrollbar-track { margin-bottom: 2000px; }', 'at most 2000px');
+  assert.equal(CH.trackFootRule(142), 'body[data-look=\"codex\"] #log[data-cx-foot="142"]::-webkit-scrollbar-track { margin-bottom: 142px; }');
+  assert.equal(CH.trackFootRule(141.6), 'body[data-look=\"codex\"] #log[data-cx-foot="142"]::-webkit-scrollbar-track { margin-bottom: 142px; }', 'whole pixels');
+  assert.equal(CH.trackFootRule(-3), 'body[data-look=\"codex\"] #log[data-cx-foot="0"]::-webkit-scrollbar-track { margin-bottom: 0px; }');
+  assert.equal(CH.trackFootRule(undefined), 'body[data-look=\"codex\"] #log[data-cx-foot="0"]::-webkit-scrollbar-track { margin-bottom: 0px; }');
+  assert.equal(CH.trackFootRule(5000), 'body[data-look=\"codex\"] #log[data-cx-foot="2000"]::-webkit-scrollbar-track { margin-bottom: 2000px; }', 'at most 2000px');
   /* chat.css, shared by every page, lets the log run behind the bar and styles its scrollbar, which the track's margin
      needs. */
   assert.match(SHARED_CSS, /#log \{\n\s*flex: 1 1 auto;[\s\S]*?padding: 12px 35px var\(--float-h, var\(--fade\)\) var\(--page-side\);/);
@@ -49,7 +50,7 @@ test("on a Codex page the log's scrollbar track stops above the bottom bar", () 
 test('chat.js passes the bar\'s height to a Codex page each time it lays the bar out, and the page names its rule in one adopted style sheet written once', () => {
   assert.match(PAGE, /if \(log\.style\.paddingBottom !== h\) \{ log\.style\.paddingBottom = h; log\.style\.scrollPaddingBottom = h; \}\n\s*\/\*[^*]*\*\/\n\s*if \(CH\) CH\.trackFoot\(bottom\.offsetHeight\);/,
     'in floatH, beside the log\'s padding under its last row');
-  assert.match(PAGE, /const CH = AGENT === 'Codex' && window\.CodexChrome \?/, 'only a Codex page has CH');
+  assert.match(PAGE, /const CH = LOOK === 'codex' && window\.CodexChrome \?/, 'only a Codex page has CH');
   /* trackFoot run on a stand-in document. */
   const sheets = [];
   class Sheet { constructor() { this.text = ''; this.sets = 0; sheets.push(this); } replaceSync(t) { this.text = t; this.sets++; } }
@@ -136,7 +137,7 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
   assert.match(body, /if \(window\.CodexChrome\.approvalTakesFocus\(document\.activeElement, input\)\) first\.focus\(\{ preventScroll: true \}\);/,
     'from the message box whatever it holds, and from what takes no typed text');
   /* refocusBox puts the focus back in the box; typedAt is set where its text changes. */
-  assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*\}/);
+  assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| \(bgEl\.open && !paneOpen\(\)\) \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*\}/);
   assert.match(PAGE, /input\.addEventListener\('input', \(e\) => \{\n(?:.*\n){3}\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
   /* Enter on the focused answer presses it: the page's own Enter answers only from the empty box or the card itself. */
   assert.match(PAGE, /if \(!card\.contains\(active\) \|\| inTextField\(active\)\) return false;\n\s*return active === card \|\| typeof active\.closest !== 'function' \|\| !active\.closest\(CARD_CONTROLS\);/);
@@ -159,7 +160,9 @@ function askPage(focus) {
     addEventListener(type, f) { (this.on[type] = this.on[type] || []).push(f); },
     focus() { const was = doc.activeElement; if (was === this) return; doc.activeElement = this; for (const f of (was && was.on && was.on.blur) || []) f(); }, ...extra });
   const box = el('textarea', { value: '' });
-  const log = el('div');
+  const logMarks = new Set();
+  const log = el('div', { hasAttribute: (n) => logMarks.has(n), toggleAttribute: (n, on) => { if (on) logMarks.add(n); else logMarks.delete(n); return on; },
+    marks: logMarks });
   const field = el('textarea');
   const nodes = new Map();
   const frames = [];
@@ -180,13 +183,15 @@ function askPage(focus) {
      once the card leaves the dock (dockAsk); `implementBox`: the Implement this plan? card. */
   const asked = { ask: null };
   const implementBox = { hidden: true };
-  const env = { CS: null, nodes, CH: {}, bottom, ctxBox: ringBox, closeCtxBox, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc,
+  const env = { CS: null, nodes, CH: {}, bottom, log, ctxBox: ringBox, closeCtxBox, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc,
     P: { inTextField: (x) => !!x && (x.kind === 'textarea' || x.kind === 'input') },
     input: box, canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH },
     requestAnimationFrame: (f) => frames.push(f), setTimeout: (f) => { timer = f; return 1; }, clearTimeout: () => { timer = null; },
     performance: { now: () => clock.at }, dockedAsk: () => (asked.ask && !asked.ask.sent && !asked.ask.item.decision ? asked.ask : null), dockedCard: () => asked.ask,
     cxFirstAnswers: () => [], implementBox,
     cxShownField: (ask) => (ask ? { querySelector: () => null } : null) };
+  /* What codex-chat.js gives this part of the page through hook(): the stand-ins above. */
+  env.hook = (name) => ({ cxShownField: env.cxShownField, cxFirstAnswers: env.cxFirstAnswers })[name] || null;
   // eslint-disable-next-line no-new-func
   const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}
 return { noteAsks, openPermission, typed: (words) => { input.value = words; typedAt = performance.now(); } };`);
@@ -358,7 +363,8 @@ test('answer() on a Codex page redraws its card as answered, which hides it when
     'at once on a Codex page, after 100 ms otherwise');
   /* fill: an answered request leaves no row once the host says so; on a Codex page, a request answered here goes at
      once if its call has a row. */
-  assert.match(PAGE, /if \(!decided && AGENT === 'Codex' && entry\.sent && !!item\.toolItem && nodes\.has\(item\.toolItem\)\) entry\.el\.hidden = true;/);
+  assert.match(PAGE, /const cxHide = hook\('hideAnswered'\);\n\s*if \(!decided && cxHide\) cxHide\(entry, item\);/);
+  assert.match(PAGE, /function hideAnswered\(entry, item\) \{\n\s*if \(entry\.sent && !!item\.toolItem && nodes\.has\(item\.toolItem\)\) entry\.el\.hidden = true;/);
   /* codex-timeline.js: such a card is not marked open for its keys (cx-asking), nor shown over the next one. */
   const TL = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(TL, /function paintPermission\(entry, item\) \{\n\s*const open = !item\.decision && !entry\.sent;\n[\s\S]*?entry\.el\.classList\.toggle\('cx-asking', open\);/);
@@ -462,7 +468,9 @@ test('a Codex question over the box, and Implement this plan?, take the message 
 });
 
 test('the box over the context ring closes as an approval or a question takes the message box\'s place, the ring going with the box; a folded card leaves it open', () => {
-  const covered = (p) => p.bottom.hasAttribute(CH.APPROVAL_COVERS);
+  /* The log carries the bar's mark, for the rule that stands the request at its foot (codex-chrome.css). */
+  const covered = (p) => { assert.equal(p.log.hasAttribute(CH.APPROVAL_COVERS), p.bottom.hasAttribute(CH.APPROVAL_COVERS), 'the log marked with the bar');
+    return p.bottom.hasAttribute(CH.APPROVAL_COVERS); };
   const p = askPage('box');
   p.ringBox.hidden = false;
   p.noteAsks();
@@ -503,9 +511,12 @@ test('the mark, its rule and the fold button on a Codex page: the box and its ro
   assert.equal(CH.questionCovers({ el: { hidden: false }, askFolded: true }), false, 'folded');
   assert.equal(CH.questionCovers({ el: { hidden: true } }), false, 'its card hidden');
   assert.match(body, /bottom\.toggleAttribute\(CHR\.APPROVAL_COVERS, on\)/, 'marks the bottom bar');
+  assert.match(body, /log\.toggleAttribute\(CHR\.APPROVAL_COVERS, on\)/, 'and the log');
+  assert.match(OWN_CSS, /body\[data-look="codex"\] #log\[data-cx-approval\]::before \{\n\s*content: '';\n\s*order: 1;[\s\S]*?margin-top: auto;\n\}/,
+    'the request at the log\'s foot, with the log\'s own mark rather than a :has() on the body');
   assert.match(PAGE, /fill\(entry, entry\.item\);\n(\s*\/\*[^*]*\*\/\n)?\s*if \(CH\) coverBox\(\);/, 'and again when a card is folded or opened with its button');
-  assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] #composer \{\n\s*display: none;\n\}/, 'the box and its row of buttons, out of the page but not of the document');
-  assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] \.cx-where \{\n\s*margin-bottom: 0;[\s\S]*?border-radius: 16px;\n\}/, 'Work locally on its own');
+  assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\] #composer \{\n\s*display: none;\n\}/, 'the box and its row of buttons, out of the page but not of the document');
+  assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\] \.cx-where \{\n\s*margin-bottom: 0;[\s\S]*?border-radius: 16px;\n\}/, 'Work locally on its own');
   assert.doesNotMatch(SHARED_CSS, /data-cx-approval/, 'nothing in the pages\' shared sheet');
 });
 
@@ -513,12 +524,12 @@ test('while an approval has the message box out of the page, its row keeps its l
   /* codex-chrome.js: the button row of a message box wider than the narrow layout. */
   const i = OWN.indexOf('      const fitWords = () => {');
   assert.ok(i > 0);
-  assert.match(OWN, /const outOfPage = \(\) => row\.getClientRects\(\)\.length === 0;\n\s*let missed = false;\n\s*const fitWords = \(\) => \{\n\s*queued = false;\n\s*if \(outOfPage\(\)\) \{ missed = true; return; \}\n\s*missed = false;\n\s*mark\(\[\]\);/,
+  assert.match(OWN, /const outOfPage = \(\) => row\.getClientRects\(\)\.length === 0;\n\s*let missed = false;\n\s*const fitWords = \(\) => \{\n\s*queued = false;\n\s*if \(outOfPage\(\)\) \{ missed = true; return; \}\n\s*missed = false;\n\s*const was = row\.dataset\.cxIcons \|\| '';\n\s*mark\(\[\]\);/,
     'not laid out while out of the page, and its marks are kept');
-  assert.match(OWN, /if \(outOfPage\(\) \|\| \(row\.clientWidth === width && !missed\)\) return;\n\s*width = row\.clientWidth;\n\s*if \(missed\) fitWords\(\); else later\(\);/,
+  assert.match(OWN, /if \(outOfPage\(\) \|\| \(row\.clientWidth === width && !missed\)\) return;\n\s*width = row\.clientWidth;\n\s*const withPage = [^\n]*;\n\s*if \(missed \|\| withPage\) fitWords\(\); else later\(\);/,
     'out of the page, its width of 0 is not recorded');
   /* composer-fit.js, the narrow box's row. */
-  assert.match(FIT, /const outOfPage = \(\) => !!document\.body && document\.body\.dataset\.agent === 'Codex' && composer\.getClientRects\(\)\.length === 0;/, 'a Codex page\'s box only');
+  assert.match(FIT, /const outOfPage = \(\) => !!document\.body && document\.body\.dataset\.look === 'codex' && composer\.getClientRects\(\)\.length === 0;/, 'a Codex page\'s box only');
   assert.match(FIT, /function fitRow\(\) \{\n\s*boxWait = false;\n\s*if \(outOfPage\(\)\) \{ queued = false; missed = true; return; \}/);
   assert.match(FIT, /if \(outOfPage\(\) \|\| \(composer\.clientWidth === width && !missed\)\) return;\n\s*width = composer\.clientWidth;\n\s*if \(missed\) now\(\);\n\s*else if \(width !== fittedAt\) \{ if \(seen\.some\(\(e\) => e\.target === root\)\) now\(\); else \{ boxWait = true; later\(\); \} \}/,
     'while out of the page its width of 0 is not recorded; when it is back, the observer lays out what it missed at once, and a width it was never laid out at is laid out only with the page\'s root (composer-fit-frame.test.js)');

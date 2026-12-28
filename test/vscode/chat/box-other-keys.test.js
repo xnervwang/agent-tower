@@ -4,7 +4,7 @@
 
 'use strict';
 /* The keys the window step box-other-keys (lib/box-other-keys.js) presses, by system (keysOf): Alt+Enter, and Ctrl+O, F
-   and P with Control on every system, as Claude Code's panel tells them; and that the step reads where each went. */
+   and P with Control on every system, as Claude Code's panel tells them. The step also reads where each went. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -31,7 +31,7 @@ test('the step presses its modified keys through keysOf, and checks where they w
   assert.match(STEP, /if \(!KEYS\.mac\) check\(!reached\(r, 'Ctrl\+o'\) && !shown,/);
   assert.match(STEP, /check\(!!on && !reached\(on, 'Ctrl\+f'\)/);
   assert.match(STEP, /check\(!!up && !reached\(up, 'Ctrl\+p'\)/);
-  /* A file dialog VS Code is given shows in the window, and the setting is put back. */
+  /* VS Code's file dialogs show in the window (files.simpleDialog.enable), and the setting is put back. */
   assert.match(STEP, /const SETTINGS = \[[^\]]*'files\.simpleDialog\.enable'\];/);
   assert.match(STEP, /for \(const k of SETTINGS\) await setting\(k, was\[k\]\)\.catch\(\(\) => \{\}\);/);
 });

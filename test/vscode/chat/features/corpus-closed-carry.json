@@ -1,0 +1,13 @@
+{
+  "id": "corpus-closed-carry",
+  "what": "After the switch from the extensions Agent Tower replaces, Agent Tower's conversation list has a Recently closed section with every conversation Agent Plus's list had under Recently closed before the switch, and the group Agent Plus's list had",
+  "steps": [
+    "corpus-closed-carry"
+  ],
+  "looks": [
+    "corpus-closed-carry-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

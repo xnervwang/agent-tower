@@ -22,8 +22,9 @@
  * Then the step clears the mode used last (the window tests' handle api.test.claudeLastMode; the mode is put back at
  * the end) and runs a program whose Default model's row in its model list leaves supportsAutoMode out while another
  * model runs auto mode (stand-in-profiles/t2-cards-auto-model.js), as Claude Code's panel takes such a model: a new
- * conversation starts in Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, and Auto
- * greyed with "Not available for the selected model" in place of its line, and a click on it picks nothing; Shift+Tab
+ * conversation starts in Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, then Auto
+ * greyed with "Not available for the selected model" in place of its line, then Bypass permissions, which the menu
+ * always has, and a click on Auto picks nothing; Shift+Tab
  * in the message box goes round the three, passing over Auto, each press sent while the program has yet to answer the
  * ones before it (the stand-in keeps its answers to set_permission_mode until the presses are done,
  * CLAUDE_STAND_IN_HOLD), and the page stays on Manual, where the presses came round to, as the answers come; and the
@@ -104,14 +105,18 @@ async function run(t) {
     const kept = await until(async () => { const k = await LC.closedKinds(call); return k.includes('fromDefault') && k.includes('on') ? k : null; }, 5000, 200);
     check(!!kept, 'the extension keeps the default\'s line and the other one closed for the pages opened later', kept || await LC.closedKinds(call));
 
-    // TM5. Keys on the mode pill while its menu is open, as on the panel. A key is pressed in the message box first, so
-    // that the pill shows its focus ring when the focus moves to it from there, as after any key press.
+    // TM5. Keys on the mode pill with its menu open, as on the panel. A key in the message box first, so that the
+    // focus moved to the pill from there shows its ring as after a key.
     await C.key(f, '#input', 'Shift');
     await C.key(f, '#mode', 'Enter');
     const byKeys = await until(async () => { const m = await f.evaluate(readMode); return m.menu ? m : null; }, 5000, 200);
     const order = byKeys ? byKeys.menu.filter((r) => !r.off).map((r) => r.mode) : [];
-    const next = order.length > 1 ? order[(order.indexOf('auto') + 1) % order.length] : '';
-    check(!!byKeys && order.includes('auto') && !!next && next !== 'bypassPermissions', 'Enter on the mode pill opens the Mode menu, which lists auto mode and a mode after it', { menu: byKeys, next });
+    /* Shift+Tab goes round the modes but Bypass permissions, which it passes over in a conversation that has not been
+       in it. */
+    const ring = order.filter((m) => m !== 'bypassPermissions');
+    const next = ring.length > 1 ? ring[(ring.indexOf('auto') + 1) % ring.length] : '';
+    check(!!byKeys && order.includes('auto') && order.includes('bypassPermissions') && !!next && next !== 'bypassPermissions',
+      'Enter on the mode pill opens the Mode menu, auto mode and Bypass permissions in it, a mode other than Bypass permissions after auto mode for Shift+Tab', { menu: byKeys, next });
     await C.key(f, '#mode', 'Shift+Tab');
     const moved = await until(async () => {
       const m = await f.evaluate(readMode);
@@ -119,17 +124,17 @@ async function run(t) {
       return m.mode === next && now2.length === 1 && now2[0].mode === next && now2[0].checked ? m : null;
     }, 5000, 200);
     const onPill = await f.evaluate(() => ({ on: document.activeElement && document.activeElement.id, keys: !!document.activeElement && document.activeElement.matches(':focus-visible') }));
-    check(!!moved && onPill.on === 'mode' && onPill.keys, `Shift+Tab on the mode pill moves auto mode on to the next one (${next}) as in the message box; the menu stays open with that mode checked and the keys stay on the pill`,
+    check(!!moved && onPill.on === 'mode' && onPill.keys, `Shift+Tab on the mode pill moves auto mode on to the next one (${next}) as in the message box, the menu kept open with it checked and the keys left on the pill`,
       { moved: moved || await f.evaluate(readMode), onPill });
     await shot('cards-mode-04-shift-tab', { features: ['claude-mode-line'],
-      expect: 'Over the message box the menu headed "Mode" with "Shift Tab to switch" still open, its rows "Manual", "Accept edits", "Plan" and "Auto"; the check now at the right of "Manual", none at "Auto". The mode pill under the box shows the Manual icon (a raised hand) and has a focus ring round the whole pill.' });
+      expect: 'Over the message box the menu headed "Mode" with "Shift Tab to switch" still open, its rows "Manual", "Accept edits", "Plan", "Auto" and "Bypass permissions", the last one\'s name and icon in red; the check now at the right of "Manual", none at "Auto" or "Bypass permissions". The mode pill under the box shows the Manual icon (a raised hand) and has the keyboard\'s ring round the whole pill.' });
     await C.key(f, '#mode', 'Tab');
     const inRow = await until(() => f.evaluate(() => { const rows = [...document.querySelectorAll('.mode-menu:not([hidden]) .mode-row')]; const a = rows.indexOf(document.activeElement); return a >= 0 ? { a } : null; }), 5000, 200);
-    check(!!inRow && inRow.a === 0, 'Tab on the mode pill moves the keys to the menu\'s first row and the menu stays open', inRow || await f.evaluate(readMode));
+    check(!!inRow && inRow.a === 0, 'Tab on the mode pill takes the keys into the menu, to its first row, the menu kept open', inRow || await f.evaluate(readMode));
     await t.page.keyboard.press('Escape');
     const shut2 = await until(async () => { const m = await f.evaluate(readMode); return !m.menu ? m : null; }, 5000, 200);
     const back2 = await f.evaluate(() => ({ on: document.activeElement && document.activeElement.id, keys: !!document.activeElement && document.activeElement.matches(':focus-visible') }));
-    check(!!shut2 && shut2.mode === next && back2.on === 'mode' && back2.keys, 'Esc from that row closes the menu and gives the keys back to the mode pill, with its ring, leaving the mode as it was',
+    check(!!shut2 && shut2.mode === next && back2.on === 'mode' && back2.keys, 'Esc from that row shuts the menu the keys opened and gives them back to the mode pill, with its ring, the mode as it was',
       { shut: shut2 || await f.evaluate(readMode), back: back2 });
     /* Auto mode again, picked with the pointer. */
     await f.focus('#input');
@@ -198,10 +203,10 @@ async function modelOff(t) {
     const menu = await openMenu(f);
     const picks = menu ? menu.menu.filter((r) => !r.off).map((r) => r.mode) : [];
     const off = menu ? menu.menu.filter((r) => r.off).map((r) => [r.mode, r.name, r.desc]) : [];
-    check(!!menu && same(picks, ['default', 'acceptEdits', 'plan']) && same(off, [['auto', 'Auto', MODEL_OFF]]),
-      `the Mode menu lists Manual, Accept edits and Plan to pick, and Auto greyed with "${MODEL_OFF}" in place of its line`, menu || await f.evaluate(readMode));
+    check(!!menu && same(picks, ['default', 'acceptEdits', 'plan', 'bypassPermissions']) && same(off, [['auto', 'Auto', MODEL_OFF]]),
+      `the Mode menu lists Manual, Accept edits, Plan and Bypass permissions to pick, and Auto greyed with "${MODEL_OFF}" in place of its line`, menu || await f.evaluate(readMode));
     await shot('cards-mode-05-model-off', { features: ['claude-mode-auto-model'],
-      expect: `Over the message box the menu headed "Mode" with "Shift Tab to switch": "Manual" with a check at its right end, "Accept edits" and "Plan", each with its grey line, then "Auto" greyed out, its icon and name dimmer than the others, with "${MODEL_OFF}" as its line. No line about auto mode at the top of the message box; the mode pill shows the Manual icon (a raised hand).` });
+      expect: `Over the message box the menu headed "Mode" with "Shift Tab to switch": "Manual" with a check at its right end, "Accept edits" and "Plan", each with its grey line, then "Auto" greyed out, its icon and name dimmer than the others, with "${MODEL_OFF}" as its line, and last "Bypass permissions" with its icon and name in red. No line about auto mode at the top of the message box; the mode pill shows the Manual icon (a raised hand).` });
     await C.tap(f, '.mode-menu:not([hidden]) .mode-row[data-mode="auto"]');
     await sleep(500);
     const still = await f.evaluate(readMode);
@@ -247,8 +252,8 @@ async function modelOff(t) {
     ({ f } = conv);
     const plain = await said(f);
     const rows = plain ? await openMenu(f) : null;
-    check(!!plain && plain.mode === 'default' && !!rows && same(rows.menu.map((r) => [r.mode, r.off]), [['default', false], ['acceptEdits', false], ['plan', false]]),
-      'where no model in the program\'s list runs auto mode, the Mode menu has Manual, Accept edits and Plan, and no Auto, greyed or not', rows || plain || await f.evaluate(readMode));
+    check(!!plain && plain.mode === 'default' && !!rows && same(rows.menu.map((r) => [r.mode, r.off]), [['default', false], ['acceptEdits', false], ['plan', false], ['bypassPermissions', false]]),
+      'where no model in the program\'s list runs auto mode, the Mode menu has Manual, Accept edits, Plan and Bypass permissions, and no Auto, greyed or not', rows || plain || await f.evaluate(readMode));
     if (rows) await closeMenu(f);
   } finally {
     if (conv) await conv.close().catch(() => {});

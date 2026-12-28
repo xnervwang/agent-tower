@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const { errorOf } = require('../../../src/engines/claude/mapper.js');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const CSS = fs.readFileSync(path.join(__dirname, '../../media/claude-error-ink.css'), 'utf8');
 const ruleOf = (sel) => {
@@ -39,16 +40,16 @@ test('a model that refuses and an HTTP status keep their own kinds', () => {
 });
 
 test('the error\'s first words are in the panel\'s error colour at 500, on any page but a Codex one', () => {
-  const head = ruleOf('body:not([data-agent="Codex"]) .turn-error .error-head');
+  const head = ruleOf('body[data-look="panel"] .turn-error .error-head');
   assert.match(head, /color: var\(--cc-error\);/);
   assert.match(head, /font-weight: 500;/);
 });
 
 test('the Copy icon under the error is the panel\'s own, 16px wide, in the text colour', () => {
-  const box = ruleOf('body:not([data-agent="Codex"]) .turn-error .error-copy > .codicon-copy');
+  const box = ruleOf('body[data-look="panel"] .turn-error .error-copy > .codicon-copy');
   assert.match(box, /width: 16px;/);
   assert.match(box, /height: 16px;/);
-  const face = ruleOf('body:not([data-agent="Codex"]) .turn-error .error-copy > .codicon-copy::before');
+  const face = ruleOf('body[data-look="panel"] .turn-error .error-copy > .codicon-copy::before');
   assert.match(face, /content: '';/);
   assert.match(face, /background: currentColor;/);
   for (const prop of ['-webkit-mask', 'mask']) {
@@ -62,10 +63,10 @@ test('the Copy icon under the error is the panel\'s own, 16px wide, in the text 
 });
 
 test('the error\'s time stays at the start of its first line in a narrow log too, on any page but a Codex one', () => {
-  const meta = ruleOf('body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl > .meta');
+  const meta = ruleOf('body[data-look="panel"] .notice.level-error.turn-error.tl > .meta');
   assert.match(meta, /float: left;/);
   assert.match(meta, /margin-right: 6px;/);
-  const CHAT = fs.readFileSync(path.join(__dirname, '../../media/chat.css'), 'utf8');
+  const CHAT = chatText.style();
   assert.match(CHAT, /@container \(max-width: 600px\) \{\n  \.tl > \.meta \{\n    float: none;/, 'the narrow log\'s rule this one outweighs');
   assert.match(CHAT, /\.turn-error \.error-ways \{\n  clear: both;/, 'Copy and Try again still go under the words');
 });

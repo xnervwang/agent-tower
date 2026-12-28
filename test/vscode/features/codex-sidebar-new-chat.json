@@ -1,0 +1,16 @@
+{
+  "id": "codex-sidebar-new-chat",
+  "what": "Open Codex Sidebar while New Conversation starts another agent: the chat sidebar shows a new Codex conversation's page that starts no Codex thread and has no row in the session list until its first message, whose conversation then takes the sidebar and has its row",
+  "steps": [
+    "cx-sidebar-new-chat"
+  ],
+  "looks": [
+    "cx-sidebar-new-page",
+    "cx-sidebar-first-message"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

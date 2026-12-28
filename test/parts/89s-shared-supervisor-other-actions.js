@@ -5,11 +5,11 @@
 'use strict';
 /*
  * A Claude Code supervisor's --close, --resume and --archive for another agent's conversation, named by its key
- * (shared/plugin/claude/steward-relay.py): each writes its request for the window that shows the supervisor, which
+ * (shared/plugin/claude/steward-relay.js): each writes its request for the window that shows the supervisor, which
  * passes it to Agent Tower, as for a Claude Code conversation; --resume skips the search for a Claude Code
  * conversation's folder, and --archive takes session ids and keys together. An observer's request is refused before
  * anything is written, and so is one for a key whose agent a supervisor cannot act on. A small stand-in for a window
- * answers the requests.
+ * answers the requests; a resume or an open that nothing takes says who would have taken it.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -19,17 +19,16 @@ const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`
 const LEAD = S(1), OBS = S(2), M = S(4);
 const CX = 'codex:019a-Thread1', OC = 'opencode-plus:ses_Managed03', WATCHED = 'codex:Watched2';
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  /* Python on Windows writes each line break of what it prints as \r\n. */
+module.exports = async ({ eq, tmp, root }) => {
+  /* A line break the script prints on Windows may be \r\n. */
   const lf = (s) => String(s).replace(/\r\n/g, '\n');
-  if (!python) { note('no Python 3.7 or later here, so a supervisor\'s close, resume and archive of another agent\'s conversation were not checked'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('other-actions-plugin'), 'hooks');
   fs.mkdirSync(hooks, { recursive: true });
-  for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: tmp('other-actions-config') };
+  for (const f of fs.readdirSync(path.join(shared, 'hooks')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
+  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
+  fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: tmp('other-actions-config') };
 
   const data = tmp('other-actions-data');
   /* The scripts are told it is the folder of the supervisors' table. */
@@ -47,18 +46,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const dir = path.join(data, 'relay');
   fs.mkdirSync(dir, { recursive: true });
 
-  /* Runs steward-relay.py as supervisor `as`; with `answer`, a window takes each request and answers with what it
+  /* Runs steward-relay.js as supervisor `as`; with `answer`, a window takes each request and answers with what it
      returns. Without it, no window takes any request, and the script waits one second instead of its usual time. */
   const relay = async (as, args, { input = '', answer } = {}) => {
     const f = path.join(tmp('other-actions-input'), 'input.txt');
     fs.writeFileSync(f, input);
     const fd = fs.openSync(f, 'r');
-    const quick = ['import importlib.util, sys',
-      'spec = importlib.util.spec_from_file_location("relay", sys.argv[1])',
-      'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-      'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = m.RESUME_WAIT_SECONDS = 1',
-      'sys.exit(m.main(["steward-relay.py"] + sys.argv[2:]))'].join('\n');
-    const kid = cp.spawn(python, answer ? ['-B', path.join(hooks, 'steward-relay.py'), ...args, data] : ['-B', '-c', quick, path.join(hooks, 'steward-relay.py'), ...args, data],
+    const quick = ["const path = require('path');",
+      "const m = require(process.argv[1]), { run_cli } = require(path.join(path.dirname(process.argv[1]), 'pycompat.js'));",
+      'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = m.RESUME_WAIT_SECONDS = m.OPEN_WAIT_SECONDS = m.OPEN_WORKTREE_WAIT_SECONDS = 1;',
+      'run_cli(m.main, { argv: process.argv.slice(2) });'].join('\n');
+    const script = path.join(hooks, 'steward-relay.js');
+    const kid = cp.spawn(process.execPath, answer ? [script, ...args, data] : ['-e', quick, script, ...args, data],
       { env: { ...env, CLAUDE_CODE_SESSION_ID: as }, stdio: [fd, 'pipe', 'pipe'] });
     fs.closeSync(fd);
     let out = '', err = '';
@@ -97,6 +96,26 @@ module.exports = async ({ eq, note, tmp, root }) => {
       '--close of a Codex or OpenCode conversation writes a request for its key, with --confirmed when given, and prints that it was closed');
     eq([busy.code, busy.out], [1, 'Not done: busy: it is working; ask the user, and run --close --confirmed if they still want it closed'],
       'when the window refuses a close because the conversation is busy, the script prints the window\'s reason');
+    const untabbed = await relay(LEAD, ['--close', CX], { answer: () => ({ outcome: 'submitted',
+      reason: 'it had no tab open; it is a temporary conversation, so it is deleted 10 minutes after its turn ends, unless a window opens it first' }) });
+    eq([untabbed.code, untabbed.out], [0, 'Closed: it had no tab open; it is a temporary conversation, so it is deleted 10 minutes after its turn ends, unless a window opens it first.'],
+      'a close of one with no tab prints what closing it did, as the conversation host says it');
+  }
+
+  /* --open whose first message did not go */
+  {
+    const folder = path.dirname(dir);
+    const unsent = await relay(LEAD, ['--open', folder], { input: 'Count the rows.', answer: () => ({ outcome: 'notReceived', reason: 'it waits for the user to approve a command',
+      opened: true, sessionId: '6c000000-0000-4000-8000-0000000000e5', shown: 'none', ticked: true }) });
+    eq([unsent.code, unsent.out.split('\n')], [1, ['Opened a new conversation with no tab, but the message was not sent: it waits for the user to approve a command. '
+      + 'It is now ticked for you in the Supervisor panel. You are its lead supervisor.', 'Session id: 6c000000-0000-4000-8000-0000000000e5']],
+    'one started whose first message did not go is said to be opened, with its session id, so that it is resumed rather than opened again');
+    const why = `no VS Code window has ${folder} as its first folder`;
+    const unshown = await relay(LEAD, ['--open', folder, '--show'], { input: 'Count the rows.', answer: () => ({ outcome: 'submitted', reason: '',
+      sessionId: '6c000000-0000-4000-8000-0000000000e6', shown: 'none', shownWhy: why, ticked: true }) });
+    eq([unshown.code, /^Opened: a new conversation was started and its first message sent\. No tab was opened for it, though one was asked for: (.*?)\. It runs in the background/.exec(unshown.out.split('\n')[0])?.[1] || '',
+      /opened in front/.test(unshown.out)], [0, why, false],
+    'a new one opened with --show whose tab no window opened is answered with no tab and why, not as a tab in front', unshown.out);
   }
 
   /* --resume */
@@ -128,6 +147,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
       /Its tab opened in the background, so the user's window and tab did not change; Agent Tower told the user where it opened, with a Show button\.$/.test(tabbed.out),
       /Its tab opened in front, and its window was brought to the front\.$/.test(showed.out)], [true, true, true],
       'and the answer says whether it opened with no tab, in a tab behind with the user told, or in front', [plain.out, tabbed.out, showed.out]);
+    /* A tab asked for that no window opened: the place that opened it says so and why, and so does the answer. */
+    const why = 'no VS Code window has /work/notes as its first folder';
+    const unshown = await relay(LEAD, ['--resume', CX, '--show'], { input: text, answer: () => ({ outcome: 'submitted', reason: '', opened: true, shown: 'none', shownWhy: why }) });
+    eq([unshown.code, unshown.out], [0, 'Opened: the conversation was opened with no tab, and the message was sent as the user\'s message. No tab was opened for it, though one '
+      + `was asked for: ${why}. It runs in the background, and the user sees it when they open it.`],
+    'a --show whose tab no window opened is answered with no tab and why, not as a tab in front', unshown.out);
     const both = await relay(LEAD, ['--resume', CX, '--tab', '--show'], { input: text });
     const closing = await relay(LEAD, ['--close', CX, '--tab']);
     eq([both.code, both.asked.length, closing.code, closing.asked.length], [2, 0, 2, 0], '--tab with --show, or --tab on another action, is a usage error, and nothing is written');
@@ -151,7 +176,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   /* Refused before a request is written. */
   {
-    const why = `"Port the parser" is led by "Release supervisor" (${LEAD}); you observe it. To act on it, run steward-relay.py --take-lead ${CX} --ask and ask the user.`;
+    const why = `"Port the parser" is led by "Release supervisor" (${LEAD}); you observe it. To act on it, run steward-relay.js --take-lead ${CX} --ask and ask the user.`;
     const runs = [await relay(OBS, ['--close', CX]), await relay(OBS, ['--resume', CX], { input: 'Go on.' })];
     const archived = await relay(OBS, ['--archive', CX]);
     eq([runs.map((r) => [r.code, r.out, r.asked.length]), [archived.code, archived.out, archived.asked.length]],
@@ -167,5 +192,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const untaken = await relay(LEAD, ['--resume', WATCHED]);
     eq([untaken.code, untaken.out.startsWith('Not done: nothing took the request. Agent Tower\'s background process carries out such requests only while agentTower.chat.runInBackground is on')], [1, true],
       'a resume of another agent\'s conversation that nothing takes says so, and who would have taken it');
+    /* The window that shows the supervisor takes an --open, whatever folder it names, and only then looks for the
+       window to open the conversation in; when nothing takes it, the answer says who would have, as for the others. */
+    const folder = tmp('other-actions-open');
+    const said = 'Not done: nothing took the request. Agent Tower\'s background process carries out such requests only while '
+      + 'agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower\'s own chat pages; '
+      + 'otherwise a VS Code window that shows this supervisor carries them out, so it has to be open in a VS Code window. '
+      + 'The VS Code window "Main" shows it but took no request; it may run an older build of Agent Tower, which does not take '
+      + 'requests from this one. Ask the user to reload that window.';
+    const opened = [await relay(LEAD, ['--open', folder], { input: 'Port the reader.' }),
+      await relay(LEAD, ['--open', folder, '--worktree', 'reader'], { input: 'Port the reader.' })];
+    eq(opened.map((r) => [r.code, r.out, r.asked.length]), [[1, said, 1], [1, said, 1]],
+      'an --open that nothing takes, with or without --worktree, says that nothing took it and who would have, not that no window has the folder');
   }
 };

@@ -1,0 +1,25 @@
+{
+ "script": "resume-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": ""
+ },
+ "mask": [
+  "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+00:00"
+ ],
+ "files": {
+  "t.jsonl": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"an ordinary reply\"}]}}\n",
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"Fix the bug\", \"state\": \"doing\"}]}\n",
+  "data/config.json": "{\"extensionMarkers\": [\"{ROOT/}/gone-editor\"]}"
+ },
+ "stdin": {
+  "hook_event_name": "SessionStart",
+  "source": "compact",
+  "session_id": "5e000000-0000-0000-0000-000000000001",
+  "transcript_path": "{ROOT}/t.jsonl",
+  "cwd": "{ROOT}"
+ }
+}

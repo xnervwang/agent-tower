@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "PASS the line is 90% of the full window\nPASS a lower limit the user set is where Codex compacts\nPASS and a higher one changes nothing\nPASS below the first mark nothing is due\nPASS passing the first mark makes it due\nPASS and it is not due again\nPASS the second mark is due once passed\nPASS a compaction re-arms the marks\nPASS one jump past both marks says the higher one\nall checks pass\n"
+}

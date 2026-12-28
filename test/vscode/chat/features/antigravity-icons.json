@@ -1,0 +1,16 @@
+{
+  "id": "antigravity-icons",
+  "what": "Antigravity's magenta A, never the grey letter, in the four places that draw an agent's icon for a conversation: its chat tab, its session list row, the New bar's agent button and menu, and the Supervisor panel",
+  "steps": [
+    "antigravity-icons"
+  ],
+  "looks": [
+    "antigravity-icons-01-tab-dark",
+    "antigravity-icons-02-list-dark",
+    "antigravity-icons-03-tab-light",
+    "antigravity-icons-04-list-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

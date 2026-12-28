@@ -1,0 +1,241 @@
+{
+ "calls": [
+  {
+   "value": "5e000000-0000-0000-0000-0000000000ab"
+  },
+  {
+   "value": "5e000000-0000-0000-0000-0000000000ab"
+  },
+  {
+   "value": "5e000000-0000-0000-0000-0000000000ab"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "codex:019a-ABC_def"
+  },
+  {
+   "value": "opencode-plus:ses_AbC"
+  },
+  {
+   "value": "opencode-plus:ses_AbC"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "abcdef01"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "12345678"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "abcdef01"
+  },
+  {
+   "value": "codex:abc"
+  },
+  {
+   "value": "zz:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "value": "zz:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:x"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": [
+    "codex",
+    "abc"
+   ]
+  },
+  {
+   "value": [
+    "codex",
+    "abc"
+   ]
+  },
+  {
+   "value": [
+    "claude-code",
+    "abcdef01"
+   ]
+  },
+  {
+   "value": [
+    "claude-code",
+    "abc"
+   ]
+  },
+  {
+   "value": [
+    "claude-code",
+    "zz:a b"
+   ]
+  },
+  {
+   "value": [
+    "claude-code",
+    "Up:x"
+   ]
+  },
+  {
+   "value": "5e000000-0000-0000-0000-000000000001"
+  },
+  {
+   "value": "x.y"
+  },
+  {
+   "value": ".hidden"
+  },
+  {
+   "value": "plain"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "d"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "row",
+    "3",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "row",
+    "3.1.2",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "row",
+    "3\n",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "session",
+    "5e000000-0000-0000-0000-0000000000ab",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "session",
+    "5e000000-0000-0000-0000-0000000000ab",
+    "A title with space"
+   ]
+  },
+  {
+   "value": [
+    "session",
+    "codex:abc",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "session",
+    "codex:abc",
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   ]
+  },
+  {
+   "value": [
+    "session",
+    "codex:abc",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "session",
+    "codex:q",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 2
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 3
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

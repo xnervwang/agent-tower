@@ -15,10 +15,12 @@ const path = require('path');
 const O = require('../../media/agent-own.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const BLOCKED = 'UserPromptSubmit operation blocked by hook:\n  [~/.claude/hooks/no-secrets.sh]: The message names a key\n\nOriginal prompt: deploy with key AKIA';
 
@@ -44,7 +46,7 @@ test('on a Claude Code page a blocked message is three lines, in the inks and th
     assert.ok(at >= 0, `${sel} has a rule`);
     return CSS.slice(at, CSS.indexOf('}', at));
   };
-  const P = 'body:not([data-agent="Codex"]) .notice.level-warning';
+  const P = 'body[data-look="panel"] .notice.level-warning';
   assert.match(rule(`${P} .blocked-head .codicon`), /color: var\(--cc-warning-mark, var\(--vscode-editorWarning-foreground\)\);/);
   const title = rule(`${P} .blocked-title`);
   assert.match(title, /color: var\(--at-ink-strong\);/);
@@ -55,7 +57,7 @@ test('on a Claude Code page a blocked message is three lines, in the inks and th
   const source = rule(`${P} .blocked-source`);
   assert.match(source, /color: var\(--at-ink-quiet\);/);
   assert.match(source, /font-size: 1em;/, "the hook at the chat's size");
-  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'command-odd.css'), 'utf8'), /body:not\(\[data-agent="Codex"\]\) \{[^}]*--cc-warning-mark: #e1c08d;/,
+  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'command-odd.css'), 'utf8'), /body\[data-look="panel"\] \{[^}]*--cc-warning-mark: #e1c08d;/,
     'the warning colour is defined for these pages');
 });
 
@@ -99,7 +101,7 @@ test('a model the model box switched to between turns is a line across the log n
   const typed = s.items.find((it) => it.kind === 'other');
   assert.equal(typed.switchedTo, undefined);
   assert.equal(O.otherStyle(typed), 'line');
-  assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'switch-line'\);\n\s*entry\.lineLabel = el\('span', 'switch-label'\);\n\s*if \(AGENT !== 'Codex'\) openableSwitch\(entry\);\n\s*entry\.el\.append\(el\('span', 'switch-wave'\), entry\.lineLabel, el\('span', 'switch-wave'\)\);/);
+  assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'switch-line'\);\n\s*entry\.lineLabel = el\('span', 'switch-label'\);\n\s*if \(LOOK === 'panel'\) openableSwitch\(entry\);\n\s*entry\.el\.append\(el\('span', 'switch-wave'\), entry\.lineLabel, el\('span', 'switch-wave'\)\);/);
   assert.match(PAGE, /put\(entry\.lineFull \|\| entry\.lineLabel, `Switched to \$\{named \|\| \(known && listedName\(known\)\) \|\| said \|\| P\.modelLabel\(id\)\}`\);/);
   assert.match(PAGE, /const listedName = \(m\) => \(m\.description \? C\.modelWords\(m\.name, m\.description\)\.name : m\.name\);/, 'named as its row in the model list names it');
   const C = require('../../media/composer.js');
@@ -210,11 +212,11 @@ test("a Claude Code reply's figures: cost to three places below a dollar, the mo
 });
 
 test("a Claude Code call's row as Claude Code's panel draws it: a blue dot while it waits, its name unbolded, a shell call as $ command, a new file as +N", () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tl\.state-running\.waiting::before, body:not\(\[data-agent="Codex"\]\) \.tool\.asking::before \{\n\s*background: var\(--cc-waiting-mark\);/);
+  assert.match(CSS, /body\[data-look="panel"\] \.tl\.state-running\.waiting::before, body\[data-look="panel"\] \.tool\.asking::before \{\n\s*background: var\(--cc-waiting-mark\);/);
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool-head \.tool-name \{\n\s*font-weight: 400;/);
   assert.match(CSS, /\.tool\.cc-shell \.tool-in pre::before \{\n\s*content: '\$ ';/);
   assert.match(PAGE, /const ccShell = P\.isShell\(item\.name\) && prompt == null;/, 'on an OpenCode and a Codex page too');
-  assert.match(PAGE, /if \(change\.kind === 'write' && AGENT === 'Codex'\)/, "a new file's row is +N in Claude Code's words, also on an OpenCode page, its line count on a Codex page");
+  assert.match(PAGE, /const cxWrite = change\.kind === 'write' && typeof hook === 'function' \? hook\('writeLabel'\) : null;/, "a new file's row is +N in Claude Code's words, also on an OpenCode page, its line count on a Codex page");
 });
 
 test("a Claude Code turn in progress reads as one of Claude Code's verbs, or of the words the settings list, picked again as the turn goes on", () => {
@@ -250,11 +252,16 @@ test("the working line counts the turn's time as the new look does: its waits fo
   assert.deepEqual(P.turnWorked(w.kept, undefined, false, 31000), { kept: null, ms: 0 });
   assert.deepEqual([4999, 5000, 59999, 60000, 125000, 3599000, 3600000, 3780000].map(P.workedWords), ['', '5s', '59s', '1m 0s', '2m 5s', '59m 59s', '1h 0m', '1h 3m']);
   assert.deepEqual([0, 1999, 2000, 4999, 5000, 9999, 10000, 15000].map(P.verbSlot), [0, 0, 1, 1, 2, 2, 3, 4]);
-  assert.ok(PAGE.includes("worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow());"));
+  /* With the waits the head says the turn had (view-model.js head turnWaitedMs, turnWaitingSince), those count, not
+     what this page saw: a page opened while a question waits, or after one, counts the waits from before it. */
+  assert.equal(P.turnWorked(null, 1000, true, 90000, { turnWaitedMs: 0, turnWaitingSince: 3000 }).ms, 2000, 'a page opened long into a wait');
+  assert.equal(P.turnWorked(null, 1000, false, 95000, { turnWaitedMs: 87000, turnWaitingSince: null }).ms, 7000, 'and once it is answered');
+  assert.equal(P.turnWorked(null, 1000, false, 4000, { turnWaitedMs: 0, turnWaitingSince: null }).ms, 3000);
+  assert.ok(PAGE.includes("worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow(), head);"));
   assert.ok(PAGE.includes("if (w.dots.parentNode !== statusEl) {\n      statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);"), 'the dots are made once and swell on');
   assert.match(CSS, /\nbody #status\.working::before \{\n\s*content: none;/, 'no spinner but the dots, on every agent\'s page');
   assert.match(CSS, /#status \.st-dots i \{[^}]*animation: st-dot 1\.44s ease-in-out infinite;/);
-  assert.match(CSS, /\nbody #status\.working \{[^}]*--st-dots: #ff8a5b;/, "in the icon's orange");
+  assert.equal(resolve((/\nbody #status\.working \{[^}]*--st-dots: ([^;]+);/.exec(CSS) || [])[1]), colour('claude-code', 'icon'), "in the icon's orange");
 });
 
 test("once a Claude Code conversation's program runs, the model it applies names the pill before the first message; a described model has its line", async () => {
@@ -312,6 +319,13 @@ test("the Other row of Claude Code's question card is a text box, and once it is
   assert.match(PAGE, /entry\.form\.querySelectorAll\('\.q-option input:not\(:checked\):not\(\.q-other\)'\)\.length/, 'Show all options counts the choices left out, not the box');
 });
 
+test("an answered Claude Code question folds the choices left out behind Show all options only from two of them, its Other row not counted, as the panel's does", () => {
+  assert.match(PAGE, /const unpicked = decided \? entry\.form\.querySelectorAll\('\.q-option input:not\(:checked\):not\(\[data-bool\]\):not\(\[data-other\]\):not\(\.q-other\)'\)\.length : 0;/,
+    'the Other row\'s own pick is no choice: a question of two options with one picked shows both, as the Claude Code panel does');
+  assert.match(PAGE, /function paintAllOptions\(entry, decided, unpicked\) \{\n\s*const folds = unpicked > 1;/, 'folded from two left out');
+  assert.match(CSS, /body \.question\.settled \.q-other-row:not\(:has\(input:checked\)\) \{/, 'and an Other row not picked stays hidden when every choice shows');
+});
+
 test("an answered Claude Code question whose answer is words of the user's own shows its Other row picked", () => {
   assert.match(PAGE, /pick\.dataset\.other = f\.otherKey;/);
   assert.match(PAGE, /Object\.assign\(i, A\.answeredInput\(i, item\.answer, item\.requestId\)\)/, 'the form is filled as media/asks.js says');
@@ -319,4 +333,18 @@ test("an answered Claude Code question whose answer is words of the user's own s
   const other = { name: 'r1:q0', type: 'radio', value: '', dataset: { other: 'q0_custom' } };
   assert.deepEqual(A.answeredInput(other, { q0_custom: 'Mint tea' }, 'r1'), { checked: true });
   assert.deepEqual(A.answeredInput(other, { q0: 'Tea', q0_custom: '  ' }, 'r1'), { checked: false }, 'only words of the user\'s own pick it');
+});
+
+test("a Claude Code question whose options have previews shows the picked one's beside the options, below them on a narrow page, its header kept, as the panel's card does", () => {
+  assert.match(PAGE, /if \(cc && f\.options\.some\(\(o\) => o\.preview\)\) \{/, 'a field with previews gets the pane');
+  assert.match(PAGE, /box\.classList\.add\('q-has-preview'\);/);
+  /* The card's classes are written anew at each fill (className), so the header's cut reads the field's class. */
+  assert.match(PAGE, /const open = !!entry\.askOneTab && !entry\.askFolded && !card\.querySelector\('\.q-field\.q-has-preview'\)/, 'its one header is not cut away');
+  assert.doesNotMatch(PAGE, /entry\.el\.classList\.add\('q-has-preview'\)/, 'no class on the card, which its next fill would take away');
+  const LOOK_CSS = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'claude-look.css'), 'utf8');
+  assert.match(LOOK_CSS, /\.question\.cc-ask \.q-field\.q-has-preview \{\s*display: flex;\s*flex-direction: column;/, 'on a narrow page one column, the preview under the options');
+  assert.match(LOOK_CSS, /@media \(min-width: 576px\) \{\s*body\[data-look="panel"\] \.question\.cc-ask \.q-field\.q-has-preview \{\s*display: grid;\s*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 3fr\);\s*column-gap: 12px;/, 'from 576px two columns, two fifths for the question and its options, three for the preview, as the panel lays them');
+  assert.match(LOOK_CSS, /\.q-field\.q-has-preview > legend \{\s*float: left;/, 'the question floated into the grid, so that it stands in the first column');
+  assert.match(LOOK_CSS, /\.question\.cc-ask \.q-preview \{[^}]*border: 1px solid var\(--vscode-editorWidget-border, transparent\);[^}]*background: var\(--vscode-textCodeBlock-background/, 'the preview a box of its own, as the panel draws it');
+  assert.match(LOOK_CSS, /\.question\.settled \.q-preview \{\s*display: none;/, 'and the answered row shows the answer alone, as the panel\'s does');
 });

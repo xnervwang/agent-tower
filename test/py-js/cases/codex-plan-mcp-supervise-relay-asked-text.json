@@ -1,0 +1,27 @@
+{
+ "agent": "codex",
+ "script": "plan-mcp",
+ "args": [],
+ "env": {
+  "CODEX_HOME": "{ROOT}/codexhome",
+  "CODEX_THREAD_ID": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+  "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "CLAUDE_CODE_SESSION_ID": "",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+ },
+ "stdin": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"supervise_relay\",\"arguments\":{\"thread\":\"019a0000-0000-7000-8000-00000000c0d1\",\"to\":\"codex:019a0000-0000-7000-8000-00000000c0d2\",\"text\":\"hi\",\"asked\":\"yes\"}}}\n",
+ "files": {
+  "sup/stewards.json": "{\n \"version\": 5,\n \"stewards\": {\n  \"codex:019a0000-0000-7000-8000-00000000c0d1\": {\n   \"manages\": [\n    \"44444444-0000-4000-8000-444444444444\",\n    \"codex:019a0000-0000-7000-8000-00000000c0d2\"\n   ],\n   \"at\": 1,\n   \"title\": \"Codex supervisor\",\n   \"names\": {\n    \"44444444-0000-4000-8000-444444444444\": \"Fix the build\",\n    \"codex:019a0000-0000-7000-8000-00000000c0d2\": \"Port the parser\"\n   },\n   \"paths\": {\n    \"codex:019a0000-0000-7000-8000-00000000c0d2\": \"{ROOT}/codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d2.json\"\n   }\n  }\n },\n \"leads\": {\n  \"codex:019a0000-0000-7000-8000-00000000c0d2\": {\n   \"lead\": \"codex:019a0000-0000-7000-8000-00000000c0d1\",\n   \"term\": 1,\n   \"at\": 1,\n   \"why\": \"first\"\n  }\n }\n}\n",
+  "codexhome/plugins/data/agent-work-plan-agent-tower/019a0000-0000-7000-8000-00000000c0d2.json": "{\"format\": 1, \"nodes\": [{\"state\": \"doing\", \"title\": \"parse the grammar\", \"since\": \"2020-01-01T00:00:00+00:00\"}, {\"state\": \"waiting\", \"title\": \"pick a library\", \"waitingOn\": \"user\", \"question\": \"Which parser library?\", \"since\": \"2020-01-01T00:00:00+00:00\"}]}\n"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ]
+}

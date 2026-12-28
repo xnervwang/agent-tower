@@ -1,0 +1,22 @@
+{
+  "id": "cx-dual-open-official",
+  "what": "One Codex conversation open on Codex's own page and in an Agent Tower tab at once, on one Codex home and the codex of Codex's extension: the side that does not hold it shows its history and sends nothing, its Stop stops nothing there, a goal change there is refused saying where it is open, each side shows what the other sent once it ends, the tab opens it by itself once Codex's page lets go, and the rollout, codex exec resume and the tab opened again read every message back in order",
+  "steps": [
+    "cx-dual-open-official"
+  ],
+  "looks": [
+    "cx-dual-open-official-01-held",
+    "cx-dual-open-official-02-tower"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.openConversation",
+    "agentTower.chat.setGoal",
+    "agentTower.chat.pauseGoal",
+    "agentTower.chat.resumeGoal",
+    "agentTower.chat.clearGoal"
+  ],
+  "views": []
+}

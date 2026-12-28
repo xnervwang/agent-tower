@@ -1,0 +1,52 @@
+{
+ "calls": [
+  {
+   "value": false
+  },
+  {
+   "value": "1767225600.5"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "1767225600"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "10000000000000000"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "0.1"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "a b"
+  },
+  {
+   "value": "﻿x"
+  },
+  {
+   "value": "a\nb\nc"
+  }
+ ]
+}

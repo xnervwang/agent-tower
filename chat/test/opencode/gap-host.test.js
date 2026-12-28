@@ -137,6 +137,12 @@ function effortSetup(t, script) {
 }
 const effortOf = (h) => (h.options().find((o) => o.id === 'effort') || {}).value;
 const sets = (a) => a.received.filter((m) => m.method === 'session/set_config_option').map((m) => `${m.params.configId}=${m.params.value}`);
+/* Until OpenCode stand-in `agent` has been given a message: the turn of a message runs from send() on, and its message
+   goes to OpenCode once the check that no `opencode run` writes the conversation is in (src/opencode/index.js send()),
+   which reads /proc in a child process. */
+async function prompted(agent) {
+  for (let i = 0; i < 500 && !agent.received.some((m) => m.method === 'session/prompt'); i++) await new Promise((r) => setTimeout(r, 10));
+}
 
 test('the chosen effort is set again after a model change if the new model offers it, and OpenCode reports it', async (t) => {
   const { GROK, HAIKU, script } = effortScript();
@@ -176,7 +182,7 @@ test('a model chosen while a turn runs is set before the next message', async (t
   const h = await oc.openSession(ORIGINAL, { cwd: CWD });
   assert.equal(h.getModel(), GROK);
   const first = h.send('Still retrying.');
-  await new Promise((r) => setTimeout(r, 50));
+  await prompted(agents[0]);
   await h.setModel(GLOBAL);
   assert.deepEqual(sets(agents[0]), [], 'not while the turn runs');
   h.abort();
@@ -242,7 +248,7 @@ test('a model picked on OpenCode 1 while a turn runs is saved after the turn end
   const a = windowsOn(t, V1, held)();
   const h = await a.oc.openSession(ORIGINAL, { cwd: CWD });
   const first = h.send('Still retrying.');
-  await new Promise((r) => setTimeout(r, 50));
+  await prompted(a.agents[0]);
   await h.setModel(HAIKU);
   h.abort();
   await first;
@@ -268,7 +274,7 @@ test('an effort preferred for a model chosen while a turn runs is set with the m
   const { oc, agents } = effortSetup(t, held);
   const h = await oc.openSession(ORIGINAL, { cwd: CWD });
   const first = h.send('Still retrying.');
-  await new Promise((r) => setTimeout(r, 50));
+  await prompted(agents[0]);
   await h.setModel(HAIKU);
   h.preferEffort('high');
   assert.deepEqual(sets(agents[0]), [], 'not while the turn runs');

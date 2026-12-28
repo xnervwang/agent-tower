@@ -9,7 +9,7 @@
  * fake backend:
  *
  *   rows       the conversations of the window's folder: the one open here with the solid blue stripe, those closed here
- *              in Recently closed and with the grey stripe in Ungrouped, one without a message left out.
+ *              in Recently closed and placed as closed in Ungrouped, one without a message left out.
  *   dots       each of the five, from what another VS Code window reports of its conversations (the window states
  *              chat/src/host/window-states.js reads) and from the plans' questions; one open in that window is dimmed,
  *              and its hover names the window.
@@ -54,7 +54,16 @@ function create({ page, call, until, sleep }) {
     return { source: key[0] || '', id: key[1] || '', title: r.querySelector('.sl-title').textContent, section: sec ? sec.dataset.key : '',
       dot: r.dataset.dot, stripe: r.dataset.stripe, dim: r.classList.contains('sl-elsewhere'), shown: !!r.offsetParent && !r.closest('.sl-hidden'),
       marks: r.querySelector('.sl-marks').textContent, time: (r.querySelector('.sl-time') || {}).textContent || '',
-      pinned: !!r.querySelector('.sl-pinned') && !r.querySelector('.sl-pinned').classList.contains('sl-hidden') };
+      pinned: !!r.querySelector('.sl-pinned') && !r.querySelector('.sl-pinned').classList.contains('sl-hidden'),
+      /* The alarm clock before the title of a conversation a scheduled task will send to (src/page/session-row.js). */
+      alarm: !!r.querySelector('.sl-alarm') && !r.querySelector('.sl-alarm').hidden && !!r.querySelector('.sl-alarm svg'),
+      alarmTip: (r.querySelector('.sl-alarm') || {}).title || '' };
+  }));
+  /* Each alarm clock shown before a row's title: its size, the fill of its body, and whether the page is in a light
+     theme. */
+  h.clocks = () => h.sl.evaluate(() => [...document.querySelectorAll('.sl-row .sl-alarm:not([hidden]) svg.sl-clock')].map((s) => {
+    const b = s.getBoundingClientRect(), body = s.querySelector('.sl-al-body');
+    return { w: Math.round(b.width), h: Math.round(b.height), body: body ? getComputedStyle(body).fill : '', light: document.body.classList.contains('vscode-light') };
   }));
   h.wait = (fn, ms = 15000) => until(async () => { const r = await h.rows().catch(() => null); return r && fn(r) ? r : null; }, ms);
   h.find = (rs, id, section) => (rs || []).find((r) => r.id === id && (!section || r.section === section));
@@ -68,8 +77,9 @@ function create({ page, call, until, sleep }) {
   }), 5000);
   h.item = (label, sub = false) => h.sl.locator(sub ? '.sl-ctx-sub .sl-ctx-item' : '.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item').filter({ hasText: label }).first();
   /* The filter button's menu: choose() opens it unless it is open and ticks or unticks each choice named ('active',
-     'needs', 'working', 'completed', 'open', 'closed', 'pinned'); count() reads a choice's count while it is open;
-     done() closes it. */
+     'needs', 'working', 'completed', 'open', 'closed', 'pinned', 'scheduled'); count() reads a choice's count while it is
+     open, and ticked() whether it is ticked; done() closes it. */
+  h.ticked = (k) => h.sl.evaluate((k) => { const b = document.querySelector(`.sl-ctx-filter [data-filter="${k}"]`); return b ? b.getAttribute('aria-checked') === 'true' : null; }, k).catch(() => null);
   h.choose = async (...ks) => {
     if (!await h.sl.evaluate(() => !!document.querySelector('.sl-ctx-filter'))) await h.sl.locator('.sl-tools .sl-tool').click();
     for (const k of ks) await h.sl.locator(`.sl-ctx-filter [data-filter="${k}"]`).click();
@@ -78,6 +88,16 @@ function create({ page, call, until, sleep }) {
   h.done = async () => { for (let i = 0; i < 3 && await h.sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape'); };
   h.act = async (id, what, section) => { const r = h.row(id, section); await r.hover(); await r.locator(`.sl-act[data-act="${what}"]`).click(); await h.away(); };
   h.hover = () => h.sl.evaluate(() => { const x = document.querySelector('.sl-hover'); return x && !x.classList.contains('sl-hidden') ? x.textContent : ''; });
+  /* The words of the hover of row `id` (outside Recently closed), which name each place it is open in, for the detail
+     of a failed check; '' when the row is not there or no hover came. */
+  h.hoverOf = async (id) => {
+    try {
+      await h.row(id).hover({ timeout: 3000 });
+      const tip = await until(async () => (await h.hover()) || null, 4000, 200);
+      await h.away();
+      return tip || '';
+    } catch (_) { return ''; }
+  };
   h.notice = () => h.sl.evaluate(() => [...document.querySelectorAll('.sl-notice')].filter((n) => n.offsetParent).map((n) => ({ text: n.querySelector('.sl-note-text').textContent,
     buttons: [...n.querySelectorAll('.sl-note-btn')].map((b) => b.textContent) })));
   h.box = () => page.locator(SIDEBAR);
@@ -120,6 +140,33 @@ function create({ page, call, until, sleep }) {
     return null;
   }, 30000);
   h.closeLoaded = async (id) => { await h.loaded(id); return h.close(id); };
+  /* The agent the New bar starts conversations in now, by the label of its button. */
+  h.newAgent = () => h.sl.evaluate(() => {
+    const b = document.querySelector('.sl-new-agent');
+    const m = /start in (.+?)\. Click/.exec((b && (b.getAttribute('aria-label') || b.title)) || '');
+    return m ? m[1] : '';
+  }).catch(() => '');
+  /* A new conversation of agent `label` (as the New bar's menu names it) from New in tab, the bar's hourglass left as it
+     is: the session id of the tab it opens in front, once its page has loaded, or '' when none came. A step can send it
+     its first message with api.test.send under that id, as lib/temp-mark.js does; a Codex page opened by New Codex
+     Conversation waits for its first message instead, which starts another conversation in its tab (lib/cx-firstsend.js). */
+  h.newIn = async (label) => {
+    if (!await h.show()) return '';
+    if ((await h.newAgent()) !== label) {
+      await h.sl.locator('.sl-new-agent').click();
+      const agents = await h.menu();
+      if (!agents || !agents.includes(label)) { await page.keyboard.press('Escape'); return ''; }
+      await h.item(label).click();
+      if (!await until(async () => ((await h.newAgent()) === label ? true : null), 5000)) return '';
+    }
+    const tabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom).map((t) => t.input.uri.path.split("/")[1]);').catch(() => []);
+    const before = await tabs();
+    const was = await h.frontId().catch(() => '');
+    await h.sl.locator('.sl-new-half[data-where="tab"]').click();
+    const id = await until(async () => { const f = await h.frontId().catch(() => ''); return f && f !== was && !before.includes(f) ? f : null; }, 30000);
+    if (id) await h.loaded(id).catch(() => null);
+    return id || '';
+  };
   /* The side bar's width, dragged by its edge. */
   h.width = async (want) => {
     const edge = await page.evaluate(() => {
@@ -209,7 +256,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     if (!rows) return;
     const closed = rows.filter((r) => ours(r) && r.section === 'closed').map((r) => r.id);
     check(made.every((id) => closed.includes(id)) && made.every((id) => (h.find(rows, id, 'ungrouped') || {}).stripe === 'closed'),
-      'those closed here are in Recently closed too, and have the grey stripe in Ungrouped', rows.filter((r) => made.includes(r.id)).map((r) => [r.title, r.section, r.stripe]));
+      'those closed here are in Recently closed too, and are placed as closed in Ungrouped', rows.filter((r) => made.includes(r.id)).map((r) => [r.title, r.section, r.stripe]));
     const listed = (await ext('return api.test.source.listSessions({ folders: [arg] });', folder)) || { sessions: [] };
     const blank = listed.sessions.filter((s) => s.kind === 'empty').map((s) => s.sessionId);
     check(!blank.length || !rows.some((r) => blank.includes(r.id)), 'a conversation without a message is left out while background conversations are hidden', { blank });
@@ -232,7 +279,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await changed();
     const dots = await h.wait((r) => [['green', green], ['greenRing', ring], ['red', permission], ['red', red], ['green', askRun]].every(([d, id]) => (h.find(r, id, 'ungrouped') || {}).dot === d)
       && [green, ring, permission, askRun].every((id) => (h.find(r, id, 'ungrouped') || {}).dim), 20000);
-    check(!!dots, 'the dot on each of the five OpenCode rows: green for a running turn (and for a plan question during a turn, as the tab draws it), a green ring for background work only, and red for a waiting permission and for a plan question after the turn stopped',
+    check(!!dots, 'the dot on each of the five OpenCode rows: green for a running turn and, as the tab draws it, for a plan question during a turn; a green ring for background work only; red for a waiting permission and for a plan question after the turn stopped',
       (dots || await h.rows()).filter((r) => made.includes(r.id)).map((r) => [r.title, r.dot, r.stripe, r.dim]));
     check(!!dots && [green, ring, permission, askRun].every((id) => h.find(dots, id, 'ungrouped').stripe === 'elsewhere') && !h.find(dots, red, 'ungrouped').dim,
       'the four open in the other VS Code window are dimmed with the outlined stripe, their dots kept; the one not open anywhere is not dimmed');
@@ -356,14 +403,18 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
         part: SIDEBAR });
       await h.head('OpenCode work').click({ button: 'right' });
       await h.item('Delete Group').click();
-      await h.wait((r) => h.find(r, permission, 'ungrouped'));
+      /* A group that holds conversations goes only once VS Code's modal box is answered (src/session-list.js). */
+      const asked = await until(() => page.evaluate(() => { const d = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return d ? d.innerText : null; }), 8000);
+      check(!!asked && asked.includes('OpenCode work') && /moves to Ungrouped/.test(asked), 'Delete Group asks first, naming the group and saying its conversation moves to Ungrouped', asked);
+      await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Delete$/ }).first().click().catch(() => {});
+      check(!!await h.wait((r) => h.find(r, permission, 'ungrouped')), 'and once it is answered, the group goes and its conversation is back in Ungrouped');
     } else check(false, 'New Group makes a group named as typed');
 
     // Recently closed and Find Conversation.
     await h.expand('Recently closed');
     await h.away();
     await shot('06k-sessions-closed', { features: ['recently closed'],
-      expect: 'A RECENTLY CLOSED section with a clock icon near the top of the list, expanded, listing OpenCode conversations whose tabs closed in this window, the latest first, each with "closed now" or "closed Nm" at the right and a solid grey stripe at its start; their rows in Ungrouped have that stripe too.',
+      expect: 'A RECENTLY CLOSED section with a clock icon near the top of the list, expanded, listing OpenCode conversations whose tabs closed in this window, the latest first, each with "closed now" or "closed Nm" at the right and no stripe at its start; their rows in Ungrouped have no stripe either.',
       part: SIDEBAR });
     await h.row(permission, 'closed').click();
     await h.away();

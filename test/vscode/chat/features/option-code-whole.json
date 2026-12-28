@@ -1,0 +1,20 @@
+{
+  "id": "option-code-whole",
+  "what": "An option written as inline code in a reply on the Claude Code, Codex and OpenCode pages, kept from breaking after its hyphens as the Claude Code panel keeps it: in a narrow table `--month` stays on one line and the table scrolls in its box; in a paragraph an option on its own goes to the next line whole, a longer code breaks before an option rather than after its hyphens, and a code longer than the line still breaks",
+  "steps": [
+    "option-code-whole"
+  ],
+  "looks": [
+    "option-code-whole-01-table"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newOpenCodeConversation"
+  ],
+  "views": []
+}

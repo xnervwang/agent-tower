@@ -1,0 +1,230 @@
+{
+ "module": "plan_common",
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.title.json": "{\"format\": 1, \"title\": \"Mine\", \"by\": \"user\", \"at\": 1768469400000}\n",
+  "data/retitle/k1.result.json": "{\"outcome\": \"done\", \"reason\": null, \"title\": 5}\n",
+  "data/retitle/k2.result.json": "[1]\n",
+  "data/retitle/k3.result.json": "{bad\n",
+  "data/retitle/k4.result.json": "{\"outcome\": \"\", \"reason\": \"r\"}\n",
+  "afile": "x\n"
+ },
+ "calls": [
+  {
+   "function": "_retitle_answer",
+   "args": [
+    "{ROOT}/data/retitle/k1.result.json"
+   ]
+  },
+  {
+   "function": "_retitle_answer",
+   "args": [
+    "{ROOT}/data/retitle/k2.result.json"
+   ]
+  },
+  {
+   "function": "_retitle_answer",
+   "args": [
+    "{ROOT}/data/retitle/k3.result.json"
+   ]
+  },
+  {
+   "function": "_retitle_answer",
+   "args": [
+    "{ROOT}/data/retitle/k4.result.json"
+   ]
+  },
+  {
+   "function": "_retitle_answer",
+   "args": [
+    "{ROOT}/data/retitle/missing.result.json"
+   ]
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "nope",
+    "T",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    5,
+    "T",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    null,
+    "T",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "it's \"odd\"\n",
+    "T",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002",
+    "   ",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002",
+    5,
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000001",
+    "New name",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000001",
+    "New name",
+    "{ROOT}/data",
+    "tool",
+    0,
+    0,
+    true
+   ]
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002",
+    "Release 2026-11-30",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0,
+    "asked": true
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002",
+    "Good name",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002\n",
+    "Good name",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0.0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002",
+    "Good name",
+    "{ROOT}/afile"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002",
+    "Bad \ud800 name",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002",
+    "Good name",
+    "{ROOT}/data"
+   ],
+   "kwargs": {
+    "wait": 0.4,
+    "claimed_wait": 0
+   }
+  },
+  {
+   "function": "request_retitle",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002"
+   ]
+  }
+ ]
+}

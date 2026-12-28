@@ -1,0 +1,166 @@
+{
+ "calls": [
+  {
+   "value": "hi"
+  },
+  {
+   "value": "5"
+  },
+  {
+   "value": "5.0"
+  },
+  {
+   "value": "1e+20"
+  },
+  {
+   "value": "100000.0"
+  },
+  {
+   "value": "0.1"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "True"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "[1, 'a', None, True, 2.5]"
+  },
+  {
+   "value": "{'a': \"it's\", 'b': ['x\"y']}"
+  },
+  {
+   "value": "nan"
+  },
+  {
+   "value": "-inf"
+  },
+  {
+   "value": "say \"2.5\" now"
+  },
+  {
+   "value": "tab\thereé😀"
+  },
+  {
+   "value": "\u0001 and "
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "padded"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": null
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": 120
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": -5
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 3
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 200000
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 5
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

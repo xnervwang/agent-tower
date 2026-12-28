@@ -1,0 +1,8 @@
+{
+ "files": {
+  "sup/stewards.json": "{\n \"version\": 5,\n \"stewards\": {},\n \"leads\": {\n  \"codex:019a0000-0000-7000-8000-00000000c0d1\": {\n   \"lead\": \"11111111-0000-4000-8000-111111111111\",\n   \"term\": 2,\n   \"at\": 1,\n   \"why\": \"gone\",\n   \"tell\": true\n  }\n }\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

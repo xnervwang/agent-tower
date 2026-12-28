@@ -1,0 +1,15 @@
+{
+  "id": "session-list-background-held",
+  "what": "A conversation only Agent Tower's background process still has, in a window where agentTower.chat.runInBackground is off: drawn as open somewhere else, its row ends in the terminal drawing named Open in the Agent Tower background process with the usual pointer over it, and clicking it has its agent open it here, after its chat page asks that process to let go of it; and one the official Claude Code panel in this window has open, drawn open somewhere else with its icon at the end named for that panel and the usual pointer",
+  "steps": [
+    "sessions-background-held"
+  ],
+  "looks": [
+    "sessions-background-held"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

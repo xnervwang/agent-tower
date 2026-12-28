@@ -32,7 +32,7 @@ function readCall(name = 'Bash') {
   const body = r.querySelector('.tool-body');
   const box = b && b.parentElement;
   const s = b ? getComputedStyle(b) : null;
-  /* The last element drawn before the line that holds the button, skipping elements that are not drawn. */
+  /* The last drawn element before the line that holds the button. */
   let before = box && box.previousElementSibling;
   while (before && before !== head && !before.getClientRects().length) before = before.previousElementSibling;
   return { state: (r.className.match(/\bstate-(\w+)/) || [])[1] || '', button: !!b && !b.hidden && b.getClientRects().length > 0, busy: !!b && b.getAttribute('aria-disabled') === 'true',

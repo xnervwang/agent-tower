@@ -62,7 +62,7 @@
   function follow(doc) {
     doc.addEventListener('keydown', (e) => {
       if (e.defaultPrevented || e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-      if (!doc.body || doc.body.dataset.agent === 'Codex') return;
+      if (!doc.body || doc.body.dataset.look === 'codex') return;
       const tools = doc.getElementById('tools');
       const input = doc.getElementById('input');
       const now = doc.activeElement;

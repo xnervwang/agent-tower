@@ -7,23 +7,23 @@
    row's line as high as that; its hollow dot in the panel's quiet ink (claude-look.css --cc-quiet) on the middle of
    that line, and the line down from the step above it ending half a line down the row; after chat.css, whose rules for
    the row it replaces. */
-body:not([data-agent="Codex"]) .interrupted-row {
+body[data-look="panel"] .interrupted-row {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
-body:not([data-agent="Codex"]) .interrupted-row::before {
+body[data-look="panel"] .interrupted-row::before {
   top: calc(5px + 0.5lh - 3.5px);
   border-color: var(--cc-quiet, var(--muted));
 }
-body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after {
+body[data-look="panel"] .interrupted-row[data-steps="last"]::after {
   height: 0.5lh;
 }
 /* An MCP call's row right above the Interrupted row (an answered card or a hidden row may be between them) keeps 5px
    under its head, as on the panel; and the next message you send starts 29px under the Interrupted row, as on the panel
    (19px at the end of the stopped turn plus 10px at the start of the next): here 5px of the row's margin plus the
    message's own 16px and 8px, since the log's margins do not collapse. */
-body:not([data-agent="Codex"]) #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row, + [hidden] + .interrupted-row, + .permission.settled + .interrupted-row) {
+body[data-look="panel"] #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row, + [hidden] + .interrupted-row, + .permission.settled + .interrupted-row) {
   padding-bottom: 5px;
 }
-body:not([data-agent="Codex"]) #log .interrupted-row {
+body[data-look="panel"] #log .interrupted-row {
   margin-bottom: 5px;
 }

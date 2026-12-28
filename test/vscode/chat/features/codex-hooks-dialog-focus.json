@@ -1,0 +1,13 @@
+{
+  "id": "codex-hooks-dialog-focus",
+  "what": "The Review hooks dialog of a Codex conversation's page opens with the keyboard's focus inside it, on its first hook's box, so that Esc closes it and gives the message box the focus back",
+  "steps": [
+    "cx-cards"
+  ],
+  "looks": [
+    "cx-cards-hooks"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

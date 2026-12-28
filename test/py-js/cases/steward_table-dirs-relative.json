@@ -1,0 +1,22 @@
+{
+  "module": "steward_table",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "",
+    "CLAUDE_CONFIG_DIR": "",
+    "AGENT_TOWER_SUPERVISORS": "rel/sup"
+  },
+  "calls": [
+    {
+      "function": "claude_data_dir",
+      "args": []
+    },
+    {
+      "function": "supervisors_dir",
+      "args": []
+    },
+    {
+      "function": "claude_plans",
+      "args": []
+    }
+  ]
+}

@@ -1,0 +1,333 @@
+{
+ "calls": [
+  {
+   "value": {
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "key": "codex:a:b",
+    "sessionId": "a:b",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": {
+    "key": "codex:x) (codex:y",
+    "sessionId": "x) (codex:y",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": "😀"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex\n:x",
+    "sessionId": "x",
+    "sourceId": "codex\n",
+    "title": "A"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": "A (B)"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "body": "line one\nline two",
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": {
+    "body": "",
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "body": "body",
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": {
+    "body": "",
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "body": "Message from \"B\" (claude-code:y), not from the user:\nnot one\nMessage from \"C\" (opencode:z), not from the user:\r",
+    "key": "codex:x",
+    "sessionId": "x",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    {
+     "key": "codex:x",
+     "sessionId": "x",
+     "sourceId": "codex",
+     "title": "A"
+    }
+   ]
+  },
+  {
+   "value": [
+    {
+     "key": "codex:x",
+     "sessionId": "x",
+     "sourceId": "codex",
+     "title": "A"
+    }
+   ]
+  },
+  {
+   "value": [
+    {
+     "key": "codex:x",
+     "sessionId": "x",
+     "sourceId": "codex",
+     "title": "A"
+    }
+   ]
+  },
+  {
+   "value": [
+    {
+     "key": "codex:x",
+     "sessionId": "x",
+     "sourceId": "codex",
+     "title": "A"
+    }
+   ]
+  },
+  {
+   "value": [
+    {
+     "key": "codex:x",
+     "sessionId": "x",
+     "sourceId": "codex",
+     "title": "A"
+    }
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    {
+     "key": "codex:x",
+     "sessionId": "x",
+     "sourceId": "codex",
+     "title": "A"
+    },
+    {
+     "key": "claude-code:y",
+     "sessionId": "y",
+     "sourceId": "claude-code",
+     "title": "B"
+    },
+    {
+     "key": "opencode:z",
+     "sessionId": "z",
+     "sourceId": "opencode",
+     "title": "C"
+    }
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "claude-own-outline",
+  "what": "The list of your messages beside the log on a Claude Code page shows only the messages you typed, both while the conversation runs and once the page draws it again from its transcript. It has no row for a supervisor's message, another conversation's message, one sent with SendMessage, what a background session handed back or a scheduled prompt; a scheduled prompt that the program fired without giving its words is a line with a clock, its time and Scheduled task started. The line has no chevron and does not open an empty message",
+  "steps": [
+    "claude-own-outline"
+  ],
+  "looks": [
+    "claude-own-outline-01-running",
+    "claude-own-outline-02-reopened"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -7,7 +7,8 @@
  * The supervisors while Agent Tower keeps them (src/supervisors/service.js, relay.js, notices.js), with a stand-in
  * session table and stand-ins for what a window does: a supervisor's request confirmed by its own source and carried
  * out, signed with the line that names the supervisor, once per call; refused when the source does not confirm it, when
- * another supervisor leads, and for a list change the user did not ask for; a take-over asked, agreed and handed over; a
+ * another supervisor leads, and for a list change the user did not ask for or that names a title more than one
+ * conversation has, each of those then named by its key and folder; a take-over asked, agreed and handed over; a
  * close, a handoff, and a move whose call does not match, refused; the notices of a turn the supervisor started and of a wait; the switches; and
  * what the core's stewardsOf() and managedBy() are given.
  */
@@ -26,7 +27,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   let clock = 1e12;
   const worlds = [];
   const done = () => { for (const w of worlds.splice(0)) w.svc.dispose(); };
-  const world = (name, at = '') => {
+  const world = (name, at = '', more = {}) => {
     done();
     const dir = at || tmp(`sup-service-${name}`);
     const w = { dir, delivered: [], closed: [], confirms: [], yes: true, sessions: [], acts: new Set([SUP, OBS, CL]), typed: new Map() };
@@ -39,7 +40,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       resume: async () => ({ outcome: 'opened', reason: '', opened: true }),
       open: async () => ({ outcome: 'submitted', reason: '' }), setModel: async () => ({ outcome: 'set', reason: '' }),
       draft: async () => ({ outcome: 'drafted', reason: '' }), archive: async () => [], lastTyped: (k) => w.typed.get(k) || null,
-      confirm: async (...a) => { w.confirms.push(a); return w.yes; } });
+      confirm: async (...a) => { w.confirms.push(a); return w.yes; }, ...more });
     return w;
   };
   const request = (w, req) => {
@@ -52,6 +53,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const send = (who, to, text, term) => ({ action: 'send', to, text, steward: who, term, caller: who, via: 'tool',
     call: { tool: 'supervise_relay', text, to, action: 'send', asked: false } });
   const termOf = (w, k) => table.state(w.dir).leads[k].term;
+
+  /* ── A lead's own message through send(), where the place gives one ── */
+  {
+    const sent = [];
+    const w = world('send-wakes', '', { send: async (k, text) => { sent.push(k); return { outcome: 'submitted', reason: '' }; } });
+    w.add(SUP, { title: 'Codex supervisor' }); w.add(M, { title: 'Fix the build', open: false, running: false });
+    table.setManaged(SUP, [M], { [M]: 'Fix the build' }, { dir: w.dir, title: 'Codex supervisor', now: 1 });
+    const id = request(w, send(SUP, M, 'Go on.', termOf(w, M)));
+    await w.svc.pass();
+    eq([answer(w, id) && answer(w, id).outcome, sent, w.delivered], ['submitted', [M], []],
+      'a lead\'s send goes through send() where the place gives one, as the conversation host does to open a conversation it let go of first, and not through deliver()');
+  }
 
   /* ── A message for the user ── */
   {
@@ -106,6 +119,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await w.svc.pass();
     eq([answer(w, drop).outcome, /more than 30 minutes older/.test(answer(w, drop).reason), table.read(w.dir)[SUP].manages], ['refused', true, [M, N]],
       'a list change is refused when the user last typed there more than 30 minutes before');
+    /* A title more than one conversation has: the supervisor has no other way to learn the key of one off its list. */
+    const L = S(8);
+    w.add(S(6), { title: 'Release notes', cwd: '/w/app' }); w.add(S(7), { title: 'Release notes', cwd: '/w/docs' });
+    table.setManaged(SUP, [M, N, L], { [M]: 'Fix the build', [N]: 'Docs pass', [L]: 'Release notes' }, { dir: w.dir, now: 1 });
+    w.svc.refresh();
+    const twice = w.svc.list(SUP, 'take', 'Release notes');
+    eq([twice.outcome, twice.reason], ['refused', `3 conversations have the title "Release notes": ${S(6)} (in /w/app), ${S(7)} (in /w/docs), `
+      + `${L} (folder not known); name one by its key`],
+    'a title more than one conversation has is refused with the key and the folder of each, the folder of one known only by its name on the list not known');
   }
 
   /* ── Taking a conversation over, with the user's yes, and the hand-over ── */
@@ -173,6 +195,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([answer(w, busy).outcome, /^busy: it is working; ask the user/.test(answer(w, busy).reason), answer(w, done).outcome, w.closed, w.confirms.map((c) => c[2])],
       ['refused', true, 'submitted', [[M, false], [M, true]], ['close', 'close']],
       'a close of a working conversation is refused until it is confirmed, and each is confirmed by the supervisor\'s source under its own kind');
+    const byNode = request(w, Object.assign(close(true), { at: clock + 2, call: { tool: 'steward-relay.js', text: '', to: M, confirmed: true } }));
+    const byOther = request(w, Object.assign(close(true), { at: clock + 3, call: { tool: 'steward-peek.js', text: '', to: M, confirmed: true } }));
+    await w.svc.pass();
+    eq([answer(w, byNode).outcome, answer(w, byOther).outcome, /does not ask for what the request says/.test(answer(w, byOther).reason), w.closed.length],
+      ['submitted', 'refused', true, 3], 'a call that steward-relay.js made counts as one of steward-relay.py, and one another script made does not');
     const handoff = request(w, { action: 'handoff', to: CL, text: 'This belongs to the docs.', from: M, caller: M, via: 'command',
       call: { tool: 'steward-relay.py', text: 'This belongs to the docs.' } });
     w.acts.add(M);
@@ -212,8 +239,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'a wait is told to the lead alone, naming the call it asks to approve with its command');
     w.delivered.length = 0;
 
-    /* A turn the user typed in the conversation after the supervisor's message is not told, whether or not the
-       conversation asks the user something: its question is told on its own. */
+    /* The supervisor is not told of a turn the user typed in the conversation after the supervisor's message, whether
+       or not the conversation asks the user something; the question is told on its own. */
     const planFile = path.join(w.dir, `${M}.json`);
     const turnByUser = async (text, asks) => {
       fs.writeFileSync(planFile, JSON.stringify({ nodes: [asks ? { title: 'Parser', state: 'discussing', waitingOn: 'user', question: 'Option A or B?' }
@@ -230,7 +257,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       clock += 3000; await w.svc.pass();
       return w.delivered.filter(([k, t]) => k === SUP && /finished/.test(t)).map(([, t]) => t);
     };
-    eq(await turnByUser('Use option B, please.\nThanks.', true), [], 'a turn the user typed is not told, even while the conversation asks the user something');
+    eq(await turnByUser('Use option B, please.\nThanks.', true), [], 'the supervisor is not told of a turn the user typed, even while the conversation asks the user something');
     eq(await turnByUser('Thanks, all done.', false), [], 'once it asks nothing, the supervisor whose message started an earlier turn is not told of a turn the user typed');
     w.delivered.length = 0;
     w.add(M, { title: 'Fix the build', activity: 'stopped' });
@@ -269,27 +296,28 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     clock += 2000; await w.svc.pass();
     eq([still, table.read(w.dir)[SUP].manages], [true, [N]], 'a conversation that closed stays for a while, then leaves, though it was ticked before All was on');
   }
-  /* ── A request the shared Python writes ── */
+  /* ── A request the plugin's shared scripts write ── */
   {
     const cp = require('child_process');
-    const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-    if (python) {
-      const w = world('python');
+    {
+      const w = world('scripts');
       clock = Date.now();
       w.add(SUP, { title: 'Codex supervisor' }); w.add(M, { title: 'Fix the build' });
       table.setManaged(SUP, [M], { [M]: 'Fix the build' }, { dir: w.dir, now: 1 });
-      /* The window's first pass makes the supervisor the conversation's lead, a new lead term; a request the Python
+      /* The window's first pass makes the supervisor the conversation's lead, a new lead term; a request the scripts
          wrote under the term before would be refused as written under another lead. */
       await w.svc.pass();
       const hooks = path.join(tmp('sup-service-hooks'), 'hooks');
       fs.mkdirSync(hooks, { recursive: true });
       for (const sub of ['hooks', 'claude']) {
-        for (const f of fs.readdirSync(path.join(root, 'shared', 'plugin', sub)).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(root, 'shared', 'plugin', sub, f), path.join(hooks, f));
+        for (const f of fs.readdirSync(path.join(root, 'shared', 'plugin', sub)).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(root, 'shared', 'plugin', sub, f), path.join(hooks, f));
       }
-      fs.copyFileSync(path.join(root, 'shared', 'plugin', 'codex', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
-      const child = cp.spawn(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooks)})\nimport supervising as S\n`
-        + `r = S.request_relay(${JSON.stringify(SUP)}, ${JSON.stringify(M)}, "Run the tests.", wait=10, claimed_wait=10)\nprint(json.dumps([r["outcome"], S.describe(r, "relay")]))`],
-      { env: Object.assign({}, process.env, { AGENT_TOWER_SUPERVISORS: w.dir, PYTHONDONTWRITEBYTECODE: '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
+      fs.copyFileSync(path.join(root, 'shared', 'plugin', 'codex', 'plan_agent.js'), path.join(hooks, 'plan_agent.js'));
+      fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
+      const child = cp.spawn(process.execPath, ['-e', `const S = require(${JSON.stringify(path.join(hooks, 'supervising.js'))});\n`
+        + `const r = S.request_relay(${JSON.stringify(SUP)}, ${JSON.stringify(M)}, "Run the tests.", { wait: 10, claimed_wait: 10 });\n`
+        + 'process.stdout.write(JSON.stringify([r.outcome, S.describe(r, "relay")]));'],
+      { env: Object.assign({}, process.env, { AGENT_TOWER_SUPERVISORS: w.dir }), stdio: ['ignore', 'pipe', 'pipe'] });
       let out = '';
       child.stdout.on('data', (d) => { out += d; });
       let ended = false;
@@ -297,7 +325,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       for (let i = 0; i < 300 && !ended; i++) { clock = Date.now(); await w.svc.pass(); await wait(50); }
       let got = null;
       try { got = JSON.parse(out); } catch (_) { got = out; }
-      eq([got && got[0], w.delivered.map(([k]) => k)], ['submitted', [M]], 'a request written by the shared Python\'s request_relay is confirmed, carried out and answered');
+      eq([got && got[0], w.delivered.map(([k]) => k)], ['submitted', [M]], 'a request written by the shared scripts\' request_relay is confirmed, carried out and answered');
     }
   }
   /* ── A temporary conversation with its tab closed ── */

@@ -49,6 +49,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.close();
   }
   {
+    /* onDidWantAgents(fn): the chat pages' look for the agents' programs, which the session list asks for as a menu of
+       the agents for a new conversation opens; the list waits for what fn returns, a short while at most. */
+    const b = boot(root, tmp, {});
+    b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(tmp('ws-agents-wanted-api')) }];
+    for (const id of ['codex', 'claude-code']) b.api.registerSource(source(b.vscode, id));
+    await wait(600);
+    let asked = 0, finish = null;
+    const can = typeof b.api.newAgent.onDidWantAgents === 'function';
+    const sub = can ? b.api.newAgent.onDidWantAgents(() => { asked++; return new Promise((r) => { finish = r; }); }) : null;
+    const thrower = can ? b.api.newAgent.onDidWantAgents(() => { throw new Error('no look'); }) : null;
+    const view = b.control.state.webviews['agentTower.sessions'];
+    let done = false;
+    const wanted = Promise.resolve(view && view.receive({ kind: 'agentsWanted' })).then(() => { done = true; });
+    await wait(50);
+    const early = [asked, done];
+    if (finish) finish();
+    await wanted;
+    eq([early, done], [[1, false], true], 'a menu of the agents opening asks the chat pages to look for the agents\' programs, and the list waits for the look, one that fails too');
+    if (sub) sub.dispose();
+    if (thrower) thrower.dispose();
+    await view.receive({ kind: 'agentsWanted' });
+    eq(asked, 1, 'disposed, it is asked no more');
+    b.close();
+  }
+  {
     const b = boot(root, tmp, { views: false });
     b.api.newAgent.setDefault('codex');
     b.api.newAgent.choose('codex');

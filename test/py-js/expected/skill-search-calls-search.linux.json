@@ -1,0 +1,70 @@
+{
+ "calls": [
+  {
+   "value": [
+    2,
+    "usage: skill-search.<script> <session id> <keyword> ...\n'x' is not a session id."
+   ]
+  },
+  {
+   "value": [
+    2,
+    "usage: skill-search.<script> <session id> <keyword> ...\n5 is not a session id."
+   ]
+  },
+  {
+   "value": [
+    2,
+    "usage: skill-search.<script> <session id> <keyword> ...\nNone is not a session id."
+   ]
+  },
+  {
+   "value": [
+    2,
+    "usage: skill-search.<script> <session id> <keyword> ...\n'' is not a session id."
+   ]
+  },
+  {
+   "value": [
+    2,
+    "usage: skill-search.<script> <session id> <keyword> ...\n\"x'y\" is not a session id."
+   ]
+  },
+  {
+   "value": [
+    0,
+    "This conversation has no skill list yet ({ROOT}/data/5e1f0000-0000-4000-8000-00000000aa01.skills), so there is nothing to search. Carry on without one."
+   ]
+  },
+  {
+   "value": [
+    0,
+    "This conversation has no skill list yet ({ROOT}/data/5e1f0000-0000-4000-8000-00000000aa01.skills), so there is nothing to search. Carry on without one."
+   ]
+  },
+  {
+   "value": [
+    0,
+    "Best matches for pdf tables among the 1 skill this conversation can use:\n1. docs:pdf-tools (named pdf-tools)\n   Extract text and tables from PDF files.\n   {ROOT}/skills/pdf-tools/SKILL.md"
+   ]
+  },
+  {
+   "value": [
+    0,
+    "No skill matched zebra among the 1 skill this conversation can use. Carry on without one, or search once more with other words."
+   ]
+  },
+  {
+   "value": [
+    0,
+    "No skill matched log among the 1 skill this conversation can use. Carry on without one, or search once more with other words."
+   ]
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

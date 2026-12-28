@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.titling.json/kept": "x\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not noted: the titling record could not be written ([Errno 21] Is a directory: '{ROOT}/data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.titling.json<masked>' -> '{ROOT}/data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.titling.json').\n"
+}

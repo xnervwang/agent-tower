@@ -1,0 +1,13 @@
+{
+  "id": "codex-dropped-files",
+  "what": "A file dropped on a Codex page from the system, of any type, a PDF among them, goes as a file picked with Codex's \"+\" goes, with no toast: it is the same square in the picked files' row, with all the names, a picture's chip included, on one line; dropping the same file twice, or dropping a file already picked, leaves one entry, and picking a file after its copy was dropped replaces the copy",
+  "steps": [
+    "cx-composer-page"
+  ],
+  "looks": [
+    "cx-composer-dropped-files"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

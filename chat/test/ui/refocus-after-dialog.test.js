@@ -14,8 +14,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vmod = require('vm');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* noteAsks and refocusBox as chat.js has them, on a page whose focus is `doc.activeElement`, with the timers held to
    be run by hand. */

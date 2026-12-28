@@ -1,0 +1,17 @@
+{
+  "id": "oc-review-changes",
+  "what": "Review changes in the header of an OpenCode conversation: hidden until the conversation has a turn, then the first of the header's buttons with the Changes mark alone until its changes are counted, which happens only when it is clicked; a click opens the conversation's changes in a multi-file diff titled \"Changes: <title>\", each file as it was on the left and as it is on the right, and the button then shows +N and -M as a Claude Code page's does, its tooltip saying when they were counted; a turn that ends after that leaves the figures in a paler ink as counted before the latest turn, and a click counts them again",
+  "steps": [
+    "oc-review-changes"
+  ],
+  "looks": [
+    "oc-review-changes-01-unread",
+    "oc-review-changes-02-opened",
+    "oc-review-changes-03-stale"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

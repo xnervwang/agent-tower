@@ -47,6 +47,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { WAKEUP_PREFIX } = require('../opencode/tower-turns');
+const { writeAtomic } = require('../../../src/files');
 
 const SUFFIX = '.wakeup';
 const STATE = '.woke';
@@ -61,8 +62,7 @@ function readJson(file) {
 }
 
 function writeJson(file, value) {
-  const tmp = `${file}.${os.hostname()}.${process.pid}.tmp`;
-  try { fs.writeFileSync(tmp, JSON.stringify(value)); fs.renameSync(tmp, file); } catch (_) { try { fs.unlinkSync(tmp); } catch (e) { /* gone */ } }
+  try { writeAtomic(file, JSON.stringify(value)); } catch (_) { /* not written */ }
 }
 
 /* Conversation `id`'s wake-up in folder `dir`: { everyMinutes, prompt, setMs, expiresMs }, or null for none or one that

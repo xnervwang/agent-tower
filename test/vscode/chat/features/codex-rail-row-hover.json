@@ -1,0 +1,15 @@
+{
+  "id": "codex-rail-row-hover",
+  "what": "The hover of a row of a Codex page's rail list holds its message's time and first 220 characters, cut there with no ellipsis, as the official panel has it (held by the unit check chat/test/ui/codex-panel-cx101misc.test.js)",
+  "steps": [
+    "cx-cx101misc"
+  ],
+  "looks": [
+    "cxm3-rail-tip"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

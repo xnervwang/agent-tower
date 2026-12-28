@@ -1,6 +1,6 @@
 # Agent Tower
 
-When you watch each agent conversation yourself, answer its questions and approve its tool calls, you can keep about three to five conversations going at once. With Agent Tower, you run dozens: hand out tasks and spend your day talking to one supervisor that brings you only what needs your decision. A Claude Code, Codex or OpenCode conversation can supervise conversations of all three agents, and together the three agents give you access to dozens of models. Conversations on the same machine can work on a job together by sending questions, answers and results across agents and models.
+When you watch each agent conversation yourself, answer its questions and approve its tool calls, you can keep about three to five conversations going at once. With Agent Tower, you run dozens: hand out tasks and spend your day talking to one supervisor that brings you only what needs your decision. A Claude Code, Codex, Antigravity or OpenCode conversation can supervise conversations of all four agents, and together the four agents give you access to dozens of models. Conversations on the same machine can work on a job together by sending questions, answers and results across agents and models.
 
 ![A Claude Code supervisor conversation and the eleven Claude Code, Codex and OpenCode conversations it manages in the Supervisor panel](images/shots/overview.png)
 
@@ -12,7 +12,7 @@ Each conversation tracks its tasks and their status in a plan. Agent Tower colle
 
 Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower) for VS Code 1.96 or later on Linux, macOS or Windows. With Remote-SSH, install it on the remote machine where the agents run.
 
-Wherever you run the agents, work plans and supervisors need Python 3.7 or later. Install `claude` for Claude Code or `codex` for Codex; if Agent Tower cannot find OpenCode, it offers to download OpenCode 2.4.1 (see [what you need](docs/getting-started.md#what-you-need)). Agent Tower sets up its work plan plugin in all three agents. The first time it starts, you choose a token mode to control how much text the plugin adds to the agent's context.
+If Agent Tower cannot find an agent's program, it offers to install it; see [Install the agents](docs/install-agents.md). It sets up its work plan plugin in Claude Code, Codex, Antigravity and OpenCode. The first time you send a message from one of its chat pages, a card asks you to choose a token mode that controls how much text the plugin adds to the agent's context.
 
 Click **Agent Tower - Conversations** in the activity bar, then **New in tab** or **New in sidebar** in the **New** bar at the top of the conversation list to start a conversation. To make it a supervisor, keep it in front, open **Supervisor** in VS Code's bottom panel and tick the conversations it should manage.
 
@@ -20,43 +20,52 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 
 ### Activity bar
 
-- [Agent Tower - Conversations](docs/conversations.md): lists this workspace's Claude Code, Codex and OpenCode conversations and starts new ones from the **New** bar; its badge counts conversations waiting for you.
+- [Agent Tower - Conversations](docs/conversations.md): lists this workspace's Claude Code, Codex, Antigravity and OpenCode conversations and starts new ones from the **New** bar; its badge counts conversations waiting for you.
 - [Work plan](docs/work-plan.md#open-the-work-plan-view): the **Agent Tower** icon shows the plan of the conversation you last brought forward; its badge counts tasks still to do.
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): VS Code before 1.106 and Cursor put the chat sidebar here instead of in the secondary side bar.
+- [Agent Tower - Agent Files](docs/agent-files.md): the **library** icon lists skills, rules, agents, commands and prompts for Claude Code, Codex, Antigravity and OpenCode from your home folder, workspace folders and installed plugins; in this view you can create skills and rules and open, rename or delete files, and files installed by plugins can't be renamed or deleted.
+
+Drag an icon to move it in the activity bar. VS Code remembers the order, and a new icon from an update can land above icons you moved.
 
 ### Secondary side bar
 
-- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): shows one conversation from any of the three agents and works like a chat tab.
+- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): shows one conversation from any of the four agents and works like a chat tab.
 
 ### Bottom panel
 
 - [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
 - [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan or read the conversation's brief on where it stands.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
+- [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own; its badge counts the runs whose results you have not seen, each row starts with the task's number and says how often it runs, and a task's **Show All Runs** opens its whole run history. An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alarm-clock) marks conversations that will receive a prompt from a scheduled task. It appears before the conversation title in the **Conversations** sidebar and at the start of the chat tab's title. In the **Conversations** panel, it appears at the end of the row. Select **Scheduled** in the sidebar's filter menu to list only those conversations. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
 
 ### Status bar
 
 - [Conversation count](docs/notifications.md#the-status-bar-count): counts the conversations that need you across all projects on this machine; click to focus **Conversations**.
 - [Token mode](docs/token-costs.md#choose-a-token-mode): shows the current token mode; click to choose another.
-- [Agent Tower](docs/chat.md#commands): brings the last-used chat tab or the chat sidebar to the front.
+- [Reply streaming](docs/chat.md#settings): shows how replies stream; click to choose another value.
 
 ### View title bars and rows
 
-- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
-- [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations**, **Agent Tower: Refresh**, **Agent Tower: Open the Work Plan File**, **Agent Tower: Write About This Row in Its Conversation**
+- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, [**Show Conversation Dependencies**](docs/conversations.md#see-who-waits-on-whom), **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
+- [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations**, **Agent Tower: Refresh**, **Agent Tower: Open the Work Plan File**, [**Agent Tower: Archive Closed Rows**](docs/work-plan.md#archive-closed-rows), **Agent Tower: Write About This Row in Its Conversation**
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Session History**, **New Session**, **Close the Sidebar's Conversation**
+- [Agent Tower - Agent Files](docs/agent-files.md): **New Skill**, **New Rule**, **Refresh**; on a row, **Reveal in Folder**, **Copy Path**, **Rename...** and **Delete**
 
 ### Editor area
 
 - [Chat tabs](docs/chat.md): each conversation opens in an editor tab whose icon has the agent's colour and a dot that is green while it runs and red while it waits for you.
+- [Dependency graph](docs/conversations.md#see-who-waits-on-whom): one tab per window that draws which conversations wait on which, and on you, in columns: the conversations that window shows in its tabs or sidebar in the middle, their supervisors and the ones waiting on them on the left, and the ones they manage or wait on on the right; drag its cards to arrange them. A chat page can show its [Agent map](docs/chat.md#agent-map) in place of the conversation. Click **Dependencies** on the right side of the map to open the graph with that conversation's card selected.
+- [The day's tip](docs/chat.md#the-days-tip): on a new conversation's page, a line under the agent's name points out one Agent Tower feature, and **Learn more** opens that feature's section of Agent Tower's handbook.
 - [Agent Tower button](docs/chat.md#commands) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
 - [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**
 - [Permission request diffs](docs/chat.md#answering-in-the-diff): **Accept Proposed Changes**, **Reject Proposed Changes**, **Allow Once**, **Allow in This Project**, **Deny**
+- [Model menu](docs/chat.md#model-and-effort-of-new-conversations) on every chat page: **Set as default for new conversations**
 - [Show Latest Changes](docs/claude.md#changed-files)
 - [Resolve Merge Conflicts](docs/chat.md#commands)
 
 ### Right-click menus and the editor
 
+- [Conversations row menu](docs/organize-conversations.md#the-row-menu): [**Stop...**](docs/organize-conversations.md#stop-a-conversation) stops a running conversation's turn and background work, and a Claude Code conversation's program, after a confirmation that lists what stops
 - [Add to Conversation](docs/chat.md#commands)
 - [Add to Codex Chat](docs/codex.md#commands) and **Add File to Codex Chat**
 - [Fix with Agent Tower](docs/chat.md#commands)
@@ -73,22 +82,33 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 ## Handbook
 
 - [Getting started](docs/getting-started.md): from installing to your first conversation
+- [Install the agents](docs/install-agents.md): installing Claude Code, Codex, OpenCode and Antigravity, from Agent Tower or by hand, and signing each in
 - [Coming from another extension](docs/migrate.md): Claude Code Plus, Codex Plus, OpenCode Agent Plus, or the Claude Code and Codex extensions
-- [Chat pages](docs/chat.md): starting and opening conversations, attaching files and sketches, and the parts of the page all three agents share
+- [Chat pages](docs/chat.md): starting and opening conversations, attaching files and sketches, and the parts of the page all four agents share
 - [Claude Code](docs/claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
 - [Codex](docs/codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
+- [Antigravity](docs/antigravity.md): starting Antigravity conversations, models and modes, messages sent during a turn, when `agy` runs, and its settings, commands and limits
+- [Set up Antigravity](docs/antigravity-setup.md): installing `agy`, signing it in with a Google account or an API key, and its channels
+- [Work plans and supervisors in Antigravity](docs/antigravity-work-plan.md): the work plan plugin, how the model keeps the plan, and Antigravity supervisors
 - [OpenCode](docs/opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock
 - [Conversations in the background](docs/background.md): why a turn keeps going when you close its tab
 - [Conversations sidebar](docs/conversations.md): one list of this workspace's conversations, and how to find and open them
 - [Organize conversations](docs/organize-conversations.md): pins, title colours, read marks and groups
 - [Archive and delete conversations](docs/archive-and-delete.md): archiving, restoring, and how conversations without a message for some days are archived and later deleted on their own
 - [Temporary conversations](docs/temporary-conversations.md): conversations deleted a few minutes after you close them
+- [Resources](docs/resources.md): files, folders and worktrees a conversation registers, removed when you delete it, and the Resources view
 - [Work plan](docs/work-plan.md): the Work plan view, its rows and their states
 - [Plan bar](docs/plan-bar.md): the plan's row counts, questions and supervisor, above the message box
 - [Conversations panel](docs/conversations-panel.md): questions from your plans, the Answer view where you reply to them, and each conversation's brief on where it stands
 - [Notifications and the status bar](docs/notifications.md): when Agent Tower tells you a conversation needs you
 - [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages between two conversations
 - [Supervisor panel](docs/supervisor.md): letting one conversation look after others
+- [Scheduled tasks](docs/scheduled-tasks.md): prompts sent to a conversation at set times, also while VS Code is closed
+- [Manage scheduled tasks](docs/scheduled-tasks-manage.md): the Scheduled tasks view, a task's latest runs and its full run history, and the tasks on a conversation's chat page
+- [How scheduled tasks run](docs/scheduled-tasks-runs.md): busy conversations, missed times, tasks that pause themselves, and where run records are kept
+- [Run tasks while VS Code is closed](docs/scheduled-tasks-closed.md): the background process with no window open, and how macOS, Windows and Linux start it (Login Items, Task Scheduler or crontab)
+- [Tasks that start a new conversation](docs/scheduled-tasks-new-conversations.md): a new conversation, ordinary or temporary, in a folder you choose on each run
+- [Tasks a model asks for](docs/scheduled-tasks-models.md): approving or rejecting them
 - [Skill search](docs/skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](docs/request-limit.md): why a webview tab can stay blank, and the fix
 - [Settings and commands](docs/settings.md): every setting and command, with the chapter that explains it

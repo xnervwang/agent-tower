@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Temporary conversations in the session list (src/session-list.js, src/session-store.js): started from the New bar or
- * registered by their source, left out of every section, given a grace period once closed that is written to the store,
+ * registered by their source, left out of every section, given a grace period, written to the store, once closed,
  * deleted by their source when it ends, kept or deleted at once from the notification, and never made temporary by a
  * source once the user has written to them. Closing one starts its countdown at the tab event, whatever still runs in
  * it, and one never sent a message is deleted at once. The countdown's lines sit above the list, a button pressed once
@@ -186,6 +186,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const codex = source('codex', [conv('old', { title: 'Old talk', lastUserAt: now0 - DAY }), conv('mine', { title: 'Open one', lastUserAt: now0 - DAY })]);
     const plain = source('opencode-plus', [conv('o1')], { features: ['sessions'] });
     t.entries.push({ id: 'codex', source: codex }, { id: 'opencode-plus', source: plain });
+    const lines = [];
+    t.host.say = (line) => lines.push(line);
     const list = L.createSessionList(t.host, { now });
     await list.refresh();
     eq([list.addTemporary('codex', 'old', { by: 'supervisor' }).ok, list.isTemporary('codex', 'old')], [false, false],
@@ -199,6 +201,8 @@ module.exports = async ({ eq, tmp, root }) => {
       'an ordinary conversation open here offers Make Temporary in its menu');
     t.control.answer('Make "Open one" temporary?', 'Make Temporary');
     eq(await list.act('makeTemp', ['["codex","mine"]']), 'done', 'and the user makes it temporary after saying yes');
+    eq(lines.filter((l) => /made temporary/.test(l)), ['session list: "Open one" made temporary'],
+      'the output channel says it was made temporary, as it says when one is kept');
     await list.refresh();
     eq([list.isTemporary('codex', 'mine'), list.store().record('codex', 'mine').temp.by, allRows(list).includes('mine')], [true, 'convert', false],
       'it is temporary and leaves the list');
@@ -337,12 +341,12 @@ module.exports = async ({ eq, tmp, root }) => {
     const told = said(t, /Temporary conversation "Still busy" was closed/);
     eq([rec.closedAt, rec.deleteAt, rec.title, told.length, told[0] && /stop 2 running background commands or sub-agents/.test(told[0].message), told[0] && told[0].buttons, list.closedTemporary('codex', 'busy')],
       [now0 + MIN, now0 + 11 * MIN, 'Still busy', 1, true, ['Keep', 'Delete Now', 'Open'], true],
-      'the tab event starts the countdown of one still running a turn and background work, and the notice says how many running commands and sub-agents deleting it stops');
+      'the tab event starts the countdown even for one still running a turn and background work, and the notice says how many running commands and sub-agents deleting it would stop');
     eq(list.closedTemporary('codex', 'quiet'), false, 'a conversation still shown is not closed');
     const { backgroundCount } = require(path.join(root, 'chat', 'src', 'host', 'background-count.js'));
     eq(backgroundCount({ background: [{ kind: 'shell' }, { kind: 'detached' }, { kind: 'subagent', backgrounded: true }, { kind: 'subagent', backgrounded: false },
       { kind: 'worker' }, { kind: 'session' }], detached: 1 }), 4,
-    'a row counts background commands, detached ones and those that left OpenCode included, and sub-agents running in the background, but not a sub-agent of the turn or a conversation of its own');
+    'a row counts background commands, including detached ones and those that left OpenCode, and sub-agents running in the background, but not a sub-agent of the turn or a conversation of its own');
     clock = now0 + MIN + 5000;
     await list.refresh({ relist: true });
     eq([list.store().record('codex', 'busy').temp.closedAt, said(t, /"Still busy" was closed/).length], [now0 + MIN, 1],
@@ -374,7 +378,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.refresh({ relist: true });
     await list.deleteDueTemps();
     eq([deletes(claude).length, list.isTemporary('claude-code', 'blank')], [2, false],
-      'the delete is tried again after the refusal, though its source no longer lists it, and then its record is removed');
+      'after the refusal the list tries the delete again, though its source no longer lists it, and then removes its record');
     list.dispose();
   }
 
@@ -423,6 +427,38 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([/for \(const c of model\.temps \|\| \[\]\)/.test(page), /\[\['keep', 'Keep'\], \['deleteNow', 'Delete Now'\], \['open', 'Open'\]\]/.test(page),
       /send\(\{ kind: 'tempAction', key: tb\.dataset\.tempKey, act: tb\.dataset\.tempAct \}\)/.test(page)], [true, true, true],
       'the page draws each line above the list with Keep, Delete Now and Open, and sends the one pressed back to the list');
+    list.dispose();
+  }
+
+  /* ── Held by the conversation host this window runs it in: not taken for closed before any tab showed it, and
+        deleted all the same once closed ── */
+  {
+    const t = setup();
+    const fresh = { createdAt: now0, lastUserAt: now0 };
+    /* As OpenCode's source in a window that runs its conversations in the host lists one the host keeps with no page of
+       it here (chat/src/host/session-source.js rowOf). */
+    const held = { live: true, elsewhere: [{ kind: 'other', label: 'the Agent Tower background process', detail: [], running: false, background: true }] };
+    const codex = source('codex', [conv('h', { title: 'Host holds it', ...fresh }), conv('u', { title: 'Never shown', ...fresh, ...held })]);
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    list.addTemporary('codex', 'h');
+    list.addTemporary('codex', 'u', { by: 'supervisor' });
+    t.control.setTabs([tab('h')], 0);
+    await list.refresh({ relist: true });
+    t.control.setTabs([], 0);
+    clock = now0 + MIN;
+    t.control.fireTabs({});
+    codex.sessions[0] = conv('h', { title: 'Host holds it', ...fresh, ...held });
+    clock = now0 + 3 * MIN;
+    await list.refresh({ relist: true });
+    const k = (id) => `["codex","${id}"]`;
+    eq([list.store().record('codex', 'u').temp.closedAt, list.store().record('codex', 'h').temp.closedAt > 0],
+      [0, true], 'one the host runs that no tab here has shown is not taken for closed; the one whose tab closed counts down');
+    list.deleteTempNow(k('h'));
+    await settle();
+    eq([t.control.state.said.filter((x) => /"Host holds it" is open again/.test(x.message)).length, deletes(codex).some(([ids]) => ids.includes('h')), list.isTemporary('codex', 'h')],
+      [0, true, false], 'Delete Now deletes the one the host still holds, as the host lets go of it first, and says nothing of it being open');
     list.dispose();
   }
 

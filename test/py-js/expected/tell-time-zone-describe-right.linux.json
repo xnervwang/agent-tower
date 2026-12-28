@@ -1,0 +1,7 @@
+{
+ "calls": [
+  {
+   "value": "The user is in right/America/New_York (EDT, UTC-04:00), where it is now Sun 2026-10-18 12:40. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here."
+  }
+ ]
+}

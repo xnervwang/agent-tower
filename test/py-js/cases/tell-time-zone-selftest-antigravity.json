@@ -1,0 +1,10 @@
+{
+ "agent": "antigravity",
+ "script": "tell-time-zone",
+ "args": [
+  "--selftest"
+ ],
+ "env": {
+  "TZ": "UTC"
+ }
+}

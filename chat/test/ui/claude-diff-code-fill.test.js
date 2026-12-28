@@ -18,10 +18,11 @@ const fs = require('fs');
 const path = require('path');
 const WF = require('../../media/claude-whole-file.js');
 const { fakeEl, findAll } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const CSS = read('claude-card-diff.css');
 const COLORS_CSS = read('claude-diff-colors.css');
 
@@ -170,6 +171,7 @@ const NEW_FILE = Object.freeze({ kind: 'write', path: '/w/n.js', added: 2, remov
 function page(agent, theme, { card = false, split = false, notApplied = false, change = EDIT } = {}) {
   const body = el('body', `vscode-${theme}`);
   body.setAttribute('data-agent', agent);
+  body.setAttribute('data-look', agent === 'Codex' ? 'codex' : 'panel');
   const log = el('div');
   log.id = 'log';
   const holder = card ? el('div', 'permission') : el('div', 'tool tl');
@@ -187,12 +189,12 @@ function reached(sel, box) {
 }
 
 const FILL = '@media (forced-colors: none) & @supports (writing-mode: sideways-lr)';
-const LIGHT = 'body.vscode-light:not([data-agent="Codex"]) .tool-diff .diff-rows';
-const DARK_CODE = 'body.vscode-dark:not([data-agent="Codex"]) .tool-diff .diff-rows:not(.whole-file) :is(.d-add, .d-del) > .diff-text';
+const LIGHT = 'body.vscode-light[data-look="panel"] .tool-diff .diff-rows';
+const DARK_CODE = 'body.vscode-dark[data-look="panel"] .tool-diff .diff-rows:not(.whole-file) :is(.d-add, .d-del) > .diff-text';
 const DARK_CARD = 'body.vscode-dark[data-agent] .permission .perm-diff .diff-row:is(.d-add, .d-del, .d-ctx)';
 /* The extra items a Codex page has besides LIGHT and DARK_CODE, which apply only to a request card's change. */
-const CX_LIGHT = 'body.vscode-light[data-agent="Codex"] .perm-diff .diff-rows';
-const CX_DARK_CODE = 'body.vscode-dark[data-agent="Codex"] .perm-diff .diff-rows:not(.whole-file) :is(.d-add, .d-del) > .diff-text';
+const CX_LIGHT = 'body.vscode-light[data-look="codex"] .perm-diff .diff-rows';
+const CX_DARK_CODE = 'body.vscode-dark[data-look="codex"] .perm-diff .diff-rows:not(.whole-file) :is(.d-add, .d-del) > .diff-text';
 const CHROMA = 'calc(a * min(1, .15 / hypot(a, b))) calc(b * min(1, .15 / hypot(a, b)))';
 const RULES = rulesOf(CSS);
 const fillOf = (sel) => (RULES.find((r) => r.selector === sel && r.at === FILL) || { decl: {} }).decl['-webkit-text-fill-color'];
@@ -260,7 +262,7 @@ test('an OpenCode page draws its changes the same way, and a Codex page its requ
 
 test("a removed line's mark keeps the lift the panel gives it of its own, over the card's", () => {
   const rules = rulesOf(COLORS_CSS);
-  const mark = 'body.vscode-dark:not([data-agent="Codex"]) .tool-diff:not(.not-applied) .d-del .diff-sign';
+  const mark = 'body.vscode-dark[data-look="panel"] .tool-diff:not(.not-applied) .d-del .diff-sign';
   const own = rules.find((r) => r.selector === mark && r.at === FILL);
   assert.ok(own && /max\(l, \.78\)/.test(own.decl['-webkit-text-fill-color']), 'a removed mark is drawn at .78 or more where it is, which an inherited .76 does not lower');
   const { box } = page('Claude Code', 'dark', { card: true });

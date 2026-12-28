@@ -1,0 +1,19 @@
+{
+  "id": "dock-reset",
+  "what": "What stands at the message box or right above it on a Claude Code and an OpenCode page once the page is sent its whole view again, as on reloading, after another conversation is shown or when the extension draws the page anew: on a Claude Code page a question waiting in the message box's place, a command's approval, a change to a file, a plan and an MCP server's form, on an OpenCode page a command's approval and a question. Sent the same conversation with the request answered, the same conversation with no request, or another conversation with no request, the page shows no request card, leaves nothing above the message box, gives the box back without the request's words and shows the rail (the strip of buttons beside the scrollbar) again; sent the same request still waiting, it shows that one card in the state it was in, and sent another conversation whose own request waits, it shows only that one. A page reloaded while a request waits shows it once, and nothing is left once it is answered.",
+  "steps": [
+    "dock-reset"
+  ],
+  "looks": [
+    "dock-reset-claude-01-question-gone"
+  ],
+  "settings": [
+    "agentTower.chat.conversationNavigation",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

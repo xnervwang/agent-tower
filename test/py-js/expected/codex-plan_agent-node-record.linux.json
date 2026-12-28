@@ -1,0 +1,26 @@
+{
+ "calls": [
+  {
+   "value": "run-node.cmd"
+  },
+  {
+   "value": [
+    "{ROOT}/code/Code.exe",
+    true
+   ]
+  },
+  {
+   "value": "$env:ELECTRON_RUN_AS_NODE='1'; & '{ROOT}/code/Code.exe' '{ROOT}/h/plan-row.<script>' '{ROOT}/p/plan it''s.json'"
+  },
+  {
+   "value": "& '{ROOT}/elsewhere/RUN-NODE.CMD' 'a'"
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "'int' object has no attribute 'rfind'",
+   "raised": "AttributeError"
+  }
+ ]
+}

@@ -343,14 +343,17 @@ async function sideWidth(t, width) {
 }
 
 /* The shown frame in `region` that holds `side`'s page: Claude Code's panel (its webview's content frame), or Agent
-   Tower's chat page. */
+   Tower's chat page, with `region.conv` that conversation's page only (its body's data-conversation). Asked for a new
+   conversation, Agent Tower's side bar replaces the page it shows with the new one's once it has made it, after the
+   call that asked for it returned: until then the page there is the earlier one, which then leaves the window. */
 async function frameIn(t, side, region) {
   const r = region.box;
   if (!r) return null;
+  const own = side === 'tower' && region.conv ? `body[data-agent][data-conversation=${JSON.stringify(String(region.conv))}] #input` : 'body[data-agent] #input';
   for (const f of t.page.frames()) {
     try {
       if (side === 'tower') {
-        if (!(await f.$('body[data-agent] #input'))) continue;
+        if (!(await f.$(own))) continue;
       } else {
         const outer = f.parentFrame();
         /* The webview's address names the extension as its manifest does, publisher Anthropic. */
@@ -365,6 +368,14 @@ async function frameIn(t, side, region) {
     } catch (_) { /* a frame going away */ }
   }
   return null;
+}
+
+/* `frame` while it is still in the window, else the page of `side` that `region` shows now: VS Code puts a new frame
+   in place of a webview's page each time its HTML is set. */
+async function current(t, side, region, frame) {
+  if (frame && !frame.isDetached()) return frame;
+  region.box = (await boxOf(t, region.sel)) || region.box;
+  return (await frameIn(t, side, region)) || frame;
 }
 
 /* Waits for a page of `side` in `region` that shows `text` ('' for any): its frame, or null after `ms`. */
@@ -435,7 +446,8 @@ async function open(t, prep, side, place, state) {
       if (!how) return { frame: null, region, ready, why: "the conversation did not appear in Agent Tower's history list within 60 s" };
     } else {
       await setting(t, 'agentTower.chat.engine', 'claude');
-      await t.call(NEW_IN_SIDEBAR).catch(() => {});
+      const made = await t.call(NEW_IN_SIDEBAR).catch(() => '');
+      region.conv = typeof made === 'string' ? made : '';
     }
   } else if (id) await exec(t, 'agentTower.chat.openConversation', id).catch(() => {});
   else await exec(t, 'agentTower.chat.newClaudeConversation').catch(() => {});
@@ -474,7 +486,7 @@ async function open(t, prep, side, place, state) {
     let seen;
     if (state === 'queued' || state === 'steer') {
       seen = await turnShown(t, side, region, wait);
-      frame = seen.frame || frame;
+      frame = seen.frame || (await current(t, side, region, frame));
       if (seen.failed) return notStarted(seen.failed);
       await cx.settled(frame);
       if (!(await send(t, frame, side, QUEUED))) return { frame, region, ready, why: 'no message box to send the queued message from' };
@@ -483,14 +495,14 @@ async function open(t, prep, side, place, state) {
     /* steer: once the message is queued, gate `steer` lets the turn take it up and continue. */
     if (state === 'steer') {
       seen = await turnShown(t, side, region, wait);
-      frame = seen.frame || frame;
+      frame = seen.frame || (await current(t, side, region, frame));
       if (seen.failed) return notStarted(seen.failed);
       await cx.settled(frame);
       fs.writeFileSync(path.join(prep.gates[side], 'steer'), 'go');
       wait = LIVE.steer.after;
     }
     seen = await turnShown(t, side, region, wait);
-    frame = seen.frame || frame;
+    frame = seen.frame || (await current(t, side, region, frame));
     if (seen.failed) return notStarted(seen.failed);
     if (!(await frame.evaluate((x) => document.body.innerText.includes(x), wait).catch(() => false))) return { frame, region, ready, why: `the live turn did not show ${JSON.stringify(wait)} within 30 s` };
     await sleep(state === 'retrying' ? 1500 : 500);
@@ -769,9 +781,12 @@ async function run(t, step) {
           const t0 = Date.now();
           await layout(t, place);
           const o = await open(t, prep, side, place, state);
+          /* Where the page was found, to find it again by: the frame it is in may be replaced (current()). */
+          const found = o.region;
+          const live = async () => (o.frame = await current(t, side, found, o.frame));
           if (o.frame) {
             cell.widths[side] = await fit(t, place, o.frame);
-            await cx.settled(o.frame);
+            await cx.settled(await live());
             o.region = await pictureRegion(t, place, o.frame);
           }
           cell.ms[side] = Date.now() - t0;
@@ -785,17 +800,18 @@ async function run(t, step) {
             const rest = o.rest || { at: 'end' };
             for (const key of p.themes) {
               const t1 = Date.now();
-              if (!(await inTheme(t, o.frame, key))) cell.missing.push(`${side}: ${key}: the page did not take the theme within 20 s`);
+              if (!(await inTheme(t, await live(), key))) cell.missing.push(`${side}: ${key}: the page did not take the theme within 20 s`);
               const shots = [['', rest.at === 'mark' ? rest.words : null, { rest: rest.at }], ...marksOf(prep, state)];
               for (const [mark, text, opts] of shots) {
                 const name = `${key}${mark ? `-${mark}` : ''}`;
                 let want;
+                await live();
                 if (!text) { await scroll.toRest(o.frame, opts.rest); want = { at: opts.rest }; }
                 else {
                   if (!(await scroll.toText(t, o.frame, text, { start: !!opts.start }))) { cell.missing.push(`${side}: ${key}: no ${JSON.stringify(text)} to scroll to`); continue; }
                   want = { at: opts.start ? 'start' : 'mark', words: text };
                 }
-                const { toasts, before, after, ...size } = await picture(t, o.region, o.frame, path.join(dir, `${side}-${name}.png`), want);
+                const { toasts, before, after, ...size } = await picture(t, o.region, await live(), path.join(dir, `${side}-${name}.png`), want);
                 cell[side][name] = { file: path.relative(out, path.join(dir, `${side}-${name}.png`)), ...size, ...(toasts ? { toasts } : {}) };
                 const at = { at: want.at, before: placeOf(before), after: placeOf(after) };
                 at.ok = at.before.ok && at.after.ok && at.before.top === at.after.top;
@@ -809,7 +825,7 @@ async function run(t, step) {
               cell.ms[`${side}-${key}`] = Date.now() - t1;
             }
           }
-          await finish(t, prep, side, place, state, o.frame);
+          await finish(t, prep, side, place, state, o.frame ? await live() : null);
         }
         if (state === 'empty') {
           const r = cell.recent || {};

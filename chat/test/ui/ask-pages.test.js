@@ -12,16 +12,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const pager = (PAGE.match(/function pageQuestions\(entry, boxes, labels, isAnswered\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
 
 test('a card of several questions pages them, headed by each question\'s header', () => {
   assert.ok(pager, 'the page has the pager');
   assert.match(PAGE, /if \(cc && boxes\.length > 1\) pageQuestions\(entry, boxes, \(item\.fields \|\| \[\]\)\.map\(\(f, n\) => askedWords\(f\)\.header \|\| `Q\$\{n \+ 1\}`\)/, 'the header is the question\'s header');
-  assert.match(PAGE, /: \{ question: f\.title \|\| '', header: f\.description \|\| '' \}\);/, "Claude Code's engine gives the header as the field's description");
+  assert.match(PAGE, /return cxField \? cxField\(f\) : \{ question: f\.title \|\| '', header: f\.description \|\| '' \};/, "Claude Code's engine gives the header as the field's description");
   assert.match(pager, /boxes\.forEach\(\(b, i\) => \{ b\.hidden = i !== entry\.qPage; \}\);/, 'one question shows at a time');
   assert.match(pager, /t\.classList\.toggle\('answered', isAnswered\(i\)\);/, 'an answered one is marked on its tab');
   assert.match(CSS, /\.question\.cc-ask \.q-tab\.answered::before \{\n\s*content: '\\eab2';/);

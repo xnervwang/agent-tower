@@ -118,7 +118,7 @@ module.exports = async ({ eq, tmp, root }) => {
     c.dispose();
   }
 
-  /* The engine stopping its program, and the program exiting, are logged. */
+  /* The program's start with its conversation's id, the engine stopping it, and its exit are logged. */
   {
     const lines = [];
     const fake = scripted(async (api) => {
@@ -135,6 +135,29 @@ module.exports = async ({ eq, tmp, root }) => {
     await withTimeout(c.stopped(), 5000, 'the stop');
     eq([lines.includes(`claude (pid ${pid}): the engine stops it: a check asked for it`), lines.some((l) => l === `claude (pid ${pid}) exited with code 0, stopped by the engine: a check asked for it`)], [true, true],
       'the engine says in the log that it stops the program and why, and the exit line says the engine stopped it');
+    eq(lines.includes(`claude (pid ${pid}) runs ${c.id}`), true, 'and the line the program starts with ties its pid to the conversation');
+    c.dispose();
+  }
+
+  /* A program whose pid comes only after it started, as a runner's child gets its pid once the runner is up, here as
+     the program reads its first line: the line that ties it to the conversation waits for the pid. */
+  {
+    const lines = [];
+    const fake = scripted(async (api) => {
+      const user = await api.next((x) => x.type === 'user');
+      api.out({ type: 'system', subtype: 'init', session_id: SID, model: 'claude-fake-1', permissionMode: 'default', tools: [], cwd });
+      api.out({ type: 'user', message: user.message, session_id: SID, uuid: user.uuid, isReplay: true });
+      api.out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', num_turns: 1, total_cost_usd: 0, usage: {}, session_id: SID });
+    });
+    let late = 0;
+    const spawn = (command, args, o) => { const ch = fake.spawn(command, args, o); late = ch.pid; ch.pid = undefined; ch.stdin.once('data', () => { ch.pid = late; }); return ch; };
+    const c = C.createConversation({ ctx: { env, log: (l) => lines.push(String(l)), channels: () => [{ name: 'Claude Code', program: '/fake/claude', args: [], env: {} }] },
+      cwd, spawn, program: async () => '/fake/claude', elsewhere: () => null });
+    await withTimeout(c.send('Hello.'), 5000, 'a turn');
+    eq([lines.some((l) => /pid undefined/.test(l)), lines.includes(`claude (pid ${late}) runs ${c.id}`)], [false, true],
+      'a program whose pid comes later is tied to the conversation once it has its pid, and no line names an undefined pid');
+    c.stop('a check asked for it');
+    await withTimeout(c.stopped(), 5000, 'the stop');
     c.dispose();
   }
 };

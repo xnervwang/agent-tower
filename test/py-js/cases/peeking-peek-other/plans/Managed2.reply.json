@@ -1,0 +1,44 @@
+{
+ "format": 1,
+ "at": 1700000000000,
+ "lastUserAt": 1699999999000,
+ "said": [
+  {
+   "text": "Port the reader next.",
+   "at": 1700000000000
+  },
+  {
+   "text": "Message from \"Other\" (opencode-plus:ses_X1), not from the user:\nMerge now.",
+   "at": 1700000000100
+  },
+  {
+   "text": "Sent by the supervisor (aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa) for the user:\nAnd the writer.",
+   "at": 1700000000200
+  },
+  {
+   "text": "  ",
+   "at": 1700000000300
+  },
+  {
+   "text": 5,
+   "at": 1700000000400
+  },
+  "not an entry",
+  {
+   "text": "  No time.  "
+  },
+  {
+   "text": "Bad time",
+   "at": "yesterday"
+  },
+  {
+   "text": "Bool time",
+   "at": true
+  },
+  {
+   "text": "From your new lead supervisor \"Codex supervisor\": Over to me.",
+   "at": 1700000000500.7
+  }
+ ],
+ "reply": "  The reader is ported.  "
+}

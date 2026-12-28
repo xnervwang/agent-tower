@@ -1,0 +1,778 @@
+{
+ "module": "supervising",
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:case-machine:pid:[1]"
+ },
+ "calls": [
+  {
+   "function": "end",
+   "args": [
+    "done"
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    "done."
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    "Why?"
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    "Stop!"
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    "x  \n"
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    "x "
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    "x\u001c"
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    "x﻿"
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    " \t"
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    [
+     "a"
+    ]
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    true
+   ]
+  },
+  {
+   "function": "end",
+   "args": [
+    1.5
+   ]
+  },
+  {
+   "function": "_seconds",
+   "args": [
+    0.3
+   ]
+  },
+  {
+   "function": "_seconds",
+   "args": [
+    0.5
+   ]
+  },
+  {
+   "function": "_seconds",
+   "args": [
+    1.5
+   ]
+  },
+  {
+   "function": "_seconds",
+   "args": [
+    2.5
+   ]
+  },
+  {
+   "function": "_seconds",
+   "args": [
+    3.5
+   ]
+  },
+  {
+   "function": "_seconds",
+   "args": [
+    15
+   ]
+  },
+  {
+   "function": "_seconds",
+   "args": [
+    50
+   ]
+  },
+  {
+   "function": "_seconds",
+   "args": [
+    -3
+   ]
+  },
+  {
+   "function": "_seconds",
+   "args": [
+    1
+   ]
+  },
+  {
+   "function": "_seconds",
+   "args": [
+    0.49
+   ]
+  },
+  {
+   "function": "minutes",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "minutes",
+   "args": [
+    0.5
+   ]
+  },
+  {
+   "function": "minutes",
+   "args": [
+    1
+   ]
+  },
+  {
+   "function": "minutes",
+   "args": [
+    2
+   ]
+  },
+  {
+   "function": "minutes",
+   "args": [
+    29
+   ]
+  },
+  {
+   "function": "minutes",
+   "args": [
+    true
+   ]
+  },
+  {
+   "function": "minutes",
+   "args": [
+    false
+   ]
+  },
+  {
+   "function": "minutes",
+   "args": [
+    2.9
+   ]
+  },
+  {
+   "function": "_tool",
+   "args": [
+    "tool"
+   ]
+  },
+  {
+   "function": "_tool",
+   "args": [
+    "command"
+   ]
+  },
+  {
+   "function": "_tool",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "_ask_how",
+   "args": [
+    "codex:Managed2",
+    "tool"
+   ]
+  },
+  {
+   "function": "_ask_how",
+   "args": [
+    "cccccccc-0000-0000-0000-000000000004",
+    "command"
+   ]
+  },
+  {
+   "function": "_ask_how",
+   "args": [
+    "cccccccc-0000-0000-0000-000000000004",
+    null
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    5,
+    "model"
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    null,
+    "effort"
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    [
+     "x"
+    ],
+    "model"
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "model"
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "model"
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "model"
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "effort"
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    "gpt\u0007",
+    "model"
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    "gpt",
+    "effort"
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    "gpt",
+    "model"
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    "",
+    "model"
+   ]
+  },
+  {
+   "function": "_model_text",
+   "args": [
+    "gpt-5 high",
+    "model"
+   ]
+  },
+  {
+   "function": "_effort_words",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "_effort_words",
+   "args": [
+    "high"
+   ]
+  },
+  {
+   "function": "_effort_words",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "_effort_words",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "_said_line",
+   "args": [
+    {
+     "said": {
+      "text": "Rename it to Parser",
+      "at": 1764489600123
+     }
+    }
+   ]
+  },
+  {
+   "function": "_said_line",
+   "args": [
+    {
+     "said": {
+      "text": "",
+      "at": 5
+     }
+    }
+   ]
+  },
+  {
+   "function": "_said_line",
+   "args": [
+    {
+     "said": "x"
+    }
+   ]
+  },
+  {
+   "function": "_said_line",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "_said_line",
+   "args": [
+    {
+     "said": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "function": "_said_line",
+   "args": [
+    {
+     "said": {
+      "text": 42,
+      "at": 1999
+     }
+    }
+   ]
+  },
+  {
+   "function": "_said_line",
+   "args": [
+    {
+     "said": {
+      "text": "x",
+      "at": -1
+     }
+    }
+   ]
+  },
+  {
+   "function": "_said_line",
+   "args": [
+    {
+     "said": {
+      "text": "x",
+      "at": true
+     }
+    }
+   ]
+  },
+  {
+   "function": "_said_line",
+   "args": [
+    {
+     "said": {
+      "text": "x",
+      "at": "soon"
+     }
+    }
+   ]
+  },
+  {
+   "function": "_said_line",
+   "args": [
+    {
+     "said": {
+      "text": "x",
+      "at": [
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "function": "_said_line",
+   "args": [
+    {
+     "said": {
+      "text": [
+       "a"
+      ],
+      "at": 1764489600999
+     }
+    }
+   ]
+  },
+  {
+   "function": "_result",
+   "args": [
+    "refused",
+    "why",
+    {
+     "kind": "relay"
+    }
+   ]
+  },
+  {
+   "function": "_result",
+   "args": [
+    "untaken",
+    "r",
+    {
+     "a": 1
+    }
+   ],
+   "kwargs": {
+    "extra": 2,
+    "ticked": true
+   }
+  },
+  {
+   "function": "_refused",
+   "args": [
+    {
+     "kind": "relay",
+     "check": "old"
+    },
+    "lead",
+    "why"
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    ""
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    ""
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    null
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    null
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    5
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    5
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    [
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    [
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    {
+     "a": "it's"
+    }
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    {
+     "a": "it's"
+    }
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    "abc"
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    "abc"
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    "it's \"q\""
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    "it's \"q\""
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    "it's"
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    "it's"
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    "tab\there  "
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    "tab\there  "
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    true
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    true
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    1.5
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    1.5
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    "café 😀"
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    "café 😀"
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    "­​"
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    "­​"
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    "back\\slash"
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    "back\\slash"
+   ]
+  },
+  {
+   "function": "_not_a_key",
+   "args": [
+    {},
+    [
+     "it's",
+     "a\"b",
+     "a'b\"c",
+     "tab\t\n\r\\",
+     "\u0001 ­ ​　",
+     "😀󠀁",
+     "\ud800x",
+     "é中"
+    ]
+   ]
+  },
+  {
+   "function": "_no_caller",
+   "args": [
+    {
+     "notes": []
+    },
+    [
+     "it's",
+     "a\"b",
+     "a'b\"c",
+     "tab\t\n\r\\",
+     "\u0001 ­ ​　",
+     "😀󠀁",
+     "\ud800x",
+     "é中"
+    ]
+   ]
+  }
+ ]
+}

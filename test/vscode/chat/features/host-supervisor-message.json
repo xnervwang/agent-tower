@@ -1,0 +1,15 @@
+{
+  "id": "host-supervisor-message",
+  "what": "In a conversation that runs in the conversation host, a message its supervisor sends it is drawn as the supervisor's own: its round mark in the supervisor's purple, and beside the name that it is not from the user",
+  "steps": [
+    "host-supervisor"
+  ],
+  "looks": [
+    "hs1-host-supervisor-message"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

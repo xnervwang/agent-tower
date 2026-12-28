@@ -1,0 +1,483 @@
+{
+ "agent": "codex",
+ "module": "plan_agent",
+ "files": "codex-plan_agent-meta",
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "CODEX_HOME": "{ROOT}/ch"
+ },
+ "calls": [
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/bad-bytes.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/bad-bytes.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/bad-escape.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/bad-escape.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/bom.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/bom.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/control.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/control.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/crlf.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/crlf.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/dup.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/dup.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/empty.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/empty.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/exec.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/exec.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/no-meta.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/no-meta.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/one-line.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/one-line.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/panel.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/panel.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/second-line.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/second-line.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/spaced.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/spaced.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/u2028.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/u2028.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/vscode.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/vscode.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/dir"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/dir"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    "{ROOT}/missing.jsonl"
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": "{ROOT}/missing.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "session_meta",
+   "args": [
+    [
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "transcript_path": null
+    }
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    "x"
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "cwd": "/work/repo"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "  5E00ABCD-1234\n",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "\u001c5e00abcd\u001f",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "﻿5e00abcd",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e00",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "g0000000",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": 12345678,
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": true,
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": null
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "-5e00abcd"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "cwd": "",
+     "transcript_path": "{ROOT}/panel.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/vscode.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/missing.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "cwd": "C:\\Users\\a b\\é😀"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "cwd": 5
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "cwd": [
+      "a"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "cwd": "/ /x",
+     "transcript_path": 5
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/u2028.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    [
+     "5e000000-0000-0000-0000-000000000000"
+    ]
+   ]
+  }
+ ]
+}

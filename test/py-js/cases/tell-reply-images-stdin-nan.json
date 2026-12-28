@@ -1,0 +1,16 @@
+{
+ "script": "tell-reply-images",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude-home",
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "files": {
+  "data/config.json": "{\"replyImages\":true}"
+ },
+ "stdin": "{\"hook_event_name\": NaN, \"session_id\": \"5e000000-0000-0000-0000-0000000000a1\", \"cwd\": \"/w\"}"
+}

@@ -8,8 +8,8 @@
  * permission afterwards: the host keeps the turn, and the prompt is answered through the host, under the key peek
  * gives, by a window that does not attach to the conversation (chat/src/host/host-let-go.js answer()). The turn goes on
  * with that answer to its end, and the host lets go of the conversation then; an answer that comes after that fails
- * as `notOpen`. A question is answered the same way. Against the scripted engine of test/fake-host-engine.js, made-up ids; each
- * wait is for the host's answer or its list.
+ * as `notOpen`. A question is answered the same way. Against the scripted engine of test/fake-host-engine.js, made-up ids; the
+ * turn runs until the check lets it go on to ask ("holdask"), and each wait is for the host's answer or its list.
  */
 const path = require('path');
 
@@ -40,6 +40,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => conv.status !== 'idle');
     c.dispose();
     await until(async () => { const l = await listed(id); return l.length === 1 && l[0].attached === 0; });
+    if (text === 'holdask') await until(() => fake.holding(id));
     return { id, conv };
   };
   const texts = (id) => ((fake.records.get(id) || {}).events || []).filter((e) => e.type === 'text');
@@ -49,9 +50,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   try {
     await host.listen();
 
-    const asking = await left('streamask 15');
+    const asking = await left('holdask');
     eq([await listed(asking.id), await ask('letGo', { id: asking.id })], [[{ state: 'working', attached: 0 }], { outcome: 'later', state: 'working' }],
       'a conversation whose turn runs when a window asks is let go of later');
+    fake.release(asking.id);
     eq([await waitsFor(asking.id), asking.conv.disposed], [[{ state: 'waiting', attached: 0 }], false], 'and the host keeps the turn, which comes to ask for a permission there');
     const seen = await ask('peek', { id: asking.id });
     const prompt = open(seen && seen.events, 'permission');

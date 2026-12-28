@@ -1,0 +1,13 @@
+{
+  "id": "codex-elsewhere-window",
+  "what": "A Codex conversation another window of the same VS Code has open in a tab: its row in this window's list is dimmed, its hover names that window and it counts no processes; with no /proc/locks, as on macOS and Windows, this window's Codex engine names that window from its host record, one place and no process count; once the other window closes its tab, the row is no longer marked",
+  "steps": [
+    "cx-elsewhere-window"
+  ],
+  "looks": [
+    "cx-elsewhere-window-1-row"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

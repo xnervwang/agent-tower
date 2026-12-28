@@ -4,15 +4,13 @@
 
 'use strict';
 /*
- * Reading the supervisor's first line (src/supervisor-line.js, shared/plugin/hooks/supervisor_line.py) folds only the
+ * Reading the supervisor's first line (src/supervisor-line.js, shared/plugin/hooks/supervisor_line.js) folds only the
  * words before the title and after the key, and stops at the opening words of a line that does not begin with them.
  * So a long message that is not a supervisor's is neither folded nor run through a regular expression when the
  * conversation host tells whose turn it is (chat/src/host/turn-owner.js) or a chat page reads it
  * (chat/src/ui/view-model.js supervisorOf). On every example the reading is the one that folds the whole line, in
- * JavaScript and in Python alike.
+ * Agent Tower's reader and the plugins' alike.
  */
-const cp = require('child_process');
-const fs = require('fs');
 const path = require('path');
 
 const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
@@ -154,9 +152,7 @@ function longScans(fn) {
   return [...seen].sort();
 }
 
-const hasLoneSurrogate = (s) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
-
-module.exports = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, root }) => {
   const line = require(path.join(root, 'src', 'supervisor-line.js'));
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
   const { messageOwner } = require(path.join(root, 'chat', 'src', 'host', 'turn-owner.js'));
@@ -198,38 +194,30 @@ module.exports = async ({ eq, note, tmp, root }) => {
     'and such a message is the user\'s, as is a supervisor\'s with a long body, while a long notice is not');
   }
 
-  /* ── supervisor_line.py reads the same and folds as little ── */
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the long first line checks of supervisor_line.py were not run'); return; }
-  const dir = tmp('long-lines');
-  const input = path.join(dir, 'in.json'), output = path.join(dir, 'out.json');
-  const pyLines = [...lines, ...changed, ...Object.values(long)].filter((l) => !hasLoneSurrogate(l));
-  const pyTexts = texts.filter((t) => !hasLoneSurrogate(t));
+  /* ── supervisor_line.js reads the same and folds as little ── */
+  const L = require(path.join(root, 'shared', 'plugin', 'hooks', 'supervisor_line.js'));
+  const plain = [...lines, ...changed, ...Object.values(long)];
   const others = Object.entries(long).filter(([, l]) => ref(l) === null && !/^\s*sent by the (supervisor|steward) /i.test(l.slice(0, 64))).map(([, l]) => l);
-  fs.writeFileSync(input, JSON.stringify({ lines: pyLines, texts: pyTexts, others }));
-  const r = cp.spawnSync(python, ['-B', '-c', `import json, sys
-sys.path.insert(0, ${JSON.stringify(path.join(root, 'shared', 'plugin', 'hooks'))})
-import supervisor_line as L
-d = json.load(open(sys.argv[1], encoding="utf-8"))
-fold = L._fold
-widest = [0]
-def counted(s):
-    widest[0] = max(widest[0], len(s))
-    return fold(s)
-L._fold = counted
-for l in d["others"]:
-    L.parse_line(l), L.sender_of(l), L.body_of(l), L.sender_of(l + "\\nbody")
-folded = widest[0]
-L._fold = fold
-json.dump({"parse": [L.parse_line(l) for l in d["lines"]], "sender": [L.sender_of(t) for t in d["texts"]],
-  "body": [L.body_of(t) for t in d["texts"]], "folded": folded}, open(sys.argv[2], "w", encoding="utf-8"))`, input, output],
-  { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
-  let got = null;
-  try { got = JSON.parse(fs.readFileSync(output, 'utf8')); } catch (_) { got = { err: (r.stderr || r.stdout || '').slice(-600) }; }
-  eq([pyLines.filter((l, i) => !got.parse || !same(got.parse[i], line.parse(l))).length,
-    pyTexts.filter((t, i) => !got.sender || !same(got.sender[i], line.senderOf(t))).length,
-    pyTexts.filter((t, i) => !got.body || got.body[i] !== line.bodyOf(t)).length], [0, 0, 0],
-  `supervisor_line.py reads the same ${pyLines.length} lines and ${pyTexts.length} messages as src/supervisor-line.js`);
-  eq(got.folded <= 'sent by the supervisor '.length, true,
-    `and folds no more than the opening words of a 1 MB line that does not begin with them (widest fold: ${got.folded} characters)`);
+  /* The longest string folded to lower case while fn() runs: the module folds with a replace of /[A-Z]/g. */
+  const widestFold = (fn) => {
+    const orig = String.prototype.replace;
+    let widest = 0;
+    String.prototype.replace = function replace(...args) {
+      const pattern = args[0];
+      if (pattern instanceof RegExp && pattern.source === '[A-Z]' && pattern.flags === 'g') widest = Math.max(widest, String(this).length);
+      return orig.apply(this, args);
+    };
+    try { fn(); } finally { String.prototype.replace = orig; }
+    return widest;
+  };
+  const folded = widestFold(() => {
+    for (const l of others) { L.parse_line(l); L.sender_of(l); L.body_of(l); L.sender_of(`${l}\nbody`); }
+  });
+  eq([plain.filter((l) => !same(L.parse_line(l), line.parse(l))).length,
+    texts.filter((t) => !same(L.sender_of(t), line.senderOf(t))).length,
+    texts.filter((t) => L.body_of(t) !== line.bodyOf(t)).length], [0, 0, 0],
+  `supervisor_line.js reads the same ${plain.length} lines and ${texts.length} messages as src/supervisor-line.js`);
+  /* A fold seen at all shows the record above is the module's own folding. */
+  eq([folded > 0, folded <= 'sent by the supervisor '.length], [true, true],
+    `and folds no more than the opening words of a 1 MB line that does not begin with them (widest fold: ${folded} characters)`);
 };

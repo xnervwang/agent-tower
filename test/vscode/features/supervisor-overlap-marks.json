@@ -1,0 +1,19 @@
+{
+  "id": "supervisor-overlap-marks",
+  "what": "The mark of conversations whose changes overlap now, as the place that sends the supervisors' notices writes it beside their table: in the Supervisor panel two sheets of paper and the count of those conversations after a row's time, in the eye's fainter colour, focusable, its box naming each conversation, its working tree or branch and the files, in a dark and a light theme and in a panel about 300 px wide; on the dependency graph a badge of two sheets and the count, last at a card's bottom right in the plain badge colour, with a hover of its own that says the same",
+  "steps": [
+    "supervisor-panel",
+    "dep-graph",
+    "dep-graph-hover"
+  ],
+  "looks": [
+    "supervisor-panel-overlap-dark",
+    "supervisor-panel-overlap-light",
+    "dep-graph-hover-overlap"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.supervisor"
+  ]
+}

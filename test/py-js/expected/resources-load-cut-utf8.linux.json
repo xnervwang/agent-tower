@@ -1,0 +1,9 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": 1, \"resources\": [\"ok\r\n�",
+  "data/keep.txt": "x"
+ },
+ "status": 1,
+ "stderr": "{ROOT}/chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json could not be read ('utf-8' codec can't decode bytes in position 33-35: unexpected end of data); nothing was changed.\n",
+ "stdout": ""
+}

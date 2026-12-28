@@ -1,0 +1,19 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/11111111-2222-4333-8444-555555555555.skill-search-told"
+  },
+  {
+   "value": "{ROOT}/plan.skill-search-told"
+  },
+  {
+   "value": "{ROOT}/a.b.skill-search-told"
+  },
+  {
+   "value": "{ROOT}/.hidden.skill-search-told"
+  },
+  {
+   "value": "{ROOT}/dir.d/plan.skill-search-told"
+  }
+ ]
+}

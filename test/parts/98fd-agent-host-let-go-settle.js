@@ -11,7 +11,8 @@
  * rather than leaving it to its program, which would have to run it with its input closed. Work that ended while a
  * turn ran counts from that
  * turn's end. One asked about during that time is let go of later. Against the scripted engine of
- * test/fake-host-engine.js, made-up ids.
+ * test/fake-host-engine.js, made-up ids; a turn that is to run while the check asks runs until the check lets it go on
+ * ("hold").
  */
 const path = require('path');
 
@@ -48,7 +49,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const id = c.id;
     const conv = await until(() => fake.live.get(id) || null);
     watchDispose(conv);
-    if (running) { turn.catch(() => {}); await until(() => conv.status !== 'idle'); } else await turn;
+    if (running) { turn.catch(() => {}); await until(() => fake.holding(id)); } else await turn;
     fake.emitTo(id, { type: 'background', id: 'cmd1', kind: 'command', status: 'running', title: 'sleep 150', at: Date.now() });
     fake.emitTo(id, { type: 'pending', items: [{ kind: 'command', label: 'sleep 150' }] });
     c.dispose();
@@ -98,9 +99,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const twoGone = await until(async () => (await listed(two.id)).length === 0, SETTLE_MS * 4);
     eq([twoGone, two.conv.disposed, two.conv.disposedAs], [true, true, 'idle'], 'and with no turn begun, it is let go of once that time is over');
 
-    const three = await left('stream 40', { running: true });
+    const three = await left('hold', { running: true });
     eq(await ask('letGo', { id: three.id }), { outcome: 'later', state: 'working' }, 'one that runs a turn and a command is let go of later');
     workEnds(three.id);
+    fake.release(three.id);
     await until(() => three.conv.status === 'idle', 8000);
     await wait(50);
     eq([three.conv.disposed, (await listed(three.id)).map((r) => r.state)], [false, ['stopped']],

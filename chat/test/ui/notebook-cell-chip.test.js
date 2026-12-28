@@ -22,13 +22,14 @@ const { documentBlockOf, EDITOR_CONTEXT } = require('../../../src/engines/claude
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { SCHEME } = require('../../src/host/open-content');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const HOST = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const CONTRACT = fs.readFileSync(path.join(ROOT, '..', 'src', 'engines', 'contract.js'), 'utf8');
 const ENTRIES = fs.readFileSync(path.join(ROOT, 'src', 'host', 'editor-entries.js'), 'utf8');
-const FEATURES = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'test', 'vscode', 'chat', 'ui-features.json'), 'utf8'));
+const FEATURES = require(path.join(ROOT, '..', 'test', 'vscode', 'chat', 'lib', 'features.js')).load();
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 
 const bytes = (s) => new TextEncoder().encode(s);
@@ -166,7 +167,7 @@ test('the card is a text document of the message, marked as attached from the ed
 test('the page takes the card where the agent takes text files, tells a screen reader, and sends it marked', () => {
   assert.match(PAGE, /\} else if \(m\.type === 'attachText'\) \{\n\s*addEditorTexts\(m\.attachments\);/);
   assert.match(PAGE, /const doc = caps\.text \? C\.editorDocument\(a, documents\) : null;/);
-  assert.match(PAGE, /const over = C\.documentFits\(doc\.size, heldDocuments\(\)\);/);
+  assert.match(PAGE, /const over = C\.documentFits\(doc\.size, heldDocuments\(\), messageRoom\(\)\);/);
   assert.match(PAGE, /sayToReader\(`Attached \$\{doc\.name\}`\);/);
   assert.match(PAGE, /msg\.documents = documents\.map\(\(d\) => \(\{ kind: d\.kind, name: d\.name, mediaType: d\.mediaType, data: d\.data, (?:[^\n]*, )?\.\.\.\(d\.editor \? \{ context: 'editor' \} : \{\}\)(?:, [^\n]*)? \}\)\);/);
   assert.match(PAGE, /if \(doc\.editor\) chip\.dataset\.open = String\(doc\.id\);/, 'its card opens');
@@ -200,12 +201,12 @@ test('the commands put the cards in, the drafts kept for a page that takes no te
   assert.match(HOST, /const inFolder = !!uri && uri\.scheme === 'file' && !!vscode\.workspace\.getWorkspaceFolder\(uri\)/, 'only a test in a workspace folder is referred to');
 });
 
-test('package.json names the cell\'s command as Claude Code\'s Add Cell to Chat, in the cell\'s menu and while a notebook is in front', () => {
+test('package.json names the cell\'s command as Claude Code\'s Add Cell to Chat, in the cell\'s menu, and leaves it out of the Command Palette', () => {
   const c = PKG.contributes;
   const cmd = c.commands.find((x) => x.command === 'agentTower.chat.addCellToConversation');
   assert.deepEqual(cmd, { command: 'agentTower.chat.addCellToConversation', title: 'Agent Tower: Add Cell to Chat' });
   assert.deepEqual(c.menus['notebook/cell/title'].filter((m) => m.command === cmd.command), [{ command: cmd.command, when: 'isWorkspaceTrusted', group: '0_chat@1' }]);
-  assert.equal(c.menus.commandPalette.find((m) => m.command === cmd.command).when, "activeEditor == 'workbench.editor.notebook' && isWorkspaceTrusted");
+  assert.equal(c.menus.commandPalette.find((m) => m.command === cmd.command).when, 'false', 'a notebook cell\'s title bar runs it');
   for (const id of ['agentTower.chat.fixWithOpenCode', 'agentTower.chat.fixTestFailure']) assert.equal(c.commands.find((x) => x.command === id).title, 'Fix with Agent Tower');
 });
 

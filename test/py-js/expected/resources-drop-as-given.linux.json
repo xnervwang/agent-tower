@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "dropped /proc/self/cwd/data (dir); it was left on disk\n"
+}

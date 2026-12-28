@@ -1,0 +1,144 @@
+{
+ "module": "plan-row",
+ "calls": [
+  {
+   "function": "target_of",
+   "args": [
+    "4"
+   ]
+  },
+  {
+   "function": "target_of",
+   "args": [
+    " 2.1 "
+   ]
+  },
+  {
+   "function": "target_of",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "target_of",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "target_of",
+   "args": [
+    "codex:abc"
+   ]
+  },
+  {
+   "function": "target_of",
+   "args": [
+    "x y"
+   ]
+  },
+  {
+   "function": "target_of",
+   "args": [
+    "CLAUDE-CODE:5E000000-0000-0000-0000-0000000000B2"
+   ]
+  },
+  {
+   "function": "target_of",
+   "args": [
+    "0"
+   ]
+  },
+  {
+   "function": "target_of",
+   "args": [
+    "1.2.3.4.5.6.7.8.9"
+   ]
+  },
+  {
+   "function": "target_of",
+   "args": [
+    "it's"
+   ]
+  },
+  {
+   "function": "awaited",
+   "args": [
+    [
+     "row",
+     "2"
+    ],
+    "Two"
+   ]
+  },
+  {
+   "function": "awaited",
+   "args": [
+    [
+     "session",
+     "5e000000-0000-0000-0000-0000000000b2"
+    ],
+    "Other"
+   ]
+  },
+  {
+   "function": "who_of",
+   "args": [
+    null,
+    "3"
+   ]
+  },
+  {
+   "function": "who_of",
+   "args": [
+    "user",
+    "3"
+   ]
+  },
+  {
+   "function": "who_of",
+   "args": [
+    null,
+    ""
+   ]
+  },
+  {
+   "function": "who_of",
+   "args": [
+    null,
+    "bad key"
+   ]
+  },
+  {
+   "function": "who_of",
+   "args": [
+    null,
+    "codex:t1"
+   ]
+  },
+  {
+   "function": "who_of",
+   "args": [
+    null,
+    null
+   ]
+  },
+  {
+   "function": "who_of",
+   "args": [
+    "",
+    "3"
+   ]
+  }
+ ],
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awph",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CLAUDE_PLUGIN_DATA": "",
+  "COLUMNS": "80",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ]
+}

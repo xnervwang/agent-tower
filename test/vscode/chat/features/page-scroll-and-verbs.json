@@ -1,0 +1,13 @@
+{
+  "id": "page-scroll-and-verbs",
+  "what": "Whether sending a message scrolls the chat page to its end, and the words the working line starts with",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.scrollToBottomOnSend",
+    "agentTower.chat.spinnerVerbs"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "No window step changes these settings. chat/test/ui/page-parts.test.js covers what the page reads when you send a message, and the words the panel sends and the page picks for each turn; chat/test/host/working-verbs.test.js covers how the words are combined with the built-in one and with Claude Code's own setting."
+}

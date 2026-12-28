@@ -1,0 +1,18 @@
+{
+  "id": "codex-settings",
+  "what": "Codex settings given with each conversation: a context window for each model listed (agentTower.chat.codex.contextWindow), the tokens Codex may spend on its list of skills (agentTower.chat.codex.skillsListBudget) and the skills it leaves out (agentTower.chat.codex.disabledSkills), sent as the config of the requests that start, open and fork a conversation",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.codex.contextWindow",
+    "agentTower.chat.codex.skillsListBudget",
+    "agentTower.chat.codex.disabledSkills",
+    "agentTower.chat.codex.wakeUps",
+    "agentTower.chat.codex.detachedEndNotices",
+    "agentTower.chat.codex.followUpQueueMode",
+    "agentTower.chat.codex.reviewDelivery"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "No window step covers it yet (the Codex steps open Codex pages on a stand-in app-server, test/fake-codex-app-server.js). test/parts/96c-engine-codex.js checks the config each request carries against a stand-in app-server, and the window values the setting gives."
+}

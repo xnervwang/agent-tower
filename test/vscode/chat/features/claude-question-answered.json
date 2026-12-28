@@ -1,0 +1,15 @@
+{
+  "id": "claude-question-answered",
+  "what": "A Claude Code question once answered or dismissed: the answers going to the program, its row in the log still named \"2 questions\" and holding the form with the answers ticked, one closed with the card's x saying Dismissed, and both read again from the transcript after a reload as they were, with no failed call in their place",
+  "steps": [
+    "claude-questions"
+  ],
+  "looks": [
+    "claude-ask-03-answered",
+    "claude-ask-05-dismissed",
+    "claude-ask-06-reloaded"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

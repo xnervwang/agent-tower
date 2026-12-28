@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.images-told": "{\"told\": true, \"folder\": \"{ROOT}/claude-home/scratch/-srv-My-Project-v2/5e000000-0000-0000-0000-0000000000a1\"}",
+  "data/config.json": "{\"replyImages\":true}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"This panel shows images in your replies. To show a chart, diagram or screenshot, save it as a PNG or SVG file with an ASCII name in {ROOT}/claude-home/scratch/-srv-My-Project-v2/5e000000-0000-0000-0000-0000000000a1 (create the folder if needed) and write ![what it shows](<the file's absolute path>); do not use relative paths or data: URLs. For an image from the web, download it there first: an image link to a web address shows only as a link.\"}}\n"
+}

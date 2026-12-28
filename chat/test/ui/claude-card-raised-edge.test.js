@@ -18,10 +18,11 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const { topLevel } = require('./css-rules');
+const chatText = require('./page-text');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const LOOK = read('claude-look.css');
 const ROW = read('claude-row-look.css');
-const CHAT = read('chat.css');
+const CHAT = chatText.style();
 
 /* The rules of style sheet `css`, { selector, decl, media } for each rule, in order; selectors are kept whole. */
 function rulesOf(css) {
@@ -60,29 +61,29 @@ const valueOf = (css, selector, prop) => {
 };
 
 test('a light page raises its card and message box off the editor background, not the page background', () => {
-  const r = ruleOf(LOOK, 'body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"])');
+  const r = ruleOf(LOOK, 'body.vscode-light:not(.vscode-high-contrast)[data-look="panel"]');
   assert.ok(r, 'a light, not high contrast, non-Codex rule sets the raised surface');
   assert.equal(r.decl['--at-raised'], 'color-mix(in srgb, white 40%, var(--vscode-editor-background))');
   /* The message box takes the same surface rather than its own, so that its edge and the mode line's agree. */
-  assert.equal(valueOf(LOOK, 'body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) #composer', '--box-raised'), 'var(--at-raised)');
+  assert.equal(valueOf(LOOK, 'body.vscode-light:not(.vscode-high-contrast)[data-look="panel"] #composer', '--box-raised'), 'var(--at-raised)');
   assert.equal(valueOf(CHAT, 'body.vscode-light #composer', '--box-raised'), 'color-mix(in srgb, white 40%, var(--page-bg))');
   /* The page-wide light rule it overrides lifts the page background, the side bar's in the side bar. */
   assert.equal(valueOf(CHAT, 'body.vscode-light', '--at-raised'), 'color-mix(in srgb, white 40%, var(--at-bg))');
   /* On a side-bar ground the side bar's background stands in for the editor's, so the raised surface follows it. */
-  assert.equal(valueOf(CHAT, 'body[data-ground="side-bar"]:not([data-agent="Codex"])', '--vscode-editor-background'), 'var(--vscode-sideBar-background)');
+  assert.equal(valueOf(CHAT, 'body[data-ground="side-bar"][data-look="panel"]', '--vscode-editor-background'), 'var(--vscode-sideBar-background)');
   /* A Codex page and a high contrast theme keep theirs. */
-  assert.equal(valueOf(CHAT, 'body[data-agent="Codex"]', '--at-raised'), 'var(--vscode-editorWidget-background, var(--vscode-input-background))');
+  assert.equal(valueOf(CHAT, 'body[data-look="codex"]', '--at-raised'), 'var(--vscode-editorWidget-background, var(--vscode-input-background))');
   assert.equal(valueOf(CHAT, 'body.vscode-high-contrast', '--at-raised'), 'var(--at-bg)');
 });
 
 test('a call box takes the well edge outside a high contrast theme', () => {
-  const r = ruleOf(ROW, 'body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool > .tool-body');
+  const r = ruleOf(ROW, 'body[data-look="panel"]:not(.vscode-high-contrast) .tool > .tool-body');
   assert.ok(r, 'a non-Codex, not high contrast rule colours every call box edge');
   assert.equal(r.decl['border-color'], 'var(--cc-well-border)');
   assert.equal(Object.keys(r.decl).length, 1, 'only the colour: the width and corners stay chat.css\'s');
   /* The well edge: the page background at lightness .32, shown only on a page darker than .2; the hairline on a light page. */
-  assert.equal(valueOf(ROW, 'body:not([data-agent="Codex"])', '--cc-well-border'), 'oklab(from var(--at-bg) .32 a b / clamp(0, (.2 - l) * 99, 1))');
-  assert.equal(valueOf(ROW, 'body:not([data-agent="Codex"]).vscode-light', '--cc-well-border'), 'var(--at-hairline)');
+  assert.equal(valueOf(ROW, 'body[data-look="panel"]', '--cc-well-border'), 'oklab(from var(--at-bg) .32 a b / clamp(0, (.2 - l) * 99, 1))');
+  assert.equal(valueOf(ROW, 'body[data-look="panel"].vscode-light', '--cc-well-border'), 'var(--at-hairline)');
   /* chat.css still draws the edge itself, 0.5px in the box colour, which a Codex page keeps. */
   assert.equal(valueOf(CHAT, '.tool-body', 'border'), '0.5px solid var(--box-edge)');
 });

@@ -1,0 +1,18 @@
+{
+  "id": "conversation-links",
+  "what": "Another conversation named in a reply by its title or session id is a link that opens it, with the conversation in its hover, also one whose tab is closed that only the session list has, and one of another project that another window shows, which a click brings forward there; agentTower.chat.conversationLinks off leaves the names as text",
+  "steps": [
+    "fake-chat",
+    "links-closed"
+  ],
+  "looks": [
+    "04v-conversation-links",
+    "04w-links-closed",
+    "04x-links-elsewhere"
+  ],
+  "settings": [
+    "agentTower.chat.conversationLinks"
+  ],
+  "commands": [],
+  "views": []
+}

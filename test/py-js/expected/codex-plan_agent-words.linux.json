@@ -1,0 +1,502 @@
+{
+ "calls": [
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=/p/plan.json: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are <run plan-row> '/p/x y.json' set|add ..., but a shell command cannot write this file without an approval in the sandbox. In PowerShell, put & and a space in front of that command line.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "value": "set_row or add_row of the `work_plan` MCP server, with plan=/p/plan.json"
+  },
+  {
+   "value": "start one now with the `work_plan` MCP server's `set_row` and `add_row` tools, plan=/p/plan.json"
+  },
+  {
+   "value": "Use the `work_plan` MCP server's `set_row` and `add_row` tools (plan=/p/plan.json)."
+  },
+  {
+   "value": "set_row with waiting_on user and question, or add_row for a new row (the `work_plan` MCP server's `set_row` and `add_row` tools, plan=/p/plan.json)."
+  },
+  {
+   "value": "with the `work_plan` MCP server's `set_row` and `add_row` tools (plan=/p/plan.json): set_row with state doing, or add_row with state doing if this is new work the user asked for or something they asked you to look into. "
+  },
+  {
+   "value": "When this turn does work, call set_status (doing, progress and next, plan=/p/plan.json) before your final reply rather than after it, in the same reply as the turn's last other tool call if it has one."
+  },
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=C:\\Users\\a b\\plan.json: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are <run plan-row> '/p/x y.json' set|add ..., but a shell command cannot write this file without an approval in the sandbox. In PowerShell, put & and a space in front of that command line.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "value": "set_row or add_row of the `work_plan` MCP server, with plan=C:\\Users\\a b\\plan.json"
+  },
+  {
+   "value": "start one now with the `work_plan` MCP server's `set_row` and `add_row` tools, plan=C:\\Users\\a b\\plan.json"
+  },
+  {
+   "value": "Use the `work_plan` MCP server's `set_row` and `add_row` tools (plan=C:\\Users\\a b\\plan.json)."
+  },
+  {
+   "value": "set_row with waiting_on user and question, or add_row for a new row (the `work_plan` MCP server's `set_row` and `add_row` tools, plan=C:\\Users\\a b\\plan.json)."
+  },
+  {
+   "value": "with the `work_plan` MCP server's `set_row` and `add_row` tools (plan=C:\\Users\\a b\\plan.json): set_row with state doing, or add_row with state doing if this is new work the user asked for or something they asked you to look into. "
+  },
+  {
+   "value": "When this turn does work, call set_status (doing, progress and next, plan=C:\\Users\\a b\\plan.json) before your final reply rather than after it, in the same reply as the turn's last other tool call if it has one."
+  },
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are <run plan-row> '/p/x y.json' set|add ..., but a shell command cannot write this file without an approval in the sandbox. In PowerShell, put & and a space in front of that command line.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "value": "set_row or add_row of the `work_plan` MCP server, with plan="
+  },
+  {
+   "value": "start one now with the `work_plan` MCP server's `set_row` and `add_row` tools, plan="
+  },
+  {
+   "value": "Use the `work_plan` MCP server's `set_row` and `add_row` tools (plan=)."
+  },
+  {
+   "value": "set_row with waiting_on user and question, or add_row for a new row (the `work_plan` MCP server's `set_row` and `add_row` tools, plan=)."
+  },
+  {
+   "value": "with the `work_plan` MCP server's `set_row` and `add_row` tools (plan=): set_row with state doing, or add_row with state doing if this is new work the user asked for or something they asked you to look into. "
+  },
+  {
+   "value": "When this turn does work, call set_status (doing, progress and next, plan=) before your final reply rather than after it, in the same reply as the turn's last other tool call if it has one."
+  },
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=5: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are <run plan-row> '/p/x y.json' set|add ..., but a shell command cannot write this file without an approval in the sandbox. In PowerShell, put & and a space in front of that command line.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "value": "set_row or add_row of the `work_plan` MCP server, with plan=5"
+  },
+  {
+   "value": "start one now with the `work_plan` MCP server's `set_row` and `add_row` tools, plan=5"
+  },
+  {
+   "value": "Use the `work_plan` MCP server's `set_row` and `add_row` tools (plan=5)."
+  },
+  {
+   "value": "set_row with waiting_on user and question, or add_row for a new row (the `work_plan` MCP server's `set_row` and `add_row` tools, plan=5)."
+  },
+  {
+   "value": "with the `work_plan` MCP server's `set_row` and `add_row` tools (plan=5): set_row with state doing, or add_row with state doing if this is new work the user asked for or something they asked you to look into. "
+  },
+  {
+   "value": "When this turn does work, call set_status (doing, progress and next, plan=5) before your final reply rather than after it, in the same reply as the turn's last other tool call if it has one."
+  },
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=None: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are <run plan-row> '/p/x y.json' set|add ..., but a shell command cannot write this file without an approval in the sandbox. In PowerShell, put & and a space in front of that command line.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "value": "set_row or add_row of the `work_plan` MCP server, with plan=None"
+  },
+  {
+   "value": "start one now with the `work_plan` MCP server's `set_row` and `add_row` tools, plan=None"
+  },
+  {
+   "value": "Use the `work_plan` MCP server's `set_row` and `add_row` tools (plan=None)."
+  },
+  {
+   "value": "set_row with waiting_on user and question, or add_row for a new row (the `work_plan` MCP server's `set_row` and `add_row` tools, plan=None)."
+  },
+  {
+   "value": "with the `work_plan` MCP server's `set_row` and `add_row` tools (plan=None): set_row with state doing, or add_row with state doing if this is new work the user asked for or something they asked you to look into. "
+  },
+  {
+   "value": "When this turn does work, call set_status (doing, progress and next, plan=None) before your final reply rather than after it, in the same reply as the turn's last other tool call if it has one."
+  },
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=['l']: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are <run plan-row> '/p/x y.json' set|add ..., but a shell command cannot write this file without an approval in the sandbox. In PowerShell, put & and a space in front of that command line.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "value": "set_row or add_row of the `work_plan` MCP server, with plan=['l']"
+  },
+  {
+   "value": "start one now with the `work_plan` MCP server's `set_row` and `add_row` tools, plan=['l']"
+  },
+  {
+   "value": "Use the `work_plan` MCP server's `set_row` and `add_row` tools (plan=['l'])."
+  },
+  {
+   "value": "set_row with waiting_on user and question, or add_row for a new row (the `work_plan` MCP server's `set_row` and `add_row` tools, plan=['l'])."
+  },
+  {
+   "value": "with the `work_plan` MCP server's `set_row` and `add_row` tools (plan=['l']): set_row with state doing, or add_row with state doing if this is new work the user asked for or something they asked you to look into. "
+  },
+  {
+   "value": "When this turn does work, call set_status (doing, progress and next, plan=['l']) before your final reply rather than after it, in the same reply as the turn's last other tool call if it has one."
+  },
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=/p: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are <run plan-row> '/p/plan.json' set|add ..., but a shell command cannot write this file without an approval in the sandbox.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=/p: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are cmd set|add ..., but a shell command cannot write this file without an approval in the sandbox.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=/p: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are cmd set|add ..., but a shell command cannot write this file without an approval in the sandbox.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=/p: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are cmd set|add ..., but a shell command cannot write this file without an approval in the sandbox. In PowerShell, put & and a space in front of that command line.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=/p: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are cmd set|add ..., but a shell command cannot write this file without an approval in the sandbox. In PowerShell, put & and a space in front of that command line.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "value": [
+    "To change a row, use the `work_plan` MCP server's `set_row` and `add_row` tools with plan=/p: set_row takes row, state, note, detail, waiting_on, question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. Both read the clock themselves and need no approval. The same changes from a shell are cmd set|add ..., but a shell command cannot write this file without an approval in the sandbox.",
+    "Codex's own update_plan checklist is a different thing: use it for the steps of this turn if you like, and keep this plan for work that outlives the turn.",
+    "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply that holds only a plan call costs a whole model call. If these tools have to be found before use, find set_row, add_row and set_status with one search."
+   ]
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "When this turn does work, call set_status before your final reply, not after it."
+  },
+  {
+   "value": "When this turn does work, call set_status before your final reply, not after it."
+  },
+  {
+   "value": "When this turn does work, call set_status before your final reply, not after it."
+  },
+  {
+   "value": "When this turn does work, call set_status (doing, progress and next, plan=/p) before your final reply rather than after it, in the same reply as the turn's last other tool call if it has one."
+  },
+  {
+   "value": "Use the `work_plan` MCP server's set_summary with text (plan=/p). No approval is needed."
+  },
+  {
+   "value": "Use the `work_plan` MCP server's set_status with doing, progress and next (plan=/p). No approval is needed."
+  },
+  {
+   "value": "Use the `work_plan` MCP server's set_summary with text and set_status with doing, progress and next (plan=/p). No approval is needed."
+  },
+  {
+   "value": "Use the `work_plan` MCP server's set_status with doing, progress and next and set_summary with text (plan=/p). No approval is needed."
+  },
+  {
+   "value": "Use the `work_plan` MCP server's  (plan=/p). No approval is needed."
+  },
+  {
+   "message": "'other'",
+   "raised": "KeyError"
+  },
+  {
+   "message": "5",
+   "raised": "KeyError"
+  },
+  {
+   "message": "None",
+   "raised": "KeyError"
+  },
+  {
+   "message": "'s'",
+   "raised": "KeyError"
+  },
+  {
+   "value": "Use the `work_plan` MCP server's set_summary with text (plan=/p). No approval is needed."
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "& <run plan-row> '/p/plan.json'"
+  },
+  {
+   "value": "& 'C:\\Users\\a b\\.agent-tower\\bin\\run-node.cmd' 'C:\\h\\plan-row.<script>' 'C:\\p\\x.json'"
+  },
+  {
+   "value": "& '/h/it''s/plan-row.<script>' '/p/a’’b.json'"
+  },
+  {
+   "value": "& 'a b' 'c \" \\ \\x' 'd\\e' ''"
+  },
+  {
+   "value": "& 'spaced' 'tab' 'end'"
+  },
+  {
+   "value": "& "
+  },
+  {
+   "message": "No closing quotation",
+   "raised": "ValueError"
+  },
+  {
+   "message": "No escaped character",
+   "raised": "ValueError"
+  },
+  {
+   "message": "No closing quotation",
+   "raised": "ValueError"
+  },
+  {
+   "message": "'int' object has no attribute 'read'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": [
+    [
+     "Bash",
+     {
+      "command": "ls"
+     }
+    ]
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    [
+     [
+      "x"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": [
+    [
+     "exec_command",
+     "{\"cmd\":\"ls\"}"
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    [
+     "apply_patch",
+     "*** Begin"
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    [
+     "",
+     null
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    [
+     "5",
+     {
+      "a": 1
+     }
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    [
+     "",
+     null
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": true
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": true
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": {
+    "decision": "block",
+    "reason": "go on"
+   }
+  },
+  {
+   "value": {
+    "decision": "block",
+    "reason": null
+   }
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

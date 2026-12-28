@@ -230,7 +230,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     const gone = ownOf(C);
     eq([gone && gone.pid, gone && gone.idle, PS.windowless(gone, windowsNow(), kC)], [ownC, true, true], 'once no window has C, its idle own process is one whose window is gone');
     await mods.supervisors.pass();
-    const toldS = await until(() => userTexts(hS).filter((x) => AUTO.test(x)));
+    const toldS = await until(() => { const l = userTexts(hS).filter((x) => AUTO.test(x)); return l.length ? l : null; }) || [];
     eq([rec.conv.running(), alive(ownC), alive(termC), stopLines().length, claims(), toldS.length, toldS.length && Number(AUTO.exec(toldS[0])[1])],
       [false, false, true, 1, 1, 1, ownC],
       'the host then stops C\'s program once and tells S it was idle and its window was gone; the terminal\'s claude goes on');

@@ -1,0 +1,8 @@
+{
+  "pid": 1,
+  "sessionId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "name": "away",
+  "messagingSocketPath": "/run/cc/away.sock",
+  "status": "idle",
+  "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[4026531836]"
+}

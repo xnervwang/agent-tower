@@ -1,0 +1,100 @@
+{
+ "calls": [
+  {
+   "value": "America/Los_Angeles"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Asia/Tokyo"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "America/Los_Angeles\n"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Europe/Paris"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Etc/GMT+5"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Asia/Kolkata"
+  },
+  {
+   "value": "Europe/Berlin"
+  },
+  {
+   "value": "Europe/Berlin"
+  },
+  {
+   "value": "Asia/Kolkata"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "America/Los_Angeles"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

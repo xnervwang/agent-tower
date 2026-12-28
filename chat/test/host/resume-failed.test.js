@@ -45,7 +45,7 @@ function setup({ engine = 'codex', error = SAID, code, known = '' } = {}) {
     engineOf: () => engine,
     knownTitle: () => known,
     titleOf: () => known,
-    iconFor: (activity, s) => ({ icon: `${engine}-${activity}`, id: s.sessionId }),
+    iconFor: (activity, s) => ({ icon: `${engine}-${activity}${s.running === false ? '-not-running' : ''}`, id: s.sessionId }),
     heldPage: (panel, h) => {
       const v = { panel, held: h, banners: [h.banner], disposed: 0, banner(b) { v.banners.push(b); }, refresh() {}, dispose() { v.disposed++; } };
       views.push(v);
@@ -122,7 +122,7 @@ test('the page stands for the Codex conversation as Codex\'s page does, and its 
   assert.deepStrictEqual(surface.conversation.attachments(), { images: true, ideContext: true }, 'images and the IDE context for its box');
   assert.strictEqual(surface.asOpen, true, 'with the window\'s chime and information box');
   assert.strictEqual(panel.title, 'Codex', 'its tab is titled as Codex\'s page titles it');
-  assert.deepStrictEqual(panel.iconPath, { icon: 'codex-stopped', id: ID }, 'with a Codex tab\'s icon');
+  assert.deepStrictEqual(panel.iconPath, { icon: 'codex-stopped-not-running', id: ID }, 'with the icon of a Codex tab whose conversation does not run, the framed one');
 
   const named = setup({ known: 'Budget review' });
   const other = control.panel();

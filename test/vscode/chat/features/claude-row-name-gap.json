@@ -1,0 +1,18 @@
+{
+  "id": "claude-row-name-gap",
+  "what": "The room between a call's name and the file's name on a Read's and an Edit's row of a file in a folder of the workspace on a Claude Code page about 393 pixels wide, as the Claude Code panel's new look leaves it after \"Read \" and its 3px margin: the file's name starts a space of the name's font and 3px after the name's last letter, on the name's line, the same on both rows, the name's words still only the tool's name, in a dark and a light theme",
+  "steps": [
+    "claude-name-gap"
+  ],
+  "looks": [
+    "claude-name-gap-01-dark",
+    "claude-name-gap-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

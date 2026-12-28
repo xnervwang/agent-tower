@@ -1,0 +1,14 @@
+{
+  "id": "claude-question-card-sizes",
+  "what": "The sizes and inks of a Claude Code conversation's question card, as the Claude Code panel's new look draws it: its headers at 12/13 of the chat's text and 28px high, the one shown brighter; each answer 48px high with its description and 32px without, its name in a medium weight and brighter than the text, its description at .93 of the text, its round button 16px on the name's line; the main button 28px high in a medium weight, held on a faint fill with no edge; 8px at the card's sides on a page under 400px wide, 12px on a wider one",
+  "steps": [
+    "claude-questions"
+  ],
+  "looks": [
+    "claude-ask-07-sizes",
+    "claude-ask-08-narrow"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

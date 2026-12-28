@@ -56,6 +56,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { pick } = require('../channels');
+const procScan = require('../../proc-scan');
 const sessions = require('./sessions');
 const { managedSources, signInTier } = require('./managed');
 const { wrapperSettingOf } = require('./launch');
@@ -334,20 +335,50 @@ function variableOfMethod(m) {
 }
 
 /* Whether the environment of process `pid` (Linux's /proc/<pid>/environ) has variable `name`: true, false, or null
-   when it cannot be read there. Only the name is looked for; no value is kept. */
-function environHas(pid, name, { proc = '/proc', read = (f) => fs.readFileSync(f, 'latin1') } = {}) {
+   when it cannot be read there, or is another user's (`uid`, `ownerOf` and `skip` are src/proc-scan.js readable()'s).
+   Only the name is looked for; no value is kept. Read here at once: what the child process of src/proc-scan.js runs
+   (its job `environHas`). */
+function environHas(pid, name, { proc = '/proc', read = (f) => fs.readFileSync(f, 'latin1'), uid, ownerOf, skip } = {}) {
   if (!(Number.isInteger(pid) && pid > 0)) return null;
+  if (!procScan.readable(proc, pid, { uid, ownerOf, skip })) return null;
   let block;
   try { block = read(path.join(proc, String(pid), 'environ')); } catch (_) { return null; }
   return String(block).split('\0').some((kv) => kv.startsWith(`${name}=`) && kv.length > name.length + 1);
 }
 
+/* How long environLater() keeps what it read of a process's environment. */
+const ENVIRON_FRESH_MS = 60000;
+const environReadings = new Map();
+/*
+ * environHas(pid, name) from a reading made in a child process with a time limit (src/proc-scan.js says why), kept for
+ * ENVIRON_FRESH_MS: while there is none, this starts one and answers null, not known, which the next row that asks
+ * after it has ended gets. `runner` is src/proc-scan.js's, this process's by default; `now` the clock.
+ */
+function environLater(pid, name, { runner = null, now = Date.now } = {}) {
+  if (!(Number.isInteger(pid) && pid > 0) || process.platform !== 'linux') return null;
+  const key = `${pid}\0${name}`;
+  const was = environReadings.get(key);
+  if (was && (was.reading || now() - was.at <= ENVIRON_FRESH_MS)) return was.value;
+  const e = { at: now(), value: null, reading: true };
+  environReadings.set(key, e);
+  (runner || procScan.runner()).run('environHas', { pid, names: [name] }).then((r) => {
+    const found = r.ok && Array.isArray(r.value) ? r.value.find((x) => Array.isArray(x) && x[0] === name) : null;
+    e.value = found && typeof found[1] === 'boolean' ? found[1] : null;
+  }, () => { e.value = null; }).then(() => {
+    e.reading = false;
+    e.at = now();
+    if (environReadings.size > 200) for (const [k, v] of [...environReadings]) if (!v.reading && now() - v.at > ENVIRON_FRESH_MS) environReadings.delete(k);
+  });
+  return null;
+}
+
 /*
  * The Sign-in row from a program's answer to initialize; `running` says whether that process still runs. `where(name)`,
  * optional, says where variable `name` of the method was set ({ from }, or null), for a process that has stopped or whose
- * environment cannot be read; `environ(pid, name)` reads that process's environment (environHas).
+ * environment cannot be read or has not been read yet; `environ(pid, name)` reads that process's environment
+ * (environLater: environHas in a child process).
  */
-function signInFromProgram(info, { running = true, label = 'Sign-in', where = null, environ = environHas } = {}) {
+function signInFromProgram(info, { running = true, label = 'Sign-in', where = null, environ = environLater } = {}) {
   const m = methodOfAccount(info && info.account);
   if (!m) return null;
   const pid = Number.isInteger(info.pid) && info.pid > 0 ? info.pid : 0;
@@ -641,6 +672,50 @@ function meterBars(held, now = Date.now()) {
   return out;
 }
 
+/* The most entries kept of each list of what made up the usage, and the longest name and words kept. */
+const BEHAVIOR_ROWS = 50;
+const BEHAVIOR_TEXT = 300;
+/* A share as the program gives one, a percent from 0 to 100, or null. */
+const share = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : null);
+/* The entries of `list` that have a name and a share, as { name, pct }, at most BEHAVIOR_ROWS. */
+const namedShares = (list) => (Array.isArray(list) ? list : []).filter((x) => x && set(x.name) && share(x.pct) !== null)
+  .slice(0, BEHAVIOR_ROWS).map((x) => ({ name: text(x.name, BEHAVIOR_TEXT), pct: share(x.pct) }));
+/* The most messages a window's fix sends, and the longest message. */
+const FIX_MESSAGES = 10;
+const FIX_TEXT = 2000;
+/* A window's fix as the program gives it: { keys, messages }, the keys of the advice it acts on and the messages that
+   act on it, in the order they go. null without a message, or with one that is not text or is longer than FIX_TEXT, or
+   with more than FIX_MESSAGES, since a fix cut short would send only part of what it does. */
+const fixOf = (f) => {
+  if (!f || typeof f !== 'object' || !Array.isArray(f.messages) || !f.messages.length || f.messages.length > FIX_MESSAGES) return null;
+  if (!f.messages.every((m) => set(m) && m.length <= FIX_TEXT)) return null;
+  return { keys: (Array.isArray(f.keys) ? f.keys : []).filter(set).slice(0, BEHAVIOR_ROWS).map((k) => text(k, 60)), messages: f.messages.slice() };
+};
+/*
+ * What made up the usage of a plan's limits in the last day and the last week, as the program's get_usage answer gives it
+ * (`behaviors`) and Claude Code's Account and usage dialog lists it under What's contributing to your limits usage?:
+ * { day, week }, each { behaviors, recommendations, skills, agents, plugins, mcp_servers, fix }: `behaviors` [{ key,
+ * pct }] the kinds of use the program counts (cache_miss, long_context and the others), `recommendations` [{ key, pct,
+ * title, detail }] the program's own advice where it gives that instead (null when it does not), the next four the
+ * shares of each skill, subagent, plugin and MCP server [{ name, pct }], and `fix` fixOf() of the window's, what the
+ * dialog's Fix sends (null without one); null for an answer with neither window.
+ */
+function behaviorsOf(b) {
+  if (!b || typeof b !== 'object') return null;
+  const windowOf = (w) => {
+    if (!w || typeof w !== 'object') return null;
+    const kinds = (Array.isArray(w.behaviors) ? w.behaviors : []).filter((x) => x && set(x.key) && share(x.pct) !== null)
+      .slice(0, BEHAVIOR_ROWS).map((x) => ({ key: text(x.key, 60), pct: share(x.pct) }));
+    const advice = Array.isArray(w.recommendations) ? w.recommendations.filter((x) => x && set(x.key) && share(x.pct) !== null).slice(0, BEHAVIOR_ROWS)
+      .map((x) => ({ key: text(x.key, 60), pct: share(x.pct), title: text(x.title, BEHAVIOR_TEXT), detail: text(x.detail, BEHAVIOR_TEXT) })) : null;
+    return { behaviors: kinds, recommendations: advice, skills: namedShares(w.skills), agents: namedShares(w.agents), plugins: namedShares(w.plugins),
+      mcp_servers: namedShares(w.mcp_servers), fix: fixOf(w.fix) };
+  };
+  const day = windowOf(b.day);
+  const week = windowOf(b.week);
+  return day || week ? { day, week } : null;
+}
+
 /*
  * What the Account and usage dialog shows for a conversation, from its process's answers: `signIn` { method, label,
  * plan }, `account` the email, organization and subscription type its answer to initialize gives, `figures` the cost,
@@ -648,7 +723,8 @@ function meterBars(held, now = Date.now()) {
  * `models` modelUsage(), `subscription`, `limits` limitsOf() and `credits` creditsOf() (empty and null unless the
  * program reads a plan's limits), `known` the windows shown until the next answer comes (knownLimitsOf() of
  * `held`, the usage meter's windows), `at` when that answer came (epoch ms, 0 before one), and `onboarding`
- * whether the page shows Learn Claude Code (onboardingOf). The cost is left out with a claude.ai account.
+ * whether the page shows Learn Claude Code (onboardingOf), and `behaviors` behaviorsOf() of the answer's, which Claude
+ * Code's dialog shows for every sign-in but a cloud provider's (null then). The cost is left out with a claude.ai account.
  */
 function detailsOf({ sessionId, title = '', login, info = null, report = null, onboarding = false, held = null, now = Date.now() }) {
   const a = info && info.account && typeof info.account === 'object' ? info.account : {};
@@ -670,6 +746,7 @@ function detailsOf({ sessionId, title = '', login, info = null, report = null, o
     known: knownLimitsOf(held, now),
     at: report && Number.isFinite(report.at) ? report.at : 0,
     onboarding: onboarding === true,
+    behaviors: report && !(login && CLOUD.includes(login.method)) ? behaviorsOf(report.behaviors) : null,
   };
 }
 
@@ -686,9 +763,9 @@ function detailsOf({ sessionId, title = '', login, info = null, report = null, o
  *   home, platform, managed, now   for checks
  *
  * The engine calls track(conv) for each Conversation it makes, and again each time it hands out one it made before
- * (subscribing again, as a disposed conversation drops its listeners); closed(id) when a chat tab lets one go, forget(id)
- * when one is deleted, changed() when the channels change, and accountChanged() when a window signed the program in or
- * out.
+ * (subscribing again, as a disposed conversation drops its listeners); closed(id) when a chat tab lets one go,
+ * release(conv) once it no longer keeps one that was let go, forget(id) when one is deleted, changed() when the channels
+ * change, and accountChanged() when a window signed the program in or out.
  */
 function createAccount(deps = {}) {
   const channelsOf = () => {
@@ -748,7 +825,7 @@ function createAccount(deps = {}) {
       const session = r && typeof r === 'object' && r.session && typeof r.session === 'object' ? r.session : null;
       if (session && typeof deps.onReport === 'function') safe(() => deps.onReport(e.conv, session), null);
       if (n !== e.asked || entries.get(e.conv.id) !== e) return;
-      if (session) e.report = { session, subscription_type: r.subscription_type, rate_limits_available: r.rate_limits_available, rate_limits: r.rate_limits, at: now() };
+      if (session) e.report = { session, subscription_type: r.subscription_type, rate_limits_available: r.rate_limits_available, rate_limits: r.rate_limits, behaviors: r.behaviors, at: now() };
       /* The plan's windows the answer gives go to the usage meter, as Claude Code's extension passes them on. */
       const moved = !!r && typeof r === 'object' && hold(e.conv, windowsOfUsage(r.rate_limits, now()));
       const f = figuresOfUsage(session);
@@ -931,6 +1008,19 @@ function createAccount(deps = {}) {
       return ask(e);
     },
     forget(id) { const e = entries.get(id); if (!e) return; try { e.unsub(); } catch (_) { /* gone */ } entries.delete(id); transcripts.delete(id); fire(); },
+    /* The engine no longer keeps conversation `conv`, closed (index.js release()): its entry keeps what it has learnt
+       for the conversation made for the same id next (track()), and in place of the object only what it reads of one
+       that is not open, so that the object can go. An entry that holds another object, or one open again, is left. */
+    release(conv) {
+      const e = conv && typeof conv.id === 'string' ? entries.get(conv.id) : null;
+      if (!e || e.conv !== conv || e.open) return;
+      try { e.unsub(); } catch (_) { /* gone */ }
+      e.unsub = () => {};
+      const channel = channelOf(conv);
+      e.conv = { id: conv.id, cwd: String(conv.cwd || ''), title: String(conv.title || ''), channel: () => channel, running: () => false, released: true };
+    },
+    /* For the checks: the ids whose entry holds the conversation object itself. */
+    holding: () => [...entries.values()].filter((e) => !e.conv.released).map((e) => e.conv.id),
     changed: fire,
     /* Conversation `id`'s process is to be started otherwise (conversation.js launchChanged): its answer to initialize
        no longer says how its next program signs in, which the files say until that one answers. */
@@ -954,7 +1044,7 @@ function createAccount(deps = {}) {
       held.clear();
       for (const e of entries.values()) {
         if (e.info) e.stale = e.info;
-        if (e.report) e.report = { ...e.report, subscription_type: undefined, rate_limits_available: false, rate_limits: undefined };
+        if (e.report) e.report = { ...e.report, subscription_type: undefined, rate_limits_available: false, rate_limits: undefined, behaviors: undefined };
       }
       fire();
     },
@@ -976,7 +1066,7 @@ function createAccount(deps = {}) {
 }
 
 module.exports = {
-  createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, figuresOfUsage, figuresOfCostState,
+  createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, environLater, figuresOfUsage, figuresOfCostState,
   afterLastReply, rows, cost, duration, lookup, settingsFiles, managedFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
-  detailsOf, modelUsage, limitsOf, creditsOf, knownLimitsOf, CREDIT_WORDS, meterBars, METER, LIMIT_NAMES, CLOUD, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
+  detailsOf, behaviorsOf, FIX_MESSAGES, FIX_TEXT, modelUsage, limitsOf, creditsOf, knownLimitsOf, CREDIT_WORDS, meterBars, METER, LIMIT_NAMES, CLOUD, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
 };

@@ -14,6 +14,7 @@ const path = require('path');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const C = require('../../media/composer');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -137,7 +138,7 @@ test('the panel sends the page the composer settings, what the editor offers and
   const { panel, chat } = panelFor(conv, { composer: () => settings, selection: tracker(ctx), permissionMode: { get: () => auto, set: (on) => { auto = on; }, onDidChange: () => ({ dispose() {} }) } });
   panel.fromPage({ type: 'ready' });
   await settle();
-  assert.deepEqual(posted(panel, 'composer').map(({ now, ...m }) => m), [{ type: 'composer', typingDelay: true, typingDelayLogAbove: 50, ctrlEnter: false, ctrlJ: true, escapeStops: true, contextThreshold: 0, attachFile: true, attachSelection: true, hideOnboarding: false }]);
+  assert.deepEqual(posted(panel, 'composer').map(({ now, ...m }) => m), [{ type: 'composer', typingDelay: true, typingDelayLogAbove: 50, ctrlEnter: false, ctrlJ: true, escapeStops: true, contextThreshold: 0, attachFile: true, attachSelection: true, replyStreaming: 'paragraphs', hideOnboarding: false }]);
   assert.deepEqual(posted(panel, 'selection').pop().context, { selection: { path: '/w/a.js', name: 'a.js', label: 'a.js:2', key: '/w/a.js:2-2', startLine: 2, endLine: 2 },
     file: { path: '/w/a.js', name: 'a.js', label: 'a.js', key: '/w/a.js' } }, 'a selection with its lines, which the page counts');
   assert.deepEqual(posted(panel, 'permissionMode').map(({ now, ...m }) => m), [{ type: 'permissionMode', shown: true, auto: false, bypass: false }]);
@@ -339,7 +340,7 @@ test('a changed model list of the agent is listed again in this tab and told to 
   assert.equal(chat.state.items.length, 0, 'it is not a row of the conversation');
   chat.dispose();
   const INDEX = require('fs').readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(INDEX, /modelsChanged: \(\) => \{\n\s*if \(typeof conv\.listModels === 'function'\) return;\n\s*for \(const c of chats\) if \(c !== chat && !c\.disposed && c\.conversation && \(c\.conversation\.engine \|\| 'opencode'\) === \(conv\.engine \|\| 'opencode'\)\) c\.reloadModels\(\);/,
+  assert.match(INDEX, /modelsChanged: \(\) => \{\n\s*if \(typeof conv\.listModels === 'function'\) return;\n\s*for \(const c of chats\) if \(c !== chat && !c\.disposed && c\.conversation && c\.conversation\.engine === conv\.engine\) c\.reloadModels\(\);/,
     "the core lists the models again in the agent's other tabs");
 });
 
@@ -429,7 +430,7 @@ test('the conversation\'s opencode runs reach the page with their sessions and a
 });
 
 test("an opencode run's card in the agent map does not open its session; its hover text says to open it from the Conversations list once the run is over", () => {
-  const PAGE = require('fs').readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   assert.match(PAGE, /Session \$\{e\.sessionId\}\. Once the run is over, open it from the Conversations list\./);
   assert.match(PAGE, /if \(e\.kind === 'run' && !e\.sessionId\) c\.classList\.add\('bg-unknown'\);/);
   assert.doesNotMatch(PAGE, /c\.dataset\.session = e\.sessionId/, 'a card with data-session opens that conversation when clicked');
@@ -552,5 +553,5 @@ test('a message without text sent during a turn is queued with what it carries',
   p.extraOf = () => ({ images: [{ mediaType: 'image/png', data: 'AAAA', name: 'a.png' }] });
   p.showError = () => {};
   p.onMessage({ type: 'send', text: '', images: [{ mediaType: 'image/png', data: 'AAAA' }] });
-  assert.deepEqual(dispatched, [{ type: 'ui.queued', text: '', images: 1, documents: 0, selections: 0 }]);
+  assert.deepEqual(dispatched, [{ type: 'ui.queued', text: '', images: 1, documents: 0, selections: 0, attachments: [{ kind: 'image', name: 'a.png' }] }]);
 });

@@ -1,0 +1,23 @@
+{
+ "agent": "codex",
+ "script": "mark-waiting",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "hook_event_name": "UserPromptSubmit",
+  "session_id": "01a2fa4e-0000-7000-8000-000000000003",
+  "turn_id": "t2",
+  "prompt": "next"
+ },
+ "mask": [
+  "\"at\": \\d+"
+ ],
+ "files": {
+  "data/waiting/01a2fa4e-0000-7000-8000-000000000003.f7995e58c43b5c70.json": "{\"at\": 1, \"session\": \"01a2fa4e-0000-7000-8000-000000000003\", \"thread\": \"01a2fa4e-0000-7000-8000-000000000003\", \"turn\": \"t1\", \"tool\": \"Bash\"}\n",
+  "data/waiting/01a2fa4e-0000-7000-8000-000000000003.703bfa51f65c95f8.json": "{\"at\": 1, \"session\": \"01a2fa4e-0000-7000-8000-000000000003\", \"thread\": \"01a2fa4e-0000-7000-8000-000000000003\", \"turn\": \"t0\", \"tool\": \"Bash\"}\n",
+  "data/waiting/01a2fa4e-0000-7000-8000-000000000004.f7995e58c43b5c70.json": "{\"at\": 1, \"session\": \"01a2fa4e-0000-7000-8000-000000000003\", \"thread\": \"01a2fa4e-0000-7000-8000-000000000004\", \"turn\": \"t1\", \"tool\": \"Bash\"}\n",
+  "data/waiting/01a2fa4e-0000-7000-8000-000000000003.eecaf7ffccf631a7.json": "not json\n",
+  "data/waiting/other.json": "{}\n"
+ }
+}

@@ -1,0 +1,272 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/data/5e000000-0000-0000-0000-000000000001.watermark"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "# Water-mark state",
+    "",
+    "Written by the hook that watches this conversation's context size. `fired` are the marks that have already",
+    "asked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it",
+    "has said again at the end of a turn or will not, `context` the last context it measured, `window` what the",
+    "transcript said about the model's window and at what size, and `last-checked` when it last changed any of these",
+    "- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once",
+    "the configured model names are counted too. The marks reset when a compaction brings the context back below one.",
+    "Safe to delete.",
+    "",
+    "- fired: 5, 170000, 195000",
+    "- asked-at: 1734567890.124",
+    "- nagged: 170000",
+    "- context: 175000",
+    "- window: standard claude-opus-5 12345",
+    "- last-checked: seen a",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "# Water-mark state",
+    "",
+    "Written by the hook that watches this conversation's context size. `fired` are the marks that have already",
+    "asked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it",
+    "has said again at the end of a turn or will not, `context` the last context it measured, `window` what the",
+    "transcript said about the model's window and at what size, and `last-checked` when it last changed any of these",
+    "- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once",
+    "the configured model names are counted too. The marks reset when a compaction brings the context back below one.",
+    "Safe to delete.",
+    "",
+    "- fired: ",
+    "- last-checked: seen b",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "# Water-mark state",
+    "",
+    "Written by the hook that watches this conversation's context size. `fired` are the marks that have already",
+    "asked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it",
+    "has said again at the end of a turn or will not, `context` the last context it measured, `window` what the",
+    "transcript said about the model's window and at what size, and `last-checked` when it last changed any of these",
+    "- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once",
+    "the configured model names are counted too. The marks reset when a compaction brings the context back below one.",
+    "Safe to delete.",
+    "",
+    "- fired: 1",
+    "- asked-at: 0.062",
+    "- context: 0",
+    "- window: 1M m 0",
+    "- last-checked: seen c",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "# Water-mark state",
+    "",
+    "Written by the hook that watches this conversation's context size. `fired` are the marks that have already",
+    "asked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it",
+    "has said again at the end of a turn or will not, `context` the last context it measured, `window` what the",
+    "transcript said about the model's window and at what size, and `last-checked` when it last changed any of these",
+    "- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once",
+    "the configured model names are counted too. The marks reset when a compaction brings the context back below one.",
+    "Safe to delete.",
+    "",
+    "- fired: 1",
+    "- asked-at: 2.062",
+    "- nagged: 2",
+    "- context: -3",
+    "- window: unknown m 9",
+    "- last-checked: seen d",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "# Water-mark state",
+    "",
+    "Written by the hook that watches this conversation's context size. `fired` are the marks that have already",
+    "asked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it",
+    "has said again at the end of a turn or will not, `context` the last context it measured, `window` what the",
+    "transcript said about the model's window and at what size, and `last-checked` when it last changed any of these",
+    "- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once",
+    "the configured model names are counted too. The marks reset when a compaction brings the context back below one.",
+    "Safe to delete.",
+    "",
+    "- fired: 1",
+    "- asked-at: -0.000",
+    "- context: 5",
+    "- window: 1M m 9",
+    "- last-checked: seen e",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "# Water-mark state",
+    "",
+    "Written by the hook that watches this conversation's context size. `fired` are the marks that have already",
+    "asked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it",
+    "has said again at the end of a turn or will not, `context` the last context it measured, `window` what the",
+    "transcript said about the model's window and at what size, and `last-checked` when it last changed any of these",
+    "- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once",
+    "the configured model names are counted too. The marks reset when a compaction brings the context back below one.",
+    "Safe to delete.",
+    "",
+    "- fired: 1",
+    "- asked-at: 10000000000000000000000.000",
+    "- context: 1",
+    "- window: standard m 9",
+    "- last-checked: seen f",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "# Water-mark state",
+    "",
+    "Written by the hook that watches this conversation's context size. `fired` are the marks that have already",
+    "asked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it",
+    "has said again at the end of a turn or will not, `context` the last context it measured, `window` what the",
+    "transcript said about the model's window and at what size, and `last-checked` when it last changed any of these",
+    "- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once",
+    "the configured model names are counted too. The marks reset when a compaction brings the context back below one.",
+    "Safe to delete.",
+    "",
+    "- fired: 1",
+    "- asked-at: 5.000",
+    "- last-checked: seen g",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "# Water-mark state",
+    "",
+    "Written by the hook that watches this conversation's context size. `fired` are the marks that have already",
+    "asked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it",
+    "has said again at the end of a turn or will not, `context` the last context it measured, `window` what the",
+    "transcript said about the model's window and at what size, and `last-checked` when it last changed any of these",
+    "- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once",
+    "the configured model names are counted too. The marks reset when a compaction brings the context back below one.",
+    "Safe to delete.",
+    "",
+    "- fired: 1",
+    "- asked-at: 1.000",
+    "- last-checked: 5",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "# Water-mark state",
+    "",
+    "Written by the hook that watches this conversation's context size. `fired` are the marks that have already",
+    "asked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it",
+    "has said again at the end of a turn or will not, `context` the last context it measured, `window` what the",
+    "transcript said about the model's window and at what size, and `last-checked` when it last changed any of these",
+    "- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once",
+    "the configured model names are counted too. The marks reset when a compaction brings the context back below one.",
+    "Safe to delete.",
+    "",
+    "- fired: 1",
+    "- asked-at: 0.001",
+    "- last-checked: seen i",
+    ""
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "# Water-mark state",
+    "",
+    "Written by the hook that watches this conversation's context size. `fired` are the marks that have already",
+    "asked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it",
+    "has said again at the end of a turn or will not, `context` the last context it measured, `window` what the",
+    "transcript said about the model's window and at what size, and `last-checked` when it last changed any of these",
+    "- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once",
+    "the configured model names are counted too. The marks reset when a compaction brings the context back below one.",
+    "Safe to delete.",
+    "",
+    "- fired: 1",
+    "- asked-at: 123.001",
+    "- last-checked: seen j",
+    ""
+   ]
+  },
+  {
+   "message": "'x'",
+   "raised": "KeyError"
+  },
+  {
+   "message": "[Errno 2] No such file or directory: '{ROOT}/k.watermark'",
+   "raised": "FileNotFoundError"
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "[Errno 21] Is a directory: '{ROOT}/dir.watermark'",
+   "raised": "IsADirectoryError"
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "[Errno 2] No such file or directory: '{ROOT}/missing/l.watermark'",
+   "raised": "FileNotFoundError"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "# Water-mark state",
+    "",
+    "Written by the hook that watches this conversation's context size. `fired` are the marks that have already",
+    "asked for the plan to be brought up to date, `asked-at` is when the most recent one asked, `nagged` the marks it",
+    "has said again at the end of a turn or will not, `context` the last context it measured, `window` what the",
+    "transcript said about the model's window and at what size, and `last-checked` when it last changed any of these",
+    "- its presence is how you tell it is wired up while it has nothing to say, and its `window=` is the verdict once",
+    "the configured model names are counted too. The marks reset when a compaction brings the context back below one.",
+    "Safe to delete.",
+    "",
+    "- fired: 1",
+    "- asked-at: 0.000",
+    "- context: 12345678901234568",
+    "- last-checked: seen é 日",
+    ""
+   ]
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\n  \"format\": 1,\n  \"resources\": [\n    {\n      \"path\": \"{ROOT}/data\",\n      \"kind\": \"dir\",\n      \"added\": \"<masked>\",\n      \"machine\": \"{HOSTNAME}\",\n      \"stat\": {\n        \"dev\": \"<masked>\",\n        \"ino\": \"<masked>\"\n      }\n    },\n    {\n      \"path\": \"{ROOT}/other\",\n      \"kind\": \"dir\",\n      \"added\": \"<masked>\",\n      \"machine\": \"m\",\n      \"stat\": {\n        \"ino\": 9222809086901354497,\n        \"dev\": 5.0,\n        \"x\": 3\n      }\n    },\n    {\n      \"path\": \"{ROOT}/gone\",\n      \"kind\": \"dir\",\n      \"added\": \"<masked>\",\n      \"stat\": {\n        \"dev\": -1,\n        \"ino\": true\n      },\n      \"extra\": [\n        1,\n        2.5,\n        Infinity,\n        -0.0,\n        0,\n        null,\n        \" \\u0001\\\"\\\\é😀\"\n      ]\n    },\n    {\n      \"path\": \"{ROOT}/gone2\",\n      \"stat\": {\n        \"dev\": \"<masked>\",\n        \"ino\": 9007199254740992,\n        \"rdev\": 7\n      },\n      \"1\": \"x\"\n    },\n    \"junk\",\n    7,\n    {\n      \"path\": 5,\n      \"kind\": \"dir\"\n    },\n    {\n      \"path\": \"{ROOT}/x\",\n      \"stat\": \"no\"\n    }\n  ],\n  \"later\": {\n    \"a\": []\n  }\n}\n",
+  "data/keep.txt": "x",
+  "other/keep.txt": "x"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "registered {ROOT}/data (dir) again\n"
+}

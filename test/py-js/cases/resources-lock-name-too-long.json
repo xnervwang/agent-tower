@@ -1,0 +1,23 @@
+{
+ "script": "resources",
+ "about": "The registration file is named after a plan whose name is close to the 255 characters a file system takes, so that the lock beside it, or the temporary file it is written through, is past them. On Windows the whole path is then also past the 260 characters of MAX_PATH, which Python reaches only where long paths are enabled on the machine and Node always reaches, so the two fail at different steps there: the case is not made on Windows.",
+ "skip_on": [
+  "win32"
+ ],
+ "args": [
+  "{ROOT}/plans/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json",
+  "add",
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/keep.txt": "x"
+ },
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

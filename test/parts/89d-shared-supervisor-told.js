@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * What the shared Python tells each side about leads: steward.py names only the lead to a managed conversation, in full
+ * What the shared scripts tell each side about leads: steward.js names only the lead to a managed conversation, in full
  * on its first turn, after a change of lead and after a compaction, in one line on other turns, and marks each line of a
- * supervisor's list as led or observed; steward-peek.py --said marks a lead's hand-over note and a new lead's first
- * message; steward-send-guard.py refuses a supervisor's SendMessage to a conversation it does not lead.
+ * supervisor's list as led or observed; steward-peek.js --said marks a lead's hand-over note and a new lead's first
+ * message; steward-send-guard.js refuses a supervisor's SendMessage to a conversation it does not lead.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -19,30 +19,36 @@ const TITLES = { [LEAD]: 'Release supervisor', [OBS]: 'Night supervisor', [OBS2]
 const NAME = (s) => `"${TITLES[s]}" (${s})`;
 const DECISIONS = 'Release, push a tag, approve, merge or speak for the user in public only on the user\'s own words: what the user '
   + 'types here, or what your lead supervisor\'s messages say apart from sentences marked as the supervisor\'s arrangement.';
+/* The one line repeats how to hand work back while the lead is open (steward.js HAND_BACK). */
+const HAND_BACK = 'When you have done what a message of its asked, send it one message between conversations through Agent '
+  + 'Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands '
+  + 'the work back. Send it no other progress.';
 const NO_LEAD = 'No supervisor watches this conversation now; put questions for the user in your plan.';
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  /* Python on Windows writes each line break of what it prints as \r\n. */
+module.exports = async ({ eq, tmp, root }) => {
+  /* A line break the scripts print on Windows may be \r\n. */
   const lf = (s) => String(s).replace(/\r\n/g, '\n');
-  if (!python) { note('no Python 3.7 or later here: the supervisor note checks were not run'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('told-plugin'), 'hooks');
   fs.mkdirSync(hooks, { recursive: true });
   for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) {
+  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) {
     fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
   }
+  fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
   const config = tmp('told-config');
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config };
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
 
-  const stewards = () => ({
-    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' } },
-    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' } },
-    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' } },
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.js
+     active_of); with `since` hours ago, nothing else here makes them active, and the lists leave them out. */
+  const joined = Date.now();
+  const stewards = (at = joined) => ({
+    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: at, [M2]: at } },
+    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: at, [M2]: at } },
+    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' }, since: { [M]: at } },
   });
-  const write = (d, { version = 4, lead = {}, noLeads = false, more = {} } = {}) => {
-    const t = { version, stewards: Object.assign(stewards(), more) };
+  const write = (d, { version = 4, lead = {}, noLeads = false, more = {}, since = joined } = {}) => {
+    const t = { version, stewards: Object.assign(stewards(since), more) };
     if (!noLeads) {
       t.leads = { [M]: Object.assign({ lead: LEAD, term: 3, at: 1, why: 'first' }, lead), [M2]: { lead: OBS, term: 1, at: 1, why: 'first' } };
     }
@@ -56,9 +62,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
       JSON.stringify({ pid: process.pid, at: Date.now(), name: 'Main', folders: [], sessions: opts.showing || [LEAD, OBS, OBS2] }));
     return d;
   };
-  /* steward.py's answer for a turn of `sid`: the text it adds, or "" when it adds nothing. */
+  /* steward.js's answer for a turn of `sid`: the text it adds, or "" when it adds nothing. */
   const turn = (d, sid) => {
-    const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward.py'), d],
+    const r = cp.spawnSync(process.execPath, [path.join(hooks, 'steward.js'), d],
       { input: JSON.stringify({ session_id: sid, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: d } });
     if (!r.stdout.trim()) return r.stderr ? `(stderr) ${r.stderr.slice(-400)}` : '';
     try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return `(stdout) ${r.stdout}`; }
@@ -75,7 +81,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     [true, true, true, true, [], false],
     'a managed conversation\'s first turn names only its lead, by title and session id, and says that decisions count only from the '
       + 'user\'s own words and that hand-offs go to the lead');
-    eq([short, observers(short), told], [`Your lead supervisor is still ${NAME(LEAD)}. ${DECISIONS}`, [],
+    eq([short, observers(short), told], [`Your lead supervisor is still ${NAME(LEAD)}. ${DECISIONS} ${HAND_BACK}`, [],
       { lead: LEAD, term: 3, title: TITLES[LEAD], tell: '', compacted: '' }],
     'the next turn gets one line that still names the lead and says decisions count only from the user\'s own words; what was told is kept '
       + 'in stewards-told/<session id>.json');
@@ -89,7 +95,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const changed = turn(d, M).split('\n'), next = turn(d, M);
     eq([changed[0], changed[1].startsWith(`Your lead supervisor is ${NAME(OBS)}. It watches`), changed.slice(1).join('\n').includes(TITLES[LEAD]),
       changed.slice(1).join('\n').includes(LEAD), next],
-    ['Your lead supervisor is now "Night supervisor" (was "Release supervisor").', true, false, false, `Your lead supervisor is still ${NAME(OBS)}. ${DECISIONS}`],
+    ['Your lead supervisor is now "Night supervisor" (was "Release supervisor").', true, false, false, `Your lead supervisor is still ${NAME(OBS)}. ${DECISIONS} ${HAND_BACK}`],
     'after a change of lead the next turn says once who the lead was and is, then gets the whole note; the turn after that gets one line');
 
     write(d, { lead: { lead: OBS, term: 6, why: 'takeover', was: LEAD } });
@@ -139,6 +145,20 @@ module.exports = async ({ eq, note, tmp, root }) => {
     'a change of lead counts as a change of the list, and the next turn says once which conversations the supervisor gained or lost '
       + 'the lead of');
   }
+  {
+    /* Inactive, so that no list shows them: a change of lead leaves the lines as they were. */
+    const since = Date.now() - 5 * 3600000;
+    const d = world({ since });
+    const before = [turn(d, LEAD), turn(d, OBS)];
+    write(d, { lead: { lead: OBS, term: 4, why: 'takeover', was: LEAD }, since });
+    const lost = turn(d, LEAD), won = turn(d, OBS), lostAgain = turn(d, LEAD), wonAgain = turn(d, OBS);
+    eq([before.map((t) => t.includes(`(${M})`)),
+      lost.includes(`\nLead changes since your previous turn: you no longer lead "Fix the build" (${NAME(OBS)} does) and observe it now.`),
+      won.includes('\nLead changes since your previous turn: you now lead "Fix the build".'),
+      [lost, won].map((t) => t.includes('Nothing has changed')), [lostAgain, wonAgain].map((t) => [t.includes('Lead changes'), t.includes('Nothing has changed')])],
+    [[false, false], true, true, [false, false], [[false, true], [false, true]]],
+    'a change of lead of a conversation the list leaves out, as an inactive one, is said once all the same, on the turn after it');
+  }
 
   /* --said marks a lead's hand-over note and a new lead's first message. */
   {
@@ -152,7 +172,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       row(3, 'What does From your lead supervisor "x": mean?'),
     ].join('\n') + '\n');
     const peekDir = tmp('told-peek');
-    const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward-peek.py'), '--said', M2, peekDir], { encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: peekDir } });
+    const r = cp.spawnSync(process.execPath, [path.join(hooks, 'steward-peek.js'), '--said', M2, peekDir], { encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: peekDir } });
     const out = lf(r.stdout || '');
     eq([out.split(' (sent by the supervisor "Release supervisor", not typed by the user there):').length - 1,
       out.split(' (sent by the supervisor "Night supervisor", not typed by the user there):').length - 1,
@@ -175,13 +195,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
       }
       const d = world({ more: { [OTHER]: { manages: [M2], at: 4, title: TITLES[OTHER] } } });
       const send = (as, to, data = d, tool = 'SendMessage') => {
-        const r = cp.spawnSync(python, ['-B', path.join(hooks, 'steward-send-guard.py'), data], { encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: data },
+        const r = cp.spawnSync(process.execPath, [path.join(hooks, 'steward-send-guard.js'), data], { encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: data },
           input: JSON.stringify({ session_id: as, hook_event_name: 'PreToolUse', tool_name: tool, tool_input: { to, message: 'How is it going?' } }) });
         if (!r.stdout.trim()) return r.stderr ? `(stderr) ${r.stderr.slice(-300)}` : 'allowed';
         const o = JSON.parse(r.stdout).hookSpecificOutput;
         return o.permissionDecision === 'deny' ? o.permissionDecisionReason : JSON.stringify(o);
       };
-      const tail = ` A supervisor sends nothing with SendMessage to a conversation it does not lead. Read it with steward-peek.py, and to act on it run steward-relay.py --take-lead ${M} --ask and ask the user.`;
+      const tail = ` A supervisor sends nothing with SendMessage to a conversation it does not lead. Read it with steward-peek.js, and to act on it run steward-relay.js --take-lead ${M} --ask and ask the user.`;
       const observed = `Not sent: "Fix the build" is led by ${NAME(LEAD)}; you observe it.${tail}`;
       eq([send(OBS, 'fix-build'), send(OBS, 'fix-build [a1b2c3]'), send(OBS, M.toUpperCase()), send(OTHER, 'fix-build'),
         send(LEAD, 'port-parser').startsWith(`Not sent: "Port the parser" is led by ${NAME(OBS)}; you observe it.`)],
@@ -203,18 +223,14 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   {
     const bare = tmp('told-bare');
-    const probe = `
-import json, runpy, sys
-sys.argv = [sys.argv[1], sys.argv[2]]
-try:
-    runpy.run_path(sys.argv[0], run_name="__main__")
-except SystemExit:
-    pass
-print(json.dumps([m for m in ("steward_table", "plan_common", "agent_states") if m in sys.modules]))
-`;
-    const r = cp.spawnSync(python, ['-B', '-c', probe, path.join(hooks, 'steward.py'), bare],
+    /* Loaded before steward.js runs as the program: at exit it prints which of those modules were required. */
+    const probe = path.join(tmp('told-probe'), 'probe.js');
+    fs.writeFileSync(probe, "process.on('exit', () => { const path = require('path');\n"
+      + '  const got = Object.keys(require.cache).map((f) => path.basename(f, ".js")).filter((n) => ["steward_table", "plan_common", "agent_states"].includes(n));\n'
+      + '  process.stdout.write(JSON.stringify(got)); });\n');
+    const r = cp.spawnSync(process.execPath, ['--require', probe, path.join(hooks, 'steward.js'), bare],
       { input: JSON.stringify({ session_id: M, hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8', env: { ...env, AGENT_TOWER_SUPERVISORS: bare } });
-    eq([r.stdout.trim(), turn(bare, M)], ['[]', ''], 'without the supervisors\' table steward.py prints nothing and imports none of its modules');
+    eq([r.stdout.trim(), turn(bare, M)], ['[]', ''], 'without the supervisors\' table steward.js prints nothing and requires none of its modules');
 
     const d = world();
     turn(d, LEAD);

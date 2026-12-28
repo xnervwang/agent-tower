@@ -1,0 +1,13 @@
+{
+  "id": "codex-wakeup-suggestion",
+  "what": "A Codex conversation's wake-up sent at its time, the first one too, while the suggestion of Approve for me (Want fewer approval prompts?) that the third approval by hand brought still stands, and still standing after it",
+  "steps": [
+    "cx-wakeup-suggestion"
+  ],
+  "looks": [
+    "cx-wakeup-suggestion"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

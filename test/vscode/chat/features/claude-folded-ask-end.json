@@ -1,0 +1,13 @@
+{
+  "id": "claude-folded-ask-end",
+  "what": "A Claude Code question's card folded to its row of headers, its fold button at the row's right end where the open card's cancel button stood, as the Claude Code panel's new look places its expand button; and the question's row in the log over the waiting card, its name alone, in the panel's text colour and a medium weight",
+  "steps": [
+    "claude-folded-ask"
+  ],
+  "looks": [
+    "claude-folded-ask-01-dark"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

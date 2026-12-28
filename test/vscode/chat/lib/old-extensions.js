@@ -14,12 +14,16 @@
  * gallery uses) and Open VSX (its REST API) for the newest version of each id that is not a pre-release, and takes the
  * higher of the two. For either, AGENT_TOWER_OLD_VERSIONS (id@version, comma-separated) gives the versions instead,
  * for a run that has to repeat another. `code --install-extension id@version` fetches a version from the Visual Studio
- * Marketplace with the official extensions it depends on; fetchVsix() downloads the same version from Open VSX instead,
- * for a version or a machine the first does not serve.
+ * Marketplace with the official extensions it depends on; fetchVsix() gives the same version as a .vsix instead, for a
+ * version or a machine the first does not serve. It takes the package from the folder that holds the repository when it
+ * is there under the name a download has (vsixName(); test/vscode/chat/prefetch-packages.js puts it there for the macOS
+ * virtual machines, which have no network), and otherwise downloads it: from the Visual Studio Marketplace, which keeps
+ * every release, or else from Open VSX, which keeps only the latest few.
  */
 const fs = require('fs');
 const https = require('https');
 const path = require('path');
+const officialPackage = require('./official-package');
 
 /* In the order they are installed: the core, then the extensions that depend on it. */
 const IDS = Object.freeze(['xnervwang.agent-plus', 'xnervwang.claude-code-plus', 'xnervwang.codex-plus', 'xnervwang.opencode-agent-plus']);
@@ -106,15 +110,53 @@ async function latest(env = process.env) {
   return { versions, markets, from: 'the marketplaces', errors };
 }
 
-/* Downloads `id`'s version `version` from Open VSX into `dir`; resolves with the .vsix's path. */
-async function fetchVsix(id, version, dir) {
+/* The download URLs of `id`'s version `version`, in the order fetchVsix() tries them. */
+function vsixUrls(id, version) {
   const [ns, name] = id.split('.');
-  const file = path.join(dir, `${id}-${version}.vsix`);
-  if (!fs.existsSync(file)) {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(file, await request(`https://open-vsx.org/api/${ns}/${name}/${version}/file/${ns}.${name}-${version}.vsix`));
-  }
-  return file;
+  return [
+    `https://marketplace.visualstudio.com/_apis/public/gallery/publishers/${ns}/vsextensions/${name}/${version}/vspackage`,
+    `https://open-vsx.org/api/${ns}/${name}/${version}/file/${ns}.${name}-${version}.vsix`,
+  ];
 }
 
-module.exports = { IDS, OFFICIAL, FULL, full, latest, fetchVsix, newer };
+/* The name of a downloaded package of `id`'s version `version` that is the same for every platform, as both
+   marketplaces give it. */
+const vsixName = (id, version) => `${id}-${version}.vsix`;
+
+/* Whether the first bytes of `buf` are a zip file's, as a .vsix's are. */
+const isZip = (buf) => buf.subarray(0, 2).toString() === 'PK';
+
+/* `id`'s version `version` as a .vsix: the one beside the repository (o.beside, by default the folder that holds it)
+   when it is there, else the one downloaded into `dir` before, else downloaded into `dir` from the first of vsixUrls()
+   that gives a .vsix; resolves with its path. A file of that name beside the repository that is not a .vsix is an
+   error rather than a reason to download. fetch() undoes the gzip the Visual Studio Marketplace sends the package in. */
+async function fetchVsix(id, version, dir, o = {}) {
+  const local = officialPackage.beside(vsixName(id, version), { dir: o.beside });
+  if (local) {
+    const head = Buffer.alloc(2);
+    const fd = fs.openSync(local, 'r');
+    try { fs.readSync(fd, head, 0, 2, 0); } finally { fs.closeSync(fd); }
+    if (!isZip(head)) throw new Error(`${id} ${version}: ${local}, beside the repository, is not a .vsix`);
+    console.log(`  note  ${id} ${version}: ${local}, beside the repository; not downloaded`);
+    return local;
+  }
+  const file = path.join(dir, vsixName(id, version));
+  if (fs.existsSync(file)) return file;
+  fs.mkdirSync(dir, { recursive: true });
+  const failed = [];
+  for (const url of vsixUrls(id, version)) {
+    const r = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'agent-tower-window-test' }, signal: AbortSignal.timeout(4 * TIMEOUT_MS) })
+      .catch((e) => ({ ok: false, status: e.message }));
+    const body = r.ok ? Buffer.from(await r.arrayBuffer().catch(() => new ArrayBuffer(0))) : null;
+    if (body && isZip(body)) {
+      fs.writeFileSync(`${file}.part`, body);
+      fs.renameSync(`${file}.part`, file);
+      console.log(`  note  ${id} ${version}: downloaded from ${url}`);
+      return file;
+    }
+    failed.push(`${url}: ${body ? 'not a .vsix' : `HTTP ${r.status}`}`);
+  }
+  throw new Error(`downloading ${id} ${version}: ${failed.join('; ')}`);
+}
+
+module.exports = { IDS, OFFICIAL, FULL, full, latest, fetchVsix, vsixUrls, vsixName, isZip, newer };

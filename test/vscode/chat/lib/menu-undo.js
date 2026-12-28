@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Undo and Redo from VS Code's Command Palette and its Edit menu while a chat tab is in front, for
- * test/vscode/chat/run.js on the fake backend, on a Claude Code page on the stand-in claude program, a Codex page on
- * the stand-in app-server and an OpenCode page (src/host/menu-undo.js, media/edit-history.js). VS Code gives the undo
- * and redo commands to a chat tab's own history, which holds nothing, ahead of its page. On each page, words typed in
- * the message box and then:
+ * test/vscode/chat/run.js on the fake backend, on a Claude Code page on the stand-in claude program and a Codex page on
+ * the stand-in app-server (src/host/menu-undo.js, media/edit-history.js). VS Code gives the undo and redo commands to a
+ * chat tab's own history, which holds nothing, ahead of its page. On each page, words typed in the message box and
+ * then:
  *   the palette    its Undo takes the words back (some or all of them, as the browser groups typing) and its Redo
  *                  brings them back
  *   the Edit menu  from the window's own menu bar on Linux and Windows, opened with a click and its item taken with
@@ -28,10 +28,13 @@
  * system's focus (lib/window-front.js),
  * which another program's window can take on a test machine. A note after each says what the page heard and when:
  * the host telling it of the command, and its focus coming and going. The channel settings are put back as they were.
+ *
+ * An OpenCode page takes Undo and Redo as a Claude Code page does: the host hands the command to whichever page has
+ * the focus without asking its agent (src/host/menu-undo.js), and every page's edit-history.js is attached the same way
+ * (media/chat.js EditHistory.attach), with no code of an OpenCode page's own on the box's focus or its edits.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');
-const opencode = require('./opencode-turns');
 const { keysOf, pressRaw } = require('./box-edit-keys');
 const { front } = require('./window-front');
 const probe = require('./menu-undo-probe');
@@ -252,12 +255,6 @@ async function run(t) {
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
     await setting('agentTower.chat.codex.channels', wasChannels).catch(() => {});
-  }
-
-  /* The OpenCode page. */
-  const oc = await opencode.open(t);
-  if (oc) {
-    try { await history(oc.f, 'OpenCode'); } finally { await oc.close(); }
   }
   if (cdp) await cdp.detach().catch(() => {});
 }

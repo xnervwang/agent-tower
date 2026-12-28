@@ -1,0 +1,17 @@
+{
+  "id": "new-conversation-defaults",
+  "what": "The model and effort of new Claude Code, Codex and Antigravity conversations: agentTower.chat.claudeNewConversationModel, claudeNewConversationEffort, codexNewConversationModel, codexNewConversationEffort, antigravityNewConversationModel and antigravityNewConversationEffort, each empty to start with the one used last or naming the one to use, whatever starts the conversation",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.claudeNewConversationModel",
+    "agentTower.chat.claudeNewConversationEffort",
+    "agentTower.chat.codexNewConversationModel",
+    "agentTower.chat.codexNewConversationEffort",
+    "agentTower.chat.antigravityNewConversationModel",
+    "agentTower.chat.antigravityNewConversationEffort"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "No window step sets these: what they decide is worked out in the engine router and the window's settings, which unit checks cover. test/parts/96sc-start-choice.js covers how the router picks each agent's model and effort from these settings, from the one used last, or from the one a supervisor or a scheduled task names, in a window and in the conversation host; chat/test/host/new-settings.test.js covers the scope each is written in and moving agentTower.chat.model to them; chat/test/ui/new-default-menu.test.js covers the model menu's Set as default for new conversations writing them; test/parts/96zzza-engine-claude-effort-new.js and test/parts/96zp-cxmodelfix-engine.js cover Claude Code and Codex not writing settings.json or config.toml while one is set. The OpenCode pair is in opencode-memory."
+}

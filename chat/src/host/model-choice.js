@@ -5,10 +5,13 @@
 'use strict';
 /*
  * A session object (src/host/backend.js) that asks the user for a model before the first message of a new
- * conversation when the agentTower.chat.model setting is empty: OpenCode gives every new session a default model of its
- * own, which may not be one the user wants. The choice reaches the chat page as a { type: 'ui.model', model } event,
+ * conversation when OpenCode lists neither the model set for new OpenCode conversations nor the one used last
+ * (src/host/models.js startListed): OpenCode gives every new session a default model of its own, which may not be one
+ * the user wants. The choice reaches the chat page as a { type: 'ui.model', model } event,
  * which src/ui/view-model.js reduces. Everything else passes through.
  */
+/* What a message whose models could not be listed for want of the background process says (background.js). */
+const { unreachedNotice } = require('./background');
 
 /*
  * deps:
@@ -48,8 +51,8 @@ function withModelChoice(inner, deps) {
   const pass = (name) => (...a) => (typeof inner[name] === 'function' ? inner[name](...a) : undefined);
   const facade = {
     get id() { return inner.id; },
-    /* The engine the conversation runs on (src/engines/contract.js). */
-    get engine() { return inner.engine || 'opencode'; },
+    /* The engine the conversation runs on (src/engines/contract.js), as the router marked it; '' for none. */
+    get engine() { return inner.engine || ''; },
     get cwd() { return inner.cwd; },
     get title() { return inner.title; },
     get status() { return inner.status; },
@@ -96,7 +99,7 @@ function withModelChoice(inner, deps) {
     async send(text, extra, how) {
       let ok;
       try { ok = await ensureModel(); } catch (e) {
-        deps.tell(`Couldn't send the message: listing the models failed (${(e && e.message) || e}).`);
+        deps.tell(unreachedNotice(e) || `Couldn't send the message: listing the models failed (${(e && e.message) || e}).`);
         return null;
       }
       if (!ok) { deps.tell("Couldn't send the message: choose a model first."); return null; }
@@ -111,9 +114,9 @@ function withModelChoice(inner, deps) {
     commands: () => (typeof inner.commands === 'function' ? inner.commands() : []),
     attachments: () => (typeof inner.attachments === 'function' ? inner.attachments() : { images: false, files: false, selection: false }),
     respondQuestion(requestId, answer) { return typeof inner.respondQuestion === 'function' ? inner.respondQuestion(requestId, answer) : false; },
-    setOption(optionId, value) {
+    setOption(optionId, value, o) {
       if (typeof inner.setOption !== 'function') return Promise.reject(new Error('This agent has no settings for a conversation.'));
-      return Promise.resolve().then(() => inner.setOption(optionId, value));
+      return Promise.resolve().then(() => (o === undefined ? inner.setOption(optionId, value) : inner.setOption(optionId, value, o)));
     },
     /* `message`, with a Deny: what the user wrote for the agent instead (src/engines/contract.js respondPermission).
        The page hands it over as { message }; the conversation gets the string, or an object with what an allow passes
@@ -208,6 +211,8 @@ function withModelChoice(inner, deps) {
     'hooksInfo',
     'implementPlan',
     'info',
+    'interrupt',
+    'leftHeld',
     'listModels',
     'mcpAuthenticate',
     'mcpClearAuth',
@@ -232,6 +237,7 @@ function withModelChoice(inner, deps) {
     'permissionRulesInfo',
     'pickHeldBy',
     'policy',
+    'programRun',
     'programVersion',
     'promptCache',
     'queueActions',
@@ -255,6 +261,7 @@ function withModelChoice(inner, deps) {
     'resumeQueue',
     'resumeTurn',
     'retrySafetyBuffered',
+    'runsNow',
     'sandboxInfo',
     'savedModel',
     'selectChromeBrowser',
@@ -277,13 +284,16 @@ function withModelChoice(inner, deps) {
     'standsBy',
     'statusInfo',
     'steerQueued',
+    'stopAll',
     'stopAllBackground',
     'stopAllLeftRunning',
     'stopAlwaysDeliver',
     'stopBackground',
     'stopDetached',
+    'stopInfo',
     'stopSubagent',
     'stopSubagents',
+    'stopTurn',
     'stopsSubagents',
     'subagents',
     'submitFeedback',

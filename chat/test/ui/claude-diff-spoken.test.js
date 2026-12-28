@@ -15,9 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const SP = require('../../media/claude-diff-spoken.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-diff-spoken.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 /* A stand-in document whose body has classes `classes`, and elements with what lay uses of them. */

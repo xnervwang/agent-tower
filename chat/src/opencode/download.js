@@ -5,14 +5,23 @@
 'use strict';
 /*
  * Downloads OpenCode where none is installed: the command-line archive OpenCode publishes on GitHub for one fixed
- * version, checked against the size and SHA-256 recorded here and unpacked into <root>/opencode/<VERSION>/, where
- * findOpenCode (server.js) looks after the user's own installations, and before the copy of the same version that
- * OpenCode Agent Plus downloaded into its own folder (executables()).
+ * version, checked against the size and SHA-256 recorded here and unpacked into a folder named for the version and the
+ * build, <root>/opencode/<VERSION>-<platform>-<arch>[-musl]/, where findOpenCode (server.js) looks after the user's own
+ * installations (executables()).
+ *
+ * Machines that share a home folder (a home on NFS) share <root>, and an x64 and an arm64 machine need different
+ * builds, so each build has its folder. Builds of this extension before that unpacked into <root>/opencode/<VERSION>/,
+ * and OpenCode Agent Plus into the same place under its own folder; neither says which machine's build it holds, so
+ * findOpenCode tries them after this machine's own folder and only takes one that tells its version here
+ * (namesBuild()).
  *
  * Nothing is fetched unless the user asks for it (src/host/opencode-download.js). The archive and the folder it is
- * unpacked into have temporary names beside the destination and are renamed into place only once the executable is in
- * them, so two windows downloading at once, or a window closed halfway, leave no half installation that findOpenCode
- * could pick up.
+ * unpacked into have temporary names beside the destination, .<VERSION>-<build>.<pid>.<machine>.<random>, with the
+ * machine named as chat/src/claude-workplan/pythons.js machineName() names it, and are renamed into place only once the
+ * executable is in them, so two windows downloading at once, or a window closed halfway, leave no half installation
+ * that findOpenCode could pick up. Before a download, sweep() removes what an earlier one left: this machine's by its
+ * process, since a pid names a process only on the machine that wrote it, and another machine's, or one from a build
+ * whose names carry no machine, once nothing has written to it for LEFT_MS.
  *
  * x64 gets the baseline builds, which do not need AVX2.
  */
@@ -22,6 +31,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const paths = require('../paths');
+const pythons = require('../claude-workplan/pythons');
 
 const VERSION = '2.4.1';
 const BASE = `https://github.com/anomalyco/opencode/releases/download/v${VERSION}/`;
@@ -37,6 +47,9 @@ const ASSETS = Object.freeze({
   'win32-arm64': ['opencode-windows-arm64.zip', 125335322, '03ccc3d6a9b46ab082cbf7f5f86ff07c4bfcd7b802dbafe1614c257b1a96df8e'],
 });
 const UNPACK_MS = 5 * 60 * 1000;
+/* A download in progress writes its archive at least every two minutes (fetchFile gives up after two silent ones) and
+   unpacks within UNPACK_MS, so a temporary file nothing has written to for this long is a leftover. */
+const LEFT_MS = 24 * 3600 * 1000;
 
 let muslSeen = null;
 /* Node's report names the glibc it runs on; under musl it names none. */
@@ -51,11 +64,14 @@ function isMusl(report = process.report) {
   return musl;
 }
 
-/* The archive for this machine, { name, size, sha256, url, kind }, or null where none is published. `musl` is read
+/* The build a machine runs, as ASSETS names it: <platform>-<arch>, with -musl for a Linux without glibc. `musl` is read
    from the running Node when not given, and only on Linux. */
+const buildOf = (platform = process.platform, arch = process.arch, musl) =>
+  `${platform}-${arch}${platform === 'linux' && (musl === undefined ? isMusl() : musl) ? '-musl' : ''}`;
+
+/* The archive for this machine, { name, size, sha256, url, kind }, or null where none is published. */
 function asset(platform = process.platform, arch = process.arch, musl) {
-  const libc = platform === 'linux' && (musl === undefined ? isMusl() : musl) ? '-musl' : '';
-  const a = ASSETS[`${platform}-${arch}${libc}`];
+  const a = ASSETS[buildOf(platform, arch, musl)];
   if (!a) return null;
   return { name: a[0], size: a[1], sha256: a[2], url: BASE + a[0], kind: a[0].endsWith('.tar.gz') ? 'tar.gz' : 'zip' };
 }
@@ -64,20 +80,28 @@ function asset(platform = process.platform, arch = process.arch, musl) {
 const available = (platform = process.platform, arch = process.arch) => !!asset(platform, arch, false);
 
 const folder = (root = paths.root()) => path.join(root, 'opencode');
-const home = (root = paths.root()) => path.join(folder(root), VERSION);
+/* The folder of the build for `platform`, `arch` and `musl`: <root>/opencode/<VERSION>-<build>/. */
+const home = (root = paths.root(), platform = process.platform, arch = process.arch, musl) => path.join(folder(root), `${VERSION}-${buildOf(platform, arch, musl)}`);
 const exeName = (platform = process.platform) => (platform === 'win32' ? 'opencode.exe' : 'opencode');
-const executable = (root = paths.root(), platform = process.platform) => path.join(home(root), exeName(platform));
+const executable = (root = paths.root(), platform = process.platform, arch = process.arch, musl) =>
+  path.join(home(root, platform, arch, musl), exeName(platform));
+/* Where builds of this extension before the folders were named for a build unpacked it: <root>/opencode/<VERSION>/. */
+const unnamedExecutable = (root = paths.root(), platform = process.platform) => path.join(folder(root), VERSION, exeName(platform));
 /* The folder of OpenCode Agent Plus, which this extension replaces, as it chose it: OPENCODE_AGENT_PLUS_HOME, else
    <home>/.opencode-agent-plus. The switchover reads it the same way (src/switchover/gather.js discover). */
 const oldRoot = (homeDir = os.homedir(), env = process.env) => env.OPENCODE_AGENT_PLUS_HOME || path.join(homeDir, '.opencode-agent-plus');
 /* Where OpenCode Agent Plus unpacked the same archive: <its folder>/opencode/<VERSION>/. */
 const oldExecutable = (homeDir = os.homedir(), platform = process.platform, env = process.env) =>
   path.join(oldRoot(homeDir, env), 'opencode', VERSION, exeName(platform));
-/* The downloaded copies findOpenCode tries, in order: this extension's, then OpenCode Agent Plus's. Once the old
-   extensions are gone, the switchover's last gather copies the latter into this extension's folder and leaves it where
-   it is, since an OpenCode started from it runs its subcommands from that path (src/switchover/gather.js). */
-const executables = (homeDir = os.homedir(), platform = process.platform, root = paths.root(), env = process.env) =>
-  [executable(root, platform), oldExecutable(homeDir, platform, env)];
+/* The downloaded copies findOpenCode tries, in order: this machine's build in this extension's folder, the copy an
+   earlier build of this extension unpacked, then OpenCode Agent Plus's. Once the old extensions are gone, the
+   switchover's last gather copies the latter into <root>/opencode/<VERSION>/ and leaves it where it is, since an
+   OpenCode started from it runs its subcommands from that path (src/switchover/gather.js). */
+const executables = (homeDir = os.homedir(), platform = process.platform, root = paths.root(), env = process.env, { arch = process.arch, musl } = {}) =>
+  [executable(root, platform, arch, musl), unnamedExecutable(root, platform), oldExecutable(homeDir, platform, env)];
+/* Whether downloaded copy `p` is in a folder named for its build; one that is not may be another machine's build. */
+const NAMED_FOLDER = /^\d+\.\d+\.\d+-[a-z0-9]+-[a-z0-9]+(?:-musl)?$/;
+const namesBuild = (p) => NAMED_FOLDER.test(path.basename(path.dirname(String(p || ''))));
 
 function abortError() {
   const e = new Error('The download was cancelled.');
@@ -140,14 +164,35 @@ function processAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; }
 }
 
-/* Removes the archives and folders a download of VERSION left in `dir` when the process that made it is gone. */
-function sweep(dir, isAlive = processAlive) {
+const V = VERSION.replace(/\./g, '\\.');
+/* A temporary name of a download of VERSION: .<VERSION>-<build>.<pid>.<machine>.<8 hex digits>.<tar.gz|zip|unpack>. */
+const TEMP = new RegExp(`^\\.${V}-[a-z0-9-]+\\.(\\d+)\\.([A-Za-z0-9._-]+)\\.[0-9a-f]{8}\\.(?:tar\\.gz|zip|unpack)$`);
+/* The temporary names of earlier builds, .<VERSION>.<pid>.<random>..., which name no machine. */
+const UNNAMED_TEMP = new RegExp(`^\\.${V}\\.\\d+\\.`);
+
+/* The last time anything was written to `p`, a file, or a folder and what is directly in it. */
+function writtenAt(p) {
+  let at = 0;
+  try { at = fs.lstatSync(p).mtimeMs; } catch (_) { return 0; }
+  let names = [];
+  try { names = fs.readdirSync(p); } catch (_) { return at; }
+  for (const n of names) { try { at = Math.max(at, fs.lstatSync(path.join(p, n)).mtimeMs); } catch (_) { /* gone meanwhile */ } }
+  return at;
+}
+
+/*
+ * Removes the archives and folders a download of VERSION left in `dir`: one of machine `machine` once the process that
+ * made it is gone, and one of another machine, or one whose name gives no machine, once nothing has written to it for
+ * LEFT_MS.
+ */
+function sweep(dir, isAlive = processAlive, { machine = pythons.machineName(), now = Date.now() } = {}) {
   let names = [];
   try { names = fs.readdirSync(dir); } catch (_) { return; }
-  const own = new RegExp(`^\\.${VERSION.replace(/\./g, '\\.')}\\.(\\d+)\\.`);
   for (const n of names) {
-    const m = own.exec(n);
-    if (!m || Number(m[1]) === process.pid || isAlive(Number(m[1]))) continue;
+    const m = TEMP.exec(n);
+    if (!m && !UNNAMED_TEMP.test(n)) continue;
+    const left = m && m[2] === machine ? Number(m[1]) !== process.pid && !isAlive(Number(m[1])) : now - writtenAt(path.join(dir, n)) > LEFT_MS;
+    if (!left) continue;
     try { fs.rmSync(path.join(dir, n), { recursive: true, force: true }); } catch (_) { /* tried again next time */ }
   }
 }
@@ -166,17 +211,18 @@ const runs = (p, platform) => {
  * removed when it does not succeed.
  *   onProgress(bytes, total)   while downloading; onStep(text) before unpacking
  *   signal                     an AbortSignal that cancels it
+ *   machine                    this machine's name in the temporary names (pythons.js machineName())
  *   fetch, unpack, isAlive     fetchFile, extract and the process check, replaceable in tests
  */
 async function download({ root = paths.root(), platform = process.platform, arch = process.arch, musl, signal, onProgress, onStep,
-  userAgent = 'agent-tower', fetch = fetchFile, unpack = extract, isAlive = processAlive } = {}) {
+  userAgent = 'agent-tower', machine = pythons.machineName(), fetch = fetchFile, unpack = extract, isAlive = processAlive } = {}) {
   const a = asset(platform, arch, musl);
   if (!a) return { ok: false, said: `OpenCode ${VERSION} is not published for ${platform} ${arch}.` };
-  const target = home(root);
-  const exe = executable(root, platform);
+  const target = home(root, platform, arch, musl);
+  const exe = executable(root, platform, arch, musl);
   if (runs(exe, platform)) return { ok: true, already: true, path: exe, said: `OpenCode ${VERSION} is already in ${target}.` };
   const dir = folder(root);
-  const tmp = path.join(dir, `.${VERSION}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`);
+  const tmp = path.join(dir, `.${VERSION}-${buildOf(platform, arch, musl)}.${process.pid}.${machine}.${crypto.randomBytes(4).toString('hex')}`);
   const archive = `${tmp}.${a.kind}`;
   const part = `${tmp}.unpack`;
   const clean = () => {
@@ -186,7 +232,7 @@ async function download({ root = paths.root(), platform = process.platform, arch
   const cancelled = () => { clean(); return { ok: false, cancelled: true, said: `The download of OpenCode ${VERSION} was cancelled.` }; };
   try {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    sweep(dir, isAlive);
+    sweep(dir, isAlive, { machine });
     const got = await fetch(a.url, archive, { signal, userAgent, onProgress: onProgress ? (n) => onProgress(n, a.size) : undefined });
     if (stopped()) return cancelled();
     if (!got || got.bytes !== a.size || got.sha256 !== a.sha256) {
@@ -217,4 +263,5 @@ async function download({ root = paths.root(), platform = process.platform, arch
   }
 }
 
-module.exports = { VERSION, ASSETS, BASE, asset, available, isMusl, folder, home, executable, oldRoot, oldExecutable, executables, fetchFile, extract, sweep, download };
+module.exports = { VERSION, ASSETS, BASE, LEFT_MS, asset, available, isMusl, buildOf, folder, home, executable, unnamedExecutable, oldRoot, oldExecutable, executables,
+  namesBuild, fetchFile, extract, sweep, download };

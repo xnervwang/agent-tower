@@ -1,0 +1,13 @@
+{
+ "calls": [
+  {
+   "value": "title: who set it is not recorded.\nstate: not running\nplan:\n  1. [todo] Not read\nlatest reply:\nRecorded answer."
+  },
+  {
+   "value": "2026-12-03 10:00:00 UTC:\n  Recorded question."
+  },
+  {
+   "value": "title: who set it is not recorded.\nstate: not running\nplan:\n  (no work plan)\nlatest reply:\nRecorded answer."
+  }
+ ]
+}

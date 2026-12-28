@@ -14,10 +14,11 @@
  *
  * A click on the bar opens the conversation's plan in Agent Tower's Work plan view. Under a waiting row the bar can
  * name what the row waits for: a click on a row named there opens the view at that row, and one on a conversation
- * opens it with agentTower.openConversation, as Agent Tower's own pages do.
+ * opens it with agentTower.openConversation, as Agent Tower's own pages do. Archive Closed Rows on the bar's right-click
+ * menu (archive()) runs agentTower.archiveClosedRows for the conversation.
  */
 const ownId = require('./source-id');
-const ids = require('../shared/source-ids');
+const ids = require('../../../src/source-ids');
 /* A plan's row number, such as 2.1 (Agent Tower's src/workplan.js). */
 const ROW_NUMBER = /^[1-9][0-9]{0,5}(?:\.[1-9][0-9]{0,5}){0,7}$/;
 const SOURCE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -89,6 +90,13 @@ function createPlanBar({ on, run, log = () => {}, sourceOf = () => ownId.current
       else if (part === 'managed') await run('agentTower.supervisor.focus');
       else if (typeof row === 'string' && ROW_NUMBER.test(row)) await run('agentTower.showWorkPlanOf', { sourceId: srcOf(sessionId), sessionId, row });
       else await run('agentTower.showWorkPlanOf', { sourceId: srcOf(sessionId), sessionId });
+      return true;
+    },
+    /* Archive Closed Rows on the bar's menu: Agent Tower moves the closed rows of the conversation's plan to the archive
+       beside it now, and says what it did. */
+    async archive(sessionId) {
+      if (closed || typeof sessionId !== 'string' || !sessionId || !usesCore()) return false;
+      await run('agentTower.archiveClosedRows', { sourceId: srcOf(sessionId), sessionId });
       return true;
     },
     /* `target` can be another agent's conversation, so any well-formed source id is accepted. */

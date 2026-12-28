@@ -9,13 +9,17 @@
  * `dev` lists the development extensions to load besides the helper.
  *
  * The DevTools port is 0, so two runs on one machine do not collide; Chromium writes the port it took to
- * DevToolsActivePort in the user data folder. openWindow() opens another window of the same VS Code.
+ * DevToolsActivePort in the user data folder. openWindow() opens another window of the same VS Code. kill() ends VS
+ * Code and every process under it at once, without asking the window to close: VS Code runs in this process's process
+ * group, so it is ended as a process tree (../chat/lib/run-deadline.js stopTree).
  */
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { assertIsolated } = require('../../lib/real-home');
 const { proxyFlags } = require('./proxy-flags');
+const { stopTree } = require('../chat/lib/run-deadline');
+const xd = require('./xdisplay');
 
 const HELPER = path.join(__dirname, '..', 'helper');
 const SECRETS = ['--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : [])];
@@ -58,6 +62,46 @@ function every(fn, ms) {
 const SCALE = Number(process.env.AGENT_TOWER_UI_SCALE) > 0 && Number(process.env.AGENT_TOWER_UI_SCALE) !== 1
   ? [`--force-device-scale-factor=${Number(process.env.AGENT_TOWER_UI_SCALE)}`] : [];
 
+/* The screen, in CSS pixels, that a window of the test is laid out on: the one xvfb-run gives the window test on Linux
+   (.github/workflows/vscode.yml). */
+const SCREEN = { width: 1600, height: 1000 };
+/* The pixels per CSS pixel of a window started with `args`: the last --force-device-scale-factor among them, else 1. */
+function scaleOf(args) {
+  let scale = 1;
+  for (const a of args) {
+    const m = /^--force-device-scale-factor=([\d.]+)$/.exec(String(a));
+    if (m && Number(m[1]) > 0) scale = Number(m[1]);
+  }
+  return scale;
+}
+/* The screen in pixels that a window started with `args` is laid out on as many CSS pixels as SCREEN: SCREEN times the
+   window's scale. */
+function screenFor(args) {
+  const scale = scaleOf(args);
+  return { width: Math.round(SCREEN.width * scale), height: Math.round(SCREEN.height * scale) };
+}
+/* The program and arguments that start VS Code `exe` with `args` on `platform`. On Linux a window drawn at a scale other
+   than 1, such as a look run's at twice the pixel density (ui.js), needs a screen screenFor(args) large, so that it is
+   laid out on as many CSS pixels as a window at no scale is: VS Code fits the window to its screen's pixels, and on a
+   screen of SCREEN a window at twice the density would have half as many CSS pixels each way. `shown` is the screen
+   the run was given (xdisplay.js screenOf()): when it is that large or larger VS Code starts on it, as it does
+   elsewhere and at no scale (readme-shots.js asks for a screen of 3200x2000 itself); otherwise, or when its size is
+   not known, it gets a screen of its own under xvfb-run on display `free()`, a number no X server answers on. The
+   windows opened after it take its display (openWindow()). */
+function launch(exe, args, platform = process.platform, { shown = null, free = () => xd.freeDisplay() } = {}) {
+  if (platform !== 'linux' || scaleOf(args) === 1) return [exe, args];
+  const want = screenFor(args);
+  if (shown && shown.width >= want.width && shown.height >= want.height) return [exe, args];
+  const [prog, pre] = xd.xvfbRun(`${want.width}x${want.height}`, free());
+  return [prog, [...pre, exe, ...args]];
+}
+/* What is wrong with the screen `got` ({ width, height } in pixels) of a window that was given a screen of its own of
+   `want`: '' when they are the same size. */
+function screenMismatch(want, got) {
+  if (got && Math.round(got.width) === want.width && Math.round(got.height) === want.height) return '';
+  return `VS Code's screen is ${got ? `${Math.round(got.width)}x${Math.round(got.height)}` : 'of no size it reports'} pixels, not the ${want.width}x${want.height} started for it: another X server answers on its display`;
+}
+
 /* `profile` comes from run.js as { exts, user, folder, control }; with `trust` the window's settings decide workspace
    trust. An `env` that leaves the home folder, or Claude Code's or Codex's folder, in the real home folder is refused
    before anything starts (test/lib/real-home.js). */
@@ -70,7 +114,9 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
   fs.rmSync(portFile, { force: true });
   const args = [profile.folder, ...FLAGS, ...(trust ? [] : ['--disable-workspace-trust']), `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`,
     `--extensionDevelopmentPath=${HELPER}`, ...dev.map((d) => `--extensionDevelopmentPath=${d}`), '--remote-debugging-port=0', ...SCALE, ...more];
-  const proc = spawn(exe, args, { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  const [prog, argv] = launch(exe, args, process.platform, { shown: process.platform === 'linux' ? xd.screenOf(childEnv.DISPLAY) : null });
+  const own = prog === 'xvfb-run';
+  const proc = spawn(prog, argv, { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
   const out = fs.createWriteStream(log);
   proc.stdout.pipe(out);
   proc.stderr.pipe(out);
@@ -88,6 +134,13 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
   const page = await until(workbench, 60000);
   if (!page) throw new Error('no workbench page among the DevTools targets');
   await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+  /* A screen of its own is the size it was started at, or the run stops here rather than lay its pictures out on
+     another screen. */
+  if (own) {
+    const got = await page.evaluate(() => ({ width: screen.width * devicePixelRatio, height: screen.height * devicePixelRatio })).catch(() => null);
+    const wrong = screenMismatch(screenFor(args), got);
+    if (wrong) { await stopTree(proc.pid).catch(() => {}); throw new Error(`${wrong}; see ${log}`); }
+  }
 
   const { call, hostUp } = channel(profile.control);
   /* Quits through VS Code first, which saves the profile's state as a normal exit does, and sends a signal only if
@@ -147,7 +200,8 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
     };
     return { name, page: pg, ...ch, close: closeIt, folder: path.resolve(folder), workspace: file };
   };
-  return { browser, page, call, hostUp, close, openWindow, proc };
+  const kill = async () => { const pids = await stopTree(proc.pid); if (!out.writableEnded) out.end(); return pids; };
+  return { browser, page, call, hostUp, close, kill, openWindow, proc };
 }
 
 /* call(body, arg, ms) and hostUp(after) through the helper's control folder `control` (helper/extension.js): call runs
@@ -178,4 +232,4 @@ function channel(control) {
   return { call, hostUp };
 }
 
-module.exports = { open, until, sleep, every, SECRETS, FLAGS };
+module.exports = { open, until, sleep, every, launch, scaleOf, screenFor, screenMismatch, SCREEN, SECRETS, FLAGS };

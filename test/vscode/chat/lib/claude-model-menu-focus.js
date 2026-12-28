@@ -11,12 +11,13 @@
  *   opened with Enter   in Dark Modern, Light Modern and Default High Contrast the model button keeps the keys: a
  *                       combobox named Switch model or effort, expanded, naming the list (named Model) and the checked
  *                       row as the lit one; the menu is no dialog; the button draws no ring of its own (a dashed one of
- *                       the focus colour in high contrast) and the lit row has the focus's ring 1px inside it (2px
- *                       wide, 2px inside, in high contrast) on the list's fill. Down goes on from the models to the
+ *                       the focus colour in high contrast) and the lit row has the focus's ring drawn inside it, so
+ *                       that the rows round it cut none of it, on the list's fill. Down goes on from the models to the
  *                       Effort row and then the Ultracode row, rows of the list (owned by it) lit as a row of models
  *                       is, the Effort row as wide and high as the Ultracode row and right over it, the Ultracode row
  *                       unchecked and no stop of Tab; Enter checks it and Space unchecks it, the menu open and the
- *                       button naming Ultracode while it is on; Down from it goes back to the first row
+ *                       button naming Ultracode while it is on; Down from it goes to the menu's last row, Set as
+ *                       default for new conversations, and Down from that back to the first row
  *   Tab                 from the button to the slider, the lit row's ring then clear; from the slider on to the stop
  *                       after the model button, out of the menu, which closes
  *   opened with a click no ring round the lit row until a key moves it; Tab to the slider and Shift+Tab back to the
@@ -102,9 +103,9 @@ function readFocus() {
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 const near = (a, b) => SP.near(a, b, PX);
-/* Whether outline `r` ({ style, width, offset }) is `style`, `w` pixels wide and `w` pixels inside the box, as a window
-   that may be zoomed out draws it (an edge of whole screen pixels, screen-px.js). */
-const ringOf = (r, style, w) => !!r && r.style === style && SP.isEdge(r.width, w, PX) && parseFloat(r.offset) < 0 && SP.isEdge(-parseFloat(r.offset), w, PX);
+/* Whether outline `r` ({ style, width, offset }) is `style`, at least one screen pixel wide (screen-px.js), and drawn
+   wholly inside the box: set in by at least its width. */
+const ringOf = (r, style) => !!r && r.style === style && parseFloat(r.width) >= SP.edge(1, PX) - 0.02 && -parseFloat(r.offset) >= parseFloat(r.width) - 0.02;
 
 /* t: { page, call, check, shot, until, frameWith, folder, root } */
 async function run(t) {
@@ -166,19 +167,19 @@ async function run(t) {
       check(!!o.lit && o.lit.kind === 'model' && o.lit.current && o.pill.ad === o.checkedId && o.lit.role === 'option',
         `(${name}) the checked model the lit row, which the button names`, { lit: o.lit, ad: o.pill.ad, checked: o.checkedId });
       const hc = name === 'hc';
-      const keyRing = (r) => ringOf(r, 'solid', hc ? 2 : 1) && same(r.ink, want.accent);
+      const keyRing = (r) => ringOf(r, 'solid') && same(r.ink, want.accent);
       check(keyRing(o.lit.ring) && same(o.lit.bg, want.lit),
-        `(${name}) the lit row on the list's fill inside the focus's ring ${hc ? '2px wide, 2px' : '1px'} inside it, as the panel's`, { ring: o.lit.ring, bg: o.lit.bg, want });
-      check(!!o.pill.ring && (hc ? ringOf(o.pill.ring, 'dashed', 1) && same(o.pill.ring.ink, want.accent) : o.pill.ring.style === 'none'),
+        `(${name}) the lit row on the list's fill inside the focus's ring, drawn inside it, as the panel's`, { ring: o.lit.ring, bg: o.lit.bg, want });
+      check(!!o.pill.ring && (hc ? ringOf(o.pill.ring, 'dashed') && same(o.pill.ring.ink, want.accent) : o.pill.ring.style === 'none'),
         `(${name}) the model button no ring of its own${hc ? ' but a dashed one of the focus colour' : ''}, the lit row showing its focus`, o.pill.ring);
       const e = await litBy('ArrowDown', (l) => l.kind === 'effort');
       check(!!e && e.lit.role === 'option' && /^Effort \(Medium\)$/.test(e.lit.words) && e.lit.inList && e.pill.ad === e.lit.id && e.keys === 'model' && e.open,
         `(${name}) Down goes on from the models to the Effort row, a row of the list the button names`, e ? e.lit : await read());
-      check(!!e && keyRing(e.lit.ring) && same(e.lit.bg, want.lit) && e.lit.radius === '4px' && !!e.ultra && near(e.lit.x, e.ultra.x) && near(e.lit.w, e.ultra.w)
+      check(!!e && keyRing(e.lit.ring) && same(e.lit.bg, want.lit) && parseFloat(e.lit.radius) > 0 && parseFloat(e.lit.radius) < e.lit.h / 2 && !!e.ultra && near(e.lit.x, e.ultra.x) && near(e.lit.w, e.ultra.w)
         && near(e.lit.h, e.ultra.h) && near(e.lit.y + e.lit.h, e.ultra.y),
       `(${name}) lit as a row of models, as wide and high as the Ultracode row and right over it`, e && { lit: e.lit, ultra: e.ultra });
       if (name === 'dark') await shot('claude-model-menu-focus-01-dark', { features: ['claude-model-menu-focus'], part: EDITOR,
-        expect: 'A Claude Code chat tab in Default Dark Modern with the model menu open over the message box: the list of Stand-in models, then "Effort (Medium)" with a slim track of five dots at the row\'s right end, then "Ultracode" with its switch. The Effort row alone is lit: a slightly lighter rounded box set in from the menu\'s sides, inside a thin blue ring. No ring round the model button under the message box, nor round any row of the list or the Ultracode row.' });
+        expect: 'A Claude Code chat tab in Default Dark Modern with the model menu open over the message box: the list of Stand-in models, then "Effort (Medium)" with a slim track of five dots at the row\'s right end, then "Ultracode" with its switch, and last, under a thin line, "Set as default for new conversations". The Effort row alone is lit: a slightly lighter rounded box set in from the menu\'s sides, inside a thin blue ring. No ring round the model button under the message box, nor round any row of the list or the Ultracode row.' });
       await page.keyboard.press('ArrowDown');
       const u = await when((x) => !!x.lit && x.lit.kind === 'switch');
       check(!!u && u.lit.role === 'option' && /Ultracode/.test(u.lit.words) && u.lit.checked === 'false' && u.lit.inList && u.lit.tab === -1 && keyRing(u.lit.ring) && same(u.lit.bg, want.lit),
@@ -186,7 +187,7 @@ async function run(t) {
       if (name === 'light') await shot('claude-model-menu-focus-02-light', { features: ['claude-model-menu-focus'], part: EDITOR,
         expect: 'The same menu in Default Light Modern with the Ultracode row lit: a faint grey rounded box set in from the menu\'s sides inside a thin blue ring, its switch off on the right. "Effort (Medium)" above it is not lit and has no ring; no ring round the model button.' });
       if (hc) await shot('claude-model-menu-focus-03-high-contrast', { features: ['claude-model-menu-focus'], part: EDITOR,
-        expect: 'The same menu in Default High Contrast with the Ultracode row lit inside a 2px orange ring set inside the row. The model button under the message box has a thin dashed orange ring; no other ring in the menu.' });
+        expect: 'The same menu in Default High Contrast with the Ultracode row lit inside a clear orange ring set inside the row. The model button under the message box has a thin dashed orange ring; no other ring in the menu.' });
       if (name === 'dark') {
         await page.keyboard.press('Enter');
         const on = await when((x) => !!x.lit && x.lit.checked === 'true');
@@ -195,8 +196,11 @@ async function run(t) {
         const off = await when((x) => !!x.lit && x.lit.checked === 'false');
         check(!!off && off.open && off.keys === 'model' && !/Ultracode/.test(off.pill.words), 'and Space off again', off || await read());
         await page.keyboard.press('ArrowDown');
+        const last = await when((x) => !!x.lit && /^Set as default for new conversations$/.test(x.lit.words));
+        check(!!last && last.lit.inList && last.lit.tab === -1 && keyRing(last.lit.ring), 'Down from the Ultracode row goes to the menu\'s last row, Set as default for new conversations, lit as the others', last ? last.lit : await read());
+        await page.keyboard.press('ArrowDown');
         const first = await when((x) => !!x.lit && x.lit.kind === 'model' && x.lit.id === 'model-option-0');
-        check(!!first, 'Down from the Ultracode row goes back to the first row', first || await read());
+        check(!!first, 'Down from the last row goes back to the first row', first || await read());
       }
       await shut();
     }

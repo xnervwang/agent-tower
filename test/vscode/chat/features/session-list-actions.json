@@ -1,0 +1,20 @@
+{
+  "id": "session-list-actions",
+  "what": "What the session list does with the chat's conversations: rename, fork, archive and unarchive, groups, delete from Archived, Recently closed, Find Conversation, search, the chips, the New bar, one conversation for a click or a double click on it, and Account & usage",
+  "steps": [
+    "sessions",
+    "new-once"
+  ],
+  "looks": [
+    "06e-sessions-archived",
+    "06f-sessions-group",
+    "06k-sessions-closed",
+    "06g-find-conversation",
+    "06h-sessions-search",
+    "06i-sessions-account-open",
+    "06j-sessions-account-closed"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

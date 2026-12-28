@@ -12,13 +12,13 @@
 const { withoutMarks } = require('./title-marks');
 
 /* At most this many conversations in each of `leading` and `observing`. */
-const MAX_MANAGED = 100;
+const MAX_MANAGED = 1000;
 const MAX_TITLE = 200;
 
 /* `{ lead, observers, leading, observing, manages, self }` for the plan summary of conversation `self`, or null when
    all four lists are empty. `list` is a stewardsOf() answer; `managed` is `{ leads, observes }`, the conversations
-   this one leads and observes as a supervisor, or null. The titles are without the marks the session list draws with
-   them: the crown goes only in a supervisor's tab title and the Supervisor panel, not on the plan bar. */
+   this one leads and observes as a supervisor, or null. The titles are without the marks drawn with them, an
+   envelope, an hourglass, or a crown an earlier build left in a supervisor's title. */
 function summaryPart(list, managed, self) {
   const all = Array.isArray(list) ? list : [];
   const pick = (s) => ({ sourceId: s.sourceId, sessionId: s.sessionId, title: withoutMarks(s.title), open: s.open === true });

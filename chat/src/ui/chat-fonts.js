@@ -59,12 +59,12 @@ function read(vscode) {
 }
 
 /* The style element's text for fonts `f` (read()). The editor's font is taken over with !important, which outweighs
-   the value VS Code puts in the root's style attribute; a Codex page is left out by the selector. */
+   the value VS Code puts in the root's style attribute; a page in Codex's look is left out by the selector. */
 function css(f) {
   const code = [`  --vscode-editor-font-size: ${f.editorFontSize}px !important;`];
   if (f.editorFontFamily) code.push(`  --vscode-editor-font-family: ${f.editorFontFamily} !important;`);
   return `:root {\n  --vscode-chat-font-size: ${f.chatFontSize}px;\n  --vscode-chat-font-family: ${f.chatFontFamily};\n}\n`
-    + `:root:has(> body:not([data-agent="Codex"])) {\n${code.join('\n')}\n}\n`;
+    + `:root:has(> body[data-look="panel"]) {\n${code.join('\n')}\n}\n`;
 }
 
 /* The style element for fonts `f`, the code's size and whether the user set it on it for the page to choose from. */
@@ -88,7 +88,7 @@ function fontUpdates(win, id, chosen) {
     const n = Number(el.getAttribute('data-code-size'));
     const set = el.getAttribute('data-code-size-set') === 'true';
     const mac = /Macintosh/.test(String((win.navigator && win.navigator.userAgent) || ''));
-    const picked = n > 0 && (set || !(n === 12 || (n === 14 && !mac))) && body.getAttribute('data-agent') !== 'Codex';
+    const picked = n > 0 && (set || !(n === 12 || (n === 14 && !mac))) && body.getAttribute('data-look') !== 'codex';
     if (picked) body.style.setProperty(chosen, `${n}px`);
     else body.style.removeProperty(chosen);
   };

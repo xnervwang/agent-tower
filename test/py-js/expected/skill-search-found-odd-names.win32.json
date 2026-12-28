@@ -1,0 +1,14 @@
+{
+ "files": {
+  "cache/content.json": "{\"version\":1,\"analyzer\":1,\"files\":{\"{ROOT}\\\\skills\\\\a\\\\SKILL.md\":{\"fm_name\":\"a\",\"description\":\"pdf one.\",\"problems\":[],\"features\":{\"description\":{\"text\":\"pdf one.\",\"terms\":{\"pdf\":1,\"one\":1},\"len\":2},\"headings\":{\"text\":\"a\",\"terms\":{\"a\":1},\"len\":1},\"body\":{\"text\":\"# a\\n\\n\\n\",\"terms\":{\"a\":1},\"len\":1}},<masked>},\"{ROOT}\\\\skills\\\\b\\\\SKILL.md\":{\"fm_name\":\"b\",\"description\":\"pdf two.\",\"problems\":[],\"features\":{\"description\":{\"text\":\"pdf two.\",\"terms\":{\"pdf\":1,\"two\":1},\"len\":2},\"headings\":{\"text\":\"b\",\"terms\":{\"b\":1},\"len\":1},\"body\":{\"text\":\"# b\\n\\n\\n\",\"terms\":{\"b\":1},\"len\":1}},<masked>},\"{ROOT}\\\\skills\\\\c\\\\SKILL.md\":{\"fm_name\":\"c\",\"description\":\"pdf three.\",\"problems\":[],\"features\":{\"description\":{\"text\":\"pdf three.\",\"terms\":{\"pdf\":1,\"three\":1},\"len\":2},\"headings\":{\"text\":\"c\",\"terms\":{\"c\":1},\"len\":1},\"body\":{\"text\":\"# c\\n\\n\\n\",\"terms\":{\"c\":1},\"len\":1}},<masked>},\"{ROOT}\\\\skills\\\\d\\\\SKILL.md\":{\"fm_name\":\"d\",\"description\":\"pdf four.\",\"problems\":[],\"features\":{\"description\":{\"text\":\"pdf four.\",\"terms\":{\"pdf\":1,\"four\":1},\"len\":2},\"headings\":{\"text\":\"d\",\"terms\":{\"d\":1},\"len\":1},\"body\":{\"text\":\"# d\\n\\n\\n\",\"terms\":{\"d\":1},\"len\":1}},<masked>}}}",
+  "cache/searches.jsonl": "{<masked>, \"keywords\": [\"pdf\"], \"results\": [[\"plugin:a\", 0.166], [\"plugin:b\", 0.166], [\"plugin:c\", 0.166], [\"plugin:d\", 0.166]]}\n",
+  "data/5e1f0000-0000-4000-8000-00000000aa01.skills": "{\n \"format\": 1,\n \"agent\": \"claude-code\",\n \"writtenAt\": \"2026-01-01T00:00:00Z\",\n \"fits\": false,\n \"why\": \"made up\",\n \"skills\": [\n  {\n   \"name\": true,\n   \"path\": \"{ROOT}/skills/a/SKILL.md\",\n   \"invoke\": \"plugin:a\"\n  },\n  {\n   \"name\": [\n    \"q\",\n    1\n   ],\n   \"path\": \"{ROOT}/skills/b/SKILL.md\",\n   \"invoke\": \"plugin:b\"\n  },\n  {\n   \"name\": 1.5,\n   \"path\": \"{ROOT}/skills/c/SKILL.md\",\n   \"invoke\": \"plugin:c\"\n  },\n  {\n   \"name\": 0,\n   \"path\": \"{ROOT}/skills/d/SKILL.md\",\n   \"invoke\": \"plugin:d\"\n  }\n ]\n}\n",
+  "skills/a/SKILL.md": "---\nname: a\ndescription: pdf one.\n---\n# a\n\n\n",
+  "skills/b/SKILL.md": "---\nname: b\ndescription: pdf two.\n---\n# b\n\n\n",
+  "skills/c/SKILL.md": "---\nname: c\ndescription: pdf three.\n---\n# c\n\n\n",
+  "skills/d/SKILL.md": "---\nname: d\ndescription: pdf four.\n---\n# d\n\n\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "Best matches for pdf among the 4 skills this conversation can use:\n1. plugin:a (named True)\n   pdf one.\n   {ROOT}/skills/a/SKILL.md\n2. plugin:b (named ['q', 1])\n   pdf two.\n   {ROOT}/skills/b/SKILL.md\n3. plugin:c (named 1.5)\n   pdf three.\n   {ROOT}/skills/c/SKILL.md\n4. plugin:d\n   pdf four.\n   {ROOT}/skills/d/SKILL.md\n"
+}

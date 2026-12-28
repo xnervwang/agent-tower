@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The titles in a plan summary's supervisors (src/supervisor-label.js summaryPart()) are the conversations' names
- * without the marks the session list draws with them: the crown follows a supervisor's name only in its tab title and
- * its Supervisor panel, so the plan bar's "Supervisor: <title>" has none.
+ * without the marks drawn with them, or a crown an earlier build left in a supervisor's title, so the plan bar's
+ * "Supervisor: <title>" has none.
  */
 const path = require('path');
 

@@ -161,7 +161,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   s = vm.reduce(s, { type: 'sendWait', reason: 'elsewhere', where: "Claude Code's panel", openHere: true, at: 2 });
   eq([plain.openHere, vm.head(s).sendWait.openHere, vm.head(vm.reduce(s, { type: 'sendWait', reason: 'stale', waitsFor: 'turn', openHere: true, at: 3 })).sendWait.openHere],
     [undefined, true, undefined], "the view keeps the offer in head().sendWait, for a wait for another process only");
-  const PAGE = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
+  const PAGE = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
   const line = PAGE.slice(PAGE.indexOf('function sendWaitLine(w)'), PAGE.indexOf('function paintQueued(h)'));
   eq([/w\.openHere === true/.test(line), /type: 'openHereAnyway'/.test(line), PAGE.includes("openHere: 'Open here anyway'"),
     PAGE.includes('Using it in two places at once can mix up its messages.')], [true, true, true, true],

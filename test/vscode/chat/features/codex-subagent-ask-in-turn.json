@@ -1,0 +1,15 @@
+{
+  "id": "codex-subagent-ask-in-turn",
+  "what": "A Codex sub-agent that asks to run a command while the turn of the parent that started it runs, and the parent's turn then ends: the request belongs to the sub-agent's own thread, as on Codex's page, so its card stays open once the parent's turn is over, naming the sub-agent, with Allow once and Deny, and the background agents panel put away under it; answered, the panel is back with Stop all and the parent shows no turn at work (held by the check test/parts/96zp-cxbgstop2-subagent-ask-in-turn.js)",
+  "steps": [
+    "cx-bgstop"
+  ],
+  "looks": [
+    "cx-bgstop-3-asked-in-turn"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

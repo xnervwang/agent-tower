@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.compacted": "<masked>",
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"Fix the bug\", \"state\": \"doing\"}]}\n",
+  "t.jsonl": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"an ordinary reply\"}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"The context was just compacted, so it is now at its smallest, not near a limit. Anything the summary above reports as pending because a compaction was approaching has been overtaken by it: the compaction is done.\\nThis conversation's work plan, a row per task: {ROOT}/data/5e000000-0000-0000-0000-000000000001.json\\nRead it with a tool before doing anything else. The summary above retells the stretch in document order; the plan says what is still open, and the `detail` of a row that is `doing` was written for this moment - the next concrete step and what not to do, which a retelling flattens. The summary also turned every tool call into prose, and that first call is what puts this conversation back into using tools.\\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question.\"}}\n"
+}

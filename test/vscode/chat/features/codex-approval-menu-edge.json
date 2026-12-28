@@ -1,0 +1,16 @@
+{
+  "id": "codex-approval-menu-edge",
+  "what": "A Codex page's approval mode menu stands apart from the page like Codex's permissions dropdown, with a ring or a shadow round its surface, which is opaque or blurs what it stands over, so that nothing under it shows through sharply; the full question is visible, with line height at least equal to letter height; and Codex's hover readable in a light theme, with text that contrasts with the hover background and a visible difference between that background and the page (held by the unit check chat/test/ui/codex-panel-cx101menu.test.js)",
+  "steps": [
+    "cx-cx101menu"
+  ],
+  "looks": [
+    "cx101menu-1-menu",
+    "cx101menu-3-light-hover"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

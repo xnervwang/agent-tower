@@ -215,7 +215,10 @@ async function run(t) {
     const rowShown = await until(async () => { const z = await f.evaluate(readEdit); return z && z.row ? z : null; }, 10000, 200);
     if (check(!!long && !!rowShown, 'a command longer than the box holds scrolls in its box with a row under it', rowShown || long)) {
       await f.locator('.permission:not(.settled) .cmd-end-label').click({ position: { x: 3, y: 3 } });
-      const atEnd = await until(async () => { const z = await f.evaluate(readEdit); return z && z.focused && z.caret && z.caret.atEnd && z.caret.last && SP.near(z.scroll.top, z.scroll.max, PX, 1) ? z : null; }, 5000, 100);
+      /* Scrolled to its end: within a pixel of its last scroll position, or within two screen pixels in a zoomed-out
+         window, where the box's height and its scroll position are each kept to whole screen pixels. */
+      const scrolledToEnd = (z) => Math.abs(z.scroll.top - z.scroll.max) <= (PX > 1 ? 2 * PX : 1) + 1e-6;
+      const atEnd = await until(async () => { const z = await f.evaluate(readEdit); return z && z.focused && z.caret && z.caret.atEnd && z.caret.last && scrolledToEnd(z) ? z : null; }, 5000, 100);
       check(!!atEnd, 'a press on the row but on its button puts the caret after the command\'s last word, the box scrolled to its end', atEnd || await f.evaluate(readEdit));
       const ring = atEnd ? atEnd.tokens.accent : null;
       check(!!atEnd && atEnd.row.sides.every((s) => sameColour(s, [ring[0], ring[1], ring[2], Math.round(ring[3] * 0.99)])) && /inset/.test(atEnd.row.shadow),

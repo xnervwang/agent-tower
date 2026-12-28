@@ -11,7 +11,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { createLocks } = require('../../src/host/locks');
 const { createSessionManager, subscribe, historyFrom, validId } = require('../../src/host/session-manager');
-const line = require('../../src/shared/message-line');
+const line = require('../../../src/message-line');
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
 const B = '3f2b6c1e-0000-4000-8000-00000000000b';
@@ -581,30 +581,6 @@ test('a running subagent\'s later event without a title keeps its title; one wit
   assert.strictEqual(manager.snapshot(A).background.find((b) => b.id === 'thr_other').title, '', 'a new one without a title has none');
 });
 
-test('a message held in the chat tab\'s box makes a stopped conversation wait for the user; a turn or an approval outranks it', async () => {
-  const { manager, made, changes } = setup();
-  await manager.open(A);
-  const c = made[0];
-  changes.length = 0;
-  manager.setHeld(A, true);
-  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).waitingFor], ['waiting', { kind: 'heldMessage' }]);
-  manager.setHeld(A, true);
-  assert.deepStrictEqual(changes, [A], 'holding it again changes nothing');
-  c.fire({ type: 'turnStart', turnId: 't1', at: 100 });
-  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).waitingFor], ['working', undefined]);
-  c.fire({ type: 'permission', requestId: 'p1', request: { tool: 'bash' } });
-  assert.deepStrictEqual(manager.snapshot(A).waitingFor, { kind: 'permission', tool: 'bash' });
-  c.fire({ type: 'permissionSettled', requestId: 'p1', decision: 'allowOnce' });
-  c.fire({ type: 'turnEnd', reason: 'endTurn', at: 120 });
-  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).waitingFor], ['waiting', { kind: 'heldMessage' }], 'still held when the turn ends');
-  manager.setDetached(A, 1);
-  assert.strictEqual(manager.snapshot(A).activity, 'waiting', 'a held message outranks background work');
-  manager.setHeld(A, false);
-  assert.deepStrictEqual([manager.snapshot(A).activity, manager.snapshot(A).waitingFor], ['background', undefined]);
-  manager.setHeld('ses_nobody', true);
-  assert.strictEqual(manager.snapshot('ses_nobody'), null);
-});
-
 test('detached commands the chat tab found keep a stopped conversation in the background until none is left', async () => {
   const { manager, made, changes } = setup();
   await manager.open(A);
@@ -865,13 +841,13 @@ test("a turn a Codex wake-up starts is not the user's, and gives no title", asyn
   const { manager, made } = setup();
   await manager.open(A);
   const c = made[0];
-  c.fire({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything it said]\nCheck the build.', at: 10 });
+  c.fire({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nCheck the build.', at: 10 });
   c.fire({ type: 'turnStart', turnId: 't1', at: 11 });
   c.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 20 });
   const s = manager.snapshot(A);
   assert.deepStrictEqual([s.lastTurnByUser, s.lastUserAt, s.named], [false, 0, false]);
   c.fire({ type: 'turnStart', turnId: 't2', at: 30 });
-  c.fire({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything it said]\nAgain.', at: 31 });
+  c.fire({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nAgain.', at: 31 });
   c.fire({ type: 'userMessage', text: 'And mine.', at: 32 });
   c.fire({ type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: 40 });
   assert.deepStrictEqual(['lastTurnByUser' in manager.snapshot(A), manager.snapshot(A).lastUserAt], [false, 32], 'a turn in which the user also wrote is the user\'s');
@@ -1130,14 +1106,23 @@ test('closing a conversation tells a message it had not taken why: unknown where
   }
 });
 
-test("a turn a subagent's report or what a subagent sent while it ran began is not the user's, as one another conversation's message began", async () => {
-  for (const origin of ['subagent-report', 'subagent-message', 'peer']) {
+test("a turn a subagent's report began is the user's, as one a background task's end began; one what a subagent sent while it ran or another conversation's message began is not", async () => {
+  for (const [origin, mine] of [['subagent-report', true], ['subagent-message', false], ['peer', false]]) {
     const { manager, made } = setup();
     await manager.open(A);
     const c = made[0];
     c.fire({ type: 'turnStart', turnId: 't1', at: 10, unsolicited: true, origin });
     c.fire({ type: 'userMessage', text: 'Halfway there.', at: 11, synthetic: true, origin, from: 'Count files' });
     c.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 20 });
-    assert.strictEqual(manager.snapshot(A).lastTurnByUser, false, origin);
+    /* The snapshot says false for a turn not the user's and nothing for one that is. */
+    assert.strictEqual(manager.snapshot(A).lastTurnByUser !== false, mine, origin);
   }
+});
+
+test("an engine's error that its program is not installed reaches the tab with both marks, whatever the engine", async () => {
+  const failing = (fields) => createSessionManager({ makeConversation: async () => { throw Object.assign(new Error('Antigravity is not installed.'), fields); } });
+  assert.deepStrictEqual(await failing({ code: 'notFound', notInstalled: true, engine: 'antigravity' }).open(A),
+    { ok: false, pid: 0, error: 'Antigravity is not installed.', code: 'notFound', engine: 'antigravity', notInstalled: true });
+  assert.deepStrictEqual(await failing({ code: 'notFound', notInstalled: 'yes' }).open(A),
+    { ok: false, pid: 0, error: 'Antigravity is not installed.', code: 'notFound' }, 'a mark of the wrong type is left out');
 });

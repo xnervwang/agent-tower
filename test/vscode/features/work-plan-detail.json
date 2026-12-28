@@ -1,0 +1,15 @@
+{
+  "id": "work-plan-detail",
+  "what": "A click on a plan row opens a dialog with its description, state, question and place in the plan",
+  "steps": [
+    "plan-row-detail"
+  ],
+  "looks": [
+    "plan-row-detail"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.showWorkPlanDetail"
+  ],
+  "views": []
+}

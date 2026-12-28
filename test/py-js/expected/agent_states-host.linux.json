@@ -1,0 +1,90 @@
+{
+ "calls": [
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": {}
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": {
+    "antigravity:ag00000011": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "plan"
+     }
+    },
+    "codex:winonly01": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    }
+   }
+  },
+  {
+   "value": {
+    "antigravity:ag00000011": {
+     "activity": "waiting",
+     "unseen": false,
+     "waitingFor": {
+      "kind": "plan"
+     }
+    },
+    "codex:winonly01": {
+     "activity": "working",
+     "unseen": false,
+     "waitingFor": null
+    }
+   }
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  }
+ ]
+}

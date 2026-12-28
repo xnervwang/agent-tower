@@ -45,9 +45,9 @@ test('package.json offers Add to Conversation where the Claude Code panel offers
     assert.doesNotMatch(m[0].when, /codex/, `${where} for every agent`);
   }
   const palette = (command) => ((c.menus.commandPalette || []).find((m) => m.command === command) || {}).when;
-  assert.match(palette('agentTower.chat.addToCodexChat'), /agentTower\.chat\.codexChatLast/);
-  assert.match(palette('agentTower.chat.addFileToConversation'), /agentTower\.chat\.codexChatLast/);
-  assert.equal(palette('agentTower.chat.addToConversation'), 'editorIsOpen && isWorkspaceTrusted');
+  assert.equal(palette('agentTower.chat.addToCodexChat'), 'false', 'left out of the Command Palette: the editor\'s right-click menu runs it');
+  assert.equal(palette('agentTower.chat.addFileToConversation'), 'false', 'left out of the Command Palette: a file tab\'s right-click menu runs it');
+  assert.equal(palette('agentTower.chat.addToConversation'), 'false', 'left out of the Command Palette: the right-click menus above run it');
 });
 
 test('the Codex key follows the chat page the editor\'s commands add to: as one comes to the front and as one closes', () => {

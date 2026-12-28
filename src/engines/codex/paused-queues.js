@@ -11,8 +11,10 @@
  * stays paused; the queue of any other is started, as Codex's own page sends its queued follow-ups after a reload.
  *
  * The file holds { <thread id>: <time it was paused> }. An entry older than MAX_AGE_MS, or past the newest MAX, is left
- * out. The windows of one machine share the folder, so every change reads the file again and replaces it whole. Without
- * a folder nothing is known (`known` false), and nothing is started.
+ * out. The windows of one machine share the folder, so every change reads the file again and replaces it whole; so do
+ * the conversation hosts of two builds, one stopping the other as the extension is updated, which tells by that time
+ * whether the stop left a queue paused or the user had (src/agent-host/host.js goOnStoppedQueue()). Without a folder
+ * nothing is known (`known` false), and nothing is started.
  */
 const fs = require('fs');
 const path = require('path');
@@ -46,14 +48,22 @@ function createPausedQueues({ dir = '', now = Date.now, log = () => {} } = {}) {
   };
   return {
     known: !!file,
-    /* Called when the user's stop leaves the queue of `id` waiting. */
+    /* Called when the user's stop leaves the queue of `id` waiting: the time it was paused, 0 with no folder. */
     add(id) {
-      if (!file || !id) return;
+      if (!file || !id) return 0;
       const all = read();
-      all[id] = now();
+      const t = now();
+      all[id] = t;
       write(kept(all));
+      return t;
     },
-    has(id) { return !!file && !!id && kept(read()).some(([k]) => k === id); },
+    /* The time the queue of `id` was paused, 0 when it is not listed. */
+    at(id) {
+      if (!file || !id) return 0;
+      const e = kept(read()).find(([k]) => k === id);
+      return e ? Number(e[1]) : 0;
+    },
+    has(id) { return this.at(id) > 0; },
     /* Called once the queue of `id` goes on, or is empty. */
     drop(id) {
       if (!file || !id) return;

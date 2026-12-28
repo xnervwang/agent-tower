@@ -1,0 +1,14 @@
+{"nodes": [
+ {"title": "Fix the test", "state": "doing", "children": [
+   {"title": "Done part", "state": "done"},
+   {"title": 2.0, "state": "todo", "children": [{"title": "deep", "state": "parked"}]},
+   "not a row",
+   {"title": "", "state": "waiting", "waitingOn": "user", "question": ["Merge", 1.0, {"a": 2.5}]}]},
+ {"title": "Merge?", "state": "waiting", "waitingOn": "user", "question": "Merge it now?"},
+ {"title": "Ask", "state": "discussing", "waitingOn": "user", "question": ""},
+ {"title": null, "state": "waiting", "waitingOn": "someone", "question": "Not for the user"},
+ {"title": "Closed", "state": "dropped"},
+ {"title": 7, "state": "todo", "children": "none"},
+ {"title": true, "state": ["todo"]},
+ {"title": "Q", "state": "todo", "waitingOn": "user", "question": 3.25e-7}
+]}

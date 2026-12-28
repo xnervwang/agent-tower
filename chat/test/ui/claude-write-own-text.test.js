@@ -21,9 +21,10 @@ const RX = require('../../media/claude-row-context.js');
 const { toolDiffSides } = require('../../src/host/tool-diff');
 const { patchOf } = require('../../../src/engines/claude/edit-patch');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-write-lines.css'), 'utf8');
 
 const FILE = '/w/proj/plan.txt';
@@ -116,13 +117,13 @@ test('the count a write\'s row shows before its result: its lines, as the panel 
 });
 
 test('the page writes that count at the row\'s right while the call runs, in the quiet ink at 12/13 of the chat\'s text', () => {
-  assert.match(PAGE, /const WF = AGENT !== 'Codex' && window\.ClaudeWholeFile \? window\.ClaudeWholeFile : null;/, 'on a Claude Code or OpenCode page');
+  assert.match(PAGE, /const WF = LOOK === 'panel' && window\.ClaudeWholeFile \? window\.ClaudeWholeFile : null;/, 'on a Claude Code or OpenCode page');
   assert.match(PAGE, /const lines = WF && item\.state === 'running' && !declined \? WF\.linesWord\(item\.change\) : '';\n\s*entry\.state\.classList\.toggle\('write-lines', !!lines\);/,
     'only while the call has no result');
   const said = PAGE.indexOf("else if (lines) entry.state.textContent = lines;");
   const blank = PAGE.indexOf("else if (item.state === 'error' || waiting) entry.state.textContent = '';");
   assert.ok(said > 0 && blank > said, 'ahead of the branch that leaves a waiting row without words');
-  const m = /body:not\(\[data-agent="Codex"\]\) \.tool-head > \.tool-state\.write-lines \{([^}]*)\}/.exec(CSS);
+  const m = /body\[data-look="panel"\] \.tool-head > \.tool-state\.write-lines \{([^}]*)\}/.exec(CSS);
   assert.ok(m, 'its rule');
   for (const d of ['color: var(--cc-quiet, var(--muted));', 'font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);', 'font-variant-numeric: tabular-nums;']) assert.ok(m[1].includes(d), d);
   assert.ok(at('chat.css') >= 0 && at('chat.css') < at('claude-write-lines.css'), "after chat.css, whose running row's words it recolours");

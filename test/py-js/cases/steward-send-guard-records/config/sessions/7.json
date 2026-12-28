@@ -1,0 +1,15 @@
+{
+  "pid": 1,
+  "sessionId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "name": {
+    "a": [
+      1,
+      null,
+      "it's"
+    ],
+    "b": "\"q\""
+  },
+  "messagingSocketPath": [
+    "x"
+  ]
+}

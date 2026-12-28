@@ -3,8 +3,9 @@
 // All rights reserved.
 
 'use strict';
-/* The chat page built again when one of its scripts or style sheets did not arrive: src/ui/page-rebuild.js, its inline
-   script in the page, and src/ui/chat-panel.js around them. */
+/* The chat page built again when one of its scripts or style sheets did not arrive, or when it asked for its view and
+   did not take it: src/ui/page-rebuild.js, its inline script in the page, media/chat.js's word that it took a view,
+   and src/ui/chat-panel.js around them. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
@@ -175,8 +176,11 @@ test('the inline script reports only the first script that failed to load, and s
   assert.equal(w.acquired(), 0, 'the API is taken only when needed');
   assert.deepEqual(w.listeners.map((l) => [l.type, l.capture]), [['error', true]], 'in the capture phase, since a script\'s error does not bubble');
   assert.equal(typeof w.win.ChatVsCodeApi, 'function');
-  assert.equal(w.win.ChatVsCodeApi(), w.api);
-  assert.equal(w.win.ChatVsCodeApi(), w.api, 'media/chat.js and the inline script get the same object');
+  const shared = w.win.ChatVsCodeApi();
+  assert.equal(w.win.ChatVsCodeApi(), shared, 'media/chat.js and the inline script get the same object');
+  assert.equal(w.acquired(), 1);
+  shared.postMessage({ type: 'alive' });
+  assert.deepEqual(w.posted.splice(0), [{ type: 'alive' }], 'which posts through the API it took');
   w.fire({ tagName: 'LINK', rel: 'icon', href: 'https://x/media/icon.png' });
   w.fire({ tagName: 'SCRIPT', src: 'https://x/ext/media/chat.js?v=1#a' });
   w.fire({ tagName: 'SCRIPT', src: 'https://x/ext/media/kit.js' });
@@ -276,4 +280,156 @@ test('a report naming something other than a file name is logged as "a script"',
   timers[0].fn();
   assert.equal(html, '<p></p>\n<!-- built again 1 -->');
   assert.deepEqual(lines, ['did not get a script; built again (1 of 2)']);
+});
+
+/* A page that says it tells the extension which view it took, as media/chat.js does, asks for its view ('ready'): the
+   reset that answers it. */
+async function ask(panel) {
+  const had = panel.posted.length;
+  panel.fromPage({ type: 'ready', tz: 'UTC', tellsTaken: true });
+  await turn();
+  return panel.posted.slice(had).find((m) => m.type === 'reset') || null;
+}
+
+test('a page that asked for its view and did not take it is built again 3 s later, and the new page that takes its view is kept', async (t) => {
+  const { panel, chat, lines } = setup(t);
+  const first = panel.webview.html;
+  const reset = await ask(panel);
+  assert.ok(reset && Number.isInteger(reset.asked) && reset.asked > 0, 'the view the page asked for goes with a number');
+  t.mock.timers.tick(rebuild.TAKEN_MS - 1);
+  assert.equal(panel.webview.html, first, 'nothing before 3 s');
+  t.mock.timers.tick(1);
+  const second = panel.webview.html;
+  assert.notEqual(second, first, 'built again');
+  assert.equal(markOf(second), '1');
+  assert.deepEqual(lines, ['the chat page of ses_rebuild did not take the view it asked for within 3 s; built again (1 of 2)']);
+  assert.deepEqual(chat.viewBuilds(), { asked: 1, built: 1, gaveUp: false });
+
+  panel.posted.length = 0;
+  chat.dispatch({ type: 'userMessage', text: 'meanwhile' });
+  assert.deepEqual(panel.posted, [], 'what changes meanwhile waits for the new page');
+  const again = await ask(panel);
+  assert.ok(again && again.asked > reset.asked, 'the new page\'s view has a number of its own');
+  assert.deepEqual(again.items.filter((i) => i.kind === 'user').map((i) => i.text), ['meanwhile']);
+  panel.fromPage({ type: 'viewTaken', asked: again.asked });
+  t.mock.timers.tick(60000);
+  assert.equal(panel.webview.html, second, 'a page that took its view is left as it is');
+  assert.deepEqual(chat.viewBuilds(), { asked: 2, built: 1, gaveUp: false });
+  assert.equal(lines.length, 1);
+  assert.deepEqual(chat.rebuilds(), { reports: 0, built: 0, waiting: false, gaveUp: false }, 'the builds for a missing script are counted apart');
+});
+
+test('a page that takes the view it asked for is not built again', async (t) => {
+  const { panel, chat, lines } = setup(t);
+  const first = panel.webview.html;
+  const reset = await ask(panel);
+  panel.fromPage({ type: 'viewTaken', asked: reset.asked });
+  t.mock.timers.tick(60000);
+  assert.equal(panel.webview.html, first);
+  assert.deepEqual(chat.viewBuilds(), { asked: 1, built: 0, gaveUp: false });
+  assert.deepEqual(lines, []);
+});
+
+test('only the latest view asked for counts: a page that takes an earlier one leaves the latest waiting', async (t) => {
+  const { panel, chat } = setup(t);
+  const first = panel.webview.html;
+  const one = await ask(panel);
+  const two = await ask(panel);
+  assert.ok(two.asked > one.asked);
+  panel.fromPage({ type: 'viewTaken', asked: one.asked });
+  panel.fromPage({ type: 'viewTaken', asked: 'x' });
+  t.mock.timers.tick(rebuild.TAKEN_MS);
+  assert.equal(markOf(panel.webview.html), '1', 'built again once, 3 s after the latest ask');
+  assert.notEqual(panel.webview.html, first);
+  assert.equal(chat.viewBuilds().built, 1);
+});
+
+test('a later ask starts the 3 s again, and taking its view is enough', async (t) => {
+  const { panel, chat } = setup(t);
+  const kept = panel.webview.html;
+  await ask(panel);
+  t.mock.timers.tick(2000);
+  const later = await ask(panel);
+  t.mock.timers.tick(2000);
+  assert.equal(panel.webview.html, kept, 'not 3 s after the first ask');
+  panel.fromPage({ type: 'viewTaken', asked: later.asked });
+  t.mock.timers.tick(60000);
+  assert.equal(panel.webview.html, kept);
+  assert.equal(chat.viewBuilds().built, 0);
+});
+
+test('a page that never takes its view is built again twice, then left as it is with a line', async (t) => {
+  const { panel, chat, lines, vscode } = setup(t);
+  await ask(panel);
+  t.mock.timers.tick(rebuild.TAKEN_MS);
+  await ask(panel);
+  t.mock.timers.tick(rebuild.TAKEN_MS);
+  const third = panel.webview.html;
+  assert.equal(markOf(third), '2');
+  await ask(panel);
+  t.mock.timers.tick(60000);
+  assert.equal(panel.webview.html, third, 'no third build');
+  await ask(panel);
+  t.mock.timers.tick(60000);
+  assert.deepEqual(chat.viewBuilds(), { asked: 4, built: 2, gaveUp: true });
+  assert.deepEqual(lines, [
+    'the chat page of ses_rebuild did not take the view it asked for within 3 s; built again (1 of 2)',
+    'the chat page of ses_rebuild did not take the view it asked for within 3 s; built again (2 of 2)',
+    'the chat page of ses_rebuild still did not take the view it asked for after being built again 2 times; left as it is',
+  ], 'a line for each build and one when it gives up');
+  assert.deepEqual(vscode.rec.warnings, [], 'the user is not told: the page may yet be shown');
+});
+
+test('a page that does not say it tells which view it took is not built again for it', async (t) => {
+  const { panel, chat } = setup(t);
+  const first = panel.webview.html;
+  panel.fromPage({ type: 'ready', tz: 'UTC' });
+  await turn();
+  const reset = panel.posted.find((m) => m.type === 'reset');
+  assert.ok(reset && !('asked' in reset), 'its view goes without a number');
+  t.mock.timers.tick(60000);
+  assert.equal(panel.webview.html, first);
+  assert.deepEqual(chat.viewBuilds(), { asked: 0, built: 0, gaveUp: false });
+});
+
+test('a panel closed after its page asked for its view is not built again', async (t) => {
+  const { panel, chat, lines } = setup(t);
+  const first = panel.webview.html;
+  await ask(panel);
+  panel.dispose();
+  t.mock.timers.tick(60000);
+  assert.equal(panel.webview.html, first);
+  assert.equal(chat.viewBuilds().built, 0);
+  assert.deepEqual(lines, []);
+});
+
+test('a page built again for a missing script asks afresh: the view the page it replaced asked for is not waited for', async (t) => {
+  const { panel, chat } = setup(t);
+  await ask(panel);
+  panel.fromPage({ type: 'scriptNotDelivered', file: 'highlight.min.js' });
+  t.mock.timers.tick(2000);
+  const second = panel.webview.html;
+  assert.equal(markOf(second), '1');
+  t.mock.timers.tick(60000);
+  assert.equal(panel.webview.html, second, 'the new page is not built again for the view the one before it did not take');
+  assert.equal(chat.viewBuilds().built, 0);
+});
+
+test('the page says it took a view the moment the view comes, before a reset being drawn holds it, and says in each ready that it does', () => {
+  const P = require('../../media/chat.js');
+  assert.deepEqual(P.viewTaken({ type: 'reset', items: [], asked: 3 }), { type: 'viewTaken', asked: 3 });
+  for (const m of [{ type: 'reset', items: [] }, { type: 'reset', asked: 0 }, { type: 'reset', asked: '3' }, { type: 'update', asked: 3 }, null, undefined]) {
+    assert.equal(P.viewTaken(m), null, JSON.stringify(m));
+  }
+  const page = require('./page-text').script();
+  const at = page.indexOf('const took = P.viewTaken(m);');
+  const start = at < 0 ? -1 : page.lastIndexOf("window.addEventListener('message', (e) => {", at);
+  assert.ok(at >= 0 && start >= 0 && !page.slice(start, at).includes('});'), 'in the page\'s listener for the extension\'s messages');
+  const body = page.slice(start, page.indexOf('\n  });', at));
+  const told = body.indexOf('if (took) api.postMessage(took);');
+  assert.ok(told >= 0 && told < body.indexOf('gate.put(m);'), 'it tells before the gate takes the message');
+  assert.ok(/const gate = P\.messageGate\(/.test(page.slice(Math.max(0, start - 400), start)), 'the listener the gate takes the page\'s messages from');
+  const readies = page.match(/api\.postMessage\(\{ type: 'ready'[^}]*\}\)/g) || [];
+  assert.equal(readies.length, 2, 'as it loads and once it shows another conversation');
+  for (const r of readies) assert.ok(/tellsTaken: true/.test(r), r);
 });

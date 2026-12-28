@@ -16,9 +16,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const page = require('../../media/codex-cmds');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const fakeDoc = {
   createElementNS: (ns, tag) => ({ ns, tag, style: {}, attrs: {}, kids: [], setAttribute(k, v) { this.attrs[k] = v; }, append(n) { this.kids.push(n); } }),
@@ -227,7 +228,7 @@ function pageFn(name) {
 
 test('while a Codex turn runs, words or files in the box put the send button in the stop button\'s place, as on Codex\'s own page', () => {
   const make = new Function('AGENT', 'running', 'input', 'attached', 'stopBtn', 'sendBtn', 'caps', 'composerSet', 'paintStopHintNow',
-    `${pageFn('paintSend')}\nreturn paintSend;`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${pageFn('paintSend')}\nreturn paintSend;`);
   const classes = new Set(['empty']);
   const name = { label: '' };
   const stopBtn = { hidden: true };
@@ -268,7 +269,7 @@ test('while a Codex turn runs, words or files in the box put the send button in 
 });
 
 test('on a Codex page a click on Send, Queue or Steer leaves the keyboard in the message box, as on Codex\'s own page', () => {
-  const make = new Function('AGENT', 'sendBtn', 'input', 'canFocus', 'selectedInLog', 'document', `${pageFn('keepBoxFocus')}\nreturn keepBoxFocus;`);
+  const make = new Function('AGENT', 'sendBtn', 'input', 'canFocus', 'selectedInLog', 'document', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${pageFn('keepBoxFocus')}\nreturn keepBoxFocus;`);
   const sendBtn = { id: 'send' };
   const log = { id: 'log' };
   /* How often the box got the focus when `submitter` sent the message while the keyboard was on `on` (by default the

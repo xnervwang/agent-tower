@@ -17,6 +17,10 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # The suite takes 10 to 12 minutes; a run that hangs is stopped here rather than at the six-hour default, and the
+    # annotation step below still runs. A part that does not end fails under its own name before that, at
+    # test/check.js's limit for one part.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -33,7 +37,8 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      # The chat pages' libraries (markdown-it, highlight.js, the codicons), which the package and its checks read.
+      # The chat pages' libraries (markdown-it, highlight.js, the codicons), which the package and its checks read, and
+      # esbuild, with which build/pack-stage.js makes the page's bundle smaller; it runs without its install script.
       - name: Install the page libraries
         run: npm ci --ignore-scripts
       # From here on the public model endpoints of .github/netblock/hosts.txt resolve to this machine, where nothing

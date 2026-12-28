@@ -48,18 +48,20 @@ const cp = require('child_process');
 const os = require('os');
 const path = require('path');
 const brand = require('../brand');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { launchOf } = require('../../../src/engines/channels');
 /* The engine's reading of what a channel's program signs in with, loaded when a log out first needs it. */
 const engineAccount = () => require('../../../src/engines/claude/account');
 
 const COMMANDS = Object.freeze({ usage: `${brand.prefix}.openClaudeAccountUsage`, usageView: `${brand.prefix}.claudeAccountUsageView`, logOut: `${brand.prefix}.logOutOfClaude` });
 /* The dialog's words and figures, as the chat page lays them out (chat/media/claude-extras.js usageView), or what it
-   shows while they are awaited (`waiting`, waitingUsageView). */
+   shows while they are awaited (`waiting`, waitingUsageView); once they have come, with `insights`, What's
+   contributing to your limits usage? as the chat page words it (insightsView), where there is any. */
 const usageView = (details, now, waiting = false) => {
   const page = require('../../media/claude-extras');
   const v = waiting ? page.waitingUsageView(details, now) : page.usageView(details, now);
-  return v.manage ? { ...v, manageUrl: page.MANAGE_USAGE } : v;
+  const insights = waiting ? null : page.insightsView(details && details.behaviors);
+  return { ...v, ...(v.manage ? { manageUrl: page.MANAGE_USAGE } : {}), ...(insights ? { insights } : {}) };
 };
 const SHOW_LOGS = 'Show logs';
 const OPEN_PAGE = 'Open page';

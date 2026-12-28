@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000000.tz": "{\"offset\": -28800, \"theirDate\": \"<masked>\", \"ourDate\": \"<masked>\", \"context\": 60000}",
+  "data/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}",
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"ok\"}], \"usage\": {\"input_tokens\": 60000}}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"The user is in America/Los_Angeles (PST, UTC-08:00), where it is now <masked>. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Claude Code gives as today. Say times and dates to the user in their zone, converting any you read here.\"}}\n"
+}

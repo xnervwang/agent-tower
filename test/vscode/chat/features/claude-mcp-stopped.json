@@ -1,0 +1,17 @@
+{
+  "id": "claude-mcp-stopped",
+  "what": "A Claude Code turn stopped by answering No to an MCP call with arguments, in Dark 2026, on pages about 541, 346 and 262 pixels wide: the MCP row says Declined and shows Request, with Declined clear of the words in the row's name, the turn ends in its Interrupted row, and a message sent after it comes below that row; nothing is drawn over anything else or left without room: the Grep row's pattern is on its name's line, clear of the name by no more than a word's gap, Request is clear of Declined and level with it on their line, the Interrupted row sits less than a line below the MCP row's head, and the gap from the Interrupted row to the next message's box below it is less than two lines; a note describes the layout at each width for comparison with the panel's layout.",
+  "steps": [
+    "claude-mcp-stopped"
+  ],
+  "looks": [
+    "claude-mcp-stopped-01-262-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

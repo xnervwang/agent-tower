@@ -8,7 +8,7 @@
 /* 10px below the top of the log, as the new look keeps your message's box 10px below the top of its turn, whose head
    sticks there. Pushed up by the next message (chat.js pinPlace()), its bottom keeps --pin-below clear of where that
    message's turn begins: the 10px the new look keeps under the box and the 4px under the turn's head. */
-body:not([data-agent="Codex"]) #pinned {
+body[data-look="panel"] #pinned {
   top: 10px;
   --pin-below: 14px;
 }
@@ -16,12 +16,12 @@ body:not([data-agent="Codex"]) #pinned {
    it, in the width of the log's part of the page (#middle spans the page, so 100vw is its width there and in the
    strip below); and the width of its bar at the left, 1px where agentTower.chat.userMessageEdge is off on a message of
    yours (claude-own-message.css, chat.css). */
-body:not([data-agent="Codex"]) #pinned {
+body[data-look="panel"] #pinned {
   --pin-l: max(var(--chat-edge), calc((100vw - var(--dock)) / 2));
   --pin-r: calc(max(var(--chat-edge), calc((100vw - var(--dock)) / 2), var(--rail-room)) - var(--sb, 0px));
   --pin-bl: 3px;
 }
-body:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned:not(.supervisor) {
+body[data-look="panel"][data-off~="userMessageEdge"] #pinned:not(.supervisor) {
   --pin-bl: 1px;
 }
 /* The page's background from the log's top down to 2px under the pin, across the whole log from its left edge to the
@@ -32,7 +32,7 @@ body:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned:not(.supervi
    drawn whole, a high contrast theme's frame among them, which is outside its box; the cut's corners are cut 6px across,
    so that the rings of the page's background under the pin (claude-reply-ring.css), 5px wide round its 12px corners,
    cover all that the cut and the pin's round corners leave. */
-body:not([data-agent="Codex"]) #pinned::before {
+body[data-look="panel"] #pinned::before {
   top: -11px;
   bottom: -3px;
   left: calc(-1 * var(--pin-l) - var(--pin-bl));
@@ -44,6 +44,6 @@ body:not([data-agent="Codex"]) #pinned::before {
     calc(var(--pin-l) + 4px) 8px, calc(var(--pin-l) - 2px) 14px,
     calc(var(--pin-l) - 2px) calc(100% - 8px), calc(var(--pin-l) + 4px) 100%, 0 100%);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::before {
+body.vscode-high-contrast[data-look="panel"] #pinned::before {
   top: -11px;
 }

@@ -17,10 +17,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('node:vm');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(MEDIA, 'agent-map-detail.css'), 'utf8');
 const C = require('../../media/composer.js');
 const MX = require('../../media/agent-map-detail.js');
@@ -128,7 +129,7 @@ function el(tag, cls, text) {
 /* The page's workItem() on a page of agent `agent`. */
 function page(agent) {
   const ctx = {
-    AGENT: agent, C, MX, el,
+    AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', C, MX, el,
     icon: (name) => el('i', `codicon codicon-${name}`),
     hoverOn: (node, text) => { node.title = text || ''; },
     hostNow: () => T0 + 65000,
@@ -172,7 +173,7 @@ test('Codex: a background terminal keeps the Codex card, its title cut to 120 ch
 test('the details of a background task have its whole title, at most three lines of it wrapped', () => {
   assert.match(PAGE, /el\('h3', 'map-title map-task-title', C\.commandTitle\(String\(task\.command \|\| ''\)\) \|\| kindOf\(task\)\)/, 'its title not cut on the page');
   assert.doesNotMatch(PAGE, /el\('h3', 'map-title[^']*', cutTo\(C\.commandTitle\(String\(task\.command/);
-  const sel = 'body:not([data-agent="Codex"]) .map-top > .map-task-title';
+  const sel = 'body[data-look="panel"] .map-top > .map-task-title';
   const at = CSS.indexOf(`\n${sel} {\n`);
   assert.ok(at >= 0, `a rule ${sel} in agent-map-detail.css`);
   const body = CSS.slice(CSS.indexOf('{', at) + 1, CSS.indexOf('}', at));

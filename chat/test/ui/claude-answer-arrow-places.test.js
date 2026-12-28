@@ -18,9 +18,10 @@ const RC = require('../../media/claude-request-card.js');
 const P = require('../../media/chat.js');
 const M = require('../../../src/engines/claude/mapper');
 const { el, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
 const PLACE_KEYS = 'Left or Right arrow changes where this is saved';
 
@@ -121,8 +122,8 @@ test("the answer keeps room at its right end only for the arrow, as the panel's 
     assert.ok(i >= 0, `claude-look.css has ${head}`);
     return { at: i, body: LOOK.slice(LOOK.indexOf('{', i) + 1, LOOK.indexOf('}', i)).trim() };
   };
-  const SECOND = 'body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision="allowSession"]';
-  const ARROWED = 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:has(> .perm-more)';
+  const SECOND = 'body[data-agent="Claude Code"][data-look="panel"] .permission:not(.settled) .perm-actions > button[data-decision="allowSession"]';
+  const ARROWED = 'body[data-look="panel"] .permission:not(.settled) .perm-actions > button[data-decision]:has(> .perm-more)';
   const BASE = 'body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]';
   const [second, arrowed, base] = [rule(SECOND), rule(ARROWED), rule(BASE)];
   assert.equal(second.body, 'padding-right: 4px;', "the second answer 4px in from its right end, as the panel's");

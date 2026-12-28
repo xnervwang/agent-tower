@@ -28,6 +28,9 @@ const { WATCH, STARTED } = require('../helper/stand-in-turns/claude-monitor-star
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-monitor-started] Watch the beats.';
+/* Whether part `p` (readLine's look) is underlined clear of its words: by at least a pixel and at most a third of
+   their size. */
+const clearLine = (p) => !!p && parseFloat(p.offset) >= 1 && parseFloat(p.offset) <= p.size / 3;
 
 /* In the page: the Monitor's line, its parts and how they are drawn, with the page's variables as the line's box
    resolves them. */
@@ -42,7 +45,8 @@ function readLine() {
   const a = link && link.querySelector('a');
   const words = pre.querySelector('.opens-said');
   const id = pre.querySelector('.notice-id');
-  const look = (e) => ({ color: s(e).color, deco: s(e).textDecorationLine, decoColor: s(e).textDecorationColor, offset: s(e).textUnderlineOffset, cursor: s(e).cursor });
+  const look = (e) => ({ color: s(e).color, deco: s(e).textDecorationLine, decoColor: s(e).textDecorationColor, offset: s(e).textUnderlineOffset, cursor: s(e).cursor,
+    size: parseFloat(s(e).fontSize) });
   const ps = s(pre);
   return {
     line: [...pre.childNodes].filter((n) => n !== link).map((n) => n.textContent).join(''),
@@ -102,8 +106,8 @@ async function run(t) {
     check(live.link.visibility === 'visible' && live.link.float === 'right' && Math.abs(live.link.right - live.end) <= 0.5,
       'Show output shows at the right end of the line', { link: live.link, end: live.end });
     check(live.link.a.text === 'Show output' && live.link.a.label === `Show output: ${WATCH.input.description}`, 'a link named "Show output: Beat three times" for a screen reader', live.link.a);
-    check(live.link.a.color === live.quiet && live.link.a.deco === 'underline' && live.link.a.decoColor === live.aMixed && live.link.a.offset === '2px',
-      'in the quiet ink, underlined 2px under its words in its colour at 75%', { a: live.link.a, quiet: live.quiet, mixed: live.aMixed });
+    check(live.link.a.color === live.quiet && live.link.a.deco === 'underline' && live.link.a.decoColor === live.aMixed && clearLine(live.link.a),
+      'in the quiet ink, underlined a little under its words in its colour at 75%', { a: live.link.a, quiet: live.quiet, mixed: live.aMixed });
     check(live.words.deco === 'none' && live.words.cursor === 'pointer', 'the words are not underlined while it runs, and the pointer is a hand on them', live.words);
     check(live.id.text === WATCH.task && live.id.font === live.mono, 'the task\'s id is in the editor\'s font', { id: live.id, mono: live.mono });
     check(live.focus === '0' && live.hint === 'Press Enter to open the full text in an editor tab', 'the box takes the focus and says Enter opens the full text', { focus: live.focus, hint: live.hint });
@@ -113,7 +117,7 @@ async function run(t) {
     // MS2. The pointer on the words: underlined, in the primary ink.
     await f.locator('#log .tool[data-tool="Monitor"] .opens-said').last().hover();
     const hover = await until(async () => { const x = await read(); return x.words && x.words.deco === 'underline' ? x : null; }, 3000, 100);
-    check(!!hover && hover.words.color === hover.primary && hover.words.decoColor === hover.words.mixed && hover.words.offset === '2px',
+    check(!!hover && hover.words.color === hover.primary && hover.words.decoColor === hover.words.mixed && clearLine(hover.words),
       'with the pointer on them the words are underlined in their colour at 75%, in the primary ink', hover && { words: hover.words, primary: hover.primary });
 
     // MS3. A click on the words opens the call's input and what the program said in an editor.

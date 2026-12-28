@@ -21,7 +21,8 @@ fake.install(vscode);
 process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-from-page-'));
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
-/* No agent program is found, so no real Claude Code or Codex runs: the agent tried is the one the status bar names. */
+/* No agent program is found, so no real Claude Code or Codex runs: the agent tried is the one the status bar names, or
+   the one the dialog of an agent not installed names. */
 process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'na-from-page-path-'));
 const extension = require('../../index');
 test.after(() => extension.deactivate());
@@ -43,10 +44,13 @@ test('Ctrl+N on a chat page starts a conversation with the agent of the one show
   extension.activate(context);
   const agentOf = async (command, arg) => {
     const from = control.state.progress.length;
+    const fromSaid = control.state.said.length;
     await control.state.handlers[command](arg);
     const title = control.state.progress.slice(from).map((o) => String(o.title || '')).find((t) => /^Starting a new /.test(t)) || '';
     const m = /^Starting a new (.+) conversation$/.exec(title);
-    return m ? AGENT[m[1]] || m[1] : `none: ${title}`;
+    /* An agent whose program is not found here asks how to install it, naming it, in place of starting (src/host/agent-install.js). */
+    const asked = control.state.said.slice(fromSaid).map((x) => /^(.+) is not installed\.$/.exec(x.message)).find(Boolean);
+    return m ? AGENT[m[1]] || m[1] : asked ? AGENT[asked[1]] || asked[1] : `none: ${title}`;
   };
   await control.state.handlers['agentTower.chat.newOpenCodeConversation']();
   const shown = Object.keys(records())[0];
@@ -84,7 +88,7 @@ test('the Ctrl+N and Cmd+N bindings hold with a chat tab in front or where the c
    (2.1.353), on no condition but its terminal setting: a place up to 8 here leaves the key to it in an Agent Tower chat
    tab too, where it opens a Claude Code tab instead of a conversation of Agent Tower's. */
 const OFFICIAL_NEW_TAB_LAST = 8;
-test('the Ctrl+Shift+Esc bindings come after Claude Code\'s own, so that beside its extension the key in a chat tab, or after Agent Tower\'s chat was used last, is Agent Tower\'s', () => {
+test('the Ctrl+Shift+Esc bindings come after Claude Code\'s own, so that with that extension installed the key belongs to Agent Tower in a chat tab, or when Agent Tower\'s chat was used last', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const at = pkg.contributes.keybindings.map((k, i) => (k.key === 'cmd+shift+escape' ? i + 1 : 0)).filter(Boolean);
   assert.strictEqual(at.length, 2, 'the chat tab\'s binding and the terminal\'s');

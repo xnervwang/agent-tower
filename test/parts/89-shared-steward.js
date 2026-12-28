@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * Checks the shared Python on a turn that a supervisor notice starts in a steward
+ * Checks the shared scripts, run with each agent's plan_agent.js in a copy of that agent's plugin (which node
+ * build/copies.js makes from shared/plugin/), on a turn that a supervisor notice starts in a steward
  * conversation: the injection marks the turn, and the end-of-turn and no-doing reminders keep quiet for it. A notice
  * begins "Supervisor notice" or, from older builds of Claude Code Plus, "Steward notice".
  */
@@ -29,20 +30,15 @@ const OTHER_PEER = 'Another Claude session sent a message:\n<cross-session-messa
   + 'from-name="some-session" from-mode="prompting">\nThe build is green.\n</cross-session-message>';
 const QUOTED = `What does "${NOTICE}" mean?`;
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  if (!python) { note('no Python 3.7 or later here: the steward notice hooks were not run'); return; }
-  const shared = path.join(root, 'shared', 'plugin');
+module.exports = async ({ eq, tmp, root }) => {
   const hooksOf = {};
   for (const agent of AGENTS) {
-    const dir = path.join(tmp(`steward-hooks-${agent}`), 'hooks');
-    fs.mkdirSync(dir, { recursive: true });
-    for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(dir, f));
-    fs.copyFileSync(path.join(shared, agent, 'plan_agent.py'), path.join(dir, 'plan_agent.py'));
-    hooksOf[agent] = dir;
+    const dir = tmp(`steward-plugin-${agent}`);
+    fs.cpSync(path.join(root, 'chat', `${agent}-plugin`, 'agent-work-plan'), dir, { recursive: true });
+    hooksOf[agent] = path.join(dir, 'hooks');
   }
-  const run = (agent, script, args, input) => cp.spawnSync(python, ['-B', path.join(hooksOf[agent], script), ...args],
-    { input, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  const run = (agent, script, args, input) => cp.spawnSync(process.execPath, [path.join(hooksOf[agent], script), ...args],
+    { input, encoding: 'utf8', env: { ...process.env } });
   const turnField = { claude: 'prompt_id', codex: 'turn_id' };
   const now = Date.now() / 1000;
   const old = new Date((now - 3600) * 1000).toISOString().replace(/\.\d+Z$/, '+00:00');
@@ -60,16 +56,16 @@ module.exports = async ({ eq, note, tmp, root }) => {
       brief: { summary: 'S', summaryAt: old, status: { doing: 'd', progress: 'p', next: 'n' }, statusAt: old } }));
     fs.utimesSync(file, now - 120, now - 120);
     const base = { session_id: SID, [turnField[agent]]: 't1' };
-    run(agent, 'inject-work-plan.py', [data], JSON.stringify({ ...base, hook_event_name: 'UserPromptSubmit', prompt }));
+    run(agent, 'inject-work-plan.js', [data], JSON.stringify({ ...base, hook_event_name: 'UserPromptSubmit', prompt }));
     let mark = {};
     try { mark = JSON.parse(fs.readFileSync(file.replace(/\.json$/, '.turn'), 'utf8')); } catch (_) { /* none */ }
     const reminded = [];
     if (agent === 'claude') {
       const calls = [1, 2, 3].map(() => ({ tool_name: 'Bash', tool_input: { command } }));
-      reminded.push(said(run(agent, 'remind-work-plan.py', [data], JSON.stringify({ ...base, hook_event_name: 'PostToolBatch', tool_calls: calls }))));
+      reminded.push(said(run(agent, 'remind-work-plan.js', [data], JSON.stringify({ ...base, hook_event_name: 'PostToolBatch', tool_calls: calls }))));
     } else {
       for (let i = 0; i < 3; i++) {
-        reminded.push(said(run(agent, 'remind-work-plan.py', [data],
+        reminded.push(said(run(agent, 'remind-work-plan.js', [data],
           JSON.stringify({ ...base, hook_event_name: 'PostToolUse', tool_name: 'exec_command', tool_input: { cmd: command } }))));
       }
     }
@@ -87,7 +83,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
         : { timestamp: ts, type: 'response_item', payload: { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: command }) } });
     });
     fs.writeFileSync(tr, lines.join('\n') + '\n');
-    const stopped = said(run(agent, 'nudge-work-plan.py', [data], JSON.stringify({ ...base, hook_event_name: 'Stop', transcript_path: tr,
+    const stopped = said(run(agent, 'nudge-work-plan.js', [data], JSON.stringify({ ...base, hook_event_name: 'Stop', transcript_path: tr,
       last_assistant_message: '-', stop_hook_active: false })));
     return { notice: mark.notice === true, peer: mark.peer === true, reminded: reminded.filter(Boolean).length, stopped };
   };

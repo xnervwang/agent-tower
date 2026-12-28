@@ -14,21 +14,38 @@
  * time the list runs for a project, and archives and deletes on its own once an hour in one window of the project at a
  * time.
  *
- * In each group and in Ungrouped, open rows that stay in their 15-minute slot keep their order from one model to the
- * next (sections and placesOf in src/session-rules.js). That order is kept in memory only: a new list, as after a
- * window reload, orders them by their last activity again.
+ * In each group and in Ungrouped, the rows open here come first, then those open only somewhere else or run in the
+ * background with no tab, then the rest (layerOf in src/session-rules.js). Rows of the first two that stay in their
+ * layer and their 15-minute slot keep their order from one model to the next (sections and placesOf). That order is
+ * kept in memory only: a new list, as after a window reload, orders them by their last activity again.
  *
  * A source's list is read again when the source fires onDidChangeSessions, and every RELIST_MS besides. A source
- * whose list could not be read keeps its previous list, and the list says so above its rows; nothing of a source
+ * whose list could not be read in time keeps its previous list, the rows of the pages that did come in place of
+ * theirs; the list says so above its rows only once MISSES_SHOWN readings in a row have missed and those rows were read
+ * STALE_SHOWN_MS ago or longer, and logs each miss. A source that has not answered a reading is not asked again until
+ * RELIST_MS after it was asked, and an answer that comes after its time is taken when it comes. Nothing of a source
  * whose list is not complete is archived or deleted on its own.
  *
  * Temporary conversations (docs/protocol.md, Temporary conversations) are kept in the same store and left out of every
  * section, in every project's list on the machine. When this window stops showing one that no other window or program
  * has open, its closing time goes into the store at once, without waiting for the sources to be read again, and it is
  * due for deletion agentTower.temporaryConversations.deleteAfterMinutes later; one never sent a message is due at
- * once. What still runs in it does not hold that back: closing its page stopped its turn, and deleting it stops the
- * rest. Every refresh asks the sources to delete those past due. The window that closed it tells the user and offers
+ * once. A row saying it never had one waits for the sources only when its source has changed since the row was read,
+ * as the row can be from before its first message: a reading asked after the tab closed decides then. What still runs
+ * in it does not hold that back: closing its page stopped its turn, and deleting it stops the rest. Every refresh asks
+ * the sources to delete those past due. The window that closed it tells the user and offers
  * Keep, Delete Now and Open; the list's own lines above its sections offer the same while the countdown runs.
+ * One a scheduled task's run started (`by` 'schedule'), or a supervisor opened in the conversation host (`by`
+ * 'supervisorHost'), the conversation host counts down and deletes while no window has shown it
+ * (src/agent-host/schedule-temps.js): the list leaves it out as any temporary conversation and leaves it
+ * alone, closing, counting down, telling of and deleting nothing of it; once this window shows it, it becomes the
+ * user's (`by` 'user'), its countdown cancelled, and goes as any other from then on.
+ *
+ * With `host.resources` (src/resources.js), a deletion also removes what the conversation registered as its own, and
+ * its scratch folder, which the source then leaves in place (`keepScratch`, docs/protocol.md Actions): Delete... lists
+ * them in a confirmation that ticks those resources.js ticks by default, each registered worktree followed by the local
+ * branch checked out in it; a temporary conversation, and an archived one deleted on its own, lose only those. Nothing
+ * is removed for a conversation its source did not delete, and its registration goes once its resources are removed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -38,6 +55,7 @@ const { createStore, projectOf, keyOf, storeKey, tempsIn, COLORS } = require('./
 const { createClosedHistory } = require('./closed-history');
 const earlierClosed = require('./earlier-closed');
 const sourceIds = require('./source-ids');
+const engineRegistry = require('./engines/registry');
 /* The marks the store keeps for Agent Tower's one import from a source (importOnce), apart from the one Agent Plus's
    list kept for its own: importMark for the archive, groups, pins and colours, and viewMark for the unread marks and
    the groups' folds. Those two were added to the import later and have a mark of their own, so a project imported
@@ -46,13 +64,16 @@ const importMark = (sourceId) => `agent-tower:${sourceIds.canonical(String(sourc
 const viewMark = (sourceId) => `agent-tower-view:${sourceIds.canonical(String(sourceId))}`;
 const IMPORT_AT = 1;
 const { elsewhere: otherWindows, windowLabel } = require('./session-windows');
+const { fileName: windowEntryName, checkable: checkableEntry } = require('../chat/src/shared/window-entries');
+const { ownDomain } = require('../chat/src/claude-workplan/pythons');
 const processLines = require('./process-lines');
-const { sharedHome } = require('./files');
+const { sharedHome, writeAtomic } = require('./files');
 const { withoutMarks } = require('./title-marks');
 const noticeTime = require('./notice-time');
 const supervisorLabel = require('./supervisor-label');
 const { createTempRetry, waitText } = require('./temp-retry');
 const tempWords = require('./temp-words');
+const { sizeLabel } = require('./resources');
 /* How long ago, as Claude Code's own session list writes it: now, then whole minutes, hours, days, months of 30 days
    and years. The same rule as agentTowerKit.age in shared/page/kit.js, which the package does not carry. */
 function age(ms, now) {
@@ -66,6 +87,13 @@ const MAX_SESSIONS = 20000;
 const PAGE_MS = 10000;
 const ACTION_MS = 60000;
 const RELIST_MS = 60000;
+/* How many readings of a source in a row may miss PAGE_MS, and how long ago the rows its list shows may have been read,
+   before the list says above them that the source did not list its conversations in time (listOne). One miss is
+   common and says nothing about the source: a conversation host that has just started reads the list of every window
+   that asks, one after another, each for the first time, and the last ones wait past PAGE_MS while the next reading
+   of each comes in time. */
+const MISSES_SHOWN = 3;
+const STALE_SHOWN_MS = 3 * 60e3;
 /* How long the conversation in front stays there before it counts as seen. */
 const SEEN_AFTER_MS = 1500;
 /* A refresh still reading its sources after this long shows the rows read so far, and again as each of the others is
@@ -85,16 +113,19 @@ const CLOSED_KEEP = 50;
 /* { where, agent }: the half of the New bar used last, 'tab' or 'sidebar', and the agent picked last in its menu, a
    source id, in any window. */
 const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
-/* The agent the New bar starts with when none is picked in its menu and the chat pages' settings name none it can start
+/* The agent the New bar starts with when its menu has no pick and the chat pages' settings name no agent it can start
    (host.newDefault): the first of these that is registered and can start conversations, then any other source that can,
    in the registry's order. The ids are the agents' source ids. Every list of the agents in a window uses this order too
    (byAgent), any other source after them in the registry's order. */
-const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
+const NEW_ORDER = Object.freeze(engineRegistry.ENGINES.filter((d) => d.settingsDeclared).flatMap((d) => d.sourceIds));
 const agentRank = (id) => { const i = NEW_ORDER.indexOf(id); return i < 0 ? NEW_ORDER.length : i; };
 /* `list` (entries or sources, each with its `id`) in NEW_ORDER, the others after them as they were. */
 const byAgent = (list) => list.map((x, i) => [x, i]).sort((a, b) => agentRank(a[0].id) - agentRank(b[0].id) || a[1] - b[1]).map(([x]) => x);
-/* Sources whose conversations the chat pages can also open. */
-const CHAT_SOURCES = ['claude-code', 'codex'];
+/* Sources whose conversations the chat pages can also open: those of the agents the chat pages register a source of
+   their own for (src/engines/registry.js ownSource). */
+const CHAT_SOURCES = Object.freeze(engineRegistry.ENGINES.filter((d) => d.ownSource).flatMap((d) => d.sourceIds));
+/* The agents with an extension of their own, whose panel a row may say has the conversation open. */
+const OFFICIAL = Object.freeze(engineRegistry.ids((d) => !!d.officialExtension));
 /* The levels a source may grade an Account & usage bar at (docs/protocol.md): below its warning, from it, and at its
    limit. */
 const BAR_LEVELS = Object.freeze(['normal', 'high', 'full']);
@@ -139,7 +170,7 @@ function sessionOf(raw) {
     kind: ELSEWHERE_KINDS.includes(sources.get(e, 'kind')) ? sources.get(e, 'kind') : 'other',
     label: str(sources.get(e, 'label'), 80) || 'another program',
     detail: lines(sources.get(e, 'detail'), 6, 200), running: sources.get(e, 'running') === true,
-    ...(['claude', 'codex'].includes(sources.get(e, 'official')) ? { official: sources.get(e, 'official') } : {}),
+    ...(OFFICIAL.includes(sources.get(e, 'official')) ? { official: sources.get(e, 'official') } : {}),
     ...(sources.get(e, 'thisWindow') === true ? { thisWindow: true } : {}),
     ...(Number.isInteger(sources.get(e, 'pid')) && sources.get(e, 'pid') > 0 ? { pid: sources.get(e, 'pid') } : {}),
     /* The agent's own background process, which lets go of the conversation when this window opens it (opening()). */
@@ -172,7 +203,7 @@ function sessionOf(raw) {
     createdAt: moment(g('createdAt')), viewedAt: moment(g('viewedAt')), kind,
     parentId: sources.usableId(parent) && parent !== c.sessionId ? parent : '',
     branch: str(g('branch'), 200), worktree: str(g('worktree'), 100), detail: g('detail') !== false,
-    /* For a conversation of another project that its source lists because it is open in this window: that project. */
+    /* The project of a conversation from another project, which its source lists because it is open in this window. */
     project: str(g('project'), 120),
     /* Its first message from the user, when the title is another, which the chat pages' history list matches a search
        against (src/session-history.js); '' when the source does not give it. */
@@ -181,6 +212,9 @@ function sessionOf(raw) {
     /* Its agent still runs it, though maybe nothing shows it, as the conversation host does after its tab closed; kept
        only when true. */
     ...(g('live') === true ? { live: true } : {}),
+    /* For one open in this window, whether its program runs now, as its source says (true or false); kept only when
+       given, which the row's icon reads (session-rules.js programRuns). */
+    ...(typeof g('alive') === 'boolean' ? { alive: g('alive') } : {}),
     /* Open with no message yet, as a new conversation's page before its first one: Next and Previous Conversation pass
        over it unless it is in front. Kept only when true. */
     ...(g('blank') === true ? { blank: true } : {}),
@@ -188,6 +222,8 @@ function sessionOf(raw) {
     ...(moment(g('quietAt')) > 0 ? { quietAt: moment(g('quietAt')) } : {}),
     /* How many background commands and sub-agents it runs, which deleting a temporary one stops; kept only when given. */
     ...(Number.isInteger(g('backgroundCount')) && g('backgroundCount') > 0 ? { backgroundCount: Math.min(g('backgroundCount'), 99) } : {}),
+    /* Its source can stop it now (Stop...: its turn, its program and its background work); kept only when true. */
+    ...(g('stoppable') === true ? { stoppable: true } : {}),
     actions: (Array.isArray(g('actions')) ? g('actions') : []).filter((a) => typeof a === 'string').slice(0, 20),
     hover: lines(g('hover'), 6, 200),
   });
@@ -208,11 +244,11 @@ function capsOf(source) {
      when the conversation was last closed elsewhere in this window, as Claude Code's session list honours its
      preferred location. */
   return { open: places(sources.get(a, 'open')), ...(sources.get(a, 'openAsSet') === true ? { openAsSet: true } : {}), create, temporary, rename: sources.get(a, 'rename') === true,
-    delete: sources.get(a, 'delete') === true, close: sources.get(a, 'close') === true, own };
+    delete: sources.get(a, 'delete') === true, close: sources.get(a, 'close') === true, stop: sources.get(a, 'stop') === true, own };
 }
 
 /* For a row whose source is no longer registered. */
-const NO_SOURCE = Object.freeze({ caps: { open: [], rename: false, delete: false, close: false }, label: sources.labelOf(null), temp: false });
+const NO_SOURCE = Object.freeze({ caps: { open: [], rename: false, delete: false, close: false, stop: false }, label: sources.labelOf(null), temp: false });
 
 const settle = (p, ms, fallback) => new Promise((resolve) => {
   let done = false;
@@ -251,9 +287,14 @@ function resultsOf(answer, ids, why) {
  * workspace storage folder of this extension, '' without one. `asksOf` says how many questions the
  * conversation's plan puts to the user after their last message; `waits` is called once a build and gives a function of
  * (sourceId, sessionId) that answers { waitingFor } while another window reports that conversation waiting for the user,
- * else null; `open` brings another window's conversation forward (src/window-open.js).
+ * else null; `open` brings another window's conversation forward (src/window-open.js); `depCounts(sourceId, sessionId)`,
+ * optional, gives { user, others, waitedBy } for the small counts on a row (src/dep-graph.js countsOf), or null;
+ * `alarmed(sourceId, sessionId)`, optional, whether a scheduled task will send its prompt to the conversation
+ * (src/scheduled-tasks/alarms.js), which puts `alarm` on its row: the row draws the alarm clock before its title, and
+ * the filter Scheduled keeps it (src/page/session-row.js, session-list-page.js).
  */
-function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid } = {}) {
+function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid,
+  domain = ownDomain() } = {}) {
   const { vscode, registry, say = () => {} } = host;
   const shared = host.shared || ((name) => path.join(sharedHome(), name));
   const folders = () => (vscode.workspace.workspaceFolders || []).map((f) => { try { return fs.realpathSync(f.uri.fsPath); } catch (_) { return f.uri.fsPath; } });
@@ -271,12 +312,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const dueListeners = new Set();
   const dueSig = new Map();
   let look = { here: new Set(), front: '', where: new Map(), screen: new Set() };
-  /* The look that closings were last compared with (noteClosed): the last refresh's, or the one a tab change made since
+  /* The look noteClosed last compared closings against: the last refresh's, or the one a tab change made since
      (noteTabs). */
   let tabLook = look;
   /* sourceId -> the session id of that source last in front in this window, for its Account & usage part. */
   const lastFront = new Map();
   let rows = new Map();
+  /* sourceId -> the reading of its list (its `from`, listOne) that build() last made its rows of. */
+  const builtFrom = new Map();
   /* source -> the ids last given to its sessionsInView, one string, so that it is told only of a change. */
   const toldInView = new WeakMap();
   /* What build() last found for Needs you: the rows its filter keeps, and the hidden rows it would keep if shown. */
@@ -303,7 +346,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   let newSeen = null;
 
   const settings = () => Object.assign({ archiveAfterDays: 14, deleteArchived: true, deleteAfterDays: 90, recentlyClosed: 10, hideBackground: true,
-    tempMinutes: 10 }, host.settings ? host.settings() : {});
+    newConversationAgents: {}, tempMinutes: 10 }, host.settings ? host.settings() : {});
   const entries = () => (registry.entries || []).filter((e) => sources.supports(e.source, 'sessions'));
   const fire = () => { for (const fn of listeners) { try { fn(); } catch (_) { /* a failing listener is ignored */ } } };
 
@@ -440,31 +483,85 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   /* ── reading the sources ── */
+  /* `ms` as the log says how long ago: seconds under a minute, else whole minutes. */
+  const agoText = (ms) => { const sec = Math.max(0, Math.floor(ms / 1000)); return sec < 60 ? `${sec} second${sec === 1 ? '' : 's'}` : `${Math.floor(sec / 60)} minute${Math.floor(sec / 60) === 1 ? '' : 's'}`; };
+  /*
+   * Reads source `e`'s list into its state: { sessions, problem, complete, at, dirty, misses, since, waiting, late,
+   * seq, readSeq, from }. `at` is when a reading last came in time, `since` when the rows it shows were read (when its
+   * first reading began, before one came), `misses` how many readings in a row did not. `seq` numbers the readings as
+   * they are asked, and `from` is the number of the one whose answer `sessions` holds: a late answer's own, not that of
+   * the reading that took it. `waiting` is the ask of a reading that missed and has not answered yet, { seq, at,
+   * where }: the source is not asked again until relistMs after it, and an answer of one page it gives later is kept as
+   * `late`, with that reading's `seq`, for the next reading to take in place of asking, unless a reading made after it
+   * has come in time since (`readSeq`). Both are for the folders the window had then (`where`): once it has others, the
+   * source is asked for those at once. `dirty` stays set while the source is not asked.
+   */
   async function listOne(e) {
     const fn = gated(e.source, 'sessions', 'listSessions');
     if (!fn) return;
-    const st = lists.get(e.id) || { sessions: [], problem: '', complete: false, at: 0, dirty: true };
+    const st = lists.get(e.id) || { sessions: [], problem: '', complete: false, at: 0, dirty: true, misses: 0, since: 0, waiting: null, late: null, seq: 0, readSeq: 0, from: 0 };
     lists.set(e.id, st);
-    st.dirty = false;
+    const where = folders(), whereKey = JSON.stringify(where);
+    const late = st.late && st.late.seq > st.readSeq && st.late.where === whereKey ? st.late : null;
+    st.late = null;
+    if (!late && st.waiting && st.waiting.where === whereKey && now() - st.waiting.at < relistMs) return;
+    /* An ask covers what changed before it; a late answer does not, so a change since stays to be read. */
+    if (!late) st.dirty = false;
+    const seq = ++st.seq;
+    if (!st.since) st.since = now();
     const out = [];
     let cursor = null, pages = 0, problem = '';
     while (out.length < MAX_SESSIONS) {
-      let answer;
-      try { answer = await settle(fn({ folders: folders(), cursor, limit: PAGE }), pageMs, null); } catch (_) { answer = null; }
+      let answer = null;
+      if (!cursor && late) answer = late.answer;
+      else {
+        let asked = null;
+        try { asked = Promise.resolve(fn({ folders: where, cursor, limit: PAGE })); } catch (_) { asked = null; }
+        answer = asked ? await settle(asked, pageMs, null) : null;
+        if (!cursor && asked && !Array.isArray(sources.get(answer, 'sessions'))) awaitLate(e, st, seq, asked, whereKey);
+      }
       const list = sources.get(answer, 'sessions');
       if (!Array.isArray(list)) { problem = `${sources.labelOf(e.source)} did not list its conversations in time`; break; }
+      if (!cursor) st.waiting = null;
       for (const raw of list) { const s = sessionOf(raw); if (s) out.push(s); if (out.length >= MAX_SESSIONS) break; }
       const next = sources.get(answer, 'cursor');
       cursor = typeof next === 'string' && next ? next : null;
       pages++;
       if (!cursor || pages >= 1000) break;
     }
-    if (problem && out.length === 0 && st.sessions.length) { st.problem = problem; st.complete = false; return; }
+    if (problem) {
+      st.misses++;
+      st.complete = false;
+      if (out.length) { const got = new Set(out.map((x) => x.sessionId)); st.sessions = out.concat(st.sessions.filter((x) => !got.has(x.sessionId))); }
+      const age = now() - st.since;
+      st.problem = st.misses >= MISSES_SHOWN && age >= STALE_SHOWN_MS ? problem : '';
+      say(`session list: ${sources.labelOf(e.source)} did not answer within ${pageMs} ms (${st.misses} in a row); the ${st.sessions.length} rows it shows were read ${agoText(age)} ago`
+        + (st.problem ? ', which the list now says above them' : ''));
+      return;
+    }
     st.sessions = out;
-    st.problem = problem;
-    st.complete = !problem;
+    st.problem = '';
+    st.complete = true;
     st.at = now();
+    st.since = st.at;
+    st.misses = 0;
+    st.readSeq = seq;
+    st.from = late ? late.seq : seq;
     await importOnce(e);
+  }
+  /* The ask of reading `seq` of source `e` that missed its time: while it has not answered, the source is not asked
+     again (listOne); its answer of one page, once it comes, is kept for the next reading, which is had at once. */
+  function awaitLate(e, st, seq, asked, where) {
+    const waiting = { seq, at: now(), where };
+    st.waiting = waiting;
+    asked.then((answer) => {
+      if (closed || lists.get(e.id) !== st) return;
+      if (st.waiting === waiting) st.waiting = null;
+      const list = sources.get(answer, 'sessions'), next = sources.get(answer, 'cursor');
+      if (!Array.isArray(list) || (typeof next === 'string' && next) || seq <= st.readSeq) return;
+      st.late = { seq, answer, where };
+      schedule(0);
+    }, () => { if (st.waiting === waiting) st.waiting = null; });
   }
 
   /*
@@ -473,8 +570,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
    * keeps its own mark of it (importMark), since the record is shared with Agent Plus, whose list marked its sources
    * imported in its time; what Agent Plus's list kept is in the same record already. Every value is stamped as older
    * than any change (IMPORT_AT), so it fills only a field never set here: a group, pin or colour the user set or cleared
-   * in this list, or in Agent Plus's, stays as it is. An archive is stamped now, as the list compares when it was set
-   * with the conversation's last message, and is left out where the record was ever archived or unarchived. An unread
+   * in this list, or in Agent Plus's, stays as it is. An archive is stamped now, and is left out where the record was
+   * ever archived or unarchived. An unread
    * mark is taken only for a conversation whose mark was never set here (viewing it sets one as well). A group's fold
    * is taken only for a group whose fold was never set, and only as the state the group starts in, until it is folded
    * or opened here.
@@ -515,8 +612,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     {
       for (const a of Array.isArray(sources.get(got, 'archived')) ? sources.get(got, 'archived') : []) {
         const id = sources.get(a, 'sessionId');
-        /* Stamped now, not as older: the list reads an archive set before the conversation's last message as undone.
-           So it is left out for a conversation archived or unarchived here before. */
+        /* Left out for a conversation archived or unarchived here before, so that the import never undoes what the
+           user chose in this list. */
         if (mine(id) && !store.record(e.id, id).archiveSetAt) store.archive([[e.id, id]], true, { since: moment(sources.get(a, 'at')), keepPin: true });
       }
       const byName = new Map(store.groups().map((g) => [g.name.toLowerCase(), g.id]));
@@ -547,8 +644,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const s = settings();
     let waitOf = null;
     try { waitOf = host.waits ? host.waits() : null; } catch (_) { waitOf = null; }
+    builtFrom.clear();
     for (const e of entries()) {
       const st = lists.get(e.id);
+      if (st) builtFrom.set(e.id, st.from);
       for (const x of (st && st.sessions) || []) {
         const k = keyOf(e.id, x.sessionId);
         const rec = store.record(e.id, x.sessionId);
@@ -558,8 +657,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         const others = elsewhereByKey.get(k) || [];
         /* A VS Code window the source names stands for one whose entry this window cannot see, so it is dropped once an
            entry names the window. */
-        const elsewhere = others.map((w) => ({ kind: 'vscode', label: windowLabel(w), detail: [], running: false, known: true }))
+        const places = others.map((w) => ({ kind: 'vscode', label: windowLabel(w), detail: [], running: false, known: true }))
           .concat(x.elsewhere.filter((y) => y.kind !== 'vscode' || !others.length));
+        /* The agent's own background process holding a row whose source says its agent runs it (`live`) is the
+           conversation host this window runs it in, which keeps it once its tab is closed, not another place it is open
+           in: the row is drawn as one its agent runs with no tab open, or as closed once the list counts it closed, and a
+           temporary one closed is deleted all the same, the host letting go of it first (src/agent-host/unshown.js).
+           It still keeps a temporary conversation the host runs from being taken for closed (`inHost`, checkTemps). */
+        const inHost = x.live === true && places.some((y) => y.background === true);
+        const elsewhere = inHost ? places.filter((y) => y.background !== true) : places;
         /* When another window reports this conversation waiting before its source's own list says so, the row is drawn
            waiting here too, so that its dot and every count of the conversations that need the user change together. */
         let wait = null;
@@ -567,7 +673,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         const own = wait ? Object.assign({}, x, { activity: 'waiting', waitingFor: wait.waitingFor || null, detail: true }) : x;
         let questions = 0;
         /* `near` has asksOf read the plan however long ago the conversation was last active. */
-        const near = look.here.has(k) || elsewhere.length > 0 || rules.busy(own);
+        const near = look.here.has(k) || places.length > 0 || rules.busy(own);
         try { questions = host.asksOf ? Number(host.asksOf(e.id, own, { near })) || 0 : 0; } catch (_) { questions = 0; }
         /* Where each of its processes runs, for the hover and the Supervisor panel. */
         const windowOf = (pid) => (elsewhereByKey.names && elsewhereByKey.names.has(pid) ? windowLabel({ pid, name: elsewhereByKey.names.get(pid) }) : '');
@@ -578,7 +684,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
            with the tab. Nor is one that this window or another VS Code window on the machine shows. One open here is
            drawn as open here; the other places it is open in are kept for its hover only (`alsoIn`, rowView). */
         next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere,
-          alsoIn: look.here.has(k) ? elsewhere : [], procs,
+          alsoIn: look.here.has(k) ? elsewhere : [], inHost: inHost && !look.here.has(k), procs,
           group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, archiveSetAt: rec.archiveSetAt, pinned: rec.pinned, color: rec.color,
           seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) || others.length || (own.live && rules.busy(own)) ? 0 : closedAt.get(k) || 0,
           temp: rec.temp || (away ? away.temp : null), tempIn: away ? away.project : '',
@@ -690,18 +796,6 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     tellSeen([r], true);
   }
 
-  /* An archived conversation the user has written in since it was archived, here or in another program, is unarchived
-     as Unarchive does it (rules.writtenSinceArchived); opening one is not enough. Nothing is written in Restricted Mode.
-     Returns whether any was. */
-  function unarchiveWritten() {
-    if (host.trusted && !host.trusted()) return false;
-    const back = [...rows.values()].filter((r) => !r.temp && rules.writtenSinceArchived(r));
-    if (!back.length) return false;
-    store.archive(back.map((r) => [r.sourceId, r.sessionId]), false);
-    say(`session list: unarchived ${back.map((r) => `"${r.title || r.sessionId}"`).join(', ')}, written in since ${back.length === 1 ? 'it was' : 'they were'} archived`);
-    return true;
-  }
-
   /* A new conversation started for a group is put there once it shows in this window. */
   function placeNew() {
     if (!pendingGroup) return;
@@ -737,14 +831,21 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   watchStore();
 
   /* ── which projects the open windows list, for archive() ── */
-  /* Each window writes its list's project and the keys of the rows it shows to
-     shared('session-list')/windows/<pid>.json, when they change and every SHOWN_EVERY_MS. An entry older than
-     SHOWN_STALE_MS, or whose process is gone, counts as closed. One not written for SHOWN_DROP_MS was left by a window
-     that did not close cleanly, and a window that may write removes it when it reads the folder; one that cannot be
-     read is judged by its modification time. Removal goes by time alone, since the shared folder can be on a home
-     folder that other machines use too. */
+  /* Each window writes its list's project and the keys of the rows it shows to shared('session-list')/windows/, when
+     they change and every SHOWN_EVERY_MS. An entry older than SHOWN_STALE_MS, or whose process is gone, counts as
+     closed. One not written for SHOWN_DROP_MS was left by a window that did not close cleanly, and a window that may
+     write removes it when it reads the folder; one that cannot be read is judged by its modification time. Removal goes
+     by time alone, since the shared folder can be on a home folder that other machines use too.
+     A pid names a process only on the machine that wrote it, so a window writes its pid domain (`domain`,
+     chat/src/claude-workplan/pythons.js ownDomain()) in its entry and names the file <pid>-<machine>.json
+     (chat/src/shared/window-entries.js fileName()), and two windows of one pid on two machines keep a file each. An
+     entry of another domain is open by its time alone and is not one of the windows given by pid (`pids`, `windows`),
+     which only this machine's process ids can name; one without a domain, <pid>.json from an earlier build, is checked
+     by its pid as before. */
   const SHOWN_EVERY_MS = 30000, SHOWN_STALE_MS = 120000, SHOWN_DROP_MS = 10 * 60000;
-  const shownFile = () => path.join(shared('session-list'), 'windows', `${pid}.json`);
+  const SHOWN_ENTRY = /^(\d+)(?:-[A-Za-z0-9._-]+)?\.json$/;
+  const shownDir = () => path.join(shared('session-list'), 'windows');
+  const shownFile = () => path.join(shownDir(), windowEntryName(pid, domain));
   let shownSig = '', shownAt = 0;
   function publishShown(force) {
     /* Nothing is written to the shared folder in Restricted Mode. */
@@ -756,9 +857,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const file = shownFile();
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      const tmp = `${file}.${pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ format: 1, at: now(), project: project.key, label: project.label, keys: keys.map((k) => JSON.parse(k)) }));
-      fs.renameSync(tmp, file);
+      writeAtomic(file, JSON.stringify(Object.assign({ format: 1, at: now() }, domain ? { domain: String(domain) } : {},
+        { project: project.key, label: project.label, keys: keys.map((k) => JSON.parse(k)) })));
       shownSig = sig;
       shownAt = now();
     } catch (e) { say(`session list: writing ${file} failed: ${(e && e.message) || e}`); }
@@ -766,37 +866,40 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const shownTimer = setInterval(() => publishShown(true), SHOWN_EVERY_MS);
   if (shownTimer.unref) shownTimer.unref();
   /* project key -> Set of row keys; `labels`: project key -> name; `pids`: row key -> the process ids of the windows
-     whose list has it; `windows`: process id -> { project, label } of that window's list. */
+     of this machine whose list has it; `windows`: process id -> { project, label } of that window's list. */
   function shownElsewhere() {
     const out = new Map();
     out.labels = new Map();
     out.pids = new Map();
     out.windows = new Map();
-    const dir = path.dirname(shownFile());
+    const dir = shownDir();
     const mayDrop = !(host.trusted && !host.trusted());
     let names = [];
-    try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return out; }
+    try { names = fs.readdirSync(dir).filter((n) => SHOWN_ENTRY.test(n)); } catch (_) { return out; }
     for (const n of names) {
-      const other = Number(n.slice(0, -5));
-      if (other === pid) continue;
       const file = path.join(dir, n);
       let d = null;
       try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { d = null; }
+      const theirs = d && typeof d.domain === 'string' ? d.domain : '';
+      const local = checkableEntry(theirs, domain);
+      const other = Number(SHOWN_ENTRY.exec(n)[1]);
+      if (other === pid && local) continue;
       if (mayDrop) {
         let at = d && Number.isFinite(d.at) ? d.at : NaN;
         if (!Number.isFinite(at)) { try { at = fs.statSync(file).mtimeMs; } catch (_) { at = NaN; } }
         if (now() - at >= SHOWN_DROP_MS) { try { fs.unlinkSync(file); } catch (_) { /* already gone */ } continue; }
       }
       if (!d || d.format !== 1 || typeof d.project !== 'string' || !Array.isArray(d.keys) || !(now() - d.at < SHOWN_STALE_MS)) continue;
-      try { process.kill(other, 0); } catch (e) { if (e.code !== 'EPERM') continue; }
+      if (local) { try { process.kill(other, 0); } catch (e) { if (e.code !== 'EPERM') continue; } }
       if (!out.has(d.project)) out.set(d.project, new Set());
       if (typeof d.label === 'string' && d.label) out.labels.set(d.project, d.label.slice(0, 120));
-      out.windows.set(other, { project: d.project, label: typeof d.label === 'string' && d.label ? d.label.slice(0, 120) : d.project });
+      if (local) out.windows.set(other, { project: d.project, label: typeof d.label === 'string' && d.label ? d.label.slice(0, 120) : d.project });
       for (const k of d.keys) {
         if (!Array.isArray(k) || k.length !== 2) continue;
         /* Another window may list OpenCode's conversations under its other id. */
         const key = keyOf(localId(k[0]), k[1]);
         out.get(d.project).add(key);
+        if (!local) continue;
         if (!out.pids.has(key)) out.pids.set(key, []);
         if (!out.pids.get(key).includes(other)) out.pids.get(key).push(other);
       }
@@ -804,7 +907,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return out;
   }
   /* Archives conversations of `sourceId` the way a row's Archive button does, in the record of every project whose list
-     in any open window on this machine shows them. */
+     in any open window that shares this folder shows them. */
   async function archiveFor(sourceId, ids) {
     const ro = !!(host.trusted && !host.trusted());
     const others = ro ? new Map() : shownElsewhere();
@@ -861,6 +964,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* `now` skips the hour since the last pass, as when the user has just changed when to archive or delete. */
   async function sweep({ now: soon = false } = {}) {
     if (sweeping || closed || !(host.trusted ? host.trusted() : true)) return { ran: false, why: 'busy or not trusted' };
+    /* The pass archives by the record and writes to it; one a later build keeps in a newer format is that build's to
+       go by (session-store.js). */
+    if (store.newer()) return { ran: false, why: 'a later build keeps this project\'s record in a newer format' };
     if (!soon && now() - store.sweepAt() < SWEEP_EVERY_MS) return { ran: false, why: 'done lately' };
     const release = sweepLock();
     if (!release) return { ran: false, why: 'another window is on it' };
@@ -877,7 +983,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           if (due.length) { store.archive(due.map((r) => [r.sourceId, r.sessionId]), true, { keepPin: true }); archived.push(...due); }
           const gone = mine.filter((r) => rules.deleteDue(r, { days: +s.deleteAfterDays, on: s.deleteArchived !== false, now: now() }));
           if (gone.length && capsOf(e.source).delete) {
-            const results = await runAction(e, 'delete', gone.map((r) => r.sessionId), {});
+            const results = await deleteWithResources(e, gone.map((r) => r.sessionId), {});
             for (const r of results) (r.outcome === 'done' ? deleted : refused).push(Object.assign({ title: (rows.get(keyOf(e.id, r.sessionId)) || {}).title || r.sessionId }, r));
             dropDeleted(e, results);
           }
@@ -919,7 +1025,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     fire();
   }
   /* For a conversation the user starts outside the New bar: true when the hourglass is on and source `sourceId` starts
-     temporary conversations, which turns the hourglass off; otherwise false, leaving the hourglass as it is. */
+     temporary conversations, which turns the hourglass off; otherwise false. */
   function takeTemporaryNext(sourceId) {
     if (!tempNext.on || closed || (host.trusted && !host.trusted())) return false;
     const e = entryOf(String(sourceId || ''));
@@ -1003,11 +1109,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { ok: true, reason: '' };
   }
   const pairOf = (key) => { try { const p = JSON.parse(key); return Array.isArray(p) && p.length === 2 ? [String(p[0]), String(p[1])] : null; } catch (_) { return null; } };
-  /* The titles of the temporary conversations this window deleted, for a notice's button pressed after the deletion. */
+  /* The titles of the temporary conversations this window deleted, for a notice's button pressed later. */
   const goneTitles = new Map();
   /* The title a notice gives conversation `key`. */
   const tempTitle = (key, got) => withoutMarks((rows.get(key) || {}).title || '') || (got && got.temp.title) || goneTitles.get(key) || (pairOf(key) || ['', key])[1];
-  /* What a Keep, Delete Now or Open says when it is pressed after it stopped applying: the conversation is kept
+  /* What a Keep, Delete Now or Open button says when pressed after it no longer applies: the conversation is kept
      already, or deleted already. */
   function tellStale(key) {
     const r = rows.get(key);
@@ -1058,15 +1164,46 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* Open again once closed: shown here or in another VS Code window, or open in a terminal or the desktop app. A program
      of its own that is still finishing, or the agent's background process, does not count. */
   const tempBack = (r) => r.here || r.elsewhere.some((x) => x.background !== true && ['vscode', 'terminal', 'desktop'].includes(x.kind));
+  /* A temporary conversation that no window has shown, of a scheduled run's or of a supervisor's that the conversation
+     host opened: the host's to count down and delete. */
+  const hostHeld = (t) => !!t && (t.by === 'schedule' || t.by === 'supervisorHost');
+  /* Whether the rows of source `sourceId` can be older than what it has said since: it changed after it was last asked,
+     a reading asked since has not been taken yet (one on its way, one that missed or failed, a late answer), or the last
+     reading taken is not the one the rows were made of. */
+  const rowsBehind = (sourceId) => {
+    const st = lists.get(sourceId);
+    return !!st && (st.dirty || !!st.late || st.seq !== st.from || builtFrom.get(sourceId) !== st.from);
+  };
+  /* The temporary conversations found closed whose rows said they never had a message while those rows could be behind
+     (rowsBehind): key -> { row, at, told, why, need }, `at` when it was found closed, `need` the number of the first
+     reading of its source asked after the last change it had said of by then, whose rows decide: the reading asked
+     last, when there has been none since, else the next. The next is asked in any case, in case that one does not
+     come. */
+  const tempHeld = new Map();
   /* Closes temporary row `r` now: its closing time, due time and title go into the record that keeps it; one never sent
-     a message is due at once and deleted without a word, as there is nothing in it to keep. `told`: this window showed
-     it, and tells the user. `why` is for the log. */
+     a message is due at once and deleted without a word, as there is nothing in it to keep. A row that says it never
+     had one is taken at its word only when it is up to date: its source may have said otherwise since the rows were
+     made, as when its first message came just before its tab closed, and then the decision waits for a reading asked
+     after (tempHeld), and the closing time is the one found then. `told`: this window showed it, and tells the user.
+     `why` is for the log. */
   function closeTemp(r, { told, why }) {
-    const at = now(), ms = graceMs();
+    const held = tempHeld.get(r.key);
     const empty = !(r.lastUserAt > 0) && !(r.lastReplyAt > 0) && !rules.busy(r);
+    if (empty && (held ? !((builtFrom.get(r.sourceId) || 0) >= held.need) : rowsBehind(r.sourceId))) {
+      if (!held) {
+        const st = lists.get(r.sourceId);
+        tempHeld.set(r.key, { row: r, at: now(), told, why, need: st.dirty ? st.seq + 1 : st.seq });
+        st.dirty = true;
+        say(`session list: temporary conversation "${r.title || r.sessionId}" closed; its source changed since the list last read it, so whether it had a message waits for the next reading (${why})`);
+      }
+      schedule(0);
+      return;
+    }
+    if (held) { tempHeld.delete(r.key); told = told || held.told; why = held.why; }
+    const at = held ? held.at : now(), ms = graceMs();
     /* The row from the last build still says it is shown here; closeTempsNow() has just found it is not. */
     r.here = false;
-    r.temp = Object.assign({}, r.temp, { closedAt: at, deleteAt: empty ? at : at + ms, title: withoutMarks(r.title) || '' });
+    r.temp = Object.assign({}, r.temp, hostHeld(r.temp) ? { by: 'user' } : {}, { closedAt: at, deleteAt: empty ? at : at + ms, title: withoutMarks(r.title) || '' });
     setRowTemp(r, r.temp);
     tempSeenHere.delete(r.key);
     if (empty) {
@@ -1079,7 +1216,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (told) tellTempClosed(r, ms);
     armTempTimer();
   }
-  /* Whether this window shows row `r` now, checked as lookNow() checks it. */
+  /* Whether this window shows row `r` now, by the same test as lookNow(). */
   function shownNow(r) {
     const e = entryOf(r.sourceId);
     if (!e) return false;
@@ -1095,7 +1232,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function closeTempsNow() {
     if (closed || (host.trusted && !host.trusted())) return;
     for (const r of [...rows.values()]) {
-      if (!r.temp || r.temp.closedAt || !look.here.has(r.key) || shownNow(r)) continue;
+      /* A scheduled run's one the host counts down was shown here, and closing it now is the user's. */
+      if (!r.temp || (r.temp.closedAt && !hostHeld(r.temp)) || !look.here.has(r.key) || shownNow(r)) continue;
       if ((r.alsoIn || []).some((x) => x.background !== true)) continue;
       closeTemp(r, { told: true, why: 'this window stopped showing it' });
     }
@@ -1111,6 +1249,16 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     for (const [sourceId, sessionId] of store.temps()) { const k = keyOf(sourceId, sessionId); if (look.here.has(k)) tempSeenHere.add(k); }
     for (const r of rows.values()) {
       if (!r.temp) continue;
+      /* A scheduled run's one: the host's until this window shows it, then the user's, its countdown cancelled. */
+      if (hostHeld(r.temp)) {
+        if (!r.here) continue;
+        const t = Object.assign({}, r.temp, { by: 'user', closedAt: 0, deleteAt: 0, title: '' });
+        setRowTemp(r, t);
+        r.temp = t;
+        tempSeenHere.add(r.key);
+        say(`session list: "${r.title || r.sessionId}", a temporary conversation the conversation host kept, is shown here; it is the user's now, and its countdown is cancelled`);
+        continue;
+      }
       if (r.here) tempSeenHere.add(r.key);
       else if (tempSeenHere.has(r.key) && r.elsewhere.some((x) => x.kind === 'vscode')) {
         tempSeenHere.delete(r.key);
@@ -1136,15 +1284,24 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         }
         continue;
       }
-      if (tempOpen(r)) continue;
+      if (tempOpen(r) || r.inHost) { tempHeld.delete(r.key); continue; }
       const seen = tempSeenHere.delete(r.key), before = was.here.has(r.key);
-      const closedHere = seen || before;
+      const closedHere = seen || before || tempHeld.has(r.key);
       if (!closedHere && now() - startedAt < TEMP_SETTLE_MS) continue;
       closeTemp(r, { told: closedHere, why: `shown here: ${seen ? 'yes' : 'no'}; open here at the last look: ${before ? 'yes' : 'no'}; held elsewhere by: ${r.elsewhere.map((x) => x.kind).join(', ') || 'nothing'}` });
     }
+    /* One waiting for a reading asked after it was found closed that the reading, complete, no longer lists: a source
+       lists a conversation with no message only while it is open, so it never had one. */
+    for (const [k, h] of [...tempHeld]) {
+      const r = rows.get(k);
+      if (r) { if (!r.temp || r.temp.closedAt) tempHeld.delete(k); continue; }
+      const st = lists.get(h.row.sourceId);
+      if (!st || !tempRecordOf(h.row.sourceId, h.row.sessionId)) { tempHeld.delete(k); continue; }
+      if (st.complete && (builtFrom.get(h.row.sourceId) || 0) >= h.need) closeTemp(h.row, { told: h.told, why: h.why });
+    }
     for (const [sourceId, sessionId, t] of store.temps()) {
       const st = lists.get(sourceId);
-      if (!st || !st.complete || rows.has(keyOf(sourceId, sessionId))) continue;
+      if (hostHeld(t) || !st || !st.complete || rows.has(keyOf(sourceId, sessionId))) continue;
       if (now() - Math.max(t.addedAt, t.closedAt) > TEMP_GONE_MS) { setTemp([[sourceId, sessionId]], null); tempSeenHere.delete(keyOf(sourceId, sessionId)); }
     }
     armTempTimer();
@@ -1156,7 +1313,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function countdowns() {
     const out = [];
     const add = (sourceId, sessionId, t) => {
-      if (!(t.closedAt > 0) || !(t.deleteAt > 0)) return;
+      if (!(t.closedAt > 0) || !(t.deleteAt > 0) || hostHeld(t)) return;
       const k = keyOf(sourceId, sessionId);
       if (!entryOf(sourceId) || out.some((x) => x.key === k)) return;
       const title = tempTitle(k, { temp: t });
@@ -1183,7 +1340,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (closed) return;
     armTick();
     const due = [...store.temps().map(([sourceId, sessionId, t]) => [keyOf(sourceId, sessionId), t]), ...[...rows.values()].filter((r) => r.tempIn && r.temp).map((r) => [r.key, r.temp])];
-    const next = due.filter(([, t]) => t.deleteAt > 0).reduce((m, [k, t]) => Math.min(m, Math.max(t.deleteAt, tempRetry.at(k))), Infinity);
+    const next = due.filter(([, t]) => t.deleteAt > 0 && !hostHeld(t)).reduce((m, [k, t]) => Math.min(m, Math.max(t.deleteAt, tempRetry.at(k))), Infinity);
     if (!Number.isFinite(next)) return;
     tempTimer = setTimeout(() => { tempTimer = null; schedule(0); }, Math.min(Math.max(0, next - now()) + 50, 2 ** 31 - 1));
     if (tempTimer.unref) tempTimer.unref();
@@ -1199,7 +1356,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const due = [];
     const take = (sourceId, sessionId, t, r) => {
       const k = keyOf(sourceId, sessionId);
-      if (!(t.deleteAt > 0) || t.deleteAt > now() || tempRetry.waiting(k) || due.some((x) => x.key === k)) return;
+      if (!(t.deleteAt > 0) || t.deleteAt > now() || hostHeld(t) || tempRetry.waiting(k) || due.some((x) => x.key === k)) return;
       if (r ? tempOpen(r) : look.here.has(k)) return;
       if (!r) { const st = lists.get(sourceId); if (!st || !st.complete) return; }
       due.push({ key: k, sourceId, sessionId, title: (r && r.title) || t.title || sessionId });
@@ -1218,7 +1375,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       for (const e of entries()) {
         const mine = due.filter((d) => d.sourceId === e.id);
         if (!mine.length || !sources.supports(e.source, 'temporary')) continue;
-        const results = await runAction(e, 'delete', mine.map((d) => d.sessionId), { temporary: true });
+        const results = await deleteWithResources(e, mine.map((d) => d.sessionId), { temporary: true });
         for (const res of results) {
           const k = keyOf(e.id, res.sessionId);
           const d = mine.find((x) => x.sessionId === res.sessionId) || { title: res.sessionId };
@@ -1323,9 +1480,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       }
       return heldOutside(r, out.label, quiet);
     }
-    /* A row of another worktree of this window's repository opens in that worktree's window when that window lists it
-       too, as a link to it does (src/views.js sendHome): that is the window it belongs in. When that window does not
-       take it, it opens here. */
+    /* A row from another worktree of this window's repository opens in the window that has that worktree, if that
+       window lists it too, as a link to it does (src/views.js sendHome): that is the window it belongs in. When that
+       window does not take it, it opens here. */
     if (!quiet && typeof host.sendHome === 'function') {
       let sent = false;
       try { sent = (await host.sendHome({ sourceId: r.sourceId, sessionId: r.sessionId, title: r.title, cwd: r.cwd })) === true; }
@@ -1397,21 +1554,55 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     Promise.resolve(host.globalMemento.update(LAST_NEW_KEY, { ...lastNew(), where: at, agent: sourceId }))
       .then(() => { if (pickedHere === sourceId) pickedHere = null; schedule(0); }, () => schedule(0));
   }
+  /* Whether `x`, a source as the model lists it, says its agent's program is not installed here: it gives the grey icon
+     the New bar draws then (rowIcons `missing`, docs/protocol.md). */
+  const notInstalled = (x) => !!(x && x.rowIcons && x.rowIcons.missing);
+  /* Of `srcs` as the model lists them, those that can start conversations (`can`), of them those whose agent's program
+     is installed (`here`), and of those the ones agentTower.sessions.newConversationAgents leaves on (`on`). */
+  function creatable(srcs) {
+    const value = settings().newConversationAgents;
+    const can = srcs.filter((x) => (x.create || []).length);
+    const here = can.filter((x) => !notInstalled(x));
+    return { can, here, on: here.filter((x) => engineRegistry.listedForNew(value, engineRegistry.engineOfSource(x.id))) };
+  }
   /* The agent the New bar shows, which every new conversation that does not name one starts with, of `srcs` as the
      model lists them: in this order, the one picked in the bar's menu, the one the chat pages' settings give and the
-     first of NEW_ORDER, taking only one that can start conversations while any can. */
+     first of NEW_ORDER, of those that can start conversations, are installed and agentTower.sessions.newConversationAgents
+     leaves on. With none of them, the bar keeps the agent it showed last (newSeen) while that one is installed, so that
+     turning off the last agent does not change it; else the same order of the agents installed; and with none
+     installed, it keeps the agent it showed last, whose New then says how to install it, failing that the same order of
+     those that can start conversations. */
   function newSourceOf(srcs) {
-    const can = srcs.filter((x) => (x.create || []).length);
+    const { can, here, on } = creatable(srcs);
+    const kept = !on.length && newSeen ? (here.length ? here : can).find((x) => sourceIds.same(x.id, newSeen)) : null;
+    if (kept) return kept.id;
+    const pool = on.length ? on : here.length ? here : can;
     for (const want of [pickedNew(), defaultNew()]) {
-      const hit = want ? can.find((x) => sourceIds.same(x.id, want)) : null;
+      const hit = want ? pool.find((x) => sourceIds.same(x.id, want)) : null;
       if (hit) return hit.id;
     }
-    const first = byAgent(can)[0];
+    const first = byAgent(pool)[0];
     return first ? first.id : (srcs[0] || {}).id || '';
   }
-  const newAgent = () => (closed ? '' : newSourceOf(entries().map((e) => ({ id: e.id, create: capsOf(e.source).create }))));
+  /* The ids of the agents the New bar's menu and New Conversation in This Group offer, of `srcs` as the model lists
+     them: those that can start conversations, are installed and agentTower.sessions.newConversationAgents leaves on;
+     with none of them, `shown`, the agent the bar shows. */
+  function newListOf(srcs, shown) {
+    const { can, on } = creatable(srcs);
+    return (on.length ? on : can.filter((x) => x.id === shown)).map((x) => x.id);
+  }
+  const newAgent = () => (closed ? '' : newSourceOf(entries().map((e) => ({ id: e.id, create: capsOf(e.source).create, rowIcons: sources.rowIconsOf(e.source) }))));
+  /* The engines (src/engines/registry.js) of the agents whose source says their program is not installed here. */
+  const missingAgents = () => (closed ? [] : entries().filter((e) => notInstalled({ rowIcons: sources.rowIconsOf(e.source) }))
+    .map((e) => engineRegistry.engineOfSource(e.id)).filter(Boolean));
+  /* A menu of the agents for a new conversation opens: the window looks for their programs again (host.lookForAgents),
+     and a source whose answer changes tells the list (onDidChangeRowIcons). Resolves once the look is done. */
+  const wantAgents = () => {
+    if (closed || typeof host.lookForAgents !== 'function') return Promise.resolve();
+    return Promise.resolve().then(() => host.lookForAgents()).then(() => undefined, (e) => { say(`session list: looking for the agents' programs: ${(e && e.message) || e}`); });
+  };
   /* Tells onDidChangeNewAgent's listeners when newAgent() has changed since it was last checked: after a pick in the
-     bar, a refresh (a window coming to the front runs one, which takes in a pick made in another window), or a new
+     bar, a refresh (run when a window comes to the front, picking up a choice made in another window), or a new
      default. */
   function noteNew() {
     const now = newAgent();
@@ -1520,43 +1711,250 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const one = go.length === 1;
     const lines2 = [`This removes ${one ? 'it' : 'them'} from this computer. You can’t undo this. `
       + `Files that ${listed([...new Set(go.map((r) => agentWord(r.sourceId)))])} changed stay as they are.`];
-    /* What each agent says deleting removes: for one conversation after its agent's name, for several after each title. */
+    /* What each agent says deleting removes: for one conversation after its agent's name, for several after each title.
+       A source that answered for each of its conversations is sent keepScratch, as its answer names the scratch
+       folders, which the confirmation then lists. */
     const whatLines = [];
+    const told = new Map();
+    const keeps = new Set();
+    const heading = new Map();
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id);
       if (!mine.length) continue;
-      let what = null;
-      const fn = sources.get(e.source, 'describeDeletion');
-      if (typeof fn === 'function') { try { what = await settle(fn.call(e.source, mine.map((r) => r.sessionId)), pageMs, null); } catch (_) { what = null; } }
-      const said = new Map((Array.isArray(what) ? what : []).map((w) => [sources.get(w, 'sessionId'), str(sources.get(w, 'what'), 300)]));
+      const said = await deletionOf(e, mine.map((r) => r.sessionId));
+      if (resources && said && mine.every((r) => said.has(r.sessionId))) keeps.add(e.id);
       for (const r of mine) {
-        const w = said.get(r.sessionId);
-        if (!one) whatLines.push(`${quoted(r)} (${sources.labelOf(e.source)})${w ? `: ${w}` : ''}`);
-        else if (w) whatLines.push(`${sources.labelOf(e.source)}: ${w}`);
+        const w = (said && said.get(r.sessionId)) || { what: '', scratch: [] };
+        told.set(r.key, w);
+        const line = !one ? `${quoted(r)} (${sources.labelOf(e.source)})${w.what ? `: ${w.what}` : ''}` : w.what ? `${sources.labelOf(e.source)}: ${w.what}` : '';
+        if (line) whatLines.push(line);
+        heading.set(r.key, line || (one ? '' : `${quoted(r)} (${sources.labelOf(e.source)})`));
       }
     }
-    if (whatLines.length) lines2.push('', ...whatLines);
-    if (blocked.length) lines2.push('', ...blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`));
-    let pick;
-    try {
-      pick = await vscode.window.showWarningMessage(one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
-        { modal: true, detail: lines2.join('\n') }, 'Delete');
-    } catch (_) { pick = undefined; }
-    if (pick !== 'Delete') return 'cancelled';
+    const planned = resources ? await resources.plan(go.map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, scratch: keeps.has(r.sourceId) ? told.get(r.key).scratch : [] })),
+      { workspace: folders(), branches: true }).catch((err) => { say(`session list: reading what the conversations registered: ${(err && err.message) || err}`); return null; }) : null;
+    let chosen = [];
+    if (planned && planned.some((p) => p.items.length)) {
+      const sizes = await sizesOf(planned.flatMap((p) => p.items));
+      const groups = go.map((r, i) => ({ heading: heading.get(r.key) || '', items: (planned[i] || { items: [] }).items.map((it) => ({ it, description: itemWords(it, sizes) })) }));
+      if (blocked.length) groups.push({ heading: blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`).join('; '), items: [] });
+      chosen = await pickResources({ title: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
+        placeholder: `You can’t undo this. Checked items go with ${one ? 'it' : 'them'}.`, groups });
+      if (!chosen) return 'cancelled';
+    } else {
+      if (whatLines.length) lines2.push('', ...whatLines);
+      if (blocked.length) lines2.push('', ...blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`));
+      let pick;
+      try {
+        pick = await vscode.window.showWarningMessage(one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
+          { modal: true, detail: lines2.join('\n') }, 'Delete');
+      } catch (_) { pick = undefined; }
+      if (pick !== 'Delete') return 'cancelled';
+    }
     const failed = [];
+    const kept = [];
     /* A row that came to be held, pinned or running while the confirmation was up is left alone, and said so. */
     for (const r of go) { const why = rules.deleteBlocker(rows.get(r.key) || r); if (why) failed.push([r, why]); }
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id && !rules.deleteBlocker(rows.get(r.key) || r));
       if (!mine.length) continue;
-      const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), {});
+      const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), keeps.has(e.id) ? { keepScratch: true } : {});
       /* An agent's own refusal may already begin with the words the message begins with. */
       for (const res of results) if (res.outcome !== 'done') failed.push([rows.get(keyOf(e.id, res.sessionId)) || { sessionId: res.sessionId }, String(res.reason || res.outcome).replace(/^Not deleted:\s*/, '')]);
+      /* Only what the user left ticked, and only for a conversation its source deleted. */
+      for (const res of results) {
+        if (res.outcome !== 'done' || !planned) continue;
+        const i = go.findIndex((r) => r.sourceId === e.id && r.sessionId === res.sessionId);
+        const p = i >= 0 ? planned[i] : null;
+        if (!p) continue;
+        const mineChosen = (chosen || []).filter((it) => p.items.includes(it));
+        kept.push(...(await cleanUp(e.id, res.sessionId, mineChosen)));
+      }
       dropDeleted(e, results);
     }
     if (failed.length) notDeleted(failed);
+    if (kept.length) notRemoved(kept);
     schedule();
     return failed.length ? 'partly' : 'done';
+  }
+
+  /* ── Stop... (docs/protocol.md describeStop and 'stop') ── */
+  /* The most lines of each list the confirmation takes from the source, the most held messages it names, and how many
+     characters of each it shows. */
+  const STOP_LINES = 12;
+  const HELD_SHOWN = 10;
+  const HELD_CHARS = 60;
+  const DISCARD_HELD = 'Stop and Discard Messages';
+  const KEEP_HELD = 'Stop and Keep Messages';
+  const heldLine = (t) => {
+    const chars = Array.from(String(t).replace(/\s+/g, ' ').trim());
+    if (!chars.length) return '(a message with no text)';
+    return `“${chars.length <= HELD_CHARS ? chars.join('') : `${chars.slice(0, HELD_CHARS - 1).join('').trimEnd()}…`}”`;
+  };
+  /* What source `e` says stopping conversation `id` stops: { stops, keeps, held, kept }, `held` the words of the
+     messages that wait to go in; null when it says nothing of it in time. */
+  async function stopPlanOf(e, id) {
+    const fn = sources.get(e.source, 'describeStop');
+    if (typeof fn !== 'function') return null;
+    let said = null;
+    try { said = await settle(Promise.resolve().then(() => fn.call(e.source, [id])), pageMs, null); } catch (_) { said = null; }
+    const w = Array.isArray(said) ? said.find((x) => sources.get(x, 'sessionId') === id) : null;
+    if (!w) return null;
+    const held = sources.get(w, 'held');
+    return { stops: lines(sources.get(w, 'stops'), STOP_LINES, 200), keeps: lines(sources.get(w, 'keeps'), STOP_LINES, 200),
+      held: (Array.isArray(held) ? held : []).filter((x) => typeof x === 'string').slice(0, 200), kept: str(sources.get(w, 'kept'), 200) };
+  }
+  /*
+   * Stop... on a row: a modal names what its source says stopping stops and what keeps running, and the messages that
+   * wait to go in, which the user then chooses to discard or keep; with none, it is Stop or Cancel. The source is sent
+   * 'stop' with `discardHeld` once the user chose.
+   */
+  async function stopRow(key) {
+    const r = rows.get(key);
+    const e = r ? entryOf(r.sourceId) : null;
+    if (!r || !e || !capsOf(e.source).stop || r.stoppable !== true) return 'nothing';
+    const plan = await stopPlanOf(e, r.sessionId);
+    if (!plan) { warn(`Not stopped: ${sources.labelOf(e.source)} did not say in time what stopping ${quoted(r)} would stop.`); return 'nothing'; }
+    const bullet = (x) => `• ${x}`;
+    const detail = [];
+    if (plan.stops.length) detail.push('This stops:', ...plan.stops.map(bullet));
+    if (plan.keeps.length) detail.push(...(detail.length ? [''] : []), 'These keep running:', ...plan.keeps.map(bullet));
+    const n = plan.held.length;
+    if (n) {
+      detail.push(...(detail.length ? [''] : []), `${n === 1 ? 'A message waits' : `${n} messages wait`} to go in:`, ...plan.held.slice(0, HELD_SHOWN).map((t) => bullet(heldLine(t))));
+      if (n > HELD_SHOWN) detail.push(bullet(`and ${n - HELD_SHOWN} more`));
+      if (plan.kept) detail.push(plan.kept);
+    }
+    let pick;
+    try {
+      /* Keep comes first, as the button Enter presses: messages discarded cannot be had back. */
+      pick = await vscode.window.showWarningMessage(`Stop ${quoted(r)}?`, { modal: true, detail: detail.join('\n') }, ...(n ? [KEEP_HELD, DISCARD_HELD] : ['Stop']));
+    } catch (_) { pick = undefined; }
+    if (pick !== 'Stop' && pick !== DISCARD_HELD && pick !== KEEP_HELD) return 'cancelled';
+    const [res] = await runAction(e, 'stop', [r.sessionId], { discardHeld: pick === DISCARD_HELD });
+    if (res.outcome === 'refused') warn(`Not stopped: ${quoted(r)}: ${res.reason || 'its agent refused'}`);
+    else if (res.outcome !== 'done') warn(`${quoted(r)} did not stop entirely: ${res.reason || 'its agent did not say why'}`);
+    schedule(0);
+    return res.outcome === 'done' ? 'done' : res.outcome;
+  }
+
+  /* ── what a deletion removes besides the conversation (src/resources.js) ── */
+  const resources = host.resources || null;
+  /* What source `e` says deleting each of `ids` removes: id -> { what, scratch }, or null when it says nothing in time. */
+  async function deletionOf(e, ids) {
+    const fn = sources.get(e.source, 'describeDeletion');
+    if (typeof fn !== 'function' || !ids.length) return null;
+    let what = null;
+    try { what = await settle(fn.call(e.source, ids), pageMs, null); } catch (_) { what = null; }
+    if (!Array.isArray(what)) return null;
+    const out = new Map();
+    for (const w of what) {
+      const id = sources.get(w, 'sessionId');
+      if (typeof id !== 'string' || !ids.includes(id)) continue;
+      const sc = sources.get(w, 'scratch');
+      out.set(id, { what: str(sources.get(w, 'what'), 300), scratch: Array.isArray(sc) ? sc.filter((x) => typeof x === 'string' && path.isAbsolute(x)).slice(0, 20) : [] });
+    }
+    return out;
+  }
+  /* Deletes `ids` of source `e` as runAction does, and removes for each one deleted what resources.js ticks by default,
+     with no confirmation: the temporary conversations and the archived ones deleted on their own. */
+  async function deleteWithResources(e, ids, args) {
+    if (!resources || !ids.length) return runAction(e, 'delete', ids, args);
+    const said = await deletionOf(e, ids);
+    const keep = !!said && ids.every((id) => said.has(id));
+    const planned = await resources.plan(ids.map((id) => ({ sourceId: e.id, sessionId: id, scratch: keep ? said.get(id).scratch : [] })), { workspace: folders(), branches: true })
+      .catch((err) => { say(`session list: reading what the conversations registered: ${(err && err.message) || err}`); return []; });
+    const results = await runAction(e, 'delete', ids, keep ? Object.assign({}, args, { keepScratch: true }) : args);
+    for (const res of results) {
+      if (res.outcome !== 'done') continue;
+      const p = planned.find((x) => x.sessionId === res.sessionId);
+      if (p) await cleanUp(e.id, res.sessionId, resources.checked([p]));
+    }
+    return results;
+  }
+  /* Removes `items` of a conversation just deleted, then its registration; resolves to the items kept, [{ path, reason }]. */
+  async function cleanUp(sourceId, sessionId, items) {
+    let out = [];
+    try { out = await resources.removeAll(items); } catch (err) { say(`resources: ${(err && err.message) || err}`); }
+    try { await resources.forget(sourceId, sessionId); } catch (err) { say(`resources: the registration of ${sessionId} could not be removed: ${(err && err.message) || err}`); }
+    return out.filter((r) => r.outcome === 'kept').map((r) => ({ path: r.path, reason: r.reason }));
+  }
+  async function sizesOf(items) {
+    const out = new Map();
+    await Promise.all(items.filter((it) => !it.missing && it.kind !== 'branch').map((it) => resources.sizeOf(it.path).then((s) => out.set(it.path, s), () => {})));
+    return out;
+  }
+  const KIND_WORDS = Object.freeze({ scratch: 'scratch folder', worktree: 'worktree', dir: 'dir', file: 'file', branch: 'local branch' });
+  /* A title for the conversation of `sourceId` and `sessionId`, quoted, from its row, else its id. */
+  function titleOf(sourceId, sessionId) {
+    const lower = String(sessionId).toLowerCase();
+    for (const r of rows.values()) if (sourceIds.same(r.sourceId, sourceId) && String(r.sessionId).toLowerCase() === lower) return quoted(r);
+    return `“${sessionId}”`;
+  }
+  /* The same for a plan key: a Claude Code session id alone, or <source id>:<session id>. */
+  const titleOfKey = (key) => { const s = String(key || ''); const i = s.indexOf(':'); return i > 0 ? titleOf(s.slice(0, i), s.slice(i + 1)) : titleOf('claude-code', s); };
+  /* "worktree · 1.2 GB · made by this conversation", as the confirmation describes an item; a worktree's branch
+     "local branch · merged into main", or with the reason it is not ticked. */
+  function itemWords(it, sizes) {
+    const parts = [KIND_WORDS[it.kind] || it.kind];
+    if (it.missing) return [...parts, 'no longer there'].join(' · ');
+    if (it.kind === 'branch') {
+      if (it.merged) parts.push(`merged into ${it.merged}`);
+      if (it.locked) parts.push(`kept: ${it.why}`);
+      else if (!it.picked && it.why) parts.push(it.why);
+      return parts.join(' · ');
+    }
+    if (sizes && sizes.get(it.path)) parts.push(sizeLabel(sizes.get(it.path)));
+    if (it.holders && it.holders.length) parts.push(`kept: ${listed(it.holders.map((h) => titleOf(h.sourceId, h.sessionId)))} also ${it.holders.length === 1 ? 'holds' : 'hold'} it`);
+    else if (it.locked) parts.push(`kept: ${it.why}`);
+    else {
+      parts.push(it.entry && it.entry.from ? `from ${titleOfKey(it.entry.from)}` : 'made by this conversation');
+      if (!it.picked && it.why) parts.push(it.why);
+    }
+    return parts.join(' · ');
+  }
+  /*
+   * The confirmation of a deletion that has resources to remove: a QuickPick that ticks many, its groups' headings as
+   * separators. An item resources.js locked cannot be ticked. Resolves to the items ticked when the user confirms, with
+   * Enter, OK or the Delete button, and null when the box is closed.
+   */
+  function pickResources({ title, placeholder, groups }) {
+    const qp = vscode.window.createQuickPick();
+    const SEPARATOR = vscode.QuickPickItemKind ? vscode.QuickPickItemKind.Separator : -1;
+    /* canSelectMany is the QuickPick's own name for it (canPickMany is showQuickPick's): a QuickPick that picks one
+       accepts the selection it is shown with, which would delete the conversation before the user saw the list. */
+    qp.canSelectMany = true;
+    qp.ignoreFocusOut = true;
+    qp.title = title;
+    qp.placeholder = placeholder;
+    const items = [];
+    for (const g of groups) {
+      if (g.heading) items.push({ label: g.heading, kind: SEPARATOR });
+      for (const x of g.items) items.push({ label: x.it.path, description: x.description, picked: !!x.it.picked && !x.it.locked, it: x.it, locked: !!x.it.locked });
+    }
+    qp.items = items;
+    qp.selectedItems = items.filter((i) => i.picked);
+    const button = { iconPath: vscode.ThemeIcon ? new vscode.ThemeIcon('trash') : undefined, tooltip: 'Delete' };
+    qp.buttons = [button];
+    return new Promise((resolve) => {
+      let over = false;
+      const end = (v) => { if (over) return; over = true; resolve(v); try { qp.hide(); } catch (_) { /* gone */ } try { qp.dispose(); } catch (_) { /* gone */ } };
+      const ticked = () => (qp.selectedItems || []).filter((i) => i && i.it && !i.locked).map((i) => i.it);
+      if (typeof qp.onDidChangeSelection === 'function') {
+        qp.onDidChangeSelection((sel) => { if ((sel || []).some((i) => i && i.locked)) qp.selectedItems = sel.filter((i) => i && !i.locked); });
+      }
+      if (typeof qp.onDidTriggerButton === 'function') qp.onDidTriggerButton((b) => { if (b === button) end(ticked()); });
+      qp.onDidAccept(() => end(ticked()));
+      qp.onDidHide(() => end(null));
+      qp.show();
+    });
+  }
+  /* Tells the user of the resources a deletion kept, [{ path, reason }], as notDeleted() tells of conversations; the
+     output channel has a line for each (resources.js removeAll). */
+  function notRemoved(kept) {
+    const text = kept.length === 1 ? `Couldn’t remove ${kept[0].path}: ${kept[0].reason}`
+      : `Couldn’t remove ${kept.length} items the conversations registered. The Agent Tower output channel lists them with the reasons.`;
+    try { noticeTime.warning(vscode, text); } catch (_) { /* nothing to show it in */ }
   }
   /*
    * Tells the user of the conversations not deleted, [[row, reason]]. One is told as the Claude Code panel tells each,
@@ -1583,6 +1981,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     } catch (_) { pick = undefined; }
     if (pick !== 'Make Temporary') return 'cancelled';
     setTemp(go.map((r) => [r.sourceId, r.sessionId]), { by: 'convert', addedAt: now() });
+    /* Said as a Keep is, so that the output channel does not read as if a Keep had not held. */
+    for (const r of go) say(`session list: "${withoutMarks(r.title) || r.sessionId}" made temporary`);
     for (const r of go) tempSeenHere.add(r.key);
     schedule(0);
     return 'done';
@@ -1614,6 +2014,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       case 'makeTemp': if (!ro) return makeTemp(list); break;
       case 'unarchive': if (!ro) store.archive(pairs, false); break;
       case 'delete': if (!ro) return remove(list); break;
+      case 'stop': if (!ro && list[0]) return stopRow(list[0]); break;
       case 'addToGroup': if (!ro && pick && store.groupKnown(pick)) store.setGroup(pairs.filter((p) => !store.record(...p).archived), pick); break;
       case 'removeFromGroup': if (!ro) store.setGroup(pairs, null); break;
       case 'newGroupFrom': if (!ro) { const id = store.newGroup('New group'); if (id) { store.setGroup(pairs.filter((p) => !store.record(...p).archived), id); fire(); return { renameGroup: id }; } } break;
@@ -1664,7 +2065,21 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       case 'renameGroup': return 'rename';
       case 'moveGroupUp': if (at > 0) store.moveGroup(groupId, order[at - 1].id); break;
       case 'moveGroupDown': if (at >= 0 && at < order.length - 1) store.moveGroup(groupId, order[at + 2] ? order[at + 2].id : null); break;
-      case 'deleteGroup': store.deleteGroup(groupId); break;
+      case 'deleteGroup': {
+        /* A group that holds conversations goes once the user confirms, in a modal like Delete...'s; its
+           conversations move to Ungrouped. An empty one goes at once. */
+        const inside = [...rows.values()].filter((r) => !r.hidden && !r.archived && r.group === groupId).length;
+        if (inside && at >= 0) {
+          let pick;
+          try {
+            pick = await vscode.window.showWarningMessage(`Delete group ${quoted({ title: order[at].name })}?`, { modal: true,
+              detail: `Only the group is deleted. ${inside === 1 ? 'Its conversation moves' : `Its ${inside} conversations move`} to Ungrouped.` }, 'Delete');
+          } catch (_) { pick = undefined; }
+          if (pick !== 'Delete') return 'cancelled';
+        }
+        store.deleteGroup(groupId);
+        break;
+      }
       case 'newInGroup': return create(pick || newAgent(), lastNew().where, groupId);
       default: return 'nothing';
     }
@@ -1706,6 +2121,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       { name: 'markRead', title: 'Mark as Read', group: '5_read', when: 'row && unread' },
       { name: 'copyId', title: 'Copy Session ID', group: '6_copy', when: 'row && single', rows: 'copyable' },
       ...own,
+      /* For one conversation whose source can stop it now (stopRow()). */
+      { name: 'stop', title: 'Stop...', group: '7_stop', when: 'row && single && stoppable' },
       { name: 'makeTemp', title: 'Make Temporary...', group: '8_archive', when: 'row && tempable', rows: 'tempable' },
       { name: 'archive', title: 'Archive', group: '8_archive', when: 'row && !archived', rows: 'archivable' },
       { name: 'unarchive', title: 'Unarchive', group: '8_archive', when: 'row && archived', rows: 'archived' },
@@ -1723,7 +2140,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     ];
   }
 
-  /* The hover's words for a row's dot. A red dot is a dialog or a question in the plan, and dotWords() says which; a
+  /* The tooltip for a row's dot. A red dot is a dialog or a question in the plan, and dotWords() says which; a
      question asked while the agent still runs is said as such, on the green dot of a running turn and on the red dot of
      a question asked during background work. */
   const DOT_WORDS = { red: 'Asked you a question and stopped', green: 'A turn is running', greenRing: 'Background work is running', '': '' };
@@ -1740,6 +2157,20 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* `per` is what buildModel works out once for the whole model: each source's caps, label and whether it starts
      temporary conversations, and the ids of the groups not deleted. */
+  const depsOf = (r) => { try { return typeof host.depCounts === 'function' ? host.depCounts(r.sourceId, r.sessionId) || null : null; } catch (_) { return null; } };
+  const alarmOf = (r) => { try { return typeof host.alarmed === 'function' && host.alarmed(r.sourceId, r.sessionId) === true; } catch (_) { return false; } };
+  /* The hover's lines for the counts the row shows at its right (src/page/session-row.js), each named by the count and
+     in the words of the count's own tooltip, and none for a count the row does not show. The count of rows waiting on
+     you takes every such row however long ago it was asked, where Needs input (session-rules.js needsYou) is only a
+     dialog or a question asked since you last wrote, so its line says so. */
+  const depLines = (d) => {
+    if (!d) return [];
+    const rows = (n) => `${n} row${n === 1 ? '' : 's'}`;
+    const wait = (n) => (n === 1 ? 'waits' : 'wait');
+    return [d.user > 0 ? `${d.user}: ${rows(d.user)} of its plan ${wait(d.user)} on you, including any asked before you last wrote in it and not yet closed` : '',
+      d.others > 0 ? `\u2192${d.others}: ${rows(d.others)} of its plan ${wait(d.others)} on other conversations` : '',
+      d.waitedBy > 0 ? `\u2190${d.waitedBy}: ${rows(d.waitedBy)} of other conversations' plans ${wait(d.waitedBy)} on it` : ''];
+  };
   function rowView(r, sectionLabel, depth, per, deletion) {
     const src = per.sources.get(r.sourceId) || NO_SOURCE;
     const caps = src.caps;
@@ -1754,25 +2185,36 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* How long a process there has run is said as of now from its start, not as its source said it when it last
        listed the row: a source lists a row again only when something changes or a minute later, and one whose
        background process was stopped not at all. */
-    for (const x of [...r.elsewhere, ...(r.alsoIn || [])]) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of processLines.detailNow(x, now())) where.push(`  ${d}`); }
+    /* A place whose process the lines of the row's processes name (processesSaid, for two or more) has its own line
+       alone, so that its process, start and command are not said twice. */
+    const named = new Set(Array.isArray(r.procs) && r.procs.length > 1 ? r.procs.map((p) => p.pid) : []);
+    for (const x of [...r.elsewhere, ...(r.alsoIn || [])]) {
+      where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`);
+      if (named.has(placePid(x))) continue;
+      for (const d of processLines.detailNow(x, now())) where.push(`  ${d}`);
+    }
     if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
+    const deps = depsOf(r);
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
-      deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...where, r.worktree ? `Worktree: ${r.worktree}` : '',
+      deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...depLines(deps), ...where, r.worktree ? `Worktree: ${r.worktree}` : '',
       r.project ? `Project: ${r.project}` : '', ...processesSaid(r, src.label),
       ...r.badges.map((b) => b.tooltip || b.text), ...r.hover].filter(Boolean);
     return {
       key: r.key, s: r.sourceId, id: r.sessionId, title: withoutMarks(r.title) || '(untitled)', time: span, detail: r.detail, dot, stripe: rules.stripeOf(r),
       due: !!(deletion && deletion.left), dueSoon: !!(deletion && deletion.left && deletion.soon),
-      color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward,
+      color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward, ...(alarmOf(r) ? { alarm: true } : {}),
+      /* Rows of its plan that wait on the user and on other conversations, and rows of others that wait on it (src/dep-graph.js countsOf). */
+      deps,
       badges: r.badges, branch: r.branch, worktree: r.worktree, project: r.project, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
-      here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'),
+      here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'), alive: rules.programRuns(r),
       /* The panel that has it, as its source names it, for the hover of the icon at the row's end. */
       ...(awayOf(r.elsewhere) === 'panel' ? { awayWhere: panelHere(r.elsewhere).label } : {}),
       ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
         archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'), chatOpen: CHAT_SOURCES.includes(r.sourceId),
+        stoppable: !!caps.stop && r.stoppable === true,
         ...Object.fromEntries(r.actions.map((a) => [`own_${a}`, true])) },
       copyable: true, archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && !r.archived && src.temp,
       /* One that something has open keeps Delete..., which then says why it waits (remove()), as in the Claude Code panel. */
@@ -1782,6 +2224,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* The hover's lines for a conversation open in more than one process: each of them when its source names them,
      else how many. */
+  /* The pid of the process of place `x` of a row's `elsewhere`: its own, or the one its first detail line names, as
+     Codex's places name theirs ("process 4242, started …"); 0 when it names none. */
+  const placePid = (x) => (Number.isInteger(x.pid) && x.pid > 0 ? x.pid
+    : Number((/^(?:process|pid) (\d+)\b/.exec(String((Array.isArray(x.detail) && x.detail[0]) || '')) || [])[1]) || 0);
   const processesSaid = (r, label) => {
     const each = processLines.processLines(label, r.procs, stampOf);
     return each.length ? each : r.processes ? [`Open in ${r.processes} processes at once`] : [];
@@ -1837,7 +2283,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         p.key === 'closed' ? { time: `closed ${age(r.closedAt, now())}` } : {})),
     }));
     const shown = byAgent(entries());
-    const srcs = shown.map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), create: c.create,
+    const srcs = shown.map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), rowIcons: sources.rowIconsOf(e.source), create: c.create,
       temporary: c.temporary.length > 0, temporaryAt: c.temporary }; });
     const accounts = [];
     for (const e of shown) {
@@ -1845,9 +2291,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (info && typeof info === 'object') accounts.push({ id: e.id, label: sources.labelOf(e.source), info: accountOf(info) });
     }
     const last = (host.globalMemento && host.globalMemento.get(LAST_NEW_KEY)) || {};
+    const newSource = newSourceOf(srcs);
     return {
       sections, counts: rules.counts(visible), groups: groups.map((g) => ({ id: g.id, name: g.name })), sources: srcs, accounts,
-      newSource: newSourceOf(srcs), newWhere: last.where === 'sidebar' ? 'sidebar' : 'tab',
+      /* `sources` holds every agent, whose rows and filter need it; `newSources` the ids of those offered for a new
+         conversation (newListOf). */
+      newSource, newSources: newListOf(srcs, newSource), newWhere: last.where === 'sidebar' ? 'sidebar' : 'tab',
       problems: shown.map((e) => ({ id: e.id, label: sources.labelOf(e.source), text: (lists.get(e.id) || {}).problem || '' })).filter((p) => p.text),
       notices: shown.map((e) => { const n = noticeOf(e); return n ? Object.assign({ id: e.id, label: sources.labelOf(e.source) }, n) : null; }).filter(Boolean),
       /* The temporary conversations counting down to their deletion, each a line above the sections with Keep, Delete Now
@@ -1859,7 +2308,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       colors: COLORS.map((name) => ({ name, color: THEME_COLOR[name] })), empty: visible.length === 0,
       /* Nothing to show yet while a source that lists its conversations has not answered once, as the Claude Code
          panel's list says Loading sessions... until its first list arrives. */
-      loading: visible.length === 0 && entries().some((e) => !!gated(e.source, 'sessions', 'listSessions') && !(lists.get(e.id) || {}).at),
+      loading: visible.length === 0 && entries().some((e) => { const st = lists.get(e.id) || {}; return !!gated(e.source, 'sessions', 'listSessions') && !st.at && !st.problem; }),
     };
   }
 
@@ -1925,8 +2374,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { command, args: Array.isArray(sources.get(l, 'arguments')) ? sources.get(l, 'arguments') : [] };
   }
 
-  /* What a link whose dialog the list draws in place shows while accountLink() waits for its figures, as Claude Code's
-     dialog draws the usage windows it already holds until get_usage answers: { usageDialog } from the view command
+  /* For a link whose dialog the list draws in place, what it shows while accountLink() waits for its figures, as Claude
+     Code's dialog draws the usage windows it already holds until get_usage answers: { usageDialog } from the view command
      asked with `waiting`; undefined for any other link, or when it gives none. */
   function accountWaiting(sourceId, i) {
     const l = linkOf(sourceId, i);
@@ -1951,10 +2400,25 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (!inPlace) { run(); return undefined; }
     return Promise.resolve(vscode.commands.executeCommand(inPlace, ...args)).then((r) => {
       const view = r && typeof r === 'object' && r.view && typeof r.view === 'object' ? r.view : null;
-      if (view) return { usageDialog: view };
+      /* `link`: the link the dialog was opened by, which its Open session to fix runs (accountOpen). */
+      if (view) return { usageDialog: view, link: { command, args } };
       run();
       return undefined;
     }, (err) => { failed(err); run(); return undefined; });
+  }
+
+  /* Open session to fix in the dialog drawn in place: `link`, the link the dialog was opened by (accountLink), not the
+     one at its place in the list now, which may be Log out or another conversation's. It opens the Account and usage
+     of that conversation's chat page, whose Fix sends the fix there, as Claude Code's session list opens the session's
+     own dialog; a link whose dialog is not drawn in place runs nothing. */
+  function accountOpen(link) {
+    const command = link && typeof link.command === 'string' ? link.command : '';
+    if (!IN_PLACE[command]) return undefined;
+    const args = Array.isArray(link.args) ? link.args : [];
+    return Promise.resolve(vscode.commands.executeCommand(command, ...args)).then((r) => {
+      if (r === false) tell('That conversation could not be opened to show its Account and usage.');
+      return r;
+    }, (err) => say(`session list: ${command}: ${(err && err.message) || err}`));
   }
 
   /* ── refreshing ── */
@@ -1987,7 +2451,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
          read now, and its rows shown, rather than after it. */
       for (const e of entries()) {
         const st = lists.get(e.id);
-        if (st && st.dirty && !inFlight.has(e.id)) readOnce(e).then(() => showSoFar());
+        if (st && (st.dirty || st.late) && !inFlight.has(e.id)) readOnce(e).then(() => showSoFar());
       }
       return refreshing;
     }
@@ -1998,7 +2462,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const slow = setTimeout(() => { partial = true; showSoFar(); }, PARTIAL_MS);
       try {
         /* The sources are read at once, each into its own list. */
-        await Promise.all(entries().filter((e) => { const st = lists.get(e.id); return relist || !st || st.dirty || t - st.at >= relistMs; })
+        await Promise.all(entries().filter((e) => { const st = lists.get(e.id); return relist || !st || st.dirty || !!st.late || t - st.at >= relistMs; })
           .map((e) => readOnce(e).then(() => { if (partial) showSoFar(); })));
       } finally { clearTimeout(slow); }
       for (const id of [...lists.keys()]) if (!entries().some((e) => e.id === id)) lists.delete(id);
@@ -2011,7 +2475,6 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       tabLook = look;
       elsewhereByKey = otherWindows(entries().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) })), { now: now() });
       build();
-      if (unarchiveWritten()) build();
       checkTemps(was);
       publishShown(false);
       tellDue();
@@ -2037,28 +2500,44 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   const subs = [];
+  /* Each source's own listeners, apart from the list's: a source taken out of the registry is unsubscribed (detach)
+     rather than kept, with the source it holds, until the list goes; one registered again gets a set of its own. */
+  const own = new Map();
   const watch = (e) => {
+    const mine = [];
+    own.set(e, mine);
     const d = sources.listen(e.source, 'onDidChangeSessions', () => { const st = lists.get(e.id); if (st) st.dirty = true; closeTempsNow(); schedule(); });
-    if (d) subs.push(d);
+    if (d) mine.push(d);
     const a = sources.listen(e.source, 'onDidChangeAccountInfo', () => schedule());
-    if (a) subs.push(a);
+    if (a) mine.push(a);
+    /* Its row icons changed, as when it gives the New bar the icon of an agent not installed, or takes it back. */
+    const icons = sources.listen(e.source, 'onDidChangeRowIcons', () => schedule());
+    if (icons) mine.push(icons);
     /* A source reports a tab's conversation once it knows it, which can be after the tab opened, with onDidFocus: the
        tabs are looked at again then rather than at the next tab event or tick. */
     const f = sources.listen(e.source, 'onDidFocus', () => { closeTempsNow(); schedule(); });
-    if (f) subs.push(f);
+    if (f) mine.push(f);
     /* What is on the screen besides the conversation in front changed, as a sidebar shown or hidden (markSeen). */
-    if (sources.supports(e.source, 'onScreen')) { const o = sources.listen(e.source, 'onDidChangeScreen', () => { closeTempsNow(); schedule(); }); if (o) subs.push(o); }
-    if (sources.supports(e.source, 'sessionsNotice')) { const n = sources.listen(e.source, 'onDidChangeSessionsNotice', () => schedule()); if (n) subs.push(n); }
+    if (sources.supports(e.source, 'onScreen')) { const o = sources.listen(e.source, 'onDidChangeScreen', () => { closeTempsNow(); schedule(); }); if (o) mine.push(o); }
+    if (sources.supports(e.source, 'sessionsNotice')) { const n = sources.listen(e.source, 'onDidChangeSessionsNotice', () => schedule()); if (n) mine.push(n); }
     if (sources.supports(e.source, 'sessionClose')) {
       const c = sources.listen(e.source, 'onDidCloseSession', (ev) => {
         const id = sources.get(ev, 'sessionId'), where = sources.get(ev, 'where');
         if (sources.usableId(id)) { remember([keyOf(e.id, id)], () => (where === 'sidebar' ? 'sidebar' : 'tab')); closeTempsNow(); schedule(); }
       });
-      if (c) subs.push(c);
+      if (c) mine.push(c);
     }
   };
   const watched = new Set();
   function attach() { for (const e of entries()) if (!watched.has(e)) { watched.add(e); watch(e); const st = lists.get(e.id); if (st) st.dirty = true; } }
+  /* A source taken out of the registry: its listeners go, and what the list keeps of it goes at the next refresh, which
+     drops the lists of the ids no longer registered. */
+  function detach(e) {
+    const mine = own.get(e);
+    own.delete(e);
+    watched.delete(e);
+    for (const d of mine || []) { try { d.dispose(); } catch (_) { /* gone */ } }
+  }
   subs.push(store.onDidChange(() => schedule(30)));
   if (vscode.window.tabGroups && typeof vscode.window.tabGroups.onDidChangeTabs === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabs(() => { noteTabs(); closeTempsNow(); schedule(50); }));
   /* The window coming back to the focus puts its conversation in front again (markSeen). */
@@ -2068,6 +2547,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     refresh: (o) => { attach(); return refresh(o); },
     /* `ms`, when it is a finite number, is how long to wait before the refresh; otherwise the usual debounce. */
     schedule: (ms) => { attach(); schedule(Number.isFinite(ms) ? ms : undefined); },
+    detach: (e) => { if (e) detach(e); schedule(); },
     model: () => modelValue || (modelValue = buildModel()),
     /* The key of the conversation in front as the tabs and the sources say now, which the model has from its last
        refresh. */
@@ -2075,10 +2555,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* The model's counts, without building the model. */
     counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
-    act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, accountWaiting, noticeAction, sweep,
-    /* The source id of the agent the New bar shows, which a new conversation starts with when it names no agent
-       (newSourceOf); '' with no agent registered. */
+    act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, accountWaiting, accountOpen, noticeAction, sweep,
+    /* The source id the New bar shows (newSourceOf); '' with no agent registered. */
     newAgent,
+    missingAgents,
+    wantAgents,
     /* fn(sourceId) once newAgent() has changed. */
     onDidChangeNewAgent(fn) { newListeners.add(fn); return { dispose: () => newListeners.delete(fn) }; },
     /* host.newDefault() may give another agent now: the bar is drawn again. */
@@ -2206,6 +2687,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (storeWatch) { try { storeWatch.close(); } catch (_) { /* gone */ } storeWatch = null; }
       try { fs.unlinkSync(shownFile()); } catch (_) { /* never written */ }
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
+      for (const e of [...own.keys()]) detach(e);
       store.dispose();
       history.dispose();
     },
@@ -2213,5 +2695,5 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   return sessionList;
 }
 
-module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, SWEEP_EVERY_MS, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY,
+module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY,
   NEW_ORDER, byAgent, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, viewMark, IMPORT_AT };

@@ -1,0 +1,15 @@
+{
+ "script": "../../../../test/py-js/cases/run-event-table/entry",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "RE_ARGV": "5"
+ },
+ "stderr": "ignore",
+ "files": {
+  "data/config.json": "{\"unloaded\": true}\n"
+ }
+}

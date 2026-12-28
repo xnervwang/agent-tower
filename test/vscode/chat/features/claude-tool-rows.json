@@ -1,0 +1,18 @@
+{
+  "id": "claude-tool-rows",
+  "what": "A Claude Code conversation's calls on its chat page, the conversation started by New Claude Code Conversation on a channel of agentTower.chat.claude.channels: each Bash, Read and Agent call of a turn has its row, named by its tool and by the command's description, the file or the subagent, the Bash row open on its command and what it printed, and no part of the log is drawn as one that could not be shown; a call of Task, Agent's older name, is named Agent, a ToolSearch has no row in the log or among a subagent's steps, and a SendUserFile is Send and the names of the files it sends, each a link to its file, or SendUserFile when it sends none",
+  "steps": [
+    "claude-bash"
+  ],
+  "looks": [
+    "cb1-claude-tool-rows",
+    "cb6-claude-tool-aliases"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

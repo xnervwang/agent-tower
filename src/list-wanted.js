@@ -11,8 +11,14 @@
  * only for a listing of its own conversations, and one that shares listings asked with the same options shares them
  * as before. A listing that names no engines reaches every engine as it is. Returns `router`.
  */
-const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
+const { ENGINE_IDS: ENGINES } = require('./engines/registry');
 const MARK = Symbol('listWanted');
+/* Set on an answer that did not come from asking the engine's program, so that its listing neither worked nor failed
+   (src/engines/index.js keeps the failure it last logged for it): the empty answer of an engine a listing did not name,
+   and the rows an engine kept from an earlier listing that it gives while its program is not running. */
+const NOT_ASKED = Symbol('notAsked');
+/* `rows` (a new empty list when none is given), marked NOT_ASKED. */
+const notAsked = (rows = []) => { Object.defineProperty(rows, NOT_ASKED, { value: true }); return rows; };
 
 function wanted(router, ids = ENGINES) {
   if (!router || typeof router.engine !== 'function') return router;
@@ -23,7 +29,7 @@ function wanted(router, ids = ENGINES) {
     const list = e.listSessions;
     const only = function listSessions(opts, ...more) {
       if (!opts || typeof opts !== 'object' || !Array.isArray(opts.engines)) return list.call(this, opts, ...more);
-      if (!opts.engines.includes(id)) return Promise.resolve([]);
+      if (!opts.engines.includes(id)) return Promise.resolve(notAsked());
       const { engines, ...rest } = opts;
       return list.call(this, rest, ...more);
     };
@@ -33,4 +39,4 @@ function wanted(router, ids = ENGINES) {
   return router;
 }
 
-module.exports = { wanted, ENGINES };
+module.exports = { wanted, ENGINES, NOT_ASKED, notAsked };

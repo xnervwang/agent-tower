@@ -195,8 +195,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(end && [end.type, end.reason], ['turnEnd', 'endTurn'], 'a message resolves with the end of its turn');
     /* The slash commands a turn changes (no /init while it runs, 96u-codex-thread) come as events of their own. */
     const kinds = events.filter((e) => e.type !== 'commands').map((e) => (e.type === 'toolCall' || e.type === 'toolResult' ? `${e.type}:${e.name || e.id}` : e.type));
-    eq(kinds, ['userMessage', 'turnStart', 'reasoning', 'text', 'text', 'toolCall:shell', 'toolResult:c1', 'toolCall:apply_patch', 'toolResult:f1', 'toolCall:todowrite', 'toolResult:plan:turn-2:1', 'usage', 'other', 'turnEnd'],
-      'the page gets each event of the turn in order, streamed text is not repeated when its item completes, and the change Codex gave no turn diff for is the turn\'s change row before its end');
+    eq(kinds, ['userMessage', 'turnStart', 'reasoning', 'text', 'text', 'textEnd', 'toolCall:shell', 'toolResult:c1', 'toolCall:apply_patch', 'toolResult:f1', 'toolCall:todowrite', 'toolResult:plan:turn-2:1', 'usage', 'other', 'turnEnd'],
+      'the page gets each event of the turn in order, streamed text is not repeated when its item completes, which ends it with a textEnd, and the change Codex gave no turn diff for is the turn\'s change row before its end');
     const changed = events.find((e) => e.type === 'other');
     eq(changed && [changed.kind, changed.title, changed.detail.files], ['turn/diff/updated', 'Changed a.txt (+1 -1)', [{ path: 'a.txt', kind: 'update', added: 1, removed: 1 }]],
       'that row names the file the turn changed, relative to the folder');
@@ -435,11 +435,15 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
           'the skills budget and the skill turned off are written into config.toml once, before the first conversation opens, beside the user\'s own entry');
         settings = { contextWindow: settings.contextWindow, skillsListBudget: 0, disabledSkills: [] };
         if (changed) changed();
+        /* The stand-in logs a request before it handles it, and rewrites its settings file in place: until it has handled
+           the last write, the file still holds the old settings, or nothing at all while it is being rewritten. */
+        const back = { config: [{ name: 'Mine:two', enabled: false }] };
+        const skillsRead = () => { try { return skillsNow(); } catch (_) { return null; } };
         const until = Date.now() + 5000;
-        while (writes().length < 4 && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
-        eq([writes().slice(2), skillsNow()],
+        while ((writes().length < 4 || JSON.stringify(skillsRead()) !== JSON.stringify(back)) && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
+        eq([writes().slice(2), skillsRead()],
           [[{ method: 'config/value/write', keyPath: 'skills.max_context_tokens', value: null, mergeStrategy: 'replace' }, { method: 'skills/config/write', name: 'Plug:one', enabled: true }],
-            { config: [{ name: 'Mine:two', enabled: false }] }],
+            back],
           'back at their defaults, what was written is taken out, and the user\'s own entry stays');
         c1.dispose(); old.dispose();
       } finally { await cfgEngine.dispose(); }

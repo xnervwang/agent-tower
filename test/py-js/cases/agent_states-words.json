@@ -1,0 +1,233 @@
+{
+  "module": "agent_states",
+  "calls": [
+    {
+      "function": "words",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": "Bash"
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission"
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": ""
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": 7
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": true
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "question"
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "plan"
+          }
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": null
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting"
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": 0
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": "x"
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "waiting",
+          "waitingFor": true
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "working"
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "background",
+          "unseen": true
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "stopped",
+          "unseen": true
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "stopped",
+          "unseen": false
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "stopped"
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "stopped",
+          "unseen": 1
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "stopped",
+          "unseen": ""
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "activity": "other",
+          "unseen": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "function": "words",
+      "args": [
+        {
+          "unseen": true
+        }
+      ]
+    }
+  ]
+}

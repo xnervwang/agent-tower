@@ -104,9 +104,9 @@ test('removeScratch removes a symbolic link in place of the folder and leaves wh
   assert.deepEqual(fs.readdirSync(outside), ['keep.txt']);
 });
 
-test('the side files are the ones plan_common.py names', () => {
-  const text = fs.readFileSync(path.join(__dirname, '..', '..', 'opencode-plugin', 'agent-work-plan', 'hooks', 'plan_common.py'), 'utf8');
-  const named = [...text.matchAll(/^[A-Z_]+_SUFFIX = "(\.[a-z-]+)"/gm)].map((m) => m[1]).filter((s) => s !== '.lock');
+test('the side files are the ones plan_common.js names', () => {
+  const text = fs.readFileSync(path.join(__dirname, '..', '..', 'opencode-plugin', 'agent-work-plan', 'hooks', 'plan_common.js'), 'utf8');
+  const named = [...text.matchAll(/^const [A-Z_]+_SUFFIX = '(\.[a-z-]+)';/gm)].map((m) => m[1]).filter((s) => s !== '.lock');
   assert.deepEqual(workplan.SIDE_SUFFIXES.filter((s) => s !== '.json').slice().sort(), named.sort());
 });
 

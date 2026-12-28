@@ -1,0 +1,16 @@
+{
+  "id": "opencode-export-session",
+  "what": "The command menu's Export session on an OpenCode page, 'Copy or save as Markdown' beside it, opens the dialog Export session, Markdown, N characters, with Copy to clipboard and Save to file, as on a Claude Code page: Copy puts the whole conversation on the clipboard as OpenCode's own export writes a session, your messages under User and the agent's under Assistant with each call's name, input and output or error, the request with its answer and the turn's error, in the page's order, and says Copied to clipboard; Save to file asks where with VS Code's save dialog in the conversation's folder and writes that text there; /export <name> writes <name>.md in that folder at once; Esc closes the dialog (held by chat/test/ui/session-export.test.js)",
+  "steps": [
+    "opencode-export"
+  ],
+  "looks": [
+    "opencode-export-01-dialog",
+    "opencode-export-02-copied"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

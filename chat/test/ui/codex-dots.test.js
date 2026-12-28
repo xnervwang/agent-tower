@@ -16,6 +16,7 @@ const path = require('path');
 const D = require('../../media/codex-dots.js');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -115,7 +116,7 @@ test('the mark is a span holding a 16-unit drawing at the dot\'s size, filled wi
 test('the page draws it in the sub-agent\'s head and on the button of its row that opens it, and not on its agent map card', () => {
   assert.ok(pageAt('codex-dots.js') > 0 && pageAt('codex-dots.js') < pageAt('codex-chrome.js'), 'the page loads it before codex-chrome.js');
   assert.match(read('media', 'codex-timeline.js'), /b\.replaceChildren\(D && c\.childId \? D\.dotEl\(document, c\.childId, 12\) : icon\('link-external'\)\);/, 'the row in the conversation that started it');
-  assert.ok(!/CodexDots|cx-dot/.test(read('media', 'chat.js')), 'the agent map draws no dot');
+  assert.ok(!/CodexDots|cx-dot/.test(chatText.script()), 'the agent map draws no dot');
 });
 
 test('outlined in white, on a dark theme in its family\'s dark tone; 4px before the name in the head', () => {

@@ -1,0 +1,38 @@
+{
+  "module": "message",
+  "agent": "antigravity",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+    "CLAUDE_CODE_SESSION_ID": "",
+    "ANTIGRAVITY_CONVERSATION_ID": "a9000000-0000-4000-8000-00000000a6d2",
+    "CODEX_THREAD_ID": ""
+  },
+  "calls": [
+    {
+      "get": "USAGE"
+    },
+    {
+      "get": "HOW"
+    },
+    {
+      "get": "DONE"
+    },
+    {
+      "get": "AGENT"
+    },
+    {
+      "get": "SELF_ENV"
+    },
+    {
+      "function": "request_message",
+      "args": [
+        "send",
+        "a9000000-0000-4000-8000-00000000a6d2"
+      ],
+      "kwargs": {
+        "to": "codex:t1",
+        "text": ""
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "claude-page-head",
+  "what": "The header of a Claude Code conversation in a tab as the Claude Code panel's new look draws it, in Dark 2026 and Light 2026: 35px high; Bookmarks its one button, no Session history or New session (the conversation list and the tab's title bar have those), a 28px square 3px under its top with corners of 6px, its mark a 16px square drawn in lines 1.25px wide, ending 7px past the column's right edge; under the pointer the button takes the ghost button's fill and the strong ink; before the conversation has a title its 'Untitled' button is not drawn, and under the pointer shows 'Untitled' and a pencil in the quiet ink 6px after it; a click opens a box named Session name, Escape leaves the title and Enter renames the conversation, whose tab takes the title, shown bold in the strong ink from the column's left edge; an OpenCode conversation's header in a tab is the same, its title button renaming the conversation through OpenCode's own rename",
+  "steps": [
+    "claude-page-head"
+  ],
+  "looks": [
+    "claude-page-head-01-untitled",
+    "claude-page-head-02-named",
+    "claude-page-head-03-light",
+    "claude-page-head-04-opencode"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newOpenCodeConversation"
+  ],
+  "views": []
+}

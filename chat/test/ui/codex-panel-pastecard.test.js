@@ -12,9 +12,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CM_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.css'), 'utf8');
 const M = require('../../media/codex-messages.js');
 
@@ -127,10 +128,10 @@ test('the page hands a Codex paste to the Codex part first and draws its card; o
   const handler = /input\.addEventListener\('paste', \(e\) => \{([\s\S]*?)\n {2}\}\);/.exec(PAGE);
   assert.ok(handler, 'the page\'s paste handler');
   assert.match(handler[1], /^\s*if \(CM && CM\.onPaste\(e\)\) return;/);
-  assert.match(PAGE, /const CM = AGENT === 'Codex' && window\.CodexMessages \? window\.CodexMessages\.create\(\{[^}]*\binput,[\s\S]{0,120}note: \(t\) => showNote\(t\)/);
+  assert.match(PAGE, /const CM = LOOK === 'codex' && window\.CodexMessages \? window\.CodexMessages\.create\(\{[^}]*\binput,[\s\S]{0,120}note: \(t\) => showNote\(t\)/);
   assert.match(PAGE, /attachEl\.replaceChildren\(\.\.\.\(CM \? CM\.rangeChips\(\) : \[\]\), \.\.\.chips, \.\.\.\(CM \? CM\.pasteChips\(\) : \[\]\)\);/);
   assert.match(PAGE, /\} else if \(m\.type === 'pastedFile'\) \{\n\s*if \(CM\) CM\.pasteAnswered\(m\);/);
   assert.match(PAGE, /\.\.\.\(CM \? CM\.pasteFiles\(\) : \[\]\)\];/, 'the pasted file goes with the message');
-  assert.match(PAGE, /function pasteText\(e\) \{\n\s*if \(AGENT === 'Codex' \|\| !caps\.text\) return false;/, 'the other pages\' paste is not a Codex page\'s');
+  assert.match(PAGE, /function pasteText\(e\) \{\n\s*if \(LOOK === 'codex' \|\| !caps\.text\) return false;/, 'the other pages\' paste is not a Codex page\'s');
   assert.match(CM_CSS, /\.att-paste \.cx-paste-show,\n[^{]*\.att-paste \.cx-paste-sub \{[^}]*text-decoration: underline;/);
 });

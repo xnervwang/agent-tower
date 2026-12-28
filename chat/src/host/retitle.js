@@ -37,13 +37,20 @@
  * conversation's transcript instead of its own events. If another process has the conversation open, the Claude Code
  * engine refuses the rename because that process would write the old title back. The window replies with the reason
  * without waiting for a timeout. With rolloutOf, the same holds for a Codex conversation no window shows, confirmed
- * from its rollout: a set_title call, or a shell command that runs retitle.py with the title.
+ * from its rollout: a set_title call, or a shell command that runs retitle.py, or retitle.js through Agent Tower's Node
+ * launcher, with the title (shell-calls.js scriptRuns()). A command is read the way the shell that runs it reads it,
+ * PowerShell on Windows among them (shell-calls.js shellDialect()); in the events of a Codex conversation, that shell
+ * is the one its line starts (lineScript()).
  */
 const fs = require('fs');
 const path = require('path');
 const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
-const { scriptRuns } = require('./shell-calls');
+const { scriptRuns, shellCommand, shellDialect, programDialect, listScript, lineScript } = require('./shell-calls');
+const engineRegistry = require('../../../src/engines/registry');
+const { writeAtomic } = require('../../../src/files');
+const { tailRecords } = require('./record-tail');
 const { notTyped } = require('../notices');
+const { isTimerMessage } = require('../timer-line');
 const titles = require('./title-record');
 
 const FORMAT = 1;
@@ -53,19 +60,20 @@ const SESSION = /^ses_[0-9A-Za-z]{8,64}$/;
 const ANY_SESSION = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
 const TOOL = /(?:^|[_.:/-])set_title$/;
-/* Per engine: the agent's name in a request (plan_agent.AGENT), its conversation ids, and how it asks. A Claude Code
-   conversation runs retitle.py from its Bash tool; Codex reports the work plan server's tool as work_plan_set_title. */
-const ENGINES = Object.freeze({
-  opencode: { agent: 'OpenCode', session: SESSION },
-  claude: { agent: 'Claude Code', session: ANY_SESSION },
-  codex: { agent: 'Codex', session: ANY_SESSION },
-});
+/* The conversation ids a request may name for an agent whose ids have a shape of their own: OpenCode's start with ses_. */
+const OWN_SESSIONS = Object.freeze({ opencode: SESSION });
+/* Per engine: the agent's name in a request (plan_agent.AGENT, its display name), its conversation ids, and whether
+   its program can rename one (src/engines/registry.js renames). A Claude Code conversation runs retitle.py from its
+   Bash or PowerShell tool; Codex reports the work plan server's tool as work_plan_set_title. Antigravity's agy cannot
+   rename a conversation (`renames` false): its watcher takes no request. */
+const ENGINES = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.map((d) => [d.id,
+  Object.freeze({ agent: d.label, session: OWN_SESSIONS[d.id] || ANY_SESSION, ...(d.renames ? {} : { renames: false }) })])));
 
-/* The renames a Claude Code or Codex command asks for with retitle.py, as { title, asked, suggest }; --suggest asks no
-   window. */
-function commandCalls(command) {
+/* The renames a Claude Code or Codex command asks for with retitle.py or retitle.js, as { title, asked, suggest }, the
+   command read in `dialect` (shell-calls.js scriptRuns()); --suggest asks no window. */
+function commandCalls(command, dialect = 'posix') {
   const out = [];
-  for (const r of scriptRuns(command, 'retitle.py')) {
+  for (const r of scriptRuns(command, 'retitle', dialect)) {
     const flags = r.args.filter((a) => a.startsWith('--'));
     if (flags.some((f) => f !== '--asked') || r.stdin === null || r.stdin === undefined) continue;
     out.push({ title: r.stdin.replace(/^[\s\u0085]+|[\s\u0085]+$/g, ''), asked: flags.includes('--asked'), suggest: false });
@@ -93,34 +101,14 @@ const RELAYED = 'the latest message here before this rename that speaks for the 
 
 /* When this window does not show a conversation, it waits OTHERS_WAIT_MS so a window showing it can take the
    rename request first. For a Claude Code conversation no window watches, as when it runs in a terminal or
-   under claude --bg, this window then takes the request and looks for the call in the last TAIL_BYTES of the
-   transcript. Claude Code writes the call a moment after the command starts. If the call is missing, the window
+   under claude --bg, this window then takes the request and looks for the call at the end of the transcript
+   (record-tail.js). Claude Code writes the call a moment after the command starts. If the call is missing, the window
    reads the transcript again after each wait in RAN_RETRIES before refusing the request. */
 const OTHERS_WAIT_MS = 2000;
-const TAIL_BYTES = 2 * 1024 * 1024;
 const RAN_RETRIES = Object.freeze([500, 1000, 2000, 3000]);
 /* The answer when another program has the conversation open, in `where` as its agent names the place. */
 const held = (agent, where) => `${agent} in ${where || 'another process'} has this conversation open and would write its old title back; `
   + 'rename it once that process has ended';
-
-/* The records at the end of transcript or rollout `file`, oldest first; [] when it cannot be read. */
-function tailRecords(file) {
-  let text = '';
-  let fd;
-  try {
-    fd = fs.openSync(file, 'r');
-    const size = fs.fstatSync(fd).size, len = Math.min(size, TAIL_BYTES);
-    const b = Buffer.alloc(len);
-    const n = fs.readSync(fd, b, 0, len, size - len);
-    text = b.toString('utf8', 0, n);
-  } catch (_) { return []; } finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) { /* closed */ } } }
-  const out = [];
-  for (const line of text.split('\n')) {
-    if (line[0] !== '{') continue;
-    try { const r = JSON.parse(line); if (r && typeof r === 'object') out.push(r); } catch (_) { /* a line cut at the start of the tail */ }
-  }
-  return out;
-}
 /* The text a user record holds when the user typed it: '' for a tool's result, a meta record, a side chain's. */
 function typedText(r) {
   if (!r || r.type !== 'user' || r.isMeta === true || r.isSidechain === true || !r.message) return '';
@@ -129,7 +117,9 @@ function typedText(r) {
   if (!Array.isArray(c) || c.some((b) => b && b.type === 'tool_result')) return '';
   return c.filter((b) => b && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n');
 }
-const typedByUser = (text) => !!String(text || '').trim() && !supervisorOf(text) && !notTyped(text) && !senderOf(text) && !taskNoticeOf(text);
+/* A message a wake-up or a scheduled task sent is no more the user's words than another conversation's
+   (chat/src/timer-line.js). */
+const typedByUser = (text) => !!String(text || '').trim() && !supervisorOf(text) && !notTyped(text) && !senderOf(text) && !taskNoticeOf(text) && !isTimerMessage(text);
 /* Going back from a call over messages' texts (`textAt(j)`, j down from `from`): when the user typed the latest one
    that speaks for the user, -1 when that is one a supervisor passed on, or 0 when there is none. */
 function typedBefore(from, textAt, timeAt) {
@@ -142,9 +132,10 @@ function typedBefore(from, textAt, timeAt) {
 }
 
 /*
- * The Bash call in Claude Code transcript `file` that ran retitle.py for `want` ({ title, asked, suggest }), no older
- * than SEEN_MS and not in `used`: { id, at, typedAt }, typedAt when the user typed the latest message before it that
- * speaks for the user, or -1 or 0 as typedBefore gives it; or null.
+ * The Bash or PowerShell call in Claude Code transcript `file` that ran retitle.py or retitle.js for `want` ({ title,
+ * asked, suggest }), its command read the way that tool's shell reads it (shellDialect()), no older than SEEN_MS and
+ * not in `used`: { id, at, typedAt }, typedAt when the user typed the latest message before it that speaks for the
+ * user, or -1 or 0 as typedBefore gives it; or null.
  */
 function transcriptCall(file, want, { now = Date.now(), used = new Set() } = {}) {
   const recs = tailRecords(file);
@@ -154,8 +145,11 @@ function transcriptCall(file, want, { now = Date.now(), used = new Set() } = {})
     const at = Date.parse(r.timestamp);
     if (!(at > 0) || now - at > SEEN_MS) continue;
     const blocks = r.message && Array.isArray(r.message.content) ? r.message.content : [];
-    const hit = blocks.find((b) => b && b.type === 'tool_use' && b.name === 'Bash' && b.input && typeof b.input.command === 'string'
-      && !used.has(b.id) && commandCalls(b.input.command).some((c) => c.title === want.title && c.asked === want.asked && c.suggest === want.suggest));
+    const hit = blocks.find((b) => {
+      if (!b || b.type !== 'tool_use' || used.has(b.id)) return false;
+      const command = shellCommand('claude', b.name, b.input);
+      return command !== null && commandCalls(command, shellDialect('claude', b.name)).some((c) => c.title === want.title && c.asked === want.asked && c.suggest === want.suggest);
+    });
     if (!hit) continue;
     const typedAt = typedBefore(i - 1, (j) => typedText(recs[j]), (j) => Date.parse(recs[j].timestamp));
     return { id: String(hit.id || ''), at, typedAt };
@@ -165,20 +159,29 @@ function transcriptCall(file, want, { now = Date.now(), used = new Set() } = {})
 
 /* How a Codex rollout names the work plan server's set_title tool, and the tools that run a shell command. */
 const MCP_NAMESPACE = 'mcp__work_plan';
-const SHELLS = new Set(['exec_command', 'shell', 'local_shell', 'container.exec']);
-/* A shell command's text from its call's arguments: a list such as ['bash', '-lc', script] gives the script. */
-function commandText(args) {
+const SHELLS = new Set(['exec_command', 'shell_command', 'shell', 'local_shell', 'container.exec']);
+/*
+ * The script shell call `name` runs, from its arguments, and how its shell reads it on `platform`: { text, dialect },
+ * or null when it runs none a shell here reads. A list runs its script as listScript() gives it. A string runs in the
+ * shell exec_command's `shell` names, else in the user's default shell (shellDialect()); Codex runs one whose `shell`
+ * it does not know in cmd.exe on Windows and in /bin/sh elsewhere.
+ */
+function commandText(name, args, platform) {
   const c = args && (args.cmd !== undefined ? args.cmd : args.command);
-  if (Array.isArray(c)) return c.length >= 3 && /^-l?c$/.test(String(c[1])) ? String(c[2]) : c.map(String).join(' ');
-  return typeof c === 'string' ? c : '';
+  if (Array.isArray(c)) return listScript(c);
+  if (typeof c !== 'string') return null;
+  if (typeof args.shell !== 'string' || !args.shell) return { text: c, dialect: shellDialect('codex', name, platform) };
+  const dialect = programDialect(args.shell) || (platform === 'win32' ? '' : 'posix');
+  return dialect ? { text: c, dialect } : null;
 }
 
 /*
  * The call in Codex rollout `file` that asked for `want` ({ title, asked, suggest }): the set_title tool's or a shell
- * command's that ran retitle.py, no older than SEEN_MS and not in `used`. { id, at, typedAt } as transcriptCall gives it,
- * typedAt from the user messages Codex records (event_msg user_message), or null.
+ * command's that ran retitle.py or retitle.js, read as its shell on `platform` reads it (commandText()), no older than
+ * SEEN_MS and not in `used`. { id, at, typedAt } as transcriptCall gives it, typedAt from the user messages Codex
+ * records (event_msg user_message), or null.
  */
-function rolloutCall(file, want, { now = Date.now(), used = new Set() } = {}) {
+function rolloutCall(file, want, { now = Date.now(), used = new Set(), platform = process.platform } = {}) {
   const recs = tailRecords(file);
   for (let i = recs.length - 1; i >= 0; i--) {
     const r = recs[i];
@@ -192,8 +195,9 @@ function rolloutCall(file, want, { now = Date.now(), used = new Set() } = {}) {
     try { args = typeof p.arguments === 'string' ? JSON.parse(p.arguments) : p.arguments || {}; } catch (_) { args = {}; }
     if (!args || typeof args !== 'object') args = {};
     const tool = (p.name === 'set_title' && p.namespace === MCP_NAMESPACE) || p.name === `${MCP_NAMESPACE}__set_title`;
+    const run = !tool && SHELLS.has(p.name) ? commandText(p.name, args, platform) : null;
     const made = tool ? args.title === want.title && (args.asked === true) === want.asked && (args.suggest === true) === want.suggest
-      : SHELLS.has(p.name) && commandCalls(commandText(args)).some((c) => c.title === want.title && c.asked === want.asked && c.suggest === want.suggest);
+      : !!run && commandCalls(run.text, run.dialect).some((c) => c.title === want.title && c.asked === want.asked && c.suggest === want.suggest);
     if (!made) continue;
     const userText = (j) => {
       const e = recs[j].type === 'event_msg' && recs[j].payload && typeof recs[j].payload === 'object' ? recs[j].payload : null;
@@ -205,17 +209,6 @@ function rolloutCall(file, want, { now = Date.now(), used = new Set() } = {}) {
   return null;
 }
 
-function writeJson(file, body) {
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(tmp, JSON.stringify(body), { mode: 0o600 });
-    fs.renameSync(tmp, file);
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
-    throw e;
-  }
-}
-
 function cleanTitle(title, strip) {
   let t = String(title == null ? '' : title);
   try { t = String(strip ? strip(t) : t); } catch (_) { /* as it is */ }
@@ -223,13 +216,15 @@ function cleanTitle(title, strip) {
 }
 
 /* `synthetic` marks a message a plugin added; one `held` behind the running turn comes again once a turn takes it up. */
-const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && ev.held !== true && !supervisorOf(ev.text) && !notTyped(ev.text) && !senderOf(ev.text) && !taskNoticeOf(ev.text);
+const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && ev.held !== true && !supervisorOf(ev.text) && !notTyped(ev.text) && !senderOf(ev.text) && !taskNoticeOf(ev.text) && !isTimerMessage(ev.text);
 /* A message a supervisor passed on for the user, which speaks for the user without being the user's own words. */
 const relayed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && ev.held !== true && !!supervisorOf(ev.text);
 
 /*
  * deps:
- *   engine              optional: 'opencode' (the default), 'claude' or 'codex', whose conversations' requests this takes
+ *   engine              optional: 'opencode', 'claude', 'codex' or 'antigravity', whose conversations' requests this takes;
+ *                       the default engine's (src/engines/registry.js isDefault) when not given. For an engine none of
+ *                       those is, it takes none, and says so in the log
  *   dir()               that agent's plans folder; requests are in its retitle/ folder
  *   ids()               the conversations open in this window
  *   rename(id, title)   Promise: renames the conversation, in OpenCode and in this window
@@ -244,6 +239,8 @@ const relayed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== tr
  *   rolloutOf(id)       optional, for Codex: the path of a conversation's rollout, or ''. With it the request of a
  *                       conversation this window does not show is taken once it has waited OTHERS_WAIT_MS, confirmed
  *                       from its rollout (rolloutCall)
+ *   platform            optional: process.platform's value for the machine the conversations run on; that one by
+ *                       default
  *   inHost(id), openUnshown(id), letGo(id)  optional: whether the conversation host has the conversation open with no
  *                       window showing it, Promise of opening it here with no page (src/host/session-manager.js
  *                       openUnshown), and letting go of it here again once its request is answered. With them the folder is read all the time, and such a conversation's request is
@@ -257,9 +254,12 @@ function createRetitles(deps) {
   const now = deps.now || Date.now;
   const confirmMs = deps.confirmMs == null ? CONFIRM_MS : deps.confirmMs;
   const folder = () => path.join(deps.dir(), DIR);
-  const engine = Object.prototype.hasOwnProperty.call(ENGINES, deps.engine || 'opencode') ? (deps.engine || 'opencode') : 'opencode';
+  const engine = deps.engine === undefined || deps.engine === '' ? engineRegistry.defaultEngine().id : String(deps.engine);
+  const platform = deps.platform || process.platform;
   const pollMs = deps.pollMs || (engine === 'codex' ? CODEX_POLL_MS : POLL_MS);
   const spec = ENGINES[engine];
+  if (!spec) log(`title requests of ${engine} conversations are not taken: no engine here is ${engine}`);
+  if (!spec || spec.renames === false) return { track: () => () => {}, opened() {}, scan() {}, take: async () => {}, watching: () => false, dispose() {} };
   /* id -> the set_title calls seen in it lately: [{ title, asked, suggest, at, typedAt }], newest last, typedAt as
      typedNow() gave it when the call was seen. */
   const calls = new Map();
@@ -312,9 +312,16 @@ function createRetitles(deps) {
     if (!ev || typeof ev !== 'object' || ev.type !== 'toolCall') return [];
     const name = String(ev.name || '');
     const input = ev.input && typeof ev.input === 'object' ? ev.input : {};
-    if (engine === 'claude') return name === 'Bash' && typeof input.command === 'string' ? commandCalls(input.command) : [];
-    /* Codex reports a shell command as the shell tool's call, which may run retitle.py. */
-    if (engine === 'codex' && name === 'shell') return typeof input.command === 'string' ? commandCalls(input.command) : [];
+    if (engine === 'claude') {
+      const command = shellCommand('claude', name, input);
+      return command === null ? [] : commandCalls(command, shellDialect('claude', name));
+    }
+    /* Codex reports a shell command as the shell tool's call, which may run retitle.py: its command is the line of
+       words Codex started the shell with, the script among them (lineScript()). */
+    if (engine === 'codex' && name === 'shell') {
+      const run = typeof input.command === 'string' ? lineScript(input.command) : null;
+      return run ? commandCalls(run.text, run.dialect) : [];
+    }
     if (engine === 'codex' ? name !== 'work_plan_set_title' : !TOOL.test(name)) return [];
     return typeof input.title === 'string' ? [{ title: input.title, asked: input.asked === true, suggest: input.suggest === true }] : [];
   };
@@ -391,11 +398,11 @@ function createRetitles(deps) {
       earlier.set(id, (earlier.get(id) || []).filter((c) => !same(c, want)));
     } else {
       const file = transcriptOf(id);
-      seen = file ? callIn(file, want, { now: now(), used }) : null;
+      seen = file ? callIn(file, want, { now: now(), used, platform }) : null;
       for (const ms of ranRetries) {
         if (seen || !file || gone) break;
         await sleep(ms);
-        seen = callIn(file, want, { now: now(), used });
+        seen = callIn(file, want, { now: now(), used, platform });
       }
       if (!seen) return refused(unseen);
       used.add(seen.id);
@@ -472,7 +479,7 @@ function createRetitles(deps) {
       try { r = here || !where ? await answer(body, here, { opened: alone }) : refused(held(spec.agent, where.slice(0, 120))); }
       finally { if (alone && typeof deps.letGo === 'function') { try { deps.letGo(body.sessionId); } catch (_) { /* it goes when its time is up */ } } }
       log(`retitle of ${body.sessionId}: ${r.outcome}${r.reason ? ` (${r.reason})` : ''}`);
-      try { writeJson(path.join(dir, `${m[1]}.result.json`), { format: FORMAT, key: m[1], ...r, at: now() }); } catch (e) { log(`writing the retitle answer failed: ${(e && e.message) || e}`); }
+      try { writeAtomic(path.join(dir, `${m[1]}.result.json`), JSON.stringify({ format: FORMAT, key: m[1], ...r, at: now() }), 0o600); } catch (e) { log(`writing the retitle answer failed: ${(e && e.message) || e}`); }
       try { fs.unlinkSync(claimed); } catch (_) { /* gone */ }
     } finally {
       busy.delete(name);
@@ -527,4 +534,4 @@ function createRetitles(deps) {
   };
 }
 
-module.exports = { createRetitles, commandCalls, cleanTitle, transcriptCall, rolloutCall, held, DIR, ASKED_MS, OTHERS_WAIT_MS, POLL_MS, CODEX_POLL_MS };
+module.exports = { createRetitles, typedMessage: typed, typedByUser, commandCalls, cleanTitle, transcriptCall, rolloutCall, held, DIR, ASKED_MS, OTHERS_WAIT_MS, POLL_MS, CODEX_POLL_MS };

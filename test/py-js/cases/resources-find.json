@@ -1,0 +1,60 @@
+{
+ "module": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "calls": [
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "path": "/a"
+     },
+     "x",
+     {
+      "path": "/b"
+     },
+     {
+      "path": "/b"
+     }
+    ],
+    "/b"
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "path": "/a"
+     }
+    ],
+    "/c"
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [],
+    "/a"
+   ]
+  },
+  {
+   "function": "find",
+   "args": [
+    [
+     {
+      "path": 1
+     }
+    ],
+    1
+   ]
+  }
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

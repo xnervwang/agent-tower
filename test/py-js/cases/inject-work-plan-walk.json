@@ -1,0 +1,1185 @@
+{
+ "module": "inject-work-plan",
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "calls": [
+  {
+   "function": "numbered",
+   "args": [
+    [
+     {
+      "title": "Port the parser",
+      "state": "done"
+     },
+     {
+      "title": "Ship the release",
+      "state": "doing",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "Building the  installer\nnow",
+      "children": [
+       {
+        "title": "Sign the build",
+        "state": "todo"
+       },
+       {
+        "title": "Upload",
+        "state": "done"
+       },
+       {
+        "title": "Write notes",
+        "state": "doing",
+        "note": "half way"
+       }
+      ]
+     },
+     {
+      "title": "Ask about the name",
+      "state": "waiting",
+      "waitingOn": "user",
+      "question": "Which name do you want?",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "n"
+     }
+    ],
+    ""
+   ]
+  },
+  {
+   "function": "numbered",
+   "args": [
+    [
+     {
+      "title": "a"
+     },
+     "b"
+    ],
+    "4.2"
+   ]
+  },
+  {
+   "function": "numbered",
+   "args": [
+    "not a list",
+    "1"
+   ]
+  },
+  {
+   "function": "index_of",
+   "args": [
+    [
+     {
+      "title": "Port the parser",
+      "state": "done"
+     },
+     {
+      "title": "Ship the release",
+      "state": "doing",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "Building the  installer\nnow",
+      "children": [
+       {
+        "title": "Sign the build",
+        "state": "todo"
+       },
+       {
+        "title": "Upload",
+        "state": "done"
+       },
+       {
+        "title": "Write notes",
+        "state": "doing",
+        "note": "half way"
+       }
+      ]
+     },
+     {
+      "title": "Ask about the name",
+      "state": "waiting",
+      "waitingOn": "user",
+      "question": "Which name do you want?",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "n"
+     },
+     {
+      "title": "Wait for CI",
+      "state": "waiting",
+      "waitingOn": "build",
+      "since": "2020-01-01T00:00:00Z",
+      "note": "hidden"
+     },
+     {
+      "title": "Decide the layout",
+      "state": "discussing",
+      "waitingOn": "user",
+      "question": "Grid or list?"
+     },
+     {
+      "title": "Later",
+      "state": "parked"
+     },
+     {
+      "title": "Unsaid wait",
+      "state": "waiting"
+     },
+     {
+      "title": "Closed parent",
+      "state": "dropped",
+      "children": [
+       {
+        "title": "Open child",
+        "state": "todo"
+       }
+      ]
+     },
+     {
+      "title": "   ",
+      "state": "todo"
+     },
+     "not a row",
+     {
+      "title": "Plain todo",
+      "state": "todo",
+      "note": "not shown"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "index_of",
+   "args": [
+    [
+     {
+      "title": "a",
+      "children": [
+       {
+        "title": "b"
+       }
+      ]
+     }
+    ],
+    "3"
+   ]
+  },
+  {
+   "function": "index_of",
+   "args": [
+    [
+     {
+      "title": "a"
+     }
+    ],
+    "",
+    {
+     "9": {
+      "title": "kept"
+     }
+    }
+   ]
+  },
+  {
+   "function": "shown",
+   "args": [
+    {
+     "title": "x",
+     "state": "todo"
+    }
+   ]
+  },
+  {
+   "function": "shown",
+   "args": [
+    {
+     "title": " ",
+     "state": "todo"
+    }
+   ]
+  },
+  {
+   "function": "shown",
+   "args": [
+    {
+     "title": "x",
+     "state": "done"
+    }
+   ]
+  },
+  {
+   "function": "shown",
+   "args": [
+    {
+     "title": "x",
+     "state": "done",
+     "children": [
+      {
+       "title": "y"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "shown",
+   "args": [
+    {
+     "title": "x",
+     "state": "done",
+     "children": [
+      {
+       "title": "y",
+       "state": "done"
+      },
+      "z"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "shown",
+   "args": [
+    {
+     "state": "todo"
+    }
+   ]
+  },
+  {
+   "function": "shown",
+   "args": [
+    "x"
+   ]
+  },
+  {
+   "function": "open_below",
+   "args": [
+    {
+     "title": "Ship the release",
+     "state": "doing",
+     "since": "2020-01-01T00:00:00+00:00",
+     "note": "Building the  installer\nnow",
+     "children": [
+      {
+       "title": "Sign the build",
+       "state": "todo"
+      },
+      {
+       "title": "Upload",
+       "state": "done"
+      },
+      {
+       "title": "Write notes",
+       "state": "doing",
+       "note": "half way"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "open_below",
+   "args": [
+    {
+     "title": "Closed parent",
+     "state": "dropped",
+     "children": [
+      {
+       "title": "Open child",
+       "state": "todo"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "open_below",
+   "args": [
+    {
+     "title": "x",
+     "state": "done"
+    }
+   ]
+  },
+  {
+   "function": "any_open",
+   "args": [
+    [
+     {
+      "title": "Port the parser",
+      "state": "done"
+     },
+     {
+      "title": "Ship the release",
+      "state": "doing",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "Building the  installer\nnow",
+      "children": [
+       {
+        "title": "Sign the build",
+        "state": "todo"
+       },
+       {
+        "title": "Upload",
+        "state": "done"
+       },
+       {
+        "title": "Write notes",
+        "state": "doing",
+        "note": "half way"
+       }
+      ]
+     },
+     {
+      "title": "Ask about the name",
+      "state": "waiting",
+      "waitingOn": "user",
+      "question": "Which name do you want?",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "n"
+     },
+     {
+      "title": "Wait for CI",
+      "state": "waiting",
+      "waitingOn": "build",
+      "since": "2020-01-01T00:00:00Z",
+      "note": "hidden"
+     },
+     {
+      "title": "Decide the layout",
+      "state": "discussing",
+      "waitingOn": "user",
+      "question": "Grid or list?"
+     },
+     {
+      "title": "Later",
+      "state": "parked"
+     },
+     {
+      "title": "Unsaid wait",
+      "state": "waiting"
+     },
+     {
+      "title": "Closed parent",
+      "state": "dropped",
+      "children": [
+       {
+        "title": "Open child",
+        "state": "todo"
+       }
+      ]
+     },
+     {
+      "title": "   ",
+      "state": "todo"
+     },
+     "not a row",
+     {
+      "title": "Plain todo",
+      "state": "todo",
+      "note": "not shown"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "any_open",
+   "args": [
+    [
+     {
+      "state": "done"
+     },
+     "x",
+     {
+      "state": "dropped",
+      "children": [
+       {
+        "state": "done"
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "function": "any_open",
+   "args": [
+    [
+     {}
+    ]
+   ]
+  },
+  {
+   "function": "any_open",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "counts",
+   "args": [
+    [
+     {
+      "title": "Port the parser",
+      "state": "done"
+     },
+     {
+      "title": "Ship the release",
+      "state": "doing",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "Building the  installer\nnow",
+      "children": [
+       {
+        "title": "Sign the build",
+        "state": "todo"
+       },
+       {
+        "title": "Upload",
+        "state": "done"
+       },
+       {
+        "title": "Write notes",
+        "state": "doing",
+        "note": "half way"
+       }
+      ]
+     },
+     {
+      "title": "Ask about the name",
+      "state": "waiting",
+      "waitingOn": "user",
+      "question": "Which name do you want?",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "n"
+     },
+     {
+      "title": "Wait for CI",
+      "state": "waiting",
+      "waitingOn": "build",
+      "since": "2020-01-01T00:00:00Z",
+      "note": "hidden"
+     },
+     {
+      "title": "Decide the layout",
+      "state": "discussing",
+      "waitingOn": "user",
+      "question": "Grid or list?"
+     },
+     {
+      "title": "Later",
+      "state": "parked"
+     },
+     {
+      "title": "Unsaid wait",
+      "state": "waiting"
+     },
+     {
+      "title": "Closed parent",
+      "state": "dropped",
+      "children": [
+       {
+        "title": "Open child",
+        "state": "todo"
+       }
+      ]
+     },
+     {
+      "title": "   ",
+      "state": "todo"
+     },
+     "not a row",
+     {
+      "title": "Plain todo",
+      "state": "todo",
+      "note": "not shown"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "counts",
+   "args": [
+    [
+     {
+      "state": true
+     },
+     {
+      "state": 1
+     },
+     {
+      "state": "todo"
+     },
+     {
+      "title": "none"
+     },
+     {
+      "state": null
+     },
+     {
+      "state": "1"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "counts",
+   "args": [
+    [
+     {
+      "state": "todo"
+     }
+    ],
+    {
+     "todo": 2,
+     "done": 1
+    }
+   ]
+  },
+  {
+   "function": "counts",
+   "args": [
+    [
+     {
+      "state": []
+     }
+    ]
+   ]
+  },
+  {
+   "function": "unsaid",
+   "args": [
+    [
+     {
+      "title": "Done row",
+      "state": "done"
+     },
+     {
+      "title": "Waits for a conversation",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "4D000000-0000-4000-8000-000000000004",
+       "title": "Review   the\nparser change, which takes a long while to read through and to answer"
+      }
+     },
+     {
+      "title": "Waits for one with no title",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "codex:thread_0123"
+      }
+     },
+     {
+      "title": "Waits for an open row",
+      "state": "waiting",
+      "waitingOn": "other",
+      "awaits": {
+       "row": "5"
+      }
+     },
+     {
+      "title": "Waits for the done row",
+      "state": "waiting",
+      "waitingOn": "other",
+      "awaits": {
+       "row": "1"
+      }
+     },
+     {
+      "title": "Open one",
+      "state": "todo",
+      "children": [
+       {
+        "title": "Under it",
+        "state": "waiting",
+        "waitingOn": "other",
+        "awaits": {
+         "row": "9.9"
+        }
+       }
+      ]
+     },
+     {
+      "title": "Not waiting but names a row",
+      "state": "todo",
+      "awaits": {
+       "row": "1"
+      }
+     },
+     {
+      "title": "Bad awaits",
+      "state": "waiting",
+      "waitingOn": "someone",
+      "awaits": {
+       "row": "0"
+      }
+     },
+     {
+      "title": "Empty row target",
+      "state": "waiting",
+      "waitingOn": "other",
+      "awaits": {
+       "row": "10"
+      }
+     },
+     {}
+    ]
+   ]
+  },
+  {
+   "function": "unsaid",
+   "args": [
+    [
+     {
+      "state": "waiting",
+      "children": [
+       {
+        "state": "waiting",
+        "waitingOn": "x"
+       }
+      ]
+     }
+    ],
+    "2"
+   ]
+  },
+  {
+   "function": "freed",
+   "args": [
+    [
+     {
+      "title": "Done row",
+      "state": "done"
+     },
+     {
+      "title": "Waits for a conversation",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "4D000000-0000-4000-8000-000000000004",
+       "title": "Review   the\nparser change, which takes a long while to read through and to answer"
+      }
+     },
+     {
+      "title": "Waits for one with no title",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "codex:thread_0123"
+      }
+     },
+     {
+      "title": "Waits for an open row",
+      "state": "waiting",
+      "waitingOn": "other",
+      "awaits": {
+       "row": "5"
+      }
+     },
+     {
+      "title": "Waits for the done row",
+      "state": "waiting",
+      "waitingOn": "other",
+      "awaits": {
+       "row": "1"
+      }
+     },
+     {
+      "title": "Open one",
+      "state": "todo",
+      "children": [
+       {
+        "title": "Under it",
+        "state": "waiting",
+        "waitingOn": "other",
+        "awaits": {
+         "row": "9.9"
+        }
+       }
+      ]
+     },
+     {
+      "title": "Not waiting but names a row",
+      "state": "todo",
+      "awaits": {
+       "row": "1"
+      }
+     },
+     {
+      "title": "Bad awaits",
+      "state": "waiting",
+      "waitingOn": "someone",
+      "awaits": {
+       "row": "0"
+      }
+     },
+     {
+      "title": "Empty row target",
+      "state": "waiting",
+      "waitingOn": "other",
+      "awaits": {
+       "row": "10"
+      }
+     },
+     {}
+    ],
+    {
+     "1": {
+      "state": "done"
+     },
+     "5": {
+      "state": "todo"
+     },
+     "10": {}
+    }
+   ]
+  },
+  {
+   "function": "freed",
+   "args": [
+    [
+     {
+      "state": "waiting",
+      "awaits": {
+       "row": "1"
+      }
+     }
+    ],
+    {},
+    "3"
+   ]
+  },
+  {
+   "function": "freed",
+   "args": [
+    [
+     {
+      "state": "waiting",
+      "awaits": {
+       "row": "1"
+      }
+     }
+    ],
+    {
+     "1": {
+      "state": "dropped"
+     }
+    }
+   ],
+   "kwargs": {
+    "prefix": "4"
+   }
+  },
+  {
+   "function": "rows",
+   "args": [
+    [
+     {
+      "title": "Port the parser",
+      "state": "done"
+     },
+     {
+      "title": "Ship the release",
+      "state": "doing",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "Building the  installer\nnow",
+      "children": [
+       {
+        "title": "Sign the build",
+        "state": "todo"
+       },
+       {
+        "title": "Upload",
+        "state": "done"
+       },
+       {
+        "title": "Write notes",
+        "state": "doing",
+        "note": "half way"
+       }
+      ]
+     },
+     {
+      "title": "Ask about the name",
+      "state": "waiting",
+      "waitingOn": "user",
+      "question": "Which name do you want?",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "n"
+     },
+     {
+      "title": "Wait for CI",
+      "state": "waiting",
+      "waitingOn": "build",
+      "since": "2020-01-01T00:00:00Z",
+      "note": "hidden"
+     },
+     {
+      "title": "Decide the layout",
+      "state": "discussing",
+      "waitingOn": "user",
+      "question": "Grid or list?"
+     },
+     {
+      "title": "Later",
+      "state": "parked"
+     },
+     {
+      "title": "Unsaid wait",
+      "state": "waiting"
+     },
+     {
+      "title": "Closed parent",
+      "state": "dropped",
+      "children": [
+       {
+        "title": "Open child",
+        "state": "todo"
+       }
+      ]
+     },
+     {
+      "title": "   ",
+      "state": "todo"
+     },
+     "not a row",
+     {
+      "title": "Plain todo",
+      "state": "todo",
+      "note": "not shown"
+     }
+    ],
+    1767225600
+   ]
+  },
+  {
+   "function": "rows",
+   "args": [
+    [
+     {
+      "title": "Port the parser",
+      "state": "done"
+     },
+     {
+      "title": "Ship the release",
+      "state": "doing",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "Building the  installer\nnow",
+      "children": [
+       {
+        "title": "Sign the build",
+        "state": "todo"
+       },
+       {
+        "title": "Upload",
+        "state": "done"
+       },
+       {
+        "title": "Write notes",
+        "state": "doing",
+        "note": "half way"
+       }
+      ]
+     },
+     {
+      "title": "Ask about the name",
+      "state": "waiting",
+      "waitingOn": "user",
+      "question": "Which name do you want?",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "n"
+     },
+     {
+      "title": "Wait for CI",
+      "state": "waiting",
+      "waitingOn": "build",
+      "since": "2020-01-01T00:00:00Z",
+      "note": "hidden"
+     },
+     {
+      "title": "Decide the layout",
+      "state": "discussing",
+      "waitingOn": "user",
+      "question": "Grid or list?"
+     },
+     {
+      "title": "Later",
+      "state": "parked"
+     },
+     {
+      "title": "Unsaid wait",
+      "state": "waiting"
+     },
+     {
+      "title": "Closed parent",
+      "state": "dropped",
+      "children": [
+       {
+        "title": "Open child",
+        "state": "todo"
+       }
+      ]
+     },
+     {
+      "title": "   ",
+      "state": "todo"
+     },
+     "not a row",
+     {
+      "title": "Plain todo",
+      "state": "todo",
+      "note": "not shown"
+     }
+    ],
+    1767225600
+   ],
+   "kwargs": {
+    "limit": 3
+   }
+  },
+  {
+   "function": "rows",
+   "args": [
+    [
+     {
+      "title": "Port the parser",
+      "state": "done"
+     },
+     {
+      "title": "Ship the release",
+      "state": "doing",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "Building the  installer\nnow",
+      "children": [
+       {
+        "title": "Sign the build",
+        "state": "todo"
+       },
+       {
+        "title": "Upload",
+        "state": "done"
+       },
+       {
+        "title": "Write notes",
+        "state": "doing",
+        "note": "half way"
+       }
+      ]
+     },
+     {
+      "title": "Ask about the name",
+      "state": "waiting",
+      "waitingOn": "user",
+      "question": "Which name do you want?",
+      "since": "2020-01-01T00:00:00+00:00",
+      "note": "n"
+     },
+     {
+      "title": "Wait for CI",
+      "state": "waiting",
+      "waitingOn": "build",
+      "since": "2020-01-01T00:00:00Z",
+      "note": "hidden"
+     },
+     {
+      "title": "Decide the layout",
+      "state": "discussing",
+      "waitingOn": "user",
+      "question": "Grid or list?"
+     },
+     {
+      "title": "Later",
+      "state": "parked"
+     },
+     {
+      "title": "Unsaid wait",
+      "state": "waiting"
+     },
+     {
+      "title": "Closed parent",
+      "state": "dropped",
+      "children": [
+       {
+        "title": "Open child",
+        "state": "todo"
+       }
+      ]
+     },
+     {
+      "title": "   ",
+      "state": "todo"
+     },
+     "not a row",
+     {
+      "title": "Plain todo",
+      "state": "todo",
+      "note": "not shown"
+     }
+    ],
+    1767225600,
+    0
+   ]
+  },
+  {
+   "function": "rows",
+   "args": [
+    [
+     {
+      "title": "Done row",
+      "state": "done"
+     },
+     {
+      "title": "Waits for a conversation",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "4D000000-0000-4000-8000-000000000004",
+       "title": "Review   the\nparser change, which takes a long while to read through and to answer"
+      }
+     },
+     {
+      "title": "Waits for one with no title",
+      "state": "waiting",
+      "waitingOn": "session",
+      "awaits": {
+       "session": "codex:thread_0123"
+      }
+     },
+     {
+      "title": "Waits for an open row",
+      "state": "waiting",
+      "waitingOn": "other",
+      "awaits": {
+       "row": "5"
+      }
+     },
+     {
+      "title": "Waits for the done row",
+      "state": "waiting",
+      "waitingOn": "other",
+      "awaits": {
+       "row": "1"
+      }
+     },
+     {
+      "title": "Open one",
+      "state": "todo",
+      "children": [
+       {
+        "title": "Under it",
+        "state": "waiting",
+        "waitingOn": "other",
+        "awaits": {
+         "row": "9.9"
+        }
+       }
+      ]
+     },
+     {
+      "title": "Not waiting but names a row",
+      "state": "todo",
+      "awaits": {
+       "row": "1"
+      }
+     },
+     {
+      "title": "Bad awaits",
+      "state": "waiting",
+      "waitingOn": "someone",
+      "awaits": {
+       "row": "0"
+      }
+     },
+     {
+      "title": "Empty row target",
+      "state": "waiting",
+      "waitingOn": "other",
+      "awaits": {
+       "row": "10"
+      }
+     },
+     {}
+    ],
+    null
+   ],
+   "kwargs": {
+    "index": {
+     "5": {
+      "title": "Given",
+      "state": "done"
+     }
+    }
+   }
+  },
+  {
+   "function": "rows",
+   "args": [
+    [],
+    1767225600
+   ]
+  },
+  {
+   "function": "below",
+   "args": [
+    [
+     {
+      "title": "Sign the build",
+      "state": "todo"
+     },
+     {
+      "title": "Upload",
+      "state": "done"
+     },
+     {
+      "title": "Write notes",
+      "state": "doing",
+      "note": "half way"
+     }
+    ],
+    1,
+    [],
+    1767225600,
+    "2",
+    [
+     1
+    ],
+    [
+     0
+    ]
+   ]
+  },
+  {
+   "function": "below",
+   "args": [
+    [
+     {
+      "title": "Sign the build",
+      "state": "todo"
+     },
+     {
+      "title": "Upload",
+      "state": "done"
+     },
+     {
+      "title": "Write notes",
+      "state": "doing",
+      "note": "half way"
+     }
+    ],
+    2,
+    [],
+    1767225600,
+    "2",
+    [
+     0
+    ],
+    [
+     5
+    ],
+    {}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,135 @@
+{
+ "module": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "calls": [
+  {
+   "function": "git",
+   "args": [
+    [
+     "rev-parse",
+     "--is-inside-work-tree"
+    ],
+    "{ROOT}/main"
+   ]
+  },
+  {
+   "function": "git",
+   "args": [
+    [
+     "rev-parse",
+     "--show-toplevel"
+    ],
+    "{ROOT}/no-such"
+   ]
+  },
+  {
+   "function": "git",
+   "args": [
+    [
+     "no-such-command"
+    ],
+    "{ROOT}"
+   ]
+  },
+  {
+   "function": "worktree_of",
+   "args": [
+    "{ROOT}/main"
+   ]
+  },
+  {
+   "function": "worktree_of",
+   "args": [
+    "{ROOT}/wt"
+   ]
+  },
+  {
+   "function": "worktree_of",
+   "args": [
+    "{ROOT}/main/sub"
+   ]
+  },
+  {
+   "function": "worktree_of",
+   "args": [
+    "{ROOT}/plain"
+   ]
+  },
+  {
+   "function": "check_kind",
+   "args": [
+    "{ROOT}/main",
+    null
+   ]
+  },
+  {
+   "function": "check_kind",
+   "args": [
+    "{ROOT}/wt",
+    "worktree"
+   ]
+  },
+  {
+   "function": "check_kind",
+   "args": [
+    "{ROOT}/wt",
+    null
+   ]
+  },
+  {
+   "function": "check_kind",
+   "args": [
+    "{ROOT}/plain",
+    null
+   ]
+  },
+  {
+   "function": "check_kind",
+   "args": [
+    "{ROOT}/plain",
+    "dir"
+   ]
+  },
+  {
+   "function": "check_kind",
+   "args": [
+    "{ROOT}/main/a.txt",
+    null
+   ]
+  },
+  {
+   "function": "check_kind",
+   "args": [
+    "{ROOT}/main/a.txt",
+    "file"
+   ]
+  },
+  {
+   "function": "check_kind",
+   "args": [
+    "{ROOT}/main/a.txt",
+    "dir"
+   ]
+  }
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ],
+ "files": {
+  "main/.git/HEAD": "ref: refs/heads/main\n",
+  "main/.git/objects/.keep": "",
+  "main/.git/refs/heads/.keep": "",
+  "main/.git/worktrees/wt/HEAD": "ref: refs/heads/wt\n",
+  "main/.git/worktrees/wt/commondir": "../..\n",
+  "main/.git/worktrees/wt/gitdir": "{ROOT}/wt/.git\n",
+  "wt/.git": "gitdir: {ROOT}/main/.git/worktrees/wt\n",
+  "wt/a.txt": "a",
+  "main/a.txt": "a",
+  "main/sub/keep.txt": "x",
+  "plain/keep.txt": "x"
+ }
+}

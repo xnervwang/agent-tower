@@ -1,0 +1,18 @@
+{
+  "id": "claude-start-pills",
+  "what": "A Claude Code page's model and mode buttons while VS Code's modal box asks whether Claude Code trusts the folder and no program has started, as the Claude Code panel's new look draws them: the model button reads 'Model' in the quiet ink with no effort while no model is known, and names the model the conversation's pick names once one is; the mode button reads 'Mode' in the quiet ink, Manual's icon hidden in its room and the word moved back by half of it, with the tooltip 'The mode shows when Claude Code is ready', and shows only after 3 seconds; once the folder is trusted and the program is switched to auto mode the mode button goes from 'Mode' to 'Auto' without reading 'Manual' between, in Default Dark Modern and Default Light Modern",
+  "steps": [
+    "claude-start-pills"
+  ],
+  "looks": [
+    "claude-start-pills-01-dark",
+    "claude-start-pills-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

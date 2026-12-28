@@ -1,0 +1,13 @@
+{
+  "id": "host-window-launch",
+  "what": "Two windows of one conversation host whose Claude Code channels start the program differently: after one window changes a Claude Code setting, which has it configure the host again, neither window's conversation has its program stopped, and the host logs each window's launch",
+  "steps": [
+    "host-window-launch"
+  ],
+  "looks": [
+    "host-window-launch-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

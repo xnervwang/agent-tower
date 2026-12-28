@@ -52,9 +52,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const rowScript = html.indexOf(`<script nonce="${nonce}" src="webview:/ext/src/page/session-row.js">`);
     const pageScript = html.indexOf(`<script nonce="${nonce}" src="webview:/ext/src/page/session-list-page.js">`);
     const pageStyle = html.indexOf('href="webview:/ext/src/page/session-list-page.css"'), rowStyle = html.indexOf('href="webview:/ext/src/page/session-row.css"');
-    eq([!!nonce && rowScript > 0 && pageScript > rowScript, pageStyle > 0 && rowStyle > pageStyle,
-      view.webview.options.enableScripts, view.webview.options.localResourceRoots.map((u) => u.path)], [true, true, true, ['/ext/src/page']],
-    'the page loads its script after the one that draws a row, each with a nonce, and its style before the row\'s, from this extension\'s page folder, and nothing else');
+    const palette = html.indexOf('href="webview:/ext/chat/media/palette.css"');
+    eq([!!nonce && rowScript > 0 && pageScript > rowScript, palette > 0 && pageStyle > palette && rowStyle > pageStyle, (html.match(/<link /g) || []).length,
+      view.webview.options.enableScripts, view.webview.options.localResourceRoots.map((u) => u.path)], [true, true, 3, true, ['/ext/src/page', '/ext/chat/media']],
+    'the page loads its script after the one that draws a row, each with a nonce, and its style before the row\'s, from this extension\'s page folder, after each agent\'s colours from the chat pages\' folder, and nothing else');
     const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
     eq(/^html \{ scrollbar-color: auto; \}$/m.test(css), true,
       'the list\'s page gets the thin scroll bar of VS Code\'s views');
@@ -99,11 +100,27 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         const words = page.agentTowerSessionRow.stripeWords;
         eq([words({ stripe: 'closed', runs: true }), words({ stripe: 'closed', runs: false }), words({ stripe: 'closed' }),
           words({ stripe: 'here', runs: true }), words({ stripe: 'elsewhere', runs: true }), words({ stripe: '', runs: true }), words({})],
-        ['Closed here lately, still running', 'Closed here lately', 'Closed here lately', 'Open in this window', 'Open somewhere else', '', ''],
-        'the grey stripe of a conversation closed here lately says when its turn or background work is still running, and only then');
+        ['', '', '', 'Open in this window', 'Open somewhere else', '', ''],
+        'only a stripe drawn has a hover: open in this window or somewhere else; a conversation closed here lately has no stripe, whether or not it still runs');
         const rowSrc = fs.readFileSync(path.join(root, 'src', 'page', 'session-row.js'), 'utf8');
         eq([/r\._p\.stripe\.title = stripeWords\(row\);/.test(rowSrc), /stripe\.title = STRIPE_WORDS\[/.test(rowSrc)], [true, false],
           'a row\'s stripe takes its hover from stripeWords(), so the side list and the chat pages\' history list both say it');
+      }
+      {
+        /* The agents the New bar's menu and New Conversation in This Group offer: those that can start conversations, of
+           the ones the model offers (agentTower.sessions.newConversationAgents), all of them in a model without the list. */
+        const of = (m) => (typeof page.newAgentsOf === 'function' ? Array.from(page.newAgentsOf(m), (x) => x.id) : null);
+        const srcs = [{ id: 'claude-code', create: ['tab'] }, { id: 'codex', create: ['tab'] }, { id: 'x', create: [] }, { id: 'opencode', create: ['sidebar'] }];
+        eq([of({ sources: srcs }), of({ sources: srcs, newSources: ['opencode', 'claude-code'] }), of({ sources: srcs, newSources: ['x'] }), of({})],
+          [['claude-code', 'codex', 'opencode'], ['claude-code', 'opencode'], [], []],
+          'the menus offer the agents that can start conversations, of those the model offers, in the model\'s order');
+        const src = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+        eq([/function openAgentMenu\((?:again = false)?\) \{\s*const srcs = newAgentsOf\(model\);/.test(src), /const agentItems = \(\) => newAgentsOf\(model\)\.map\(/.test(src)], [true, true],
+          'the New bar\'s agent menu and the agent submenu of New Conversation in This Group both take their agents from it');
+        eq([/function openAgentMenu\(again = false\) \{[\s\S]*?\{ agents: \(\) => openAgentMenu\(true\) \}\);\s*[\s\S]*?if \(!again\) send\(\{ kind: 'agentsWanted' \}\);/.test(src),
+          /function openGroupMenu\(head, e, again = false\) \{[\s\S]*?const offers = items\.some\(\(it\) => it\.name === 'newInGroup'\);[\s\S]*?agents: offers \? \(\) => openGroupMenu\(head, e, true\) : null[\s\S]*?if \(offers && !again\) send\(\{ kind: 'agentsWanted' \}\);/.test(src),
+          /if \(pendingGroupRename\) startRenameGroup\(pendingGroupRename\);[\s\S]{0,200}?if \(cm && cm\.agents && cm\.agentsKey !== agentsKey\(\)\) cm\.agents\(\);\s*\}/.test(src)], [true, true, true],
+          'opening either menu has the window look for the agents\' programs again, and a menu of them that is open is drawn again once the agents it offers change');
       }
       {
         /* The row's drawings are the page's own: the same paths under the same names. */
@@ -125,8 +142,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         eq(listed.map((r) => page.statusOf(r)), ['needs', 'working', 'completed', 'completed', 'needs', 'working'],
           'a conversation waiting on the user is Needs input even while it runs, one running is Working, and every other one Completed');
         eq([asIs(page.filterCounts(listed, () => true)), asIs(page.filterCounts(listed, (r) => r.s !== 'opencode-plus')), asIs(page.filterCounts([], () => true))],
-          [{ active: 3, needs: 1, working: 1, completed: 2, open: 1, closed: 3, pinned: 1 }, { active: 2, needs: 1, working: 1, completed: 1, open: 1, closed: 2, pinned: 1 },
-            { active: 0, needs: 0, working: 0, completed: 0, open: 0, closed: 0, pinned: 0 }],
+          [{ active: 3, needs: 1, working: 1, completed: 2, open: 1, closed: 3, pinned: 1, scheduled: 0 }, { active: 2, needs: 1, working: 1, completed: 1, open: 1, closed: 2, pinned: 1, scheduled: 0 },
+            { active: 0, needs: 0, working: 0, completed: 0, open: 0, closed: 0, pinned: 0, scheduled: 0 }],
           'the menu counts each conversation once, leaves archived ones out, and counts only the agents shown; Active is Needs input, Working and unread together');
         const kept = (f, front = '') => listed.slice(0, 5).filter((r) => page.keeps(r, page.filterOf(f), r.key === front)).map((r) => r.key).join('');
         eq([kept(null), kept({ active: true }), kept({ active: true }, 'c'), kept({ statuses: ['completed'] }), kept({ statuses: ['needs', 'working'] }),
@@ -134,12 +151,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
           kept({ statuses: ['working'], pinned: true }), kept({ tabs: ['open', 'closed'] })],
         ['wruca', 'wru', 'wruc', 'uc', 'wr', 'wuc', 'uc', 'wru', 'c', '', 'wruc'],
         'with nothing chosen every row stays; Active keeps the active ones and the one in front whatever else is chosen; the statuses, the tabs and Pinned each keep a row with one of their choices, and must all agree; an archived row stays only with nothing chosen');
+        const clocks = [{ key: 'p', s: 'codex', alarm: true }, { key: 'q', s: 'codex' }, { key: 'z', s: 'codex', alarm: true, archived: true },
+          { key: 's', s: 'codex', alarm: true, pinned: true, runs: true }, { key: 't', s: 'claude', pinned: true }];
+        const keptOf = (f) => clocks.filter((r) => page.keeps(r, page.filterOf(f), false)).map((r) => r.key).join('');
+        eq([keptOf({ scheduled: true }), keptOf({ scheduled: true, pinned: true }), keptOf({ scheduled: true, statuses: ['completed'] }), page.filterCounts(clocks, () => true).scheduled,
+          page.chosenOf(page.filterOf({ scheduled: true, pinned: true }))], ['ps', 's', 'p', 2, 2],
+        'Scheduled keeps the rows that draw the alarm clock, archived ones apart, must agree with the other choices as Pinned does, and counts them');
         eq(['all', 'open', 'running', 'needs', 'pinned', 'bogus', undefined, { active: 'yes', statuses: ['working', 'bogus', 'needs', 'working'], tabs: 'open', pinned: 1 }]
           .map((f) => asIs(page.filterOf(f))),
-        [{ active: false, statuses: [], tabs: [], pinned: false }, { active: false, statuses: [], tabs: ['open'], pinned: false },
-          { active: false, statuses: ['working'], tabs: [], pinned: false }, { active: false, statuses: ['needs'], tabs: [], pinned: false },
-          { active: false, statuses: [], tabs: [], pinned: true }, { active: false, statuses: [], tabs: [], pinned: false },
-          { active: false, statuses: [], tabs: [], pinned: false }, { active: false, statuses: ['needs', 'working'], tabs: [], pinned: false }],
+        [{ active: false, statuses: [], tabs: [], pinned: false, scheduled: false }, { active: false, statuses: [], tabs: ['open'], pinned: false, scheduled: false },
+          { active: false, statuses: ['working'], tabs: [], pinned: false, scheduled: false }, { active: false, statuses: ['needs'], tabs: [], pinned: false, scheduled: false },
+          { active: false, statuses: [], tabs: [], pinned: true, scheduled: false }, { active: false, statuses: [], tabs: [], pinned: false, scheduled: false },
+          { active: false, statuses: [], tabs: [], pinned: false, scheduled: false }, { active: false, statuses: ['needs', 'working'], tabs: [], pinned: false, scheduled: false }],
         'a saved filter is read back checked, in the menu\'s order; one saved as a single name is the same choice in the menu');
         eq([page.chosenOf(page.filterOf(null)), page.chosenOf(page.filterOf({ active: true, statuses: ['needs', 'completed'], tabs: ['open'], pinned: true }))], [0, 5],
           'the button counts the choices that are on');
@@ -150,14 +173,30 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       }
       {
         /* The rows of a section while the pointer holds them: the order they are drawn in, a new row where the model puts
-           it, and a row that opened or closed since it was drawn at its place among the rows of its kind, the others
-           left where they are. */
+           it, and a row that moved to another layer since it was drawn at its place in that layer, the others left
+           where they are. */
         const rowsOf = (spec) => spec.split(' ').map((k) => ({ key: k.replace(/^-/, ''), depth: k.startsWith('-') ? 1 : 0 }));
         const held = (drawn, model, moving) => page.heldOrder(drawn.split(' '), rowsOf(model), moving).map((r) => (r.depth ? '-' : '') + r.key).join(' ');
         eq([held('a b c d', 'b a n c d'), held('o1 o2 c1 c2 c3', 'o1 c2 o2 c1 c3', ['o2']), held('o1 c1 c2 c3', 'c3 o1 c1 c2', ['c3']),
           held('o1 o2 c1 c2 c3', 'o1 c2 o2 c1 c3', []), held('a -a1 b -b1', 'b -b1 a -a1 n'), held('b -b1 a -a1', 'a -a1 b -b1', ['b'])],
         ['a b n c d', 'o1 c1 o2 c2 c3', 'c3 o1 c1 c2', 'o1 o2 c1 c2 c3', 'a -a1 b -b1 n', 'a -a1 b -b1'],
-        'with the order held (heldOrder), the rows keep the order they are drawn in and a new one goes where the model puts it; one that closed goes among the closed rows, and one that opened among the open ones, while the others stay put, even one the model has moved since (c2); a sub-agent moves with its row');
+        'with the order held (heldOrder), the rows keep the order they are drawn in and a new one goes where the model puts it; one that moved to another layer goes where the model puts it, while the others stay put, even one the model has moved since (c2); a sub-agent moves with its row');
+        const R = require(path.join(root, 'src', 'session-rules.js'));
+        eq(['here', 'elsewhere', 'live', 'closed', '', undefined].map((stripe) => page.layerOfRow({ stripe })), [0, 1, 1, 2, 2, 2],
+          'the page reads a row\'s layer from its stripe: open here first, then open elsewhere or run in the background, then the rest');
+        const combos = [];
+        for (const here of [false, true]) for (const elsewhere of [[], [{ label: 'x' }]]) for (const live of [false, true]) for (const closedAt of [0, 5]) combos.push({ key: 'k', here, elsewhere, live, closedAt });
+        eq(combos.filter((r) => page.layerOfRow({ stripe: R.stripeOf(r) }) !== R.layerOf(r)), [],
+          'for every mix of open here, open elsewhere, run in the background and counted closed, the layer the page reads from the stripe is the one the rules put the row in');
+        const drawnAs = new Map([['a', 'here'], ['b', 'elsewhere'], ['c', 'live'], ['d', 'closed'], ['e', ''], ['f', 'elsewhere'], ['g', 'here']].map(([key, stripe]) => [key, { key, stripe }]));
+        eq(page.turnedOf((k) => drawnAs.get(k) || null, [['a', 'elsewhere'], ['b', 'live'], ['c', 'closed'], ['d', ''], ['e', 'here'], ['f', 'elsewhere'], ['g', 'live'], ['n', 'here']]
+          .map(([key, stripe]) => ({ key, stripe }))), ['a', 'c', 'e', 'g'],
+        'the rows that turned while held are those whose layer changed: closed here but open elsewhere, no longer run, opened here, closed here but still run; not one gone from open elsewhere to run in the background, nor one not drawn yet');
+        const stripes = { h1: 'here', h2: 'elsewhere', e1: 'elsewhere', e2: 'live', c1: '', c2: '' };
+        const model = rowsOf('h1 e2 e1 h2 c2 c1').map((r) => Object.assign(r, { stripe: stripes[r.key] }));
+        const drawnRows = new Map(['h1', 'h2', 'e1', 'e2', 'c1', 'c2'].map((k) => [k, { key: k, stripe: { h1: 'here', h2: 'here', e1: 'elsewhere', e2: 'elsewhere', c1: '', c2: '' }[k] }]));
+        eq(page.heldOrder('h1 h2 e1 e2 c1 c2'.split(' '), model, page.turnedOf((k) => drawnRows.get(k) || null, model)).map((r) => r.key).join(' '), 'h1 e1 e2 h2 c1 c2',
+          'held, a row whose tab closed here while another window has it moves at once to where the model puts it among the second layer, and the others stay put: one gone from open elsewhere to run in the background (e2), and one with a new message (c2)');
       }
       const hex = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
       const dimmed = (fg, bg, least) => {
@@ -169,6 +208,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         [[59, 4.62], [72, 4.66], [70, 10.02], [70, 5.49], [99, 4.66]],
       'a dimmed title keeps 4.5:1 against the list');
       eq([Math.round(page.contrastOf([255, 255, 255], [0, 0, 0]) * 100) / 100, page.contrastOf([24, 24, 24], [24, 24, 24])], [21, 1], 'contrastOf() gives 21 for white on black and 1 for a colour on itself');
+      const notice = 'OpenCode was not found. Download it with the button here, or set the path of the one you have in agentTower.chat.opencode.path.';
+      const parts = typeof page.noteParts === 'function' ? page.noteParts(notice) : [];
+      const brokenAt = (ps) => ps.map((x) => (x.wbr ? '|' : x.text)).join('');
+      eq([brokenAt(parts), parts.map((x) => x.text || '').join('') === notice, brokenAt(typeof page.noteParts === 'function' ? page.noteParts('Claude Code 2.1.358 is not supported yet.') : [])],
+        ['OpenCode was not found. Download it with the button here, or set the path of the one you have in agentTower.|chat.|opencode.|path.', true,
+          'Claude Code 2.1.358 is not supported yet.'],
+        'a note under the New bar may break a setting\'s name after each of its dots, its words unchanged, and nowhere else: not after a sentence\'s full stop nor inside a version');
     }
     view.say({ kind: 'ready' });
     await wait(0);
@@ -194,6 +240,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       hidden.hide();
       changed.fire();
       eq([asks, hidden.badge && hidden.badge.value], [0, 4], 'a hidden view takes its badge from the list\'s counts and does not ask for the model');
+    }
+    {
+      /* After a reload with the side bar closed VS Code has not made the list's view: the never-shown tree view of its
+         container carries the count until it is made, and again once it is gone; never both, as the bar adds them up. */
+      const changed = new fake.EventEmitter();
+      const counted = { sections: [], counts: { all: 5, needs: 3 }, sources: [] };
+      const quiet = { model: () => counted, counts: () => counted.counts, onDidChange: changed.event, schedule: () => {} };
+      const counter = { badge: undefined };
+      const lv = new V.SessionListView(vscode, { list: quiet, extensionUri: vscode.Uri.file('/ext'), counter });
+      changed.fire();
+      const before = counter.badge;
+      const shown = viewOf(vscode);
+      lv.resolveWebviewView(shown);
+      changed.fire();
+      const onView = [counter.badge, shown.badge && shown.badge.value];
+      shown.gone();
+      eq([before, onView, counter.badge && counter.badge.value], [{ value: 3, tooltip: '3 conversations need you' }, [undefined, 3], 3],
+        'before the list\'s view is made its count is on the never-shown view, on the list\'s view once it is made, and back when it is gone');
     }
     view.show();
     await wait(0);
@@ -229,6 +293,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'each message of the page goes to the list; keys must be strings, the hourglass is on only for on: true, and a click\'s number is passed only when it is an integer');
     eq([view.sent, v.selection], [[{ type: 'startRenameGroup', groupId: 'g1' }, { type: 'startRenameGroup', groupId: 'g2' }], ['k1']],
       'a new group is put up for naming at once, and the selection is kept');
+    {
+      /* A menu that offers the agents for a new conversation opening on the page: the list has the window look for their
+         programs again. */
+      asked.length = 0;
+      list.wantAgents = rec('wantAgents');
+      await say({ kind: 'agentsWanted' });
+      delete list.wantAgents;
+      eq(asked, [['wantAgents']], 'a menu of the agents opening on the page has the list look for their programs again');
+    }
     /* A create the page numbered is answered once it is done, failed too, so that the page's New bar starts others
        again (session-list-page.js startNew); not before. */
     {
@@ -335,6 +408,47 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await s.commands.reopenClosedConversation();
     eq(control.state.commands.filter((c) => c[0] !== 'setContext'), [['workbench.action.reopenClosedEditor']],
       'with no closed conversation to reopen, Ctrl+Shift+T reopens the editor VS Code would have');
+    s.dispose();
+  }
+
+  /* ── The window's look for the agents' programs, which the list asks for as a menu of the agents opens ── */
+  {
+    const { vscode } = fake.create();
+    vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(tmp('ws-agents-wanted')) }];
+    const entries = [];
+    const registry = { entries, get: (id) => (entries.find((e) => e.id === id) || {}).source || null };
+    const context = { workspaceState: fake.memento(), globalState: fake.memento(), extensionUri: vscode.Uri.file('/ext') };
+    const shared = tmp('shared-agents-wanted');
+    let looked = 0;
+    const s = H.startSessionList({ vscode, context, registry, say: () => {}, trusted: () => true, shared: (n) => path.join(shared, n),
+      planOf: () => ({ plan: null }), openElsewhere: async () => 'nowhere', lookForAgents: () => { looked++; return Promise.resolve(); } }, { tickMs: 3600e3 });
+    if (typeof s.list.wantAgents === 'function') await s.list.wantAgents();
+    eq(looked, 1, 'the window gives the list its look for the agents\' programs');
+    s.dispose();
+  }
+
+  /* ── agentTower.sessions.newConversationAgents, read by the window and followed as soon as it changes ── */
+  {
+    const { vscode, control } = fake.create();
+    vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(tmp('ws-new-agents')) }];
+    const entries = [];
+    const registry = { entries, get: (id) => (entries.find((e) => e.id === id) || {}).source || null };
+    const context = { workspaceState: fake.memento(), globalState: fake.memento(), extensionUri: vscode.Uri.file('/ext') };
+    const shared = tmp('shared-new-agents');
+    const s = H.startSessionList({ vscode, context, registry, say: () => {}, trusted: () => true, shared: (n) => path.join(shared, n),
+      planOf: () => ({ plan: null }), openElsewhere: async () => 'nowhere' }, { tickMs: 3600e3 });
+    const mk = (id) => ({ protocol: 1, id, label: id, features: ['sessions'], onDidChangeSessions: new fake.EventEmitter().event, listSessions: async () => ({ sessions: [], cursor: null }),
+      sessionActions: { open: ['tab'], create: ['tab'], rename: false, delete: false, own: [] }, runSessionAction: async () => ({ results: [] }), sessionForTab: () => null });
+    for (const id of ['claude-code', 'codex']) entries.push({ id, source: mk(id) });
+    await s.list.refresh();
+    const before = [s.list.model().newSource, s.list.model().newSources];
+    let drawn = 0;
+    s.list.onDidChange(() => { drawn++; });
+    control.state.config['agentTower.sessions.newConversationAgents'] = { claude: false };
+    control.changeConfig(['agentTower.sessions.newConversationAgents']);
+    await wait(800);
+    eq([before, [s.list.model().newSource, s.list.model().newSources], drawn > 0], [['claude-code', ['claude-code', 'codex']], ['codex', ['codex']], true],
+      'the window reads the setting, and a change to it draws the New bar and its menus again at once, with the agent turned off left out');
     s.dispose();
   }
 };

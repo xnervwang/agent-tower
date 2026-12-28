@@ -20,15 +20,16 @@ const { STYLES } = require('../../src/ui/page-files');
 const vm = require('../../src/ui/view-model');
 const M = require('../../../src/engines/claude/mapper');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const SHEET = rulesOf(read('claude-row-look.css'));
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(chatText.style());
 const DIFF = rulesOf(read('claude-diff-colors.css'));
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const STATE = `${PG} .tool-head > .tool-state`;
 const OPENS = ':is(.fetched-open, [data-opens])';
 const LINK_POINTED = `${PG} .tool-head > .tool-state${OPENS}:hover`;

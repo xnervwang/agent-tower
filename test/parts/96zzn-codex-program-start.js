@@ -67,7 +67,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     let started = '';
     try { const c = await engine.createSession(base, {}); started = c.id ? 'started' : 'no id'; c.dispose(); } catch (e) { started = String((e && e.message) || e); } finally { await engine.dispose(); }
     const none = await tryStart({ name: 'Codex', program: '', args: [], env: {} });
-    eq([started, none.code, /^Codex is not installed: .*Install OpenAI's Codex extension, or codex with npm install -g @openai\/codex, or set "program" in a channel of the agentTower\.chat\.codex\.channels setting/.test(none.message)],
+    eq([started, none.code, /^Codex is not installed: .*Install Codex with Agent Tower: Install an Agent, which runs OpenAI's install script \(.+\), or install OpenAI's Codex extension, or set "program" in a channel of the agentTower\.chat\.codex\.channels setting/.test(none.message)],
       ['started', 'notFound', true],
       'a channel naming a program found on PATH starts it, and with no codex program at all the engine says how to install one or where to name it');
   }

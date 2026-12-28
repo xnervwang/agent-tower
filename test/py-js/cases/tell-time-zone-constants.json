@@ -1,0 +1,20 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "get": "ZONE_FILE"
+  },
+  {
+   "get": "ZONE_DIR"
+  },
+  {
+   "get": "ZONE_DIRS"
+  },
+  {
+   "get": "REPEAT_TOKENS"
+  }
+ ]
+}

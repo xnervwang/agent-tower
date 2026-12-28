@@ -1,0 +1,13 @@
+{
+  "id": "codex-slash-no-commands",
+  "what": "A Codex page's \"/\" menu with nothing matching the words after the slash stays open and says No commands, as Codex's composer does",
+  "steps": [
+    "cx-composer-menu"
+  ],
+  "looks": [
+    "cx-composer-slash-none"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

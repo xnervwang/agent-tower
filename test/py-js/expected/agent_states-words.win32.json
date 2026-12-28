@@ -1,0 +1,80 @@
+{
+ "calls": [
+  {
+   "value": "idle, or not open in any window"
+  },
+  {
+   "value": "idle, or not open in any window"
+  },
+  {
+   "value": "waiting for the user to approve Bash in its window"
+  },
+  {
+   "value": "waiting for the user to approve a tool in its window"
+  },
+  {
+   "value": "waiting for the user to approve a tool in its window"
+  },
+  {
+   "value": "waiting for the user to approve 7 in its window"
+  },
+  {
+   "value": "waiting for the user to approve True in its window"
+  },
+  {
+   "value": "waiting for the user to answer a question in its window"
+  },
+  {
+   "value": "waiting for the user in its window"
+  },
+  {
+   "value": "waiting for the user in its window"
+  },
+  {
+   "value": "waiting for the user in its window"
+  },
+  {
+   "value": "waiting for the user in its window"
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'bool' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": "working"
+  },
+  {
+   "value": "running background work"
+  },
+  {
+   "value": "idle, reply not read by the user"
+  },
+  {
+   "value": "idle"
+  },
+  {
+   "value": "idle"
+  },
+  {
+   "value": "idle, reply not read by the user"
+  },
+  {
+   "value": "idle"
+  },
+  {
+   "value": "idle, reply not read by the user"
+  },
+  {
+   "message": "'activity'",
+   "raised": "KeyError"
+  }
+ ]
+}

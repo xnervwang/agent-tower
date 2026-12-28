@@ -58,17 +58,20 @@ const context = {
 const AGENT = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode' };
 const started = async (command, arg) => {
   const from = control.state.progress.length;
+  const fromSaid = control.state.said.length;
   await control.state.handlers[command](arg);
   const title = control.state.progress.slice(from).map((o) => String(o.title || '')).find((t) => /^Starting a new /.test(t)) || '';
   const m = /^Starting a new (.+) conversation$/.exec(title);
-  return m ? AGENT[m[1]] || m[1] : `none: ${title}`;
+  /* An agent whose program is not found here asks how to install it, naming it, in place of starting (src/host/agent-install.js). */
+  const asked = control.state.said.slice(fromSaid).map((x) => /^(.+) is not installed\.$/.exec(x.message)).find(Boolean);
+  return m ? AGENT[m[1]] || m[1] : asked ? AGENT[asked[1]] || asked[1] : `none: ${title}`;
 };
 
 test("a new conversation that names no agent starts the New bar's agent, and the core gets the settings' agent for the bar", async () => {
   control.state.config['agentTower.chat.engine'] = 'opencode';
-  control.state.config['agentTower.chat.model'] = 'claude/sonnet';
+  control.state.config['agentTower.chat.claudeNewConversationModel'] = 'sonnet';
   extension.activate(context, { core });
-  assert.deepStrictEqual(bar.defaults, ['opencode'], "at activation the core is given the engine setting's agent, which the model setting does not change");
+  assert.deepStrictEqual(bar.defaults, ['opencode'], "at activation the core is given the engine setting's agent, which a model set for another agent's new conversations does not change");
   bar.agent = 'codex';
   tell();
   assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex', 'the context key follows the bar as it changes');
@@ -97,7 +100,7 @@ test('setting agentTower.chat.engine to an agent picks it on the New bar, and au
   control.setConfig('agentTower.chat.engine', 'auto');
   assert.deepStrictEqual(bar.chosen, ['claude-code']);
   assert.strictEqual(bar.defaults[bar.defaults.length - 1], 'opencode', 'the default given to the core is the agent auto found: OpenCode, as no program is on PATH');
-  control.setConfig('agentTower.chat.model', 'fake/fake-large');
+  control.setConfig('agentTower.chat.openCodeNewConversationModel', 'fake/fake-large');
   assert.deepStrictEqual(bar.chosen, ['claude-code'], 'a model setting picks no agent');
 });
 

@@ -29,8 +29,8 @@
  * claude-settings.js), and in auto mode the line squares the box's top corners. That docked line is read on its own
  * (readDocked). It must sit as claude-permission-mode.js docks it, a .cl-mode-line just before the box in the dock.
  * Its edge matches the box's edge at rest and with the focus in the box (in high contrast the line keeps the contrast
- * border); its top corners are 12px and it has no edge at its bottom. The box under it has square top corners and its
- * own 12px corners at its foot (claude-mode-line-dock.css).
+ * border); its top corners are 12px and its bottom has no border. The box under it has square top corners and its
+ * own 12px bottom corners (claude-mode-line-dock.css).
  *
  * And the context ring with 6% of the window in use: on a Claude Code or OpenCode page as the panel's new look draws its
  * ring, strokes of 1.75px on a circle 6px across, the track the text colour at 16% (the contrast border 0.75px in high
@@ -43,6 +43,7 @@ const os = require('os');
 const path = require('path');
 const { kit } = require('./t1-menu');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -57,14 +58,14 @@ const LOOK_SLACK = 4;
 const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
 /* A Claude Code page's orange, the extension icon's, and its deeper orange in a light theme; in high contrast its ring
    is drawn in that orange too, written out there (claude-composer-footer.css --ring-mark). */
-const ORANGE = [255, 138, 91];
-const CLAY = [195, 84, 34];
+const ORANGE = palette.rgb(palette.colour('claude-code', 'icon'));
+const CLAY = palette.rgb(palette.colour('claude-code', 'deep'));
 /* OpenCode's blue, the bottom right block of Agent Tower's mark, and the deeper blue a light theme takes. */
-const OC_BLUE = [90, 169, 255];
-const OC_DEEP = [42, 120, 204];
+const OC_BLUE = palette.rgb(palette.colour('opencode', 'icon'));
+const OC_DEEP = palette.rgb(palette.colour('opencode', 'deep'));
 /* A Codex page's green, the lower left block of Agent Tower's mark, and the deep green a light theme takes. */
-const CX_GREEN = [61, 214, 140];
-const CX_DEEP = [20, 127, 78];
+const CX_GREEN = palette.rgb(palette.colour('codex', 'icon'));
+const CX_DEEP = palette.rgb(palette.colour('codex', 'deep'));
 /* The colour each page draws its own marks in, in theme `which`, as its focused box's edge. */
 function brandOf(agent, which) {
   if (agent === 'claude') return which === 'light' ? CLAY : ORANGE;
@@ -270,6 +271,11 @@ async function run(t) {
   const START_MODE = 'claude.initialPermissionMode';
   const startWas = await call(`return vscode.workspace.getConfiguration("agentTower.chat").inspect("${START_MODE}").globalValue;`);
   const startIn = (v) => call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${START_MODE}", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;`, v);
+  /* An OpenCode page's modes, pinned for the step to those it offers with agentTower.chat.opencode.askPermissions on
+     (off by default): Ask before edits, and Edit automatically, whose look the step checks. */
+  const ASKS = 'opencode.askPermissions';
+  const asksWas = await call(`return vscode.workspace.getConfiguration("agentTower.chat").inspect("${ASKS}").globalValue;`);
+  const asksIn = (v) => call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${ASKS}", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;`, v);
   const codexWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = async (which) => {
@@ -328,6 +334,7 @@ async function run(t) {
     await k.setting('agentTower.chat.codex.channels',
       [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(standDir, 'codex.jsonl'), CODEX_HOME: codexHome } }]);
     await startIn('manual');
+    await asksIn(true);
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, 'composer look: the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
     await clear();
@@ -438,14 +445,14 @@ async function run(t) {
         /* The pictures: each page in each theme with the focus in the box; on a Claude Code page in Dark Modern the box
            at rest and in plan mode too. */
         const edgeWords = agent === 'claude' && which !== 'hc' ? `a thin ${which === 'light' ? 'darker, clay-coloured orange' : 'orange'} edge`
-          : agent === 'opencode' && which !== 'hc' ? `a thin ${which === 'light' ? 'medium blue (#2a78cc)' : 'light sky blue (#5aa9ff)'} edge`
-          : agent === 'codex' && which !== 'hc' ? `a thin ${which === 'light' ? 'deep green (#147f4e)' : 'bright mint green (#3dd68c)'} edge` : `a thin edge in the theme's ${which === 'hc' ? 'orange focus colour, two pixels wide' : which === 'light' ? 'blue focus colour' : 'accent, a brighter blue than its focus colour (the send button\'s blue)'}`;
+          : agent === 'opencode' && which !== 'hc' ? `a thin ${which === 'light' ? `medium blue (${palette.colour('opencode', 'deep')})` : `light sky blue (${palette.colour('opencode', 'icon')})`} edge`
+          : agent === 'codex' && which !== 'hc' ? `a thin ${which === 'light' ? `deep green (${palette.colour('codex', 'deep')})` : `bright mint green (${palette.colour('codex', 'icon')})`} edge` : `a thin edge in the theme's ${which === 'hc' ? 'orange focus colour, two pixels wide' : which === 'light' ? 'blue focus colour' : 'accent, a brighter blue than its focus colour (the send button\'s blue)'}`;
         const ground = which === 'hc' ? 'black like the page, with' : which === 'light' ? 'white like the page, with' : 'a dark grey a little lighter than the page, with';
         await f.evaluate(readBox, { focus: true }).catch(() => null);
         await picture(`${agent} ${which}`, `A new ${NAMES[agent]} conversation's chat tab in ${THEME_NAMES[which]}, a little under 400 pixels wide, empty, beside an empty editor group. At the bottom the message box with the caret in it: ${ground} ${edgeWords} all round, its corners clearly rounded, and no shadow or glow around it. The row of buttons under the text is inside the box. ${agent === 'codex' ? '' : `The small context ring among the buttons is a thin circle with a short ${agent === 'claude' ? (which === 'light' ? 'clay-coloured' : 'orange') : 'blue'} stroke at its top, the rest of it faint. `}No dialog covers or dims the page.`);
         if (agent === 'claude' && which === 'dark') {
           await f.evaluate(readBox, { focus: false }).catch(() => null);
-          await picture('claude dark rest', 'The same Claude Code chat tab in Dark Modern with the focus out of the message box: the box a dark grey a little lighter than the page, its edge a faint thin grey line all round with no orange in it (the send button keeps its faint orange), no shadow around it.');
+          await picture('claude dark rest', 'The same Claude Code chat tab in Dark Modern with the focus out of the message box: the box a dark grey a little lighter than the page, its edge a faint thin line all round with a little of Claude\'s orange in it, a dim warm brown far fainter than the bright orange edge it has with the focus in it (the send button keeps its faint orange), no shadow around it.');
           await f.evaluate((v) => { const s = document.getElementById('mode'); if (s && [...s.options].some((o) => o.value === v)) { s.dataset.testWas = s.value; s.value = v; } }, 'plan').catch(() => {});
           await picture('claude dark plan', 'The same Claude Code chat tab in Dark Modern, the mode in use plan mode, with the focus out of the message box: the box a dark grey a little lighter than the page, its thin edge a dull blue grey, bluer than a plain grey line but far fainter than a bright blue, and no shadow around it.');
           await f.evaluate(() => { const s = document.getElementById('mode'); if (s && s.dataset.testWas !== undefined) { s.value = s.dataset.testWas; delete s.dataset.testWas; } }).catch(() => {});
@@ -459,6 +466,7 @@ async function run(t) {
     await call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', themeWas === undefined ? null : themeWas).catch(() => {});
     await k.putBack(claudeWas).catch(() => {});
     await startIn(startWas === undefined ? null : startWas).catch(() => {});
+    await asksIn(asksWas === undefined ? null : asksWas).catch(() => {});
     await k.setting('agentTower.chat.codex.channels', codexWas).catch(() => {});
   }
 }

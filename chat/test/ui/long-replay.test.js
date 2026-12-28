@@ -16,9 +16,10 @@ const fs = require('fs');
 const path = require('path');
 const nodeVm = require('vm');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The source of the page's function that starts with `head`, up to its closing brace at the same indent. */
 function fnSource(head) {
@@ -208,7 +209,8 @@ test('chat.js makes a reset\'s rows with makeRows and takes the extension\'s mes
   for (const x of ['applyHead(m.head)', 'noteAsks();', 'holdRow(at, reading.offset)', 'showLatest();', 'scrollEnd();', 'drawnOnce = true;']) {
     assert.ok(branch.indexOf(x) > branch.indexOf('makeRows('), `${x} comes after the rows are made`);
   }
-  assert.match(PAGE, /window\.addEventListener\('message', \(e\) => gate\.put\(e\.data \|\| \{\}\)\);\n\s*function takeMessage\(m\) \{/, 'every message goes through the gate');
+  assert.match(PAGE, /window\.addEventListener\('message', \(e\) => \{\n\s*const m = e\.data \|\| \{\};\n\s*const took = P\.viewTaken\(m\);\n\s*if \(took\) api\.postMessage\(took\);\n(?:\s*\/\*[^*]*\*\/\n)?\s*if \(m\.type === 'sendTaken'\) \{ sendTaken\(m\.id\); return; \}\n\s*if \(m\.type === 'draftNow'\) \{ draftNow\(\); return; \}\n\s*gate\.put\(m\);\n\s*\}\);\n\s*function takeMessage\(m\) \{/,
+    'every message goes through the gate, but for the answer to a message sent from the box and the ask to save the draft now, which change no row');
   assert.match(fnSource('function showStaged(until, through) {'), /if \(!staged\.lastChild \|\| makingRows\) return false;/, 'no staged row goes in while the rows are made');
   assert.match(fnSource('function drawFrame() {'), /frame = 0;\n(\s*\/\*[^*]*\*\/\n)?\s*if \(makingRows\) return;/, 'nor does a frame draw them meanwhile');
   assert.match(fnSource('function makeRows(items, done) {'), /budget: SLICE_MS,/, 'a slice has the frame budget the staged rows have');

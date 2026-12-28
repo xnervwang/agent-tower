@@ -1,0 +1,18 @@
+{
+  "id": "first-model-choice",
+  "what": "With no model set for new OpenCode conversations and none used last, the first message of a new OpenCode conversation asks for a model in VS Code's picker (Choose a model): dismissed, the message is not sent, its words go back to the box and a notice says why; picked, the message goes on it, no setting is written, and the next new OpenCode conversation starts on that model without asking, at agentTower.chat.engine auto too",
+  "steps": [
+    "shared-page"
+  ],
+  "looks": [
+    "pt09-choose-model"
+  ],
+  "settings": [
+    "agentTower.chat.openCodeNewConversationModel",
+    "agentTower.chat.engine"
+  ],
+  "commands": [
+    "agentTower.chat.newOpenCodeConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,10 @@
+{
+ "files": {
+  "chat/resources/claude-code/bb000000-0000-4000-8000-0000000000b2.json": "{\n  \"format\": 1,\n  \"resources\": [\n    {\n      \"path\": \"{ROOT}/data\",\n      \"kind\": \"dir\",\n      \"added\": \"<masked>\",\n      \"machine\": \"{HOSTNAME}\",\n      \"stat\": {\n        \"dev\": \"<masked>\",\n        \"ino\": \"<masked>\"\n      },\n      \"note\": \"n\",\n      \"from\": \"aa000000-0000-4000-8000-0000000000a1\"\n    },\n    {\n      \"path\": \"{ROOT}/real.txt\",\n      \"kind\": \"file\",\n      \"added\": \"<masked>\",\n      \"machine\": \"{HOSTNAME}\",\n      \"stat\": {\n        \"dev\": \"<masked>\",\n        \"ino\": \"<masked>\"\n      },\n      \"from\": \"aa000000-0000-4000-8000-0000000000a1\"\n    }\n  ]\n}\n",
+  "data/keep.txt": "x",
+  "real.txt": "x"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "moved 2 resources to bb000000-0000-4000-8000-0000000000b2\n"
+}

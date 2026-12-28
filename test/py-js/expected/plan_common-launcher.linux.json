@@ -1,0 +1,24 @@
+{
+ "calls": [
+  {
+   "value": "{REPO}/chat/claude-plugin/agent-work-plan/hooks/plan-row.<script>"
+  },
+  {
+   "value": [
+    "<masked>"
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "<run plan-row> {ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+  },
+  {
+   "value": "<run plan-row> '{ROOT}/it'\"'\"'s here.json'"
+  },
+  {
+   "value": "<run plan-row> 'relative plan.json'"
+  }
+ ]
+}

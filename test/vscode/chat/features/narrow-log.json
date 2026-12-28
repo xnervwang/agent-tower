@@ -1,0 +1,14 @@
+{
+  "id": "narrow-log",
+  "what": "With an editor beside the chat the log is narrow, and the times take lines of their own so the text keeps one left edge",
+  "steps": [
+    "gap-page",
+    "input"
+  ],
+  "looks": [
+    "g08-narrow-dark"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

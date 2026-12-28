@@ -1,0 +1,133 @@
+{
+ "calls": [
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": {
+    "key": "11111111-0000-4000-8000-111111111111",
+    "sessionId": "11111111-0000-4000-8000-111111111111",
+    "sourceId": "claude-code",
+    "title": ""
+   }
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "A"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "11111111-0000-4000-8000-111111111111",
+    "sessionId": "11111111-0000-4000-8000-111111111111",
+    "sourceId": "claude-code",
+    "title": "B"
+   }
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": ""
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "key": "codex:019a-Thread1",
+    "sessionId": "019a-Thread1",
+    "sourceId": "codex",
+    "title": "😀"
+   }
+  },
+  {
+   "value": "Run the tests.\nThen push."
+  },
+  {
+   "value": "Go on."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Please read:\nSent by the supervisor \"A\" (codex:019a-Thread1) for the user:\nNot this."
+  },
+  {
+   "value": "Sent by the supervisor \"A\" (opencode-plus:ses_SuperVisor01) for the user: and more\nbody"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "　Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:\nx"
+  },
+  {
+   "value": "\nbody\n"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "\n\n\n"
+  },
+  {
+   "value": "   "
+  },
+  {
+   "value": "Just a message from the user."
+  },
+  {
+   "value": "Sent by the supervisor (codex:019a-Thread1) for the user:\nx"
+  },
+  {
+   "value": "😀 body"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  }
+ ]
+}

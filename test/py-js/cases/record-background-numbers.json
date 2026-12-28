@@ -1,0 +1,18 @@
+{
+ "script": "record-background",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PID": "4321",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:0123456789abcdef0123456789abcdef:pid:[4026531836]"
+ },
+ "mask": [
+  "\"at\": \\d+"
+ ],
+ "stderr": "exact",
+ "files": {},
+ "stdin": "{\"session_id\": \"5e000000-0000-0000-0000-000000000042\", \"hook_event_name\": \"Stop\", \"background_tasks\": [{\"id\": NaN, \"status\": 1.0, \"description\": \"d\", \"recurring\": 1.0, \"name\": -Infinity, \"tool\": 1e400}], \"session_crons\": [{\"id\": \"c\", \"recurring\": 1e0}]}"
+}

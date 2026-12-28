@@ -18,7 +18,7 @@ const sources = require('./sources');
 const sessionWindows = require('./session-windows');
 const { readPlanAt, closedFileOf, countOpen, countUnknown, doingTitles, MAX_PLAN_BYTES } = require('./workplan');
 const { WorkPlanProvider, ageSince, cutTitle } = require('./workplan-view');
-const { ConversationsProvider, questionOf, briefOf, briefKey } = require('./conversations-view');
+const { ConversationsProvider, questionOf, briefOf, briefKey, rowIcon } = require('./conversations-view');
 const conversations = require('./conversations');
 const conversationsText = require('./conversations-text');
 const folders = require('./folders');
@@ -34,6 +34,7 @@ const waitReason = require('./wait-reason');
 const windowOpen = require('./window-open');
 const setModelCore = require('./set-model');
 const planSummary = require('./plan-summary');
+const planArchive = require('./plan-archive');
 const supervisorLabel = require('./supervisor-label');
 const { startSessionList } = require('./session-list-host');
 const sessionStore = require('./session-store');
@@ -41,9 +42,15 @@ const sessionRules = require('./session-rules');
 const noticeTime = require('./notice-time');
 const routeText = require('./open-route-text');
 const { createUnshown } = require('./unshown-runs');
-const { createEndedWork } = require('./supervisors/turn-ends');
+const { createEndedWork, createFailedTurns } = require('./supervisors/turn-ends');
 const windowEvents = require('./supervisors/window-events');
 const supervisorKeys = require('./supervisors/keys');
+const { createResources, TRASH_DAYS } = require('./resources');
+const { createResourcesView } = require('./resources-view');
+const { createAgentFilesView, VIEW_ID: AGENT_FILES_VIEW } = require('./agent-files-view');
+const { createViewCheck } = require('./view-check');
+const { createDepGraph } = require('./dep-graph-host');
+const { createDepGraphView } = require('./dep-graph-view');
 
 const CONFIG = 'agentTower';
 const REFRESH_MS = 30000;
@@ -66,11 +73,21 @@ const WRITING_MS = 2000;
    after how long a list still outstanding is shown as a problem. */
 const LIST_WAIT_MS = 3000;
 const SLOW_MS = 20000;
+/* How long after the views are made this window's registered views are compared with package.json's
+   (src/view-check.js). */
+const VIEW_CHECK_MS = 2000;
 const ZONE_KEY = 'agentTower.timeZone';
+/* Where the chat pages keep the zone their pages reported (chat/index.js). */
+const CHAT_ZONE_KEY = `${require('../chat/src/brand').prefix}.timeZone`;
 /* Context key for the pen on the Work plan view's rows (package.json): true while the source of the conversation
    shown can put text in its message box. */
 const PREFILL_KEY = 'agentTower.workPlanCanPrefill';
 const PREFILL_WAIT_MS = 10000;
+/* Context key for Archive Closed Rows in the Work plan view's title bar (package.json): true while the plan shown has
+   closed rows its agent's plugin would move (src/plan-archive.js). */
+const ARCHIVE_KEY = 'agentTower.workPlanCanArchive';
+/* The most conversations one Archive Closed Rows takes, as the Supervisor panel can hand it a long list. */
+const MAX_ARCHIVED = 200;
 /* How long a source's runSessionAction('close') may take (docs/protocol.md, closeConversation); after that the outcome
    is 'uncertain'. */
 const CLOSE_ANSWER_MS = 20000;
@@ -89,7 +106,7 @@ const mdText = (s) => String(s).replace(/\s+/g, ' ').replace(/[!-/:-@[-`{-~]/g, 
 /*
  * `host` is what src/host.js passes: vscode, context, say, registry, trusted(). `opts.home` replaces the shared folder,
  * `opts.limit` is the webview request limit (src/request-limit.js), started once the window is trusted, and
- * `opts.listWaitMs`, `opts.slowMs` and `opts.refreshMs` replace the timings, in tests.
+ * `opts.listWaitMs`, `opts.slowMs`, `opts.refreshMs` and `opts.viewCheckMs` replace the timings, in tests.
  */
 function create(host, opts = {}) {
   const { context, registry, say } = host;
@@ -100,6 +117,9 @@ function create(host, opts = {}) {
   const cfg = () => vscode.workspace.getConfiguration(CONFIG);
   const subs = [];
   const keep = (d) => { if (d) subs.push(d); return d; };
+  /* The views added after the first release of Agent Tower are made so that one failing leaves the rest; a window that
+     lacks one of them is told to reload (src/view-check.js). */
+  const viewCheck = createViewCheck({ vscode, memento: context.globalState, say });
   let closing = false;
   let active = true;
   /* On close each pending timeout's callback runs at once, so no promise waiting on one is left pending. */
@@ -224,13 +244,30 @@ function create(host, opts = {}) {
     const n = plan ? countOpen(plan.nodes) : {};
     const open = (n.todo || 0) + (n.discussing || 0);
     view.badge = open ? { value: open, tooltip: `${open} still open in this conversation` } : undefined;
+    paintArchive();
   };
-  /* The reader's zone: what the Answer view's page reported, else what a source knows. */
+  /* Archive Closed Rows is enabled while the plan shown has rows it would move and is one it may change (archiveOne,
+     below). The value last given to ARCHIVE_KEY; null until the first paint. */
+  let canArchive = null;
+  const paintArchive = () => {
+    const plan = workplan.shown();
+    const s = workplan.source ? registry.get(workplan.source) : null;
+    const entry = workplan.source ? registry.entry(workplan.source) : null;
+    const can = !!plan && !plan.error && !plan.newer && !!s && !!entry && planArchive.toArchive(plan.nodes) > 0
+      && planArchive.inOwnFolder(plan.file, sources.planDirOf(s)) && !!planArchive.scriptFor(entry.id);
+    if (can === canArchive) return;
+    canArchive = can;
+    Promise.resolve(vscode.commands.executeCommand('setContext', ARCHIVE_KEY, can)).catch(() => {});
+  };
+  /* The reader's zone: what the Answer view's page reported, else what a source knows (the chat pages' sources say what
+     their pages reported), else what a chat page reported in an earlier session, for the time before the chat pages
+     register. This is the one place that gives notifications their zone (src/notice-time.js), for the chat pages'
+     notifications as for the views'. */
   const readerZone = () => {
     const own = context.globalState && context.globalState.get(ZONE_KEY, '');
     if (own) return own;
     for (const s of registry.all()) { const z = sources.timeZoneOf(s); if (z) return z; }
-    return '';
+    return (context.globalState && context.globalState.get(CHAT_ZONE_KEY, '')) || '';
   };
   noticeTime.setReaderZone(readerZone);
 
@@ -242,6 +279,8 @@ function create(host, opts = {}) {
   const conversationsLang = () => conversationsText.language(vscode.env.language);
   const statusEntry = keep(vscode.window.createStatusBarItem('agentTower.conversations', vscode.StatusBarAlignment.Right, 100));
   statusEntry.name = 'Agent Tower Conversations';
+  /* Whether the attention colour reads on the status bar of the theme in use (src/status-bar-ink.js). */
+  const attentionReads = require('./status-bar-ink').reader(vscode, (f) => fs.readFileSync(f, 'utf8'));
   /* The session list (src/session-list.js). */
   let listed = null;
   const keyOfPair = (c) => `${c.sourceId}\n${c.sessionId}`;
@@ -346,12 +385,20 @@ function create(host, opts = {}) {
       (v) => { statusEntry.accessibilityInformation = { label: v }; });
     /* While a conversation needs the user the entry's icon and words are in Agent Tower's own colour, on the status
        bar's background; otherwise the entry keeps the bar's colours. The colour (package.json contributes.colors) is
-       the theme's chart blue in a dark or a light theme and the bar's text colour in a high contrast one; a theme with
-       a blue status bar, where the chart blue is hard to read, can set another colour in
+       the theme's chart blue in a dark or a light theme and the bar's text colour in a high contrast one. On a bar
+       where the chart blue does not read, such as the blue bar of Dark+ and Light+ or Dark Modern's while a program is
+       debugged, the entry keeps the bar's own text colour then too, unless the user has set the colour in
        workbench.colorCustomizations. */
-    give('color', count ? 'attention' : '', (v) => { statusEntry.color = v ? new vscode.ThemeColor('agentTower.statusBar.attentionForeground') : undefined; });
+    const ink = count ? (attentionReads() ? 'attention' : 'bar') : '';
+    give('color', ink, (v) => { statusEntry.color = v === 'attention' ? new vscode.ThemeColor('agentTower.statusBar.attentionForeground') : undefined; });
     give('shown', true, () => statusEntry.show());
   };
+  /* The bar's colour changes with the theme and while a program is debugged: the entry's colour follows at once rather
+     than with the next refresh. */
+  for (const on of [vscode.window.onDidChangeActiveColorTheme, vscode.debug && vscode.debug.onDidStartDebugSession,
+    vscode.debug && vscode.debug.onDidTerminateDebugSession]) {
+    if (typeof on === 'function') keep(on(() => paintConversations()));
+  }
 
   /* ── Conversations that need the user, in any window (src/attention.js) ── */
   const windowId = `${Date.now().toString(36)}-${require('crypto').randomBytes(4).toString('hex')}`;
@@ -385,8 +432,12 @@ function create(host, opts = {}) {
     const source = registry.get(it.sourceId);
     return !!source && windowFocused() && sources.call(source, 'isFocused', [it.sessionId], false) === true;
   };
+  /* Whether a supervisor manages a conversation (host.stewardsOf, as the session list's hovers name them) and whether
+     the session list has it as temporary: a stop of such a conversation is not announced (src/attention.js). */
+  const ledOf = (it) => typeof host.stewardsOf === 'function' && host.stewardsOf(it.sourceId, it.sessionId).length > 0;
+  const temporaryOf = (it) => !!listed && typeof listed.isTemporary === 'function' && listed.isTemporary(it.sourceId, it.sessionId) === true;
   const needs = keep(attention.createAttention({ dir: shared(attention.ATTENTION_DIR), windowId, focused: windowFocused,
-    lookedAt, shownHere: (it) => showsHere(it.sourceId, it.sessionId), settings: notifySettings, canWrite: trusted, show: notify,
+    lookedAt, shownHere: (it) => showsHere(it.sourceId, it.sessionId), led: ledOf, temporary: temporaryOf, settings: notifySettings, canWrite: trusted, show: notify,
     paint: paintAttention, several: () => registry.size > 1, log: say,
     warmupMs: Number.isFinite(opts.attentionWarmupMs) ? opts.attentionWarmupMs : attention.WARMUP_MS,
     batchMs: Number.isFinite(opts.attentionBatchMs) ? opts.attentionBatchMs : attention.BATCH_MS }));
@@ -471,10 +522,10 @@ function create(host, opts = {}) {
     if (!source || !listed || drawnHere(sourceId, source)) return false;
     return sessionWindows.seenLater(sources.planDirOf(source), listed.listingWindows(sourceId, sessionId));
   };
-  /* Resolves { ready, reason, opened, shown }: `opened` can be true while `ready` is false, and `shown` says this window
-     showed it before the call. `how`, for a supervisor's resume: { open, by } (src/supervisors/relay.js openOf): 'none'
-     opens it with no tab; 'tab' behind the tab in front, the user told (afterOpen); 'show' in front, this window brought
-     to the front. */
+  /* Resolves { ready, reason, opened, shown }: `opened` can be true while `ready` is false, and `shown` says this
+     window showed it before the call. `how`, for a supervisor's resume: { open, by } (src/supervisors/relay.js openOf):
+     'none' opens it with no tab; 'tab' behind the tab in front, telling the user (afterOpen); 'show' in front, this
+     window brought to the front. */
   const openHereFor = async (sourceId, sessionId, row, ready, what = 'answer', how = null) => {
     const no = (reason, opened = false, shown = false) => ({ ready: false, reason, opened, shown });
     if (closing || !trusted() || !registry.get(sourceId)) return no('the window that was going to open it no longer can');
@@ -507,14 +558,15 @@ function create(host, opts = {}) {
     say(`show ${sourceId}/${sessionId} for another window: ${r.outcome}${r.reason ? ' (' + r.reason + ')' : ''}`);
     return r.outcome === 'done' || r.outcome === 'here';
   };
-  /* One open here with no page takes messages already; a supervisor's resume that asked for a tab still gets it. */
+  /* A conversation open here without a page already takes messages; a supervisor's resume that asks for a tab still
+     gets one. */
   const readyHere = (sourceId, sessionId, row, how) => (registry.get(sourceId) && !closing && trusted() && canTake(sourceId, sessionId)
     && !(how && (how.open === 'tab' || how.open === 'show'))
     ? Promise.resolve({ ready: true, reason: '', opened: true, shown: showsHere(sourceId, sessionId) })
     : openHereFor(sourceId, sessionId, row, true, 'answer', how || null));
 
   /* ── A tab opened for a supervisor ── */
-  /* What follows a conversation's tab opening here for a supervisor. With `show`, the user asked to look at it: this
+  /* With `show`, the user asked to look at it: this
      window comes to the front. Otherwise its tab opened behind the one in front of its group, the focus left where it
      was, and the user is told in the window they are in: the one with the system's focus (tellElsewhere), or this one
      when no window has it. */
@@ -589,7 +641,8 @@ function create(host, opts = {}) {
   /*
    * resumeConversation({ sourceId, sessionId, text, title, cwd }). Opens the conversation in this window if the Opening
    * here rule in docs/protocol.md allows it, else asks the other windows, and sends `text` once it can take messages.
-   * Never rejects.
+   * A supervisor's resume also gives `beforeSend()`, called once the conversation is open and before `text` is sent
+   * (src/supervisors/window.js). Never rejects.
    */
   const resumeConversation = async (target) => {
     const end = (outcome, reason, opened) => Object.freeze({ outcome, reason: String(reason || '').slice(0, 300), opened: opened === true });
@@ -602,7 +655,7 @@ function create(host, opts = {}) {
       const words = typeof text === 'string' && text.trim() ? text : '';
       if (closing) return end('refused', 'this window is closing');
       if (!trusted()) return end('refused', 'Agent Tower opens nothing in Restricted Mode');
-      const SHOWN = 'a VS Code window shows it already; send it a message instead';
+      const SHOWN = 'a VS Code window already shows it; a plain send reaches it there';
       if (showsHere(sourceId, sessionId)) return end('alreadyOpen', SHOWN);
       const str = (k) => { const v = sources.get(target, k); return typeof v === 'string' ? v : ''; };
       const row = { title: str('title'), cwd: str('cwd') };
@@ -618,6 +671,9 @@ function create(host, opts = {}) {
       const opened = r.opened === true || r.ready === true;
       say(`resume ${sourceId}/${sessionId}: ${opened ? 'opened' : 'not opened'}${r.reason ? ' (' + r.reason + ')' : ''}`);
       if (!opened) return end('notOpened', r.reason);
+      /* A supervisor's resume (src/supervisors/window.js) has it ticked for the supervisor now, before the message. */
+      const beforeSend = sources.get(target, 'beforeSend');
+      if (typeof beforeSend === 'function') { try { beforeSend(); } catch (_) { /* ticked once this answers */ } }
       if (!words) return end('opened', '', true);
       if (!r.ready) return end('notReceived', r.reason, true);
       const sent = await deliver({ sourceId, sessionId, text: words });
@@ -648,9 +704,9 @@ function create(host, opts = {}) {
     for (const f of list || []) { if (folders.folderTest([f])(dir)) best = Math.max(best, folders.realPath(f).length); }
     return best;
   };
-  /* `row` ({ title, cwd }) with the title and cwd a link does not give filled in (its address has the session id
+  /* `row` ({ title, cwd }) with the title and cwd filled in, which a link does not give (its address has the session id
      alone): as this window's session list, the list of every conversation (host.everyone), the attention lists or the
-     source's last list here has the conversation, else as the source's rowOf() or its machine-wide list says. A cwd
+     source's last list here has the conversation, otherwise from the source's rowOf() or its machine-wide list. A cwd
      left '' is not known. */
   const rowFor = async (sourceId, sessionId, row) => {
     const out = { title: row.title, cwd: row.cwd };
@@ -681,8 +737,8 @@ function create(host, opts = {}) {
   /*
    * The window a conversation that no window shows belongs in (docs/notifications.md, "Open the conversation from a
    * notification"): of this window and the other windows whose session list has it, the one whose workspace folders
-   * hold its folder most closely, this one on a tie; else this window when its own session list has it; else another
-   * window whose list has it. Returns { here: true }, { pid, label } or null when none.
+   * hold its folder most closely, this one on a tie; failing that this window if its own session list has it, then
+   * another window whose list has it. Returns { here: true }, { pid, label } or null when none.
    */
   const homeOf = (sourceId, sessionId, cwd) => {
     const others = listed ? listed.listingProjects(sourceId, sessionId) : [];
@@ -755,8 +811,8 @@ function create(host, opts = {}) {
     try { alive = typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true; } catch (_) { alive = false; }
     return alive ? 'another VS Code window shows it' : 'the conversation host does not hold it';
   };
-  /* Whether no other window shows the conversation, by the window entries read now: for a source whose windows write
-     entries (it has a plan folder), so that this window does not wait for an answer nobody will give. */
+  /* Whether, going by the window entries read now, no other window shows the conversation: for a source whose windows
+     write entries (it has a plan folder), so that this window does not wait for an answer nobody will give. */
   const noneShows = (source, sourceId, sessionId) => {
     if (!sources.planDirOf(source) || typeof host.shownElsewhereNow !== 'function') return false;
     try { return host.shownElsewhereNow(sourceId, sessionId) !== true; } catch (_) { return false; }
@@ -844,23 +900,86 @@ function create(host, opts = {}) {
     for (const x of needs.waitingElsewhere()) if (!by.has(keyOfPair(x))) by.set(keyOfPair(x), { waitingFor: x.waitingFor || null });
     return (sourceId, sessionId) => by.get(keyOfPair({ sourceId, sessionId })) || null;
   };
-  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome,
+  /* What conversations registered as their own (src/resources.js): removed with a conversation, and in the Resources
+     view. The system's trash is the window's file system's; a remote window without one gets Agent Tower's. */
+  const resources = opts.resources || createResources({ say,
+    systemTrash: vscode.workspace.fs && typeof vscode.workspace.fs.delete === 'function'
+      ? (p) => vscode.workspace.fs.delete(vscode.Uri.file(p), { recursive: true, useTrash: true }) : null });
+  const purgeTrash = () => { if (!trusted()) return; try { resources.purgeTrash(); } catch (e) { say(`resources: emptying the trash: ${(e && e.message) || e}`); } };
+  keep({ dispose: ((t, u) => () => { clearTimeout(t); clearInterval(u); })(setTimeout(purgeTrash, 60000), setInterval(purgeTrash, 6 * 3600e3)) });
+  /* Who waits on whom across conversations (src/dep-graph-host.js), made once the session list is there; the list asks it
+     for each row's small counts. */
+  let depGraph = null;
+  /* The scheduled tasks' alarm clocks (src/scheduled-tasks/window.js alarms), made with the scheduled tasks below; a
+     row of a conversation a task will send to carries the clock, which the row draws and the filter Scheduled keeps, and
+     so does its row in the Conversations view (refreshConversations). */
+  let alarms = null;
+  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
+    depCounts: (sourceId, sessionId) => (depGraph ? depGraph.countsOf(sourceId, sessionId) : null),
+    alarmed: (sourceId, sessionId) => !!alarms && alarms.has(sourceId, sessionId) === true,
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
-    newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : '') }, opts.sessionList || {});
+    newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : ''),
+    /* The chat pages' look for the agents' programs, as a menu of the agents opens (src/host.js newAgent.onDidWantAgents). */
+    lookForAgents: () => (typeof host.lookForAgents === 'function' ? host.lookForAgents() : undefined),
+    viewFailed: viewCheck.failed }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
+  depGraph = keep(createDepGraph({ vscode, registry, say, sessionList: sessionList.list, home: opts.home,
+    hostAlive: (sourceId, sessionId) => typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true }));
+  /* The list draws only the counts; the rest of the graph changing does not draw it again. */
+  keep(depGraph.onDidChangeCounts(() => sessionList.list.schedule()));
+  const depView = keep(createDepGraphView({ vscode, extensionUri: context.extensionUri, graph: depGraph, say,
+    open: (target) => commands.openConversation(target), memento: context.workspaceState, rows: () => sessionList.list.rows() }));
+  /* The Resources view: what the conversation selected in the Conversations view registered, or while none is, the one
+     in front (src/resources-view.js). */
+  const resourceTitle = (sourceId, sessionId) => {
+    const r = listed && (listed.row(sourceId, sessionId) || (sourceId === 'claude-code' ? listed.row(sourceId, String(sessionId).toLowerCase()) : null));
+    const t = String((r && r.title) || sessionId).replace(/\s+/g, ' ').trim();
+    return `“${t.length > 60 ? `${t.slice(0, 59)}…` : t}”`;
+  };
+  const resourcesView = keep(createResourcesView({ vscode, resources, trusted, say, titleOf: resourceTitle,
+    workspace: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath) }));
+  resourcesView.provider.setFront(focus.sourceId, focus.sessionId);
+  /* The Agent Files view, alone in its activity bar container: the skills, rules, agents, commands and prompts the
+     agents read (src/agent-files-view.js). What it deletes goes to Agent Tower's trash when the window has none, which
+     purgeTrash above empties. */
+  try {
+    keep(createAgentFilesView({ vscode, trusted, say, home: require('os').homedir(), env: process.env,
+      folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath),
+      trashDirFor: typeof resources.trashDirFor === 'function' ? (p) => resources.trashDirFor(p) : null, trashDays: TRASH_DAYS }));
+  } catch (e) { viewCheck.failed(AGENT_FILES_VIEW, e); }
+  keep({ dispose: ((t) => () => clearTimeout(t))(setTimeout(() => {
+    if (!closing) viewCheck.check().catch((e) => say(`views: ${(e && e.message) || e}`));
+  }, Number.isFinite(opts.viewCheckMs) ? opts.viewCheckMs : VIEW_CHECK_MS)) });
+  /* The conversation of the row selected in the Conversations view: a conversation's row, or a question or doing row
+     under it. None for no selection, the Stopped group or the problem row, and none for a conversation the list no
+     longer has, as after it was deleted, so the Resources view goes back to the one in front. */
+  const chosenRow = () => {
+    const el = (conversationsView.selection || [])[0];
+    const c = el && el.c;
+    const sourceId = c ? (c.source && c.source.id) || c.sourceId || '' : '';
+    const known = !!c && conversationsTree.data.running.concat(conversationsTree.data.stopped)
+      .some((x) => x.sessionId === c.sessionId && ((x.source && x.source.id) || x.sourceId || '') === sourceId);
+    return known ? { sourceId, sessionId: c.sessionId } : { sourceId: '', sessionId: '' };
+  };
+  const followChosen = () => { const t = chosenRow(); resourcesView.provider.setChosen(t.sourceId, t.sessionId); };
+  keep(conversationsView.onDidChangeSelection(followChosen));
   let attentionLists = [];
   /* The background work the conversations of this window's chat pages started that ended without finishing, from their
      events (src/supervisors/window-events.js, turn-ends.js), for the supervisors' notices while the conversation host
      does not carry them out: this window's session table has it (supervisors/window.js endedWorkOf), and so does its
      attention file, from which the window that shows a conversation's lead tells the lead of it. */
   const unfinished = createEndedWork();
-  keep(windowEvents.onEvent((x) => unfinished.event(x.key, x.ev)));
+  /* And whether their latest turn ended with an error (turn-ends.js createFailedTurns), which goes the same ways. */
+  const failedTurns = createFailedTurns();
+  keep(windowEvents.onEvent((x) => { unfinished.event(x.key, x.ev); failedTurns.event(x.key, x.ev); }));
   const endedWorkOf = (sourceId, sessionId) => unfinished.of(supervisorKeys.keyOf(sourceId, sessionId));
+  const failedOf = (sourceId, sessionId) => failedTurns.of(supervisorKeys.keyOf(sourceId, sessionId));
   const withEnded = (sourceId, list) => list.map((c) => {
     const w = c ? endedWorkOf(sourceId, c.sessionId) : [];
-    return w.length ? Object.assign({}, c, { endedWork: w }) : c;
+    const f = c ? failedOf(sourceId, c.sessionId) : null;
+    return w.length || f ? Object.assign({}, c, w.length ? { endedWork: w } : {}, f ? { failed: f } : {}) : c;
   });
   /* The sources' lists with the conversations the conversation host runs with no window showing them, which no source
      lists, taken from the session list's rows (src/unshown-runs.js). */
@@ -896,16 +1015,16 @@ function create(host, opts = {}) {
      when its source lists 'supervise' in the features read on that pass. One taken from another window's report has no
      `supervises`: whether its agent can supervise is that window's to say (its work plan plugin, src/host/engine-source.js),
      not what this window's source says. Listeners hear of a change only when a conversation comes, goes, or changes its
-     title, folder, colour or `supervises`. */
+     title, folder, colour, `supervises` or `alive` (false for one whose page is open with its program stopped). */
   const everyone = host.everyone || { wanted: () => false, set() {} };
   let everyoneKey = JSON.stringify([]);
-  /* The lists the last pass gave, and the key of the other windows' reports as that list took them in, so that a change
-     in those reports alone is published at the next attention read (republishEveryone). */
+  /* The lists from the last pass, and the key of the other windows' reports those lists were built from, so that a
+     change in those reports alone is published at the next attention read (republishEveryone). */
   let everyoneLists = null, everyoneAway = '';
   const ownReport = `${windowId}.json`;
   /* What the other live windows report of the conversations they run or show, whatever project those are in, as this
-     window last read their attention files: a source that gives no machine-wide list (listAllConversations) lists
-     only this window's. Each one of a source registered here, under that source's id here. */
+     window last read their attention files: a source that gives no machine-wide list (listAllConversations) lists only
+     this window's. Each conversation is filed under the id of its source here. */
   const reportedAway = () => {
     let all = [];
     try { all = needs.all(); } catch (_) { all = []; }
@@ -932,7 +1051,7 @@ function create(host, opts = {}) {
       seen.add(key);
       const color = colors.get(sessionStore.storeKey(entry.id, c.sessionId));
       out.push(Object.assign({ sourceId: entry.id, label, sessionId: c.sessionId, title: c.title, steward: c.steward, cwd: c.cwd,
-        lastActiveAt: c.lastActiveAt }, color ? { color } : {}, supervises ? { supervises: true } : {}));
+        lastActiveAt: c.lastActiveAt }, color ? { color } : {}, supervises ? { supervises: true } : {}, c.alive === false ? { alive: false } : {}));
     };
     for (const { entry, list, all } of gathered) {
       const label = sources.labelOf(entry.source);
@@ -942,12 +1061,12 @@ function create(host, opts = {}) {
     for (const { entry, c } of away) {
       if (registry.has(entry)) put(entry, c, sources.labelOf(entry.source), false);
     }
-    const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd, c.color || '', c.supervises === true]));
+    const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd, c.color || '', c.supervises === true, c.alive === false]));
     everyone.set(out, key !== everyoneKey);
     everyoneKey = key;
   };
-  /* After an attention read: the list again from the last pass's lists, when what the other windows report has changed
-     since it was made. */
+  /* After an attention read: the list rebuilt from the last pass's per-source lists, when what the other windows report
+     has changed since it was made. */
   const republishEveryone = () => {
     if (closing || !everyoneLists || !everyone.wanted() || awayKey(reportedAway()) === everyoneAway) return;
     publishEveryone(everyoneLists.filter((g) => registry.has(g.entry)));
@@ -1065,15 +1184,16 @@ function create(host, opts = {}) {
   };
   const askAll = () => { for (const entry of registry.list()) listState(entry).askNext = true; };
   const rowIcons = new Map(), rowIconUris = new Map();
+  const iconUri = (f) => { if (!rowIconUris.has(f)) rowIconUris.set(f, vscode.Uri.file(f)); return rowIconUris.get(f); };
   const iconsDir = () => path.join(context.globalStorageUri.fsPath, 'conversation-icons');
-  const rowIcon = (source, activity) => {
+  /* A row's logo with the dot of its activity, drawn into a file of its own (src/sourceicons.js). */
+  const logoIcon = (source, activity) => {
     if (!trusted()) return undefined;
     const logo = sources.logoOf(source);
     if (!logo) return undefined;
     const files = sourceIcons.iconsFor(logo, activity, iconsDir(), rowIcons);
     if (!files) return undefined;
-    const uri = (f) => { if (!rowIconUris.has(f)) rowIconUris.set(f, vscode.Uri.file(f)); return rowIconUris.get(f); };
-    return { light: uri(files.light), dark: uri(files.dark) };
+    return { light: iconUri(files.light), dark: iconUri(files.dark) };
   };
   const refreshConversations = async (askAgain, cachedOnly = false) => {
     if (closing) return;
@@ -1083,6 +1203,7 @@ function create(host, opts = {}) {
     try {
       if (!conversationsOn()) {
         conversationsTree.set(NO_CONVERSATIONS, '', conversationsLang());
+        followChosen();
         paintConversations();
         /* With the view off, the notifications and the session list read plans, so this is a pass too: plans read in
            neither it nor the one before are let go. */
@@ -1115,10 +1236,19 @@ function create(host, opts = {}) {
         const source = registry.get(c.sourceId);
         c.source = { id: c.sourceId, label: sources.labelOf(source) || c.sourceId };
         c.briefs = sources.supports(source, 'brief');
-        if (several) { try { const icon = rowIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
+        /* A conversation a scheduled task will send to has the alarm clock at its row's end (src/conversations-view.js). */
+        if (alarms && alarms.has(c.sourceId, c.sessionId) === true) c.alarm = true;
+        /* A row has its source's icon of its state, the letter icon its tab and its session list row have
+           (src/conversations-view.js rowIcon): a supervisor's always, with its supervisor's icon, any other with more
+           than one source registered. With more than one source, a row of a source that gives no such icons has its
+           logo with its dot. */
+        const own = c.steward || several ? rowIcon(sources.rowIconsOf(source), c, iconUri) : undefined;
+        if (own) c.icon = own;
+        else if (several) { try { const icon = logoIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
       }
       const problem = problems.map(([source, what]) => (several ? sources.labelOf(source) + ': ' + what : what)).join('\n');
       conversationsTree.set(data, problem, conversationsLang());
+      followChosen();
       answerView.setLanguage(conversationsLang());
       /* The question on screen is only as good as the last pass: the row it is on may have been reworded, finished, or
          its conversation stopped. */
@@ -1220,6 +1350,8 @@ function create(host, opts = {}) {
     const moved = workplan.setFocus(focus.sessionId, focus.sourceId);
     sayFront();
     conversationsTree.setFront(focus.sourceId, focus.sessionId);
+    /* The registration is read again on each pass, as a conversation registers without changing its plan. */
+    if (resourcesView && !resourcesView.provider.setFront(focus.sourceId, focus.sessionId)) resourcesView.provider.refresh().catch(() => {});
     paintPlanView();
     if (workplan.refresh() || moved) paintBadge();
     recheckSummaries();
@@ -1621,6 +1753,7 @@ function create(host, opts = {}) {
     if (closing) return;
     paintPlanView();
     conversationsTree.setFront(focus.sourceId, focus.sessionId);
+    if (resourcesView) resourcesView.provider.setFront(focus.sourceId, focus.sessionId);
     const moved = workplan.setFocus(focus.sessionId, focus.sourceId);
     sayFront();
     if (!moved) return;
@@ -1753,14 +1886,105 @@ function create(host, opts = {}) {
     hold({ dispose: () => { planWatches.delete(entry); unwatch(); } });
     changed({ added: id, entry });
     sessionList.attach(entry);
+    if (depGraph) depGraph.rescan();
   };
-  const detach = (entry) => { changed({ removed: entry.id, entry }); sessionList.detach(entry); };
+  const detach = (entry) => { changed({ removed: entry.id, entry }); sessionList.detach(entry); if (depGraph) depGraph.rescan(); };
 
   /* ── Commands, called through src/host.js ── */
   /* The two ids of a plan bar command's argument, or null when either is unusable. */
   const targetOf = (v) => {
     const sourceId = sources.get(v, 'sourceId'), sessionId = sources.get(v, 'sessionId');
     return sources.usableId(sourceId) && sources.usableId(sessionId) ? { sourceId, sessionId } : null;
+  };
+  /* What Archive Closed Rows would do with one plan, read before anything is moved, for the confirmation: { file,
+     script, count }, `count` being the rows its agent's plugin would move (src/plan-archive.js toArchive()), or an
+     outcome it ends with at once: 'noPlan' (no plan file), 'elsewhere' (the plan is in another copy of the plugin's
+     folder, which nothing here writes), 'noPlugin' (its agent has no work plan plugin in this extension) or 'refused'
+     (a plan the plugin would refuse, with why). */
+  const archivePlanOf = (t) => {
+    const source = registry.get(t.sourceId);
+    const entry = registry.entry(t.sourceId);
+    const file = source ? sources.planFileOf(source, t.sessionId) : '';
+    const stop = (outcome, said = '') => ({ outcome, moved: null, said });
+    if (!file || !statOf(file)) return stop('noPlan');
+    if (!planArchive.inOwnFolder(file, sources.planDirOf(source))) return stop('elsewhere');
+    const script = planArchive.scriptFor(entry ? entry.id : t.sourceId);
+    if (!script) return stop('noPlugin');
+    const plan = readPlanAt(file, t.sessionId, MAX_PLAN_BYTES);
+    if (!plan || plan.error) return stop('refused', 'its work plan file does not parse');
+    if (plan.newer) return stop('refused', `its work plan is in format ${plan.format}, which a newer Agent Tower writes`);
+    return { file, script, count: planArchive.toArchive(plan.nodes) };
+  };
+  /* Runs the move for `p`, an archivePlanOf() with rows to move: { outcome, moved, said } as src/plan-archive.js
+     archiveClosed() gives it. */
+  const archiveRun = async (t, p) => {
+    const r = await planArchive.archiveClosed({ script: p.script, file: p.file });
+    say(`archive closed rows of ${t.sourceId} ${t.sessionId}: ${r.outcome}${r.said ? `, ${r.said.split('\n')[0]}` : ''}`);
+    return r;
+  };
+  /* What a notification calls a conversation: its title as its source lists it, else "this conversation". */
+  const archivedName = (t) => {
+    const c = conversationOf(t.sourceId, t.sessionId);
+    const title = c && typeof c.title === 'string' ? c.title.replace(/\s+/g, ' ').trim() : '';
+    return title ? `"${cutTitle(title)}"` : 'this conversation';
+  };
+  const rowsWord = (n) => `${n} closed row${n === 1 ? '' : 's'}`;
+  /* The button of the confirmation; VS Code adds Cancel. */
+  const ARCHIVE_BUTTON = 'Archive';
+  /* The most conversations the confirmation lists by name; the rest are counted. */
+  const MAX_ARCHIVE_LISTED = 20;
+  /*
+   * Asks once, as a modal dialog in the way the other confirmations of these views do (Lead it from here, Remove,
+   * Delete), before any plan is changed: how many rows go and where, the conversations one by one with their counts
+   * when the Supervisor panel asked for several (`many`). `due` is [{ t, file, count }], every plan with rows to move.
+   * True when the user chose Archive; Cancel, Escape or closing the dialog is false.
+   */
+  const confirmArchive = async (due, many) => {
+    const total = due.reduce((n, d) => n + d.count, 0);
+    const one = !many && due.length === 1;
+    const message = one ? `Archive ${rowsWord(total)} of ${archivedName(due[0].t)}?`
+      : `Archive ${rowsWord(total)} of ${due.length} conversation${due.length === 1 ? '' : 's'}?`;
+    const where = one
+      ? `They move out of the plan file into ${path.join('closed', path.basename(due[0].file))}, the archive beside it.`
+      : 'Each plan\'s rows move out of its plan file into the file of the same name in the closed folder beside it.';
+    const listed = one ? [] : due.slice(0, MAX_ARCHIVE_LISTED).map((d) => `${archivedName(d.t)}: ${rowsWord(d.count)}`)
+      .concat(due.length > MAX_ARCHIVE_LISTED ? [`and ${due.length - MAX_ARCHIVE_LISTED} more conversations`] : [], ['']);
+    const detail = listed.concat([where, 'The Work plan view still shows them in their places, and no row number changes.']).join('\n');
+    let pick;
+    try { pick = await vscode.window.showWarningMessage(message, { modal: true, detail }, ARCHIVE_BUTTON); } catch (_) { pick = undefined; }
+    return pick === ARCHIVE_BUTTON;
+  };
+  /* Why a plan was not archived, in words that follow "not archived: ". */
+  const notArchivedWhy = (r) => ({
+    noPlan: 'it has no work plan',
+    elsewhere: 'another copy of the work plan plugin keeps its plan, and Agent Tower changes none of that copy\'s plans',
+    noPlugin: 'Agent Tower has no work plan plugin for its agent',
+  })[r.outcome] || r.said || 'the plan command gave no reason';
+  /* The notification for `results`, [{ t, outcome, moved, said }], one per plan; `many` when the Supervisor panel asked
+     for several. The rows stay in the Work plan view, which reads the archive too, so the words say so. */
+  const archiveWords = (results, many) => {
+    const moved = results.filter((r) => r.outcome === 'moved');
+    const failed = results.filter((r) => !['moved', 'none'].includes(r.outcome));
+    const still = 'The Work plan view still lists them.';
+    if (!many && results.length === 1) {
+      const r = results[0], name = archivedName(r.t);
+      if (r.outcome === 'moved') return `Moved ${r.moved === null ? 'the closed rows' : rowsWord(r.moved)} of ${name} out of its plan into the archive beside it. ${still}`;
+      if (r.outcome === 'none') return `${name.replace(/^t/, 'T')} has no closed rows to archive: a closed row stays in the plan while a row under it is open.`;
+      return `The closed rows of ${name} were not archived: ${notArchivedWhy(r)}.`;
+    }
+    const none = results.filter((r) => r.outcome === 'none');
+    const total = moved.reduce((n, r) => n + (r.moved || 0), 0);
+    const parts = [];
+    if (moved.length) {
+      parts.push(`Moved ${moved.some((r) => r.moved === null) ? 'the closed rows' : rowsWord(total)} of ${moved.length} conversation${moved.length === 1 ? '' : 's'} `
+        + `out of their plans into the archives beside them. ${still}`);
+    } else if (none.length) {
+      parts.push(none.length === results.length ? `None of the ${results.length} conversations had closed rows to archive.`
+        : `${none.length} of the ${results.length} conversations had no closed rows to archive.`);
+    }
+    const shown = failed.slice(0, 3).map((r) => `${archivedName(r.t)} (${notArchivedWhy(r)})`);
+    if (failed.length) parts.push(`Not archived: ${shown.join('; ')}${failed.length > shown.length ? `, and ${failed.length - shown.length} more` : ''}.`);
+    return parts.join(' ');
   };
   const commands = {
     refreshWorkPlan: () => { plans.clear(); archives.clear(); workplan.signature = ''; refreshPlans(); refreshConversations(true); },
@@ -1814,11 +2038,23 @@ function create(host, opts = {}) {
       if (!copied) { noticeTime.info(vscode, t.prefillLost(r.outcome === 'uncertain' ? '' : r.reason || t.prefillNone, text)); return; }
       noticeTime.info(vscode, r.outcome === 'uncertain' ? t.prefillUnsure : t.prefillCopied(r.reason || t.prefillNone));
     },
+    /* The question's row in the Conversations tree is selected too, so that the tree beside the Answer view shows the
+       same question when it was opened some other way than a click on that row (a plan bar's
+       agentTower.answerQuestionOf); otherwise the tree keeps whatever was clicked last. The tree's focus moves to that
+       row as well, or the row clicked last would keep the focus ring beside the selected one, and then the Answer view
+       takes the focus. */
     answerQuestion: async (q) => {
       if (!q) return;
       if (q.sessionId && q.row) remember(q);
       answerView.show(q);
+      /* The tree names a source by its registered id, which a link may give as OpenCode's other one. */
+      const entry = q.sessionId && q.row ? registry.entry(q.sourceId) : null;
+      const row = entry ? conversationsTree.questionElement(entry.id, q.sessionId, q.row) : null;
+      if (row && typeof conversationsView.reveal === 'function') {
+        await Promise.resolve(conversationsView.reveal(row, { select: true, focus: true })).catch((e) => say('reveal: ' + ((e && e.message) || e)));
+      }
       await vscode.commands.executeCommand('agentTower.answer.focus');
+      answerView.focusBox();
     },
     showBrief: async (b) => {
       if (!b) return;
@@ -1832,6 +2068,10 @@ function create(host, opts = {}) {
       return commands.openConversation({ sourceId: (c.source && c.source.id) || c.sourceId || '', sessionId: c.sessionId, cwd: c.cwd, title: c.title });
     },
     showConversations: () => vscode.commands.executeCommand('agentTower.conversations.focus'),
+    /* The dependency graph tab, one per window: a second click brings it to the front (src/dep-graph-view.js). A chat
+       page's agent map view gives { sourceId, sessionId }, the conversation whose card is selected there; a button in
+       an editor's title bar gives the editor's file, which is no conversation. */
+    openDependencyGraph: (target) => depView.show(target),
     /* A row of the Conversations view opens through openAnywhere, so a conversation in another window comes to the front
        there. A target with `onlyOpen` true (a supervisor's label or badge, chat/src/host/conversation-links.js) opens
        only one a window shows or the conversation host holds. */
@@ -1864,6 +2104,47 @@ function create(host, opts = {}) {
       workplan.refresh();
       const el = workplan.elementAt(row);
       if (el) await Promise.resolve(view.reveal(el, { select: true, focus: true, expand: true })).catch((e) => say('reveal: ' + ((e && e.message) || e)));
+    },
+    /*
+     * Archive Closed Rows (src/plan-archive.js). The Work plan view's title bar gives nothing, and it acts on the plan the
+     * view shows; a plan bar's menu gives { sourceId, sessionId }, and the Supervisor panel
+     * { conversations: [{ sourceId, sessionId }, ...] }, the conversations its supervisor manages. Each plan is read
+     * first, and one modal dialog asks before any is changed (confirmArchive); without a plan that has rows to move,
+     * there is nothing to ask. Once the user chooses Archive the plans are archived one after another, and one
+     * notification says what came of them all; on Cancel nothing is written and nothing is said. Nothing is archived in
+     * Restricted Mode, where no group of the session list changes either.
+     */
+    archiveClosedRows: async (target) => {
+      const asked = sources.get(target, 'conversations');
+      const many = Array.isArray(asked);
+      const one = many ? null : targetOf(target);
+      const list = many ? asked.slice(0, MAX_ARCHIVED).map(targetOf).filter(Boolean)
+        : one ? [one] : workplan.source && workplan.focus ? [{ sourceId: workplan.source, sessionId: workplan.focus }] : [];
+      if (!list.length) {
+        noticeTime.info(vscode, many ? 'None of these conversations has a work plan.' : 'The conversation in front has no work plan.');
+        return;
+      }
+      if (!trusted()) { noticeTime.info(vscode, 'Closed rows are archived only in a trusted workspace.'); return; }
+      const seen = new Set();
+      const results = [];
+      const due = [];
+      for (const t of list) {
+        const key = `${t.sourceId}\n${t.sessionId}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const p = archivePlanOf(t);
+        if (p.outcome) results.push(Object.assign({ t }, p));
+        else if (!p.count) results.push({ t, outcome: 'none', moved: 0, said: '' });
+        else due.push(Object.assign({ t }, p));
+      }
+      if (due.length) {
+        if (!await confirmArchive(due, many)) return;
+        for (const d of due) results.push(Object.assign({ t: d.t }, await archiveRun(d.t, d)));
+      }
+      refreshPlans(results.filter((r) => r.outcome === 'moved').map((r) => [r.t.sourceId, r.t.sessionId]));
+      const words = archiveWords(results, many);
+      if (results.some((r) => !['moved', 'none'].includes(r.outcome))) noticeTime.warning(vscode, words);
+      else noticeTime.info(vscode, words);
     },
     /* For the questions part of a plan bar: shows the first question of that conversation's plan in the Answer view,
        in the order the Conversations view lists them. */
@@ -1961,9 +2242,44 @@ function create(host, opts = {}) {
         archivedOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return !!(r && r.archived); },
         createdOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && r.createdAt) || 0; },
         titleOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && typeof r.title === 'string' && r.title) || ''; },
-        opened: (o) => afterOpen(o), endedWorkOf }));
+        madeAhead: (sourceId, sessionId) => {
+          const source = registry.get(sourceId), ahead = source ? sources.optional(source, 'madeAhead') : null;
+          try { return !!ahead && ahead(sessionId) === true; } catch (_) { return false; }
+        },
+        opened: (o) => afterOpen(o), endedWorkOf, failedOf, resources }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
+  /* The scheduled tasks (src/scheduled-tasks/window.js): their view, their form and commands, while
+     agentTower.chat.scheduledTasks is on; `scheduledTasks: false`, for tests, leaves them out of this window, and an
+     object of window.js's test seams (link, machine, now, pollMs, autostart) is passed on to it. The session list is
+     drawn again each time the alarm clocks change. */
+  let scheduledHere = null;
+  if (opts.scheduledTasks !== false) {
+    try {
+      const scheduled = require('./scheduled-tasks/window');
+      const seams = opts.scheduledTasks && typeof opts.scheduledTasks === 'object' ? opts.scheduledTasks : {};
+      scheduledHere = keep(scheduled.create({ vscode, context, say, trusted, folders: ownFolders, ...seams,
+        rows: () => sessionList.list.rows(), others: () => (host.api && typeof host.api.allConversations === 'function' ? host.api.allConversations() : []),
+        onRowsChange: (fn) => sessionList.list.onDidChange(fn),
+        isTemporary: (sourceId, sessionId) => sessionList.list.isTemporary(sourceId, sessionId),
+        newAgent: () => sessionList.list.newAgent(),
+        lookForAgents: () => (typeof host.lookForAgents === 'function' ? host.lookForAgents() : undefined),
+        missingAgents: () => sessionList.list.missingAgents(),
+        front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
+        readerZone: () => scheduled.readerZoneOf() || readerZone() }));
+      if (scheduledHere && scheduledHere.alarms) {
+        alarms = scheduledHere.alarms;
+        keep(alarms.onDidChange(() => {
+          sessionList.list.schedule(0);
+          /* The Conversations view's rows, from the lists the sources gave last. */
+          Promise.resolve().then(() => refreshConversations(false, true)).catch((e) => say(`conversations: ${(e && e.message) || e}`));
+        }));
+      }
+    } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); }
+  }
+  commands.newScheduledTask = () => (scheduledHere ? scheduledHere.newTask() : undefined);
+  commands.showScheduledTasks = () => (scheduledHere ? scheduledHere.show() : undefined);
+  commands.pauseAllScheduledTasks = () => (scheduledHere ? scheduledHere.pauseAll() : undefined);
   claimTab(true);
   refreshPlans();
   paintBadge();
@@ -1986,9 +2302,14 @@ function create(host, opts = {}) {
     announcesWaits() { const s = notifySettings(); return !closing && !!active && trusted() && s.enabled && s.waiting; },
     /* The session list, for the interface sources are given (src/host.js). */
     sessionList: sessionList.list,
+    /* Who waits on whom across conversations, for the core's depGraph (src/host.js). */
+    depGraph,
+    /* What this window's chat pages show of the scheduled tasks that send to their conversations, and their buttons
+       (src/scheduled-tasks/window.js page), for the core's scheduledTasks (src/host.js); null without that part. */
+    scheduledPages: () => (scheduledHere ? scheduledHere.page : null),
     /* For tests. */
     _parts: { workplan, view, conversationsTree, conversationsView, statusEntry, needs, opener, answerView, focus, courier: () => courier,
-      mailbox: () => mailbox, messageIndex, supervisors: () => supervisorsHere,
+      mailbox: () => mailbox, messageIndex, supervisors: () => supervisorsHere, scheduledTasks: () => scheduledHere,
       deliveries: () => deliveries.size,
       plans: () => [...plans.keys()], summaries: () => [...summaries.values()].map((s) => [s.sourceId, s.sessionId]) },
     dispose() {

@@ -18,8 +18,9 @@ const O = require('../../media/agent-own.js');
 const NB = require('../../media/claude-notebook-row.js');
 const RL = require('../../media/claude-read-lines.js');
 const vm = require('../../src/ui/view-model.js');
+const chatText = require('./page-text');
 
-const CHAT = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
+const CHAT = chatText.script();
 const CSS = fs.readFileSync(path.join(__dirname, '../../media/claude-map-look.css'), 'utf8');
 const CWD = '/w/proj';
 const inFolder = (p) => String(p).replace(new RegExp(`(^|[\\s'"(=])${CWD.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\\\/]`, 'g'), '$1');

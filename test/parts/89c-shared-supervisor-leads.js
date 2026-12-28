@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The lead of a managed conversation in the shared Python: steward_table.py reads it from stewards.json of version 4,
- * and steward-relay.py writes each request with the conversation's lead term and a sequence number, refuses before
+ * The lead of a managed conversation in the shared scripts: steward_table.js reads it from stewards.json of version 4,
+ * and steward-relay.js writes each request with the conversation's lead term and a sequence number, refuses before
  * writing one what another supervisor leads, asks the window to take a conversation over or hand it over, sends a
  * hand-off only to the lead, and prints the window's reasons as they are. A small stand-in for a window answers the
  * requests, as Agent Tower's window would.
@@ -20,30 +20,32 @@ const TITLES = { [LEAD]: 'Release supervisor', [OBS]: 'Night supervisor', [OBS2]
 const NAME = (s) => `"${TITLES[s]}" (${s})`;
 const NOT_HANDED = ' Say in your reply where it seems to belong, so the user decides.';
 
-module.exports = async ({ eq, note, tmp, root }) => {
-  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-  /* Python on Windows writes each line break of what it prints as \r\n. */
+module.exports = async ({ eq, tmp, root }) => {
+  /* A line break the scripts print on Windows may be \r\n. */
   const lf = (s) => String(s).replace(/\r\n/g, '\n');
-  if (!python) { note('no Python 3.7 or later here, so the supervisor lead checks were skipped'); return; }
   const shared = path.join(root, 'shared', 'plugin');
   const hooks = path.join(tmp('leads-plugin'), 'hooks');
   fs.mkdirSync(hooks, { recursive: true });
   for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
-  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) {
+  for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.js'))) {
     fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
   }
+  fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
   const config = tmp('leads-config');
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config };
-  const py = (body) => {
-    const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooks)})\n${body}`],
-      { encoding: 'utf8', env });
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
+  /* `body` run by Node with need(name) giving the script `name` of the hooks folder; it prints its answer as JSON. */
+  const js = (body) => {
+    const r = cp.spawnSync(process.execPath, ['-e', `const need = (n) => require(require('path').join(${JSON.stringify(hooks)}, n + '.js'));\n`
+      + `const out = (v) => process.stdout.write(JSON.stringify(v));\n${body}`], { encoding: 'utf8', env });
     try { return JSON.parse(r.stdout); } catch (_) { return { status: r.status, err: (r.stderr || '').slice(-600) }; }
   };
 
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.js active_of). */
+  const joined = Date.now();
   const stewards = () => ({
-    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' } },
-    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' } },
-    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' } },
+    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: joined, [M2]: joined } },
+    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: joined, [M2]: joined } },
+    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' }, since: { [M]: joined } },
   });
   const leads = (over = {}) => ({ [M]: Object.assign({ lead: LEAD, term: 3, at: 1, why: 'first' }, over),
     [M2]: { lead: OBS, term: 1, at: 1, why: 'first' } });
@@ -67,12 +69,14 @@ module.exports = async ({ eq, note, tmp, root }) => {
     fs.writeFileSync(f, input);
     return fs.openSync(f, 'r');
   };
-  /* Runs steward-relay.py as `as`; `answer(request)` plays the window and answers each request it writes. With `open`,
-     standard input is a socket that never ends, like the agent's own input, and the run is stopped after 20 seconds. */
-  const relay = async (data, as, args, { input = '', answer, skip = [], open = false } = {}) => {
+  /* Runs steward-relay.js as `as`; `answer(request)` plays the window and answers each request it writes. With `serve`,
+     Agent Tower's own service answers instead: each request is noted as it is written and serve() is called to take it.
+     With `open`, standard input is a socket that never ends, like the agent's own input, and the run is stopped after
+     20 seconds. */
+  const relay = async (data, as, args, { input = '', answer, serve, skip = [], open = false } = {}) => {
     const dir = path.join(data, 'relay');
     const fd = open ? null : fromFile(input);
-    const kid = cp.spawn(python, ['-B', path.join(hooks, 'steward-relay.py'), ...args, data],
+    const kid = cp.spawn(process.execPath, [path.join(hooks, 'steward-relay.js'), ...args, data],
       { env: { ...env, CLAUDE_CODE_SESSION_ID: as, AGENT_TOWER_SUPERVISORS: data }, stdio: [open ? 'pipe' : fd, 'pipe', 'pipe'] });
     if (fd !== null) fs.closeSync(fd);
     let out = '', err = '', stuck = false;
@@ -80,18 +84,23 @@ module.exports = async ({ eq, note, tmp, root }) => {
     kid.stderr.on('data', (d) => { err += d; });
     const stop = open ? setTimeout(() => { stuck = true; kid.kill(); }, 20000) : null;
     const asked = [];
+    let serving = false;
     const timer = setInterval(() => {
       let names = [];
       try { names = fs.readdirSync(dir); } catch (_) { return; }
       for (const n of names) {
-        const m = /^([0-9a-f-]{36})(\.v4)?\.json$/.exec(n);
+        /* The service renames a request it takes to <id>.taken-<pid>-<machine>, then .doing-, keeping its text. */
+        const m = (serve ? /^([0-9a-f-]{36})(?:(\.v4)?\.json|\.(?:taken|doing)-.*)$/ : /^([0-9a-f-]{36})(\.v4)?\.json$/).exec(n);
         if (!m || skip.includes(m[1])) continue;
         let req;
         try { req = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { continue; }
+        if (serve) { if (req && req.id && !asked.some((x) => x.id === req.id)) asked.push(Object.assign({ file: n }, req)); continue; }
         fs.unlinkSync(path.join(dir, n));
         asked.push(Object.assign({ file: n }, req));
         fs.writeFileSync(path.join(dir, m[1] + '.result.json'), JSON.stringify(answer ? answer(req) : { outcome: 'submitted' }));
       }
+      /* Only once a request is noted, so that none is taken before it is. */
+      if (serve && asked.length && !serving) { serving = true; Promise.resolve(serve()).catch(() => {}).then(() => { serving = false; }); }
     }, 40);
     const code = await new Promise((r) => kid.on('close', r));
     clearInterval(timer);
@@ -103,14 +112,14 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     const skill = require(path.join(root, 'shared', 'build', 'sync-shared.js')).render(
       fs.readFileSync(path.join(shared, 'skills', 'supervisor', 'SKILL.md'), 'utf8'), fs.readFileSync(path.join(shared, 'claude', 'supervisor-skill.txt'), 'utf8'));
-    const script = fs.readFileSync(path.join(shared, 'claude', 'steward-relay.py'), 'utf8');
-    const used = [...new Set([...skill.matchAll(/steward-relay\.py((?: --[a-z-]+)+)/g)].flatMap((m) => m[1].trim().split(' ')))];
+    const script = fs.readFileSync(path.join(shared, 'claude', 'steward-relay.js'), 'utf8');
+    const used = [...new Set([...skill.matchAll(/steward-relay\.js((?: --[a-z-]+)+)/g)].flatMap((m) => m[1].trim().split(' ')))];
     eq([/--anyway|--to\b|last 30 minutes|the user last typed to/.test(skill),
       ['--take-lead <session id> --ask', '--take-lead <session id>\n', '--hand-over <session id> <<\'EOF\'', 'word for word',
         'Only a clear yes', 'Never use `SendMessage` with a conversation you observe', 'A handoff goes to the conversation\'s lead']
         .filter((x) => !skill.includes(x)),
-      used.filter((o) => !script.includes(`"${o}"`))],
-    [false, [], []],
+      used.length > 0, used.filter((o) => !script.includes(`'${o}'`))],
+    [false, [], true, []],
     'the supervisor skill has the take-over question, the hand-over note, hand-offs to the lead and no SendMessage from observers, '
       + 'and names no option the script does not take');
   }
@@ -120,12 +129,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const read = (file) => {
       const d = tmp('leads-read');
       fs.writeFileSync(path.join(d, 'stewards.json'), JSON.stringify(file));
-      return py([
-        'import steward_table as t',
-        `table = t.read(${JSON.stringify(d)})`,
-        `print(json.dumps([t.lead_of(table, "${M}"), t.role_of(table, "${LEAD}", "${M}"), t.role_of(table, "${OBS}", "${M}"),`,
+      return js([
+        "const t = need('steward_table');",
+        `const table = t.read(${JSON.stringify(d)});`,
+        `out([t.lead_of(table, "${M}"), t.role_of(table, "${LEAD}", "${M}"), t.role_of(table, "${OBS}", "${M}"),`,
         `  t.role_of(table, "${NOBODY}", "${M}"), t.term_of(table, "${M}"), t.lead_entry(table, "${M}"), table.tickets, table.version,`,
-        `  sorted(table), t.lead_of(table, "${OBS}")]))`,
+        `  Object.keys(table).sort(), t.lead_of(table, "${OBS}")]);`,
       ].join('\n'));
     };
     const v4 = read({ version: 4, stewards: stewards(), rev: 7,
@@ -208,7 +217,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   /* An observer is refused before a request is written, whatever it asks. */
   {
     const d = world();
-    const why = `"Fix the build" is led by ${NAME(LEAD)}; you observe it. To act on it, run steward-relay.py --take-lead ${M} --ask and ask the user.`;
+    const why = `"Fix the build" is led by ${NAME(LEAD)}; you observe it. To act on it, run steward-relay.js --take-lead ${M} --ask and ask the user.`;
     const runs = [
       await relay(d, OBS, [M], { input: 'Stop and wait.' }),
       await relay(d, OBS, ['--rename', M], { input: 'Build fix' }),
@@ -266,7 +275,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const ask = await relay(d, OBS, ['--take-lead', M, '--ask'], { answer: () => ({ outcome: 'ask', question }) });
     const r = ask.asked[0] || {};
     eq([ask.code, r.action, r.ask, r.to, r.steward, r.term, r.seq, /\.v4\.json$/.test(r.file || ''), ask.out.split('\n').includes(question),
-      /^Ask the user this, word for word, and end your turn/.test(ask.out), ask.out.includes(`Then run steward-relay.py --take-lead ${M}, without --ask.`)],
+      /^Ask the user this, word for word, and end your turn/.test(ask.out), ask.out.includes(`Then run steward-relay.js --take-lead ${M}, without --ask.`)],
     [0, 'take-lead', true, M, OBS, 3, 1, true, true, true, true],
     '--take-lead --ask writes a take-lead request with ask set, the lead term and a sequence number, and prints the window\'s question '
       + 'on its own line, then how to go on after the user\'s answer');
@@ -352,12 +361,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     const quick = (data, as, argv, input) => new Promise((resolve) => {
       const fd = fromFile(input);
-      const kid = cp.spawn(python, ['-B', '-c', [
-        'import importlib.util, sys',
-        'spec = importlib.util.spec_from_file_location("relay", sys.argv[1])',
-        'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-        'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = 1',
-        'sys.exit(m.main(["steward-relay.py"] + sys.argv[2:]))'].join('\n'), path.join(hooks, 'steward-relay.py'), ...argv, data],
+      const kid = cp.spawn(process.execPath, ['-e', [
+        "const path = require('path');",
+        "const m = require(process.argv[1]), { run_cli } = require(path.join(path.dirname(process.argv[1]), 'pycompat.js'));",
+        'm.WAIT_SECONDS = m.OTHER_WAIT_SECONDS = 1;',
+        'run_cli(m.main, { argv: process.argv.slice(2) });'].join('\n'), path.join(hooks, 'steward-relay.js'), ...argv, data],
       { env: { ...env, CLAUDE_CODE_SESSION_ID: as, AGENT_TOWER_SUPERVISORS: data }, stdio: [fd, 'pipe', 'pipe'] });
       fs.closeSync(fd);
       let out = '', err = '';
@@ -380,11 +388,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const folder = tmp('leads-folder');
     const opened = await relay(d, LEAD, ['--open', folder], { input: 'Port the reader.',
       answer: () => ({ outcome: 'submitted', ticked: true, sessionId: S(6) }) });
-    const resumed = py([
-      'import importlib.util',
-      `spec = importlib.util.spec_from_file_location("relay", ${JSON.stringify(path.join(hooks, 'steward-relay.py'))})`,
-      'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-      'print(json.dumps(m.resume_said({"outcome": "submitted", "ticked": True}, "Go on.")))',
+    const resumed = js([
+      "const m = need('steward-relay');",
+      'out(m.resume_said({ outcome: "submitted", ticked: true }, "Go on."));',
     ].join('\n'));
     eq([opened.code, opened.out.split('\n')[0], resumed[0].endsWith('It is now ticked for you in the Supervisor panel. You are its lead supervisor.')],
       [0, 'Opened: a new conversation was started and its first message sent. It is now ticked for you in the Supervisor panel. You are its lead supervisor.', true],
@@ -392,18 +398,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
     const roomed = await relay(d, LEAD, ['--open', folder], { input: 'Port the reader.',
       answer: () => ({ outcome: 'submitted', ticked: true, sessionId: S(7), madeRoom: { key: NOBODY, title: 'Old notes' } }) });
-    const roomedResume = py([
-      'import importlib.util',
-      `spec = importlib.util.spec_from_file_location("relay", ${JSON.stringify(path.join(hooks, 'steward-relay.py'))})`,
-      'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-      `r = lambda room: m.resume_said({"outcome": "submitted", "ticked": True, "madeRoom": room}, "")[0]`,
-      `print(json.dumps([r({"key": "${NOBODY}"}), r({"key": 7, "title": "Old notes"}), r("${NOBODY}")]))`,
+    const roomedResume = js([
+      "const m = need('steward-relay');",
+      'const r = (room) => m.resume_said({ outcome: "submitted", ticked: true, madeRoom: room }, "")[0];',
+      `out([r({ key: "${NOBODY}" }), r({ key: 7, title: "Old notes" }), r("${NOBODY}")]);`,
     ].join('\n'));
     const tail = 'It is now ticked for you in the Supervisor panel.';
     eq([roomed.out.split('\n')[0], roomedResume.map((l) => l.slice(l.indexOf(tail)))],
       [`Opened: a new conversation was started and its first message sent. ${tail} To make room, the window unticked "Old notes" `
-        + `(${NOBODY}), the conversation on your list that had been idle longest. You are its lead supervisor.`,
-      [`${tail} To make room, the window unticked ${NOBODY}, the conversation on your list that had been idle longest. You are its lead supervisor.`,
+        + `(${NOBODY}), the inactive conversation on your list that had been idle longest: your list held 1000 conversations, the most it can hold. `
+        + 'You are its lead supervisor.',
+      [`${tail} To make room, the window unticked ${NOBODY}, the inactive conversation on your list that had been idle longest: your list held 1000 `
+        + 'conversations, the most it can hold. You are its lead supervisor.',
         `${tail} You are its lead supervisor.`, `${tail} You are its lead supervisor.`]],
       'the answer names the conversation the window unticked to make room, by its key alone when it has no title; '
         + 'a madeRoom without a string key adds nothing');
@@ -412,23 +418,37 @@ module.exports = async ({ eq, note, tmp, root }) => {
       answer: () => ({ outcome: 'submitted', ticked: false, tickedReason: 'your list has 100 conversations.', sessionId: S(7) }) });
     const unsaid = await relay(d, LEAD, ['--open', folder], { input: 'Port the reader.',
       answer: () => ({ outcome: 'submitted', sessionId: S(8) }) });
-    const resumedAs = py([
-      'import importlib.util',
-      `spec = importlib.util.spec_from_file_location("relay", ${JSON.stringify(path.join(hooks, 'steward-relay.py'))})`,
-      'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-      'print(json.dumps([m.resume_said({"outcome": "submitted", "ticked": False}, "Go on.")[0],',
-      '  m.resume_said({"outcome": "submitted"}, "Go on.")[0]]))',
+    const resumedAs = js([
+      "const m = need('steward-relay');",
+      'out([m.resume_said({ outcome: "submitted", ticked: false }, "Go on.")[0],',
+      '  m.resume_said({ outcome: "submitted" }, "Go on.")[0]]);',
     ].join('\n'));
+    /* The tools' words for the same answers (supervising.js describe()). */
+    const toolSaid = js([
+      "const s = need('supervising');",
+      'const local = { answered: true, via: "tool" };',
+      'out([s.describe({ outcome: "submitted", ticked: false, tickedReason: "your list has 100 conversations.", sessionId: "x", local }, "open").split("\\n")[0],',
+      '  s.describe({ outcome: "submitted", ticked: false, local }, "resume")]);',
+    ].join('\n'));
+    /* --drop and supervise_manage's drop need the user's own request, so the room is the user's to make. */
+    const room = 'ask the user to untick one in the Supervisor panel, or wait until one is no longer active';
     const notTicked = (why) => (why ? ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
-      + 'Act on the reason in brackets, then run --take for this one; for a full list, untick another with --drop first.'
+      + `Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, first ${room}.`
       : ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. '
-        + 'If your list is full, untick another with --drop, then run --take for this one.');
-    eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs],
+        + `If your list has 100 active conversations, ${room}; then run --take for this one.`);
+    const notTickedTool = (why) => (why ? ` It was not ticked for you in the Supervisor panel (${why}), so you do not manage it. `
+      + `Act on the reason in brackets, then tick it with supervise_manage, op take; when your list has 100 active conversations, first ${room}.`
+      : ' It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. '
+        + `If your list has 100 active conversations, ${room}; then tick this one with supervise_manage, op take.`);
+    eq([full.code, full.out.split('\n')[0], unsaid.out.split('\n')[0], resumedAs, toolSaid],
       [0, `Opened: a new conversation was started and its first message sent.${notTicked('your list has 100 conversations')}`,
         'Opened: a new conversation was started and its first message sent.',
         [`Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message.${notTicked('')}`,
-          'Opened: the conversation was opened in a VS Code window, and the message was sent as the user\'s message.']],
-      'an answer with ticked false gives the reason and the commands to take the conversation; one without ticked names no lead');
+          'Opened: the conversation was opened in a VS Code window, and the message was sent as the user\'s message.'],
+        [`Opened: a new conversation was started and its first message sent.${notTickedTool('your list has 100 conversations')}`,
+          `Opened: the conversation was opened in a VS Code window.${notTickedTool('')}`]],
+      'an answer with ticked false gives the reason and the commands to take the conversation, the script\'s and the tools\', and leaves '
+        + 'making room to the user; one without ticked names no lead');
   }
 
   /* Input that never ends, as the agent's own is when another command on the line has a here-document. On Linux and
@@ -465,23 +485,35 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
 
   /* --transfer: the script refuses what this supervisor does not lead before it writes a request, names the user's
-     message by --said-at, and prints the window's answer a line per conversation. */
+     message by --said-at, and prints the answer a line per conversation. The answer is Agent Tower's own
+     (src/supervisors/service.js, relay.js), so the line naming the user's message is the one it gives back. */
   {
-    const d = world(), T = S(7), said = Date.UTC(2026, 0, 15, 9, 30, 0);
-    const answer = (req) => ({ outcome: 'submitted', said: { at: said, text: 'Give the build work to a new supervisor' },
-      results: req.ids.map((k) => ({ key: k, title: k === M ? 'Fix the build' : '', outcome: 'moved' })),
-      targetLine: `"Build supervisor" (${T}) leads them now; it was sent one notice listing them.` });
-    const some = await relay(d, LEAD, ['--transfer', T, M, M2, NOBODY, '--said-at', '2026-01-15 09:30:00 UTC'], { answer });
+    const d = world(), T = S(7), said = Math.floor((Date.now() - 60000) / 1000) * 1000;
+    const stamp = new Date(said).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+    const words = { text: 'Give the build work to a new supervisor', at: said };
+    const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
+    const rows = [[LEAD, TITLES[LEAD]], [OBS, TITLES[OBS]], [OBS2, TITLES[OBS2]], [M, 'Fix the build'], [M2, 'Port the parser'], [T, 'Build supervisor']]
+      .map(([key, title]) => ({ key, title, activity: 'stopped', running: true, open: true, lastUserAt: said }));
+    const svc = service.create({ dir: d, pid: process.pid, sessions: () => rows, actsFor: (k) => k === LEAD,
+      deliver: async () => ({ outcome: 'submitted', reason: '' }), confirm: async () => true,
+      lastTyped: (k) => (k === LEAD ? words : null), typedAt: (k, at) => (k === LEAD && Math.abs(at - said) < 1000 ? words : null), knows: () => true });
+    let some;
+    try {
+      await svc.pass();
+      some = await relay(d, LEAD, ['--transfer', T, M, M2, NOBODY, '--said-at', stamp], { serve: () => svc.take() });
+    } finally { svc.dispose(); }
     const r = some.asked[0] || {};
     eq([some.code, some.out.trim().split('\n'), some.asked.length, r.action, r.to, r.ids, r.saidAt, r.terms, r.steward],
       [1, [`Not moved: "Port the parser" (${M2}): it is led by ${NAME(OBS)}; you observe it.`,
         `Not moved: ${NOBODY}: it is not on your list.`,
-        'The user\'s message that asked for it: 2026-01-15 09:30:00 UTC, "Give the build work to a new supervisor"',
-        `Moved: "Fix the build" (${M}).`, `"Build supervisor" (${T}) leads them now; it was sent one notice listing them.`],
+        `The user's message that asked for it: ${stamp}, "Give the build work to a new supervisor"`,
+        `Moved: "Fix the build" (${M}).`, `"Build supervisor" (${T}) is a supervisor now and leads it; Agent Tower sent it one notice that lists it.`],
       1, 'transfer', T, [M], said, { [M]: 3 }, LEAD],
       '--transfer refuses what another supervisor leads and what is not on the list before writing the request, which names '
-        + 'the target, the conversations with their lead terms and the user\'s message, and prints the window\'s answer');
-    const all = await relay(d, LEAD, ['--transfer', T], { input: `${M}\n${M}\n`, answer });
+        + 'the target, the conversations with their lead terms and the user\'s message, and prints Agent Tower\'s answer, '
+        + 'the user\'s message that asked for the move first');
+    const answer = (req) => ({ outcome: 'submitted', results: req.ids.map((k) => ({ key: k, title: '', outcome: 'moved' })) });
+    const all = await relay(world(), LEAD, ['--transfer', T], { input: `${M}\n${M}\n`, answer });
     const none = await relay(d, LEAD, ['--transfer', T], { input: '' });
     const bad = await Promise.all([
       relay(d, LEAD, ['--transfer', 'opencode-plus:ses_1', M]), relay(d, LEAD, ['--transfer', LEAD, M]),
@@ -491,7 +523,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     [0, [[[M], 0]], 1, 'Not done: no conversation was named.', [
       [1, 'Not done: opencode-plus:ses_1 is not a Claude Code session id; only a Claude Code conversation can be a supervisor.', 0],
       [1, 'Not done: the target is this supervisor itself.', 0],
-      [2, 'Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-01-15 09:30:00 UTC".', 0],
+      [2, 'Not done: --said-at takes a time as steward-peek.js --said prints it, such as "2026-01-15 09:30:00 UTC".', 0],
       [1, `Not moved: ${T}: it is the target.`, 0]]],
     '--transfer takes the conversations from a here-document once each, leaves the user\'s message to the window without '
       + '--said-at, and refuses another agent\'s conversation as the target, the supervisor itself, a time it cannot read and '
@@ -505,11 +537,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
     people[LEAD] = { manages: [M2], ticked: [], all: true, allSkip: [M], at: 1, title: TITLES[LEAD], names: {} };
     people[OBS2].allSkip = [M];
     fs.writeFileSync(path.join(d, 'stewards.json'), JSON.stringify({ version: 4, stewards: people }));
-    const got = py([
-      'import steward_table as t',
-      `table = t.read(${JSON.stringify(d)})`,
-      `print(json.dumps([t.manages(table, "${LEAD}", "${M}"), t.manages(table, "${LEAD}", "${NOBODY}"), t.stewards_of(table, "${M}"),`,
-      `  table["${LEAD}"]["allSkip"], table["${OBS2}"]["allSkip"], t.manages(table, "${OBS2}", "${M}")]))`,
+    const got = js([
+      "const t = need('steward_table');",
+      `const table = t.read(${JSON.stringify(d)});`,
+      `out([t.manages(table, "${LEAD}", "${M}"), t.manages(table, "${LEAD}", "${NOBODY}"), t.stewards_of(table, "${M}"),`,
+      `  table["${LEAD}"].allSkip, table["${OBS2}"].allSkip, t.manages(table, "${OBS2}", "${M}")]);`,
     ].join('\n'));
     eq(got, [false, true, [OBS, OBS2], [M], [], true],
       'a supervisor with "all" on manages every conversation but the ones in its "allSkip", which is read only with "all" on');
@@ -519,22 +551,21 @@ module.exports = async ({ eq, note, tmp, root }) => {
      the window holds its lock directory, and steward_table waits that out instead of taking it for no table. */
   {
     const file = path.join(tmp('leads-read'), 'stewards.json');
-    const timed = (before) => py([
-      'import os, threading, time, steward_table',
-      `f = ${JSON.stringify(file)}`,
+    const timed = (before) => js([
+      "const steward_table = need('steward_table');",
+      `const f = ${JSON.stringify(file)};`,
       before,
-      't0 = time.monotonic(); got = steward_table.read_whole(f); took = time.monotonic() - t0',
-      'print(json.dumps([got, took]))',
+      'const t0 = process.hrtime.bigint(); const got = steward_table.read_whole(f); const took = Number(process.hrtime.bigint() - t0) / 1e9;',
+      'out([got, took]);',
     ].join('\n'));
     const none = timed('');
     fs.mkdirSync(file + '.lock');
     const stuck = timed('');
+    /* A thread of its own writes the file and takes the lock away after 0.05 s, while read_whole() waits. */
     const late = timed([
-      'def finish():',
-      '    time.sleep(0.05)',
-      '    with open(f, "w") as fh: fh.write(json.dumps({"version": 4}))',
-      '    os.rmdir(f + ".lock")',
-      'threading.Thread(target=finish).start()',
+      "const { Worker } = require('worker_threads');",
+      'new Worker(`setTimeout(() => { const fs = require("fs"); fs.writeFileSync(${JSON.stringify(f)}, JSON.stringify({ version: 4 })); '
+        + 'fs.rmdirSync(${JSON.stringify(f)} + ".lock"); }, 50);`, { eval: true });',
     ].join('\n'));
     fs.writeFileSync(file, '{"version": 4, "stew');
     const broken = timed('');
@@ -566,5 +597,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
       2, 2, 1, 0],
     'a draft request carries the row, the text, the lead and its term; the script reports drafted, kept and not asked, and writes no '
       + 'request for an observer, a malformed or missing row, or an empty text');
+    /* Where the conversation host put it in a window that does not show the lead, the script says which window took it. */
+    const mine = await relay(d, LEAD, ['--draft', M, '2.1'], { input: 'Yes.', answer: () => ({ outcome: 'drafted', where: 'steward' }) });
+    const theirs = await relay(d, LEAD, ['--draft', M, '2.1'], { input: 'Yes.', answer: () => ({ outcome: 'drafted', where: 'conversation' }) });
+    const another = await relay(d, LEAD, ['--draft', M, '2.1'], { input: 'Yes.', answer: () => ({ outcome: 'drafted', where: 'other' }) });
+    eq([mine.code, / in the VS Code window that shows you\./.test(mine.out), theirs.code, /in the VS Code window that shows that conversation, since no VS Code window shows you\./.test(theirs.out),
+      /window that shows you\./.test(theirs.out), another.code, /in a VS Code window that shows neither you nor that conversation/.test(another.out), /Answer view of another VS Code window\./.test(another.out)],
+    [0, true, 0, true, false, 0, true, true],
+    'a draft the window showing the lead took says so; one taken by the window of that conversation, or by another window, says that instead');
   }
 };

@@ -44,7 +44,8 @@ const DEFAULT_MODE = Object.freeze({ mode: 'default', settings: { model: 'gpt-te
 
 const stateFile = process.env.FAKE_MODES_STATE || '';
 const read = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return {}; } };
-const write = (s) => { if (stateFile) fs.writeFileSync(stateFile, JSON.stringify(s)); };
+/* Written whole through a file beside it: a reader, a test or another stand-in, finds the old content or the new. */
+const write = (s) => { if (stateFile) { const tmp = `${stateFile}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(s)); fs.renameSync(tmp, stateFile); } };
 /* What the stand-in keeps of each thread: { last, turns: [{ id, items }], collaborationMode, name }. */
 const of = (s, id) => (s[id] = s[id] || { last: 0, turns: [], collaborationMode: null });
 /* The window each thread is loaded with in this process. */

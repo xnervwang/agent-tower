@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"These rows break the work plan's limits:\\n  - Ask  (2 questions in one)\\n  - Full-width  (2 questions in one)\\n\\nEach question needs a row of its own: keep one here and move the others to new rows under this one, waiting on the user. Then write again.\"}}\n"
+}

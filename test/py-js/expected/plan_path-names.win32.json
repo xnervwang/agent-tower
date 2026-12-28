@@ -1,0 +1,88 @@
+{
+ "calls": [
+  {
+   "value": "Claude Code"
+  },
+  {
+   "value": "claude-code"
+  },
+  {
+   "value": "[0-9A-Fa-f][0-9A-Fa-f-]{7,}"
+  },
+  {
+   "value": "5e000000-0000-0000-0000-000000000000"
+  },
+  {
+   "value": "prompt_id"
+  },
+  {
+   "value": [
+    "discussing",
+    "todo",
+    "doing",
+    "waiting",
+    "parked",
+    "done",
+    "dropped"
+   ]
+  },
+  {
+   "value": {
+    "brief": true,
+    "enabled": true,
+    "nudgeMinChanges": 2,
+    "offerMinToolCalls": 25,
+    "offerMinTurns": 3,
+    "quietWhenReplyMatches": "",
+    "remindMinCalls": 3,
+    "replyImages": false,
+    "resources": true,
+    "scheduleTools": false,
+    "skillSearch": "auto",
+    "tellTimeZone": true,
+    "unloaded": false
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "pattern": "^[0-9A-Fa-f][0-9A-Fa-f-]{7,}\\.json$"
+   }
+  },
+  {
+   "value": "[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]"
+  },
+  {
+   "value": "--waiting-on"
+  },
+  {
+   "value": "If an agent you started with claude --bg or claude -p --resume is working on it, set the row to doing."
+  },
+  {
+   "value": [
+    "a progress word",
+    "(done)"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"hi\"}]}}"
+  },
+  {
+   "value": "cmd set <row> <state>, or add <state> TITLE"
+  },
+  {
+   "value": "/a/b.turn"
+  },
+  {
+   "value": "x"
+  }
+ ]
+}

@@ -14,10 +14,11 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const O = require('../../media/agent-own.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 const codex = () => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
 const run = (events, s = codex()) => vm.reduceAll(events, s, 1000);
@@ -209,10 +210,10 @@ test("the context box ends with the work plan's line from the information box, a
 });
 
 test('a plan Codex proposes is a row of the turn, and the plan card keeps no words of its own for a Codex page', () => {
-  assert.match(PAGE, /if \(style === 'plan' && AGENT === 'Codex'\) \{ createPlanRow\(entry\); return; \}/);
+  assert.match(PAGE, /if \(style === 'plan' && LOOK === 'codex'\) \{ createPlanRow\(entry\); return; \}/);
   assert.match(PAGE, /const PLAN_COPY = 'Copy the plan';\n\s*const PLAN_SAVE = 'Download the plan as PLAN\.md';/);
   const card = (PAGE.match(/function createPlan\(entry\) \{[\s\S]*?\n {2}function paintPlan\(entry\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
-  assert.ok(card && !card.includes("AGENT === 'Codex'"), "no branch of Codex's in the card");
-  const CSS = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  assert.ok(card && !card.includes("LOOK === 'codex'"), "no branch of Codex's in the card");
+  const CSS = require('./page-text').style();
   assert.doesNotMatch(CSS, /\.plan-card \.plan-title\.cx-shimmer/);
 });

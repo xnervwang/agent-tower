@@ -12,28 +12,28 @@
    list scrolls in the menu itself (chat.js renderMenu), whose data-words holds the words after the slash. VS Code's
    standard scrollbar-color on the page would draw its own bar in place of this one. The sheet comes after chat.css,
    whose rules for a row's ends it replaces. A Codex page keeps Codex's. */
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] {
+body[data-look="panel"] #menu[data-kind="slash"] {
   --inset: 5px;
   --bar-reach: 6px;
   scrollbar-gutter: stable;
   scrollbar-color: auto;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"]:not([data-words=""]) {
+body[data-look="panel"] #menu[data-kind="slash"]:not([data-words=""]) {
   --row-end: var(--inset);
   --bar-reach: 1px;
   scrollbar-gutter: auto;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item {
   margin-inline: var(--inset) var(--row-end, 0px);
   padding-inline: 7px;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"]::-webkit-scrollbar {
+body[data-look="panel"] #menu[data-kind="slash"]::-webkit-scrollbar {
   width: calc(8px + var(--bar-reach, 0px));
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"]::-webkit-scrollbar-track {
+body[data-look="panel"] #menu[data-kind="slash"]::-webkit-scrollbar-track {
   margin-block: 8px;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"]::-webkit-scrollbar-thumb {
+body[data-look="panel"] #menu[data-kind="slash"]::-webkit-scrollbar-thumb {
   min-height: 24px;
   border: 2px solid transparent;
   border-left-width: calc(2px + var(--bar-reach, 0px));
@@ -41,7 +41,7 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"]::-webkit-scrollbar-thumb
   background-clip: padding-box;
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) #menu[data-kind="slash"]::-webkit-scrollbar-thumb {
+  body[data-look="panel"] #menu[data-kind="slash"]::-webkit-scrollbar-thumb {
     background-color: CanvasText;
     border-color: Canvas;
   }

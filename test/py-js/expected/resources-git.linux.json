@@ -1,0 +1,75 @@
+{
+ "calls": [
+  {
+   "value": [
+    "true"
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    "{ROOT}/main",
+    false
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/main",
+    true
+   ]
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "Not registered: {ROOT}/main is a repository's main work tree.",
+   "raised": "Refused"
+  },
+  {
+   "value": [
+    "worktree",
+    "{ROOT}/main"
+   ]
+  },
+  {
+   "message": "Not registered: {ROOT}/wt is a git worktree; register it with --kind worktree, so that it is removed with git worktree remove.",
+   "raised": "Refused"
+  },
+  {
+   "value": [
+    "dir",
+    null
+   ]
+  },
+  {
+   "value": [
+    "dir",
+    null
+   ]
+  },
+  {
+   "value": [
+    "file",
+    null
+   ]
+  },
+  {
+   "value": [
+    "file",
+    null
+   ]
+  },
+  {
+   "message": "Not registered: {ROOT}/main/a.txt is not a folder; leave out --kind or give --kind file.",
+   "raised": "Refused"
+  }
+ ]
+}

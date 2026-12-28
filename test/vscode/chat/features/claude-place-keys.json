@@ -1,0 +1,14 @@
+{
+  "id": "claude-place-keys",
+  "what": "The menu of places on a Claude Code page once the keys move its focus, as the Claude Code panel's new look draws it, in Default High Contrast, Default High Contrast Light, Dark Modern and Light Modern: opened with a click the row with the focus is filled inside its 1px ring; after Down the menu is marked keys and the row with the focus is on the same fill, framed by a solid line of the accent 2px inside its edge, 1px wide and 2px in a high contrast theme, without the ring; with the pointer on another row that row takes the fill and the row with the focus keeps its line; once the pointer leaves the menu it is marked keys again; opened while the keys were last used it is marked keys as it opens",
+  "steps": [
+    "claude-place-keys"
+  ],
+  "looks": [
+    "claude-place-keys-01-high-contrast",
+    "claude-place-keys-02-dark"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

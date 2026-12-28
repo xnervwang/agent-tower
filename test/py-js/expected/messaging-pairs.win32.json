@@ -1,0 +1,149 @@
+{
+ "calls": [
+  {
+   "value": 0
+  },
+  {
+   "value": 5
+  },
+  {
+   "value": 5.5
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": {
+    "at": 5,
+    "from": "a:b",
+    "n": 2,
+    "titles": {
+     "a:b": "T",
+     "e": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "until": 9
+   }
+  },
+  {
+   "value": {
+    "at": 5,
+    "from": "",
+    "n": 0,
+    "titles": {},
+    "until": 0
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": {
+    "at": 2.5,
+    "from": "",
+    "n": 0,
+    "titles": {},
+    "until": 0
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    {
+     "a": "x",
+     "b": "y",
+     "notice": null,
+     "sent": [
+      700000,
+      650000
+     ]
+    },
+    {
+     "a": "v",
+     "b": "w",
+     "notice": null,
+     "sent": [
+      690000
+     ]
+    },
+    {
+     "a": "t",
+     "b": "u",
+     "notice": {
+      "at": 695000
+     },
+     "sent": [
+      690000
+     ]
+    },
+    {
+     "a": "p",
+     "b": "q",
+     "notice": {
+      "at": 699999
+     },
+     "sent": []
+    }
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "message": "'sent'",
+   "raised": "KeyError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": []
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

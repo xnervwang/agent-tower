@@ -1,0 +1,55 @@
+{
+  "plugins": {
+    "claude": {
+      "to": "chat/claude-plugin/agent-work-plan",
+      "hooks": ["*"],
+      "own": ["claude/*"],
+      "skills": ["maintain", "messages", "retitle", "skill-search", "supervisor", "resources", "schedules"],
+      "vendor": ["skillfind"]
+    },
+    "codex": {
+      "to": "chat/codex-plugin/agent-work-plan",
+      "hooks": ["*"],
+      "except": ["message.js"],
+      "own": ["codex/*"],
+      "extra": ["claude/agent_states.js", "claude/proc_alive.js", "claude/steward.js", "claude/steward_table.js"],
+      "skills": ["maintain", "messages", "retitle", "skill-search", "supervisor", "resources"],
+      "vendor": ["skillfind"]
+    },
+    "opencode": {
+      "to": "chat/opencode-plugin/agent-work-plan",
+      "hooks": ["*"],
+      "except": ["hook_runner.js", "message.js", "retitle.js"],
+      "own": ["opencode/*"],
+      "extra": ["claude/agent_states.js", "claude/proc_alive.js", "claude/steward.js", "claude/steward_table.js"],
+      "skills": ["messages", "retitle", "skill-search", "supervisor"],
+      "skillsTo": "chat/opencode-plugin/skills",
+      "vendor": ["skillfind"]
+    },
+    "antigravity": {
+      "to": "chat/antigravity-plugin/agent-work-plan",
+      "hooks": ["*"],
+      "except": ["retitle.js", "skill-search.js", "tell-skill-search.js"],
+      "own": ["antigravity/*"],
+      "extra": ["claude/agent_states.js", "claude/proc_alive.js", "claude/steward.js", "claude/steward_table.js", "claude/steward-relay.js", "claude/steward-peek.js"],
+      "skills": ["maintain", "messages", "supervisor"],
+      "skillsMax": 24000,
+      "skillsMove": { "maintain": ["The file"] }
+    }
+  },
+  "files": [
+    ["shared/page/plan-bar.js", "chat/media/plan-bar.js"],
+    ["shared/page/kit.js", "chat/media/kit.js"],
+    ["shared/host/hook-settings.js", "chat/src/shared/hook-settings.js"],
+    ["shared/host/installed-copies.js", "chat/src/shared/installed-copies.js"],
+    ["shared/host/python-offer.js", "chat/src/shared/python-offer.js"],
+    ["shared/host/python-runtime.js", "chat/src/shared/python-runtime.js"],
+    ["shared/host/text-width.js", "chat/src/shared/text-width.js"],
+    ["shared/host/text-width.js", "chat/claude-plugin/agent-work-plan/hooks/text-width.js"],
+    ["shared/host/text-width.js", "chat/codex-plugin/agent-work-plan/hooks/text-width.js"],
+    ["shared/host/text-width.js", "chat/opencode-plugin/agent-work-plan/hooks/text-width.js"],
+    ["shared/host/text-width.js", "chat/antigravity-plugin/agent-work-plan/hooks/text-width.js"],
+    ["shared/host/window-entries.js", "chat/src/shared/window-entries.js"],
+    ["chat/src/claude-workplan/run-python.sh", "chat/codex-plugin/agent-work-plan/hooks/run-python.sh"]
+  ]
+}

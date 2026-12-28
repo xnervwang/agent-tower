@@ -1,0 +1,329 @@
+{
+ "module": "nudge-work-plan",
+ "calls": [
+  {
+   "function": "asks_user",
+   "args": [
+    "Should I merge it?"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Should I merge it?\n"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Should I merge it?\n\n"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Merge it? Done."
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Merge it?)"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Merge it?\u300d  "
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Merge it?\"*\t"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u8981\u5408\u5e76\u5417\uff1f"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Ready?\r\nok"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Ready?\u2028ok"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Ready?\u0085"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "a?\nb"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "First?\n\nThen done."
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Done.\n\nWhich one?"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Done.\n \t\nWhich one?"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Done.\n\n> Which one?"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Done.\n\n  >Which one?"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Use `x?` here."
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Use `x?`"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "```\nx?\n```"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Text\n```py\nq?\n```\n"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "```a?``` b?"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "``` unclosed?"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "`a\nb?`"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Your call."
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "YOUR CALL"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "you decide"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "You Dec\u0130de"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "you dec\u0131de"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "let me \u212anow"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "LET ME KNOW!"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "waiting for you"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Wa\u0130ting on YOU"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Waiting for your input"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u7b49\u4f60\u5b9a"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u4f60\u8bf4\u4e00\u58f0\u6211\u5c31\u5f00\u59cb"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u4f60\u8bf4\u4e00\u58f0\u3002\u6211\u5c31"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u4f60\u8bf4\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\u6211\u5c31"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u4f60\u8bf4\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\u6211\u5c31"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u4f60\u8bf4\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u6211\u5c31"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u4f60\u8bf4\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u5b57\u6211\u5c31"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u9700\u8981\u4f60\u62cd\u677f"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u53ea\u6709\u4f60\u80fd\u5b9a"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u7b49\u4f60\u4e00\u53e5"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u8fd8\u7b49\u4f60"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\u4f60\u4e00\u53e5\u8bdd\u5c31"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "   "
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "\n\n"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Which and whether."
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "Done.\u001c\n\u001c\nok?"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    "ok?\u3000"
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "asks_user",
+   "args": [
+    null
+   ]
+  }
+ ]
+}

@@ -140,9 +140,13 @@ module.exports = ({ eq, tmp, root }) => {
     };
   };
   const want = { order: true, run: 'node .github/netblock/block.js --set', unconditional: true, late: true };
-  const jobs = [['check.yml', 'check'], ['vscode.yml', 'package'], ['vscode.yml', 'run'], ['vscode.yml', 'chat'], ['release.yml', 'publish']];
+  const jobs = [['check.yml', 'check'], ['vscode.yml', 'package'], ['vscode.yml', 'run'], ['vscode.yml', 'chat'], ['vscode.yml', 'segment'], ['release.yml', 'publish']];
   eq(jobs.map(([f, j]) => [`${f} ${j}`, shape(workflow(f), j)]), jobs.map(([f, j]) => [`${f} ${j}`, want]),
-    'check.yml, vscode.yml\'s three jobs and release.yml block the model endpoints before their tests run, and a test step run after a failure still needs the block');
+    'check.yml, vscode.yml\'s four jobs that run tests and release.yml block the model endpoints before their tests run, and a test step run after a failure still needs the block');
+  /* A job of a workflow that runs tests is one of those above: one added later is either listed there or runs none. */
+  const testJobs = ['check.yml', 'vscode.yml', 'release.yml'].flatMap((f) => workflow(f).split(/\n(?=jobs:\n)/)[1].split(/\n  (?=[\w-]+:\n)/).slice(1)
+    .filter((j) => steps(j).some((s) => TEST.test(s) && !isBlock(s))).map((j) => `${f} ${j.split(':')[0]}`));
+  eq(testJobs.sort(), jobs.map(([f, j]) => `${f} ${j}`).sort(), 'and every job of those workflows that runs tests is one of them');
   const pub = steps(job(workflow('release.yml'), 'publish'));
   const at = (re) => pub.findIndex((s) => re.test(s));
   const out = at(/^name: Take the block out\n/);

@@ -12,8 +12,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const dur = (ms) => `${Math.round(ms / 1000)}s`;
 const clock = (ms) => `t${ms}`;
 
@@ -35,7 +36,7 @@ test('the working line carries it for the calls of this turn whose rows are not 
 });
 
 test('agentTower.chat.turnFigures off hides the tool in front and the calls still running, with the turn\'s figures', () => {
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const CSS = chatText.style();
   assert.match(CSS, /body\[data-off~="turnFigures"\] \.tool-clock \{\n\s*display: none;/);
 });
 
@@ -44,7 +45,7 @@ test('in Focus view the working line leaves out the calls out of view: its right
   assert.match(PAGE, /const right = clocks && view\.focus && FV \? FV\.clockWords\(turnCalls\(\), head\.turnStartedAt, hostNow\(\), seconds, clock,/);
 });
 
-test('a Claude Code page writes neither, in Focus view or not, as the Claude Code panel\'s spinner row names no call and no time of day', () => {
+test('a Claude Code page writes neither, in Focus view or not, matching the Claude Code panel\'s spinner row, which names no call and no time of day', () => {
   assert.match(PAGE, /const clocks = AGENT !== 'Claude Code';/);
   assert.match(PAGE, /const out = view\.focus \|\| !clocks \? \[\] :/, 'no calls out of view to name');
   assert.match(PAGE, /const right = clocks && view\.focus && FV \?/, 'and no right end in Focus view');

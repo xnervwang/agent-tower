@@ -1,0 +1,16 @@
+{
+  "id": "codex-work-plan",
+  "what": "Codex's work plan plugin, agent-work-plan@agent-tower: installed at start, held back while Codex loads the same plugin from another marketplace, its hooks offered for trust, what the token mode gives it, and the commands to install it, stop loading it and trust its hooks",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.tellCodexYourTimeZone"
+  ],
+  "commands": [
+    "agentTower.chat.installCodexWorkPlanPlugin",
+    "agentTower.chat.stopLoadingCodexWorkPlanPlugin",
+    "agentTower.chat.trustCodexWorkPlanHooks"
+  ],
+  "views": [],
+  "notInWindow": "No window step installs the plugin into Codex yet (the Codex steps open Codex pages on a stand-in app-server, test/fake-codex-app-server.js). chat/test/host/codex-work-plan.test.js covers installing the plugin, copying it from another marketplace, the trust question on the Codex pages and in the commands' dialog, the commands and the row above the plan against stand-in engine methods; test/parts/96m-codex-plugin-install.js covers the engine's methods."
+}

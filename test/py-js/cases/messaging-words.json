@@ -1,0 +1,310 @@
+{
+ "note": "wait_words and limit_reason, rounding up as Python divides, with the errors Python gives for values that are not numbers",
+ "module": "messaging",
+ "calls": [
+  {
+   "function": "wait_words",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    1
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    999
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    1000
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    1001
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    1999
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    59000
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    59001
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    59999
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    60000
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    60001
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    119999
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    120000
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    599999
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    600000
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    3600000
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    -5
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    -1500
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    1500.7
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    -0.5
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    "1500"
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    " 12 "
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    "1_000"
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    "+5"
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    "-5"
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    "1.5"
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    "abc"
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    "1__0"
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    "_1"
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    true
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    false
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "function": "wait_words",
+   "args": [
+    1000000000000000
+   ]
+  },
+  {
+   "function": "limit_reason",
+   "args": [
+    2,
+    2,
+    "peer",
+    599000
+   ]
+  },
+  {
+   "function": "limit_reason",
+   "args": [
+    1,
+    1,
+    "peer",
+    1
+   ]
+  },
+  {
+   "function": "limit_reason",
+   "args": [
+    1.5,
+    3,
+    5,
+    0
+   ]
+  },
+  {
+   "function": "limit_reason",
+   "args": [
+    true,
+    true,
+    null,
+    61000
+   ]
+  },
+  {
+   "function": "limit_reason",
+   "args": [
+    3,
+    3,
+    [
+     "x"
+    ],
+    30000
+   ]
+  },
+  {
+   "function": "limit_reason",
+   "args": [
+    "3",
+    3,
+    "p",
+    1000
+   ]
+  },
+  {
+   "function": "limit_reason",
+   "args": [
+    3,
+    "3",
+    "p",
+    1000
+   ]
+  },
+  {
+   "function": "limit_reason",
+   "args": [
+    "3",
+    3,
+    "p",
+    "x"
+   ]
+  },
+  {
+   "function": "limit_reason",
+   "args": [
+    3,
+    null,
+    "p",
+    1000
+   ]
+  },
+  {
+   "function": "limit_reason",
+   "args": [
+    -2,
+    0,
+    "p",
+    1000
+   ]
+  }
+ ]
+}

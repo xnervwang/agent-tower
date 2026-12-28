@@ -1,0 +1,9 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\n  \"format\": 1,\n  \"resources\": [\n    {\n      \"path\": \"{ROOT}\\\\config\\\\scratch\\\\some-project\\\\cc000000-0000-4000-8000-0000000000c3\",\n      \"kind\": \"dir\",\n      \"added\": \"<masked>\",\n      \"machine\": \"{HOSTNAME}\",\n      \"stat\": {\n        \"dev\": \"<masked>\",\n        \"ino\": \"<masked>\"\n      }\n    }\n  ]\n}\n",
+  "config/scratch/some-project/cc000000-0000-4000-8000-0000000000c3/keep.txt": "x"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "registered {ROOT}\\config\\scratch\\some-project\\cc000000-0000-4000-8000-0000000000c3 (dir)\n"
+}

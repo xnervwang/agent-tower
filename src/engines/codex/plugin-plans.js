@@ -26,6 +26,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { writeAtomic } = require('../../files');
 
 /* Every file kept beside a conversation's plan in Codex's plan directory: the plugin's (the *_SUFFIX files of
    plan_common.py) and this extension's (its reply, lead supervisor, title, model and wake-up records). */
@@ -277,9 +278,7 @@ function takeCopies(target, home, { now = Date.now() } = {}) {
   const at = new Date(now).toISOString();
   const next = { taken: [...taken, ...fresh.map((c) => ({ name: c.name, at, files: gave.get(c.name) }))] };
   fs.mkdirSync(target, { recursive: true });
-  const tmp = `${recordFile}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(next, null, 1) + '\n');
-  fs.renameSync(tmp, recordFile);
+  writeAtomic(recordFile, JSON.stringify(next, null, 1) + '\n');
   return { copies: fresh.map((c) => c.name), files, conversations };
 }
 

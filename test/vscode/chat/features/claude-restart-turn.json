@@ -1,0 +1,15 @@
+{
+  "id": "claude-restart-turn",
+  "what": "The Plugins dialog's Restart on a Claude Code page restarts the session as the Claude Code panel's does: with a turn running it stops the turn as Stop does, its Interrupted row after it and no error, and a new program goes on with the conversation and answers the next message; messages sent during the turn that wait in the queue stay queued rows while it restarts and go to the new program in the order sent, each answered once; while work runs in the background it is refused, with the reason under the message box; \"Restart Claude to apply plugin changes\" is kept for the conversation, so the dialog closed and opened again still shows it, until a new program runs (held by the unit checks test/parts/96zzz-engine-claude-restart-turn.js, chat/test/ui/claude-restart-row.test.js, chat/test/ui/claude-restart-queue.test.js and chat/test/host/claude-program-run.test.js)",
+  "steps": [
+    "claude-restart-turn"
+  ],
+  "looks": [
+    "claude-restart-turn-01-line",
+    "claude-restart-turn-02-stopped",
+    "claude-restart-turn-03-refused"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

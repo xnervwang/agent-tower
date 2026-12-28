@@ -23,7 +23,7 @@ process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
-const { COLOUR } = require('../../src/shared/envelope');
+const { COLOUR } = require('../../../src/envelope');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
 
@@ -50,7 +50,7 @@ const context = {
 };
 
 test('Mark as Unread from a chat tab and from its page', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context, { core });
   await api.test.registered;
   assert.strictEqual(api.test.agentTower.accepted, true);

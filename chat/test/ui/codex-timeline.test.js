@@ -18,9 +18,10 @@ const vm = require('../../src/ui/view-model.js');
 const CT = require('../../media/codex-timeline.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const COMPOSER = fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
 
@@ -90,7 +91,7 @@ test('the page loads codex-timeline.js and its styles, and draws with it on a Co
   chat.dispose();
   assert.match(html, /<link rel="stylesheet" href="[^"]*media\/codex-timeline\.css">/);
   assert.ok(html.indexOf('media/codex-timeline.js') > 0 && html.indexOf('media/codex-timeline.js') < html.indexOf('media/chat.js'), 'before chat.js');
-  assert.match(PAGE, /const CT = AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.create\(/);
+  assert.match(PAGE, /const CT = LOOK === 'codex' && window\.CodexTimeline \? window\.CodexTimeline\.create\(/);
   assert.match(PAGE, /if \(CT\) CT\.paintTool\(entry, item\);\n        break;/);
   assert.match(PAGE, /if \(CT\) CT\.paintTimeline\(\);/);
   assert.match(PAGE, /if \(CT\) CT\.paintOther\(entry, item\);/);
@@ -151,7 +152,7 @@ test("a compaction, a sub-agent and what a Codex conversation left running are n
   assert.deepEqual(['running', 'done', 'failed', 'stopped'].map((status) => CT.childLine({ title: 'Verify totals', status })),
     ['Verify totals started working', 'Verify totals finished', 'Verify totals failed', 'Verify totals stopped']);
   assert.equal(CT.childLine({ status: 'done' }), 'Agent finished');
-  assert.match(PAGE, /command: AGENT === 'Codex' \? 'background terminal' : 'background command'/);
+  assert.match(PAGE, /command: LOOK === 'codex' \? 'background terminal' : 'background command'/);
   assert.match(PAGE, /if \(CT\) CT\.pillTip\(bgSum, PILL_TITLE\[dot\]\);/);
   const CMP = require('../../media/composer.js');
   const map = (o) => ({ shown: true, subagents: [], detached: [], background: [], runs: [], codexExec: [], wakeups: [], ...o });
@@ -1066,7 +1067,7 @@ test("the account's usage limit is a line across the log, its words after an ⓘ
 
 
 test("while Codex compacts, its row in Codex's words is the only line: no working line under it saying the same, as on Codex's page", () => {
-  assert.match(PAGE, /const compactRow = AGENT === 'Codex' && !!lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running' && !e\.el\.hidden\);\n\s*statusEl\.hidden = \(head\.status === 'waiting' && !r\) \|\| compactRow;/,
+  assert.match(PAGE, /const compactRow = LOOK === 'codex' && !!lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running' && !e\.el\.hidden\);\n\s*statusEl\.hidden = \(head\.status === 'waiting' && !r\) \|\| compactRow;/,
     'the working line hidden while a shown compaction row runs, on a Codex page only');
   assert.match(PAGE, /\n\s*if \(compactRow\) return;\n/, 'and not drawn');
   const now = Date.now();

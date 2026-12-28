@@ -66,8 +66,11 @@
     return `Retrying${left > 0 ? ` in ${waitWords(left * 1000)}` : ''} · attempt ${n}${Number.isFinite(most) && most > 0 && n <= most ? ` of ${most}` : ''}${cause ? ` · ${cause}` : ''}`;
   }
 
-  /* Whether retry `r` is over at `now`: 2 seconds past its time, from a program that does not say when it sends. */
-  const lapsed = (r, now) => !!r && r.hears !== true && now >= dueAt(r) + UNDER_WAY_MS;
+  /* When retry `r` is over: 2 seconds past its time, from a program that does not say when it sends; never (Infinity)
+     from one that does, or for no retry. */
+  const overAt = (r) => (!r || r.hears === true ? Infinity : dueAt(r) + UNDER_WAY_MS);
+  /* Whether retry `r` is over at `now`. */
+  const lapsed = (r, now) => now >= overAt(r);
 
   /* What the row says of retry `r` at `now`: { words, warns, still } (`still` while its dots stand), or null when it
      names no reason. */
@@ -113,5 +116,5 @@
     return say;
   }
 
-  return { REASONS, UNDER_WAY_MS, CAUSE_SHOWN, waitWords, causeWords, noteWords, lapsed, reasonOf, paint, speech };
+  return { REASONS, UNDER_WAY_MS, CAUSE_SHOWN, waitWords, causeWords, noteWords, overAt, lapsed, reasonOf, paint, speech };
 }));

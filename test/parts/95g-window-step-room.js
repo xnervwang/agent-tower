@@ -8,12 +8,12 @@
  * room the next one has. Here, on a stand-in of the window: sideLeftAsFound() (test/vscode/chat/lib/editor-room.js)
  * leaves the secondary side bar shown or closed as a step found it, however the step ends, and checks that it did;
  * widthTo() follows a page that is built again while it lays it out, starts from a share it is given, lays out with a
- * step's own layout and gives back the share that left the width; laidOut() reads the width a step's own layout leaves
- * only once it is done. And over the step files of test/vscode/chat/lib/ but Codex's (cx-*): every one that opens a
+ * step's own layout and returns the share that produced the width; laidOut() reads the width only once the step's own
+ * layout is done. And over the step files of test/vscode/chat/lib/ but Codex's (cx-*): every one that opens a
  * conversation in the side bar leaves the side bar as it found it, and none reads a page's width after a layout as soon
  * as it differs from the width before, as soon as it is near the share the group was given, or after a sleep. Then, on
  * a stand-in of the window's chat tabs: however a step ends, ownTabsClosed() (test/vscode/chat/lib/own-tabs.js) closes
- * the chat tabs it opened, found by the ids they were opened with, leaves the tabs of earlier steps open and puts the
+ * the chat tabs it opened, found by their ids, leaves the tabs of earlier steps open and puts the
  * editor area back to one group. Last, Codex's step files: every step of test/vscode/chat/run.js that opens a Codex
  * conversation in a tab runs through ownTabsClosed(), except the steps of the listed files, which still close their
  * tabs their own way.
@@ -283,10 +283,18 @@ module.exports = async ({ eq, root }) => {
   const cxLib = path.join(root, 'test', 'vscode', 'chat', 'lib');
   const runText = fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'run.js'), 'utf8');
   /* The names run.js binds a Codex step file to at its top, and its steps that call a function of such a file, either
-     way: the step's name, the file and the function. */
+     way: the step's name, the file and the function; and so the steps with files in steps/, whose run() makes that
+     call, the file required in it or bound to a name at its top. */
   const boundTo = Object.fromEntries([...runText.matchAll(/\bconst (\w+) = require\('\.\/lib\/(cx-[\w-]+)'\)/g)].map((m) => [m[1], m[2]]));
+  const stepsDir = path.join(root, 'test', 'vscode', 'chat', 'steps');
   const cxSteps = [...runText.matchAll(/\bstep\('([\w-]+)'\)\) await (?:require\('\.\/lib\/(cx-[\w-]+)'\)|(\w+))\.(\w+)\(/g)]
-    .map((m) => ({ step: m[1], file: m[2] || boundTo[m[3]], fn: m[4] })).filter((x) => x.file);
+    .map((m) => ({ step: m[1], file: m[2] || boundTo[m[3]], fn: m[4] }))
+    .concat(fs.readdirSync(stepsDir).filter((n) => n.endsWith('.js')).flatMap((n) => {
+      const text = fs.readFileSync(path.join(stepsDir, n), 'utf8');
+      const bound = Object.fromEntries([...text.matchAll(/\bconst (\w+) = require\('\.\.\/lib\/(cx-[\w-]+)'\)/g)].map((m) => [m[1], m[2]]));
+      const m = /\brun: \([^)]*\) => (?:require\('\.\.\/lib\/(cx-[\w-]+)'\)|(\w+))\.(\w+)\(/.exec(text);
+      return m ? [{ step: n.slice(0, -3), file: m[1] || bound[m[2]], fn: m[3] }] : [];
+    })).filter((x) => x.file);
   const cxText = (f) => fs.readFileSync(path.join(cxLib, `${f}.js`), 'utf8');
   /* Where a file opens a Codex conversation in a tab: a new one, one opened again by its id, or a page through the
      helpers of lib/cx-timeline-rows.js and lib/cx-composer.js. */
@@ -306,7 +314,7 @@ module.exports = async ({ eq, root }) => {
     'cx-goalpill', 'cx-hiddenmodel', 'cx-judge', 'cx-jumps', 'cx-mapquiet', 'cx-queue-reload-official', 'cx-reopentime', 'cx-rowtime', 'cx-scope',
     'cx-subrow', 'cx-winsandbox-official'];
   eq([cxSteps.length > 60, cxSteps.some((x) => x.step === 'cx-compare' && x.file === 'cx-compare')], [true, true],
-    'the steps of run.js that run a Codex step file are found, including those that call it under the name it is bound to');
+    'the steps of run.js that run a Codex step file are found, including those that call it by another name');
   const cxFiles = fs.readdirSync(cxLib).filter((n) => /^cx-[\w-]+\.js$/.test(n)).map((n) => n.slice(0, -3));
   eq(cxFiles.filter((f) => !OWN_WAY.includes(f) && OPENS_TAB.test(cxText(f)) && !cxSteps.some((x) => x.file === f)), [],
     'each Codex step file that opens a conversation in a tab, other than the listed ones, is run by a step of run.js found here');

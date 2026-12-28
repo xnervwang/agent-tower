@@ -21,10 +21,12 @@ body[data-agent="Claude Code"] #log .tool > .agent-steps[hidden] {
 body.hide-subagents[data-agent="Claude Code"] #log .tool > .agent-steps {
   display: none;
 }
+/* The line and each step's dot sit on the log's line, under the Agent call's dot and line: the steps start at the row's
+   20px left padding, and chat.css puts a row's 7px dot 3px and its line 6px from the row's edge (body .tl). */
 body[data-agent="Claude Code"] #log .tool > .agent-steps::before {
   content: '';
   position: absolute;
-  left: -18px;
+  left: -14px;
   top: calc(-1 * var(--steps-up, 0px));
   bottom: var(--steps-down, 0px);
   width: 1px;
@@ -42,7 +44,7 @@ body[data-agent="Claude Code"] #log .agent-steps > .agent-step::before {
   content: '';
   position: absolute;
   z-index: 1;
-  left: -21px;
+  left: -17px;
   top: 6px;
   width: 7px;
   height: 7px;

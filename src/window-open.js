@@ -325,12 +325,22 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
  * Code was started with --user-data-dir; it would then start another VS Code. That folder holds User/globalStorage,
  * where `storage` (the extension's globalStorageUri) is, so it is passed on; VS Code can give that as a file: or a
  * vscode-userdata: address of the same path. The remote one is not given it.
+ *
+ * It has to be the very string VS Code was started with: VS Code's main process takes the name of the pipe it listens
+ * on from that string, on Windows letter for letter, so a command line given the same folder with its drive letter in
+ * the other case does not reach the running VS Code and starts another one on the same user data folder. Uri.fsPath
+ * gives a drive letter in lower case (c:\...), while VS Code computes its folder from %APPDATA% or --user-data-dir as
+ * given, usually C:\...; the address's path keeps the case it was given, and the folder takes its drive letter from
+ * there.
  */
-function userDataDirOf(storage) {
+function userDataDirOf(storage, platform = process.platform) {
   if (!storage || !['file', 'vscode-userdata'].includes(storage.scheme) || !storage.fsPath) return '';
-  let dir = storage.fsPath;
-  while (path.dirname(dir) !== dir && path.basename(dir) !== 'User') dir = path.dirname(dir);
-  return path.basename(dir) === 'User' ? path.dirname(dir) : '';
+  const p = platform === 'win32' ? path.win32 : path.posix;
+  let dir = String(storage.fsPath);
+  const drive = /^\/([A-Za-z]):/.exec(typeof storage.path === 'string' ? storage.path : '');
+  if (drive && /^[A-Za-z]:/.test(dir) && dir[0].toLowerCase() === drive[1].toLowerCase()) dir = drive[1] + dir.slice(1);
+  while (p.dirname(dir) !== dir && p.basename(dir) !== 'User') dir = p.dirname(dir);
+  return p.basename(dir) === 'User' ? p.dirname(dir) : '';
 }
 
 function bringToFront(vscode, log = () => {}, platform = process.platform, storage = null, run = null) {
@@ -352,7 +362,7 @@ function bringToFront(vscode, log = () => {}, platform = process.platform, stora
   /* On Windows a .cmd runs only through the shell, which takes the command as one line: each path is quoted, so that a
      space in it, as in the folder Microsoft VS Code is installed in, does not split it. */
   const quoted = (p) => (platform === 'win32' ? `"${p}"` : p);
-  const data = cli === remote ? '' : userDataDirOf(storage);
+  const data = cli === remote ? '' : userDataDirOf(storage, platform);
   if (cli !== remote && !data) log(`open: no user data folder above ${storage ? String(storage) : 'no storage folder'}; the command line is not given one`);
   const args = [...(data ? ['--user-data-dir', quoted(data)] : []), quoted(target.fsPath)];
   log(`open: bringing this window to the front: ${path.basename(cli)} ${args.join(' ')}`);

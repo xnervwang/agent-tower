@@ -1,0 +1,14 @@
+{
+  "id": "learn-claude-code",
+  "what": "Learn Claude Code on a new Claude Code conversation's page, five things to try, each ticked once done, hidden with agentTower.chat.hideOnboarding; Open Walkthrough opens the walkthrough of the chat pages",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.hideOnboarding"
+  ],
+  "commands": [
+    "agentTower.chat.openWalkthrough"
+  ],
+  "views": [],
+  "notInWindow": "chat/test/ui/learn.test.js covers what ticks each item, Show me, Finish and Hide onboarding; chat/test/host/small-parity.test.js the walkthrough and its command."
+}

@@ -1,0 +1,17 @@
+{
+ "script": "tell-time-zone",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "TZ": "UTC"
+ },
+ "files": {
+  "data/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}"
+ },
+ "stdin": "[1, 2]",
+ "mask": [
+  "[A-Z][a-z]{2} \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d",
+  "\\d{4}-\\d\\d-\\d\\d"
+ ]
+}

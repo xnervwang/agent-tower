@@ -1,0 +1,19 @@
+{
+ "script": "nudge-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{\r\n  \"nodes\": [\r\n    {\r\n      \"title\": \"A\",\r\n      \"state\": \"todo\",\r\n      \"opened\": \"2025-12-31T22:00:00+00:00\"\r\n    },\r\n    {\r\n      \"title\": \"Z\",\r\n      \"state\": \"done\",\r\n      \"opened\": \"2025-12-31T22:00:00+00:00\",\r\n      \"since\": \"2100-01-01T00:00:02+00:00\"\r\n    }\r\n  ],\r\n  \"brief\": {\r\n    \"summary\": \"S\",\r\n    \"summaryAt\": \"2025-12-31T23:00:00+00:00\",\r\n    \"status\": {\r\n      \"doing\": \"d\",\r\n      \"progress\": \"p\",\r\n      \"next\": \"n\"\r\n    },\r\n    \"statusAt\": \"2025-12-31T23:00:00+00:00\"\r\n  }\r\n}",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.turn": "{\"prompt\": \"t1\", \"began\": 4102444800.25}",
+  "data/t.jsonl": "{\"type\": \"user\", \"timestamp\": \"2100-01-01T00:00:01Z\", \"message\": {\"role\": \"user\", \"content\": \"go on\"}}\n{\"type\": \"assistant\", \"timestamp\": \"2100-01-01T00:00:02Z\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"name\": \"Bash\", \"input\": {\"command\": \"ls\"}}]}}\n"
+ },
+ "stdin": {
+  "session_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+  "prompt_id": "t1",
+  "hook_event_name": "Stop",
+  "transcript_path": "{ROOT}/data/t.jsonl",
+  "last_assistant_message": "Done.",
+  "stop_hook_active": false
+ }
+}

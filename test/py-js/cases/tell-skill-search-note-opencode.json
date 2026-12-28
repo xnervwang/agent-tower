@@ -1,0 +1,20 @@
+{
+  "agent": "opencode",
+  "module": "tell-skill-search",
+  "calls": [
+    {
+      "function": "note",
+      "args": [
+        "cmd",
+        false
+      ]
+    },
+    {
+      "function": "note",
+      "args": [
+        "cmd",
+        true
+      ]
+    }
+  ]
+}

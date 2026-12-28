@@ -1,0 +1,25 @@
+{
+  "id": "claude-and-codex",
+  "what": "Conversations on Claude Code and Codex in the chat pages: New Claude Code Conversation, New Codex Conversation in a Tab, Sign In, the agent of new conversations (agentTower.chat.engine) and each agent's channels",
+  "steps": [
+    "claude-signin",
+    "cx-chrome-signin",
+    "cx-tl-plan"
+  ],
+  "looks": [
+    "claude-signin-01-page",
+    "cxs1-codex-signin",
+    "cx-tl-plan-ask"
+  ],
+  "settings": [
+    "agentTower.chat.engine",
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.signIn"
+  ],
+  "views": []
+}

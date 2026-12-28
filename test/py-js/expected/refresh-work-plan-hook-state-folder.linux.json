@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"r\", \"state\": \"doing\"}]}\n",
+  "data/5e000000-0000-0000-0000-000000000001.watermark/keep": "x\n",
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"an ordinary reply\"}], \"usage\": {\"input_tokens\": 2, \"cache_read_input_tokens\": 170998, \"cache_creation_input_tokens\": 0}}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"Stop\", \"additionalContext\": \"The context has passed 170,000 tokens (now about 171,000). Bring this conversation's work plan up to date before doing anything else. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\\n  <run plan-row> {ROOT}/data/5e000000-0000-0000-0000-000000000001.json set <row> --detail TEXT\\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question.\"}}\n"
+}

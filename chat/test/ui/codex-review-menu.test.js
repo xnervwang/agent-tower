@@ -16,9 +16,10 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const T = require('../../media/codex-turn.js');
 const { reviewBranches, branchesIn } = require('../../src/ui/chat-panel');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('the branches: the remote\'s default branch first, then the local ones newest first, each once, without the one checked out', () => {
   assert.deepEqual(reviewBranches({ remoteHead: 'origin/main', locals: ['feat', 'main', 'fix', 'feat', ''], current: 'fix' }), ['origin/main', 'feat', 'main']);
@@ -69,7 +70,7 @@ test('a request for a code review is marked Review mode', () => {
 });
 
 test('Review mode is small words in the description colour, with no box and no hover, as Codex\'s page writes it', () => {
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const CSS = chatText.style();
   const rule = CSS.slice(CSS.indexOf('.review-mark {'), CSS.indexOf('}', CSS.indexOf('.review-mark {')));
   assert.match(rule, /font-size: var\(--small\);\n\s+color: var\(--vscode-descriptionForeground, var\(--muted\)\);/);
   assert.doesNotMatch(rule, /border|padding/);

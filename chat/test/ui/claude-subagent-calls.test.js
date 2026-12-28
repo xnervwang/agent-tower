@@ -23,8 +23,9 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const AS = require('../../media/claude-agent-steps.js');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* A run of a command and two Agent calls, the first subagent with a Read that ended and a Bash that runs, the second
    with a Bash that failed, a ToolSearch call and a Read taken from a transcript. */
@@ -97,8 +98,9 @@ test('rows() takes a run\'s subagent calls from subCalls(key) each time it draws
 });
 
 test('only a Claude Code page gives the line its runs\' subagent calls', () => {
-  assert.match(PAGE, /subCalls: AGENT === 'Claude Code' \? \(key\) => \{\n\s*const line = focusLinesNow\.get\(key\);\n\s*return line \? P\.focusSubCalls\(line\.rows\.map/);
-  assert.match(PAGE, /const lines = out \? P\.focusLines\(ordered\.map\(\(e\) => e\.item\), out\) : new Map\(\);\n\s*focusLinesNow = lines;/);
+  assert.match(PAGE, /subCalls: \(key\) => focusSubOf\(key\),/);
+  assert.match(PAGE, /function focusSubOf\(key\) \{\n\s*const line = AGENT === 'Claude Code' \? focusLinesNow\.get\(key\) : null;\n\s*return line \? P\.focusSubCalls\(line\.rows\.map/);
+  assert.match(PAGE, /const lines = !out \? new Map\(\) : FF \? FF\.lines\(items, out, \{[^}]*\}\) : P\.focusLines\(items, out\);\n\s*focusLinesNow = lines;/);
 });
 
 /* Subagent events of one turn: two Agent calls in the same reply, their steps alternating. */

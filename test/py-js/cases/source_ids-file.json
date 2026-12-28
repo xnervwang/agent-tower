@@ -1,0 +1,11 @@
+{
+  "module": "source_ids",
+  "env": { "AGENT_WORK_PLAN_HOME": "{ROOT}/shared" },
+  "files": { "shared/source-ids.json": "{\"format\": 1, \"opencode\": \"opencode\"}\n", "a.txt": "a\n" },
+  "calls": [
+    { "function": "opencode_id" },
+    { "function": "canonical_key", "args": ["opencode-plus:ses_AbC"] },
+    { "function": "canonical_source", "args": ["opencode-plus"] },
+    { "function": "newest", "args": [["{ROOT}/missing", "{ROOT}/a.txt"]] }
+  ]
+}

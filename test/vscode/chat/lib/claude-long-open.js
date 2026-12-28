@@ -83,4 +83,5 @@ async function run(t) {
   }
 }
 
-module.exports = { run, TURNS, OPEN_MS, openMs, IDS };
+/* showing and LAST are also what the long run's open probe waits on (test/longhaul/probes.js). */
+module.exports = { run, TURNS, OPEN_MS, openMs, IDS, showing, LAST };

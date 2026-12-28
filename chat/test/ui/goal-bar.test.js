@@ -11,6 +11,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const GB = require('../../media/goal-bar');
+const chatText = require('./page-text');
 
 const T0 = Date.parse('2026-12-01T10:00:00Z');
 const goal = (o = {}) => ({ key: 'goal', kind: 'goal', status: 'active', objective: 'Keep the import tests green\nand tidy up', tokensUsed: 12345,
@@ -145,7 +146,7 @@ test('the page loads goal-bar.js before chat.js, draws the map\'s goal above the
   const { ChatPanel } = require('../../src/ui/chat-panel');
   const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
   const ROOT = path.join(__dirname, '..', '..');
-  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   const conv = { id: 'thr-1', engine: 'codex', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {} };
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {} });
   const html = chat.panel.webview.html;

@@ -1,0 +1,301 @@
+{
+ "calls": [
+  {
+   "value": "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"done, it's \\\"fixed\\\" \\u2014 \\u4e2d\\u6587 \\ud83d\\ude00\"}"
+  },
+  {
+   "value": "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"\"}"
+  },
+  {
+   "value": "{\"type\": \"tool_call\", \"timestamp\": \"2026-01-01T00:00:01Z\", \"name\": \"run_command\", \"input\": {}}"
+  },
+  {
+   "value": "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 12345, \"window\": 1000000}"
+  },
+  {
+   "value": "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 0, \"window\": 1000000}"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "/scratch/a9000000-0000-4000-8000-000000000000"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "done, it's \"fixed\" — 中文 😀"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "5"
+  },
+  {
+   "value": "1.5"
+  },
+  {
+   "value": "1e-07"
+  },
+  {
+   "value": "True"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "['a', \"it's\", 'say \"x\"', 'both \\' \"', 1, True, None, {'k': 'v\\n\\t\\x01\\x7f\\xa0é\\u200b'}]"
+  },
+  {
+   "value": "{'b': [1, 2.5], 'a': {'x': False}}"
+  },
+  {
+   "value": 12345
+  },
+  {
+   "value": 1000000
+  },
+  {
+   "value": 0
+  },
+  {
+   "value": 1000000
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": -5
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 9
+  },
+  {
+   "value": 1
+  },
+  {
+   "value": [
+    [
+     "run_command",
+     {}
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": true
+  },
+  {
+   "value": [
+    [
+     "write_file",
+     {
+      "content": "x",
+      "path": "a.txt"
+     }
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    [
+     "",
+     null
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    [
+     "",
+     null
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    [
+     "",
+     null
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    [
+     "5",
+     [
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    [
+     "",
+     "s"
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": [
+    [
+     "{'n': 'x'}",
+     null
+    ]
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  },
+  {
+   "value": []
+  },
+  {
+   "value": false
+  }
+ ]
+}

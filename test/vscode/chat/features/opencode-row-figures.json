@@ -1,0 +1,15 @@
+{
+  "id": "opencode-row-figures",
+  "what": "An OpenCode page's rows of words and thinking carry the figures of the reply each came from, as the calls of that reply do and as a Claude Code page writes them: words beside two reads, a thinking row and words beside a command, the cost so far in a later turn, the first turn's rows keeping theirs; each figure in the ink, size and opacity of its row's time in Dark 2026 and Light 2026, the thinking row's written part by part; 346 pixels wide the lines wrap between their figures, each whole, nothing past the log's column",
+  "steps": [
+    "opencode-row-figures"
+  ],
+  "looks": [
+    "opencode-row-figures-01-dark",
+    "opencode-row-figures-02-light",
+    "opencode-row-figures-03-narrow"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

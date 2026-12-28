@@ -1,0 +1,17 @@
+{
+ "script": "skill-search",
+ "agent": "codex",
+ "args": [
+  "5e1f0000-0000-4000-8000-00000000aa01",
+  "pdf"
+ ],
+ "env": {
+  "PLUGIN_DATA": "{ROOT}/data",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CODEX_HOME": "{ROOT}/codex",
+  "SKILLFIND_CACHE_DIR": "{ROOT}/cache",
+  "SKILLFIND_CONFIG": "{ROOT}/none.json",
+  "SKILLFIND_NO_LOG": "",
+  "TZ": "UTC"
+ }
+}

@@ -7,12 +7,18 @@
  * The Conversations view, a tab of its own in the panel: one row per conversation of this workspace, and under it its
  * questions and its `doing` rows. src/conversations.js builds the list.
  *
- * The host sets `source` ({ id, label }) on each row, `briefs` when that source lists 'brief' in its features, and, with
- * more than one source registered, `icon` when the logo can be drawn (src/sourceicons.js).
+ * The host sets `source` ({ id, label }) on each row, `briefs` when that source lists 'brief' in its features, and `icon`:
+ * the letter icon of the row's state when its source gives one for each state (rowIcon), with more than one source
+ * registered or for a supervisor's row, or else, with more than one source, its logo when that can be drawn
+ * (src/sourceicons.js).
  *
  * A conversation's row shows its activity as the row's icon and, while it has a reply the user has not read, an envelope
  * at the row's end. The envelope is a file decoration badge on the row's `resourceUri`, which VS Code
  * draws after the title and keeps in view when a long title is cut; `decorations` is the provider the host registers.
+ * A conversation a scheduled task will send to (`alarm` on the row, which the host sets from
+ * src/scheduled-tasks/alarms.js, as for the session list's rows) has the alarm clock in the same badge, before the
+ * envelope when it has both: two characters, the most VS Code takes. The resource's scheme names the marks (MARK_SCHEMES),
+ * so that each combination has an address of its own, the envelope alone keeping the one it had.
  *
  * Clicking a conversation shows its brief in the Answer view when its source supports briefs, and goes to the
  * conversation otherwise. The arrow at the row's end goes to the conversation either way.
@@ -21,7 +27,7 @@ const vscode = require('vscode');
 const { ageSince } = require('./workplan-view');
 const { textFor } = require('./conversations-text');
 const { envelope, onEnvelopeChange } = require('./envelope');
-const { keyPart } = require('./sources');
+const { keyPart, stewardIconOf } = require('./sources');
 const titleMarks = require('./title-marks');
 
 /* The icon for each of the session list's dots (src/session-rules.js dotOf): red for a dialog or a question waiting for
@@ -35,6 +41,31 @@ const LOOK = {
   '': ['blank', ''],
 };
 const UNSEEN_SCHEME = 'agent-tower-unseen';
+/* The scheme of a row's resource for each combination of its marks, and the marks each names. */
+const MARK_SCHEMES = Object.freeze({ [UNSEEN_SCHEME]: { alarm: false, unseen: true }, 'agent-tower-alarm': { alarm: true, unseen: false },
+  'agent-tower-alarm-unseen': { alarm: true, unseen: true } });
+const schemeOf = (c) => (c.alarm === true ? (c.unseen === true ? 'agent-tower-alarm-unseen' : 'agent-tower-alarm') : UNSEEN_SCHEME);
+
+/* The row icon states a dot stands for (src/sources.js ROW_ICON_STATES), as the session list's rows read them, and
+   those of a conversation that is not running: the framed icon with the same dot, as the session list draws one that is
+   not started (src/page/session-list-page.js rowLogo). */
+const DOT_STATE = { '': 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
+const NOT_RUNNING = { stopped: 'closed', working: 'closedWorking', background: 'closedWorking', waiting: 'closedWaiting' };
+/*
+ * Row `c`'s icon: its source's icon (`icons`, src/sources.js rowIconsOf) of the state its dot and whether it runs give
+ * (`running`, and `alive` false for one whose program has stopped though its page is open),
+ * the letter icon its chat tab and its session list row have, as { light, dark } of uri(file); a supervisor's row the
+ * supervisor's icon of that state, or the plain one when the source gives no supervisor icons. Undefined for a source
+ * with no such icons. A tree row's label is text, so this icon is the one place on the row where the supervisor's
+ * gold icon (chat/src/host/logo.js) can go, as its tab and its session list row have it.
+ */
+function rowIcon(icons, c, uri) {
+  if (!icons || !c) return undefined;
+  const lit = DOT_STATE[c.dot] || 'stopped';
+  const state = c.running === false || c.alive === false ? NOT_RUNNING[lit] : lit;
+  const files = (c.steward === true && icons[stewardIconOf(state)]) || icons[state];
+  return files ? { light: uri(files.light), dark: uri(files.dark) } : undefined;
+}
 
 /*
  * The question a row is asking, in the shape the Answer view is handed it in. Built in one place, so the question the
@@ -77,8 +108,13 @@ class ConversationsProvider {
     this._badges = badges;
     this.decorations = {
       onDidChangeFileDecorations: badges.event,
-      provideFileDecoration: (uri) => (uri && uri.scheme === UNSEEN_SCHEME
-        ? new vscode.FileDecoration(envelope(vscode), textFor(this.lang).unseen) : undefined),
+      provideFileDecoration: (uri) => {
+        const m = uri && Object.prototype.hasOwnProperty.call(MARK_SCHEMES, uri.scheme) ? MARK_SCHEMES[uri.scheme] : null;
+        if (!m) return undefined;
+        const t = textFor(this.lang);
+        return new vscode.FileDecoration((m.alarm ? titleMarks.ALARM : '') + (m.unseen ? envelope(vscode) : ''),
+          [m.alarm ? t.alarm : '', m.unseen ? t.unseen : ''].filter(Boolean).join('\n'));
+      },
     };
     this._theme = onEnvelopeChange(vscode, () => badges.fire(undefined));
   }
@@ -135,6 +171,25 @@ class ConversationsProvider {
     return [];
   }
 
+  /* The element getChildren() puts `element` under, which TreeView.reveal() walks up; undefined for a top row. A
+     conversation not running sits under the Stopped group unless it is the one in front. */
+  getParent(element) {
+    if (!element || (element.kind !== 'conversation' && element.kind !== 'question' && element.kind !== 'doing')) return undefined;
+    if (element.kind !== 'conversation') return { kind: 'conversation', c: element.c };
+    return !this.isFront(element.c) && this.data.stopped.includes(element.c) ? { kind: 'stopped' } : undefined;
+  }
+
+  /* The row of question `row` of conversation (`sourceId`, `sessionId`), as getChildren() gives it, or null while the
+     tree does not list that question. */
+  questionElement(sourceId, sessionId, row) {
+    for (const c of this.data.running.concat(this.data.stopped)) {
+      if (c.sessionId !== sessionId || ((c.source && c.source.id) || c.sourceId || '') !== sourceId) continue;
+      const q = c.questions.find((x) => x.row === row);
+      return q ? { kind: 'question', c, q } : null;
+    }
+    return null;
+  }
+
   getTreeItem(element) {
     const t = textFor(this.lang);
     if (element.kind === 'problem') {
@@ -160,18 +215,18 @@ class ConversationsProvider {
     if (element.kind === 'conversation') {
       const kids = c.questions.length + c.doing.length;
       const expanded = c.running && (c.state === 'needs' || c.state === 'prompt' || c.state === 'working');
-      const item = new vscode.TreeItem(c.steward ? titleMarks.withMarks(c.title, { steward: true }) : c.title, !kids ? vscode.TreeItemCollapsibleState.None
+      const item = new vscode.TreeItem(titleMarks.withoutMarks(c.title) || c.title, !kids ? vscode.TreeItemCollapsibleState.None
         : expanded ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
       item.id = 'conversations/' + where;
       const activity = ['working', 'background', 'waiting'].includes(c.activity) ? c.activity : 'stopped';
       const [icon, color] = LOOK[LOOK[c.dot] ? c.dot : ''];
       item.iconPath = (from && c.icon) || new vscode.ThemeIcon(icon, color ? new vscode.ThemeColor(color) : undefined);
-      if (c.unseen === true) item.resourceUri = vscode.Uri.from({ scheme: UNSEEN_SCHEME, path: '/' + where });
+      if (c.unseen === true || c.alarm === true) item.resourceUri = vscode.Uri.from({ scheme: schemeOf(c), path: '/' + where });
       /* VS Code cuts a description from its end when the row is too narrow, so the counts come first: nothing else on
          the row shows them, and the icon and the envelope already show most of the state. */
       item.description = [c.questions.length ? t.questions(c.questions.length) : '', c.hasPlan ? t.open(c.open) : '',
         c.unknown ? t.unknown(c.unknown) : '', t.state[c.state], c.hasPlan ? '' : t.noPlan].filter(Boolean).join(' · ');
-      item.tooltip = [c.title, from ? from.label : '', t.state[c.state], t.activity[activity], c.unseen === true ? t.unseen : '',
+      item.tooltip = [c.title, from ? from.label : '', t.state[c.state], t.activity[activity], c.alarm === true ? t.alarm : '', c.unseen === true ? t.unseen : '',
         c.cwd ? t.folder(c.cwd) : '', c.unknown ? t.unknownTip(c.unknown) : ''].filter(Boolean).join('\n');
       item.contextValue = 'agentTowerConversation';
       item.command = c.briefs
@@ -201,4 +256,4 @@ class ConversationsProvider {
   }
 }
 
-module.exports = { ConversationsProvider, questionOf, briefOf, briefKey, LOOK, UNSEEN_SCHEME };
+module.exports = { ConversationsProvider, questionOf, briefOf, briefKey, rowIcon, LOOK, UNSEEN_SCHEME, MARK_SCHEMES };

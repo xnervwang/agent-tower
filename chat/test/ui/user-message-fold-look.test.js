@@ -19,10 +19,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = chatText.style();
+const PAGE = chatText.script();
 const block = (head) => {
   const at = CSS.indexOf(`${head} {\n`);
   return at < 0 ? '' : CSS.slice(at, CSS.indexOf('\n}\n', at) + 3);
@@ -58,7 +59,7 @@ test('blankRuns finds the runs of blank lines a folded message hides the way the
 });
 
 test('on a Claude Code or OpenCode page the blank lines of your message go in spans that a fold hides but still counts in its lines', () => {
-  assert.match(PAGE, /return AGENT === 'Codex' \? out : blankLinesApart\(out\);/, 'not on a Codex page');
+  assert.match(PAGE, /return LOOK === 'codex' \? out : blankLinesApart\(out\);/, 'not on a Codex page');
   const apart = /function blankLinesApart\(nodes\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(apart, /let left = P\.BLANK_RUNS_MAX;/);
   assert.match(apart, /n\.nodeType !== 3 \|\| left <= 0/, 'only text outside a chip or code');

@@ -1,0 +1,17 @@
+{
+  "id": "claude-mode-auto-model",
+  "what": "Auto mode on a Claude Code model that does not run it, as the Claude Code panel takes a model whose row in the program's list leaves supportsAutoMode out: a new conversation starts in Manual, not in auto mode; the Mode menu lists Auto greyed with \"Not available for the selected model\" as its line; a click on it picks nothing, and Shift+Tab passes over it; where no model in the program's list runs auto mode, the menu has no Auto",
+  "steps": [
+    "cards-mode"
+  ],
+  "looks": [
+    "cards-mode-05-model-off"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

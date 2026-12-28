@@ -1,0 +1,21 @@
+{
+  "id": "claude-status-scroll",
+  "what": "Claude Code's Status dialog scrolling inside as the Claude Code panel's new look draws it, in Dark Modern, Light Modern and Default High Contrast: the box 16px on each side and not scrolling itself; what is in it reaching 13px into the box's right padding and 16px into its foot and scrolling there on the raised surface, its scroll bar 8px wide in a lane of its own 4px inside the box's edge, the facts ending 17px from the box's right edge and 16px over its foot at the end, x 8px from the edge as in the other dialogs; a fade 16px high at the foot over the lines still under it, clear for 3px and then to the raised surface, and one at the top from the raised surface once it is scrolled, not before; in high contrast no fade at the foot and a hairline at the top once it is scrolled; and before the program's facts come, Loading status… after the turning ring the panel's new look draws before a dialog's loading words, in Claude's orange (the deeper clay in a light theme), as the other dialogs of a Claude Code page write theirs (held by the unit checks test/parts/96oi-claude-loading-rings.js and chat/test/ui/claude-loading-rings.test.js)",
+  "steps": [
+    "claude-status-scroll"
+  ],
+  "looks": [
+    "claude-status-scroll-00-loading",
+    "claude-status-scroll-01-foot",
+    "claude-status-scroll-02-top",
+    "claude-status-scroll-03-light",
+    "claude-status-scroll-04-high-contrast"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

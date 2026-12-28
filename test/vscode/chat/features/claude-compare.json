@@ -1,0 +1,19 @@
+{
+  "id": "claude-compare",
+  "what": "Each state of a Claude Code conversation (a new one, one with history, every kind of entry, a turn running a long command, waiting for approval, waiting for an answer, a long conversation, after a compaction, a subagent opened, a call being retried, an error) made in Claude Code's own panel (the official extension installed beside Agent Tower, both on the stand-in claude program) and in Agent Tower's Claude Code page, in the same window, theme and width, each pictured and the two joined side by side; cc-compare takes every state once, cc-compare-side, -mid and -wide every state in each of four themes at one place; a run takes them only when its steps name them",
+  "steps": [
+    "cc-compare",
+    "cc-compare-side",
+    "cc-compare-mid",
+    "cc-compare-wide"
+  ],
+  "looks": [
+    "cc-compare-last",
+    "cc-compare-side-last",
+    "cc-compare-mid-last",
+    "cc-compare-wide-last"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

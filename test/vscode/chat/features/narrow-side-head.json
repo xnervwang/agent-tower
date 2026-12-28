@@ -1,0 +1,18 @@
+{
+  "id": "narrow-side-head",
+  "what": "In a side bar 300 pixels wide, with an OpenCode or a Codex conversation in the chat view, the view's title bar shows its name Agent Tower Chat whole beside Session History and New Session alone, as the Claude Code panel's side bar, with no close button of the view's beside VS Code's own and no … menu in its place, and Close the Sidebar's Conversation from the Command Palette closes the conversation; 500 pixels wide the close button is back in the title bar",
+  "steps": [
+    "narrow-side-head"
+  ],
+  "looks": [
+    "nsh-01-opencode-side-head-300",
+    "nsh-02-codex-side-head-300",
+    "nsh-03-opencode-side-head-500",
+    "nsh-04-codex-side-head-500"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,15 @@
+{
+  "id": "codex-shell-call-box",
+  "what": "A shell call's box on a Codex page as a Claude Code page draws it: on the page's well, fully below the row header, the words of its command and output clear of its edges, and program names in a multipart command heavier than the surrounding text (held by the unit checks chat/test/ui/claude-shell-frame.test.js and claude-side-well.test.js)",
+  "steps": [
+    "cx-cx101shared3"
+  ],
+  "looks": [
+    "cxs3-2-shell-box"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,161 @@
+{
+ "module": "plan-row",
+ "calls": [
+  {
+   "function": "hold",
+   "args": [
+    {
+     "state": "todo"
+    },
+    false,
+    "user",
+    null,
+    "T"
+   ]
+  },
+  {
+   "function": "hold",
+   "args": [
+    {
+     "state": "waiting"
+    },
+    true,
+    null,
+    null,
+    "T"
+   ]
+  },
+  {
+   "function": "hold",
+   "args": [
+    {
+     "state": "waiting"
+    },
+    true,
+    "user",
+    "q?",
+    "T"
+   ]
+  },
+  {
+   "function": "hold",
+   "args": [
+    {
+     "state": "waiting",
+     "waitingOn": "user",
+     "question": "q?"
+    },
+    false,
+    null,
+    "",
+    "T"
+   ]
+  },
+  {
+   "function": "hold",
+   "args": [
+    {
+     "state": "waiting"
+    },
+    false,
+    "who",
+    null,
+    "T"
+   ]
+  },
+  {
+   "function": "hold",
+   "args": [
+    {
+     "state": "discussing"
+    },
+    true,
+    "build",
+    null,
+    "T"
+   ]
+  },
+  {
+   "function": "hold",
+   "args": [
+    {},
+    true,
+    "build",
+    null,
+    "T"
+   ]
+  },
+  {
+   "function": "hold",
+   "args": [
+    {
+     "state": null,
+     "waitingOn": "build"
+    },
+    false,
+    null,
+    null,
+    "T"
+   ]
+  },
+  {
+   "function": "hold",
+   "args": [
+    {
+     "state": "waiting",
+     "waitingOn": "build"
+    },
+    false,
+    null,
+    "q?",
+    "T"
+   ]
+  },
+  {
+   "function": "detail",
+   "args": [
+    {},
+    "x\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx"
+   ]
+  },
+  {
+   "function": "detail",
+   "args": [
+    {},
+    "fine"
+   ]
+  },
+  {
+   "function": "detail",
+   "args": [
+    {},
+    null
+   ]
+  },
+  {
+   "function": "enter",
+   "args": [
+    {},
+    "done",
+    "T"
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    {},
+    " n "
+   ]
+  }
+ ],
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awph",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CLAUDE_PLUGIN_DATA": "",
+  "COLUMNS": "80",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ]
+}

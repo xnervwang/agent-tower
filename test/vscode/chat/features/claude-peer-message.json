@@ -1,0 +1,13 @@
+{
+  "id": "claude-peer-message",
+  "what": "Another Claude Code session's message in a Claude Code conversation, taken up during a turn and coming while it is idle, each drawn as its sender's message and not the user's: a round mark, the name the envelope gives and the time over only the words inside the envelope",
+  "steps": [
+    "claude-peer-message"
+  ],
+  "looks": [
+    "claude-peer-01-messages"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

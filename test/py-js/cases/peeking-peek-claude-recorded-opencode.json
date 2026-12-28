@@ -1,0 +1,50 @@
+{
+  "module": "peeking",
+  "agent": "opencode",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "files": {
+    "config/sessions/s3.json": "{\n \"sessionId\": \"33333333-0000-4000-8000-333333333333\",\n \"pid\": 1,\n \"status\": \"waiting\",\n \"cwd\": \"/w3\"\n}\n",
+    "config/sessions/s3b.json": "{\n \"sessionId\": \"33333333-0000-4000-8000-333333333333\",\n \"pid\": 2147483646,\n \"status\": \"busy\",\n \"cwd\": \"/w3-old\"\n}\n",
+    "config/projects/-w3/33333333-0000-4000-8000-333333333333.jsonl": "{\"type\": \"user\", \"timestamp\": \"2026-12-03T10:00:00Z\", \"message\": {\"role\": \"user\", \"content\": \"Recorded question.\"}, \"uuid\": \"r1\"}\n{\"type\": \"assistant\", \"timestamp\": \"2026-12-03T10:01:00Z\", \"message\": {\"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Recorded answer.\"}]}}\n",
+    "sup/stewards.json": "{\n \"version\": 5,\n \"stewards\": {\n  \"aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa\": {\n   \"manages\": [\n    \"33333333-0000-4000-8000-333333333333\"\n   ],\n   \"at\": 1,\n   \"title\": \"Release supervisor\",\n   \"names\": {\n    \"33333333-0000-4000-8000-333333333333\": \"Recorded plan\"\n   },\n   \"paths\": {\n    \"33333333-0000-4000-8000-333333333333\": \"{ROOT}/recorded/33333333-0000-4000-8000-333333333333.json\"\n   }\n  }\n }\n}\n",
+    "recorded/33333333-0000-4000-8000-333333333333.json": "{\n \"nodes\": [\n  {\n   \"title\": \"Recorded row\",\n   \"state\": \"todo\"\n  }\n ],\n \"brief\": {\n  \"summary\": \"From the recorded path.\"\n }\n}\n",
+    "recorded/33333333-0000-4000-8000-333333333333.title.json": "{\n \"format\": 1,\n \"title\": \"Recorded plan\",\n \"by\": \"supervisor\",\n \"at\": 1700000000000,\n \"steward\": \"aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa\"\n}\n",
+    "config/plugins/data/agent-work-plan-agent-tower/33333333-0000-4000-8000-333333333333.json": "{\n \"nodes\": [\n  {\n   \"title\": \"Not read\",\n   \"state\": \"todo\"\n  }\n ]\n}\n"
+  },
+  "calls": [
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "33333333-0000-4000-8000-333333333333"
+      ]
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "33333333-0000-4000-8000-333333333333"
+      ],
+      "kwargs": {
+        "said": true
+      }
+    },
+    {
+      "function": "peek",
+      "args": [
+        "",
+        "33333333-0000-4000-8000-333333333333"
+      ],
+      "kwargs": {
+        "data": "{ROOT}/data"
+      }
+    }
+  ]
+}

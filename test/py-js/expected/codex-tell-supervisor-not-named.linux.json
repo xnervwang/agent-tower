@@ -1,0 +1,8 @@
+{
+ "files": {
+  "sup/stewards.json": "{\n \"version\": 5,\n \"stewards\": {\n  \"11111111-0000-4000-8000-111111111111\": {\n   \"manages\": [\n    \"44444444-0000-4000-8000-444444444444\"\n   ],\n   \"at\": 1,\n   \"title\": \"Release supervisor\",\n   \"names\": {\n    \"44444444-0000-4000-8000-444444444444\": \"Fix the build\"\n   }\n  }\n },\n \"leads\": {}\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

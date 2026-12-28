@@ -32,7 +32,7 @@ test('the theme is dark in VS Code\'s dark and high contrast themes, light in a 
   assert.deepEqual([U.groundOf(true), U.groundOf(false)], ['#212121', '#ffffff']);
 });
 
-test('the square box and the drawer list the tools the editor has, in Codex\'s order; the drawer has no select and no text; it opens below 640px', () => {
+test('the square box and the drawer list the tools the editor has, in Codex\'s order; the drawer has no select or text tool, and opens below 640px', () => {
   assert.deepEqual(U.toolsOf(false), ['select', 'pen', 'text', 'shapes', 'eraser']);
   assert.deepEqual(U.toolsOf(true), ['pen', 'shapes', 'eraser']);
   assert.ok(U.toolsOf(false).every((t) => t === 'shapes' || Ed.TOOLS.includes(t)));
@@ -50,14 +50,14 @@ test('the slider is the stroke width of the pen and the shapes, the text size of
   assert.deepEqual(U.sliderOf(e.getSnapshot()), { min: 4, max: 96, value: 32, kind: 'eraser', label: 'Eraser size', locked: false });
 });
 
-test('the shapes\' menu: the eight under Shapes, four by two, named as Codex names them, each with Codex\'s icon of it', () => {
+test('the shapes\' menu: the eight under Shapes, in four columns and two rows, with Codex\'s names and icons', () => {
   assert.deepEqual(['text', 'shapes', 'textSize', 'line', 'arrow', 'rectangle', 'ellipse', 'triangle', 'diamond', 'star', 'heart'].map((k) => U.WORDS[k]),
     ['Text', 'Shapes', 'Text size', 'Line', 'Arrow', 'Rectangle', 'Ellipse', 'Triangle', 'Diamond', 'Star', 'Heart']);
   for (const k of ['text', 'shapes', 'line', 'arrow', 'rectangle', 'ellipse', 'triangle', 'diamond', 'star', 'heart']) {
     assert.match(U.ICONS[k], /^<(path|rect|circle) [^<]*(stroke|fill)="currentColor"/, k);
     assert.doesNotMatch(U.ICONS[k], /NaN|undefined/, k);
   }
-  /* The ellipse's icon is Codex's circle, the text tool's its T, Shapes' a circle behind a square. */
+  /* The icons: Codex's circle for the ellipse, its T for the text tool, and a circle behind a square for Shapes. */
   assert.match(U.ICONS.ellipse, /^<circle fill="none" cx="8" cy="8\.33333" r="5\.16667"/);
   assert.match(U.ICONS.shapes, /<rect fill="none" x="5\.8" y="5\.8" width="8\.4" height="8\.4" rx="1\.6"/);
   const notices = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ThirdPartyNotices.txt'), 'utf8').replace(/\s+/g, ' ');
@@ -72,11 +72,11 @@ test('Esc closes the shapes\' menu first, then puts words being typed on the can
   const order = ['keepEditing()', 'closeMenu({ back: true })', 'editor.commitText()', 'editor.cancel()', 'requestClose()'].map((w) => body.indexOf(w));
   assert.ok(order.every((at) => at > 0), JSON.stringify(order));
   assert.deepEqual(order.slice().sort((a, b) => a - b), order);
-  /* Attaching puts words being typed on the canvas before the picture is made. */
+  /* Attaching first puts the words being typed onto the canvas, then makes the picture. */
   assert.match(ui, /if \(editor\.getSnapshot\(\)\.textEdit\) \{ editor\.commitText\(\);[^\n]*\}\n\s*if \(editor\.isEmpty\(\)\) \{ paint\(\); return; \}/);
 });
 
-test('the field words are typed in is laid out as the drawing\'s words are, and the slider and the colours leave it open', () => {
+test('the text field is laid out as the drawing\'s text is, and the slider and the colours leave it open', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'sketch-editor.css'), 'utf8');
   assert.match(css, /\.sketch-text-field \{[^}]*white-space: pre-wrap;[^}]*overflow-wrap: break-word;[^}]*word-break: normal;/);
   assert.match(css, /\.sketch-text-field \{[^}]*overflow: hidden;/);
@@ -106,7 +106,7 @@ test('a field the user types in keeps its own Undo; the colour and range inputs 
   assert.equal(U.typesIn(null), false);
 });
 
-test('the box closes only once the page took the sketch; refused, it stays open and says why', () => {
+test('the box closes only once the page has taken the sketch; if the page refuses it, the box stays open and says why', () => {
   assert.equal(U.refusalOf({ refused: 'A message can have at most 8 images.' }), 'A message can have at most 8 images.');
   assert.equal(U.refusalOf({ attached: true }), '');
   assert.equal(U.refusalOf(undefined), '');
@@ -114,7 +114,7 @@ test('the box closes only once the page took the sketch; refused, it stays open 
   assert.match(ui, /const refused = refusalOf\(attach\([\s\S]*?\} \}\)\);\n\s*if \(refused\) \{ say\(refused\); paint\(\); return; \}\n\s*finish\(\);/);
 });
 
-test('the drawer is dragged by itself, its edge above and below the canvas, not by what it holds', () => {
+test('the drawer is dragged only by its own edges above and below the canvas, not by what it holds', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'sketch-ui.js'), 'utf8');
   assert.match(ui, /box\.addEventListener\('pointerdown', \(e\) => \{\n\s*if \(e\.target !== box\) return;/);
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'sketch-editor.css'), 'utf8');
@@ -130,7 +130,7 @@ test('the box\'s words are Codex\'s', () => {
   assert.equal(U.WORDS.close, 'Close sketch editor');
 });
 
-test('the editor\'s style sheet holds together as one the package can bundle', () => {
+test('the editor\'s style sheet is a single file the package can bundle, with balanced braces', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'sketch-editor.css'), 'utf8');
   assert.doesNotMatch(css, /@import|@charset/);
   assert.equal((css.match(/\{/g) || []).length, (css.match(/\}/g) || []).length);

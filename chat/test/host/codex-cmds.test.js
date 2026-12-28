@@ -24,6 +24,7 @@ const { createHistoryList } = require('../../src/host/history-list');
 const sidebarMod = require('../../src/host/chat-sidebar');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('../ui/page-order');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
@@ -448,8 +449,8 @@ test('the session list says Codex is missing once Codex is the agent of new conv
     st.config.engine = 'codex';
     assert.equal(c.codexWanted(), true);
     st.config.engine = 'opencode';
-    st.config.model = 'codex/gpt-test';
-    assert.equal(c.codexWanted(), true);
+    st.config.codexNewConversationModel = 'gpt-test';
+    assert.equal(c.codexWanted(), true, 'a model is set for new Codex conversations');
     c.dispose();
     fs.mkdirSync(path.join(home, 'codex', 'sessions'), { recursive: true });
     const again = make();
@@ -614,7 +615,7 @@ test('the page\'s part tells the host of its message box\'s focus, and takes the
 });
 
 test('chat.js uses the page\'s part only on a Codex page: Enter, the reverse key, the placeholder and the status line', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const src = chatText.script();
   assert.match(src, /const CC = AGENT === 'Codex' && window\.CodexCmds \? window\.CodexCmds\.create\(/);
   assert.match(src, /if \(CC && CC\.handles\(m\.type\)\) \{ CC\.onMessage\(m\); return; \}/);
   /* codex-composer.js takes every message whose type is codex and a capital, codexEnter among them, so this part asks first. */
@@ -634,10 +635,10 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
     assert.equal(command(id) && command(id).title, title, id);
   }
   const palette = (id) => c.menus.commandPalette.find((m) => m.command === id);
-  assert.equal(palette('agentTower.chat.newCodexConversationInSidebar').when, 'isWorkspaceTrusted');
-  assert.equal(palette('agentTower.chat.openCodex').when, 'isWorkspaceTrusted');
-  assert.equal(palette('agentTower.chat.openCodexSidebar').when, 'agentTower.chat.codexFound && isWorkspaceTrusted', 'listed once Codex is found, as Codex\'s own');
-  assert.equal(palette('agentTower.chat.addFileToConversation').when, 'editorIsOpen && agentTower.chat.codexChatLast && isWorkspaceTrusted', 'listed with a file open, as Codex\'s own, while a Codex chat page was used last');
+  assert.equal(palette('agentTower.chat.newCodexConversationInSidebar').when, 'false', 'left out of the Command Palette: Ctrl+N in a Codex chat tab\'s message box runs it');
+  assert.equal(palette('agentTower.chat.openCodex').when, 'false', 'left out of the Command Palette: the Codex button in an editor\'s title bar runs it');
+  assert.equal(palette('agentTower.chat.openCodexSidebar').when, 'false', 'left out of the Command Palette: the Codex button runs it as Agent Tower: Open Codex Sidebar');
+  assert.equal(palette('agentTower.chat.addFileToConversation').when, 'false', 'left out of the Command Palette: a file tab\'s right-click menu runs it');
   assert.equal(palette('agentTower.chat.implementTodo').when, 'false');
   const tabMenu = c.menus['editor/title/context'].find((m) => m.command === 'agentTower.chat.addFileToConversation');
   assert.match(tabMenu.when, /resourceScheme == file/);
@@ -647,7 +648,7 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   assert.match(codexTab.when, /config\.agentTower\.chat\.tabBarButton != 'sidebar'/, 'the tab button is not shown with sidebar');
   assert.match(codexSide.when, /agentTower\.chat\.codexFound && config\.agentTower\.chat\.tabBarButton == 'sidebar'/);
   /* With sidebar the Codex button runs a command of its own, named as Claude Code names its title bar buttons: Codex's
-     extension always has a button named Open Codex Sidebar on that bar. The Command Palette keeps Open Codex Sidebar. */
+     extension always has a button named Open Codex Sidebar on that bar. Open Codex Sidebar is not in the Command Palette either. */
   assert.equal(command('agentTower.chat.tabBarOpenCodexSidebar').title, 'Agent Tower: Open Codex Sidebar');
   assert.equal(palette('agentTower.chat.tabBarOpenCodexSidebar').when, 'false', 'the button\'s command is not in the Command Palette');
   assert.deepEqual(title.map((m) => command(m.command)).filter((x) => x && x.title === 'Open Codex Sidebar'), [],
@@ -705,5 +706,5 @@ test('index.js wires the part in: a Codex page\'s messages, the sidebar\'s home 
   assert.match(index, /const e = \(backend\.engines\(\) \|\| \[\]\)\.find\(\(x\) => x && x\.id === engine\);\s+return e \? newEnginePick\.programHere\(e\) : null;/, 'as New Conversation\'s auto looks for them');
   assert.match(index, /const renamedSettings = takeRenamedSettings\(\{ vscode, state: context\.globalState, workspaceState: context\.workspaceState, log, tell \}\);/);
   assert.match(index, /try \{ codexCmds\.lookAgain\(\); \} catch \(_\) \{ \/\* not made yet \*\/ \}/, 'after OpenCode is downloaded the link looks for it again');
-  assert.match(index, /missingNoted: \(engine\) => engine !== 'codex' \|\| codexUsed \|\| codexCmds\.codexWanted\(\)/);
+  assert.match(index, /missingNoted: \(engine\) => \(engine === 'codex' \? codexUsed \|\| codexCmds\.codexWanted\(\)/);
 });

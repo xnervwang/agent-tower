@@ -1,0 +1,73 @@
+{
+ "calls": [
+  {
+   "value": "To change a row: <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]."
+  },
+  {
+   "value": "To change a row: <run plan-row> '{ROOT}/it'\"'\"'s here.json' set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]."
+  },
+  {
+   "value": "<run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' set <row> <state> --waiting-on user --question TEXT, or `add` for a new row."
+  },
+  {
+   "value": "<run plan-row> '{ROOT}/it'\"'\"'s here.json' set <row> <state> --waiting-on user --question TEXT, or `add` for a new row."
+  },
+  {
+   "value": "- or, if this is new work the user asked for or something they asked you to look into, add it as `doing`:\n  <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' set <row> doing\n  <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' add doing TITLE [--under <row>]\n"
+  },
+  {
+   "value": "- or, if this is new work the user asked for or something they asked you to look into, add it as `doing`:\n  <run plan-row> '{ROOT}/it'\"'\"'s here.json' set <row> doing\n  <run plan-row> '{ROOT}/it'\"'\"'s here.json' add doing TITLE [--under <row>]\n"
+  },
+  {
+   "value": "If you move a row to another state during this turn, write the status before your final reply, and send it with your last other tool call if there is one. The command is <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "If you move a row to another state during this turn, write the status before your final reply, and send it with your last other tool call if there is one. The command is <run plan-row> '{ROOT}/it'\"'\"'s here.json' status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "If you move a row to another state during this turn, write the status before your final reply, and send it with your last other tool call if there is one. The command is <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "Write the summary with <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' summary TEXT."
+  },
+  {
+   "value": "Write the status with <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "Write the summary and the status with <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' summary TEXT and <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' status --doing TEXT --progress TEXT --next TEXT."
+  },
+  {
+   "value": "Write the status and the summary with <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' status --doing TEXT --progress TEXT --next TEXT and <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' summary TEXT."
+  },
+  {
+   "value": "Write  with ."
+  },
+  {
+   "message": "'s'",
+   "raised": "KeyError"
+  },
+  {
+   "value": "Write the summary with <run plan-row> '{ROOT}/data/5e000000-0000-0000-0000-000000000001.json' summary TEXT."
+  },
+  {
+   "message": "'bogus'",
+   "raised": "KeyError"
+  },
+  {
+   "message": "'__proto__'",
+   "raised": "KeyError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

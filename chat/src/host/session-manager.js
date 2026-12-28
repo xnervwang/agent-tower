@@ -12,7 +12,8 @@
  *
  * Messages from another conversation, the notices and hand-offs a supervisor gets (src/notices.js), and the message a
  * Codex wake-up sends are not the user's: each leaves lastUserAt alone, and a turn that had such a message and none
- * from the user ends with lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or
+ * from the user ends with lastTurnByUser false in the snapshot; one whose only messages of the user's are a supervisor's
+ * messages for the user ends with lastTurnBySupervisor true (src/host/turn-owner.js). A turn the agent starts on its own, with no message or
  * with Claude Code's message that a background task ended, counts as the user's; one a scheduled prompt, another
  * session's message or an event from outside the conversation started (a synthetic message with that `origin`) does
  * not. A message that comes before its
@@ -27,6 +28,7 @@ const { createTurnOwner } = require('./turn-owner');
 const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
 const { receive } = require('../../../src/delivery-receipt');
 const { requestsOutliveTurns, requestOutlivesTurn } = require('../../../src/agent-host/journal');
+const { unreachedNotice } = require('./background');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The kinds of `background` event the agent map draws in sections of their own (src/engines/claude/background.js and
@@ -120,8 +122,11 @@ const modelOf = (conv) => {
 };
 /* What an engine's error (an EngineError of src/engines/contract.js) says beyond its message, for the tab that shows it:
    its code, such as 'elsewhere', and for that code where the conversation is open and whether opening it again may
-   work, and what it does in the Agent Tower background process when that has it (src/host/host-let-go.js). Fields of
-   the wrong type are left out. */
+   work, and what it does in the Agent Tower background process when that has it (src/host/host-let-go.js); for the
+   conversation host's leaseHeld, the earlier host that still has it open (`held`, its error's detail: { instanceId,
+   pid, conversations }, src/host/held-host.js); and, of any code, whether the engine's program is not installed
+   (`notInstalled`, with the error's `engine`), which the tab offers to install it by. Fields of the wrong type are left
+   out. */
 const failureOf = (err) => {
   const out = {};
   if (!err || typeof err !== 'object') return out;
@@ -129,7 +134,13 @@ const failureOf = (err) => {
   if (typeof err.where === 'string') out.where = err.where.slice(0, 200);
   if (typeof err.retryable === 'boolean') out.retryable = err.retryable;
   if (typeof err.engine === 'string' && err.engine) out.engine = err.engine;
+  if (typeof err.notInstalled === 'boolean') out.notInstalled = err.notInstalled;
   if (typeof err.background === 'string' && err.background) out.background = err.background.slice(0, 40);
+  if (out.code === 'leaseHeld' && err.detail && typeof err.detail === 'object' && Number(err.detail.pid) > 0 && typeof err.detail.instanceId === 'string') {
+    const list = Array.isArray(err.detail.conversations) ? err.detail.conversations : [];
+    out.held = { instanceId: err.detail.instanceId.slice(0, 64), pid: Number(err.detail.pid),
+      conversations: list.filter((c) => c && typeof c.id === 'string').slice(0, 50).map((c) => ({ engine: String(c.engine || '').slice(0, 32), id: c.id.slice(0, 200) })) };
+  }
   return out;
 };
 
@@ -210,6 +221,9 @@ function scheduledOf(items) {
  *                                 leaves a running turn running; without it, that turn is stopped
  *   unshownMs                     optional: how long a conversation opened with no page (openUnshown) and given no
  *                                 message stays open here when it goes on without a page; UNSHOWN_MS by default
+ *   sameConversation(a, b)        optional: whether session objects `a` and `b` stand for one conversation object of
+ *                                 the backend, which hands a later opening the one it already has open: what an
+ *                                 opening that was given up made is not disposed then (abandon())
  *   now(), log(line)              optional
  */
 function createSessionManager(deps) {
@@ -259,9 +273,6 @@ function createSessionManager(deps) {
       out.waitingFor = e.waitingKind === 'question' ? (e.afterTurn ? { kind: 'question', afterTurn: true } : { kind: 'question' })
         : e.waitingKind !== 'permission' && WAIT_KINDS.includes(e.waitingKind) ? { kind: e.waitingKind } : e.waitingTool ? { kind: 'permission', tool: e.waitingTool } : { kind: 'permission' };
     }
-    /* setHeld marks that the page's box holds a message another conversation sent. While no turn runs, that message
-       is what the conversation waits on. */
-    else if (e.state === 'stopped' && e.held) { out.activity = 'waiting'; out.waitingFor = { kind: 'heldMessage' }; }
     /* What the call to approve is about, for the notices and the status bar's hover (src/wait-reason.js). */
     if (out.waitingFor && out.waitingFor.kind === 'permission') {
       const last = [...e.asking.keys()].pop();
@@ -269,6 +280,7 @@ function createSessionManager(deps) {
       if (input) out.waitingFor.input = input;
     }
     if (e.lastTurnByUser === false) out.lastTurnByUser = false;
+    if (e.lastTurnBySupervisor === true) out.lastTurnBySupervisor = true;
     /* The model the next message goes to, as <provider>/<model>: the one picked in the chat tab, or else the session's
        own (src/host/model-choice.js modelName). Account & usage shows it before the conversation has any record. */
     const model = modelOf(e.conversation);
@@ -403,6 +415,7 @@ function createSessionManager(deps) {
         /* A question the reply left and nobody has answered: the conversation waits for it with no turn running. */
         if (ev.waitingFor === 'question') { e.state = 'waiting'; e.waitingKind = 'question'; e.waitingTool = 'question'; e.afterTurn = true; }
         e.lastTurnByUser = e.owner.byUser();
+        e.lastTurnBySupervisor = e.owner.bySupervisor();
         /* When this window learned that the quiet turn ended, which is no earlier than any time the engine gives its reply. */
         if (ev.reason !== 'aborted' && e.quiet.quiet()) e.quietAt = Math.max(at, now());
         else if (ev.reason !== 'aborted') {
@@ -547,21 +560,46 @@ function createSessionManager(deps) {
     fire(e.id);
   }
 
-  async function start(id) {
+  /* Lets go of what an opening of `id` that was given up (abandon()) made, once it is over: its conversation, unless
+     the conversation open here now is the same one (a backend hands a later opening the conversation it already has
+     open, sameConversation()), and the lock, unless a later opening has the conversation or is opening it. Openings
+     begun after it are waited for first, for the conversation they end with. */
+  async function dropGivenUp(id, conversation, opened) {
+    for (let s = opening.get(id); s; s = opening.get(id)) {
+      await Promise.race([s.run, s.givenUp]).catch(() => null);
+      if (opening.get(id) === s) break;
+    }
+    const current = entries.get(id);
+    let kept = false;
+    try { kept = !!current && !!conversation && (current.conversation === conversation || (typeof deps.sameConversation === 'function' && deps.sameConversation(current.conversation, conversation) === true)); } catch (_) { kept = false; }
+    if (conversation && !kept) { try { if (typeof conversation.dispose === 'function') conversation.dispose(); } catch (_) { /* gone */ } }
+    if (locks && !entries.has(id) && !opening.has(id)) locks.release(id);
+    log(opened ? `an opening of ${id} that was given up opened it after all; closed it again` : `an opening of ${id} that was given up has ended`);
+  }
+
+  async function start(id, run = { givenUp: false }) {
     if (locks) {
       const lock = locks.acquire(id);
       if (!lock.ok) return { ok: false, pid: lock.pid || 0, error: lock.error || '' };
     }
     let conversation = null;
     let unsub = null;
+    /* An opening given up meanwhile goes no further: what it made is let go of (dropGivenUp()). */
+    const givenUp = (opened) => {
+      try { if (unsub) unsub(); } catch (_) { /* gone */ }
+      dropGivenUp(id, conversation, opened).catch((e) => log(`letting go of an opening of ${id} that was given up: ${(e && e.message) || e}`));
+      return { ok: false, pid: 0, givenUp: true, error: 'the opening was given up' };
+    };
     try {
       conversation = await deps.makeConversation({ id });
+      if (run.givenUp) return givenUp(true);
       /* Its events from here on: those that come while its info is read are taken once its entry is made, in their
          order, after what conversation.saved holds. */
       const early = [];
       let entry = null;
       unsub = subscribe(conversation, (ev) => { if (entry) onEvent(entry, ev); else early.push(ev); });
       const info = deps.info ? await deps.info(id, conversation) : conversation;
+      if (run.givenUp) return givenUp(true);
       if (!info) throw new Error('there is no such conversation');
       const e = {
         id, conversation, cwd: String(info.cwd || ''), panels: new Set(), asking: new Map(), background: new Map(), ended: new Map(), over: new Set(), scheduled: [], waits: 0, detached: 0,
@@ -569,7 +607,7 @@ function createSessionManager(deps) {
         title: typeof info.title === 'string' ? info.title : '',
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
         lastActiveAt: num(info.lastActiveAt) || num(info.createdAt) || now(),
-        lastTurnByUser: true, owner: createTurnOwner(), quiet: createQuietTurn(), quietAt: 0,
+        lastTurnByUser: true, lastTurnBySupervisor: false, owner: createTurnOwner(), quiet: createQuietTurn(), quietAt: 0,
         afterTurn: false,
         /* The receipts (src/delivery-receipt.js) of the messages sent to it that it is not known yet to have taken. */
         receipts: new Set(),
@@ -601,21 +639,60 @@ function createSessionManager(deps) {
       for (const ev of early.splice(0)) onEvent(e, ev);
       return { ok: true, entry: e };
     } catch (err) {
+      if (run.givenUp) { log(`opening ${id}, which was given up, failed: ${(err && err.message) || err}`); return givenUp(false); }
       try { if (unsub) unsub(); } catch (_) { /* gone */ }
       try { if (conversation && typeof conversation.dispose === 'function') conversation.dispose(); } catch (_) { /* gone */ }
       if (locks) locks.release(id);
       log(`opening ${id} failed: ${(err && err.stack) || err}`);
-      return { ok: false, pid: 0, error: String((err && err.message) || err), ...failureOf(err) };
+      /* Its tab says why (chat-editor.js fail()): for a request no background process took, as the background
+         process's notices say it, without the paths of the connection's error. */
+      return { ok: false, pid: 0, error: unreachedNotice(err) || String((err && err.message) || err), ...failureOf(err) };
     }
   }
 
   /* { ok: true, entry } | { ok: false, pid } (another window has it) | { ok: false, error, code?, where?, retryable?,
-     engine? }, the last four as the engine's error had them (failureOf). */
+     engine?, notInstalled? }, the last five as the engine's error had them (failureOf). */
   function open(id) {
     if (!validId(id)) return Promise.resolve({ ok: false, pid: 0, error: `not a conversation id: ${String(id).slice(0, 80)}` });
     if (entries.has(id)) return Promise.resolve({ ok: true, entry: entries.get(id) });
-    if (!opening.has(id)) opening.set(id, start(id).finally(() => opening.delete(id)));
-    return opening.get(id);
+    return follow(id, opening.get(id) || begin(id));
+  }
+
+  /* An opening of `id`: `run` the start() under way, `givenUp` resolved once abandon() gives it up. Concurrent open()s
+     of one conversation share it. */
+  function begin(id) {
+    const state = { givenUp: false };
+    let giveUp = null;
+    const slot = { state, run: null, givenUp: new Promise((r) => { giveUp = r; }), giveUp: () => { state.givenUp = true; giveUp(); } };
+    slot.run = start(id, state).finally(() => { if (opening.get(id) === slot) opening.delete(id); });
+    opening.set(id, slot);
+    return slot;
+  }
+
+  /* What open() resolves with for an opening: its own result, or, once it was given up, the result of the opening
+     that took its place. */
+  function follow(id, slot) {
+    return Promise.race([slot.run, slot.givenUp]).then((r) => {
+      if (!slot.state.givenUp) return r;
+      if (entries.has(id)) return { ok: true, entry: entries.get(id) };
+      const next = opening.get(id);
+      return next && next !== slot ? follow(id, next) : open(id);
+    });
+  }
+
+  /* Gives up the opening of `id` under way, as one that hangs (its host does not answer): another begins at once,
+     which every open() waiting for the one given up waits for in its place. The one given up goes on where it waits;
+     if it opens the conversation after all, what it opened is closed again and never shows here (dropGivenUp()), and
+     if it fails, nothing comes of that. Only a tab's Try again and the tab's automatic retries do this, never an
+     ordinary open(). False when no opening of `id` is under way. */
+  function abandon(id) {
+    const slot = opening.get(id);
+    if (!slot || entries.has(id)) return false;
+    opening.delete(id);
+    log(`giving up the opening of ${id} under way and opening it again`);
+    slot.giveUp();
+    begin(id);
+    return true;
   }
 
   /* Lets go of a conversation here. The backend keeps it; a turn still running is stopped only with `abort`. A message
@@ -673,6 +750,7 @@ function createSessionManager(deps) {
 
   return {
     open,
+    abandon,
     /* Opens `id` here with no page of it, for a message the window hands it, as open() does; the entry counts as
        unshown until a page attaches. One that goes on without a page (deps.goesOn) is let go of here again once it has
        taken the messages sent to it (send()), or after unshownMs: where it runs, it goes on. */
@@ -713,18 +791,12 @@ function createSessionManager(deps) {
       if (e.panels.size) return;
       let goesOn = false;
       try { goesOn = typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { goesOn = false; }
-      close(id, { abort: !goesOn, goesOn, why: 'its tab was closed before it started on the message' });
+      close(id, { abort: !goesOn && abortsOnClose(e.conversation), goesOn, why: 'its tab was closed before it started on the message' });
     },
     panelOf(id) { const e = entries.get(id); return e && e.panels.size ? [...e.panels][e.panels.size - 1] : null; },
     seen(id) { const e = entries.get(id); if (e && e.unseen) { e.unseen = false; fire(id); } },
     /* A page of it came to the front of a focused window: the user has it in front of them now. */
     viewed(id) { const e = entries.get(id); if (e) { e.viewedAt = Date.now(); fire(id); } },
-    setHeld(id, on) {
-      const e = entries.get(id);
-      if (!e || !!e.held === !!on) return;
-      e.held = !!on;
-      fire(id);
-    },
     setDetached(id, count) {
       const e = entries.get(id);
       const n = Math.max(0, Math.floor(Number(count) || 0));
@@ -776,4 +848,11 @@ function createSessionManager(deps) {
   };
 }
 
-module.exports = { createSessionManager, subscribe, historyFrom, validId, emitter, stateOfInfo, SESSION_ID, UNSHOWN_MS };
+/* Whether closing conversation `c` here, where nothing keeps it going, stops its turn first. Not while a Claude Code
+   question waits for the user: Claude Code's panel stops the program then without answering for the user, and the
+   question is offered again once the conversation is opened (src/engines/claude/conversation.js dispose). */
+function abortsOnClose(c) {
+  return !(c && c.engine === 'claude' && c.status === 'waiting' && c.waitingKind === 'question');
+}
+
+module.exports = { createSessionManager, subscribe, historyFrom, validId, emitter, stateOfInfo, abortsOnClose, SESSION_ID, UNSHOWN_MS };

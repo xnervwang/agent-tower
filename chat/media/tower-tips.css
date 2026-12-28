@@ -1,0 +1,70 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The day's Agent Tower tip (tower-tips.js) in the line under an empty page's wordmark, after chat-log.css and
+   claude-empty-page.css, whose rules for the line it keeps: its width, its balanced lines and its quiet ink. The chat
+   sidebar's home page draws the same line over its message box (chat/src/host/chat-sidebar.js).
+
+   While Recent sessions lists the folder's latest conversations, the tip stays where it is and the list comes 16px
+   under it; Learn Claude Code still takes the place of both (chat-log.css). */
+#welcome .welcome-words.has-recent > p.tower-tip {
+  display: block;
+}
+/* Up to 28 times the text size wide on any page, and the page's width but 8px at each side where it is narrower, as
+   in a side bar, so that a tip and its link take two lines at most where the line under the wordmark would take three. */
+body[data-look] #welcome .welcome-words > p.tower-tip {
+  max-width: min(28em, calc(100% - 16px));
+}
+#welcome .welcome-words.has-recent > p.tower-tip + #recent {
+  margin-top: 16px;
+}
+
+/* The keys a tip names, as a Claude Code page draws the keys of the panel's tips (claude-empty-page.css): a row of
+   key caps, each in the line's colour and framed in it, the frame thicker at its foot and starting 1px under the cap's
+   top. */
+.tower-tip .tower-tip-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 1em;
+}
+.tower-tip .tower-tip-key {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 16px;
+  padding: 0 4px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 2px);
+  font-weight: 500;
+  text-align: center;
+  color: currentColor;
+}
+.tower-tip .tower-tip-key::before {
+  content: '';
+  position: absolute;
+  inset: 1px 0 0;
+  border: 1px solid currentColor;
+  border-bottom-width: 2px;
+  border-radius: 2px;
+}
+
+/* The link to the handbook, in the theme's link colour, kept whole on one line. */
+.tower-tip .tower-tip-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tower-tip .tower-tip-link:hover {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+  text-decoration: underline;
+}
+.tower-tip .tower-tip-link:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+  border-radius: 2px;
+}

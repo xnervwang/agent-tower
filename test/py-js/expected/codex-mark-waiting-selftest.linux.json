@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "PASS PermissionRequest leaves one mark, named by the thread\nPASS the mark says when, which turn and which tool\nPASS PostToolUse of another call leaves it\nPASS PostToolUse of the same command, without the description, takes it away\nPASS a sub-agent's request is marked under the sub-agent's own thread\nPASS Stop takes away the marks of its own thread only\nPASS SubagentStop takes away the sub-agent's\nPASS a message sent into the same turn leaves the mark\nPASS the next turn's first message takes it away\nPASS Interrupt takes it away\nPASS a session id that is not one is ignored; a tool input that is not an object is keyed as it is\nall checks pass\n"
+}

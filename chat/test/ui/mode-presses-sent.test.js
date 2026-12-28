@@ -13,9 +13,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The part of chat.js from `from` up to `to`, which must both be there. */
 function partOf(from, to) {
@@ -34,7 +35,7 @@ function pressed({ agent, perm = false, current, presses }) {
   const sent = [];
   const listeners = {};
   const sel = { value: current, dataset: { current }, addEventListener: (type, fn) => { listeners[type] = fn; } };
-  const make = new Function('optionSels', 'perm', 'AGENT', 'MPK', 'CH', 'api', 'modePicksSent', 'modePickAt', 'stepCycle', HANDLERS);
+  const make = new Function('optionSels', 'perm', 'AGENT', 'MPK', 'CH', 'api', 'modePicksSent', 'modePickAt', 'stepCycle', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n` + HANDLERS);
   make({ mode: sel }, { shown: perm }, agent, null, agent === 'Codex' ? {} : null, { postMessage: (m) => sent.push(m) }, 0, 0, undefined);
   for (const v of presses) { sel.value = v; listeners.change(); }
   return { sent, current: sel.dataset.current };

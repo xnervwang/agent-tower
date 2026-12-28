@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { keysOf, pressRaw } = require('./lib/box-edit-keys');
+const { keysOf, pressRaw, MAC_KEY_CODES } = require('./lib/box-edit-keys');
 
 const STEP = fs.readFileSync(path.join(__dirname, 'lib', 'box-edit-keys.js'), 'utf8');
 
@@ -32,16 +32,22 @@ test('the editing keys are the Cmd and Option keys on macOS and the Ctrl keys, H
   }
 });
 
-test('a raw key goes down and up with its modifiers and no editing command', async () => {
+test('a raw key goes down and up with its modifiers held, no key events of the modifiers themselves and no editing command', async () => {
   const sent = [];
   await pressRaw({ send: async (method, params) => { sent.push([method, params]); } }, 'Meta+Shift+z');
   assert.ok(sent.every(([m]) => m === 'Input.dispatchKeyEvent'));
   assert.ok(sent.every(([, p]) => !('commands' in p) && !('text' in p)), 'nothing for the page\'s browser to do by itself');
-  /* The Chrome DevTools Protocol's modifier bits: Meta 4, Shift 8, both held 12. */
-  assert.deepEqual(sent.map(([, p]) => [p.type, p.key, p.modifiers]), [
-    ['rawKeyDown', 'Meta', 4], ['rawKeyDown', 'Shift', 12], ['rawKeyDown', 'Z', 12], ['keyUp', 'Z', 12], ['keyUp', 'Shift', 4], ['keyUp', 'Meta', 0]]);
-  const z = sent[2][1];
-  assert.deepEqual([z.code, z.windowsVirtualKeyCode], ['KeyZ', 90]);
+  /* The Chrome DevTools Protocol's modifier bits: Meta 4, Shift 8, both held 12. A key down of the Command key by itself
+     is taken by VS Code's application menu on a Mac, which opens its About dialog. */
+  assert.deepEqual(sent.map(([, p]) => [p.type, p.key, p.modifiers]), [['rawKeyDown', 'Z', 12], ['keyUp', 'Z', 12]]);
+  /* The letter with its Windows code and, as a Mac's window gives it, its macOS code: Z is 0x06 there, and Windows' 90 a
+     keypad key. */
+  assert.deepEqual(sent.map(([, p]) => [p.code, p.windowsVirtualKeyCode, p.nativeVirtualKeyCode]), [['KeyZ', 90, 0x06], ['KeyZ', 90, 0x06]]);
+});
+
+test('every raw key a Mac presses has its macOS key code', () => {
+  for (const combo of keysOf('darwin').raw) assert.ok(combo.split('+').pop().toLowerCase() in MAC_KEY_CODES, combo);
+  assert.deepEqual([MAC_KEY_CODES.a, MAC_KEY_CODES.c, MAC_KEY_CODES.v, MAC_KEY_CODES.x, MAC_KEY_CODES.y, MAC_KEY_CODES.z], [0x00, 0x08, 0x09, 0x07, 0x10, 0x06]);
 });
 
 test('the step presses its keys through keysOf, and on a Mac the raw ones through pressRaw', () => {

@@ -19,14 +19,15 @@ const EF = require('../../media/claude-ended-fold.js');
 const EFAIL = require('../../media/claude-edit-failure.js');
 const { fakeEl } = require('./codex-fake-page');
 const { rulesOf, of } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const SHEET = rulesOf(read('claude-ended-fold.css'));
 const FAIL_CSS = read('claude-edit-failure.css');
 
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const EDIT = Object.freeze({ kind: 'edit', path: '/w/limit.js', added: 1, removed: 1, rows: Object.freeze([{ k: '-', t: 'const limit = 9;' }, { k: '+', t: 'const limit = 12;' }]) });
 const NOT_FOUND = '<tool_use_error>String to replace not found in file.\nString: const limit = 7;</tool_use_error>';
 

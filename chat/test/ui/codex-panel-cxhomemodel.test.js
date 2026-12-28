@@ -21,7 +21,7 @@ const HOME = require('../../media/codex-home.js');
 const SIDEBAR = require('../../src/host/chat-sidebar.js');
 
 const ROOT = path.join(__dirname, '..', '..');
-const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
+const POPUP = fs.readFileSync(path.join(ROOT, 'media', 'codex-model-popup.css'), 'utf8');
 const LONG = 'us.anthropic.claude-sonnet-4-5-20250929-v1:0';
 const LISTED = [{ id: 'codex/gpt-5.5', name: 'GPT-5.5', efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' }];
 const modelOf = (model, effort) => ({ model, effort, def: null, models: LISTED });
@@ -55,11 +55,9 @@ test('the button and its hidden copy mark a custom name for cutting short and pu
   assert.deepEqual(parts(copy), parts(p.$('homeModel').querySelector('.home-words')), 'and its copy the same');
 });
 
-test('Codex\'s sheet cuts a custom name short with an ellipsis past 200px, only on the home page and in the part of the sheet it embeds', () => {
-  const start = SHEET.indexOf('/* ---- Model popup: start ----');
-  const end = SHEET.indexOf('/* ---- Model popup: end ---- */');
-  const rule = /(^|\n)([^\n{}]*\.home-model-name\[data-cx-own\]) \{([^}]*)\}/.exec(SHEET.slice(start, end));
-  assert.ok(rule, 'a rule for the custom name inside the part of the sheet that chat-sidebar.js embeds');
+test('Codex\'s sheet cuts a custom name short with an ellipsis past 200px, only on the home page, in the model popup\'s sheet it embeds', () => {
+  const rule = /(^|\n)([^\n{}]*\.home-model-name\[data-cx-own\]) \{([^}]*)\}/.exec(POPUP);
+  assert.ok(rule, 'a rule for the custom name in the model popup\'s sheet, which chat-sidebar.js embeds');
   assert.equal(rule[2].trim(), '#homeModelFit .home-model-name[data-cx-own]', 'only the home page\'s model button');
   for (const d of ['display: inline-block', 'max-width: 200px', 'overflow: hidden', 'white-space: nowrap', 'text-overflow: ellipsis']) assert.ok(rule[3].includes(d), `cut short: ${d}`);
   const page = SIDEBAR.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });

@@ -1,0 +1,13 @@
+{
+  "id": "claude-older-pages-corpus",
+  "what": "On a conversation corpus, a compacted Claude Code conversation of up to 5 MiB opens whole, with messages above its last compaction's line, and one over 5 MiB opens from its last compaction under Show older messages; pressed once, older turns come in above the line, which stays in sight where the panel puts it",
+  "steps": [
+    "claude-older-pages"
+  ],
+  "looks": [
+    "claude-older-pages-03-corpus"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

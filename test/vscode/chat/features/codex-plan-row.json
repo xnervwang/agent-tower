@@ -1,0 +1,14 @@
+{
+  "id": "codex-plan-row",
+  "what": "On a Codex page, a plan Codex proposes is the row Codex's plan with the plan's title: while Implement this plan? asks about it, in the message box's place with the box out of the page until it is answered or dismissed, the row has the blue ringed dot of a row that waits for your answer and the plan's tab opens beside the conversation, the focus staying in it, and its Yes, implement this plan is the answer picked, as the one answer of Codex's card, its row lit and its number's box filled in the page's green; a click on the title brings that tab to the front, opening it again once closed, with no untitled document or Markdown preview; Yes, implement this plan closes it; Yes picked shows Up and Down at the row's end, Codex's own 12px arrow twice and faint, as Codex's card marks its answer picked, and hides them once words typed in the box are the answer",
+  "steps": [
+    "cx-tl-plan"
+  ],
+  "looks": [
+    "cx-tl-plan-ask",
+    "cx-tl-plan-tab"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

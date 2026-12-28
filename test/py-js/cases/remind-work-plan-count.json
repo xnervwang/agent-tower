@@ -1,0 +1,14 @@
+{"module": "remind-work-plan", "calls": [
+  {"function": "count", "args": [3]},
+  {"function": "count", "args": [0]},
+  {"function": "count", "args": [-2]},
+  {"function": "count", "args": [1000000]},
+  {"function": "count", "args": [true]},
+  {"function": "count", "args": [false]},
+  {"function": "count", "args": ["3"]},
+  {"function": "count", "args": [null]},
+  {"function": "count", "args": [[1]]},
+  {"function": "count", "args": [{"n": 1}]},
+  {"function": "count", "args": [2.5]},
+  {"get": "count"}
+]}

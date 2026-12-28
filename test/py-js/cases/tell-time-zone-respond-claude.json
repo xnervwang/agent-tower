@@ -1,0 +1,546 @@
+{
+ "module": "tell-time-zone",
+ "agent": "claude",
+ "env": {
+  "TZ": "UTC"
+ },
+ "files": {
+  "data/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}"
+ },
+ "calls": [
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/t.jsonl",
+    {
+     "type": "assistant",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ],
+      "usage": {
+       "input_tokens": 20000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792341660,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000000.tz"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792342260,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/t.jsonl",
+    {
+     "type": "assistant",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ],
+      "usage": {
+       "input_tokens": 119999
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792342860,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/t.jsonl",
+    {
+     "type": "assistant",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ],
+      "usage": {
+       "input_tokens": 120000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792343460,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000000.tz"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792344060,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792368300,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792393500,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "SessionStart",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w",
+     "source": "compact"
+    },
+    1792393860,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000000.tz"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792394160,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000000.tz"
+   ]
+  },
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/t.jsonl",
+    {
+     "type": "assistant",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ],
+      "usage": {
+       "input_tokens": 30000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792394460,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000000.tz"
+   ]
+  },
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/t.jsonl",
+    {
+     "type": "assistant",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ],
+      "usage": {
+       "input_tokens": 99999
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792394760,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/t.jsonl",
+    {
+     "type": "assistant",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "ok"
+       }
+      ],
+      "usage": {
+       "input_tokens": 100000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792395060,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000000.tz"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1797612060,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000000.tz"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792341660,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": null,
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792341660,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": null,
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792341660,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": null,
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792341660,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.tz"
+   ]
+  },
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000000.tz",
+    {
+     "offset": -25200,
+     "theirDate": "2026-10-18",
+     "ourDate": "2026-10-18",
+     "context": true,
+     "compactedFrom": true
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792341660,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000000.tz"
+   ]
+  },
+  {
+   "function": "respond",
+   "kwargs": {
+    "payload": {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    "now": 1792341720,
+    "directory": "{ROOT}/data"
+   }
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000000",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/data/config.json",
+    {
+     "tellTimeZone": false
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000002",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792341660,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "write_told",
+   "args": [
+    "{ROOT}/data/config.json",
+    {
+     "tellTimeZone": true,
+     "quietWhenReplyMatches": "o[k]"
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "SessionStart",
+     "session_id": "5e000000-0000-0000-0000-000000000003",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w",
+     "source": "compact"
+    },
+    1792341660,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-000000000003",
+     "transcript_path": "{ROOT}/t.jsonl",
+     "prompt": "hi",
+     "cwd": "/w"
+    },
+    1792341660,
+    "{ROOT}/data"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "script": "inject-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "mask": [
+  "\"began\": [-0-9.e+]+",
+  "for \\d+d",
+  "\\d+d ago"
+ ],
+ "files": {
+  "data/1a000000-0000-4000-8000-000000000001.json": "{\"nodes\": [{\"title\": \"Fine\", \"state\": \"doing\"}], \"brief\": {\"summary\": \"Odd \\udc00 one\", \"summaryAt\": \"2020-01-01T00:00:00Z\"}}"
+ },
+ "stdin": {
+  "session_id": "1a000000-0000-4000-8000-000000000001",
+  "prompt_id": "turn-1",
+  "prompt": "Carry on with the release.",
+  "hook_event_name": "UserPromptSubmit"
+ }
+}

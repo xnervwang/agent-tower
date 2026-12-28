@@ -1,0 +1,34 @@
+{
+ "calls": [
+  {
+   "value": 1
+  },
+  {
+   "value": [
+    "file",
+    "dir",
+    "worktree"
+   ]
+  },
+  {
+   "value": 300
+  },
+  {
+   "value": 10
+  },
+  {
+   "value": 9007199254740991
+  },
+  {
+   "value": "Registering resources is switched off for this editor (by the agentTower.tokenMode token mode, or by agentTower.chat.resources when that mode is Custom), so nothing was registered."
+  },
+  {
+   "value": "claude-code"
+  },
+  {
+   "value": {
+    "pattern": "^[0-9A-Fa-f][0-9A-Fa-f-]{7,}\\.json$"
+   }
+  }
+ ]
+}

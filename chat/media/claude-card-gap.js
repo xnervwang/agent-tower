@@ -5,11 +5,19 @@
 'use strict';
 /*
  * What a Claude Code page's request card waiting in the log needs from the bar under the log to stand 6px over the
- * message box, as the Claude Code panel's new look holds its card (media/claude-card-gap.css). The tests require this
- * file; the page loads it as window.ClaudeCardGap, and it starts itself there on a Claude Code page.
+ * message box, as the Claude Code panel's new look holds its card (media/claude-card-gap.css); and what the button to
+ * the latest message needs to stand 8px over such a card, on a Claude Code page, on an OpenCode page, whose request or
+ * question waits in the log on the bar with no gap of its own, and on a Codex page, whose approval or plan waits there
+ * the same way while the message box is hidden under it (codex-chrome.css). The tests require this file; the page loads
+ * it as window.ClaudeCardGap, and it starts itself there on the pages HELD names.
  *
- * - heldCard: the request card in the log that waits for its answer (a .permission there, not settled and not hidden),
- *   null while there is none.
+ * - HELD: the rows a page holds at the log's foot while they wait, by the page's agent: a Claude Code page's request
+ *   card (its questions wait in the message box's place), an OpenCode or Antigravity page's request card or question,
+ *   and a Codex page's request card (its questions and forms wait over the box, in the dock; one it holds back while
+ *   another is shown is hidden, media/codex-timeline.js holdAsk). An Antigravity page has no rule of its own for the bar's
+ *   mark or the button's height; it is followed for NEXT.
+ * - heldCard: the row of those `kinds` (a Claude Code page's by default) in the log that waits for its answer, not
+ *   settled and not hidden, null while there is none.
  * - follow: marks the bar (#bottom) with HOLDS while the log holds such a card, and gives the button to the latest
  *   message (#toBottom) the card's height as HEIGHT, which the sheet stands the button over the card with; again as the
  *   log gains or loses a row, as a card there changes its classes or is hidden or shown, and as the held card is
@@ -19,6 +27,9 @@
  *   it. The bar's box and the lines in it are laid out in fractions of a pixel (a line of 13px text is 19.5px high), so
  *   without it the card would stand up to half a pixel off its 6px. Both are read as the resize observer reports the
  *   bar, when the page is already laid out.
+ * - heldCards: every such row, in the log's order. Requests waiting at once all come after the log's other rows, one
+ *   after the other (chat-log.css); follow marks each of them but the last with NEXT, which has another one under it,
+ *   so that the sheet can end it over the next one rather than reaching into the bar's strip as the last one does.
  */
 (function (root, factory) {
   const api = factory();
@@ -26,20 +37,27 @@
   else {
     root.ClaudeCardGap = api;
     const doc = root.document;
-    if (doc && doc.body && doc.body.dataset.agent === 'Claude Code') api.follow(doc, root.MutationObserver, root.ResizeObserver);
+    if (doc && doc.body && api.HELD[doc.body.dataset.agent]) api.follow(doc, root.MutationObserver, root.ResizeObserver);
   }
 }(typeof self !== 'undefined' ? self : this, () => {
   const HOLDS = 'cc-holds-card';
   const HEIGHT = '--cc-held-card';
   const REST = '--cc-bar-rest';
+  const NEXT = 'data-cc-card-next';
 
-  const isCard = (e) => !!e && e.nodeType === 1 && !!e.classList && e.classList.contains('permission');
+  const HELD = Object.freeze({ 'Claude Code': Object.freeze(['permission']), OpenCode: Object.freeze(['permission', 'question']), Codex: Object.freeze(['permission']),
+    Antigravity: Object.freeze(['permission', 'question']) });
 
-  /* The request card in log `log` waiting for its answer, or null. */
-  function heldCard(log) {
-    if (!log || !log.children) return null;
-    for (const e of Array.from(log.children)) if (isCard(e) && !e.classList.contains('settled') && !e.hidden) return e;
-    return null;
+  const isCard = (e, kinds = HELD['Claude Code']) => !!e && e.nodeType === 1 && !!e.classList && kinds.some((k) => e.classList.contains(k));
+
+  /* The rows of `kinds` in log `log` waiting for their answer, in its order. */
+  function heldCards(log, kinds = HELD['Claude Code']) {
+    if (!log || !log.children) return [];
+    return Array.from(log.children).filter((e) => isCard(e, kinds) && !e.classList.contains('settled') && !e.hidden);
+  }
+  /* The first of them, or null. */
+  function heldCard(log, kinds = HELD['Claude Code']) {
+    return heldCards(log, kinds)[0] || null;
   }
 
   /* The border box height a resize observer's entry `entry` gives, or null. */
@@ -63,6 +81,7 @@
     const log = doc && doc.getElementById('log');
     const bar = doc && doc.getElementById('bottom');
     if (!log || !bar || !bar.classList) return null;
+    const kinds = (doc.body && doc.body.dataset && HELD[doc.body.dataset.agent]) || HELD['Claude Code'];
     const jump = doc.getElementById('toBottom');
     let card = null;
     let rest = '';
@@ -91,8 +110,16 @@
       if (card && h !== null) putHeight(h);
     }) : null;
     if (sizes) sizes.observe(bar);
+    /* The held rows marked NEXT. */
+    let nexts = new Set();
+    const markNext = (e, on) => { if (e && typeof e.toggleAttribute === 'function') e.toggleAttribute(NEXT, on); };
     const sync = () => {
-      const now = heldCard(log);
+      const all = heldCards(log, kinds);
+      const want = new Set(all.slice(0, -1));
+      for (const e of nexts) if (!want.has(e)) markNext(e, false);
+      for (const e of want) if (!nexts.has(e)) markNext(e, true);
+      nexts = want;
+      const now = all[0] || null;
       if (now !== card) {
         if (sizes && card) sizes.unobserve(card);
         put(card, REST, '');
@@ -109,7 +136,7 @@
     const seen = new WeakSet();
     let marks = null;
     const watch = (e) => {
-      if (!marks || !isCard(e) || seen.has(e)) return;
+      if (!marks || !isCard(e, kinds) || seen.has(e)) return;
       seen.add(e);
       marks.observe(e, { attributes: true, attributeFilter: ['class', 'hidden'] });
     };
@@ -129,6 +156,8 @@
         if (sizes) sizes.disconnect();
         put(card, REST, '');
         put(jump, REST, '');
+        for (const e of nexts) markNext(e, false);
+        nexts = new Set();
         card = null;
         putHeight(null);
         bar.classList.remove(HOLDS);
@@ -136,5 +165,5 @@
     };
   }
 
-  return { HOLDS, HEIGHT, REST, heldCard, heightOf, restOf, follow };
+  return { HOLDS, HEIGHT, REST, NEXT, HELD, heldCard, heldCards, heightOf, restOf, follow };
 }));

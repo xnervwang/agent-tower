@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 2,
+ "stderr": "",
+ "stdout": "usage: message.<script> list | message.<script> send --to <source id>:<session id> < message\n"
+}

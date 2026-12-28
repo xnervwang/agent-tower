@@ -1,0 +1,7 @@
+{
+ "script": "guard-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": ""
+}

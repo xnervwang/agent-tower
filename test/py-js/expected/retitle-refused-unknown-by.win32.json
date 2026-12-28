@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.title.json": "{\n \"format\": 1,\n \"title\": \"Old\",\n \"by\": \"someone\",\n \"at\": 5\n}\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead. Record the suggestion first with retitle.<script> --suggest, the title on the first line and the reason after it.\n"
+}

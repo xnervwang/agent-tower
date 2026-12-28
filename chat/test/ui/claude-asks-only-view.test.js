@@ -19,8 +19,9 @@ const path = require('path');
 const C = require('../../media/claude-command-cap.js');
 const B = require('../../media/claude-box-cap.js');
 const PM = require('../../media/claude-permission-mode.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The page's button to the latest message as its style gives it while it is hidden: 28px, border-box, a 1px edge. */
 const JUMP = Object.freeze({ height: '28px', boxSizing: 'border-box', borderTopWidth: '1px', borderBottomWidth: '1px', paddingTop: '3px', paddingBottom: '3px', display: 'none' });

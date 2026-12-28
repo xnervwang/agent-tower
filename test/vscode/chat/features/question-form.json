@@ -1,0 +1,14 @@
+{
+  "id": "question-form",
+  "what": "The question tool's form, answered in the page, shown once in place of its tool row and then with only the choices picked",
+  "steps": [
+    "input"
+  ],
+  "looks": [
+    "12-question",
+    "12b-answered"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

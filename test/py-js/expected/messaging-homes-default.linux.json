@@ -1,0 +1,19 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/h/.agent-work-plan"
+  },
+  {
+   "value": "{ROOT}/h/.agent-work-plan/messages"
+  },
+  {
+   "value": "{ROOT}/h/.agent-work-plan/messages/pairs.json"
+  },
+  {
+   "value": "{ROOT}/h/.agent-work-plan/host-modules/linux-0123456789abcdef0123456789abcdef-{PID_NS}.json"
+  },
+  {
+   "value": "{ROOT}/h/.agent-work-plan/host-modules/linux-0123456789abcdef0123456789abcdef-{PID_NS}.json"
+  }
+ ]
+}

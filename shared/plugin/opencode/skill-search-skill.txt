@@ -2,6 +2,9 @@
 # What OpenCode puts in each {{name}} line of shared/plugin/skills/skill-search/SKILL.md: each block runs from its "=== name"
 # line to the blank line before the next one.
 
+=== form
+The note gives the exact command in the form `<Python> <path>/skill-search.py <session id> <keywords>`. Run it as given, with your keywords added at the end. If no note in this conversation gives the command, skill search is off here. Do not look for the script.
+
 === run
 Run the command with the shell tool. In PowerShell, prefix the command with `&` and a space when the note calls for it.
 

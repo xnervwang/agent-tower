@@ -17,9 +17,10 @@ const fs = require('fs');
 const path = require('path');
 const L = require('../../media/claude-line-cut.js');
 const F = require('../../media/claude-diff-fold.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const ROW = 'body:not([data-agent="Codex"]) .tool-diff.cc-row';
+const ROW = 'body[data-look="panel"] .tool-diff.cc-row';
 const FONT = 13 * 0.85;
 
 const URL_LINE = "    const page = await fetch('https://example.com/api/v2/items/list?page=1&size=20', options);";
@@ -276,7 +277,7 @@ test('a kept arrow is laid out on one row; the line\'s text still breaks anywher
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(',').map((x) => x.trim().replace(/\s+/g, ' ')).includes(`${ROW} .diff-whole`));
   assert.equal(rules.length, 1);
   assert.equal(rules[0][2].trim().replace(/\s+/g, ' '), 'white-space: pre;');
-  const chat = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  const chat = chatText.style();
   const row = /\n\.diff-row \{([^}]*)\}/.exec(chat)[1];
   assert.match(row, /white-space: pre-wrap;/);
   assert.match(row, /overflow-wrap: anywhere;/, 'kept: the panel\'s line text has it too');

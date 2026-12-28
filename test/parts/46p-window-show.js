@@ -7,7 +7,8 @@
  * Showing a conversation in the window it belongs in (src/window-open.js showElsewhere, leaveShow): the window named in
  * the request takes it when it can open the conversation, and no other window does unless it shows it. A request left
  * for a window that is still starting can be taken until laterMs. Bringing a window to the front passes the user data
- * folder the window was started with to the desktop command line, as Claude Code Plus 1.34.1 did.
+ * folder the window was started with to the desktop command line, as Claude Code Plus 1.34.1 did, on Windows with the
+ * drive letter in the case VS Code was given it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -76,14 +77,35 @@ module.exports = async ({ eq, tmp, wait, root }) => {
   const desk = layout('desktop', 'resources/app', `bin/${name}`);
   const folder = { uri: { scheme: 'file', fsPath: path.join(desk.appRoot, 'ws') } };
   wo.bringToFront({ env: { appRoot: desk.appRoot }, workspace: { workspaceFolders: [folder] } }, () => {}, process.platform, storage, run);
-  eq(runs, [[desk.cli, ['--user-data-dir', data, folder.uri.fsPath]]], 'the desktop command line is given the user data folder before the window\'s folder');
+  /* On Windows each path is quoted, as the shell runs the .cmd. */
+  const q = (s) => (process.platform === 'win32' ? `"${s}"` : s);
+  eq(runs, [[q(desk.cli), ['--user-data-dir', q(data), q(folder.uri.fsPath)]]], 'the desktop command line is given the user data folder before the window\'s folder');
   runs.length = 0;
   const remote = layout('remote', 'server', `server/bin/remote-cli/${name}`);
   wo.bringToFront({ env: { appRoot: remote.appRoot }, workspace: { workspaceFolders: [folder] } }, () => {}, process.platform, storage, run);
-  eq(runs, [[remote.cli, [folder.uri.fsPath]]], 'the remote command line gets no user data folder');
+  eq(runs, [[q(remote.cli), [q(folder.uri.fsPath)]]], 'the remote command line gets no user data folder');
   runs.length = 0;
   const win = layout('windows', 'Microsoft VS Code/8a14f0cc1b/resources/app', 'Microsoft VS Code/bin/code.cmd');
   wo.bringToFront({ env: { appRoot: win.appRoot }, workspace: { workspaceFolders: [folder] } }, () => {}, 'win32', storage, run);
   eq(runs, [[`"${win.cli}"`, ['--user-data-dir', `"${data}"`, `"${folder.uri.fsPath}"`]]], 'on Windows the user data folder is quoted too, as it has a space');
+
+  /* On Windows the user data folder goes to the command line with its drive letter as VS Code was given it, which the
+     address's path keeps and Uri.fsPath gives in lower case: VS Code names its pipe after that string, letter for
+     letter. */
+  const at = (letter, p) => ({ scheme: 'file', fsPath: `c:\\${p.replace(/\//g, '\\')}\\User\\globalStorage\\xnervwang.agent-tower`, path: `/${letter}:/${p}/User/globalStorage/xnervwang.agent-tower` });
+  eq([wo.userDataDirOf(at('C', 'Users/Ann/AppData/Roaming/Code'), 'win32'), wo.userDataDirOf(at('c', 'a/_temp/x/user'), 'win32'),
+    wo.userDataDirOf(Object.assign(at('C', 'a/_temp/x/user'), { scheme: 'vscode-userdata' }), 'win32'),
+    wo.userDataDirOf({ scheme: 'file', fsPath: 'c:\\data\\User\\globalStorage\\x' }, 'win32'),
+    wo.userDataDirOf({ scheme: 'file', fsPath: 'c:\\data\\User\\globalStorage\\x', path: '/D:/data/User/globalStorage/x' }, 'win32'),
+    wo.userDataDirOf({ scheme: 'file', fsPath: '\\\\server\\share\\data\\User\\globalStorage\\x', path: '/share/data/User/globalStorage/x', authority: 'server' }, 'win32'),
+    wo.userDataDirOf({ scheme: 'file', fsPath: '/home/ann/.config/Code/User/globalStorage/x', path: '/home/ann/.config/Code/User/globalStorage/x' }, 'linux')],
+  ['C:\\Users\\Ann\\AppData\\Roaming\\Code', 'c:\\a\\_temp\\x\\user', 'C:\\a\\_temp\\x\\user', 'c:\\data', 'c:\\data', '\\\\server\\share\\data', '/home/ann/.config/Code'],
+  'on Windows the user data folder keeps the drive letter of the address\'s path, upper or lower, and fsPath\'s when the path gives none or another drive; a share and a Linux folder are as fsPath gives them');
+  runs.length = 0;
+  const upper = at('C', 'Users/Ann/AppData/Roaming/Code');
+  const winFolder = { uri: { scheme: 'file', fsPath: 'c:\\work\\b' } };
+  wo.bringToFront({ env: { appRoot: win.appRoot }, workspace: { workspaceFolders: [winFolder] } }, () => {}, 'win32', upper, run);
+  eq(runs, [[`"${win.cli}"`, ['--user-data-dir', '"C:\\Users\\Ann\\AppData\\Roaming\\Code"', '"c:\\work\\b"']]],
+    'on Windows code.cmd is given the user data folder with the drive letter VS Code was started with, C: for a C: address');
   void cp;
 };

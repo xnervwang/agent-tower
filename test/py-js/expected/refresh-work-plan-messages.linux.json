@@ -1,0 +1,43 @@
+{
+ "calls": [
+  {
+   "value": "For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/data/5e000000-0000-0000-0000-000000000001.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> '{ROOT}/da ta/it'\"'\"'s.json' set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context has passed 170,000 tokens (now about 171,234). Bring this conversation's work plan up to date before doing anything else. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/data/5e000000-0000-0000-0000-000000000001.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context has passed 960,000 tokens (now about 961,000). An automatic compaction is close, so bring this conversation's work plan up to date before doing anything else. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/data/5e000000-0000-0000-0000-000000000001.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context has passed 170,000 tokens (now about -1,234,567). Bring this conversation's work plan up to date before doing anything else. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/p.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context has passed -17,000 tokens (now about 999). Bring this conversation's work plan up to date before doing anything else. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/p.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context has passed 170,000 tokens (now about 1,234.5). An automatic compaction is close, so bring this conversation's work plan up to date before doing anything else. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/p.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context has passed 170,000 tokens (now about 0.5). Bring this conversation's work plan up to date before doing anything else. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/p.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context has passed 1,000 tokens (now about 123,456,789,012). An automatic compaction is close, so bring this conversation's work plan up to date before doing anything else. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/p.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context is 196,500 tokens, past the 195,000 mark, and the work plan has not been written since that mark was reached. What the `doing` rows do not say when a compaction lands is left to a lossy summary. Update it now. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/data/5e000000-0000-0000-0000-000000000001.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context is 962,000 tokens, past the 960,000 mark, and the work plan has not been written since that mark was reached. An automatic compaction is a turn or two away, and what the `doing` rows do not say is left to a lossy summary when it lands. Update it now. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/data/5e000000-0000-0000-0000-000000000001.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context is 170,000 tokens, past the 170,000 mark, and the work plan has not been written since that mark was reached. What the `doing` rows do not say when a compaction lands is left to a lossy summary. Update it now. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/p.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  },
+  {
+   "value": "The context is 12.25 tokens, past the 170,000 mark, and the work plan has not been written since that mark was reached. An automatic compaction is a turn or two away, and what the `doing` rows do not say is left to a lossy summary when it lands. Update it now. For every row that is `doing`, set its description to what picking it up after a compaction needs: the exact next step, anything not to do, and the user's own words that are written nowhere else - at most 12 lines and 900 characters. Move any row whose state has changed.\n  <run plan-row> {ROOT}/p.json set <row> --detail TEXT\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question."
+  }
+ ]
+}

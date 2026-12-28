@@ -15,16 +15,20 @@
  * the name of the channel it last ran on (channel-pin.js), '' for none known. Only the newest MAX are kept. The windows
  * of one VS Code share the folder, so every change reads the file again and replaces it whole.
  *
- * A conversation opened here with nothing chosen for it keeps the model and effort it was first shown with (keepShown):
- * a later change of the program's own default does not change a conversation the user has seen. A field set before, ''
- * included (the program's own choice, picked as such), is not replaced.
+ * A conversation opened here with nothing chosen for it keeps the model, effort and permission mode it was first shown
+ * with (keepShown): a later change of the program's own default does not change a conversation the user has seen, and
+ * it opens again in the mode it was in, which its page names from the start, as Claude Code's panel keeps each
+ * conversation's mode. A field set before, '' included (the program's own choice, picked as such), is not replaced.
  *
  * A conversation with no model or no effort kept here gets the one Claude Code Plus kept for it, if that extension kept
  * one (plusChoice), so that it goes on with what it last ran with there. Claude Code Plus's files are only read. The
  * engine's storage folder (ctx.storageDir) is <globalStorage>/<extension>/claude in a window and in the conversation
  * host alike, and Claude Code Plus keeps its files in <globalStorage>/PLUS beside it (plusFolderOf); once that
- * extension is removed they may be gone, and then nothing is taken from them. `takePlus(field)` says whether a field
- * may be taken from there at all: not while picks of it are not kept per conversation (index.js setRemember).
+ * extension is removed they may be gone, and then nothing is taken from them.
+ *
+ * get() also says which of the model and the effort the conversation has of its own (`has`): one kept here, '' (the
+ * program's own, picked as such) included, or taken from Claude Code Plus. A conversation without one opens with what
+ * index.js chosenFor finds in its place.
  *
  * userSetting() writes one key of Claude Code's user settings, <config>/settings.json, as Claude Code's own /model does
  * for every conversation started after it; userSettingOf() reads one.
@@ -74,7 +78,7 @@ function plusChoice(folder, id) {
 
 /* dir: the engine's folder; without one nothing is kept. plus: Claude Code Plus's storage folder, '' for none; by
    default the one beside `dir`. */
-function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFolderOf(dir), takePlus = () => true } = {}) {
+function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFolderOf(dir) } = {}) {
   const file = dir ? path.join(dir, FILE) : '';
   /* The conversations whose first model or effort came from Claude Code Plus, each logged once. */
   const told = new Set();
@@ -108,15 +112,15 @@ function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFo
       all[id] = next;
       write(all);
     },
-    /* Sets the fields of `shown` (model, effort) that are strings other than '' and that `id` has never had, set to ''
-       or not. Returns whether it wrote. */
+    /* Sets the fields of `shown` (model, effort, mode) that are strings other than '' and that `id` has never had, set
+       to '' or not. Returns whether it wrote. */
     keepShown(id, shown) {
       if (!file || !id || !shown) return false;
       const all = read();
       const before = all[id] && typeof all[id] === 'object' ? all[id] : {};
       const next = { ...before };
       let changed = false;
-      for (const k of ['model', 'effort']) {
+      for (const k of ['model', 'effort', 'mode']) {
         if (typeof shown[k] === 'string' && shown[k] && typeof before[k] !== 'string') { next[k] = shown[k]; changed = true; }
       }
       if (!changed) return false;
@@ -125,18 +129,19 @@ function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFo
       write(all);
       return true;
     },
-    /* { model, effort, mode, rewindAt, rewindBefore, channel } kept for `id`, each '' when none was; a model or effort
-       never kept here is Claude Code Plus's. */
+    /* { model, effort, mode, rewindAt, rewindBefore, channel, has } kept for `id`, each '' when none was; a model or
+       effort never kept here is Claude Code Plus's. `has` is { model, effort }: whether the conversation has one. */
     get(id) {
       const e = read()[id];
       const out = { model: '', effort: '', mode: '', rewindAt: '', rewindBefore: '', channel: '' };
       const has = (k) => !!(e && typeof e === 'object' && typeof e[k] === 'string');
       for (const k of FIELDS) if (has(k)) out[k] = e[k];
-      const wanted = ['model', 'effort'].filter((k) => !has(k) && takePlus(k));
+      out.has = { model: has('model'), effort: has('effort') };
+      const wanted = ['model', 'effort'].filter((k) => !has(k));
       if (plus && wanted.length) {
         const p = plusChoice(plus, id);
         const taken = wanted.filter((k) => p[k]);
-        for (const k of taken) out[k] = p[k];
+        for (const k of taken) { out[k] = p[k]; out.has[k] = true; }
         if (taken.length && !told.has(id)) {
           told.add(id);
           log(`${id} starts with the ${taken.map((k) => `${k} ${p[k]}`).join(' and ')} that Claude Code Plus kept for it`);

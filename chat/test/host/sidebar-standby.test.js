@@ -5,13 +5,13 @@
 'use strict';
 /*
  * The chat sidebar's empty view as a new conversation's page (src/host/chat-sidebar.js `standby`), as the Claude Code
- * panel's sidebar has it: while the conversation is made the view shows the opening block (src/ui/opening-splash.js)
- * of the agent New Conversation starts, then its page with the program waiting for the user and no Close button,
- * keeps it for the next empty view and reload while it has had no
- * message, makes it the conversation shown with its first message, follows a change of the agent New Conversation
- * starts, and draws its home page when no conversation comes; and, through extension.js with the window tests' fake
- * backend, that New Conversation's agent set to Claude Code fills the view this way with no tab and nothing said in the
- * status bar, while one set to another agent leaves the home page.
+ * panel's sidebar has it: while the conversation is made the view shows the opening block (src/ui/opening-splash.js) of
+ * the agent New Conversation starts, then its page with the program waiting for the user and no Close button, keeps it
+ * for the next empty view and reload while it has had no message, makes it the conversation shown with its first
+ * message, follows a change of the agent New Conversation starts, and draws its home page when no conversation comes;
+ * and, through extension.js with the window tests' fake backend, that New Conversation's agent set to Claude Code fills
+ * the view this way with no tab and nothing said in the status bar, while one set to another agent leaves the home
+ * page.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -66,7 +66,7 @@ function make({ memo = memento(), choice = { key: 'claude' }, hold = null } = {}
 }
 const shows = () => control.state.context[sidebarMod.SHOWS];
 
-test('the empty view shows the opening block first, then a new conversation\'s page whose program waits, with no Close', async () => {
+test('the empty view shows the opening block first, then the page of a new conversation whose program is waiting, with no Close button', async () => {
   let release = null;
   const hold = new Promise((r) => { release = r; });
   const { s, view, opened, starts, memo, build } = make({ hold });
@@ -108,6 +108,19 @@ test('its first message makes it the conversation shown, with Close, and the nex
   assert.strictEqual(s.standbyOne(), 'ses_n2');
 });
 
+test('a message of the page shown before, still on the screen as its page loads, does not make it the conversation shown', async () => {
+  const { s, view, opened, build } = make();
+  build();
+  await until(() => opened.length);
+  const p = opened[0].panel;
+  /* As its ChatPanel says which messages are its page's (src/ui/chat-panel.js ownsMessage). */
+  p.ownsMessage = (m) => !m.pageId || m.pageId === 'mine';
+  view.fromPage({ type: 'send', text: 'sent on the page before', pageId: 'before' });
+  assert.deepStrictEqual([s.standbyOne(), p.waitsToStart()], ['ses_n1', true], 'still the empty view\'s, its program waiting');
+  view.fromPage({ type: 'send', text: 'hello', pageId: 'mine' });
+  assert.deepStrictEqual([s.current(), s.standbyOne(), p.waitsToStart()], ['ses_n1', '', false]);
+});
+
 test('kept while it has had no message: shown again after another conversation, after the view comes back and after a reload', async () => {
   const memo = memento();
   const { s, view, opened, starts, build } = make({ memo });
@@ -145,12 +158,12 @@ test('New Conversation starting another agent, model or folder draws the empty v
   build();
   await until(() => opened.length);
   /* The same choices: nothing changes. */
-  control.setConfig('agentTower.chat.model', '');
+  control.setConfig('agentTower.chat.claudeNewConversationModel', '');
   await settle();
   assert.deepStrictEqual([opened.length, starts.length], [1, 1]);
-  /* Another model. */
+  /* Another model, or another effort, of new Claude Code conversations. */
   choice.key = 'claude opus';
-  control.setConfig('agentTower.chat.model', 'claude/opus');
+  control.setConfig('agentTower.chat.claudeNewConversationModel', 'opus');
   await until(() => opened.length === 2);
   assert.strictEqual(opened[0].panel.disposed, true, 'the earlier one gives way');
   assert.strictEqual(opened[1].uri.path, '/ses_n2');
@@ -166,7 +179,18 @@ test('New Conversation starting another agent, model or folder draws the empty v
   s.newEngineChanged();
   await until(() => opened.length === 3);
   assert.strictEqual(opened[2].uri.path, '/ses_n2');
-  delete control.state.config['agentTower.chat.model'];
+  /* Another effort of new Claude Code conversations. */
+  choice.key = 'claude opus high';
+  control.setConfig('agentTower.chat.claudeNewConversationEffort', 'high');
+  await until(() => opened.length === 4);
+  assert.strictEqual(opened[2].panel.disposed, true, 'an effort set for new conversations makes it again too');
+  /* A model of another agent's new conversations is no choice of this one's. */
+  control.setConfig('agentTower.chat.codexNewConversationModel', 'gpt-test');
+  await settle();
+  assert.strictEqual(opened.length, 4);
+  delete control.state.config['agentTower.chat.claudeNewConversationModel'];
+  delete control.state.config['agentTower.chat.claudeNewConversationEffort'];
+  delete control.state.config['agentTower.chat.codexNewConversationModel'];
   delete control.state.config['agentTower.chat.engine'];
 });
 
@@ -182,7 +206,7 @@ test('changing the permission mode new Claude Code conversations start in draws 
   delete control.state.config['agentTower.chat.claude.initialPermissionMode'];
 });
 
-test("newStandbyOne names the empty view's conversation, for the view's +, only while it is the one of the agent and choices of now and has had no message", async () => {
+test("newStandbyOne names the empty view's conversation, for the view's +, only while it is the one for the current agent and choices and has had no message", async () => {
   let release = null;
   const hold = new Promise((r) => { release = r; });
   const { s, view, opened, build, choice } = make({ hold });
@@ -192,7 +216,7 @@ test("newStandbyOne names the empty view's conversation, for the view's +, only 
   release();
   await until(() => opened.length);
   assert.deepStrictEqual([s.newStandbyOne(), s.newStandbyOne('claude'), s.newStandbyOne('codex')], ['ses_n1', 'ses_n1', ''],
-    'the one shown, for the agent New Conversation starts only');
+    'the one shown, only for the agent New Conversation starts');
   choice.key = 'claude opus';
   assert.strictEqual(s.newStandbyOne(), '', 'none while New Conversation would make one with other choices');
   choice.key = 'claude';

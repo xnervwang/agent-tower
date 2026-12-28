@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 
 const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-row-look.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const BUTTON = 'body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])';
+const BUTTON = 'body[data-look="panel"] .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])';
 
 /* The body of the block that `prelude` opens in CSS, or null. */
 function block(css, prelude, from = 0) {

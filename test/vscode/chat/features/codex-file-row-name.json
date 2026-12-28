@@ -1,0 +1,13 @@
+{
+  "id": "codex-file-row-name",
+  "what": "The row of a Codex file change in the log keeps the file's name whole before its folder: a folder too long for the row is cut with an ellipsis, and the name only once the folder has no room left",
+  "steps": [
+    "cx-cards"
+  ],
+  "looks": [
+    "cx-cards-file-row"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

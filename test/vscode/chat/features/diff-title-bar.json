@@ -1,0 +1,23 @@
+{
+  "id": "diff-title-bar",
+  "what": "A permission request's diff, opened beside the conversation, answered from its title bar with Allow Once, Allow in This Project or Deny: the diff closes and the file is written or not",
+  "steps": [
+    "fake-chat",
+    "rewind",
+    "diff-answers"
+  ],
+  "looks": [
+    "03b-diff-title-bar",
+    "16-diff-title-bar",
+    "diff-01-deny",
+    "diff-02-allow-in-project",
+    "diff-03-answered"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.diffAllowOnce",
+    "agentTower.chat.diffAllowInProject",
+    "agentTower.chat.diffDeny"
+  ],
+  "views": []
+}

@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/config.json": "{\"skillSearch\":\"on\",\"quietWhenReplyMatches\":\"^Done\"}",
+  "t.jsonl": "{\"timestamp\":\"2026-01-01T00:00:00Z\",\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Done.\"}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

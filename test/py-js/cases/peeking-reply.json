@@ -1,0 +1,200 @@
+{
+  "module": "peeking",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "CLAUDE_PLUGIN_DATA": "",
+    "PLUGIN_DATA": ""
+  },
+  "files": "peeking-reply",
+  "calls": [
+    {
+      "function": "latest_reply",
+      "args": [
+        "{ROOT}/t1.jsonl"
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t1.jsonl"
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t1.jsonl",
+        2
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t1.jsonl"
+      ],
+      "kwargs": {
+        "limit": 1
+      }
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t1.jsonl",
+        100
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t1.jsonl",
+        0
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t1.jsonl",
+        true
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t1.jsonl",
+        null
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t1.jsonl",
+        "5"
+      ]
+    },
+    {
+      "function": "latest_reply",
+      "args": [
+        "{ROOT}/t2.jsonl"
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t2.jsonl"
+      ]
+    },
+    {
+      "function": "latest_reply",
+      "args": [
+        "{ROOT}/t3.jsonl"
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t3.jsonl"
+      ]
+    },
+    {
+      "function": "latest_reply",
+      "args": [
+        "{ROOT}/t4.jsonl"
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t4.jsonl"
+      ]
+    },
+    {
+      "function": "latest_reply",
+      "args": [
+        "{ROOT}/t5.jsonl"
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t5.jsonl",
+        10
+      ]
+    },
+    {
+      "function": "latest_reply",
+      "args": [
+        "{ROOT}/t6.jsonl"
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t6.jsonl"
+      ]
+    },
+    {
+      "function": "latest_reply",
+      "args": [
+        "{ROOT}/t7.jsonl"
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t7.jsonl"
+      ]
+    },
+    {
+      "function": "latest_reply",
+      "args": [
+        "{ROOT}/t8.jsonl"
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/t8.jsonl"
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [],
+      "kwargs": {
+        "path": "{ROOT}/t8.jsonl",
+        "limit": 3
+      }
+    },
+    {
+      "function": "latest_reply",
+      "args": [
+        "{ROOT}/missing.jsonl"
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        "{ROOT}/missing.jsonl"
+      ]
+    },
+    {
+      "function": "latest_reply",
+      "args": [
+        ""
+      ]
+    },
+    {
+      "function": "user_said",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "latest_reply",
+      "args": [
+        "{ROOT}/"
+      ]
+    }
+  ]
+}

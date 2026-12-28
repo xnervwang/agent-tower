@@ -1,0 +1,13 @@
+{
+  "id": "claude-model-menu-current",
+  "what": "A Claude Code conversation's model list draws the model in use as the Claude Code panel's does: its name in the weight of the other rows' names rather than bold, with its check mark, and each row's line under its name at .85em",
+  "steps": [
+    "t4-context-switch"
+  ],
+  "looks": [
+    "t4ctx-model-menu-current"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

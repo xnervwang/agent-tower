@@ -1,0 +1,13 @@
+{
+  "id": "attachment-card-remove",
+  "what": "The × of a card in the message box, an image's or a Pasted text's, is hovered Remove attachment and named with its card for a screen reader, and shows with the pointer away, as in the Claude Code panel's new look",
+  "steps": [
+    "shared-page"
+  ],
+  "looks": [
+    "pt02-pasted-cards"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

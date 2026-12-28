@@ -1,0 +1,14 @@
+{
+  "id": "claude-rule-name-cut",
+  "what": "The second answer of a Claude Code request whose rule is a long command, as Claude Code's panel shortens a rule's name in its new look: a content of more than 64 characters named by its first 28 and last 22 characters with \" … \" between them in bold, the command in full its tooltip, marked long so that it runs on with the words around it, each short word and the first end's last word kept whole on one line, no line past the answer's words or under its arrow, in the theme's strong ink, the card 314 and 230 pixels wide in Dark Modern and Light Modern",
+  "steps": [
+    "claude-rule-name-cut"
+  ],
+  "looks": [
+    "claude-rule-name-cut-01-314-dark",
+    "claude-rule-name-cut-02-314-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -23,6 +23,13 @@
  * A temporary conversation (docs/protocol.md, Temporary conversations) has the field `t`: { by, addedAt, closedAt,
  * deleteAt, title }, or null once it is ordinary again. `closedAt` and `deleteAt` are 0 while it is open; `title` is
  * its title when it closed, which the list's countdown lines use once its source no longer lists it.
+ *
+ * Windows of several builds share these files. A file whose `format` is above FORMAT, as a later build would write it,
+ * is left as it is: nothing here writes it, deletes it or writes this build's format over it, and none of its records
+ * are taken up, since the list archives and deletes conversations by them and a later format may mean something else
+ * by them. Changes made meanwhile show in the window that made them, as in Restricted Mode, and its hourly pass does not
+ * run (newer(), src/session-list.js sweep). Builds before this one take a file of any other format as empty and write
+ * theirs over it, so a later format is to be written to files of another name, leaving these to the format they have.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -56,15 +63,19 @@ const empty = () => ({ format: FORMAT, label: '', groups: {}, s: {}, imported: {
    again (read() in createStore()). */
 let writes = 0;
 
-function readFile(file) {
+/* The record in `file`, and whether the file is of a later format than FORMAT (`newer`), whose records are not taken
+   up. */
+function load(file) {
   try {
     const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (d && typeof d === 'object' && typeof d.format === 'number' && d.format > FORMAT) return { d: empty(), newer: true };
     if (d && d.format === FORMAT && typeof d.s === 'object' && typeof d.groups === 'object') {
-      return inUse(Object.assign(empty(), d, { imported: d.imported && typeof d.imported === 'object' ? d.imported : {} }));
+      return { d: inUse(Object.assign(empty(), d, { imported: d.imported && typeof d.imported === 'object' ? d.imported : {} })), newer: false };
     }
   } catch (_) { /* none yet, or unreadable: start empty */ }
-  return empty();
+  return { d: empty(), newer: false };
 }
+const readFile = (file) => load(file).d;
 
 /* Records under OpenCode's other id, written before the move to its new id or by a window still on that id, are moved
    under the id in use; a record already there is merged with it, each field keeping its later change. The next write
@@ -91,9 +102,12 @@ function inUse(d) {
   return Object.assign(d, { s, imported });
 }
 
-/* Who made a conversation temporary: the user from the New bar, its source, a supervisor, or the user with Make
-   Temporary on an open conversation. */
-const TEMP_BY = ['user', 'source', 'supervisor', 'convert'];
+/* Who made a conversation temporary: the user from the New bar, its source, a supervisor, the user with Make
+   Temporary on an open conversation, or a scheduled task's run, whose conversation the conversation host counts down
+   and deletes until a window shows it (src/agent-host/schedule-temps.js), when it becomes the user's ('user'), or a
+   supervisor that opened it in the conversation host ('supervisorHost', src/agent-host/host-supervisors.js), which the
+   host keeps in the same way. A build that does not know 'schedule' or 'supervisorHost' reads it as 'user'. */
+const TEMP_BY = ['user', 'source', 'supervisor', 'convert', 'schedule', 'supervisorHost'];
 function tempOf(v) {
   if (!v || typeof v !== 'object') return null;
   const ms = (x) => (Number.isFinite(+x) && +x > 0 ? +x : 0);
@@ -164,6 +178,12 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
   const file = path.join(dir, `${key}.json`);
   const lock = `${file}.lock`;
   let cache = null, cacheMtime = '', pending = [], timer = null, closed = false;
+  /* Whether the file, as last read, is of a later format, and whether that was logged. */
+  let newer = false, saidNewer = false;
+  const leftNewer = () => {
+    newer = true;
+    if (!saidNewer) { saidNewer = true; log(`session list: ${file} is kept by a later build in a newer format; this window leaves it as it is and keeps its changes here`); }
+  };
   const listeners = new Set();
   /*
    * A build of the session list reads the record of every row in one synchronous run, so the file is looked at once per
@@ -183,7 +203,9 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
       /* Read again when OpenCode's id in use changes, since the records are keyed by it. */
       m += `:${sourceIds.opencodeId()}`;
       if (!cache || m !== cacheMtime) {
-        cache = readFile(file);
+        const got = load(file);
+        cache = got.d;
+        newer = got.newer;
         cacheMtime = m;
       }
       lookedAt = writes;
@@ -211,7 +233,11 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     if (!writable()) return false;
     if (!takeLock()) { if (!closed) timer = setTimeout(flush, RETRY_MS); return false; }
     try {
-      const d = readFile(file);
+      const got = load(file);
+      /* Kept by a later build: the changes wait here, and the next change tries again. */
+      if (got.newer) { leftNewer(); return false; }
+      newer = false;
+      const d = got.d;
       const ops = pending;
       for (const op of ops) apply(d, op);
       writeAtomic(file, JSON.stringify(d) + '\n');
@@ -320,6 +346,8 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     flush,
     pending: () => pending.length,
+    /* Whether the file is kept by a later build in a newer format, which this build leaves as it is. */
+    newer: () => { read(); return newer; },
     dispose() { closed = true; if (timer) clearTimeout(timer); timer = null; flush(); },
   };
 }
@@ -416,4 +444,16 @@ function tempsIn(dir = path.join(sharedHome(), STORE_DIR)) {
   return out;
 }
 
-module.exports = { createStore, projectOf, keyOf, storeKey, cleanName, tempOf, colorsIn, archivedIn, tempsIn, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };
+/*
+ * What project `key`'s record under `dir` has of one conversation, read from the file as it is now, without a store:
+ * { found, temp }, `found` false when the record has nothing for it (as once a window deleted it and dropped its
+ * record), `temp` its temporary record, null when it is ordinary (as once the user kept it). The conversation host,
+ * which keeps no store, reads its scheduled runs' temporary conversations so.
+ */
+function recordIn(dir, key, sourceId, sessionId) {
+  const r = readFile(path.join(dir, `${key}.json`)).s[storeKey(sourceId, sessionId)];
+  if (!r || typeof r !== 'object') return { found: false, temp: null };
+  return { found: true, temp: Array.isArray(r.t) ? tempOf(r.t[0]) : null };
+}
+
+module.exports = { createStore, projectOf, keyOf, storeKey, cleanName, tempOf, colorsIn, archivedIn, tempsIn, recordIn, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };

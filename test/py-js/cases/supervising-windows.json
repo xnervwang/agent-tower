@@ -1,0 +1,212 @@
+{
+ "module": "supervising",
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:case-machine:pid:[1]"
+ },
+ "files": {
+  "sup/windows/w0.json": "{\"domain\":\"linux:other-machine:pid:[2]\",\"pid\":1,\"at\":9999999999999,\"name\":\"First\",\"sessions\":[\"CCCCCCCC-0000-0000-0000-000000000004\"]}",
+  "sup/windows/w1.json": "{\"domain\":\"linux:other-machine:pid:[2]\",\"pid\":1,\"at\":9999999999999,\"name\":\"Main\",\"sessions\":[\"cccccccc-0000-0000-0000-000000000004\",\"codex:managed2\"]}",
+  "sup/windows/w2.json": "{\"domain\":\"linux:other-machine:pid:[2]\",\"at\":9999999999999,\"sessions\":[\"codex:managed2\",\"Codex:Managed2\"]}",
+  "sup/windows/w3.json": "{\"at\":1,\"name\":\"Stale\",\"sessions\":[\"opencode-plus:ses_Managed03\"]}",
+  "sup/windows/w4.json": "{\"domain\":\"linux:case-machine:pid:[1]\",\"pid\":999999999,\"at\":9999999999999,\"name\":\"Gone\",\"sessions\":[\"antigravity:dddddddd-0000-0000-0000-000000000005\"]}",
+  "sup/windows/w5.json": "{\"at\": ",
+  "sup/windows/w6.txt": "{\"domain\":\"x\",\"at\":9999999999999,\"name\":\"Text\",\"sessions\":[\"opencode-plus:ses_SuperVisor01\"]}",
+  "sup/windows/w7.json": "[]",
+  "sup/windows/w8.json": "{\"domain\":\"other\",\"at\":9999999999999,\"name\":\"\",\"sessions\":[\"opencode-plus:ses_SuperVisor01\",5,null,true,[\"a\"]]}",
+  "sup/windows/w9.json": "{\"at\":9999999999999,\"name\":\"No pid\",\"sessions\":[\"aaaaaaaa-0000-0000-0000-000000000001\"]}"
+ },
+ "calls": [
+  {
+   "function": "windows",
+   "args": [
+    "{ROOT}/sup"
+   ]
+  },
+  {
+   "function": "windows",
+   "args": [
+    "{ROOT}/none"
+   ]
+  },
+  {
+   "function": "old_build",
+   "args": [
+    "{ROOT}/sup",
+    "cccccccc-0000-0000-0000-000000000004"
+   ]
+  },
+  {
+   "function": "old_build",
+   "args": [
+    "{ROOT}/sup",
+    "codex:Managed2"
+   ]
+  },
+  {
+   "function": "old_build",
+   "args": [
+    "{ROOT}/sup",
+    "CODEX:MANAGED2"
+   ]
+  },
+  {
+   "function": "old_build",
+   "args": [
+    "{ROOT}/sup",
+    "opencode-plus:ses_Managed03"
+   ]
+  },
+  {
+   "function": "old_build",
+   "args": [
+    "{ROOT}/sup",
+    "antigravity:dddddddd-0000-0000-0000-000000000005"
+   ]
+  },
+  {
+   "function": "old_build",
+   "args": [
+    "{ROOT}/sup",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "old_build",
+   "args": [
+    "{ROOT}/sup",
+    "aaaaaaaa-0000-0000-0000-000000000001"
+   ]
+  },
+  {
+   "function": "old_build",
+   "args": [
+    "{ROOT}/sup",
+    "5"
+   ]
+  },
+  {
+   "function": "old_build",
+   "args": [
+    "{ROOT}/sup",
+    "none"
+   ]
+  },
+  {
+   "function": "old_build",
+   "args": [
+    "{ROOT}/sup",
+    "['a']"
+   ]
+  },
+  {
+   "function": "old_build",
+   "args": [
+    "{ROOT}/none",
+    "cccccccc-0000-0000-0000-000000000004"
+   ]
+  },
+  {
+   "function": "shows",
+   "args": [
+    {
+     "sessions": [
+      "ABC",
+      5,
+      null,
+      true
+     ]
+    },
+    "abc"
+   ]
+  },
+  {
+   "function": "shows",
+   "args": [
+    {
+     "sessions": [
+      "ABC",
+      5,
+      null,
+      true
+     ]
+    },
+    5
+   ]
+  },
+  {
+   "function": "shows",
+   "args": [
+    {
+     "sessions": [
+      "ABC",
+      5,
+      null,
+      true
+     ]
+    },
+    "None"
+   ]
+  },
+  {
+   "function": "shows",
+   "args": [
+    {
+     "sessions": [
+      "ABC",
+      5,
+      null,
+      true
+     ]
+    },
+    "TRUE"
+   ]
+  },
+  {
+   "function": "shows",
+   "args": [
+    {
+     "sessions": "abc"
+    },
+    "abc"
+   ]
+  },
+  {
+   "function": "shows",
+   "args": [
+    {},
+    "x"
+   ]
+  },
+  {
+   "function": "shows",
+   "args": [
+    {
+     "sessions": [
+      [
+       "a"
+      ],
+      {
+       "b": 1
+      }
+     ]
+    },
+    "{'b': 1}"
+   ]
+  },
+  {
+   "function": "shows",
+   "args": [
+    {
+     "sessions": [
+      1.5
+     ]
+    },
+    "1.5"
+   ]
+  }
+ ]
+}

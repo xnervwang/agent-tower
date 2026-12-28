@@ -1,0 +1,11 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"r\", \"state\": \"doing\"}]}\n",
+  "data/5e000000-0000-0000-0000-000000000001.watermark": "# Water-mark state\n\n- fired: 170000\n- <masked>\n- context: 170000\n",
+  "data/config.json": "{\"quietWhenReplyMatches\": \"^\\\\(relay [0-9]+\\\\)\"}",
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"(relay 3) hi\"}], \"usage\": {\"input_tokens\": 2, \"cache_read_input_tokens\": 171998, \"cache_creation_input_tokens\": 0}}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

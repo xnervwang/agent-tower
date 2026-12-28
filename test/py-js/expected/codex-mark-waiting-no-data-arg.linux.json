@@ -1,0 +1,8 @@
+{
+ "files": {
+  "env-data/waiting/01a2fa4e-0000-7000-8000-000000000003.f7995e58c43b5c70.json": "{<masked>, \"session\": \"01a2fa4e-0000-7000-8000-000000000003\", \"thread\": \"01a2fa4e-0000-7000-8000-000000000003\", \"turn\": \"t1\", \"tool\": \"Bash\"}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

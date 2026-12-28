@@ -23,14 +23,17 @@ function fixedLevel(found) {
   return EFFORTS.includes(v) ? v : '';
 }
 
-/* `options` (conversation.js options()) with the Effort option showing level `level` as its only value; as they are
-   when `level` is ''. */
+/* `options` (conversation.js options()) with the Effort option showing level `level` as its only value, which is known
+   whether or not the program has said it (no `pending`); as they are when `level` is ''. */
 function shown(options, level) {
   if (!level || !Array.isArray(options)) return options;
   const named = level[0].toUpperCase() + level.slice(1);
-  return options.map((o) => (o && o.id === 'effort'
-    ? { ...o, value: '', values: [{ value: '', name: `${named} (${VAR})` }], fixedBy: VAR }
-    : o));
+  return options.map((o) => {
+    if (!o || o.id !== 'effort') return o;
+    const fixed = { ...o, value: '', values: [{ value: '', name: `${named} (${VAR})` }], fixedBy: VAR };
+    delete fixed.pending;
+    return fixed;
+  });
 }
 
 module.exports = { VAR, fixedLevel, shown };

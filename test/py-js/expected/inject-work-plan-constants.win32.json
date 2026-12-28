@@ -1,0 +1,42 @@
+{
+ "calls": [
+  {
+   "value": {
+    "discussing": "?",
+    "doing": ">",
+    "done": "+",
+    "dropped": "x",
+    "parked": "=",
+    "todo": "o",
+    "waiting": "~"
+   }
+  },
+  {
+   "value": "> doing, ? discussing, o todo, ~ waiting, = parked"
+  },
+  {
+   "value": 40
+  },
+  {
+   "value": 6000
+  },
+  {
+   "value": 80
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": 60
+  },
+  {
+   "value": [
+    "doing",
+    "waiting"
+   ]
+  },
+  {
+   "value": "Rename this conversation with the retitle skill when its title is still a placeholder and the task is now clear, or when the conversation has moved on to other work. Name the task as a whole. A title the user set stays until they ask for another; suggest a new one in your reply instead."
+  }
+ ]
+}

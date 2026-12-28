@@ -1,0 +1,21 @@
+{
+  "id": "claude-scrollbar-colors",
+  "what": "The thumbs of a Claude Code page's scroll bars in the colours the Claude Code panel's new look gives its own: in a dark or a light theme the quiet ink at 72% (80% in a light theme) at rest, the quiet ink under the pointer and the text colour held; in a light high contrast theme the contrast border at rest and the text colour under the pointer and held; VS Code's own in a dark high contrast theme; the log's, the command menu's, the model popup's and the Status dialog's thumbs drawn so at rest, and the body's standard scrollbar-color the colour at rest over no track; a colour the user's settings give the thumb at rest (workbench.colorCustomizations) drawn in its place, and the new look's again once it is taken away",
+  "steps": [
+    "claude-scrollbar-colors"
+  ],
+  "looks": [
+    "scrollbar-colors-01-dark",
+    "scrollbar-colors-02-light",
+    "scrollbar-colors-03-hc",
+    "scrollbar-colors-04-hcl",
+    "scrollbar-colors-05-own"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

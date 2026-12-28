@@ -16,10 +16,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 /* The page's text from `from` up to `to`, the first `to` after it. */
 function slice(from, to, after = 0) {
@@ -92,12 +94,14 @@ function page(agent) {
   const nodes = new Map();
   const deps = {
     el: mk, icon: (n) => mk('span', `codicon codicon-${n}`), put: (node, text) => { if (node.textContent !== text) node.textContent = text; },
-    AGENT: agent, NEW_LOOK: true, dock, form: composer, nodes, api: { postMessage: () => {} }, noteAsks: () => {},
+    AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', NEW_LOOK: true, dock, form: composer, nodes, api: { postMessage: () => {} }, noteAsks: () => {},
     A: { approvalChoices: () => null, selfAnswered: () => '', answeredInput: () => ({}) }, DECISION_WORDS: { answered: 'Answered', cancelled: 'Cancelled' },
     CG: null, PERCH: null, CX: null, stampIn: () => {}, stamp: () => '10:00:00', clock: () => '10:00:05', fromSubagent: () => {}, answerText: () => 'picked', paintSelfAnswer: () => {},
     fillApproval: () => {}, metaRow: () => { const meta = mk('div', 'meta'); const time = mk('span', 'time'); meta.append(time); return { meta, time }; },
     setTimeout: later, clearTimeout: cancel, document: doc,
   };
+  /* hook() as the page has it: on a Codex page the hooks of codex-chat.js. */
+  deps.hook = pageHook(deps);
   const names = Object.keys(deps);
   const body = `${PARTS}
 function create(entry, item) { switch (item.kind) {

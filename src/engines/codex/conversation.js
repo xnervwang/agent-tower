@@ -21,9 +21,12 @@
  * paused, as Codex's panel says ("Queue paused because you interrupted"), until resumeQueue() starts it again, a queued
  * message is steered, or a message starts a turn, after which Codex goes on with the queue. A conversation opened again
  * starts its queue (restartQueue) when Codex still holds one with no turn running, as after a window reload cut its
- * turn, unless the user's stop paused it (opts.pausedQueues, paused-queues.js). Where Codex has no queue, or
- * refuses to steer, the message waits here and starts the next turn. send() resolves with the turnEnd of the turn that
- * took the message, null for a message taken back, and never rejects.
+ * turn, unless the user's stop paused it (opts.pausedQueues, paused-queues.js); queued() gives the time a paused queue
+ * was paused. Where Codex has no queue, or does not take a message into it or into the running turn, the message
+ * waits here and starts the next turn; waiting() lists such messages, each with how many of the messages in Codex's
+ * queue were sent before it, and takeBackWaiting() takes one back, as a newer conversation host takes them over from an
+ * earlier build's that it stops (src/agent-host/host.js takeBackQueued()). send() resolves with the turnEnd of the turn
+ * that took the message, null for a message taken back, and never rejects.
  *
  * An app-server that exits as a message comes, as Codex does a moment after it is told to stop, leaves the turn/start
  * or turn/steer of it unanswered. The message then goes once to the app-server started after it, on which the
@@ -54,7 +57,9 @@
  * A model, effort, speed (serviceTier), plan mode or approval mode picked here goes to Codex's settings for the
  * conversation at once with thread/settings/update, as Codex's panel sends it (updateSettings), also while a turn runs,
  * for the turns after it; the model and effort go with each turn/start as well. An app-server without
- * thread/settings/update has each pick go with the next turn/start instead, and is not asked again (noSettingsUpdates).
+ * thread/settings/update has each pick go with the next turn/start instead, and is not asked again (noSettingsUpdates):
+ * until an app-server has answered one, the picks made while the first is on its way, in any conversation opened in
+ * it, wait for its answer, as Codex's panel sends a thread's settings updates one after another (askSettings).
  * Until Codex takes a pick, the pick is kept in `held`: what Codex reports of the conversation's settings meanwhile
  * does not undo it, and the engine keeps it past this object (held-settings.js). When a conversation that the
  * conversation host closed while no window showed it is opened again, it shows the pick and its next turn/start
@@ -161,9 +166,10 @@ const { filesOf, legacyFilesOf } = require('./edit-files');
 const permissionPicks = require('./permission-picks');
 const { withEnd } = require('../../../chat/src/notices');
 const { createQuietTurn } = require('../../../chat/src/host/quiet-turn');
+const { lineScript } = require('../../../chat/src/host/shell-calls');
 const turnFigures = require('./turn-figures');
 const { createLiveOutput } = require('./live-output');
-const { wakeupMessage } = require('./wakeup');
+const { isTimerMessage } = require('../../../chat/src/timer-line');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -280,6 +286,11 @@ const unknownMethod = (e) => !!e && (e.code === -32601 || UNKNOWN_METHOD.test(St
 /* The app-servers that answered they have no thread/settings/update; no conversation opened in one asks it again, as
    Codex's panel remembers this for its connection (noSettingsUpdates). */
 const noSettingsUpdate = new WeakSet();
+/* The app-servers that answered a thread/settings/update, and for each one that has not answered one yet, the first
+   on its way, which the ones made meanwhile wait for (askSettings). */
+const settingsUpdateAnswered = new WeakSet();
+const settingsUpdateAsked = new WeakMap();
+const keyable = (s) => !!s && (typeof s === 'object' || typeof s === 'function');
 /* The latest turns of Codex's record read for a message sent as an app-server exited (recordHolds). */
 const RECORD_TURNS = 5;
 /* What the turnEnd of a message whose request failed as `e` says of it beside the error: Codex has it all the same
@@ -365,15 +376,13 @@ function pidOfCommand(script, procs, taken) {
   return p ? p.pid : 0;
 }
 
-/* The script of a command line Codex wraps in a shell, `/bin/bash -lc '<script>'`, as Codex's own list of background
-   terminals shows it; any other command line as it is. */
+/* The script of a command line Codex wraps in a shell, as Codex's own list of background terminals shows it: the one
+   after `/bin/bash -lc` on Linux and macOS, or after the PowerShell program's -Command on Windows, as the conversation
+   host reads it out of the line (chat/src/host/shell-calls.js lineScript()); any other command line as it is. */
 function scriptOf(command) {
   const cmd = String(command || '');
-  const single = /^(?:\S*\/)?(?:bash|sh|zsh|dash) -l?c '((?:[^']|'\\'')*)'$/.exec(cmd);
-  if (single) return single[1].replace(/'\\''/g, '\'');
-  const double = /^(?:\S*\/)?(?:bash|sh|zsh|dash) -l?c "((?:[^"\\]|\\.)*)"$/.exec(cmd);
-  if (double) return double[1].replace(/\\(["\\$`])/g, '$1');
-  return cmd;
+  const run = lineScript(cmd);
+  return run ? run.text : cmd;
 }
 
 /* A pending question's fields for refreshWaiting(): one answered without the user when nobody does does not make the
@@ -446,7 +455,7 @@ function markAsks(events) {
  * last on this machine, for new conversations and in place of an open one's own: keptOver); collaborationModes() (Codex's presets, [{ name, mode }], [] for none) and collaborationMode (the one
  * Codex reported as it opened the conversation); windowFrom(window) (where the window Codex reports comes from, as a
  * usage event's contextWindowFrom, or null: page-info.js); commandProcesses() (the processes Codex runs for it,
- * [{ pid, argv }], which name the process of each command it left running); noFolder (the sentence a conversation
+ * [{ pid, argv }] or a Promise of them, which name the process of each command it left running); noFolder (the sentence a conversation
  * started with no folder refuses each message with, '' for one that sends: no-folder.js); standby (true for one made
  * for a page that waits for its first message, which has no thread, sends nothing and keeps what is picked on it here:
  * standsBy); held (the picks Codex had not taken when the conversation was last closed, as heldNow gave them: heldAgain)
@@ -627,6 +636,9 @@ function createConversation(opts) {
   let turnId = '';
   let waiters = [];
   let queued = [];
+  /* How many messages send() was given: each one waiting here (queued) and each one this conversation put into Codex's
+     queue (mine) keeps its number (seq), the order they were sent in. */
+  let sentSeq = 0;
   /* Turns that ended, so that a turn/start answer arriving after its own turn/completed does not mark it running, and
      an item that comes after its turn's turnEnd is not taken for the start of another turn. */
   const ended = new Set();
@@ -738,6 +750,12 @@ function createConversation(opts) {
   const save = () => { if (!disposed && typeof opts.save === 'function') opts.save(); };
   const saveSoon = () => { if (!disposed && typeof opts.saveSoon === 'function') opts.saveSoon(); };
   const saveAfter = () => { if (!disposed && typeof opts.saveAfter === 'function') opts.saveAfter(); };
+  /* Whether a line of the app-server's output is being taken now. */
+  const inLine = () => !!(server && server.rpc && server.rpc.inLine);
+  /* Set while an answer to a request of the app-server's is on its way to it: given (resolve()) and written through
+     promise callbacks (rpc.js answer), all of which have run before setImmediate fires. */
+  let answering = 0;
+  const answerGoes = () => { answering += 1; setImmediate(() => { answering -= 1; }); };
   /* Where in the app-server's output, in bytes, the line being read starts, or the end of the last line read when no
      line is being read. */
   const lineAt = () => { const r = server && server.rpc; if (!r) return 0; return r.inLine ? Number(r.lineStart) || 0 : Number(r.offset) || 0; };
@@ -746,6 +764,11 @@ function createConversation(opts) {
      the conversation's state as it began (snapshot()); null between turns. */
   let runTurn = null;
   let base = null;
+  /* The turn turn/start's answer named before its turn/started came: until that is read, the checkpoint keeps it as the
+     turn that runs (durable()). */
+  let answeredTurn = '';
+  /* That turn while it still is the one that runs; '' for none. */
+  const answeredNow = () => (!runTurn && answeredTurn && answeredTurn === turnId && !ended.has(answeredTurn) ? answeredTurn : '');
   /* The requests the app-server asked of this conversation (onServerRequest), by their JSON-RPC id: { rpcId, method,
      at, askedAt, from, params (while it is open and was asked before the turn that runs), settled (the event that
      settled it, once it has), declined, quiet (answered under the engine's rules, without asking) }. Kept while open,
@@ -767,11 +790,14 @@ function createConversation(opts) {
   let letGone = false;
   /* Codex's queue of follow-up messages (thread/queue/*); false once the app-server has answered that it has none.
      `mine` holds the messages this conversation queued there, by clientUserMessageId, until their turn starts, with
-     the send() they resolve; `listed` is the queue as Codex last listed it, and `inputs` each listed message's input by
-     its queue id. `echoed` holds the clientUserMessageIds of the messages whose userMessage was given already. */
+     the send() they resolve and their seq (none for those a conversation host before this one queued); `listed` is
+     the queue as Codex last listed it, and `inputs` each listed message's input by its queue id. `echoed` holds the
+     clientUserMessageIds of the messages whose userMessage was given already. */
   let codexQueue = true;
-  /* Whether Codex's queue waits because the user stopped the turn before it. */
+  /* Whether Codex's queue waits because the user stopped the turn before it, and since when (paused-queues.js keeps the
+     time): 0 while it does not, or when that time is not known. */
   let queuePaused = false;
+  let pausedAt = 0;
   const mine = new Map();
   let listed = [];
   const inputs = new Map();
@@ -829,12 +855,45 @@ function createConversation(opts) {
     if (server && typeof server === 'object') noSettingsUpdate.add(server);
   }
   /*
+   * Sends thread/settings/update with `params`. On an app-server that has not answered one yet, a request made while
+   * the first, of this conversation or another opened in it, is on its way goes only after its answer, and not at all
+   * where that answer is that the method is missing: picked in quick succession, a model and an effort ask an older
+   * Codex once. Resolves with true once Codex took them, and false where the app-server has no thread/settings/update
+   * or the conversation closed meanwhile; any other error rejects. `answered(error)`, when given, is called as Codex's
+   * answer is read, `error` null where Codex took them: before the lines read in the same chunk after it, so that a
+   * thread/settings/updated among them (another client's change right after) finds the pick taken.
+   */
+  async function askSettings(params, answered = null) {
+    let s = await live();
+    for (;;) {
+      if (!settingsKept || disposed) return false;
+      if (keyable(s) && noSettingsUpdate.has(s)) { noSettingsUpdates(); return false; }
+      const first = keyable(s) && !settingsUpdateAnswered.has(s) ? settingsUpdateAsked.get(s) : null;
+      if (!first) break;
+      await first;
+      s = await live();
+    }
+    const req = (async () => s.request('thread/settings/update', { threadId: id, ...params }, answered ? { onAnswer: (at, e) => answered(e) } : undefined))();
+    if (keyable(s) && !settingsUpdateAnswered.has(s)) {
+      const first = req.then(() => { settingsUpdateAnswered.add(s); }, (e) => { if (unknownMethod(e)) noSettingsUpdate.add(s); })
+        .finally(() => { if (settingsUpdateAsked.get(s) === first) settingsUpdateAsked.delete(s); });
+      settingsUpdateAsked.set(s, first);
+    }
+    try {
+      await req;
+    } catch (e) {
+      if (unknownMethod(e)) { noSettingsUpdates(); return false; }
+      throw e;
+    }
+    return true;
+  }
+  /*
    * The picks made here that Codex has not taken yet, by field: model, effort, serviceTier, collaborationMode ('plan'
    * or 'default') and mode ({ mode, settings }: a mode of MODES and the settings sent for it), each { value, n }, n
    * being the number of the pick that set it. A thread/settings/update Codex answered takes its fields up to its pick's
    * number, and a turn/start Codex answered takes the fields it carried that were picked before it was sent, Codex
-   * keeping a turn's settings for the turns after it. Until then what Codex reports (thread/settings/updated) does not
-   * undo them, and opts.holdSettings keeps them past this object (held-settings.js).
+   * keeping a turn's settings for the turns after it, each as its answer is read. Until then what Codex reports
+   * (thread/settings/updated) does not undo them, and opts.holdSettings keeps them past this object (held-settings.js).
    */
   const held = new Map();
   let picksMade = 0;
@@ -861,22 +920,26 @@ function createConversation(opts) {
   /*
    * Gives Codex settings picked here for its next turns, at once, as Codex's panel does (its
    * updateThreadSettingsForNextTurn), whether or not a turn runs: `fields` the pick as hold() keeps it, and `params`
-   * the thread/settings/update fields for it. Resolves with true once Codex took them, and false where the app-server
-   * has no thread/settings/update, in which case the pick goes with the next turn/start. Any other error rejects; the
+   * the thread/settings/update fields for it, sent as askSettings sends them. Resolves with true once Codex took them,
+   * and false where the app-server has no thread/settings/update, in which case the pick goes with the next turn/start
+   * (or the conversation closed before it was sent, the pick staying held). Any other error rejects; the
    * pick stays held with `keepOnError` (the model and effort, which each turn/start carries anyway), and is dropped
-   * otherwise.
+   * otherwise. Codex's answer takes the pick, or drops it, as its line is read, and `onTaken` runs then where Codex took
+   * it: what Codex reports after it in the same chunk then counts.
    */
-  async function updateSettings(fields, params = fields, { keepOnError = false } = {}) {
+  async function updateSettings(fields, params = fields, { keepOnError = false, onTaken = null } = {}) {
     const n = hold(fields);
     if (!settingsKept || disposed) return false;
+    const keys = Object.keys(fields);
+    const answered = (e) => {
+      if (!e) { taken(keys, n); if (onTaken) onTaken(); } else if (!keepOnError && !unknownMethod(e)) taken(keys, n, true);
+    };
     try {
-      await (await live()).request('thread/settings/update', { threadId: id, ...params });
+      if (!(await askSettings(params, answered))) return false;
     } catch (e) {
-      if (unknownMethod(e)) { noSettingsUpdates(); return false; }
-      if (!keepOnError) taken(Object.keys(fields), n, true);
+      if (!keepOnError) taken(keys, n, true);
       throw e;
     }
-    taken(Object.keys(fields), n);
     return true;
   }
   let windowSent = Number(opts.windowSent) > 0 ? Number(opts.windowSent) : 0;
@@ -934,16 +997,19 @@ function createConversation(opts) {
     const params = { ...(fields.model ? { model: fields.model } : {}), ...(fields.effort ? { effort: fields.effort } : {}),
       ...('serviceTier' in fields ? { serviceTier: fields.serviceTier } : {}), ...(fields.collaborationMode ? { collaborationMode: collabOf(fields.collaborationMode) } : {}),
       ...(fields.mode ? fields.mode.settings : {}) };
+    /* As Codex's answer is read (askSettings). */
+    const answered = (e) => {
+      if (e) return;
+      if (fields.mode && held.has('mode') && held.get('mode').n === n) turnSettings = null;
+      taken(Object.keys(fields), n);
+    };
     Promise.resolve().then(async () => {
       if (!settingsKept || disposed || replaying) return;
       try {
-        await (await live()).request('thread/settings/update', { threadId: id, ...params });
+        await askSettings(params, answered);
       } catch (e) {
-        if (unknownMethod(e)) noSettingsUpdates(); else log(`codex thread/settings/update of ${id}, opened again: ${e.message}`);
-        return;
+        log(`codex thread/settings/update of ${id}, opened again: ${e.message}`);
       }
-      if (fields.mode && held.has('mode') && held.get('mode').n === n) turnSettings = null;
-      taken(Object.keys(fields), n);
     });
   }
   heldAgain(opts.held);
@@ -1001,6 +1067,13 @@ function createConversation(opts) {
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
     if (relaunching && RELAUNCH_AFTER.has(ev.type)) relaunchNow();
     if (SAVE_SOON_AFTER.has(ev.type)) saveSoon();
+    /* An event that comes from no line of the app-server's output, given while no turn runs, is followed at once by the
+       checkpoint, whose mark of the conversation host's journal is then past it (index.js checkpointOf): a later host
+       that cuts its journal at that mark has what follows told again from the output, and this event is in none of it.
+       While an answer to a request of the app-server's is on its way, the checkpoint is written once it has gone out
+       (saveAfter): written before, it would no longer have the request. What a command prints is told again from the
+       output. */
+    if (ev.type !== 'toolOutput' && !inLine() && !runTurn && !answeredNow()) { if (answering > 0) saveAfter(); else save(); }
   };
   /* What the commands running print, passed on as toolOutput events, merged (live-output.js); opts.outputSchedule in
      place of setTimeout for its waits. */
@@ -1044,7 +1117,7 @@ function createConversation(opts) {
       const from = opts.windowFrom(ev.contextWindow);
       if (from) ev = { ...ev, contextWindowFrom: from };
     }
-    if (ev.type === 'turnStart' && queuePaused) { queuePaused = false; if (opts.pausedQueues) opts.pausedQueues.drop(id); Promise.resolve().then(() => emitQueue()); }
+    if (ev.type === 'turnStart' && queuePaused) { queuePaused = false; pausedAt = 0; if (opts.pausedQueues) opts.pausedQueues.drop(id); Promise.resolve().then(() => emitQueue()); }
     if (ev.type === 'turnEnd') {
       ev = wordLimit(ev);
       turnFigures.keep(id, ev);
@@ -1054,7 +1127,7 @@ function createConversation(opts) {
       resumable = !!completed && completed.id === String(ev.turnId || '') && completed.resumable;
       completed = null;
       if (resumable && ev.error) ev = { ...ev, error: { ...ev.error, resumable: true } };
-      if (ev.reason === 'aborted' && (listed.length || mine.size)) { queuePaused = true; if (opts.pausedQueues) opts.pausedQueues.add(id); Promise.resolve().then(() => emitQueue()); }
+      if (ev.reason === 'aborted' && (listed.length || mine.size)) { queuePaused = true; pausedAt = (opts.pausedQueues && opts.pausedQueues.add(id)) || now(); Promise.resolve().then(() => emitQueue()); }
       turnId = '';
       turnStatus = 'idle';
       /* A sub-agent's request is of the sub-agent's own thread and turn, which go on: it waits on, as on Codex's page,
@@ -1123,7 +1196,12 @@ function createConversation(opts) {
       const title = String(t.command || (known && known.title) || '');
       let pid = posMs(t.osPid) || (known ? known.pid : 0);
       if (!pid && typeof opts.commandProcesses === 'function') {
-        if (!procs) { try { procs = opts.commandProcesses() || []; } catch (e) { procs = []; log(`codex processes of ${id}: ${e.message}`); } }
+        if (!procs) {
+          try { procs = (await opts.commandProcesses()) || []; } catch (e) { procs = []; log(`codex processes of ${id}: ${e.message}`); }
+          /* The processes are read in a child process (background.js commandProcessesAway): the conversation may have
+             closed meanwhile. */
+          if (disposed) return;
+        }
         pid = pidOfCommand(title, procs, taken);
       }
       if (pid) taken.add(pid);
@@ -1224,6 +1302,7 @@ function createConversation(opts) {
       pending.delete(requestId);
       if (p.timer) clearTimeout(p.timer);
       const a = !stop ? action : p.kind === 'permission' ? 'deny' : 'decline';
+      answerGoes();
       p.resolve(p.answerFor(a));
       const settled = p.kind === 'permission' ? { type: 'permissionSettled', requestId, decision: 'deny' } : { type: 'questionSettled', requestId, action: a, at: now() };
       noteSettled(requestId, settled);
@@ -1481,9 +1560,12 @@ function createConversation(opts) {
       if (engineClosed()) throw new Error(ENGINE_CLOSED);
       const began = turnsBegun;
       let r;
+      /* Codex took the picks the turn carries as its answer is read, so that what it reports after it in the same chunk
+         counts. */
+      const onAnswer = (t) => (at, e) => { t.onAnswer(at); if (!e) taken(carried, sentPick); };
       const first = tracked('turn/start', clientId);
       try {
-        r = await s.request('turn/start', params, { timeoutMs: 120000, onId: first.onId, onAnswer: first.onAnswer });
+        r = await s.request('turn/start', params, { timeoutMs: 120000, onId: first.onId, onAnswer: onAnswer(first) });
         first.done();
       } catch (e) {
         first.done();
@@ -1502,17 +1584,16 @@ function createConversation(opts) {
           throw next.error || e;
         }
         const again = tracked('turn/start', clientId);
-        try { r = await next.to.request('turn/start', params, { timeoutMs: 120000, onId: again.onId, onAnswer: again.onAnswer }); } finally { again.done(); }
+        try { r = await next.to.request('turn/start', params, { timeoutMs: 120000, onId: again.onId, onAnswer: onAnswer(again) }); } finally { again.done(); }
       }
       starting--;
       persisted = true;
-      taken(carried, sentPick);
       if (readOnly) { policy = policyOfSettings(SANDBOX_READ_ONLY); mode = modeOf(policy); sandboxLeft = true; }
       else if (kept && keptOver(menuNow()) === kept) { policy = policyOfMode(kept); mode = kept; sandboxLeft = false; if (kept !== 'ask') nudgeOpen = false; }
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
       if (started) answered(started);
       if (started) lastStart = { id: started, input, more };
-      if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; }
+      if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; answeredTurn = started; }
       if (stopOnStart) { stopOnStart = false; if (started && !ended.has(started)) interruptTurn(started); }
     } catch (e) {
       starting--;
@@ -1533,6 +1614,31 @@ function createConversation(opts) {
     const next = queued.shift();
     if (next.shown) { noteEchoed(next.clientId); emit(next.shown); }
     startTurn(next.input, next.more, next.clientId).then(next.resolve);
+  }
+
+  /* The messages waiting here for the next turn, oldest first, as send() was given them: [{ messageId, text,
+     attachments, extra?, ahead }], messageId being the clientUserMessageId each would go under. None is in Codex's
+     queue; `ahead` is how many of the messages in it, as Codex last listed it, were sent before the one waiting: those
+     this conversation queued before it, and those it did not queue, which were there before it opened. */
+  function waiting() {
+    const seqOf = (clientId) => { const m = mine.get(clientId); return m && m.seq > 0 ? m.seq : 0; };
+    return queued.map((q) => {
+      const u = unwritten.get(q.clientId) || {};
+      const text = String(u.text == null ? '' : u.text);
+      return { messageId: q.clientId, text, attachments: q.shown && Array.isArray(q.shown.attachments) ? q.shown.attachments : attachmentsOf(q.input, u.extra),
+        ...(u.extra && typeof u.extra === 'object' && !Array.isArray(u.extra) ? { extra: u.extra } : {}),
+        ahead: listed.filter((x) => !(seqOf(x.clientId) > q.seq)).length };
+    });
+  }
+  /* Takes the message `messageId` (waiting()) back before its turn starts: its send() resolves with null. Promise of
+     whether it was waiting here. */
+  async function takeBackWaiting(messageId) {
+    const i = queued.findIndex((q) => q.clientId === String(messageId || ''));
+    if (i < 0) return false;
+    const [q] = queued.splice(i, 1);
+    unwritten.delete(q.clientId);
+    q.resolve(null);
+    return true;
   }
 
   /* What follows a message sent while a turn runs: extra.followUp for this message, else the setting. */
@@ -1599,12 +1705,13 @@ function createConversation(opts) {
     return undefined;
   }
 
-  /* Puts the message into Codex's queue: { done }, done resolving as send() does, or null when this app-server has no
-     queue. The entry is made before the request, since Codex may start the message's turn before it answers. */
-  async function enqueue(input, clientId) {
+  /* Puts the message `seq` (sentSeq) into Codex's queue: { done }, done resolving as send() does, or null when this
+     app-server has no queue, or it would not take it. The entry is made before the request, since Codex may start the
+     message's turn before it answers. */
+  async function enqueue(input, clientId, seq) {
     let resolve;
     const done = new Promise((r) => { resolve = r; });
-    mine.set(clientId, { resolve });
+    mine.set(clientId, { resolve, seq });
     const t = tracked('thread/queue/add', clientId);
     try {
       await (await live()).request('thread/queue/add', { threadId: id, clientUserMessageId: clientId, input }, { onId: t.onId, onAnswer: t.onAnswer });
@@ -1736,6 +1843,7 @@ function createConversation(opts) {
     if (!listed.length) { opts.pausedQueues.drop(id); return; }
     if (turnId || starting) return;
     if (opts.pausedQueues.has(id)) {
+      if (!pausedAt && typeof opts.pausedQueues.at === 'function') pausedAt = opts.pausedQueues.at(id);
       if (!queuePaused) { queuePaused = true; emitQueue(); }
       return;
     }
@@ -1748,6 +1856,7 @@ function createConversation(opts) {
     let n = 0;
     for (const q of listed.slice()) if (await unqueue(q.id)) n++;
     queuePaused = false;
+    pausedAt = 0;
     if (opts.pausedQueues) opts.pausedQueues.drop(id);
     emitQueue();
     return n;
@@ -1816,6 +1925,7 @@ function createConversation(opts) {
     /* The message counts as unwritten until its request is written (tracked()): a host that hands over meanwhile
        leaves it to whoever sends it again (unsent()). */
     const clientId = randomUUID();
+    const seq = ++sentSeq;
     tok.clientId = clientId;
     unwritten.set(clientId, { text, extra });
     let docs = [];
@@ -1834,19 +1944,19 @@ function createConversation(opts) {
     const trigger = extra && !Array.isArray(extra) && typeof extra.turnTrigger === 'string' && TRIGGER.test(extra.turnTrigger) ? { turnTrigger: extra.turnTrigger } : {};
     asksOpen = false;
     asksAsked = false;
-    /* The user's message answers the suggestion of Approve for me, as far as holding automatic turns goes; a wake-up's,
-       which goes while it stands (wakeup.js), does not. */
-    if (!wakeupMessage(text)) nudgeOpen = false;
+    /* The user's message answers the suggestion of Approve for me, as far as holding automatic turns goes; a wake-up's
+       or a scheduled task's, which goes while it stands (wakeup.js, chat/src/timer-line.js), does not. */
+    if (!isTimerMessage(text)) nudgeOpen = false;
     lastUserAt = now();
     const attachments = attachmentsOf(input, extra);
     const shown = { type: 'userMessage', ...goalShown(text), at: lastUserAt, ...(attachments.length ? { attachments } : {}), clientId };
     const give = () => { noteEchoed(clientId); emit(shown); };
     /* A notice's turn is starting: the message goes after it rather than racing it for the thread. */
-    if (noticeText !== null && !turnId) return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId, shown }));
+    if (noticeText !== null && !turnId) return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId, shown, seq }));
     if (turnId && followUpOf(extra) === 'queue') {
-      const inQueue = codexQueue ? await enqueue(input, clientId) : null;
+      const inQueue = codexQueue ? await enqueue(input, clientId, seq) : null;
       if (inQueue) return inQueue.done;
-      if (turnId) { unwritten.set(clientId, { text, extra }); return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId, shown })); }
+      if (turnId) { unwritten.set(clientId, { text, extra }); return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId, shown, seq })); }
     }
     if (!turnId) modelChangeRow();
     const naming = !turnId && !persisted && !firstNamed && !String(thread.name || '').trim();
@@ -1900,9 +2010,9 @@ function createConversation(opts) {
           return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e) };
         }
         /* As Codex's panel does with a message Codex will not steer, it is queued. */
-        const inQueue = turnId && codexQueue ? await enqueue(input, clientId) : null;
+        const inQueue = turnId && codexQueue ? await enqueue(input, clientId, seq) : null;
         if (inQueue) return inQueue.done;
-        if (turnId) { unwritten.set(clientId, { text, extra }); return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId })); }
+        if (turnId) { unwritten.set(clientId, { text, extra }); return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId, seq })); }
       }
     }
     return startTurn(input, { ...more, ...trigger }, clientId);
@@ -2383,6 +2493,7 @@ function createConversation(opts) {
     const p = pending.get(String(requestId));
     if (!p || p.kind !== 'permission') return false;
     pending.delete(String(requestId));
+    answerGoes();
     p.resolve(p.answerFor(decision));
     refreshWaiting();
     const choice = p.choices && p.choices.find((c) => c.id === decision);
@@ -2435,6 +2546,7 @@ function createConversation(opts) {
     const p = pending.get(key);
     if (!p || !p.timeout) return;
     pending.delete(key);
+    answerGoes();
     p.resolve(p.timeout.answer);
     refreshWaiting();
     const words = p.kind === 'permission' ? null : answerWordsOf(p, p.timeout.answer);
@@ -2465,6 +2577,7 @@ function createConversation(opts) {
     const action = answer && ['accept', 'decline', 'cancel'].includes(answer.action) ? answer.action : 'cancel';
     pending.delete(String(requestId));
     const given = p.answerFor(action, answer && answer.content);
+    answerGoes();
     p.resolve(given);
     refreshWaiting();
     const words = answerWordsOf(p, given);
@@ -2481,6 +2594,7 @@ function createConversation(opts) {
        it began (durable()). */
     if (method === 'turn/started') {
       const tid = String((p && p.turn && p.turn.id) || '');
+      if (tid && tid === answeredTurn) answeredTurn = '';
       if (tid && !runTurn) { base = snapshot(); runTurn = { turnId: tid, from: lineAt(), asked: undefined, notice: noticeText }; }
       mapper.handle(method, p);
       save();
@@ -2585,7 +2699,7 @@ function createConversation(opts) {
      own. */
   function snapshot() {
     return {
-      title, lastUserAt, lastReplyAt, replyBefore, resumable, asksOpen, asksAsked, queuePaused, queueRestarted, historyRead, firstNamed,
+      title, lastUserAt, lastReplyAt, replyBefore, resumable, asksOpen, asksAsked, queuePaused, pausedAt, queueRestarted, historyRead, firstNamed,
       echoed: newest(echoed), recorded: newest(recorded), dequeued: newest(dequeued), ended: [...ended], gone: newest(gone), cleaned: newest(cleaned),
       turnsBegun, compactionsAsked, noticeText,
       children: [...children], childRunning: [...childRunning], left: [...left.values()].map((c) => ({ ...c })), mine: [...mine.keys()],
@@ -2651,14 +2765,20 @@ function createConversation(opts) {
      the conversation and sent by it. A request still open keeps its parameters, so that it can be asked again when no
      line read again asks it (adopt(): one asked between turns, or in a turn whose start is no longer kept). */
   function durable() {
-    /* Between turns, the byte past the last line read: the checkpoint is written only once that line is handled. */
+    /* Between turns, the byte past the last line read, also while that line is being taken: a checkpoint written then
+       has no mark of the conversation host's journal (index.js checkpointOf). */
     const from = runTurn ? runTurn.from : (server && server.rpc ? Number(server.rpc.offset) || 0 : 0);
+    /* A turn Codex has answered turn/start with and whose turn/started is not read yet runs, asked for here. It is kept
+       as the turn that runs, with the state and byte of now: a later host reads its turn/started as the start of a turn
+       it asked for, and tells it from Codex's record when that line is no longer kept. */
+    const answered = answeredNow();
     return {
       thread: threadKept(),
       now: settingsNow(),
       base: runTurn && base ? base : snapshot(),
       turnFrom: from,
-      turn: runTurn ? { turnId: runTurn.turnId, asked: runTurn.asked !== false, ...(runTurn.notice !== null && runTurn.notice !== undefined ? { notice: runTurn.notice } : {}) } : null,
+      turn: runTurn ? { turnId: runTurn.turnId, asked: runTurn.asked !== false, ...(runTurn.notice !== null && runTurn.notice !== undefined ? { notice: runTurn.notice } : {}) }
+        : answered ? { turnId: answered, asked: true, ...(noticeText !== null ? { notice: noticeText } : {}) } : null,
       asks: [...asks.values()].map((a) => {
         const out = { ...a };
         if (a.settled || a.quiet) delete out.params;
@@ -2710,9 +2830,8 @@ function createConversation(opts) {
     if (m === collab) return false;
     /* Judged before the update, whose thread/settings/updated may come first. */
     const fromPlan = collab === 'plan';
-    await updateSettings({ collaborationMode: m }, { collaborationMode: collabOf(m) });
-    leftPlan = fromPlan && m === 'default';
-    collab = m;
+    const apply = () => { leftPlan = fromPlan && m === 'default'; collab = m; };
+    if (!(await updateSettings({ collaborationMode: m }, { collaborationMode: collabOf(m) }, { onTaken: apply }))) apply();
     return true;
   }
 
@@ -2734,30 +2853,49 @@ function createConversation(opts) {
     const reviewerChanged = !policy || policy.approvalsReviewer !== want.approvalsReviewer;
     /* From here on the page shows this pick, also in the options sent when the kept mode changes. */
     const waits = settingsKept;
+    let waiting = waits;
     if (waits) { modeAsks.waiting += 1; modeAsks.latest = m; }
+    /* This pick is no longer waiting for Codex's answer. */
+    const answered = () => {
+      if (!waiting) return;
+      waiting = false;
+      modeAsks.waiting -= 1;
+      if (!modeAsks.waiting) modeAsks.latest = '';
+    };
+    /* The conversation in mode `m`, unless a later pick was answered first. Where Codex took the pick this runs as its
+       answer is read, before the lines read in the same chunk after it: a thread/settings/updated among them (another
+       client's change right after) then counts, and nothing set here afterwards undoes it. */
+    let applied = false;
+    const apply = (took) => {
+      if (n < modeAsks.answered) return;
+      if (took && n > modeAsks.answered) turnSettings = null;
+      modeAsks.answered = n;
+      if (!settingsKept) turnSettings = { ...want };
+      policy = target;
+      mode = m;
+      sandboxLeft = false;
+      if (m !== 'ask') nudgeOpen = false;
+      applied = true;
+    };
     keep();
     const pick = { mode: { mode: m, settings: { ...want } } };
     if (waits) {
+      let took = false;
       try {
-        if (await updateSettings(pick, want)) {
-          if (turnId && reviewerChanged) {
-            await (await live()).request('turn/settings/update', { threadId: id, turnId, approvalsReviewer: want.approvalsReviewer }).catch((e) => log(`codex turn/settings/update of ${id}: ${e.message}`));
-          }
-          if (n > modeAsks.answered) turnSettings = null;
+        took = await updateSettings(pick, want, { onTaken: () => { answered(); apply(true); } });
+        if (took && turnId && reviewerChanged) {
+          await (await live()).request('turn/settings/update', { threadId: id, turnId, approvalsReviewer: want.approvalsReviewer }).catch((e) => log(`codex turn/settings/update of ${id}: ${e.message}`));
         }
       } finally {
-        modeAsks.waiting -= 1;
-        if (!modeAsks.waiting) modeAsks.latest = '';
+        answered();
       }
-    } else hold(pick);
-    if (n < modeAsks.answered) return false;
-    modeAsks.answered = n;
-    if (!settingsKept) turnSettings = { ...want };
-    policy = target;
-    mode = m;
-    sandboxLeft = false;
-    if (m !== 'ask') nudgeOpen = false;
-    return true;
+      /* No thread/settings/update here: the pick goes with the next turn/start. */
+      if (!took) apply(false);
+    } else {
+      hold(pick);
+      apply(false);
+    }
+    return applied;
   }
 
   /* Puts the conversation in permission profile `pid` of config.toml's own, as Codex's panel does: the profile alone,
@@ -2765,19 +2903,14 @@ function createConversation(opts) {
   async function setProfile(pid) {
     if (!pid || (policy && policy.profile === pid)) return false;
     if (!settingsKept && !opts.standby) return false;
-    if (!opts.standby) {
-      try {
-        await (await live()).request('thread/settings/update', { threadId: id, permissions: pid });
-      } catch (e) {
-        if (!unknownMethod(e)) throw e;
-        noSettingsUpdates();
-        return false;
-      }
-    }
-    policy = { ...(policy || { approvalPolicy: 'on-request', sandbox: null, approvalsReviewer: 'user' }), profile: pid };
-    mode = modeOf(policy);
-    sandboxLeft = false;
-    return true;
+    /* Where Codex keeps it, as its answer is read (askSettings). */
+    const apply = () => {
+      policy = { ...(policy || { approvalPolicy: 'on-request', sandbox: null, approvalsReviewer: 'user' }), profile: pid };
+      mode = modeOf(policy);
+      sandboxLeft = false;
+    };
+    if (opts.standby) { apply(); return true; }
+    return askSettings({ permissions: pid }, (e) => { if (!e) apply(); });
   }
 
   /* Puts the conversation in config.toml's own approval settings, as Codex's composer does when Custom is picked:
@@ -2789,21 +2922,16 @@ function createConversation(opts) {
     const roots = policy && policy.sandbox && policy.sandbox.type === 'workspaceWrite' && Array.isArray(policy.sandbox.writableRoots) ? policy.sandbox.writableRoots
       : thread.cwd ? [String(thread.cwd)] : [];
     const sandbox = own.sandbox.type === 'workspaceWrite' ? { ...own.sandbox, writableRoots: [...roots, ...own.sandbox.writableRoots] } : own.sandbox;
-    if (!opts.standby) {
-      try {
-        await (await live()).request('thread/settings/update', { threadId: id, approvalPolicy: own.approvalPolicy, approvalsReviewer: own.approvalsReviewer, sandboxPolicy: sandbox });
-      } catch (e) {
-        if (!unknownMethod(e)) throw e;
-        noSettingsUpdates();
-        return false;
-      }
-    }
-    policy = { approvalPolicy: own.approvalPolicy, sandbox, approvalsReviewer: own.approvalsReviewer };
-    mode = modeOf(policy);
-    sandboxLeft = false;
-    turnSettings = null;
-    if (mode !== 'ask') nudgeOpen = false;
-    return true;
+    /* Where Codex keeps them, as its answer is read (askSettings). */
+    const apply = () => {
+      policy = { approvalPolicy: own.approvalPolicy, sandbox, approvalsReviewer: own.approvalsReviewer };
+      mode = modeOf(policy);
+      sandboxLeft = false;
+      turnSettings = null;
+      if (mode !== 'ask') nudgeOpen = false;
+    };
+    if (opts.standby) { apply(); return true; }
+    return askSettings({ approvalPolicy: own.approvalPolicy, approvalsReviewer: own.approvalsReviewer, sandboxPolicy: sandbox }, (e) => { if (!e) apply(); });
   }
 
   /* Reads the permission choices (permission-picks.js) and gives the page the menu; where the requirements make the
@@ -3003,6 +3131,9 @@ function createConversation(opts) {
       for (const x of (t && Array.isArray(t.turns) ? t.turns : [])) if (x && x.id) turnsGiven.add(String(x.id));
       const events = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t)), t, made && (!earlier || part) ? fork : null, part);
       replay = earlier ? [{ type: 'earlierHistory', before: earlier.before }, ...events] : events;
+      /* The conversation host gives its journal a new epoch once this returns: the checkpoint's mark of the journal is
+         taken again after that. */
+      saveSoon();
       return replay.slice();
     },
     checkBackground: () => Promise.all([checkBackground(), family ? Promise.resolve().then(() => family.check()).catch((e) => log(`codex sub-agent commands of ${id}: ${e.message}`)) : null]).then(() => {}),
@@ -3066,8 +3197,10 @@ function createConversation(opts) {
     /* For the engine: the picks Codex has not taken yet (heldNow). */
     _held: () => heldNow(),
     /* Codex's queue of follow-up messages as the queue event gives it: { items: [{ id, text, attachments?, mine }],
-       paused? }. */
-    queued: () => { const ev = queueEvent(); delete ev.type; return ev; },
+       paused? }, with the time it was paused (pausedAt) where that is known. */
+    queued: () => { const ev = queueEvent(); delete ev.type; if (ev.paused && pausedAt) ev.pausedAt = pausedAt; return ev; },
+    waiting,
+    takeBackWaiting,
     unqueue,
     editQueued,
     steerQueued,
@@ -3097,8 +3230,10 @@ function createConversation(opts) {
        extra }]. A host that hands over leaves their send() calls unanswered, for whoever sends the messages again
        (src/delivery-receipt.js). */
     unsent: () => [...unwritten.values()].map((u) => ({ text: String(u.text == null ? '' : u.text), extra: u.extra })),
-    /* For the engine's checkpoint (index.js, checkpoint.js): what it keeps of this conversation. */
+    /* For the engine's checkpoint (index.js, checkpoint.js): what it keeps of this conversation, and whether what a
+       command printed is held for an event still to come (live-output.js). */
     _durable: () => durable(),
+    _holdsOutput: () => liveOutput.holding,
     /*
      * For the engine (index.js suspend()): the conversation host hands over and the next one takes over the app-server.
      * Nothing more of the conversation is passed to listeners or written to Codex here, and Codex is not told to let it
@@ -3156,6 +3291,7 @@ function createConversation(opts) {
       asksOpen = b.asksOpen === true;
       asksAsked = b.asksAsked === true;
       queuePaused = b.queuePaused === true;
+      pausedAt = queuePaused ? posMs(b.pausedAt) : 0;
       /* Codex's queue kept running on its own: nothing here restarts it. */
       queueRestarted = true;
       historyRead = true;
@@ -3194,6 +3330,10 @@ function createConversation(opts) {
         const x = { id: Number(r.id), method: r.method, clientId: String(r.clientId || ''), answeredAt: null };
         reqs.set(x.id, x);
         if (x.method === 'turn/start') { starting++; asking++; } else if (x.method === 'thread/compact/start') asking++;
+        /* A message the earlier host put into Codex's queue is one this conversation queued, as enqueue() has it from
+           before its request is written: one queued while the running turn ran is not in the state that turn began
+           with. */
+        else if (x.method === 'thread/queue/add' && x.clientId && !mine.has(x.clientId)) mine.set(x.clientId, { resolve: () => {} });
         waits.push({ ...x });
       }
       /* The running turn counts as running from now, since the host asks before it reads anything; it is told again
@@ -3219,14 +3359,14 @@ function createConversation(opts) {
       if (disposed) return;
       const known = reqs.get(Number(r.id));
       if (known) known.answeredAt = at;
-      const lost = () => emit({ type: 'toast', level: 'warning', at: now(), text: 'A message sent as the background host handed over was not taken by Codex. Send it again.' });
+      const lost = () => emit({ type: 'toast', level: 'warning', at: now(), text: 'A message sent as the background process handed over was not taken by Codex. Send it again.' });
       if (r.method === 'turn/start') {
         starting = Math.max(0, starting - 1);
         if (ok) {
           persisted = true;
           const started = value && value.turn && value.turn.id ? String(value.turn.id) : '';
           answered(started);
-          if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; }
+          if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; answeredTurn = started; }
         } else {
           answered('');
           emit({ type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(value) });
@@ -3249,11 +3389,12 @@ function createConversation(opts) {
      * For the engine: one of the requests takeOver() returned in `reqs` still has no answer RECOVER_MS after the
      * output was read on: the earlier host may have gone before it was written. A turn/start whose message Codex's
      * record does not hold ends with an error, the message not sent; one it holds goes on waiting for its turn. Others
-     * are forgotten.
+     * are forgotten, a message for Codex's queue as no longer queued from here.
      */
     async _reqUnanswered(r) {
       const known = reqs.get(Number(r.id));
       if (disposed || !known || known.answeredAt !== null) return;
+      if (r.method === 'thread/queue/add' && r.clientId) mine.delete(String(r.clientId));
       if (r.method !== 'turn/start') { reqs.delete(known.id); return; }
       const holds = r.clientId ? await recordHolds(server, r.clientId) : null;
       if (disposed || known.answeredAt !== null || !reqs.has(known.id) || holds === true) return;
@@ -3262,7 +3403,7 @@ function createConversation(opts) {
       answered('');
       log(`codex ${id}: a turn/start an earlier host sent got no answer, and ${holds === false ? 'Codex has no record of its message' : 'whether Codex has its message is not known'}`);
       emit({ type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'unavailable', message: holds === false
-        ? 'The background host stopped before this message reached Codex. Send it again.' : 'The background host stopped as this message went to Codex, and whether Codex has it is not known.' },
+        ? 'The background process stopped before this message reached Codex. Send it again.' : 'The background process stopped as this message went to Codex, and whether Codex has it is not known.' },
         ...(holds === false ? {} : { unsure: true }) });
       saveSoon();
     },
@@ -3285,7 +3426,7 @@ function createConversation(opts) {
       const events = turn ? historyEvents({ ...thread, turns: [{ ...turn, status: 'inProgress', completedAt: null }] }).filter((ev) => ev.type !== 'turnEnd') : [];
       if (!events.some((ev) => ev.type === 'turnStart')) emit({ type: 'turnStart', turnId: tid, at: now(), ...(model ? { modelId: `codex/${model}` } : {}) });
       for (const ev of events) emit(ev);
-      emit({ type: 'toast', level: 'info', at: now(), text: 'The start of this turn was read back from Codex\'s record, as the background host that ran it had handed over: what streamed before may show differently.' });
+      emit({ type: 'toast', level: 'info', at: now(), text: 'The start of this turn was read back from Codex\'s record, as the background process that ran it had handed over: what streamed before may show differently.' });
       return [...asks.values()].filter((a) => !a.settled && !a.quiet && a.params && typeof a.params === 'object').map((a) => ({ ...a }));
     },
     /* For the engine: asks request `a` again and shows it again, for a request whose line is not read again. */

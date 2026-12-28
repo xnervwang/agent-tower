@@ -14,9 +14,10 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 const files = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test("the other conversations' messages come before the conversation's own, without those it has and the slash commands the page lacks", () => {
   const known = (n) => n === 'compact';
@@ -31,7 +32,7 @@ test("the other conversations' messages come before the conversation's own, with
   assert.equal(P.history([], many, known).length, P.MAX);
 });
 
-test('the list is asked for once, the Up that waits for it is taken when it comes, and an answer to an older ask is not', () => {
+test('the list is asked for once, an Up pressed while it is on its way is acted on when it arrives, and an answer to an older ask is not', () => {
   const posted = [];
   const later = [];
   const r = P.create({ post: (m) => posted.push(m), later: (fn, ms) => later.push({ fn, ms }) });
@@ -47,7 +48,7 @@ test('the list is asked for once, the Up that waits for it is taken when it come
   assert.deepEqual(r.list(), ['one', 'two']);
   assert.deepEqual(got, [['first', ['one', 'two']], ['second', ['one', 'two']]]);
   later[0].fn();
-  assert.deepEqual(r.list(), ['one', 'two'], 'its time running out after it came changes nothing');
+  assert.deepEqual(r.list(), ['one', 'two'], 'the wait timing out after the list came changes nothing');
   r.ask((t) => got.push(['third', t]));
   assert.equal(posted.length, 1, 'asked once a page');
   assert.equal(got.length, 3);
@@ -60,13 +61,13 @@ test('the list is asked for once, the Up that waits for it is taken when it come
 });
 
 test('only a Claude Code or OpenCode page goes on to them; Up past the oldest message asks for them, and the Codex page is as it was', () => {
-  assert.match(PAGE, /const PR = \(AGENT === 'Claude Code' \|\| AGENT === 'OpenCode'\) && window\.PromptRecall \? window\.PromptRecall\.create\(\{ post: \(m\) => api\.postMessage\(m\) \}\) : null;/);
+  assert.match(PAGE, /const PR = LOOK === 'panel' && window\.PromptRecall \? window\.PromptRecall\.create\(\{ post: \(m\) => api\.postMessage\(m\) \}\) : null;/);
   assert.match(PAGE, /function sentTexts\(\) \{\n\s*if \(PR\) return window\.PromptRecall\.history\(ownTexts\(\), PR\.list\(\) \|\| \[\], slashKnown\);/);
-  assert.match(PAGE, /const before = none && AGENT === 'Codex' && CH && typeof CH\.prompts === 'function' \? CH\.prompts\(\) : \[\];\n\s*return before\.length \? \[\.\.\.before, \.\.\.ownTexts\(\)\]\.slice\(-200\) : ownTexts\(\);/);
+  assert.match(PAGE, /const before = none && LOOK === 'codex' && CH && typeof CH\.prompts === 'function' \? CH\.prompts\(\) : \[\];\n\s*return before\.length \? \[\.\.\.before, \.\.\.ownTexts\(\)\]\.slice\(-200\) : ownTexts\(\);/);
   assert.match(PAGE, /if \(recallStep\(e\.key === 'ArrowUp' \? -1 : 1\)\) \{\n\s*e\.preventDefault\(\);\n\s*return;\n\s*\}/);
   assert.match(PAGE, /if \(e\.key === 'ArrowUp' && PR && !PR\.list\(\) && recallGoesOn\(\)\) \{/);
   assert.match(PAGE, /if \(recall\.at >= 0\) recall\.at \+= sentTexts\(\)\.length - was\.count;\n\s*recallStep\(-1\);/,
-    'the place of the message shown moves with the messages put before it');
+    'the position of the message shown shifts by the messages put before it');
   assert.match(PAGE, /\} else if \(m\.type === 'promptHistory'\) \{\n\s*if \(PR\) PR\.take\(m\);/);
   const order = files.SCRIPTS.map((f) => f[1]);
   assert.ok(order.indexOf('prompt-recall.js') >= 0 && order.indexOf('prompt-recall.js') < order.indexOf('chat.js'), 'loaded before chat.js');

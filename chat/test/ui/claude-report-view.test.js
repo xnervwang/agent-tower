@@ -14,10 +14,11 @@ const fs = require('fs');
 const path = require('path');
 const RV = require('../../media/claude-report-view.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-report-view.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const DETAIL = PAGE.slice(PAGE.indexOf('  function subDetail(e) {'), PAGE.indexOf('  function subFold('));
 const rule = (sel) => {
   const i = CSS.indexOf(`${sel} {`);
@@ -99,7 +100,7 @@ test('a report drawn again as written starts as written', () => {
 });
 
 test("a subagent's details draw its report so on a Claude Code or OpenCode page, keeping which way across redraws", () => {
-  assert.match(DETAIL, /const RVW = AGENT !== 'Codex' \? window\.ClaudeReportView : null;/, 'not on a Codex page');
+  assert.match(DETAIL, /const RVW = LOOK === 'panel' \? window\.ClaudeReportView : null;/, 'not on a Codex page');
   assert.match(DETAIL, /RVW\.report\(document, String\(e\.summary\), \{ written: unfolded\.has\(writtenKey\), render: \(t, s\) => renderMarkdown\(t, s\),/);
   assert.match(DETAIL, /toggled: \(w\) => \{ if \(w\) unfolded\.add\(writtenKey\); else unfolded\.delete\(writtenKey\); \}/);
   assert.match(DETAIL, /\} else if \(e\.ended && e\.summary\) out\.push\(el\('pre', 'map-full', String\(e\.summary\)\)\);/, 'a Codex page keeps its box');
@@ -107,23 +108,23 @@ test("a subagent's details draw its report so on a Claude Code or OpenCode page,
 });
 
 test("the report and its button take the Claude Code panel's look", () => {
-  const box = rule('body:not([data-agent="Codex"]) .map-report');
+  const box = rule('body[data-look="panel"] .map-report');
   assert.match(box, /margin-top: 4px;/, '12px under what is over it with the details\' 8px gap');
   assert.match(box, /color: var\(--cc-ink-read, inherit\);/);
   assert.match(box, /line-height: 1\.5;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .map-report-body.as-written'), /white-space: pre-wrap;\s*word-break: break-word;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .map-report-body.md'), /white-space: normal;/, 'formatted, its blocks laid out as a reply\'s');
-  const view = rule('body:not([data-agent="Codex"]) .map-report-view');
+  assert.match(rule('body[data-look="panel"] .map-report-body.as-written'), /white-space: pre-wrap;\s*word-break: break-word;/);
+  assert.match(rule('body[data-look="panel"] .map-report-body.md'), /white-space: normal;/, 'formatted, its blocks laid out as a reply\'s');
+  const view = rule('body[data-look="panel"] .map-report-view');
   assert.match(view, /color: var\(--cc-dialog-quiet, var\(--vscode-descriptionForeground\)\);/, 'a dialog\'s quiet ink');
   assert.match(view, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 0\.85\);/);
   assert.match(view, /user-select: none;/);
-  const button = rule('body:not([data-agent="Codex"]) .map-report-view > button');
+  const button = rule('body[data-look="panel"] .map-report-view > button');
   for (const d of ['min-height: 24px;', 'padding: 0 2px;', 'border: none;', 'border-radius: 4px;', 'outline-offset: -2px;', 'background: none;',
     'color: inherit;', 'font: inherit;', 'text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);', 'cursor: pointer;']) {
     assert.ok(button.includes(d), d);
   }
-  assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast .map-report-view > button'), /text-decoration-color: currentColor;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .map-report-view > button:hover'), /color: var\(--cc-ink-strong, var\(--vscode-foreground\)\);/);
+  assert.match(rule('body[data-look="panel"].vscode-high-contrast .map-report-view > button'), /text-decoration-color: currentColor;/);
+  assert.match(rule('body[data-look="panel"] .map-report-view > button:hover'), /color: var\(--cc-ink-strong, var\(--vscode-foreground\)\);/);
 });
 
 test('the page loads the module before chat.js and its sheet after the reply prose', () => {

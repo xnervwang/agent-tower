@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/1a000000-0000-4000-8000-000000000001.injected": "{\"digest\": \"590d3cfe\", \"compacted\": \"\", \"tops\": 2}",
+  "data/1a000000-0000-4000-8000-000000000001.json": "{\"nodes\":[{\"title\":\"First\",\"state\":\"todo\"},{\"title\":\"Second\",\"state\":\"parked\"}],\"brief\":{\"summary\":\"Shipping the  release\\nfor the team.\",\"summaryAt\":\"2020-01-01T00:00:00+00:00\",\"status\":{\"doing\":\"Building\",\"progress\":\"Half the installers\",\"next\":\"Sign them\",\"extra\":\"ignored\"},\"statusAt\":\"2020-01-01T00:00:00Z\"}}",
+  "data/1a000000-0000-4000-8000-000000000001.turn": "{\"prompt\": \"turn-1\", <masked>, \"changes\": 0, \"reminded\": false, \"notice\": false, \"peer\": false}"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"This conversation's work plan (1 todo \\u00b7 1 parked), changed since it was last shown; the file is {ROOT}/data\\\\1a000000-0000-4000-8000-000000000001.json. Rows start with their state (> doing, ? discussing, o todo, ~ waiting, = parked). Set a row to `doing` as you start on it, and move it on when it is done or waits on someone: <run plan-row> '{ROOT}/data\\\\1a000000-0000-4000-8000-000000000001.json' set <row> <state>, or add <state> TITLE.\\nIf you move a row during this turn, write the status before your final reply.\\n\\n= 2. Second\\no 1. First\\n\\nYour brief of this conversation, which the Conversations panel shows when its row is clicked:\\n  Summary, written <masked>: Shipping the release for the team.\\n  Status, written <masked>: doing: Building \\u00b7 progress: Half the installers \\u00b7 next: Sign them\"}}\n"
+}

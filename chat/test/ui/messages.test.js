@@ -15,10 +15,11 @@ const vm = require('../../src/ui/view-model');
 const P = require('../../media/chat.js');
 const C = require('../../media/composer.js');
 const links = require('../../src/host/conversation-links');
-const line = require('../../src/shared/message-line');
+const line = require('../../../src/message-line');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation, streamText } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';
@@ -121,7 +122,7 @@ test("the label in English and Chinese", () => {
 });
 
 test("the page's style: a grey fill and a 3 pixel bar, each title colour from the theme, and a supervisor's purple", () => {
-  const css = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const css = chatText.style();
   assert.match(css, /\.msg\.user\.peer, \.chip\.chip-peer, #pinned\.peer \{\n {2}--peer-bg: rgba\(128, 128, 128, \.12\);/);
   assert.match(css, /body\.vscode-light \.msg\.user\.peer, [^{]*\{\n {2}--peer-bg: rgba\(0, 0, 0, \.05\);/);
   assert.match(css, /body\.vscode-high-contrast \.msg\.user\.peer, [^{]*\{\n {2}--peer-bg: transparent;/);
@@ -176,12 +177,14 @@ test("the page learns this conversation's supervisors when it loads and once for
   } finally { chat.dispose(); }
 });
 
-test("a message held for the user goes into the page's box without taking the focus", async () => {
+test("the user's own answer goes into an empty box of the page without taking the focus, and the page marks no message held", async () => {
   const { panel, chat } = setup();
+  const held = [];
+  chat.onHeld = (on) => held.push(on);
   try {
     panel.fromPage({ type: 'ready' });
     await settle(5);
-    const text = message(SENDERS[0][1], 'Push the tag.');
+    const text = 'My answer to row 2 ("Which day?"):\nFriday.';
     const one = chat.draftMessage(text, 1000);
     const out = panel.posted.filter((m) => m.type === 'draftMessage').pop();
     assert.deepEqual([out.text, typeof out.id], [text, 'string']);
@@ -189,26 +192,19 @@ test("a message held for the user goes into the page's box without taking the fo
     assert.equal(await one, 'drafted');
     const two = chat.draftMessage(text, 1000);
     panel.fromPage({ type: 'messageDrafted', id: panel.posted.filter((m) => m.type === 'draftMessage').pop().id, ok: false, busy: true });
-    assert.equal(await two, 'busy');
+    assert.equal(await two, 'busy', 'a box that holds text is left as it is');
     assert.equal(await chat.draftMessage(text, 30), null, 'no answer in time');
     assert.equal(await chat.draftMessage('', 30), false);
+    panel.fromPage({ type: 'held', on: true });
     assert.ok(!panel.posted.some((m) => m.type === 'focus' || m.type === 'prefill'), 'the box is filled without taking the focus');
   } finally { chat.dispose(); }
-});
-
-test('the page says when its box holds a message from another conversation, and the hold ends with the tab', async () => {
-  const held = [];
-  const { panel, chat } = setup();
-  chat.onHeld = (on) => held.push(on);
-  try {
-    panel.fromPage({ type: 'ready' });
-    await settle(5);
-    panel.fromPage({ type: 'held', on: true });
-    panel.fromPage({ type: 'held', on: false });
-    panel.fromPage({ type: 'held', on: true });
-    assert.deepEqual(held, [true, false, true]);
-  } finally { chat.dispose(); }
-  assert.deepEqual(held, [true, false, true, false], 'closing the tab ends the hold');
+  assert.deepEqual(held, [], 'nothing marks the conversation as holding a message from another conversation');
+  const page = chatText.script();
+  const at = page.indexOf("m.type === 'draftMessage'");
+  const handler = page.slice(at, page.indexOf('} else if (m.type ===', at + 1));
+  assert.ok(at > 0 && /input\.value\.trim\(\)/.test(handler) && /busy: true/.test(handler), 'the page fills only an empty box');
+  assert.ok(!/heldLine|type: 'held'/.test(page), 'and marks nothing held');
+  assert.ok(!/draftMessage|messageDrafted/.test(fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8')), 'a Codex page takes none');
 });
 
 test("a message delivered during a turn is queued with its sender, and the model gets its first line", async () => {
@@ -264,8 +260,8 @@ test("the conversation's latest-reply file leaves a message from another Claude 
 });
 
 test("another conversation's message shows all its words, as one member's message in a group chat, a long one folded as yours are", () => {
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const PAGE = chatText.script();
+  const CSS = chatText.style();
   assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text, true, item\.command === true\)\);/, 'its words as the user\'s are drawn');
   assert.doesNotMatch(PAGE, /peer-toggle|peerOpen|peer-shut/, 'with no fold to its first line');
   assert.doesNotMatch(CSS, /peer-toggle|peer-shut/);
@@ -276,7 +272,7 @@ test("another conversation's message shows all its words, as one member's messag
 });
 
 test('Show more on a folded message is visible without hovering', () => {
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const CSS = chatText.style();
   const rule = CSS.slice(CSS.indexOf('\n.msg.user .fold-more {'), CSS.indexOf('}', CSS.indexOf('\n.msg.user .fold-more {')));
   assert.ok(rule.includes('position: absolute;'));
   assert.doesNotMatch(rule, /opacity/);

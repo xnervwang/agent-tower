@@ -15,8 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const R = require('../../media/claude-chrome.js');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const DIALOG = (o = {}) => ({ allowed: true, subscriber: true, wsl: false, installed: true, connected: false, enabledByDefault: false, atStartup: false, pairedBrowser: '',
   urls: { install: 'https://claude.ai/chrome', reconnect: 'https://clau.de/chrome/reconnect', permissions: 'https://clau.de/chrome/permissions' }, unavailable: '', ...o });
 

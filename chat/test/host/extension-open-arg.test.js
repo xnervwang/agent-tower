@@ -53,7 +53,7 @@ const until = async (fn, ms = 10000) => {
 };
 
 test('Open Conversation with an argument naming no conversation answers at once; with none it shows the pick', async () => {
-  control.state.config['agentTower.chat.model'] = 'fake/fake-small';
+  control.state.config['agentTower.chat.openCodeNewConversationModel'] = 'fake/fake-small';
   const api = extension.activate(context, { core });
   await api.test.registered;
   const source = core.sources[0];

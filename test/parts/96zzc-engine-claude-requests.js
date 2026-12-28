@@ -240,7 +240,7 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
     let refused = '';
     try { D.writeInboundAccept(cfgDir); } catch (e) { refused = e.message; }
     eq([kept, refused], [{ model: 'x', crossSessionInbound: 'accept' }, 'crossSessionInbound is already set'], 'Always deliver in every session sets crossSessionInbound to accept, but not over another value');
-    eq([L.MODES.includes('dontAsk'), L.argsFor({ permissionMode: 'dontAsk' }).slice(-2)], [true, ['--permission-mode', 'dontAsk']], 'Don\'t ask is a mode the program is started and run in');
+    eq([L.MODES.includes('dontAsk'), L.argsFor({ permissionMode: 'dontAsk' }).slice(-3, -1)], [true, ['--permission-mode', 'dontAsk']], 'Don\'t ask is a mode the program is started and run in');
   }
 
   /* ---------- a conversation: grants, dialogs, MCP, held messages ---------- */
@@ -336,20 +336,19 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
   /* ---------- Bypass permissions after the program started in auto mode in its place ---------- */
   {
     const sw = { pause_days: 7, offers_setup: false, introduces_setup: false, has_switched: true, asks_reason: false };
-    const setup = engineWith({ initialize: { commands: [], models: [{ value: 'default', resolvedModel: 'claude-fake-1', supportsAutoMode: true }], current_permission_mode: 'auto', bypass_auto_switch: sw } },
-      { allowDangerouslySkipPermissions: true });
+    const setup = engineWith({ initialize: { commands: [], models: [{ value: 'default', resolvedModel: 'claude-fake-1', supportsAutoMode: true }], current_permission_mode: 'auto', bypass_auto_switch: sw } });
     const { c, evs, api } = await started(setup);
     await turn(api, c, 'hello', 'auto');
     await until(() => evs.some((e) => e.type === 'other' && e.title === D.SWITCHED_LINE), 'the line on starting in auto mode');
     ok('a program started in auto mode in place of Bypass permissions says how to switch back, as Claude Code\'s panel does');
     eq(c.autoMode().bypassSwitch.choices.map((x) => x.id), ['plan', 'manual', 'stay', 'bypass_now', 'bypass_always'], 'choosing Bypass permissions then asks the panel\'s question');
-    const answered = c.answerBypassSwitch('bypass_now');
+    const answered = c.answerBypassSwitch('bypass_now', { confirmed: true });
     const sent = await asked(api, 'set_permission_mode');
     const r = await answered;
     eq([sent.request, r], [{ subtype: 'set_permission_mode', mode: 'bypassPermissions', answers_bypass_switch_back: 'bypass_now' }, { outcome: 'applied', line: 'Switched to bypass permissions for 7 days' }],
       'switching back tells the program which answer, and says what it did');
     eq([c.autoMode().bypassSwitch, c.permissionMode()], [undefined, 'bypassPermissions'], 'and it is not asked again');
-    eq(await c.answerBypassSwitch('bypass_now').then(() => '', (e) => /Not an answer/.test(e.message)), true, 'a question no longer open is not answered');
+    eq(await c.answerBypassSwitch('bypass_now', { confirmed: true }).then(() => '', (e) => /Not an answer/.test(e.message)), true, 'a question no longer open is not answered');
     await setup.engine.dispose();
   }
 
@@ -359,11 +358,11 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
       current_permission_mode: 'default' } });
     const { c, api } = await started(setup);
     const mode = () => c.options().find((o) => o.id === 'mode');
-    eq([mode().values.map((v) => v.value), mode().unavailable], [['default', 'acceptEdits', 'plan'], [{ value: 'auto', name: 'Auto mode', reason: 'Not available for the selected model' }]],
+    eq([mode().values.map((v) => v.value), mode().unavailable], [['default', 'acceptEdits', 'plan', 'bypassPermissions'], [{ value: 'auto', name: 'Auto mode', reason: 'Not available for the selected model' }]],
       'auto mode the model cannot run is not offered, nor reached with Shift+Tab, and the option says why');
     init(api, 'dontAsk');
     await until(() => mode().value === 'dontAsk', 'the mode the program runs in');
-    eq([mode().values.map((v) => [v.value, v.name])[0], mode().values.length], [['dontAsk', 'Don’t ask'], 4], 'Don\'t ask, the program\'s mode, is offered first while the conversation is in it');
+    eq([mode().values.map((v) => [v.value, v.name])[0], mode().values.length], [['dontAsk', 'Don’t ask'], 5], 'Don\'t ask, the program\'s mode, is offered first while the conversation is in it');
     eq(c.runsUnasked(), false, 'and it does not run tools without asking');
     await setup.engine.dispose();
   }
@@ -394,8 +393,7 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
 
   /* ---------- plan mode: whether it runs tools unasked, and kept after a plan is turned down ---------- */
   {
-    const settings = { allowDangerouslySkipPermissions: true };
-    const setup = engineWith({ initialize: { commands: [], models: [{ value: 'default', resolvedModel: 'claude-fake-1' }], current_permission_mode: 'plan' } }, settings);
+    const setup = engineWith({ initialize: { commands: [], models: [{ value: 'default', resolvedModel: 'claude-fake-1' }], current_permission_mode: 'plan' } });
     const work = tmp('requests-plan');
     const c = await setup.engine.createSession(work, {});
     const evs = [];
@@ -404,14 +402,18 @@ module.exports = async ({ eq, ok, tmp, wait, root }) => {
     const api = setup.fake.starts[setup.fake.starts.length - 1];
     init(api, 'plan');
     await until(() => c.permissionMode() === 'plan', 'plan mode');
+    const unconfirmed = c.runsUnasked();
+    await c.setOption('mode', 'bypassPermissions', { confirmed: true });
+    await asked(api, 'set_permission_mode');
+    await c.setOption('mode', 'plan');
+    await asked(api, 'set_permission_mode');
     const allowed = c.runsUnasked();
     /* The folder is not one Claude Code trusts, so its own settings are not read; the user's are. */
     fs.writeFileSync(path.join(setup.config, 'settings.json'), JSON.stringify({ permissions: { disableBypassPermissionsMode: 'disable' } }));
     const turnedOff = c.runsUnasked();
     fs.writeFileSync(path.join(setup.config, 'settings.json'), '{}');
-    settings.allowDangerouslySkipPermissions = false;
-    eq([allowed, turnedOff, c.runsUnasked()], [true, false, false],
-      'plan mode counts as running tools unasked only while Bypass permissions is allowed and no settings file turns it off, as Claude Code counts it');
+    eq([unconfirmed, allowed, turnedOff, c.runsUnasked()], [false, true, false, true],
+      'plan mode counts as running tools unasked only once Bypass permissions was confirmed in the conversation and while no settings file turns it off, as Claude Code counts it');
     api.out({ type: 'control_request', request_id: 'x1', request: { subtype: 'can_use_tool', tool_name: 'ExitPlanMode', input: { plan: '1. Do it.' }, tool_use_id: 'tu-plan' } });
     await until(() => evs.some((e) => e.type === 'permission' && e.requestId === 'x1'), 'the plan');
     await c.setOption('mode', 'default');

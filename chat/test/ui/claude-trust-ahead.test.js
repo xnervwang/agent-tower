@@ -22,9 +22,10 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { STYLES } = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-trust-line.css'), 'utf8');
 const DIALOG = { title: 'Trust this folder in Claude Code?', detail: '/w/app', trust: 'Trust folder', dontTrust: 'Don’t trust' };
 
@@ -189,17 +190,17 @@ test("the line's sheet: the box's edge without a bottom one, the amber tray, 12/
     assert.ok(i >= 0, `a rule for ${sel}`);
     return SHEET.slice(i, SHEET.indexOf('}', i));
   };
-  const line = rule('body:not([data-agent="Codex"]) #dock > .trust-line');
+  const line = rule('body[data-look="panel"] #dock > .trust-line');
   for (const d of ['border: 1px solid var(--cc-trust-at-rest, var(--at-hairline-strong));', 'border-bottom: none;', 'border-radius: 12px 12px 0 0;',
     'background: var(--cc-amber-tray);', 'font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);', 'line-height: 1.65;',
     'padding: 8px 6px 8px 11px;', 'gap: 7px;', 'min-height: calc(1lh + 17px);']) assert.ok(line.includes(d), d);
   assert.match(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within) > .trust-line'), /border-color: var\(--cc-trust-mode, var\(--cc-edge\)\);/);
-  const under = rule('body:not([data-agent="Codex"]) #dock:has(> .trust-line:not([hidden])) > #composer');
+  const under = rule('body[data-look="panel"] #dock:has(> .trust-line:not([hidden])) > #composer');
   assert.match(under, /border-top-left-radius: 0;[\s\S]*border-top-right-radius: 0;/);
   assert.match(under, /border-top-color: var\(--at-hairline-strong\);/);
   assert.match(SHEET, /--cc-amber-tray: oklch\(from rgb\(from var\(--at-bg\) r g b \/ 1\) calc\(l \+ \.07\) \.028 80\);/);
   assert.match(SHEET, /--cc-amber-tray: oklch\(from var\(--at-raised\) calc\(l - \.03\) \.03 80\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) #dock > .trust-line .trust-review'), /float: inline-end;[\s\S]*border: 1px solid var\(--at-hairline-strong\);[\s\S]*border-radius: 4px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) #welcome[data-stop-notice] .welcome-words > :is(p, #recent)'), /visibility: hidden;/);
-  assert.doesNotMatch(SHEET, /body\[data-agent="Codex"\]/, 'a Codex page keeps its own');
+  assert.match(rule('body[data-look="panel"] #dock > .trust-line .trust-review'), /float: inline-end;[\s\S]*border: 1px solid var\(--at-hairline-strong\);[\s\S]*border-radius: 4px;/);
+  assert.match(rule('body[data-look="panel"] #welcome[data-stop-notice] .welcome-words > :is(p, #recent)'), /visibility: hidden;/);
+  assert.doesNotMatch(SHEET, /body\[data-look="codex"\]/, 'a Codex page keeps its own');
 });

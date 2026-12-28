@@ -5,30 +5,32 @@
 'use strict';
 /*
  * Each agent's page in its own colour, for test/vscode/chat/run.js on the stand-ins (a Claude Code conversation on
- * helper/claude-stand-in.js, a Codex one on test/fake-codex-app-server.js, an OpenCode one on the fake backend): Claude
- * Code in Claude's orange, Codex in the green of the extension's icon and OpenCode in its blue. Each page is read with
+ * helper/claude-stand-in.js, a Codex one on test/fake-codex-app-server.js, an Antigravity one on test/fake-agy.js, an
+ * OpenCode one on the fake backend): Claude Code in Claude's orange, Codex in the green of the extension's icon,
+ * Antigravity in its magenta and OpenCode in the icon's blue. Each page is read with
  * one of your messages answered, in Dark Modern and Light Modern, and (for your message and the context ring only) in
  * Default High Contrast and Default High Contrast Light too. Every colour is read as the 8-bit sRGB a canvas paints it
  * in, over the page's background wherever the part is see-through, and compared, with each channel off by two at most,
  * against the colour the page's own colour variables give for it:
  *
- *   the page's mark       the icon's orange #ff8a5b (#c35422 in a light theme), its green #3dd68c (#147f4e), its
- *                         blue #5aa9ff (#2a78cc): your message's bar, the message box's edge with
+ *   the page's mark       the icon's orange (a deeper orange in a light theme), its green (a deep green), its blue
+ *                         (a deeper blue), Antigravity's magenta (a deeper magenta), as chat/media/palette.css gives them: your message's bar, the message box's edge with
  *                         the focus in it, the context ring's arc and its outline once the context runs low, a running
  *                         call's dot and ring, the working line's dots, a checked box, an answered option, the box of a
  *                         message you edit and the flash of one you jump to, Compacting and a todo in progress, and on a
  *                         Codex page the bar of the account and usage meter
- *   the page's tint       the icon's orange #ff8a5b, green or blue 18% (12% in a light theme) into your message's own
+ *   the page's tint       the icon's orange, green or blue 18% (12% in a light theme) into your message's own
  *                         fill (the text colour 10%, 7% in a light theme, into the page's ground): your message's fill;
  *                         none in high contrast
  *   the box at rest       the page's mark 30% into the box's raised surface
  *   the main fill         the send and stop buttons, a switch that is on and the effort's steps: the deeper orange,
  *                         the green (its deep green in a light theme), the deeper blue; a main button with words on it a
- *                         fill whose contrast with its words is at least 4.5 to 1: #c35422, the green, #2a78cc
+ *                         fill whose contrast with its words is at least 4.5 to 1: the deeper orange, the green, the
+ *                         deeper blue
  *   a toggle that is on   the page's mark 25% over the button's ground
  *
  * The words of your message are read against its fill, at 4.5 to 1 at least. The parts that keep the theme's own colour
- * must read the same on the three pages: links, the rail's buttons, a menu's chosen row, a badge, a change's figures
+ * must read the same on the four pages: links, the rail's buttons, a menu's chosen row, a badge, a change's figures
  * and the keyboard's focus ring, the theme's own on a Codex page too. With agentTower.chat.userMessageEdge off, your
  * message has no bar and its own fill alone. Some parts are not on the page at rest; they are added for the measurement
  * with the classes the page's script gives them, and removed after. The values read are written to agent-colors.json in
@@ -38,20 +40,27 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { kit } = require('./t1-menu');
+const palette = require('../../../../chat/test/ui/palette');
+const FS = require('./forced-sweep');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
+const AGY_STAND_IN = path.join(REPO, 'test', 'fake-agy.js');
 const VIEW = 'agentTower.chat.chat';
-const AGENTS = ['claude', 'codex', 'opencode'];
-const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
-const ASKS = { claude: 'Look around the project.', codex: 'Say hello.', opencode: 'Say: Ready.' };
+const AGENTS = ['claude', 'codex', 'antigravity', 'opencode'];
+const COLOURED = AGENTS;
+const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity' };
+const ASKS = { claude: 'Look around the project.', codex: 'Say hello.', antigravity: 'text Say hello.', opencode: 'Say: Ready.' };
 const THEMES = { dark: 'Default Dark Modern', light: 'Default Light Modern', hc: 'Default High Contrast', hclight: 'Default High Contrast Light' };
 const WORKBENCH = { dark: 'vs-dark', light: 'vs', hc: 'hc-black', hclight: 'hc-light' };
 const BODY = { dark: 'vscode-dark', light: 'vscode-light', hc: 'vscode-high-contrast', hclight: 'vscode-high-contrast-light' };
-const MARK = { claude: { dark: '#ff8a5b', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#5aa9ff', light: '#2a78cc' } };
-const LOGO = { claude: '#ff8a5b', codex: '#3dd68c', opencode: '#5aa9ff' };
-const FILL = { claude: { dark: '#c35422', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#3f94ed', light: '#2a78cc' } };
-const WORDS = { claude: { dark: '#c35422', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#2a78cc', light: '#2a78cc' } };
+/* Each agent's colours as palette.css gives its page in a dark and a light theme: the mark, the icon's own colour, the
+   main fill, and the fill of a main button with words on it (a Codex page's is its fill). */
+const byTheme = (pick) => Object.fromEntries(COLOURED.map((a) => [a, { dark: pick(palette.page(NAMES[a], 'dark')), light: pick(palette.page(NAMES[a], 'light')) }]));
+const MARK = byTheme((p) => p.mark);
+const LOGO = Object.fromEntries(COLOURED.map((a) => [a, palette.page(NAMES[a], 'dark').logo]));
+const FILL = byTheme((p) => p.fill);
+const WORDS = byTheme((p) => p.mainFill || p.fill);
 /* Light themes, high contrast light included, take the deeper mark. */
 const markOf = (agent, which) => MARK[agent][which === 'light' || which === 'hclight' ? 'light' : 'dark'];
 
@@ -268,6 +277,7 @@ async function run(t) {
   const k = kit(t);
   const claudeWas = await k.channels();
   const codexWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
+  const agyWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.antigravity.channels").globalValue;');
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const edgeWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.userMessageEdge").globalValue;');
   const theme = async (which) => {
@@ -282,6 +292,7 @@ async function run(t) {
   const openNew = {
     claude: () => call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");'),
     codex: () => call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");'),
+    antigravity: () => call('return vscode.commands.executeCommand("agentTower.chat.newAntigravityConversation");'),
     opencode: () => call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");'),
   };
   /* The page of `agent` after your message `words` and its reply. A new Codex conversation's tab is taken over
@@ -303,6 +314,8 @@ async function run(t) {
     'codex light': (o) => shot('agent-colors-04-codex-light', o),
     'opencode dark': (o) => shot('agent-colors-05-opencode-dark', o),
     'opencode light': (o) => shot('agent-colors-06-opencode-light', o),
+    'antigravity dark': (o) => shot('agent-colors-07-antigravity-dark', o),
+    'antigravity light': (o) => shot('agent-colors-08-antigravity-light', o),
   };
   const standDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-colors-'));
   const codexHome = path.join(standDir, 'codex-home');
@@ -313,6 +326,7 @@ async function run(t) {
     await k.standIn('Stand-in agent colours', '', path.join(root, 'agent-colors-claude.jsonl'));
     await k.setting('agentTower.chat.codex.channels',
       [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(standDir, 'codex.jsonl'), CODEX_HOME: codexHome } }]);
+    await k.setting('agentTower.chat.antigravity.channels', [{ name: 'Stand-in', program: process.execPath, args: [AGY_STAND_IN], env: { FAKE_AGY_LOG: path.join(standDir, 'agy.jsonl'), FAKE_AGY_FIRST: String((Math.floor(Date.now() / 100) % 1e8) * 1000 + 1) } }]);
     await k.setting('agentTower.chat.userMessageEdge', true);
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, "agent colours: Claude Code's record marks the workspace folder as trusted", trust);
@@ -367,9 +381,16 @@ async function run(t) {
           await page.mouse.move(5, 5);
           await clear();
           await SHOTS[`${agent} ${which}`]({ on: page, features: ['agent colours'],
-            expect: `A ${NAMES[agent]} conversation in ${THEMES[which]} with one message of yours answered. Your message's box has a bar down its left edge and a faint fill in ${agent === 'claude' ? 'orange' : agent === 'codex' ? 'green' : 'blue'}, the words in it easy to read; the message box at the bottom has a faint thin edge in that colour, and its send button is that colour too. Nothing on the page is in another agent's colour, and nothing is cut off or overlaps.` });
+            expect: `A ${NAMES[agent]} conversation in ${THEMES[which]} with one message of yours answered. Your message's box has a bar down its left edge and a faint fill in ${{ claude: 'orange', codex: 'green', antigravity: 'magenta', opencode: 'blue' }[agent]}, the words in it easy to read; the message box at the bottom has a faint thin edge in that colour, and its send button is that colour too. Nothing on the page is in another agent's colour, and nothing is cut off or overlaps.` });
         }
       }
+      /* With the system's colours forced, from Dark Modern: every mark of the page drawn by a fill still shows, the rows
+         and parts added for the sweep too (lib/forced-sweep.js). */
+      await theme('dark');
+      await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY.dark).catch(() => false), 15000);
+      await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); }).catch(() => {});
+      await f.evaluate(FS.samples).catch(() => {});
+      seen[`${agent} forced`] = await FS.sweep({ page, check }, f, `${NAMES[agent]} page, its rows and the parts added for the sweep`);
       /* With agentTower.chat.userMessageEdge off: no bar, the message's own fill alone. */
       await theme('dark');
       await k.setting('agentTower.chat.userMessageEdge', false);
@@ -384,12 +405,12 @@ async function run(t) {
       check(!!off && /rgba\(.*, 0\)$|transparent/.test(off.bar), `agent colours (${NAMES[agent]} page): with agentTower.chat.userMessageEdge off your message has no bar`, off);
       await k.setting('agentTower.chat.userMessageEdge', true);
     }
-    /* What keeps the theme's colour is the same on the three pages. */
+    /* What keeps the theme's colour is the same on the four pages. */
     for (const which of ['dark', 'light']) {
       for (const key of ['link', 'mention', 'rail', 'menuActive', 'badge', 'nAdd', 'nDel', 'modelPill', 'focusRing']) {
         const vals = AGENTS.map((a) => seen[`${a} ${which}`] && seen[`${a} ${which}`].got && seen[`${a} ${which}`].got[key]);
         if (vals.some((v) => !v)) continue;
-        check(vals.every((v) => near(v, vals[0])), `agent colours (${THEMES[which]}): ${key} is the same on the three pages`, Object.fromEntries(AGENTS.map((a, i) => [a, vals[i]])));
+        check(vals.every((v) => near(v, vals[0])), `agent colours (${THEMES[which]}): ${key} is the same on the four pages`, Object.fromEntries(AGENTS.map((a, i) => [a, vals[i]])));
       }
     }
   } finally {
@@ -397,6 +418,7 @@ async function run(t) {
     for (const id of made) await closeTab(id);
     await k.putBack(claudeWas).catch(() => {});
     await k.setting('agentTower.chat.codex.channels', codexWas).catch(() => {});
+    await k.setting('agentTower.chat.antigravity.channels', agyWas).catch(() => {});
     await k.setting('agentTower.chat.userMessageEdge', edgeWas).catch(() => {});
     await call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', themeWas).catch(() => {});
     fs.rmSync(standDir, { recursive: true, force: true });

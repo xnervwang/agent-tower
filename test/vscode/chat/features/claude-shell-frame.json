@@ -1,0 +1,27 @@
+{
+  "id": "claude-shell-frame",
+  "what": "A Claude Code shell call's box framed as the Claude Code panel's new look frames a Bash row's box, in Dark 2026, Light 2026 and both high contrast themes: each row 6px in from the box's edge all round and the command and its output only 4px in at their sides, so that the command's row is its line and 12px and the line under a command of 41 characters is that far under the box's top; under an output folded behind its count of more lines, that count a button its line and 8px high starting 1px over the line after the output, and Open in editor 3px under that line, both on a line of their words' size and a half; the box filled with the page's well, faintly lighter than a dark tab, faintly darker than a light one, nothing in a high contrast theme, and in the side bar darker than a dark side bar and the editor's background in a light one. While a command runs in the foreground, once the program says what it printed (get_task_output), a box right under its card shows it, the card's lower edge the box's divider and its lower corners square, with no line at all under a command of one row outside a high contrast theme and the output at the box's top there; the box has the card's edge but at its top, its lower corners round and the card's fill, and goes once the command ends",
+  "steps": [
+    "claude-shell-frame"
+  ],
+  "looks": [
+    "claude-shell-frame-01-live-one-dark",
+    "claude-shell-frame-02-live-one-light",
+    "claude-shell-frame-03-live-one-high-contrast",
+    "claude-shell-frame-04-live-long-dark",
+    "claude-shell-frame-05-dark",
+    "claude-shell-frame-06-light",
+    "claude-shell-frame-07-high-contrast",
+    "claude-shell-frame-08-high-contrast-light",
+    "claude-shell-frame-09-side-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.engine"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,15 @@
+{
+  "id": "codex-user-message-box",
+  "what": "Your message on a Codex page in the box a Claude Code page draws: a bar in Codex's green runs down the left side of the box and is visible against its fill, as much room over its words as under them, the words clear of the bar and of the box's right edge; on a long message, \"Show more\" and its arrow appear on the message's fill; a message with exactly as many lines as the fold displays remains fully visible (held by the unit check chat/test/ui/claude-own-message.test.js)",
+  "steps": [
+    "cx-cx101shared3"
+  ],
+  "looks": [
+    "cxs3-1-your-message"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

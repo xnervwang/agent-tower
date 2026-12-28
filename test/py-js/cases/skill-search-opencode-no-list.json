@@ -1,0 +1,15 @@
+{
+ "script": "skill-search",
+ "agent": "opencode",
+ "args": [
+  "ses_0000FakeSkillSearch01",
+  "pdf"
+ ],
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/oc",
+  "SKILLFIND_CACHE_DIR": "{ROOT}/cache",
+  "SKILLFIND_CONFIG": "{ROOT}/none.json",
+  "SKILLFIND_NO_LOG": "",
+  "TZ": "UTC"
+ }
+}

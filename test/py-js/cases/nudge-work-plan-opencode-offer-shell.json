@@ -1,0 +1,22 @@
+{
+ "agent": "opencode",
+ "script": "nudge-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/t.jsonl": "{\"type\": \"user_message\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"go on\"}\n{\"type\": \"tool_call\", \"timestamp\": \"2026-01-01T00:00:01Z\", \"name\": \"bash\", \"input\": {\"command\": \"ls\"}}\n",
+  "data/config.json": "{\"offerMinToolCalls\": 1, \"offerMinTurns\": 1}"
+ },
+ "stdin": {
+  "session_id": "ses_df3c20000ffeFakeSession016",
+  "turn_id": "t1",
+  "hook_event_name": "Stop",
+  "transcript_path": "{ROOT}/data/t.jsonl",
+  "last_assistant_message": "Done.",
+  "stop_hook_active": false
+ },
+ "env": {
+  "AGENT_TOWER_CHAT_PLAN_TOOLS": "shell"
+ }
+}

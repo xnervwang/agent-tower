@@ -1,0 +1,145 @@
+{
+ "calls": [
+  {
+   "value": "in 1 second"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "value": "in 2 seconds"
+  },
+  {
+   "value": "in 2 seconds"
+  },
+  {
+   "value": "in 59 seconds"
+  },
+  {
+   "value": "in about 1 minute"
+  },
+  {
+   "value": "in about 1 minute"
+  },
+  {
+   "value": "in about 1 minute"
+  },
+  {
+   "value": "in about 2 minutes"
+  },
+  {
+   "value": "in about 2 minutes"
+  },
+  {
+   "value": "in about 2 minutes"
+  },
+  {
+   "value": "in about 10 minutes"
+  },
+  {
+   "value": "in about 10 minutes"
+  },
+  {
+   "value": "in about 60 minutes"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "value": "in 2 seconds"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "value": "in 2 seconds"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "message": "invalid literal for int() with base 10: '1.5'",
+   "raised": "ValueError"
+  },
+  {
+   "message": "invalid literal for int() with base 10: 'abc'",
+   "raised": "ValueError"
+  },
+  {
+   "message": "invalid literal for int() with base 10: ''",
+   "raised": "ValueError"
+  },
+  {
+   "message": "invalid literal for int() with base 10: '1__0'",
+   "raised": "ValueError"
+  },
+  {
+   "message": "invalid literal for int() with base 10: '_1'",
+   "raised": "ValueError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "value": "in 1 second"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "in about 16666666667 minutes"
+  },
+  {
+   "value": "this conversation and \"peer\" have sent each other 2 messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now 2). They can message each other again in about 10 minutes"
+  },
+  {
+   "value": "this conversation and \"peer\" have sent each other 1 message in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now 1). They can message each other again in 1 second"
+  },
+  {
+   "value": "this conversation and \"5\" have sent each other 1 messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now 3). They can message each other again in 1 second"
+  },
+  {
+   "value": "this conversation and \"None\" have sent each other 1 message in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now 1). They can message each other again in about 2 minutes"
+  },
+  {
+   "value": "this conversation and \"['x']\" have sent each other 3 messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now 3). They can message each other again in 30 seconds"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "message": "invalid literal for int() with base 10: 'x'",
+   "raised": "ValueError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "this conversation and \"p\" have sent each other -2 messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now 0). They can message each other again in 1 second"
+  }
+ ]
+}

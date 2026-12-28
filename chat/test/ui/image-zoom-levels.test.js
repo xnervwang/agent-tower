@@ -12,9 +12,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(__dirname, '../../media/chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test('the zoom has Codex\'s steps and the scale that fits the image among them', () => {
   assert.deepEqual([...P.ZOOMS], [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]);

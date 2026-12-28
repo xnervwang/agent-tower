@@ -1,0 +1,13 @@
+{
+  "id": "settings-scope",
+  "what": "Where each setting can be set: a window setting written to the workspace settings is kept there and read back, and an application or machine setting is refused, following the scope list",
+  "steps": [
+    "settings-scope"
+  ],
+  "looks": [
+    "settings-scope-workspace-file"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

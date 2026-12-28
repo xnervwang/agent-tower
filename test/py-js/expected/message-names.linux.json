@@ -1,0 +1,47 @@
+{
+ "calls": [
+  {
+   "value": "usage: message.<script> list | message.<script> send --to <source id>:<session id> < message"
+  },
+  {
+   "value": "message.<script> send --to %s"
+  },
+  {
+   "value": [
+    "listed",
+    "submitted",
+    "drafted"
+   ]
+  },
+  {
+   "value": "Claude Code"
+  },
+  {
+   "value": "CLAUDE_CODE_SESSION_ID"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "Other conversations on this machine (3):\n- \"Alpha\" (codex:a), Codex, open in a VS Code window: send with run the send tool with codex:a\n- \"Beta\" (claude-code:b), Claude Code: Send it with SendMessage to \"Beta\".\n- \"Delta\" (old:d), Old Plus: cannot be messaged (Old Plus's extension does not take messages)\n\nTwo conversations may send each other at most 5 messages in any 10 minutes."
+  },
+  {
+   "value": "Sent: \"Alpha\" (codex:a) has the message. That is message 2 of the 5 the two conversations may send each other in 10 minutes."
+  },
+  {
+   "value": "Not sent: it is waiting for approval."
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "'bogus' is not a kind of request"
+   }
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "neither a VS Code window nor Agent Tower's conversation host took the request within 0 seconds"
+   }
+  }
+ ]
+}

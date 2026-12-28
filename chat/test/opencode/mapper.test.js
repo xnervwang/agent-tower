@@ -21,7 +21,7 @@ test('a live turn: user message, reasoning, text, a tool call and its result, us
     ...m.update({ sessionUpdate: 'usage_update', used: 24000, size: 500000, cost: { amount: 0.1, currency: 'USD' } }),
     ...m.end({ stopReason: 'end_turn', usage: { inputTokens: 24000, outputTokens: 50, cachedReadTokens: 29 } }),
   ];
-  assert.deepEqual(evs.map((e) => e.type), ['turnStart', 'userMessage', 'reasoning', 'reasoning', 'toolCall', 'toolResult', 'text', 'usage', 'usage', 'turnEnd']);
+  assert.deepEqual(evs.map((e) => e.type), ['turnStart', 'userMessage', 'reasoning', 'reasoning', 'toolCall', 'toolResult', 'text', 'usage', 'usage', 'textEnd', 'turnEnd']);
   assert.equal(evs[0].modelId, 'amazon-bedrock/us.xai.grok-4.7');
   assert.deepEqual(evs[3], { type: 'reasoning', delta: '', durationMs: evs[4].at - evs[2].at, at: evs[4].at }, 'the thought\'s length, measured to the call that ends it');
   assert.deepEqual(evs[4], { type: 'toolCall', id: 'c1', name: 'bash', input: { command: 'ls -la' }, at: evs[4].at });
@@ -33,7 +33,8 @@ test('a live turn: user message, reasoning, text, a tool call and its result, us
   assert.equal(evs[8].cacheRead, 29);
   assert.equal(evs[8].contextUsed, 24000);
   assert.equal(evs[8].costUsd, undefined);
-  assert.equal(evs[9].reason, 'endTurn');
+  assert.deepEqual(evs[9], { type: 'textEnd' }, 'the reply\'s text is whole as the turn ends; this chunk names no reply');
+  assert.equal(evs[10].reason, 'endTurn');
   assert.equal(m.contextWindow, 500000);
   assert.equal(m.inTurn, false);
 });
@@ -147,6 +148,96 @@ test('error messages map to ProviderError kinds; default titles are blank', () =
   assert.equal(toProviderError('OpenCode did not stop the turn within 10 seconds, so it was ended here.', 'stuck').kind, 'stuck');
   assert.equal(normalizeTitle('New session - 2026-11-24T06:23:04.066Z'), '');
   assert.equal(normalizeTitle(' Counting files '), 'Counting files');
+});
+
+test('Bedrock\'s throttling words are a rate limit, not a conversation too long, however OpenCode wraps them', () => {
+  /* Bedrock answers a ThrottlingException (HTTP 429) with "Too many tokens, please wait before trying again." when the
+     tokens per minute run out, and "Too many tokens per day, ..." for the daily quota; OpenCode passes the words on
+     alone, after its error's tag, or after its own "Throttling error:". */
+  for (const m of [
+    'Too many tokens, please wait before trying again.',
+    'AI.Error: Too many tokens, please wait before trying again.',
+    'Throttling error: Too many tokens, please wait before trying again.',
+    'Too many tokens per day, please wait before trying again.',
+    'Too many requests, please wait before trying again.',
+    'ThrottlingException',
+  ]) assert.equal(toProviderError(m).kind, 'throttled', m);
+  /* The same words with no wait in them still say the conversation is too long. */
+  assert.equal(toProviderError('Too many tokens').kind, 'contextTooLong');
+  assert.equal(toProviderError('Input is too long for requested model.').kind, 'contextTooLong');
+  /* A retry OpenCode makes for it is a rate limit's, with no status to go by too. */
+  const retry = retryEvent({ attempt: 1, nextRetryAt: '1970-01-01T00:00:03.000Z', error: { type: 'provider.unknown', message: 'Too many tokens, please wait before trying again.' } }, 1000);
+  assert.equal(retry.error.kind, 'throttled');
+});
+
+test("an account's limit is a usage limit, by the type OpenCode gives it, the code it fails the prompt with, or its words", () => {
+  /* OpenCode's ACP fails a prompt with its error's type in data.errorName and the provider's status in data.status
+     (packages/cli/src/acp/error.ts), provider.quota with the code -32003. */
+  const limit = (message, data, code = -32603) => toProviderError(message, code, '', data).kind;
+  assert.equal(limit('You exceeded your current quota', { errorName: 'provider.quota', status: 429 }, -32003), 'usageLimit');
+  assert.equal(limit('Something went wrong', {}, -32003), 'usageLimit', 'by the code alone');
+  for (const type of ['provider.chatgpt-limit', 'provider.chatgpt-workspace-limit', 'provider.go-limit', 'provider.free-limit', 'provider.budget-limit', 'provider.model-budget-limit']) {
+    assert.equal(limit('Paused', { errorName: type, status: 429 }), 'usageLimit', type);
+  }
+  for (const m of [
+    "You have reached your API usage limits: your organization has crossed its monthly API usage threshold, set based on your organization's API tier.",
+    'You exceeded your current quota',
+    'Quota exceeded',
+    'ChatGPT usage limit reached. Check ChatGPT Settings \u2192 Usage for details.',
+    'OpenCode Go 5 hour usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in OpenCode Console to keep going.',
+    'Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.',
+    'Workspace usage limit reached. Model use is paused until the limit resets.',
+    "You've reached the spend limit for this model. Switch models to keep going.",
+    'You have exhausted your capacity on this model.',
+  ]) assert.equal(toProviderError(m).kind, 'usageLimit', m);
+  /* A rate limit is one by its status or its type, whatever its words. */
+  assert.equal(limit('Slow down', { errorName: 'provider.rate-limit', status: 429 }), 'throttled');
+  assert.equal(limit('Something odd', { status: 429 }), 'throttled');
+  assert.equal(limit('Too many tokens per day, please wait before trying again.', { errorName: 'provider.rate-limit', status: 429 }), 'throttled',
+    "Bedrock's daily token quota is a rate limit to OpenCode, which retries it");
+  /* A turn that fails so ends with an error of that kind. */
+  const m = createMapper({ now: clock() });
+  m.begin('t', 'x');
+  const end = m.end(null, { message: 'You exceeded your current quota', code: -32003, data: { service: 'session', errorName: 'provider.quota', status: 429 } }).pop();
+  assert.deepEqual([end.reason, end.error.kind], ['error', 'usageLimit']);
+});
+
+test("a reopened conversation's failed turn takes its kind from the type OpenCode recorded, as a live one does", () => {
+  const { errorOf } = require('../../src/opencode/times');
+  assert.equal(errorOf({ type: 'provider.quota', message: 'You exceeded your current quota', status: 429 }).kind, 'usageLimit', 'not a rate limit for its 429');
+  assert.equal(errorOf({ type: 'provider.rate-limit', message: 'Slow down', status: 429 }).kind, 'throttled');
+  assert.equal(errorOf({ type: 'provider.auth', message: "You don't have access to the model with the specified model ID.", status: 403 }).kind, 'modelNotEnabled');
+  assert.equal(errorOf({ type: 'provider.auth', message: 'The security token included in the request is expired', status: 403 }).kind, 'auth');
+  assert.equal(errorOf({ name: 'ProviderAuthError', data: { message: 'Invalid API key' } }).kind, 'auth', 'OpenCode 1.x');
+  assert.equal(errorOf({ name: 'APIError', data: { message: 'Slow down', statusCode: 429 } }).kind, 'throttled', 'OpenCode 1.x');
+});
+
+test('a refused sign-in whose words say the model is not open to the account is a model not enabled', () => {
+  const auth = { errorName: 'provider.auth', status: 403 };
+  assert.equal(toProviderError("You don't have access to the model with the specified model ID.", -32000, '', auth).kind, 'modelNotEnabled');
+  assert.equal(toProviderError('The security token included in the request is expired', -32000, '', auth).kind, 'auth');
+  assert.equal(toProviderError('provider authentication required', -32000, '', { service: 'session' }).kind, 'auth');
+  assert.equal(toProviderError('Invalid API key', -32000, '', { errorName: 'ProviderAuthError' }).kind, 'auth', "OpenCode 1.x's name for it");
+});
+
+test("Bedrock's base model ID that needs an inference profile, and a model that does not exist, are models not enabled", () => {
+  for (const q of ['\u2019', "'"]) {
+    assert.equal(toProviderError(`Invocation of model ID anthropic.claude-sonnet-4-20250514-v1:0 with on-demand throughput isn${q}t supported. Retry your request with the ID or ARN of an inference profile that contains this model.`).kind,
+      'modelNotEnabled', `with ${q}`);
+  }
+  assert.equal(toProviderError('The model does not exist').kind, 'modelNotEnabled');
+  assert.equal(toProviderError('The model `gpt-9` does not exist or you do not have access to it.').kind, 'modelNotEnabled');
+  assert.equal(toProviderError('model_not_found').kind, 'modelNotEnabled');
+  assert.notEqual(toProviderError('Session ses_0a1b2c3d does not exist').kind, 'modelNotEnabled', 'only a model that does not exist');
+});
+
+test("a rate limit's retry shows the error's words, as OpenCode's TUI does; only a 529 is the server overloaded", () => {
+  const why = (error) => { const ev = retryEvent({ attempt: 1, nextRetryAt: '1970-01-01T00:00:03.000Z', error }, 1000); return 'reason' in ev ? ['reason', ev.reason] : ['cause', ev.cause]; };
+  assert.deepEqual(why({ type: 'provider.rate-limit', message: 'Too many tokens, please wait before trying again.', status: 429 }),
+    ['cause', 'Too many tokens, please wait before trying again.']);
+  assert.deepEqual(why({ type: 'provider.unknown', message: 'Too many tokens, please wait before trying again.' }),
+    ['cause', 'Too many tokens, please wait before trying again.'], 'with no status');
+  assert.deepEqual(why({ type: 'provider.unknown', message: 'Overloaded', status: 529 }), ['reason', 'overloaded']);
 });
 
 test('text for the model only becomes a synthetic userMessage and starts no turn', () => {
@@ -328,12 +419,12 @@ test("a shell command that OpenCode reports as completed but whose metadata has 
   assert.equal('exitCode' in other.display, false);
 });
 
-test('a retry gives the reason as the Claude Code panel does, a rate limit or a server failure, or else carries the error\'s text', () => {
+test('a retry names an overloaded or a failing server, or else carries the error\'s text, as OpenCode\'s TUI shows it', () => {
   const r = (error) => retryEvent({ attempt: 2, nextRetryAt: '1970-01-01T00:00:05.000Z', error }, 1000);
   const why = (error) => { const ev = r(error); return 'reason' in ev ? ['reason', ev.reason] : ['cause', ev.cause]; };
   assert.equal(r({ type: 'provider.rate-limit', message: 'Rate limited', status: 429 }).waitMs, 4000);
-  assert.deepEqual(why({ type: 'provider.rate-limit', message: 'Rate limited', status: 429 }), ['reason', 'overloaded']);
-  assert.deepEqual(why('Too many requests'), ['reason', 'overloaded'], 'a rate limit recognised from the message, with no status');
+  assert.deepEqual(why({ type: 'provider.rate-limit', message: 'Rate limited', status: 429 }), ['cause', 'Rate limited'], "a rate limit's words, as OpenCode's TUI shows them");
+  assert.deepEqual(why('Too many requests'), ['cause', 'Too many requests'], 'a rate limit recognised from the message, with no status');
   assert.deepEqual(why({ type: 'provider.unknown', message: 'Overloaded', status: 529 }), ['reason', 'overloaded'], 'the status the panel names overloaded');
   assert.deepEqual(why({ type: 'provider.internal', message: 'The fake upstream is overloaded, try again', status: 503 }), ['reason', 'serverError'], 'as recorded on 2.4.1');
   assert.deepEqual(why({ type: 'provider.internal', message: 'Bad request to the upstream', status: 500 }), ['reason', 'serverError'], 'a status of 500 or above, whatever the words');
@@ -347,4 +438,27 @@ test('a retry gives the reason as the Claude Code panel does, a rate limit or a 
   assert.deepEqual(why({ type: 'provider.invalid-request', message: 'The provided model identifier is invalid.', status: 400 }), ['cause', 'The provided model identifier is invalid.']);
   assert.deepEqual(why({ type: 'provider.invalid-request', message: 'prompt is too long: 210000 tokens > 200000 maximum', status: 400 }), ['cause', 'prompt is too long: 210000 tokens > 200000 maximum']);
   assert.deepEqual(retryEvent(null, 1000), { type: 'retry', attempt: 0, at: 1000 }, 'with no error, the retry event has no reason, only its time');
+});
+
+test('the mapper keeps the newest 2000 calls, and a finished call\'s input only while it is short', () => {
+  const m = createMapper({ now: clock() });
+  m.begin('t1', 'go', 500);
+  const big = { content: 'x'.repeat(5000) };
+  const done = (id, rawInput) => {
+    m.update({ sessionUpdate: 'tool_call', toolCallId: id, title: 'write', kind: 'edit', status: 'pending', rawInput });
+    m.update({ sessionUpdate: 'tool_call_update', toolCallId: id, status: 'completed', content: [] });
+  };
+  done('first', { command: 'ls' });
+  for (let i = 1; i < 2000; i++) done(`c${i}`, { command: 'ls' });
+  done('long', big);
+  assert.equal(m.toolCalls().length, 2000, 'the table holds 2000 calls');
+  assert.equal(m.toolName('first'), '', 'the oldest call is let go of once a 2001st comes');
+  assert.equal(m.toolName('c1'), 'write', 'the next oldest stays');
+  const long = m.toolCalls().find((c) => c.id === 'long');
+  assert.deepEqual(long.input, {}, 'a finished call keeps no input longer than the snapshot keeps');
+  m.update({ sessionUpdate: 'tool_call', toolCallId: 'open', title: 'write', kind: 'edit', status: 'in_progress', rawInput: big });
+  assert.deepEqual(m.toolCalls().find((c) => c.id === 'open').input, big, 'a call still running keeps its whole input');
+  m.update({ sessionUpdate: 'tool_call_update', toolCallId: 'long', status: 'completed', rawInput: big, content: [] });
+  assert.deepEqual(m.toolCalls().find((c) => c.id === 'long').input, {}, 'input that comes after a call finished is kept only while short');
+  assert.deepEqual(m.snapshot().tools.find(([id]) => id === 'long')[1].input, {}, 'the snapshot gives the same');
 });

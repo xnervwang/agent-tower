@@ -1,0 +1,99 @@
+{
+ "script": "record-background",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PID": "4321",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:0123456789abcdef0123456789abcdef:pid:[4026531836]"
+ },
+ "mask": [
+  "\"at\": \\d+"
+ ],
+ "stderr": "exact",
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"r\", \"state\": \"doing\"}]}\n"
+ },
+ "stdin": {
+  "session_id": "5e000000-0000-0000-0000-000000000001",
+  "hook_event_name": "Stop",
+  "transcript_path": "{ROOT}/t.jsonl",
+  "cwd": "{ROOT}",
+  "background_tasks": [
+   {
+    "id": "b1",
+    "type": "local_bash",
+    "status": "running",
+    "description": "Build the engine",
+    "extra": "ignored",
+    "start_time": 5
+   },
+   {
+    "id": "a1",
+    "type": "local_agent",
+    "status": "pending",
+    "description": "日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x日本😀x",
+    "agent_type": "general-purpose",
+    "name": "worker",
+    "parent": {}
+   },
+   {
+    "id": "m1",
+    "type": "monitor",
+    "status": "running",
+    "server": "srv",
+    "tool": "watch",
+    "description": "quote \" backslash \\ tab \t newline \n ctl \u0001 del  ls   é 日本 😀"
+   },
+   {
+    "id": 7,
+    "type": null,
+    "status": [
+     "x"
+    ],
+    "description": {
+     "a": 1
+    },
+    "name": 1.5,
+    "tool": true
+   },
+   {
+    "id": "r",
+    "type": "workflow",
+    "recurring": true
+   }
+  ],
+  "session_crons": [
+   {
+    "id": "c1",
+    "schedule": "*/5 * * * *",
+    "prompt": "check the build",
+    "recurring": true
+   },
+   {
+    "id": "c2",
+    "schedule": "0 9 * * 1",
+    "prompt": "weekly",
+    "recurring": false
+   },
+   {
+    "id": "c3",
+    "recurring": 1
+   },
+   {
+    "id": "c4",
+    "recurring": "true"
+   },
+   {
+    "id": "c5",
+    "recurring": null
+   },
+   {
+    "id": "c6",
+    "status": "x"
+   }
+  ]
+ }
+}

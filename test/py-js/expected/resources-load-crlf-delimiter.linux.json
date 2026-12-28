@@ -1,0 +1,8 @@
+{
+ "files": {
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": 1,\r\n \"resources\": [\r\n 1\r\n 2]}"
+ },
+ "status": 1,
+ "stderr": "{ROOT}/chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json could not be read (Expecting ',' delimiter: line 4 column 2 (char 34)); nothing was changed.\n",
+ "stdout": ""
+}

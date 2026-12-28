@@ -19,13 +19,14 @@ const fs = require('fs');
 const path = require('path');
 const { at: pageAt, ORDER } = require('./page-order');
 const SB = require('../../media/claude-shell-box.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const ROW = read('claude-row-look.css');
 const LOOK = read('claude-look.css');
-const CHAT = read('chat.css');
-const CHAT_JS = read('chat.js');
+const CHAT = chatText.style();
+const CHAT_JS = chatText.script();
 
 /* The parts of selector list `head` between its commas outside brackets. */
 function topLevel(head) {
@@ -82,7 +83,7 @@ function specificity(sel) {
 }
 const atLeast = (a, b) => a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] >= b[2];
 
-const NOT_CODEX = ':not([data-agent="Codex"])';
+const NOT_CODEX = '[data-look="panel"]';
 const BASE = `body${NOT_CODEX}`;
 const LIGHT = `${BASE}.vscode-light`;
 const HC = `${BASE}.vscode-high-contrast`;
@@ -142,11 +143,12 @@ test('a command takes one row when it is one line of 40 characters at most, as t
 
 test('the page loads claude-shell-box.js before chat.js, and chat.js marks a shell call\'s command row with it', () => {
   assert.ok(pageAt('claude-shell-box.js') >= 0 && pageAt('claude-shell-box.js') < pageAt('chat.js'), 'before chat.js, which reads window.ClaudeShellBox');
-  const lines = CHAT_JS.split('\n').filter((l) => l.includes('ClaudeShellBox'));
+  assert.match(CHAT_JS, /function shellRefused\(item\) \{\n\s*return window\.ClaudeShellBox\.refused\(item\);/, "claude-chat.js's hook, a Claude Code page's alone");
+  const lines = CHAT_JS.split('\n').filter((l) => l.includes('ClaudeShellBox') && !l.includes('return window.ClaudeShellBox.refused(item);'));
   assert.equal(lines.length, 1, 'one line of chat.js reads it');
   const line = lines[0].trim();
   assert.match(line, /^if \(window\.ClaudeShellBox\) entry\.inBox\.classList\.toggle\('one-row', /, 'on every agent\'s page, the input row\'s `one-row`');
-  assert.match(line, /ccShell && !blocked && !\(AGENT === 'Claude Code' && window\.ClaudeShellBox\.refused\(item\)\) && window\.ClaudeShellBox\.oneRow\(shownInput\(entry, item\.input\)\)\);$/,
+  assert.match(line, /ccShell && !blocked && !\(!!refusedOf && refusedOf\(item\)\) && window\.ClaudeShellBox\.oneRow\(shownInput\(entry, item\.input\)\)\);$/,
     'for a shell call\'s row, not one auto mode refused, nor on a Claude Code page one a hook, a rule or Don\'t ask mode refused, from the command it shows');
   const at = CHAT_JS.indexOf(lines[0]);
   assert.ok(at > CHAT_JS.indexOf('const blocked = CL ? CL.blockOf(item) : null;') && at > CHAT_JS.indexOf('const ccShell = P.isShell(item.name) && prompt == null;'), 'after the row knows whether it is a shell call\'s and whether auto mode refused it');
@@ -163,12 +165,12 @@ test('on every agent\'s page the box has a 1px edge in the panel\'s well colour,
     if (/cc-live/.test(r.selector)) continue;
     /* The colours are set on the body of every page but a Codex one, which sets them on a shell call's row. */
     const colours = Object.keys(r.decl).some((k) => k.startsWith('--'));
-    if (colours) assert.ok(r.selector.includes(NOT_CODEX) || /^body[.\w-]*\[data-agent="Codex"\] \.tool\.cc-shell$/.test(r.selector), `the colours: ${r.selector}`);
+    if (colours) assert.ok(r.selector.includes(NOT_CODEX) || /^body[.\w-]*\[data-look="codex"\] \.tool\.cc-shell$/.test(r.selector), `the colours: ${r.selector}`);
     else if (/\.cc-shell/.test(r.selector)) assert.ok(r.selector.startsWith(EVERY) && !r.selector.includes('Codex'), `every page: ${r.selector}`);
     /* Any other call's box keeps a Codex page's own edge. */
     else assert.ok(r.selector.includes(NOT_CODEX), `no Codex page: ${r.selector}`);
   }
-  for (const [mine, codex] of [[BASE, 'body[data-agent="Codex"] .tool.cc-shell'], [LIGHT, 'body.vscode-light[data-agent="Codex"] .tool.cc-shell'], [HC, 'body.vscode-high-contrast[data-agent="Codex"] .tool.cc-shell']]) {
+  for (const [mine, codex] of [[BASE, 'body[data-look="codex"] .tool.cc-shell'], [LIGHT, 'body.vscode-light[data-look="codex"] .tool.cc-shell'], [HC, 'body.vscode-high-contrast[data-look="codex"] .tool.cc-shell']]) {
     const pick = (d) => ['--cc-well-border', '--cc-box-divider'].filter((k) => k in d).map((k) => [k, d[k]]);
     assert.deepEqual(pick(of(ROW, codex)), pick(of(ROW, mine)), `a Codex page's shell call's row has ${mine}'s colours`);
   }
@@ -235,7 +237,7 @@ test('outside a high contrast theme the line over a longer command\'s output is 
   const beats = [];
   for (const f of ORDER.filter((x) => x.endsWith('.css') && !/^codex-/.test(x) && fs.existsSync(path.join(ROOT, 'media', x)))) {
     rulesOf(read(f)).forEach((r, i) => {
-      if (!/\.cc-shell\b.*\.tool-row$/.test(r.selector) || /one-row|data-agent="Codex"\]|\.cx-tl\b/.test(r.selector) || /^body\.vscode-high-contrast\b/.test(r.selector) || !removes(r.decl)) return;
+      if (!/\.cc-shell\b.*\.tool-row$/.test(r.selector) || /one-row|data-look="(?:codex|panel)"\]|\.cx-tl\b/.test(r.selector) || /^body\.vscode-high-contrast\b/.test(r.selector) || !removes(r.decl)) return;
       const a = specificity(r.selector), b = specificity(DRAW);
       const higher = atLeast(a, b) && !atLeast(b, a);
       const later = atLeast(a, b) && atLeast(b, a) && (pageAt(f) > drawAt[0] || (pageAt(f) === drawAt[0] && i > drawAt[1]));

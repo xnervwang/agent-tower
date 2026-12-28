@@ -14,12 +14,13 @@ const fs = require('fs');
 const path = require('path');
 const { openContent, wraps, SCHEME, WRAPPED_TEXT } = require('../../src/host/open-content');
 const P = require('../../media/chat.js');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 function fakeVscode(guessed = 'plaintext') {
   const seen = { providers: [], opened: [], shown: [], set: [] };

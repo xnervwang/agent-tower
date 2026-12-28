@@ -1,0 +1,14 @@
+{
+  "id": "claude-stop-high-contrast",
+  "what": "A Claude Code page's Stop button while a request card waits, in Default High Contrast and Default High Contrast Light, as the Claude Code panel's new look draws it: filled in Claude's clay, rgb(198, 97, 63), its edge in the same clay, its square mark ivory, rgb(250, 249, 245); not the theme's black or dark blue button with a white edge",
+  "steps": [
+    "claude-stopped-request"
+  ],
+  "looks": [
+    "stopped-request-00-stop-hc",
+    "stopped-request-00-stop-hcl"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -46,7 +46,7 @@ test("the page's own conversation is left out, and at most `max` rows are given,
 test("the empty page's list is read through it, with the folder's rows marked untitled and sent, and the open ones' messages", () => {
   assert.match(INDEX, /const \{ recentRows \} = require\('\.\/src\/host\/recent-rows'\);/);
   const fn = INDEX.slice(INDEX.indexOf('async function folderConversations('), INDEX.indexOf('/* The linked working tree of the window folder'));
-  assert.match(fn, /\.\.\.\(marks\.withoutMarks\(r\.title \|\| ''\) \? \{\} : \{ untitled: true, engine: r\.engine \|\| 'opencode' \}\)/, 'a row with no title is marked, with its agent');
+  assert.match(fn, /\.\.\.\(marks\.withoutMarks\(r\.title \|\| ''\) \? \{\} : \{ untitled: true, engine: r\.engine \}\)/, 'a row with no title is marked, with its agent');
   assert.match(fn, /\.\.\.\(Number\(r\.lastUserAt\) > 0 \? \{ sent: true \} : \{\}\)/, 'and one the user wrote in');
   assert.match(fn, /recentRows\(l, \{ except, max: 5, sent: \(r\) => \{ const s = here\.get\(r\.id\); return !!s && Number\(s\.lastUserAt\) > 0; \} \}\)/,
     'the open conversations say whether the user wrote in them');
@@ -60,4 +60,11 @@ test("the folder's conversations are told by the test the session list uses, whi
   assert.match(fn, /const inHere = folderTest\(\[folder\(\)\]\);/, "src/folders.js folderTest, on the window's folder");
   assert.ok(!/real\(cwd\) === mine/.test(fn), 'not a comparison of the two paths as strings');
   assert.match(INDEX, /const \{ folderTest \} = require\('\.\.\/src\/folders'\);/);
+});
+
+test("the empty page's list names the engines it asks, and Antigravity is not among them: listing starts agy", () => {
+  const fn = INDEX.slice(INDEX.indexOf('async function folderConversations('), INDEX.indexOf('/* The linked working tree of the window folder'));
+  assert.match(fn, /const quiet = engineRegistry\.ids\(\(d\) => d\.listsQuietly\);/);
+  assert.match(fn, /backend\.listSessions\(\{ engines: running \? \[\.\.\.quiet, 'opencode'\] : quiet \}\)/);
+  assert.deepEqual(require('../../../src/engines/registry').ids((d) => d.listsQuietly), ['claude', 'codex'], 'the engines listed at once: Claude Code and Codex');
 });

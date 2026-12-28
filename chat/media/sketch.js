@@ -10,7 +10,7 @@
  *
  * The rows are offered, as Codex offers them, only where the conversation takes images, while no request or question
  * waits for its answer, and not in a Codex page's goal mode (offered()); they are left out otherwise, not shown off.
- * The sidebar's home page has none: what it sends takes no pictures.
+ * The sidebar's home page has them too, as Codex's blank page has, and makes this the same way (media/home-attach.js).
  *
  * This file is all a page loads of Sketch until Sketch is first opened: it adds no listener and no timer. The editor's
  * files (chat/src/ui/page-files.js SKETCH) are loaded then, from the addresses this file's own script tag names in

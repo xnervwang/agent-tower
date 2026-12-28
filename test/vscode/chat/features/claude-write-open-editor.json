@@ -1,0 +1,17 @@
+{
+  "id": "claude-write-open-editor",
+  "what": "Open in editor on a Claude Code Write's row that shows its whole text, as the Claude Code panel's new look has it: while the Write's request waits the button at the row's right is named Open in editor; once it is declined, its text longer than the row shows, the words 'Open in editor' under its lines stand in for that button with the mouse on the row, and a click on them opens the text the Write would have written in an editor tab of its own titled 'Write plan.txt', and no diff; on the row of a file it made the button is named Open in editor and draws a square with an arrow out of its corner, 16px in the middle of its 24px button in the button's ink, in a dark, a light and a high contrast theme, not Open diff's icon, a click opening what it wrote in a tab titled 'Write notes.md'; the row of a Write that replaced the file, with the lines it changed, keeps Open diff and its diff",
+  "steps": [
+    "claude-write-open-editor"
+  ],
+  "looks": [
+    "claude-write-open-01-declined-dark",
+    "claude-write-open-02-editor",
+    "claude-write-open-03-light",
+    "claude-write-open-04-high-contrast",
+    "claude-write-open-05-replaced"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

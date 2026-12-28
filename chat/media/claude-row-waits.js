@@ -55,13 +55,13 @@
     return waitsWithChange(item) && !!ask && !ask.decided && !!ask.folded;
   }
 
-  /* Whether that row, on page `agent`, has Open diff in its head while it is so freed, as the Claude Code panel's row of
-     an edit or a write has it then: on a Claude Code or OpenCode page, for a change that is an edit or a write, the
+  /* Whether that row, on a page in look `look`, has Open diff in its head while it is so freed, as the Claude Code panel's row of
+     an edit or a write has it then: on a page in the panel look, for a change that is an edit or a write, the
      button being shown as on any other row of a change (claude-open-diff.css), there only while the row's change is
      open under it.
      It opens the request's change, the file being as it was (src/host/tool-diff.js). */
-  function opensDiff(item, ask, agent) {
-    return agent !== 'Codex' && freed(item, ask) && (item.change.kind === 'edit' || item.change.kind === 'write');
+  function opensDiff(item, ask, look) {
+    return look !== 'codex' && freed(item, ask) && (item.change.kind === 'edit' || item.change.kind === 'write');
   }
 
   /* Whether row `entry` of call `item` shows its change as a freed row does once the request its call waited on is

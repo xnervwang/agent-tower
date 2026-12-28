@@ -21,14 +21,15 @@ const vm = require('../../src/ui/view-model');
 const M = require('../../../src/engines/claude/mapper');
 const P = require('../../media/chat.js');
 const CEW = require('../../media/claude-end-words.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const SHEET = rulesOf(read('claude-row-look.css'));
-const CHAT = rulesOf(read('chat.css'));
-const PAGE = read('chat.js');
+const CHAT = rulesOf(chatText.style());
+const PAGE = chatText.script();
 
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const RING = [
   `${PG} .tool.tl:not(.state-done):has(> .tool-head > .tool-state.declined:not(:empty))::before`,
   `${PG} .tool.tl.state-aborted::before`,

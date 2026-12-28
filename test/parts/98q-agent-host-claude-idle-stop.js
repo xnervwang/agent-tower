@@ -66,6 +66,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   };
 
   /* A conversation opened in a tab: opened by the manager, its page attached, `text` sent. */
+  /* Once the host has heard that no window shows conversation `id` any more. */
+  const unshown = (id) => until(() => host.records.has(key(id)) && host.records.get(key(id)).clients.size === 0);
+
   async function inTab(id, text, waitEnd) {
     const r = await manager.open(id);
     if (!r.ok) throw new Error(`the manager could not open ${id}: ${r.error}`);
@@ -92,6 +95,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const liveBefore = ((await rowOf(id)) || {}).live;
       const closedAt = Date.now();
       manager.detach(id, a.panel);
+      await unshown(id);
+      /* A while into the idle time: the program has not been stopped at once. */
       await wait(Math.round(IDLE / 4));
       const soon = [alive(pid), host.records.has(key(id)), host.records.has(key(id)) ? host.records.get(key(id)).clients.size : -1];
       const stopped = await until(() => !alive(pid), IDLE + 8000, 100);
@@ -120,10 +125,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const a = await inTab(id, 'pause long', false);
       const pid = await until(() => pidOf(id), 5000);
       manager.detach(id, a.panel);
-      await wait(1000);
+      await unshown(id);
       const running = [alive(pid), host.records.has(key(id)) ? host.records.get(key(id)).conv.status : 'no record'];
       const over = await until(() => host.records.has(key(id)) && host.records.get(key(id)).conv.status !== 'working', 15000, 50);
-      const endedAt = Date.now();
+      /* The idle time counts from the turn's end, which the engine heard no later than its event says. */
+      const endEv = host.records.has(key(id)) ? host.records.get(key(id)).ring.all().filter((e) => e && e.type === 'turnEnd').pop() : null;
+      const endedAt = endEv && Number(endEv.at) > 0 ? Number(endEv.at) : Date.now();
       const afterTurn = alive(pid);
       const stopped = await until(() => !alive(pid), IDLE + 8000, 100);
       eq([running, !!over, afterTurn, !!stopped, Date.now() - endedAt >= IDLE - 100, host.records.has(key(id))], [[true, 'working'], true, true, true, true, true],

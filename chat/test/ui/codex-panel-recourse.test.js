@@ -358,7 +358,7 @@ function host(deps = {}) {
     send: async (id, text, extra) => { calls.push(['send', id, text, extra]); return { taken: true }; },
     ...deps,
   };
-  /* A notification starts with its time (src/shared/notice-time.js), left off here. */
+  /* A notification starts with its time (../src/notice-time.js), left off here. */
   const vscode = { window: { showErrorMessage: async (m) => { errors.push(String(m).replace(/^\[[^\]]*\] /, '')); } }, workspace: { getConfiguration: () => ({ get: () => undefined }), onDidChangeConfiguration: () => ({ dispose() {} }) } };
   const part = hostTimeline.recoursePage({ onMessage: () => false, dispose() {} }, { vscode, post: (m) => posted.push(m), recourse: recourseDeps });
   return { part, calls, posted, errors };

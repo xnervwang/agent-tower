@@ -1,0 +1,48 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "test:one"
+ },
+ "calls": [
+  {
+   "function": "zone_files",
+   "args": [
+    "{ROOT}/d"
+   ]
+  },
+  {
+   "function": "zone_files",
+   "args": [
+    "{ROOT}/d/"
+   ]
+  },
+  {
+   "function": "zone_files",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "zone_files",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "zone_files",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "zone_files"
+  },
+  {
+   "function": "zone_files",
+   "kwargs": {
+    "directory": "{ROOT}/d"
+   }
+  }
+ ]
+}

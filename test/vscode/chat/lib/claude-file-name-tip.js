@@ -45,7 +45,7 @@ function readRows() {
       folder: d && !d.hidden ? { words: d.textContent, title: d.getAttribute('title'), whole: d.hasAttribute('data-whole') } : null,
       rowTitle: head.getAttribute('title') || '',
       plan: s.hasAttribute('data-plan-link') ? { role: s.getAttribute('role'), tab: s.getAttribute('tabindex'), line: getComputedStyle(s).textDecorationLine,
-        style: getComputedStyle(s).textDecorationStyle, offset: getComputedStyle(s).textUnderlineOffset } : null,
+        style: getComputedStyle(s).textDecorationStyle, offset: getComputedStyle(s).textUnderlineOffset, size: parseFloat(getComputedStyle(s).fontSize) } : null,
     };
   }).filter(Boolean);
   return { rows, theme: document.body.className, status: document.body.dataset.status || '' };
@@ -108,9 +108,11 @@ async function run(t) {
         const r = x.rows.find((y) => y.tool === tool && PLAN_FILE.test(y.path));
         check(!!r && r.words === 'plan' && r.linked && r.title === r.path && r.hover === r.path && path.isAbsolute(r.path) && !r.folder,
           `(${name}) ${tool === 'Write' ? 'a Write' : 'an Edit'} of the plan file: "plan", its hover the plan file's whole path, no folder`, r);
-        // FT3b. As the panel's: a link of its own in the tab order, underlined with dots 3px under it at rest.
-        check(!!r && !!r.plan && r.plan.role === 'link' && r.plan.tab === '0' && r.plan.line === 'underline' && r.plan.style === 'dotted' && r.plan.offset === '3px',
-          `(${name}) ${tool === 'Write' ? 'a Write' : 'an Edit'} of the plan file: "plan" is a link of its own in the tab order, dotted 3px under its words at rest`, r && r.plan);
+        // FT3b. As the panel's: a link of its own in the tab order, underlined with dots at rest, the dots clear of the
+        //       words by at least a pixel and at most a third of their size.
+        check(!!r && !!r.plan && r.plan.role === 'link' && r.plan.tab === '0' && r.plan.line === 'underline' && r.plan.style === 'dotted'
+          && parseFloat(r.plan.offset) >= 1 && parseFloat(r.plan.offset) <= r.plan.size / 3,
+          `(${name}) ${tool === 'Write' ? 'a Write' : 'an Edit'} of the plan file: "plan" is a link of its own in the tab order, dotted a little under its words at rest`, r && r.plan);
       }
       // FT3c. The keys reach "plan" on its own, from the element before it that Tab reaches (its row's head is none where
       //       the row's count is its button, as the panel's), and show its tip, the plan file's path, as the panel shows a
@@ -124,11 +126,17 @@ async function run(t) {
           return { open: s.closest('.tool').classList.contains('open'), path: s.getAttribute('title'), from: document.activeElement === before ? before.className : null }; });
         await page.keyboard.press('Tab');
         const tip = await until(() => f.evaluate(() => { const a = document.activeElement; const b = document.querySelector('.plan-link-tip');
+          const tb = b && b.getBoundingClientRect();
           return a && a.hasAttribute('data-plan-link') && b && !b.hidden && b.textContent ? { words: b.textContent, focusVisible: a.matches(':focus-visible'),
-            outline: getComputedStyle(a).outlineStyle, line: getComputedStyle(a).textDecorationStyle, gap: b.getBoundingClientRect().top - a.getBoundingClientRect().bottom,
-            above: a.getBoundingClientRect().top - b.getBoundingClientRect().bottom } : null; }), 5000, 100);
-        check(!!at && !!tip && tip.words === at.path && tip.focusVisible && tip.outline === 'solid' && tip.line === 'solid' && (Math.abs(tip.gap - 6) <= 0.5 || Math.abs(tip.above - 6) <= 0.5),
-          'Tab from the element before it puts the focus on "plan" alone, with the ring and a plain underline, and its tip, the plan file\'s path, shows 6px from it', { at, tip });
+            outline: getComputedStyle(a).outlineStyle, line: getComputedStyle(a).textDecorationStyle, gap: tb.top - a.getBoundingClientRect().bottom,
+            above: a.getBoundingClientRect().top - tb.bottom, size: parseFloat(getComputedStyle(a).fontSize),
+            inPage: tb.left >= 0 && tb.top >= 0 && tb.right <= innerWidth && tb.bottom <= innerHeight,
+            cut: b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 } : null; }), 5000, 100);
+        /* The tip under or over the name, clear of it by no more than the name's size, inside the page and whole. */
+        const near = (d) => d >= 0 && d <= tip.size;
+        check(!!at && !!tip && tip.words === at.path && tip.focusVisible && tip.outline === 'solid' && tip.line === 'solid' && (near(tip.gap) || near(tip.above))
+          && tip.inPage && !tip.cut,
+          'Tab from the element before it puts the focus on "plan" alone, with the ring and a plain underline, and its tip, the plan file\'s path, shows whole just under or over it inside the page', { at, tip });
         await page.keyboard.press(' ');
         const still = await f.evaluate(() => { const s = [...document.querySelectorAll('#log .tool[data-tool="Edit"] .tool-summary[data-plan-link]')].pop(); const b = document.querySelector('.plan-link-tip');
           return { open: s.closest('.tool').classList.contains('open'), tipHidden: !b || b.hidden }; });

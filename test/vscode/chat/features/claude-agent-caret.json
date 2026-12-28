@@ -1,0 +1,13 @@
+{
+  "id": "claude-agent-caret",
+  "what": "A Claude Code Agent row whose subagent has ended shows one caret after its title, clear of its last letter, while the row is open or pointed at, and none while it is closed with the pointer away; on pages 300 pixels wide and as wide as the editor area, in a dark and a light theme",
+  "steps": [
+    "claude-tail-rows"
+  ],
+  "looks": [
+    "ctr5-claude-agent-caret"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

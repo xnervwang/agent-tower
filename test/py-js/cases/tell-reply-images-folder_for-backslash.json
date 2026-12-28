@@ -1,0 +1,33 @@
+{
+ "module": "tell-reply-images",
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}\\cfg\\",
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "calls": [
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "transcript_path": "{ROOT}/projects/-work-repo/5e000000-0000-0000-0000-0000000000a1.jsonl",
+     "cwd": "/work/repo",
+     "permission_mode": "default",
+     "prompt": "show me a chart"
+    }
+   ]
+  },
+  {
+   "function": "folder_for",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-0000000000a1",
+     "cwd": "C:\\Users\\u\\repo"
+    }
+   ]
+  }
+ ]
+}

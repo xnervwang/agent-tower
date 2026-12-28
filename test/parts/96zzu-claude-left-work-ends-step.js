@@ -7,8 +7,8 @@
  * The window step t7-bg-ends (test/vscode/chat/lib/t7-bg-ends.js) and its stand-in turn give the engine what it reads
  * on every system: the worker's Bash command is one whose session id the engine takes (background.js workerIdsIn(),
  * the only way off Linux), the launch's output names the session's job (launchesIn()), and the notice the step waits
- * for is the one the engine writes for a session that failed (notices.js noticeText()). The step is in the steps' table
- * and in ui-features.json.
+ * for is the one the engine writes for a session that failed (notices.js noticeText()). The step has its file in steps/
+ * and is in a feature of features/.
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,7 +34,6 @@ module.exports = async ({ eq, root }) => {
   eq(!!news && text.includes(news[1]) && text.includes(ENDS.session.job), true, 't7-bg-ends: and that says what the engine says of a failed claude --bg session, with its job');
 
   const { NEEDS } = require(path.join(chat, 'lib', 'steps.js'));
-  const features = JSON.parse(fs.readFileSync(path.join(chat, 'ui-features.json'), 'utf8'));
-  const list = Array.isArray(features) ? features : features.features || [];
-  eq(['t7-bg-ends' in NEEDS, list.some((f) => (f.steps || []).includes('t7-bg-ends'))], [true, true], 't7-bg-ends: the step is in the steps\' table and in ui-features.json');
+  const list = require(path.join(chat, 'lib', 'features.js')).load();
+  eq(['t7-bg-ends' in NEEDS, list.some((f) => (f.steps || []).includes('t7-bg-ends'))], [true, true], 't7-bg-ends: the step has its file in steps/ and is in a feature of features/');
 };

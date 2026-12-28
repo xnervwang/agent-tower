@@ -8,7 +8,7 @@
  * one Cmd+Esc from the editor goes back to (focusInput) and the one the editor's commands add a reference to
  * (insertAtMention), on every agent's page, as Claude Code's panel goes back to the chat it was used in last. With the
  * chat sidebar and a chat tab both open, a click into the sidebar's page after the tab came to the front makes the
- * sidebar's page that one, and a click into the tab's page gives it back to the tab.
+ * sidebar's page that one, and a click into the tab's page makes the tab's page that one again.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -103,7 +103,7 @@ test('Cmd+Esc from the editor and Add to chat go to the page that took the keybo
   assert.deepStrictEqual({ tab: count(tab, 'compose') - composed.tab, side: count(side, 'compose') - composed.side }, { tab: 0, side: 1 },
     'the editor\'s reference goes to the sidebar\'s page');
 
-  // A click into the tab's page.
+  // The user clicks into the tab's page.
   tab.fromPage({ type: 'pageFocused' });
   tab.fromPage({ type: 'pageBlurred' });
   await settle();

@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "usage: resources.<script> plan list [-h]\n\n<masked>\n  -h, --help  show this help message and exit\n"
+}

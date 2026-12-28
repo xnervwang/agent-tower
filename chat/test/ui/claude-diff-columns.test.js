@@ -18,10 +18,11 @@ const DC = require('../../media/claude-diff-columns.js');
 const WF = require('../../media/claude-whole-file.js');
 const { fakeEl, findAll } = require('./codex-fake-page');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 const rows = (...nums) => nums.map(([k, o, n]) => ({ k, t: 'x', ...(o ? { o } : {}), ...(n ? { n } : {}) }));
 
@@ -138,7 +139,7 @@ test('a page without the module, and a check that runs drawChange alone, set no 
 });
 
 test('the page takes the module on a Claude Code or OpenCode page, marks the rows that keep the room, and loads it before chat.js', () => {
-  assert.match(PAGE, /const DC = AGENT !== 'Codex' && window\.ClaudeDiffColumns \? window\.ClaudeDiffColumns : null;/);
+  assert.match(PAGE, /const DC = LOOK === 'panel' && window\.ClaudeDiffColumns \? window\.ClaudeDiffColumns : null;/);
   assert.match(PAGE, /const digits = whole \? whole\.digits : typeof DC !== 'undefined' && DC \? DC\.digitsOf\(change\) : 0;\n\s*if \(digits\) list\.style\.setProperty\('--digits', String\(digits\)\);/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('not-applied', !!CD && !!change && CD\.rowNotApplied\(item\)\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*entry\.diffBox\.classList\.toggle\('keeps-room', !!DC && !!change && DC\.keepsNumberRoom\(item, !!CD && CD\.rowNotApplied\(item\)\)\);/,
     "the call's row marks its box as it marks it not applied");
@@ -157,7 +158,7 @@ function rulesOf(css) {
 }
 const RULES = rulesOf(CSS);
 const ruleOf = (selector) => (RULES.find((r) => r.selector === selector) || {}).decl;
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 
 test('the sheet lays out the columns as the panel\'s new look does, on every page but Codex\'s', () => {
   assert.deepEqual(ruleOf(`${P} .diff-rows`), { '--digits': '0' }, 'no number column unless the page sets one');

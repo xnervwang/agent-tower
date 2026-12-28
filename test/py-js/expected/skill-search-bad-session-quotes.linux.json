@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 2,
+ "stderr": "usage: skill-search.<script> <session id> <keyword> ...\n'it\\'s \"quoted\"\\\\' is not a session id.\n",
+ "stdout": ""
+}

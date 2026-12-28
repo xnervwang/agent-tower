@@ -1,0 +1,27 @@
+{
+  "module": "proc_alive",
+  "env": { "AGENT_WORK_PLAN_PID_DOMAIN": "linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]" },
+  "calls": [
+    { "function": "pid_domain" },
+    { "function": "pid_domain" },
+    { "function": "machine_name" },
+    { "function": "machine_name", "args": [null] },
+    { "function": "here", "args": [null] },
+    { "function": "here", "args": [""] },
+    { "function": "here", "args": ["linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]"] },
+    { "function": "here", "args": ["linux:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:pid:[4026531836]"] },
+    { "function": "here", "args": ["darwin:macbook.local"] },
+    { "function": "here", "args": [123] },
+    { "function": "here", "args": [true] },
+    { "function": "here", "args": [["linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]"]] },
+    { "function": "here", "args": [{ "domain": "linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]" }] },
+    { "function": "claude_record_elsewhere", "args": [null] },
+    { "function": "claude_record_elsewhere", "args": [""] },
+    { "function": "claude_record_elsewhere", "args": ["linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]"] },
+    { "function": "claude_record_elsewhere", "args": ["linux:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:pid:[4026531836]"] },
+    { "function": "claude_record_elsewhere", "args": ["darwin:macbook.local"] },
+    { "function": "claude_record_elsewhere", "args": [0] },
+    { "function": "claude_record_elsewhere", "args": [false] },
+    { "function": "claude_record_elsewhere", "args": [["linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]"]] }
+  ]
+}

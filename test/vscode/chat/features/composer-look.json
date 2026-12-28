@@ -1,0 +1,30 @@
+{
+  "id": "composer-look",
+  "what": "The message box on each agent's page as the Claude Code panel's new look draws its own, at the width the panel was measured at, in a dark, a light and a high contrast theme: its ground the page's raised surface, its edge at rest 1px of the page's mark (the colour of its part of the extension's icon) 30% into that surface, the contrast border in high contrast, no shadow, corners of 12px; with the focus in it the edge in the mode's colour, Claude's orange (its clay in a light theme) on a Claude Code page, OpenCode's blue (a deeper blue in a light theme) on an OpenCode page, the extension icon's green (its deep green in a light theme) on a Codex page, and the theme's accent in high contrast, which rings it 2px; on a Claude Code page the text colour with edits accepted, the accent in plan mode with 30% of it in the edge at rest, the panel's error red with permissions bypassed; and the context ring with 6% of the window in use on a Claude Code or OpenCode page, as the panel draws its ring: 1.75px strokes on a 6px circle, the track the text colour at 16% (the contrast border 0.75px in high contrast), the share 6 hundredths of the circle from the top with flat ends in Claude's orange (its clay in a light theme) or the box's own edge colour. A Claude Code conversation starts in Manual mode for the step, so that no auto mode line is docked over its box; that line docked over the box has the box's edge at rest along its top and sides and, with the focus in the box, the box's edge then (outside high contrast), its top corners 12px and no bottom edge, the box under it square at its top",
+  "steps": [
+    "composer-look"
+  ],
+  "looks": [
+    "composer-look-01-claude-dark",
+    "composer-look-02-claude-dark-rest",
+    "composer-look-03-claude-dark-plan",
+    "composer-look-04-claude-light",
+    "composer-look-05-claude-hc",
+    "composer-look-06-codex-dark",
+    "composer-look-07-codex-light",
+    "composer-look-08-codex-hc",
+    "composer-look-09-opencode-dark",
+    "composer-look-10-opencode-light",
+    "composer-look-11-opencode-hc"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newOpenCodeConversation"
+  ],
+  "views": []
+}

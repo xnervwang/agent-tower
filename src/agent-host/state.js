@@ -11,12 +11,14 @@
  *
  *   { format: 1, instanceId, pid, version, protocol, startedAt, at,
  *     conversations: { "<engine>:<id>": { engine, id, state, waitingFor?, pending?, title, cwd, attached,
- *                                         lastActiveAt, lastReplyAt?, quietAt?, lastTurnByUser?, standby?, empty?, endedWork? } } }
+ *                                         lastActiveAt, lastReplyAt?, quietAt?, lastTurnByUser?, lastTurnBySupervisor?,
+ *                                         standby?, empty?, endedWork?, failed? } } }
  *
  * `state` is 'working', 'waiting' (on a permission request or a question: waitingFor { kind, tool }), 'background'
  * (the turn is over and background work goes on, listed in pending) or 'stopped'.
  * `lastTurnByUser` is false, and only then given, when the turn that ended last had no message from the user and one
- * from another conversation or a notice (chat/src/host/turn-owner.js). `quietAt`, given only then, is when the turn
+ * from another conversation or a notice (chat/src/host/turn-owner.js). `lastTurnBySupervisor` is true, and only then
+ * given, when the only messages of the user's in that turn were a supervisor's messages for the user. `quietAt`, given only then, is when the turn
  * that ended last ended, when it answered with quiet replies only (chat/src/host/quiet-turn.js); `lastReplyAt` then
  * leaves that reply out. `standby` is true, and only then given, for one made for a page that waits for its first
  * message, with no thread (host.js standsBy): no conversation yet, which the windows' lists leave out (alive.js).
@@ -24,6 +26,8 @@
  * windows' lists leave it out while no window shows it (`attached` 0), and name it a new conversation while one does.
  * `endedWork`, given only when there is some, is the background work the conversation started that ended without
  * finishing, [{ key, running: false, why }] (src/supervisors/turn-ends.js), for the supervisors' notices of a window.
+ * `failed`, given only then, says its latest turn ended with an error, { at, error }: when the host heard that turn's
+ * end and the first line of its error's message (turn-ends.js createFailedTurns), for the same notices.
  */
 const fs = require('fs');
 const path = require('path');

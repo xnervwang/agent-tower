@@ -1,0 +1,14 @@
+{
+  "id": "claude-context-model-switch",
+  "what": "A Claude Code conversation moved from the model list to a model whose window differs, as between a model and its [1m] version: the program switches and says its window, and the ring, the box over it and the Context usage dialog's head count in the new window at once, with no message sent, as do the figures under the next reply; back on the first model they count in its window again",
+  "steps": [
+    "t4-context-switch"
+  ],
+  "looks": [
+    "t4ctx-switch-hover",
+    "t4ctx-switch-dialog"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

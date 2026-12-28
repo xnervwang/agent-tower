@@ -1,0 +1,14 @@
+{
+  "id": "side-sketch-official",
+  "what": "Sketch on Codex's own side bar, in a VS Code with only that extension, on a new chat's page: its \"+\" (Add files and more) open with Sketch among its rows, and \"/ske\" typed finding Sketch, each pictured beside the chat sidebar's Sketch",
+  "steps": [
+    "side-sketch-official"
+  ],
+  "looks": [
+    "side-sketch-official-01-codex",
+    "side-sketch-official-02-codex"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

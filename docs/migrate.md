@@ -25,7 +25,7 @@ Agent Tower keeps its chat pages' files in `~/.agent-tower-chat`, or in `AGENT_T
 
 When the copy finishes, a notice like this one appears: `Agent Tower has copied over what the extensions it replaces kept on this machine: the work plans of 2 Claude Code and 1 Codex conversations. A backup of everything as it was is in ~/.agent-tower-migration/<time>.`
 
-The notice counts only the conversation work plans that Agent Tower copied. The old extensions also recorded a name for every conversation they listed, with or without a plan. Agent Tower copies those names too. For conversations where it copied only the name, you see a separate count such as `the names of 40 conversations`.
+The notice counts only the conversation work plans that Agent Tower copied. The old extensions recorded a name for every conversation they listed, with or without a plan, and Agent Tower copies those names as well. Conversations that got only a name have their own count, such as `the names of 40 conversations`.
 
 ![The notice that says what Agent Tower copied from the extensions it replaces and asks whether to uninstall them](../images/shots/migrate-notice.png)
 
@@ -73,7 +73,7 @@ To open the conversation from outside, replace `xnervwang.claude-code-plus` with
 
 ## If there is nothing to copy
 
-Agent Tower shows a warning that names the old extensions installed and enabled where it runs. You also see this warning if you install Agent Tower and an old extension together on a machine where the old extension has no data yet. Agent Tower does not copy the files that OpenCode Agent Plus writes for itself when it starts: its work plan settings (`plans/config.json`) and its window records (`plans/windows/`).
+Agent Tower shows a warning that names the old extensions installed and enabled where it runs. If you install Agent Tower and an old extension together on a machine where that extension has no data yet, you also see this warning. Agent Tower does not copy the files that OpenCode Agent Plus writes for itself when it starts: its work plan settings (`plans/config.json`) and its window records (`plans/windows/`).
 
 **Uninstall Them** works as it does [after a copy](#choose-whether-to-keep-the-old-extensions). If an uninstall fails, a warning shows the error VS Code reported. **Show in Extensions** opens that extension in the **Extensions** view.
 
@@ -87,7 +87,7 @@ Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBud
 
 If you're switching from Agent Plus to Agent Tower, all 22 Agent Plus commands have the same names in Agent Tower except for the prefix: `agentPlus.` becomes `agentTower.`. The same change applies to the context keys your Agent Plus keyboard shortcuts use in `when` clauses.
 
-When Agent Tower copies data from the extensions it replaces, it also checks each `keybindings.json` in the VS Code user folders on that machine, for the default profile and each additional profile. In any shortcut that names an Agent Plus command or context key, Agent Tower replaces `agentPlus.` with `agentTower.` wherever it appears in the command, the `when` clause, or the command's arguments. It leaves comments, other shortcuts, and files with no matching shortcuts unchanged. The backup in `~/.agent-tower-migration/<time>/` contains the original version of each changed file. The notice about what Agent Tower copied includes the number of shortcuts it changed.
+When Agent Tower copies data from the extensions it replaces, it also checks each `keybindings.json` in the VS Code user folders on that machine, for the default profile and each additional profile. In any shortcut that names an Agent Plus command or context key, Agent Tower replaces `agentPlus.` with `agentTower.` wherever it appears in the command, the `when` clause, or the command's arguments. If Agent Plus is still installed, the changed shortcuts run Agent Tower's commands, not Agent Plus's. It leaves comments, other shortcuts, and files with no matching shortcuts unchanged. The backup in `~/.agent-tower-migration/<time>/` contains the original version of each changed file. The notice about what Agent Tower copied includes the number of shortcuts it changed.
 
 If Agent Tower finished copying your data before it included this step (for example, with Agent Tower 1.1.0), it updates your shortcuts once at its next start, saves the original files in a separate backup under `~/.agent-tower-migration/`, and shows a notice with the number of shortcuts it changed.
 
@@ -131,8 +131,6 @@ On first startup, Agent Tower copies the settings you changed in Claude Code Plu
 | `foldedMessageLines` | `agentTower.chat.foldedMessageLines` |
 | `supervisorBadgeLanguage` | `agentTower.chat.supervisorBadgeLanguage` |
 | `reopenDroppedTabs` | `agentTower.chat.reopenDroppedTabs` |
-| `rememberModelPerConversation` | `agentTower.chat.rememberModelPerConversation` |
-| `rememberEffortPerConversation` | `agentTower.chat.rememberEffortPerConversation` |
 | `sessionPinsMarginDays` | `agentTower.sessions.claudeCleanupMarginDays` |
 | `workPlan` | `agentTower.chat.workPlan` |
 | `conversationBrief` | `agentTower.chat.conversationBrief` |
@@ -162,7 +160,7 @@ Agent Tower skips `show.contextMeter` and `hideBackgroundSessions` because those
 | Token mode | [Token costs](token-costs.md) |
 | Agent Plus's session list, which Claude Code Plus used | The [Conversations sidebar](conversations.md) |
 | Kept from Claude Code's cleanup | `agentTower.sessions.claudeCleanupMarginDays` ([Archive and delete conversations](archive-and-delete.md#claude-codes-own-cleanup-of-old-conversations)) |
-| Status dots on tabs, notices of waits, the unread envelope | [The chat tab's icon](chat.md#a-chat-tabs-icon), and [Notifications and the status bar](notifications.md) |
+| Status dots on tabs, notices of waits, the unread bell | [The chat tab's icon](chat.md#a-chat-tabs-icon), and [Notifications and the status bar](notifications.md) |
 | Tabs back after a restart | `agentTower.chat.reopenDroppedTabs` |
 | Agent map, detached commands, background sessions, scheduled prompts, workers | [Background work](claude.md#background-work) |
 | Steward | [Supervisor panel](supervisor.md) |
@@ -173,7 +171,9 @@ On its first start, Agent Tower backs up every file it is about to change to `~/
 
 ### What is different from Codex Plus
 
-You'll find the Codex Plus session list in the Conversations sidebar, where you see conversations from all agents in one list. To start a Codex conversation in the sidebar, use **New Chat in ChatGPT Sidebar**. This is the Codex extension's name for the command that Codex Plus calls **New Codex Conversation in the Sidebar**.
+You'll find the Codex Plus session list in the Conversations sidebar, where you see conversations from all agents in one list.
+
+To start a Codex conversation in the **Agent Tower Chat** view, select Codex on the **New** bar at the top of the **Conversations** sidebar and click **New in sidebar**. You can also press Ctrl+N (Cmd+N on macOS) in the message box of a Codex conversation in an Agent Tower chat tab. The shortcut runs Agent Tower's **New Chat in ChatGPT Sidebar** command. OpenAI's Codex extension uses the same title, while Codex Plus called it **New Codex Conversation in the Sidebar**.
 
 Agent Tower draws the chat page itself and leaves the Codex extension's files unchanged, so it has no Codex Plus patch commands. It also has no **Check for Codex Updates** command and does not measure how long a Codex page takes to open.
 
@@ -220,7 +220,7 @@ In Agent Tower, OpenCode and Claude Code conversations share a chat page. The co
 | A rewind asks for confirmation in a VS Code dialog | It asks at the top of the chat page and quotes the message; a VS Code dialog asks only when the page cannot |
 | Clicking a subagent's card in the Agent map scrolls to the call that started it | Clicking a subagent's or a background command's card opens its details in the [Agent map](chat.md#agent-map). A subagent's card shows its latest step (`Working` before its first), how long it has run and its tokens, updated every second; the conversation's own card reads `Main agent · <model> · <tokens> tokens in context` |
 | The copy of your current message pinned at the top folds to `agentTower.chat.foldedMessageLines` | It shows two lines; **Show more of the message** unfolds it to that height |
-| A dot marks each line of a reply, with a line from the first dot to the last | Reply text has no dot, a short line just before a tool call included, so text you have read doesn't move when the call comes; a line joins only the tool calls and requests that follow one another |
+| A dot marks each line of a reply, with a line from the first dot to the last | Reply text has no dot, except in a Claude Code conversation a short one-line remark the model makes just before a tool call, which has a grey dot, as in the Claude Code panel; a line joins only the tool calls, requests and remarks that follow one another, and runs on past a notice or a subagent's report between two of them |
 | A date line sits above the first message of each day | There is none above the conversation's first message, only where the day changes |
 | A finished edit row is folded, and unfolds into red and green lines in one column | It starts unfolded, and a change that deletes lines shows the two versions side by side |
 | A compaction shows `Compacting the conversation…` | It shows `Compacting conversation` |
@@ -233,7 +233,7 @@ Agent Tower copies each `opencodeAgentPlus.*` setting you changed to the setting
 | Setting | In Agent Tower |
 | --- | --- |
 | `opencodeAgentPlus.loadRestoredTabs` | Not copied: Agent Tower has no such setting |
-| `opencodeAgentPlus.model` | Copied as the model new OpenCode conversations start with, not to `agentTower.chat.model`. Copied only if it names an OpenCode model, not a `claude/...` or `codex/...` one, and you haven't chosen an OpenCode model in Agent Tower |
+| `opencodeAgentPlus.model` | Copied as the model new OpenCode conversations start with (the one used last), not to `agentTower.chat.openCodeNewConversationModel`. Copied only if it names an OpenCode model, not a `claude/...` or `codex/...` one, and you haven't chosen an OpenCode model in Agent Tower |
 
 The copied model doesn't change which agent **New Conversation** starts.
 
@@ -267,7 +267,7 @@ If you have the Claude Code or Codex extension installed, Agent Tower runs the `
 
 The **Conversations** sidebar lists this workspace's Claude Code and Codex conversations, including those you started in either extension's panel. Select a conversation to continue it in an Agent Tower chat page.
 
-A conversation can be open in only one place at a time. If the agent's own panel, a terminal or another VS Code window has it open, the chat tab says so. Close it there, then select **Retry** to [open the conversation in the chat tab](chat.md#open-a-conversation). If a Claude Code chat tab can identify which panel, terminal or window has the conversation, the tab opens it automatically when you close it there.
+A conversation can be open in only one place at a time. If the agent's own panel, a terminal or another VS Code window has it open, the chat tab says so. Close it there, then select **Try again** (**Retry** for Codex) to [open the conversation in the chat tab](chat.md#open-a-conversation). If a Claude Code chat tab can identify which panel, terminal or window has the conversation, the tab opens it automatically when you close it there.
 
 When a window starts, VS Code may reopen conversations in Claude Code's panel or Codex's page. The first time Agent Tower starts in such a window, it asks `Open these conversations in Agent Tower?` The prompt shows how many conversations are open and how many are running a turn. You see this prompt once per workspace, with one exception.
 

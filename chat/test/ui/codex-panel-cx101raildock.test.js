@@ -9,18 +9,20 @@
  * Codex's own question there is exactly as wide as the box (codex-chrome.css), not the width an open request in the log
  * takes over the log's right padding. Where the rail has no room over the bar (a short page with a tall request),
  * rail-over.js marks the bar and the rail rail-by, and the rail is hidden while the request waits, as on every agent's
- * page (claude-row-look.css): the bar's contents and its background keep the width they have with room. The window
- * step cx-railcard checks the same layout with document.elementFromPoint, on pages in a tab and in the side bar, in a
- * short window 600 pixels high.
+ * page (claude-row-look.css): the bar's contents and its background keep the width they have with room. With no request
+ * yet, the timeline's rail, which the page measures once it has drawn a whole view, is hidden where it reaches into the
+ * bar. The window step cx-railcard checks the same layout with document.elementFromPoint, on pages in a tab and in the
+ * side bar, in a short window 600 pixels high, and float-cover the rail of a page that has shown no request.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'chat.css');
+const CSS = chatText.style();
 const CHROME = read('media', 'codex-chrome.css');
 /* Comments taken out, since one may name a class a rule elsewhere keys on. */
 const CHROME_RULES = CHROME.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -37,8 +39,8 @@ function value(body, prop) {
   return all.length ? all[all.length - 1][1].replace(/\s+/g, ' ').trim() : null;
 }
 
-const BAR_BY = 'body[data-agent="Codex"] #bottom.rail-by';
-const ASK_IN_DOCK = 'body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled)';
+const BAR_BY = 'body[data-look="codex"] #bottom.rail-by';
+const ASK_IN_DOCK = 'body[data-look="codex"] #dock > .question.cc-ask.docked:not(.settled)';
 
 test("Codex's own question over the message box is as wide as the box, like the tabbed question card chat.css docks there on every page", () => {
   assert.equal(value(rule(CHROME, ASK_IN_DOCK), 'width'), '100%', "a question of Codex's own in the dock is the dock's width");
@@ -133,9 +135,11 @@ test('a request in the message box\'s place: the bar and the rail take rail-by w
     assert.equal(s.bar.classList.contains('rail-by'), true);
     assert.equal(s.rail.classList.contains('rail-by'), true);
     card.classList.add('settled');
+    /* Answered, the request leaves the bar, which is as high as the message box again. */
+    g.barTop = 400;
     t.paintItem({ el: card, railAsk: true }, { kind: 'question', requestId: 'q1', decision: 'accept' });
     assert.equal(s.bar.classList.contains('rail-by'), false, 'answered, neither is marked');
-    assert.equal(s.rail.classList.contains('rail-by'), false, 'and the rail comes back');
+    assert.equal(s.rail.classList.contains('rail-by'), false, 'and the rail comes back, with room over the bar');
   } finally {
     done();
   }
@@ -164,6 +168,29 @@ test('the bar is not marked with the request in the log, or with no rail on the 
   } finally {
     done();
   }
+});
+
+test('with no request yet, the timeline\'s rail measured once the page has drawn a whole view is hidden where it reaches into the bar, and shows once it fits', () => {
+  /* A window too short for the rail: it ends at 230, past the bar's top at 150. The bar stands over the rail, as on a
+     Codex page (chat.css #bottom z-index 20, the rail's 6), so the rail has room only down to 4px over the bar's top. */
+  const g = { railBottom: 230, barTop: 150 };
+  const s = stage([], g);
+  global.getComputedStyle = (n) => ({ paddingTop: n === s.bar ? '24px' : '0px', zIndex: n === s.rail ? '6' : '20' });
+  try {
+    const t = timeline();
+    assert.equal(typeof (t.rail && t.rail.measure), 'function', 'the timeline gives its rail, a RailOver, to the page');
+    /* The page's reset, once the view's rows are drawn (chat.js gives the timeline's rail to reset-dock.js). */
+    const R = require('../../media/reset-dock.js');
+    R.create({ rail: t.rail }).after();
+    assert.equal(s.rail.classList.contains('rail-by'), true, 'the page has painted no request: the rail is hidden all the same');
+    assert.equal(s.bar.classList.contains('rail-by'), false, 'the bar, which holds no request, is not marked');
+    g.barTop = 400;
+    s.fire();
+    assert.equal(s.rail.classList.contains('rail-by'), false, 'the window grown: the rail shows again, its sizes followed from that measure');
+  } finally {
+    done();
+  }
+  assert.match(chatText.script(), /rail: RO \|\| \(CT && CT\.rail\) \|\| null/, 'chat.js gives the timeline\'s rail to its reset on a Codex page');
 });
 
 test("the settings card's input box is 7rem wide at most, and narrower in a card without room for 7rem", () => {

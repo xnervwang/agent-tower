@@ -31,6 +31,13 @@ body[data-agent="Claude Code"] #log > .permission:not(.settled) {
   margin-bottom: calc(var(--cc-card-gap) - var(--fade) + var(--cc-bar-rest, 0px) - 1px);
   box-shadow: var(--cc-card-shadow), 0 var(--cc-card-gap) 0 var(--cc-card-gap) var(--page-bg);
 }
+/* Requests waiting at once all come last in the log (chat-log.css), one after the other. Only the last stands on the
+   bar's strip: one with another waiting under it (media/claude-card-gap.js marks it) ends the gap over that one, in
+   whichever state it is, so that at the log's end the next one is not laid over its lower part. */
+body[data-agent="Claude Code"] #log > .permission[data-cc-card-next]:not(.settled),
+body[data-agent="Claude Code"] #log > .permission[data-cc-card-next][data-card-state]:not(.settled) {
+  margin-bottom: var(--cc-card-gap);
+}
 /* A high contrast theme's card has no shadow of its own (claude-look.css --cc-card-shadow), only the ground. */
 body.vscode-high-contrast[data-agent="Claude Code"] #log > .permission:not(.settled) {
   box-shadow: 0 var(--cc-card-gap) 0 var(--cc-card-gap) var(--page-bg);
@@ -40,4 +47,19 @@ body[data-agent="Claude Code"] #bottom.cc-holds-card {
 }
 body[data-agent="Claude Code"] #bottom.cc-holds-card #toBottom {
   bottom: calc(var(--float-h, var(--fade)) + var(--cc-bar-rest, 0px) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + 8px);
+}
+
+/* An OpenCode page holds its request card or question waiting in the log right on the bar (chat.css .permission and
+   .question, sticky on the log's bottom padding, which is the bar's height), with no gap of its own: the card's foot is
+   --float-h over the page's foot. media/claude-card-gap.js marks the bar and gives the button the card's height there
+   too, and the button stands 8px over the card, as the panel's stands over its stack, not on the card's lower edge. */
+body[data-agent="OpenCode"] #bottom.cc-holds-card #toBottom {
+  bottom: calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + 8px);
+}
+
+/* A Codex page holds its approval or plan waiting in the log the same way (chat.css), over the bar, which then shows
+   Work locally with the message box hidden under the card (codex-chrome.css): the card's foot is --float-h over the
+   page's foot there too, the bar's height without the box. The button stands 8px over the card. */
+body[data-look="codex"] #bottom.cc-holds-card #toBottom {
+  bottom: calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + 8px);
 }

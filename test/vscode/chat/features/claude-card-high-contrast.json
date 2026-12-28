@@ -1,0 +1,16 @@
+{
+  "id": "claude-card-high-contrast",
+  "what": "Claude Code's cards in a high contrast theme as the Claude Code panel's new look draws them there: an Edit's -N in the panel's error ink in the dark one; the row of the menu of places with the focus on the list's hover fill inside a ring of the focus colour; the question card's answers 2px apart and 5px over and under each, their round buttons 18px and framed by the contrast border, the picked one filled with the main button's colour round a dot; and, in every theme, a click on an answer leaving the focus on it with the answer ringed, not its round button (2px of the focus colour, 1px of the quiet ink in a dark or light theme), the focus going on to the next question's first answer",
+  "steps": [
+    "claude-hc"
+  ],
+  "looks": [
+    "claude-hc-01-edit",
+    "claude-hc-02-places",
+    "claude-hc-03-question",
+    "claude-hc-04-question-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

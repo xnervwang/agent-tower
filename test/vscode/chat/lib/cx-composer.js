@@ -580,10 +580,12 @@ async function pageStep(t) {
   check(!!rest && rest.effort !== rest.name && !!hot && hot.effort === hot.name && !!open && open.open && open.effort === open.name && !!shut && !shut.open && shut.effort === rest.effort,
     "the model button's effort is in the quiet ink at rest, and takes the colour of the model's name under the pointer and while the model's menu is open, as on a Claude Code page", { rest, hot, open, shut });
 
-  /* Narrows the page to a 262-pixel side bar. There the Claude Code panel keeps its information, Focus view and sound
-     buttons on the buttons' line under the model's name, and this page should too, with IDE context moved up to the
-     model's line (where the panel puts its selection chip) and the context ring after the model's name when the
-     buttons' line has no room for it. */
+  /* Narrows the page to a 262-pixel side bar. There the buttons stay on one line under the model's name, with IDE
+     context moved up to the model's line (where the Claude Code panel puts its selection chip) and the context ring
+     after the model's name when the buttons' line has no room for it. Each of this extension's own buttons the page has
+     (information, Focus view and sound) is on the buttons' line or, where that line has no room for
+     them, in the … button's menu with the … button in the row (composer-fit.js fold): none is left out of the row
+     without a place in that menu. */
   const narrowRow = await until(() => chat.evaluate(async (w) => {
     const html = document.documentElement;
     html.style.width = `${w}px`;
@@ -600,15 +602,19 @@ async function pageStep(t) {
     }
     const b = box.getBoundingClientRect();
     const past = [...tools.children].filter((x) => shown(x) && (x.getBoundingClientRect().right > b.right + 1)).map(name);
-    const out = { w, tools: Math.round(tools.clientWidth), lowered: tools.dataset.lowered || '', past,
+    /* This extension's own buttons the page has, and those of them in the … button's menu. */
+    const own = ['infoBtn', 'focusBtn', 'sound'].filter((id) => { const e = document.getElementById(id); return !!e && !e.hidden && e.parentElement === tools; });
+    const folded = own.filter((id) => document.getElementById(id).hasAttribute('data-folded'));
+    const out = { w, tools: Math.round(tools.clientWidth), lowered: tools.dataset.lowered || '', past, own, folded,
       lines: lines.sort((a, c) => a.mid - c.mid).map((l) => l.parts.sort((a, c) => a.left - c.left).map((x) => x.what)) };
     const [up, down] = out.lines;
-    return out.lines.length === 2 && up[0] === 'model' && up.every((x) => ['model', 'ring', 'ideCtx'].includes(x)) && down[0] === 'attach'
-      && down[down.length - 1] === 'send' && ['infoBtn', 'focusBtn', 'sound'].every((x) => down.includes(x)) && !past.length ? out : null;
+    const more = out.lines.some((l) => l.includes('toolsMore'));
+    return out.lines.length === 2 && up[0] === 'model' && up.every((x) => ['model', 'ring', 'ideCtx', 'toolsMore'].includes(x)) && down[0] === 'attach'
+      && down[down.length - 1] === 'send' && own.length >= 3 && own.every((x) => down.includes(x) || (folded.includes(x) && more)) && !past.length ? out : null;
   }, 262).catch(() => null), 5000);
-  check(!!narrowRow, 'on a page 262 pixels wide the information, Focus view and sound buttons stay on the buttons\' line under the model\'s name, as on the Claude Code panel; IDE context and the context ring are on the model\'s line, and nothing runs past the box',
-    narrowRow || await chat.evaluate(() => [...document.getElementById('tools').children].filter((e) => e.getClientRects().length).map((e) => `${e.id || e.className} ${Math.round(e.getBoundingClientRect().top)}`)));
-  if (narrowRow) console.log(`  note  page ${narrowRow.w}px (row ${narrowRow.tools}px): lines ${JSON.stringify(narrowRow.lines)}, lowered "${narrowRow.lowered}"`);
+  check(!!narrowRow, 'on a page 262 pixels wide the buttons are on one line under the model\'s name, each of the information, Focus view and sound buttons on it or in the … button\'s menu with the … button in the row; IDE context and the context ring are on the model\'s line, and nothing runs past the box',
+    narrowRow || await chat.evaluate(() => [...document.getElementById('tools').children].filter((e) => e.getClientRects().length).map((e) => `${e.id || e.className} ${Math.round(e.getBoundingClientRect().top)}${e.hasAttribute('data-folded') ? ' folded' : ''}`)));
+  if (narrowRow) console.log(`  note  page ${narrowRow.w}px (row ${narrowRow.tools}px): lines ${JSON.stringify(narrowRow.lines)}, lowered "${narrowRow.lowered}", in the … menu ${JSON.stringify(narrowRow.folded)}`);
   await chat.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; });
 
   /* A long paste, through the clipboard and the key that pastes. */
@@ -914,7 +920,7 @@ async function turn(t) {
   const reply = await until(() => cards().then((r) => (/^The commands were /.test(r.reply) ? r.reply : null)), 15000);
   check(reply === 'The commands were accept, accept, accept.', 'Codex was told Allow once for each of the three', reply);
   await shot('cx-composer-nudge', { features: ['codex approval suggestion'], part: EDITOR,
-    expect: 'In the place of the message box at the foot of the page, a card with round corners: a shield and the grey question "Want fewer approval prompts?", under it "Codex can automatically approve eligible actions while it works. ..." and a "Learn more." link, then under a line two buttons at the right, "Keep manual approvals" with an outline and a blue "Approve for me ⏎" with the focus. The message box itself is not shown, and the log above has no copy of the suggestion.' });
+    expect: 'In the place of the message box at the foot of the page, a card with round corners: a shield and the grey question "Want fewer approval prompts?", under it "Codex can automatically approve eligible actions while it works. ..." and a "Learn more." link, then under a line two buttons at the right, "Keep manual approvals" with an outline and "Approve for me ⏎" filled in Codex\'s green with the focus. The message box itself is not shown, and the log above has no copy of the suggestion.' });
   await chat.evaluate(() => { const b = [...document.querySelectorAll('#dock .cx-nudge-card button')].find((x) => /Keep manual approvals/.test(x.textContent)); if (b) b.click(); });
   const kept = await until(() => chat.evaluate(readNudge).then((n) => (!n.card && !n.boxHidden ? n : null)), 5000);
   check(!!kept && kept.draft === DRAFT && kept.focus === 'input', 'Keep manual approvals puts the message box back with its draft and the focus in it', kept || await chat.evaluate(readNudge));

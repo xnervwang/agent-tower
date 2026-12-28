@@ -1,0 +1,11 @@
+{
+ "module": "resume-work-plan",
+ "calls": [
+  {
+   "get": "COMPACTED"
+  },
+  {
+   "get": "NOT_THE_USER"
+  }
+ ]
+}

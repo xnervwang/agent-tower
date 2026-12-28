@@ -1,0 +1,13 @@
+{
+  "id": "codex-code-block-copy",
+  "what": "On a Codex page the copy button of a code block puts the block's code on the clipboard as Codex's panel copies it, with no line break at its end, for a block of several lines and for one of one line",
+  "steps": [
+    "cx-judge"
+  ],
+  "looks": [
+    "cxj1-code-copied"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

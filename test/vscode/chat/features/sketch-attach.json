@@ -1,0 +1,15 @@
+{
+  "id": "sketch-attach",
+  "what": "A sketch attached on each agent's page: Attach sketch closes the editor and the picture flies into its card under the message box, the card hidden until it lands; the card's picture a PNG cut to what is drawn, sent with the message as an image (Codex receiving it as an image input); the sketch's card opening the editor again with its drawing, not the image viewer, and a new drawing attached then taking the old picture's place in the same card, while a pasted picture's card still opens the viewer; the canvas read-only and Attach sketch off once a request waits",
+  "steps": [
+    "sketch-pages"
+  ],
+  "looks": [
+    "sketch-pages-02-claude",
+    "sketch-pages-02-opencode",
+    "sketch-pages-02-codex"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

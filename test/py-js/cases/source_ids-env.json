@@ -1,0 +1,5 @@
+{
+  "module": "source_ids",
+  "env": { "AGENT_WORK_PLAN_HOME": "{ROOT}/shared", "AGENT_TOWER_OPENCODE_ID": "opencode" },
+  "calls": [ { "function": "opencode_id" }, { "function": "canonical_key", "args": ["opencode-plus:S"] } ]
+}

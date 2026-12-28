@@ -1,0 +1,19 @@
+{
+  "id": "claude-stop-kinds",
+  "what": "The ways of leaving a Claude Code request card that waits, as Claude Code's panel ends each in its new look: Stop with words in the card's box for other words ends the call's row in the pill Interrupted and puts the words in the message box with the focus there; Esc in that box answers the request no without its words, which ends the turn, the row ending in Declined and the words going to the message box rather than into the call's result; Esc in the empty box ends it in Declined too; each turn ends in an Interrupted row, the pills in the reading ink on 17% of it (the strong ink on 15% in a light theme), in a dark and a light theme, and once the conversation is opened again from its transcript all three rows end in Declined",
+  "steps": [
+    "claude-stop-kinds"
+  ],
+  "looks": [
+    "stop-kinds-01-dark",
+    "stop-kinds-02-light",
+    "stop-kinds-03-reopened"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

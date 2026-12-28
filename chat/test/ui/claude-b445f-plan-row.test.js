@@ -17,7 +17,7 @@ const { runsOn } = require('../../../test/vscode/chat/lib/claude-plan-row-wrap.j
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const css = fs.readFileSync(path.join(MEDIA, 'claude-plan-states.css'), 'utf8');
-const ROW = 'body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head';
+const ROW = 'body[data-look="panel"] .tool[data-tool="ExitPlanMode"] > .tool-head';
 
 /* The declarations of `sel`'s rule in `text`, as one string. */
 function rule(text, sel) {
@@ -57,11 +57,11 @@ test('on a log narrower than 33em every plan row runs on, its ending floated to 
 
 test('the row\'s lead has display: contents, so the name and the title sit on the row\'s own line', () => {
   const lead = fs.readFileSync(path.join(MEDIA, 'tool-file-row.css'), 'utf8');
-  assert.match(rule(lead, 'body:not([data-agent="Codex"]) .tool-lead'), /display:\s*contents;/);
+  assert.match(rule(lead, 'body[data-look="panel"] .tool-lead'), /display:\s*contents;/);
 });
 
 test('the title wraps, breaking long words anywhere, and is not cut short', () => {
-  assert.match(rule(css, 'body:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,\nbody:not([data-agent="Codex"]) .ask-plan-line > [role="link"]'),
+  assert.match(rule(css, 'body[data-look="panel"] .tool > .tool-head .tool-summary.plan-link,\nbody[data-look="panel"] .ask-plan-line > [role="link"]'),
     /white-space:\s*normal;\s*overflow:\s*visible;\s*overflow-wrap:\s*anywhere;/);
 });
 

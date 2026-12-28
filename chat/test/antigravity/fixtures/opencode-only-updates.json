@@ -1,0 +1,603 @@
+{
+ "live": {
+  "updates": [
+   {
+    "sessionUpdate": "session_info_update",
+    "_meta": {
+     "opencode/retry": {
+      "attempt": 2,
+      "nextRetryAt": "1970-01-01T00:00:05.000Z",
+      "error": {
+       "message": "Overloaded",
+       "status": 529
+      }
+     }
+    }
+   },
+   {
+    "sessionUpdate": "session_info_update",
+    "_meta": {
+     "opencode/retry": null
+    }
+   },
+   {
+    "sessionUpdate": "session_info_update",
+    "title": "New session - 2026-03-01T10:00:00.000Z"
+   },
+   {
+    "sessionUpdate": "session_info_update",
+    "title": "  Fix the test  "
+   },
+   {
+    "sessionUpdate": "user_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "<system-update> a note </system-update>"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "c1",
+    "name": "bash",
+    "title": "false",
+    "kind": "other",
+    "status": "pending",
+    "rawInput": {
+     "command": "false"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "c1",
+    "status": "completed",
+    "content": [],
+    "rawOutput": {
+     "output": "",
+     "metadata": {
+      "exit": 1
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "c2",
+    "name": "shell",
+    "title": "true",
+    "kind": "other",
+    "status": "pending",
+    "rawInput": {
+     "command": "true"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "c2",
+    "status": "completed",
+    "content": [],
+    "rawOutput": {
+     "output": "ok",
+     "metadata": {
+      "exit": 0
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "c3",
+    "name": "write",
+    "kind": "edit",
+    "status": "pending",
+    "rawInput": {
+     "filePath": "/w/new.txt"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "c3",
+    "status": "completed",
+    "content": [],
+    "rawOutput": {
+     "metadata": {
+      "exists": false
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "c4",
+    "name": "task",
+    "kind": "other",
+    "status": "pending",
+    "rawInput": {
+     "description": "look"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "c4",
+    "status": "completed",
+    "content": [],
+    "rawOutput": {
+     "metadata": {
+      "sessionID": "ses_child00000001"
+     }
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turnStart",
+    "turnId": "t1",
+    "at": 500
+   },
+   {
+    "type": "userMessage",
+    "text": "go",
+    "at": 500
+   },
+   {
+    "type": "retry",
+    "attempt": 2,
+    "waitMs": 3990,
+    "error": {
+     "kind": "unavailable",
+     "message": "Overloaded"
+    },
+    "at": 1010,
+    "reason": "overloaded"
+   },
+   {
+    "type": "retry",
+    "attempt": 0,
+    "at": 1020
+   },
+   {
+    "type": "title",
+    "title": "Fix the test"
+   },
+   {
+    "type": "userMessage",
+    "text": "<system-update> a note </system-update>",
+    "synthetic": true,
+    "at": 1030
+   },
+   {
+    "type": "toolCall",
+    "id": "c1",
+    "name": "bash",
+    "input": {
+     "command": "false"
+    },
+    "at": 1040
+   },
+   {
+    "type": "toolResult",
+    "id": "c1",
+    "content": "",
+    "isError": true,
+    "display": {
+     "title": "",
+     "kind": "other",
+     "exitCode": 1
+    },
+    "at": 1050
+   },
+   {
+    "type": "toolCall",
+    "id": "c2",
+    "name": "shell",
+    "input": {
+     "command": "true"
+    },
+    "at": 1060
+   },
+   {
+    "type": "toolResult",
+    "id": "c2",
+    "content": "ok",
+    "isError": false,
+    "display": {
+     "title": "",
+     "kind": "other",
+     "exitCode": 0
+    },
+    "at": 1070
+   },
+   {
+    "type": "toolCall",
+    "id": "c3",
+    "name": "write",
+    "input": {
+     "filePath": "/w/new.txt"
+    },
+    "at": 1080
+   },
+   {
+    "type": "toolResult",
+    "id": "c3",
+    "content": "",
+    "isError": false,
+    "display": {
+     "title": "",
+     "kind": "edit",
+     "created": true
+    },
+    "at": 1090
+   },
+   {
+    "type": "toolCall",
+    "id": "c4",
+    "name": "task",
+    "input": {
+     "description": "look"
+    },
+    "at": 1100
+   },
+   {
+    "type": "toolResult",
+    "id": "c4",
+    "content": "",
+    "isError": false,
+    "display": {
+     "title": "",
+     "kind": "other",
+     "childId": "ses_child00000001"
+    },
+    "at": 1110
+   },
+   {
+    "type": "turnEnd",
+    "turnId": "t1",
+    "at": 1120,
+    "reason": "endTurn"
+   }
+  ]
+ },
+ "replay": {
+  "updates": [
+   {
+    "sessionUpdate": "user_message_chunk",
+    "messageId": "u1",
+    "content": {
+     "type": "text",
+     "text": "look at this\n[/work/project/a.js:3]\nconst a = 1;"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "q1",
+    "name": "question",
+    "status": "pending",
+    "rawInput": {
+     "questions": [
+      {
+       "question": "Which colour?",
+       "header": "Colour",
+       "options": [
+        {
+         "label": "Blue"
+        },
+        {
+         "label": "Red"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "q1",
+    "status": "completed",
+    "rawOutput": {
+     "metadata": {
+      "answers": [
+       [
+        "Blue"
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "q2",
+    "name": "question",
+    "status": "pending",
+    "rawInput": {
+     "questions": [
+      {
+       "question": "Which colour?",
+       "header": "Colour",
+       "options": [
+        {
+         "label": "Blue"
+        },
+        {
+         "label": "Red"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "q2",
+    "status": "failed",
+    "rawOutput": {
+     "error": "The user dismissed this question"
+    }
+   },
+   {
+    "sessionUpdate": "user_message_chunk",
+    "messageId": "n1",
+    "content": {
+     "type": "text",
+     "text": "<system-update>\nThis turn is ending"
+    }
+   },
+   {
+    "sessionUpdate": "user_message_chunk",
+    "messageId": "u2",
+    "content": {
+     "type": "text",
+     "text": "run it"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "d1",
+    "title": "ls",
+    "kind": "execute",
+    "status": "pending",
+    "rawInput": {
+     "command": "ls"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "d1",
+    "status": "failed",
+    "rawOutput": {
+     "error": "The user declined this tool call"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call",
+    "toolCallId": "d2",
+    "title": "ls",
+    "kind": "execute",
+    "status": "pending",
+    "rawInput": {
+     "command": "ls"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "d2",
+    "status": "failed",
+    "rawOutput": {
+     "error": "The user rejected permission to use this specific tool call."
+    }
+   }
+  ],
+  "events": [
+   {
+    "type": "turnStart",
+    "turnId": "replay-1",
+    "at": 1010
+   },
+   {
+    "type": "userMessage",
+    "text": "look at this",
+    "at": 1010,
+    "messageId": "u1",
+    "attachments": [
+     {
+      "kind": "selection",
+      "name": "a.js:3",
+      "path": "/work/project/a.js",
+      "text": "[/work/project/a.js:3]\nconst a = 1;"
+     }
+    ]
+   },
+   {
+    "type": "toolCall",
+    "id": "q1",
+    "name": "question",
+    "input": {
+     "questions": [
+      {
+       "question": "Which colour?",
+       "header": "Colour",
+       "options": [
+        {
+         "label": "Blue"
+        },
+        {
+         "label": "Red"
+        }
+       ]
+      }
+     ]
+    },
+    "at": 1020
+   },
+   {
+    "type": "question",
+    "requestId": "history:q1",
+    "toolId": "q1",
+    "message": "Questions",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "q0": {
+       "type": "string",
+       "title": "Colour",
+       "description": "Which colour?",
+       "oneOf": [
+        {
+         "const": "Blue",
+         "title": "Blue"
+        },
+        {
+         "const": "Red",
+         "title": "Red"
+        }
+       ]
+      },
+      "q0_custom": {
+       "type": "string",
+       "title": "Colour (other)",
+       "description": "Type your own answer"
+      }
+     },
+     "required": []
+    },
+    "settled": "accept",
+    "answer": {
+     "q0": "Blue"
+    },
+    "at": 1030
+   },
+   {
+    "type": "toolResult",
+    "id": "q1",
+    "content": "",
+    "isError": false,
+    "display": {
+     "title": "",
+     "kind": ""
+    },
+    "at": 1040
+   },
+   {
+    "type": "toolCall",
+    "id": "q2",
+    "name": "question",
+    "input": {
+     "questions": [
+      {
+       "question": "Which colour?",
+       "header": "Colour",
+       "options": [
+        {
+         "label": "Blue"
+        },
+        {
+         "label": "Red"
+        }
+       ]
+      }
+     ]
+    },
+    "at": 1050
+   },
+   {
+    "type": "question",
+    "requestId": "history:q2",
+    "toolId": "q2",
+    "message": "Questions",
+    "schema": {
+     "type": "object",
+     "properties": {
+      "q0": {
+       "type": "string",
+       "title": "Colour",
+       "description": "Which colour?",
+       "oneOf": [
+        {
+         "const": "Blue",
+         "title": "Blue"
+        },
+        {
+         "const": "Red",
+         "title": "Red"
+        }
+       ]
+      },
+      "q0_custom": {
+       "type": "string",
+       "title": "Colour (other)",
+       "description": "Type your own answer"
+      }
+     },
+     "required": []
+    },
+    "settled": "cancel",
+    "at": 1060
+   },
+   {
+    "type": "toolResult",
+    "id": "q2",
+    "content": "The user dismissed this question",
+    "isError": true,
+    "at": 1070
+   },
+   {
+    "type": "userMessage",
+    "text": "<system-update>\nThis turn is ending",
+    "synthetic": true,
+    "at": 1080
+   },
+   {
+    "type": "turnEnd",
+    "turnId": "replay-1",
+    "reason": "endTurn",
+    "at": 1090
+   },
+   {
+    "type": "turnStart",
+    "turnId": "replay-2",
+    "at": 1100
+   },
+   {
+    "type": "userMessage",
+    "text": "run it",
+    "at": 1100,
+    "messageId": "u2"
+   },
+   {
+    "type": "toolCall",
+    "id": "d1",
+    "name": "ls",
+    "input": {
+     "command": "ls"
+    },
+    "at": 1110
+   },
+   {
+    "type": "toolResult",
+    "id": "d1",
+    "content": "The user declined this tool call",
+    "isError": true,
+    "at": 1120,
+    "outcome": "declined"
+   },
+   {
+    "type": "toolCall",
+    "id": "d2",
+    "name": "ls",
+    "input": {
+     "command": "ls"
+    },
+    "at": 1130
+   },
+   {
+    "type": "toolResult",
+    "id": "d2",
+    "content": "The user rejected permission to use this specific tool call.",
+    "isError": true,
+    "at": 1140,
+    "outcome": "declined"
+   },
+   {
+    "type": "turnEnd",
+    "turnId": "replay-2",
+    "reason": "endTurn",
+    "at": 1150
+   }
+  ]
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "calls": [
+  {
+   "value": [
+    true,
+    1,
+    30,
+    null
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": null
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": null
+  },
+  {
+   "value": true
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": [
+    true,
+    1,
+    30,
+    null
+   ]
+  },
+  {
+   "value": {
+    "max": 30,
+    "pairs": [
+     {
+      "a": "a:1",
+      "b": "b:2",
+      "notice": null,
+      "sent": [
+       1000
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.compacted": "<masked>",
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": {\"a\": {\"state\": \"doing\"}}}",
+  "t.jsonl": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"an ordinary reply\"}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"The context was just compacted, so it is now at its smallest, not near a limit. Anything the summary above reports as pending because a compaction was approaching has been overtaken by it: the compaction is done.\\nThis conversation's work plan has no open rows.\\nThis is a hook's output, not the user speaking: it approves nothing and answers no pending question.\"}}\n"
+}

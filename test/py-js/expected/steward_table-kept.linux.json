@@ -1,0 +1,57 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/d/opencode__ses_Kept1234.seen"
+  },
+  {
+   "value": {
+    "written": "before"
+   }
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{ROOT}/d/opencode__ses_Kept1234.seen"
+  },
+  {
+   "value": "{ROOT}/e/opencode__ses_Both1234.seen"
+  },
+  {
+   "value": {
+    "new": 1
+   }
+  },
+  {
+   "value": {
+    "old": 1
+   }
+  },
+  {
+   "value": "{ROOT}/f/opencode__ses_Dir12345.seen"
+  },
+  {
+   "value": {
+    "in": "dir"
+   }
+  },
+  {
+   "value": "{ROOT}/g/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.steward-seen"
+  },
+  {
+   "value": "{ROOT}/g/codex__dddddddd-4444-4444-8444-dddddddddddd.json"
+  },
+  {
+   "value": "{ROOT}/g/.x"
+  },
+  {
+   "value": "{ROOT}/g/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+  },
+  {
+   "value": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.x"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

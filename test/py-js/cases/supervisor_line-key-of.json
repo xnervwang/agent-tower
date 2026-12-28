@@ -1,0 +1,205 @@
+{
+ "module": "supervisor_line",
+ "calls": [
+  {
+   "function": "key_of",
+   "args": [
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "claude-code:11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "CODEX:x"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "codex:"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "codex:a b"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "claude-code:abc"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "xxxxxxxxxx"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "codex:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "codex:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:x"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:x"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "-codex:x"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "codex:_x"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "codex:x_-"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "codex:a:b"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "11111111-0000-4000-8000-111111111111\n"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "11111111-0000-4000-8000-111111111111\n\n"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "\n11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "abc:Def\n"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "abc:Def\r"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "claude-code:11111111-0000-4000-8000-111111111111\n"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "claude-code:11111111-0000-4000-8000-111111111111x"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "11111111-0000-4000-8000-111111111111 "
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "11111111-0000-4000-8000-11111111111"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    "antigravity:Conv-01"
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    [
+     "11111111-0000-4000-8000-111111111111"
+    ]
+   ]
+  },
+  {
+   "function": "key_of",
+   "args": [
+    false
+   ]
+  }
+ ]
+}

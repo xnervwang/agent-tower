@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"r\", \"state\": \"doing\"}]}\n",
+  "t.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"hi\"}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

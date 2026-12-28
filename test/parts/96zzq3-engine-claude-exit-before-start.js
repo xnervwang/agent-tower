@@ -366,7 +366,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     if (typeof engine.suspend === 'function') await withTimeout(engine.suspend(), 5000, 'suspend()');
     await wait(40);
     const [busyKid, idleKid, startKid] = fake.kids;
-    const keptOf = (kid) => fake.kept.filter((k) => k.pid === kid.child.pid).map((k) => [k.call, k.inputEnded, k.state ? [k.state.engine, k.state.sessionId, k.state.live, typeof k.state.cut, k.state.open] : null]);
+    /* What the hand-over kept: the checkpoints of format 2, kept while each program ran (conversation.js saveLive()),
+       are left out. */
+    const keptOf = (kid) => fake.kept.filter((k) => k.pid === kid.child.pid && !(k.state && k.state.live === 2)).map((k) => [k.call, k.inputEnded, k.state ? [k.state.engine, k.state.sessionId, k.state.live, typeof k.state.cut, k.state.open] : null]);
     eq(keptOf(busyKid), [['checkpoint', false, ['claude', busy.id, 1, 'number', []]], ['detach', false, null]],
       'the program that runs a turn is kept as it runs, with a checkpoint, its input open, then its runner let go of');
     eq([keptOf(idleKid), idleKid.ended, keptOf(startKid), startKid.ended], [[], true, [], true],

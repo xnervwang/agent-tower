@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/retitle": "not a folder\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not renamed: the request could not be written ([WinError 183] Cannot create a file when that file already exists: '{ROOT}/data\\\\retitle').\n"
+}

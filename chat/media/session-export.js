@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * An OpenCode page's Export session, opened as a Claude Code page's is (claude-export.js): the command menu's Export
- * session and /export open the dialog "Export session · Markdown, N characters" with Copy to clipboard and Save to file,
- * in the look of a Claude Code page's dialog, and /export <file> saves at once. The text is the conversation as
- * OpenCode's own export writes a session (exportMarkdown), made from the page's rows when the user asks for it, so that
- * everything the page shows is in it, in the page's order: each message of yours under "## User" with the files and
- * pictures that went with it, each of the agent's under "## Assistant" with its thinking, its calls with their input and
- * what they gave or the error they ended in, and the requests, questions, errors and other lines the page drew among
- * them. The host's side is chat/src/host/session-export.js. The page loads it as window.SessionExport; chat.js creates
- * it for an OpenCode page only.
+ * Export session on an OpenCode page, which opens the way a Claude Code page's does (claude-export.js): the command
+ * menu's Export session and /export open the dialog "Export session · Markdown, N characters" with Copy to clipboard
+ * and Save to file, in the look of a Claude Code page's dialog, and /export <file> saves at once. The text is the
+ * conversation as OpenCode's own export writes a session (exportMarkdown), made from the page's rows when the user asks
+ * for it, so that everything the page shows is in it, in the page's order: each message of yours under "## User" with
+ * the files and pictures that went with it, each of the agent's under "## Assistant" with its thinking, its calls with
+ * their input and what they gave or the error they ended in, and the requests, questions, errors and other lines the
+ * page drew among them. The host's side is chat/src/host/session-export.js. The page loads it as window.SessionExport;
+ * chat.js creates it for an OpenCode page only.
  *
  * Messages in:  sessionExportOpen { name } (`name` the words typed after /export); sessionExportDone { seq, op, ok,
  *               error?, cancelled? }.
@@ -25,9 +25,9 @@
   if (node) module.exports = api;
   else root.SessionExport = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* ---------- the text, as OpenCode's own export writes a session ---------- */
+  /* ---------- the text ---------- */
 
-  /* What a request's and a question's row says of the answer, as the page words it (chat.js DECISION_WORDS). */
+  /* The words for each answer to a request or a question, as the page shows them (chat.js DECISION_WORDS). */
   const DECISIONS = Object.freeze({
     allowOnce: 'Allowed once',
     allowSession: 'Allowed in this project',
@@ -36,7 +36,6 @@
     answered: 'Answered',
     dismissed: 'Dismissed',
   });
-  /* How a call that did not end with a result ended. */
   const ENDS = Object.freeze({ declined: 'Declined', interrupted: 'Interrupted', aborted: 'Stopped' });
   const RULE = '---';
 
@@ -56,7 +55,7 @@
     const f = '`'.repeat(n + 1);
     return n ? `${f} ${t} ${f}` : `${f}${t}${f}`;
   };
-  /* A call's input as OpenCode writes it, its JSON laid out with two spaces; input that is not JSON as it is. */
+  /* A call's input as OpenCode writes it: JSON indented by two spaces, or the input as is when it is not JSON. */
   function inputBlock(raw) {
     if (raw == null || raw === '') return '';
     if (typeof raw === 'object') { try { return fence('json', JSON.stringify(raw, null, 2)); } catch (_) { return ''; } }
@@ -83,8 +82,8 @@
     return out.length ? `**Attachments:**\n\n${out.join('\n')}` : '';
   }
 
-  /* A call as OpenCode writes a tool part: "**Tool: name**", its input, then what it gave or the error it ended in. A
-     call that ended without either says how it ended; one still running says so. */
+  /* A call as OpenCode writes a tool part: "**Tool: name**", its input, then its output or its error. A call that ended
+     without either gets how it ended, and one still running a line saying so. */
   function callPart(it) {
     const parts = [`**Tool: ${oneLine(it.name || 'tool')}**`];
     const input = inputBlock(it.input);
@@ -99,7 +98,6 @@
     }
     return parts.join('\n\n');
   }
-  /* A request's row: what it asked to do and the answer. */
   function requestPart(it, words) {
     const r = it.request && typeof it.request === 'object' ? it.request : {};
     const what = oneLine(r.summary || r.title || r.command || r.path || r.tool || 'Permission');
@@ -107,7 +105,6 @@
     const said = words[it.decision] || (it.decision ? oneLine(it.decision) : 'Waiting for an answer');
     return `**Permission${tool ? `: ${tool}` : ''}** — ${what}\n\n_${said}_`;
   }
-  /* A question's row: what it asked and the answer given. */
   function questionPart(it, words) {
     const out = [`**Question:** ${lf(it.message || '').trim()}`];
     const answer = it.answer && typeof it.answer === 'object' ? Object.entries(it.answer).map(([k, v]) => `- ${oneLine(k)}: ${oneLine(Array.isArray(v) ? v.join(', ') : typeof v === 'object' && v ? JSON.stringify(v) : v)}`) : [];
@@ -124,13 +121,13 @@
   }
 
   /*
-   * The conversation as OpenCode's own export writes a session, from the page's rows `items` (chat/src/ui/view-model.js)
-   * in their order: "# <title>", then each message under "## User" or "## Assistant" with a rule after it. A message of
-   * the agent's is one reply (its `replyId`); what the page drew between replies (a request, an error) goes with the reply
-   * before it. Your messages carry their attachments; the agent's carry its thinking ("_Thinking:_"), its words and its
-   * calls ("**Tool: name**" with "**Input:**" and "**Output:**" or "**Error:**"), and the page's requests, questions,
-   * errors and other lines. What the page does not draw (`hidden`, a `quiet` text) is left out. `words` names the
-   * answers of requests and questions (DECISIONS by default). '' for a conversation with nothing in it.
+   * The conversation from the page's rows `items` (chat/src/ui/view-model.js), in their order: "# <title>", then each
+   * message under "## User" or "## Assistant" with a rule after it. A message of the agent's is one reply (its
+   * `replyId`); what the page drew between replies (a request, an error) goes with the reply before it. Your messages
+   * carry their attachments; the agent's carry its thinking ("_Thinking:_"), its words and its calls ("**Tool: name**"
+   * with "**Input:**" and "**Output:**" or "**Error:**"), and the other rows the page drew. What the page does not draw
+   * (`hidden`, a `quiet` text) is left out. `words` names the answers of requests and questions (DECISIONS by default).
+   * '' for a conversation with nothing in it.
    */
   function exportMarkdown(items, { title = '', words = DECISIONS } = {}) {
     const sections = [];
@@ -202,7 +199,7 @@
 
   /* ---------- the dialog ---------- */
 
-  /* What the dialog says, as a Claude Code page's Export session words it, the text being Markdown here. */
+  /* The dialog's words, taken from a Claude Code page's Export session; here the text is always Markdown. */
   const WORDS = Object.freeze({
     title: 'Export session',
     size: (n) => `Markdown, ${n.toLocaleString('en-US')} ${n === 1 ? 'character' : 'characters'}`,
@@ -214,7 +211,7 @@
     save: 'Save to file',
   });
 
-  /* The check and the cross a Claude Code page's dialog draws (claude-signs.js), which the page loads on every page. */
+  /* The check and the cross a Claude Code page's dialog draws (claude-signs.js), loaded on every page. */
   const signs = () => (typeof module === 'object' && module.exports ? require('./claude-signs.js')
     : typeof self !== 'undefined' && self.ClaudeSigns ? self.ClaudeSigns : null);
   const sign = (name, el) => { const S = signs(); return S ? S.sign(name) : el('span', '', name === 'check' ? '✓' : '×'); };
@@ -328,7 +325,7 @@
         else open(text);
       },
       /* The command menu's Export session opens the dialog at once, as on a Claude Code page, rather than putting
-         /export in the box for words to follow. */
+         /export in the box to be completed. */
       opensAtOnce: (it) => !!it && it.page === true && it.name === 'export' && it.action === 'export-conversation',
       dialogOpen: () => !!dialog,
       close,

@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/other.tasks": "{<masked>, \"pid\": 1, \"domain\": \"old\", \"event\": \"Stop\", \"tasks\": [{\"id\": \"old\"}], \"crons\": []}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

@@ -1,0 +1,685 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The rules of chat.css for the blocks a row or a reply holds and the ways the log is shown: code colours, an edit's
+   diff, a ReportFindings call's findings, a todowrite call's list, the files a reply names, Focus view and the pinned
+   prompt, and the log at a narrow width. A page loads the sheets cut from chat.css at its section heads right after it
+   and in its order (src/ui/page-files.js), so that each rule keeps its place. */
+
+/* ---------- code colours: highlight.js's classes in the theme's colours ---------- */
+
+.md pre code .hljs-keyword, .md pre code .hljs-selector-tag, .md pre code .hljs-name, .md pre code .hljs-doctag,
+.md pre code .hljs-literal, .md pre code .hljs-section {
+  color: var(--vscode-debugTokenExpression-boolean, #569cd6);
+}
+.md pre code .hljs-string, .md pre code .hljs-regexp, .md pre code .hljs-template-tag, .md pre code .hljs-selector-attr {
+  color: var(--vscode-debugTokenExpression-string, #ce9178);
+}
+.md pre code .hljs-number, .md pre code .hljs-symbol {
+  color: var(--vscode-debugTokenExpression-number, #b5cea8);
+}
+.md pre code .hljs-title, .md pre code .hljs-title.function_, .md pre code .hljs-selector-id {
+  color: var(--vscode-symbolIcon-functionForeground, #b180d7);
+}
+.md pre code .hljs-title.class_, .md pre code .hljs-type, .md pre code .hljs-built_in, .md pre code .hljs-selector-class {
+  color: color-mix(in srgb, var(--vscode-symbolIcon-classForeground, #ee9d28) 60%, var(--vscode-foreground));
+}
+.md pre code .hljs-variable, .md pre code .hljs-attr, .md pre code .hljs-attribute, .md pre code .hljs-property,
+.md pre code .hljs-params, .md pre code .hljs-template-variable, .md pre code .hljs-link, .md pre code .hljs-bullet {
+  color: var(--vscode-symbolIcon-variableForeground, #75beff);
+}
+.md pre code .hljs-meta, .md pre code .hljs-meta .hljs-keyword {
+  color: var(--vscode-debugTokenExpression-name, #c586c0);
+}
+.md pre code .hljs-comment, .md pre code .hljs-quote {
+  color: color-mix(in srgb, var(--vscode-charts-green, #89d185) 70%, var(--muted));
+  font-style: italic;
+}
+.md pre code .hljs-addition {
+  color: var(--vscode-charts-green, #89d185);
+}
+.md pre code .hljs-deletion {
+  color: var(--vscode-errorForeground);
+}
+.md pre code .hljs-strong {
+  font-weight: 700;
+}
+.md pre code .hljs-emphasis {
+  font-style: italic;
+}
+
+/* ---------- an edit's diff in its row: red and green lines ---------- */
+
+.tool-diff {
+  padding: 4px 0;
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 1.5;
+}
+.diff-rows {
+  max-height: 360px;
+  overflow: auto;
+}
+.tool-diff:not([hidden]) ~ .tool-row:not([hidden]), .todo-list:not([hidden]) ~ .tool-row:not([hidden]) {
+  border-top: 0.5px solid var(--box-edge);
+}
+.diff-row {
+  display: flex;
+  min-width: 0;
+  padding: 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff-n {
+  flex: none;
+  min-width: 3ch;
+  padding-right: 8px;
+  text-align: right;
+  color: var(--muted);
+  opacity: 0.7;
+  user-select: none;
+}
+.diff-sign {
+  flex: none;
+  width: 2ch;
+  user-select: none;
+}
+.diff-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.diff-row.d-add {
+  background: var(--at-diff-add-bg);
+}
+.diff-row.d-del {
+  background: var(--at-diff-del-bg);
+}
+.d-add .diff-sign, .n-add {
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green, #81b88b));
+}
+.d-del .diff-sign, .n-del {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-errorForeground));
+}
+.diff-row.d-gap, .diff-row.d-hunk, .diff-more {
+  color: var(--muted);
+  font-style: italic;
+}
+.diff-row.d-gap::before {
+  content: '\22ef  ';
+  font-style: normal;
+}
+.diff-row.d-hunk:empty {
+  height: 0.75em;
+}
+.diff-row.d-file {
+  color: var(--muted);
+  font-weight: 600;
+}
+/* On a Codex page a file's row ends with its lines added and removed (chat.js fileHead), as Codex's page ends the row
+   of each file a patch changes, in the numbers' own weight and colours. */
+.diff-row.d-file > .d-file-count {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.diff-more {
+  padding: 2px 8px 0;
+  border-top: 0.5px solid var(--box-edge);
+}
+/* An edit's or a write's lines in its row on a Claude Code or an OpenCode page (chat.js gives the box cc-row there), as
+   the Claude Code panel's new look sizes them by the width of the box: in the editor's font size once the box is 448px
+   wide, but never under 12/13 of the chat's size; at 12/13 of the chat's size in a change not applied; at 0.85 of it in
+   a narrower box. A size the user chose for the chat's code (--cc-chosen-code-size, src/ui/chat-fonts.js) takes the
+   place of all three, as it does on the panel. A line has 10px before it and 8px after; the lines 6px above and below
+   them, a red or green line at either end filling that space too; side by side, no more than that between one line and
+   the next. */
+.tool-diff.cc-row {
+  container: cc-diff / inline-size;
+  padding: 0;
+}
+.tool-diff.cc-row > .diff-rows {
+  padding: 6px 0;
+  font-size: var(--cc-chosen-code-size, calc(var(--vscode-chat-font-size, 13px) * .85));
+}
+@container cc-diff (width >= 448px) {
+  .tool-diff.cc-row > .diff-rows {
+    font-size: var(--cc-chosen-code-size, max(var(--vscode-editor-font-size, 12px), calc(var(--vscode-chat-font-size, 13px) * 12 / 13)));
+  }
+  .tool-diff.cc-row.not-applied > .diff-rows {
+    font-size: var(--cc-chosen-code-size, calc(var(--vscode-chat-font-size, 13px) * 12 / 13));
+  }
+}
+.tool-diff.cc-row .diff-row {
+  padding: 0 8px 0 10px;
+}
+.tool-diff.cc-row .diff-split > .diff-cell {
+  font-size: inherit;
+}
+.tool-diff.cc-row > .diff-rows > .diff-row:is(.d-add, .d-del):first-child,
+.tool-diff.cc-row > .diff-rows > .diff-split:first-child {
+  margin-top: -6px;
+}
+.tool-diff.cc-row > .diff-rows > .diff-row:is(.d-add, .d-del):first-child,
+.tool-diff.cc-row > .diff-rows > .diff-split:first-child > .diff-cell {
+  padding-top: 6px;
+}
+.tool-diff.cc-row > .diff-rows > .diff-row:is(.d-add, .d-del):last-child,
+.tool-diff.cc-row > .diff-rows > .diff-split:last-child {
+  margin-bottom: -6px;
+}
+.tool-diff.cc-row > .diff-rows > .diff-row:is(.d-add, .d-del):last-child,
+.tool-diff.cc-row > .diff-rows > .diff-split:last-child > .diff-cell {
+  padding-bottom: 6px;
+}
+.tool-diff.cc-row > .diff-more {
+  padding-bottom: 4px;
+}
+
+/* ---------- a Claude Code ReportFindings call's findings (the Report findings card, chat.js P.findingsInto) ---------- */
+
+/* As the Claude Code panel's new look draws them: an item each, parted by a hairline, its number in a column of its
+   own; a click on them opens the call's input in an editor. */
+.review-findings {
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.review-findings .findings {
+  --number-room: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--at-ink-read, var(--vscode-foreground));
+}
+.review-findings .findings:not([data-digits="1"]) {
+  --number-room: calc(18px + 1ch);
+}
+.review-findings .findings > li {
+  padding: 8px 0 8px var(--number-room);
+  border-top: 1px solid var(--at-hairline, var(--line));
+}
+.review-findings .findings > li:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.review-findings .findings > li:last-child {
+  padding-bottom: 2px;
+}
+/* Its number, its place, the folder after it, and its severity at the right. */
+.review-findings .finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0 0 0 calc(-1 * var(--number-room));
+}
+.review-findings .finding-number {
+  flex: 0 0 var(--number-room);
+}
+.review-findings .finding-number,
+.review-findings .finding-label,
+.review-findings .finding-folder {
+  color: var(--at-ink-quiet, var(--muted));
+}
+.review-findings .finding-folder {
+  font-size: var(--small);
+}
+.review-findings .finding-place {
+  flex: 8em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.review-findings .finding-place > .file-link {
+  margin-right: 2px;
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+.review-findings .finding-place > .file-link:hover,
+.review-findings .finding-place > .file-link:focus-visible {
+  text-decoration: underline;
+}
+/* A dot before the severity's words where it has a colour: red for a security finding, green for one fixed, grey for
+   one that needed no change; other words are grey, with no dot. */
+.review-findings .finding-severity {
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: var(--small);
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.review-findings .finding-severity::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--dot);
+}
+.review-findings .finding-severity[data-kind="important"] {
+  --dot: var(--fail);
+}
+.review-findings .finding-severity[data-kind="fixed"] {
+  --dot: var(--ok);
+}
+.review-findings .finding-severity[data-kind="no_change_needed"] {
+  --dot: var(--at-ink-quiet, var(--muted));
+}
+.review-findings .finding-severity[data-kind=""] {
+  color: var(--at-ink-quiet, var(--muted));
+}
+.review-findings .finding-severity[data-kind=""]::before {
+  content: none;
+}
+@media (forced-colors: active) {
+  .review-findings .finding-severity::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+.review-findings .finding-text {
+  margin: 3px 0 0;
+}
+.review-findings .finding-text code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+/* What folds: each paragraph past three lines, and the findings past the first ones and the failure scenarios, until
+   the button under them unfolds them; the second rule is after the first, which would show a folded paragraph. */
+.review-findings.folds:not(.unfolded) .finding-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.review-findings.folds:not(.unfolded) .finding-folded {
+  display: none;
+}
+/* A result that is not the program's answer for the findings shows under them, a line between (chat.js reviewed). */
+.review-findings:not([hidden]) ~ .tool-row:not([hidden]) {
+  border-top: 0.5px solid var(--box-edge);
+}
+.review-findings .findings-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.review-findings .findings-more,
+.review-findings .findings-open {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--small);
+  line-height: 20px;
+  cursor: pointer;
+}
+.review-findings .findings-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.review-findings .findings-more .codicon {
+  font-size: 12px;
+}
+.review-findings .findings-open {
+  margin: 0 0 0 auto;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.review-findings .findings-more:hover, .review-findings .findings-more:focus-visible,
+.review-findings .findings-open:hover, .review-findings .findings-open:focus-visible {
+  color: var(--vscode-foreground);
+}
+
+/* ---------- a todowrite call's list ---------- */
+
+.todo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+}
+.todo {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.todo .codicon {
+  flex: none;
+  position: relative;
+  top: 2px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.todo-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.todo-in_progress .todo-text {
+  font-weight: 600;
+}
+.todo-in_progress .codicon {
+  color: var(--at-page-mark, var(--vscode-progressBar-background));
+}
+.todo-completed .codicon {
+  color: var(--ok);
+}
+.todo-completed .todo-text {
+  color: color-mix(in srgb, var(--vscode-foreground) 70%, transparent);
+  text-decoration: line-through;
+}
+/* A cancelled item looks as Claude Code draws a finished one: the row at 70% opacity, its words struck through in the
+   description colour at 70% again. */
+.todo-cancelled {
+  opacity: 0.7;
+}
+.todo-cancelled .todo-text {
+  color: var(--muted);
+  opacity: 0.7;
+  text-decoration: line-through;
+}
+
+/* ---------- files a reply names ---------- */
+
+.md a.file-link, .tool-summary.file-link, .plan-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+.md a.file-link:hover, .tool-summary.file-link:hover, .plan-link:hover {
+  color: var(--vscode-textLink-activeForeground);
+  text-decoration: underline;
+}
+.md a.file-link code {
+  color: inherit;
+}
+
+/* ---------- Focus view and the pinned prompt ---------- */
+
+body.focus-view .focus-out {
+  display: none !important;
+}
+/* A turn's line in Focus view (chat.js placeFocusLines, media/focus-view.js rows()) is drawn as the Claude Code panel's
+   new look draws the row of a turn's folded calls: on the reply's line with a dot for how they went, what the call
+   running does or what they did, in the text's colour, and a chevron pointing right, down while they show; a click
+   opens them. The Collapse row after them has its chevron pointing up. */
+.focus-line, .focus-end {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  cursor: pointer;
+  user-select: none;
+}
+body:not(.focus-view) :is(.focus-line, .focus-bg, .focus-end) {
+  display: none;
+}
+.focus-line:hover, .focus-end:hover {
+  opacity: 0.8;
+}
+.focus-line:focus-visible, .focus-end:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+.focus-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+/* After what the call running does, the number of calls in grey. */
+.focus-rest {
+  flex: none;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.focus-lines, .focus-state {
+  font-style: normal;
+  white-space: nowrap;
+}
+.focus-added {
+  font-style: normal;
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-charts-green));
+}
+.focus-removed {
+  font-style: normal;
+  color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-errorForeground));
+}
+.focus-state.failed {
+  color: var(--vscode-errorForeground);
+}
+.focus-line .chev::before, .focus-end .chev::before {
+  font-family: codicon;
+  font-size: 12px;
+  vertical-align: -1px;
+  content: '\eab6';
+  color: var(--muted);
+}
+.focus-line.open .chev::before {
+  content: '\eab4';
+}
+.focus-end .chev::before {
+  content: '\eab7';
+}
+/* The Run in background button: under Focus view's line while a call that can move to the background runs, and under
+   the head of a call's card that is not a command (chat.js paintCardBg), as the Claude Code panel's new look draws it
+   under its folded row and under such a card. It is a framed button in the control fill at the right, without the
+   line's dot; the reason a move did not happen goes above it, at the line's left. */
+.focus-bg, .tool-bg-line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.focus-bg {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.focus-bg::before {
+  display: none;
+}
+.focus-bg-btn, .tool-bg-line > .tool-bg {
+  min-height: 24px;
+  margin: 2px 0;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--at-ink-read, var(--vscode-foreground));
+  background: var(--at-fill-control, transparent);
+  border: 1px solid var(--at-hairline-strong, var(--vscode-widget-border));
+  border-radius: 6px;
+  cursor: pointer;
+}
+.focus-bg-btn:hover:not(:disabled), .tool-bg-line > .tool-bg:hover {
+  background: var(--at-fill-hover, var(--vscode-button-secondaryHoverBackground));
+}
+body.vscode-high-contrast .focus-bg-btn:hover:not(:disabled), body.vscode-high-contrast .tool-bg-line > .tool-bg:hover {
+  border-color: var(--vscode-focusBorder);
+}
+.focus-bg-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* Why a move to the background did not happen: grey on Focus view's line, in the error colour on a card's own line,
+   and in the text's colour under a command's card, matching the panel's new look in each place. */
+.focus-bg-note {
+  align-self: stretch;
+  margin-top: 2px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.tool-bg-line > .focus-bg-note {
+  color: var(--vscode-errorForeground);
+}
+.tool-bg-note.focus-bg-note.under-command {
+  margin: 2px 0 4px;
+  font-size: 12px;
+  color: var(--vscode-foreground);
+}
+/* After a failed move, which keeps the button, the reason under a command starts with the error sign. */
+.tool-bg-note.focus-bg-note.under-command.keeps-button::before {
+  content: '\ea87';
+  margin-right: 6px;
+  font-family: codicon;
+  font-size: 14px;
+  line-height: 1;
+  vertical-align: -3px;
+  color: var(--vscode-errorForeground);
+}
+.focus-bg-note:empty {
+  display: none;
+}
+/* The working line's right end in Focus view (chat.js paintWorking): small grey words at the line's right edge. */
+body #status.working .tool-clock.focus-clock {
+  flex: none;
+  margin-left: auto;
+  padding: 0 8px 0 12px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+/* A turn whose command still runs in the background has a ring for its dot, as the panel's new look draws it. */
+.focus-line.tl.goes-on::before {
+  box-sizing: border-box;
+  background: transparent;
+  border: 1.5px solid var(--vscode-progressBar-background);
+  box-shadow: none;
+  animation: none;
+}
+body.vscode-high-contrast .focus-line.tl.goes-on::before {
+  border-width: 2px;
+}
+/* Lit in the same grey as a hovered button. */
+#focusBtn[aria-pressed="true"] {
+  background: var(--pill);
+}
+#focusBtn .fold-in,
+#focusBtn[aria-pressed="true"] .fold-out {
+  display: none;
+}
+#focusBtn[aria-pressed="true"] .fold-in {
+  display: block;
+}
+#focusBtn[aria-pressed="true"].opened .fold-in {
+  display: none;
+}
+#focusBtn[aria-pressed="true"].opened .fold-out {
+  display: block;
+}
+/* Lined up with your messages in the log, whose left padding is the page's side and right 35px beside the scrollbar. */
+#pinned {
+  position: absolute;
+  top: 8px;
+  left: var(--page-side);
+  right: calc(35px + var(--sb, 0px));
+  z-index: 4;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px;
+  /* The log's, which it sits over but is not part of. */
+  line-height: 1.5;
+  background: var(--own-bg);
+  color: var(--vscode-foreground);
+  border: 1px solid color-mix(in srgb, var(--own) 28%, transparent);
+  border-left: 3px solid var(--own-bar);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+  cursor: pointer;
+}
+/* The page's background over the strip above it, so no half-cut row shows there. */
+#pinned::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  top: -9px;
+  height: 8px;
+  background: var(--page-bg);
+}
+/* Under it a band of the page's background and then a short fade, so the rows scrolling up stop below it rather than
+   run on under it. */
+#pinned::after {
+  content: '';
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  top: calc(100% + 1px);
+  height: 16px;
+  background: linear-gradient(var(--page-bg) 50%, transparent);
+  pointer-events: none;
+}
+/* Two lines, as the Claude Code panel pins your message; opened, the fold's line count, capped at this share of the
+   window. */
+.pinned-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 40vh;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#pinned.open .pinned-text {
+  -webkit-line-clamp: var(--fold-lines, 8);
+}
+.pin-more {
+  flex: none;
+  align-self: flex-start;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.pin-more:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+#pinned.open .pin-more .codicon {
+  transform: rotate(180deg);
+}
+
+/* ---------- narrow log ---------- */
+
+/* In a narrow log the time and figures would leave the first lines of a message only a sliver of room before they wrap
+   to the left edge. Your messages on any agent's page keep their time at the start of their first line at any width, as
+   in the panel's look and in their pinned copy. */
+@container (max-width: 600px) {
+  .tl > .meta {
+    float: none;
+    display: block;
+    margin-right: 0;
+  }
+}
+/* The pinned copy sits over the log, not inside it, so this rule measures the page, as wide as #middle: 600px of the
+   log's content plus its 55px of padding and 10px scrollbar. */
+@media (max-width: 665px) {
+  #pinned {
+    display: block;
+  }
+  #pinned > .time {
+    display: block;
+    line-height: 16px;
+  }
+}
+

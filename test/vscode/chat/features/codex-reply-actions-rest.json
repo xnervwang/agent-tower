@@ -1,0 +1,15 @@
+{
+  "id": "codex-reply-actions-rest",
+  "what": "Under a Codex reply Copy and the buttons after it show at rest under the last reply alone, as on the other pages and under Codex's latest turn, and under another while the pointer or the focus is on it (held by the unit check chat/test/ui/codex-panel-cx101shared.test.js)",
+  "steps": [
+    "cx-cx101shared"
+  ],
+  "looks": [
+    "cxs2-reply-acts"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,8 @@
+{
+ "agent": "codex",
+ "script": "mark-waiting",
+ "args": [
+  "--selftest"
+ ],
+ "stdin": ""
+}

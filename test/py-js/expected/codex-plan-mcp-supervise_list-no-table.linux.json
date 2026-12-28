@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"This conversation looks after no conversations: the user picks a supervisor and ticks conversations for it in Agent Tower's Supervisor panel.\"}], \"isError\": false}}\n"
+}

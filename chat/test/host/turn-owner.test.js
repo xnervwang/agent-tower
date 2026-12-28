@@ -45,6 +45,8 @@ test('a message held behind the running turn counts only in the turn that takes 
 test("a turn that carries no origin, as OpenCode starts one when a sub-agent's report comes back, stays the user's", () => {
   const o = createTurnOwner();
   assert.equal(run(o, [{ type: 'turnStart', turnId: 't1' }, { type: 'turnEnd', turnId: 't1' }]), true);
-  assert.equal(run(o, [{ type: 'turnStart', turnId: 't2', unsolicited: true, origin: 'subagent-report' }, { type: 'userMessage', synthetic: true, origin: 'subagent-report', text: 'Done.' }, { type: 'turnEnd', turnId: 't2' }]), false,
-    'one Claude Code or Codex marks as a sub-agent\'s report is not');
+  assert.equal(run(o, [{ type: 'turnStart', turnId: 't2', unsolicited: true, origin: 'subagent-report' }, { type: 'userMessage', synthetic: true, origin: 'subagent-report', text: 'Done.' }, { type: 'turnEnd', turnId: 't2' }]), true,
+    'one Claude Code or Codex marks as a sub-agent\'s report is too: it carries on work the user asked for, as a background task\'s end does');
+  assert.equal(run(o, [{ type: 'turnStart', turnId: 't3', unsolicited: true, origin: 'subagent-message' }, { type: 'userMessage', synthetic: true, origin: 'subagent-message', text: 'Halfway.' }, { type: 'turnEnd', turnId: 't3' }]), false,
+    'one a message a sub-agent sent while it ran began is not');
 });

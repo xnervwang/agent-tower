@@ -1,0 +1,12 @@
+{
+  "id": "open-settings",
+  "what": "Agent Tower: Settings opening VS Code's Settings editor on this extension's settings, the chat pages' among them",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.openSettings"
+  ],
+  "views": [],
+  "notInWindow": "No step of the window test runs it. test/parts/50d-open-settings.js checks that it opens the Settings editor filtered to this extension, with or without the views."
+}

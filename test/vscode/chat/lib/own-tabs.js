@@ -6,8 +6,8 @@
 /*
  * The chat tabs a window step of test/vscode/chat/run.js opens, closed by their ids however the step ends. A chat
  * tab's resource path starts with the id of the conversation it opened with (chat/src/host/agenttower-source.js uriOf),
- * and keeps that id when the first message of a new conversation starts a conversation that takes over the tab's page
- * (chat/src/host/chat-editor.js handOver): the tabs a step opened are those whose id was not among the window's chat
+ * and keeps that id when the conversation that the first message in a new conversation's page starts takes over the
+ * page (chat/src/host/chat-editor.js handOver): the tabs a step opened are those whose id was not among the window's chat
  * tabs as it began, whichever conversation each shows by the end. A tab left open is the page a later step may find
  * first, and the conversation in it keeps the id of its stand-in's thread; a later step's stand-in, counting from the
  * same first id (test/fake-codex-app-server.js uuid()), gives that same thread id to a conversation of its own.
@@ -34,8 +34,8 @@ async function closeChatTabs(call, ids) {
   return chatTabs(call);
 }
 
-/* Closes the chat tabs named by an id not in `had`, those of the window's chat tabs as a step began; resolves to the
-   ids of those new tabs that stay open. */
+/* Closes the chat tabs whose ids are not in `had` (the ids of the window's chat tabs when the step began); resolves to
+   the ids of those new tabs that stay open. */
 async function closeNew(call, had) {
   const was = new Set(had || []);
   const own = (await chatTabs(call)).filter((x) => !was.has(x));

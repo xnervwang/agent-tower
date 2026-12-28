@@ -1,0 +1,18 @@
+{
+  "id": "request-limit",
+  "what": "VS Code's webview request limit: asked about once per VS Code build while agentTower.webviewRequestLimit is ask, raised to 1000000 in VS Code's service-worker.js when chosen, raised without asking while the setting is raise (except on Linux), left alone while it is leave, and put back to 32 by its command",
+  "steps": [
+    "first-start",
+    "request-limit"
+  ],
+  "looks": [
+    "request-limit-notice"
+  ],
+  "settings": [
+    "agentTower.webviewRequestLimit"
+  ],
+  "commands": [
+    "agentTower.restoreWebviewRequestLimit"
+  ],
+  "views": []
+}

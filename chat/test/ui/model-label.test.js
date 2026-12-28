@@ -12,8 +12,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('a Claude model by its family and version', () => {
   assert.deepEqual(['claude/global.anthropic.claude-opus-5-5', 'global.anthropic.claude-opus-5-5[1m]', 'claude-sonnet-5-5', 'us.anthropic.claude-haiku-5-5-20261001-v1:0',

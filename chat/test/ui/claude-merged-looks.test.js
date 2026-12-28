@@ -24,6 +24,7 @@ const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const PL = require('../../media/claude-plan-link.js');
 const { el, findAll, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const CHAT = path.join(__dirname, '..', '..');
 const STEPS = path.join(CHAT, '..', 'test', 'vscode', 'chat', 'lib');
@@ -34,13 +35,13 @@ test('a waiting request card\'s shadow is its own and then the page\'s ground in
   assert.match(sheet, /--cc-card-gap: 6px;/);
   assert.match(sheet, /#log > \.permission:not\(\.settled\) \{[^}]*box-shadow: var\(--cc-card-shadow\), 0 var\(--cc-card-gap\) 0 var\(--cc-card-gap\) var\(--page-bg\);/);
   const step = read(STEPS, 'claude-styleset.js');
-  assert.match(step, /const CARD_GAP = 6;/, 'the step\'s gap is the sheet\'s');
   assert.match(step, /probe\.style\.color = 'var\(--page-bg\)';\n {2}out\.ground = getComputedStyle\(probe\)\.color;/, 'the ground is the page\'s, read in the page');
-  assert.match(step, /const shadow = `\$\{want\.shadow\}, \$\{want\.ground\} 0px \$\{CARD_GAP\}px 0px \$\{CARD_GAP\}px`;/, 'the card\'s own shadow first, the ground last');
+  assert.match(step, /x\.card\.shadow\.includes\(want\.ground\) && gapIn\(above, x\.em\)/,
+    'the step finds the page\'s ground in the card\'s shadow, and the card in the gap over the message box');
 });
 
 test('a slash command you sent has its name drawn once, by userWords', () => {
-  const page = read(CHAT, 'media', 'chat.js');
+  const page = chatText.script();
   const from = page.indexOf("      case 'user':");
   const to = page.indexOf('if (item.sender) paintSender(entry);', from);
   assert.ok(from > 0 && to > from, 'the drawing of your message');
@@ -53,7 +54,7 @@ test('a slash command you sent has its name drawn once, by userWords', () => {
 });
 
 test('a Claude Code row whose background command failed has its dot in the panel\'s error mark, which the step resolves', () => {
-  const css = read(CHAT, 'media', 'chat.css');
+  const css = chatText.style();
   assert.match(css, /body #log \.tool\.tl\.state-done\.bg-failed:not\(\.bg-runs\)::before \{\n {2}background: var\(--fail-dot, var\(--fail\)\);/);
   assert.match(css, /body\[data-agent="Claude Code"\] \.tl::before \{[^}]*--fail-dot: var\(--cc-error-mark\);/);
   assert.match(read(CHAT, 'media', 'claude-look.css'), /--cc-error-mark: oklch\(from var\(--cc-error\)/, 'the mark is worked out in oklch');

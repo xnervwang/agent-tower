@@ -14,10 +14,11 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const vm = require('../../src/ui/view-model.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 function rule(selector) {
   const at = CSS.indexOf(`\n${selector} {\n`);
@@ -40,19 +41,20 @@ test('a remark is one line of at most 240 characters that starts no block, as th
   assert.equal(P.remarkShape(null), false);
 });
 
-test("remarkRows() would make a reply's text a remark once a call of its turn follows it, as the panel does", () => {
-  const fn = PAGE.slice(PAGE.indexOf('function remarkRows('), PAGE.indexOf('function remarkRows(') + 1400);
+test("remarkRows() makes a reply's text a remark once a call of its turn follows it, as the panel does, on a Claude Code page alone", () => {
+  const fn = PAGE.slice(PAGE.indexOf('function remarkRows('), PAGE.indexOf('function remarkRows(') + 2000);
   assert.ok(fn.startsWith('function remarkRows('), 'the page finds them');
   assert.match(fn, /call: n\.matches\('\.tool, \.question'\), reply: \(item && item\.replyId\) \|\| '', turn: item \? item\.turn : undefined,/, 'calls and questions, with their reply and turn');
   assert.match(fn, /!streaming\(e\) && P\.remarkShape\(item\.text\)/, 'written out, and of the shape');
   assert.match(fn, /return new Set\(P\.remarkPicks\(rows\)\.map\(\(i\) => list\[i\]\)\);/, 'picked as P.remarkPicks reads them');
   assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't1' }]), [0], 'a call of its turn right after it');
   assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't2' }]), [], 'a call of another turn');
-  assert.match(PAGE, /const remarks = AGENT === 'Codex' \|\| AGENT === 'OpenCode' \|\| AGENT === 'Claude Code' \? new Set\(\) : remarkRows\(shown\);/,
-    "a Codex page's timeline is its own, and a Claude Code or OpenCode page keeps its replies as replies, so a call that follows one does not move its text");
-  assert.match(PAGE, /if \(n\.classList\.contains\('reply'\)\) n\.classList\.toggle\('remark', remark\);/);
-  assert.match(PAGE, /if \(row && !n\.classList\.contains\('reply'\)\) steps\.push\(n\);\n\s*else if \(remark\) steps\.push\(n\);\n\s*else \{ closeSteps\(\);/,
-    'it joins the steps the line runs through, where any other reply ends them');
+  assert.match(PAGE, /const remarks = AGENT === 'Claude Code' \? remarkRows\(shown\) : new Set\(\);/,
+    "a Claude Code page makes a reply's text a remark as the panel does; the other pages keep it a reply");
+  assert.equal((PAGE.match(/remarkRows\(/g) || []).length, 2, 'remarkRows runs once, where the lines are drawn');
+  assert.match(PAGE, /if \(n\.classList\.contains\('reply'\)\) n\.classList\.toggle\('remark-step', remark\);/);
+  assert.match(PAGE, /if \(row && !n\.classList\.contains\('reply'\)\) steps\.push\(n\);\n\s*else if \(remark \|\| \(row && n\.classList\.contains\('narration'\)\)\) steps\.push\(n\);\n[^\n]*\n\s*else if \(steps\.length && bridges\(n\)\) \{ passed\.push\(n\); continue; \}\n\s*else \{ closeSteps\(\);/,
+    'it joins the steps the line runs through, as a narration does, where any other reply ends them');
 });
 
 test("a remark has a grey dot at its time and its words where a call's are, on the line down to the next call", () => {
@@ -83,7 +85,8 @@ test("a row of text has the turn's model with its effort, the row right after th
 });
 
 test('the page writes it after the delay, except over the reply that carries the turn\'s figures, which name the model', () => {
-  assert.match(PAGE, /if \(item\.kind === 'text' && AGENT !== 'Codex'\) callFiguresInto\(entry, item\);/);
-  assert.match(PAGE, /const text = String\(\(item && \(item\.kind === 'text' \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/);
+  assert.match(PAGE, /const textFigures = hook\('textFigures'\);\n\s*if \(textFigures\) textFigures\(entry, item\);/);
+  assert.match(PAGE, /function textFigures\(entry, item\) \{\n\s*if \(item\.kind === 'text' \|\| entry\.narration === true\) callFiguresInto\(entry, item\);/);
+  assert.match(PAGE, /const says = !!item && \(item\.kind === 'text' \|\| narrationSaid\(item\)\);\n\s*const text = String\(\(item && \(says \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/);
   assert.match(rule('.with-figures > .call-figures'), /display: none;/);
 });

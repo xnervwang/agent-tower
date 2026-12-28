@@ -1,0 +1,19 @@
+{
+  "id": "claude-card-background",
+  "what": "Run in background on a Claude Code call's card: on a command's card it is words at the right end of the head, and on a subagent's card a framed button at the right of its own line under the head; when the call does not move, the card says why under its command, \"Couldn't move this to the background. Try again.\" keeping the button, or that it may have just finished or already be running in the background, the button gone; the note goes when the call ends",
+  "steps": [
+    "cards-bg"
+  ],
+  "looks": [
+    "cards-bg-00-lines",
+    "cards-bg-01-failed",
+    "cards-bg-02-not-found"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

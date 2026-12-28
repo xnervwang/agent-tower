@@ -16,10 +16,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CHAT_CSS = chatText.style();
 const CM_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.css'), 'utf8');
 const M = require('../../media/codex-messages.js');
 const C = require('../../media/composer.js');
@@ -70,8 +71,8 @@ test('a file dropped or pasted on a Codex page looks like a file picked with "+"
 });
 
 test('a Codex page takes a dropped file of any type, as its "+" does, and names the files that go over its limits', () => {
-  const add = /async function addFiles\(list\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(add, /addDocument\(file, kind, refused\);\n\s*else if \(caps\.anyFile\) addDocument\(file, 'file', refused\);\n\s*else refused\.unsupported\.push/);
+  const add = /async function addFiles\(list, \{ dropped = false \} = \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(add, /addDocument\(file, kind, refused, read\(name \|\| 'Document'\)\);\n\s*else if \(caps\.anyFile\) addDocument\(file, 'file', refused, read\(name \|\| 'Document'\)\);\n\s*else refused\.unsupported\.push/);
   assert.match(PAGE, /anyFile: m\.anyFile === true/, 'the switch comes with the caps');
   assert.match(PAGE, /const mediaType = kind === 'pdf' \? 'application\/pdf' : kind === 'file' \? 'application\/octet-stream' : 'text\/plain';/);
   const takes = { images: true, files: true, text: true, anyFile: true };

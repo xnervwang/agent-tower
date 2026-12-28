@@ -1,0 +1,14 @@
+{
+  "id": "prompt-steps-last-message",
+  "what": "Go to Next and Previous Prompt (Ctrl+Alt+Down and Up, Cmd+Alt on macOS, in a chat tab or the chat sidebar) take the page to your next or previous message as its rail's arrows do, and Focus Last Message puts the keyboard's focus on the last message, as the Claude Code panel's commands of those names do",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.nextPrompt",
+    "agentTower.chat.previousPrompt",
+    "agentTower.chat.focusLastMessage"
+  ],
+  "views": [],
+  "notInWindow": "No step of the window test presses these keys or runs these commands. chat/test/host/prompt-keys.test.js covers the keys, the page each command reaches and the messages it gets; the page's stepping is the rail arrows' (stepTo), which the window test's rail steps use."
+}

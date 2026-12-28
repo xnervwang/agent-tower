@@ -1,0 +1,15 @@
+{
+  "id": "claude-review-head",
+  "what": "Review changes in the header of a Claude Code conversation in a tab, as the Claude Code panel's new look puts its own after the title: with the session's changes it is the first of the header's buttons and no longer in the row under the message box, at least 24px high level with the other buttons, 5px either side of its figures inside a 1px edge of the hairline, 4px before Bookmarks, +N in the added colour and -M in the removed one in the secondary size with figures of one width, 4px apart; on a page at most 360px wide the panel's Changes mark stands in for the figures with no edge, and at most 249px wide the button is out of sight until the keyboard reaches it; once the session has no changes it is gone; in Default Dark Modern",
+  "steps": [
+    "claude-review-head"
+  ],
+  "looks": [
+    "claude-review-head-01-dark"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

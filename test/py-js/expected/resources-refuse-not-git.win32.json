@@ -1,0 +1,8 @@
+{
+ "files": {
+  "fake/.git": "gitdir: {ROOT}/nowhere\n"
+ },
+ "status": 2,
+ "stderr": "Not registered: {ROOT}\\fake is not the top folder of a git worktree.\n",
+ "stdout": ""
+}

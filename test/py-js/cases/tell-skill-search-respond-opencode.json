@@ -1,0 +1,52 @@
+{
+  "agent": "opencode",
+  "module": "tell-skill-search",
+  "files": {
+    "plans/config.json": "{\"skillSearch\":\"on\"}"
+  },
+  "calls": [
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "ses_0123456789abcdefFake",
+          "turn_id": "msg_1",
+          "prompt": "hi",
+          "cwd": "/w",
+          "transcript_path": "{ROOT}/turn.jsonl",
+          "in_panel": true
+        },
+        "{ROOT}/plans"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "ses_0123456789abcdefFake",
+          "turn_id": "msg_1",
+          "prompt": "hi",
+          "cwd": "/w",
+          "transcript_path": "{ROOT}/turn.jsonl",
+          "in_panel": true
+        },
+        "{ROOT}/plans"
+      ]
+    },
+    {
+      "function": "respond",
+      "args": [
+        {
+          "hook_event_name": "SessionStart",
+          "source": "compact",
+          "session_id": "ses_0123456789abcdefFake",
+          "transcript_path": "{ROOT}/turn.jsonl",
+          "in_panel": true
+        },
+        "{ROOT}/plans"
+      ]
+    }
+  ]
+}

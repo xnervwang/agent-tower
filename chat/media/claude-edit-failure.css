@@ -11,29 +11,29 @@
                      most .55 light in a light theme; the error text's colour in a high contrast light one.
    --ef-error-label  the colour of a word on that mark: the error text three quarters over the text's colour; in a dark
                      theme the error text at a lightness of .85 and a chroma of at most .11. */
-body[data-agent="Codex"] .tool.cc-shell,
-body:not([data-agent="Codex"]) {
+body[data-look="codex"] .tool.cc-shell,
+body[data-look="panel"] {
   --ef-error-mark: oklch(from var(--cc-error) clamp(.7, l, .78) max(c, .14) h / 1);
   --ef-error-label: color-mix(in oklab, var(--cc-error-text) 75%, var(--cc-primary));
 }
-body.vscode-dark[data-agent="Codex"] .tool.cc-shell,
-body.vscode-dark:not([data-agent="Codex"]) {
+body.vscode-dark[data-look="codex"] .tool.cc-shell,
+body.vscode-dark[data-look="panel"] {
   --ef-error-mark: oklch(from var(--cc-error) clamp(.65, l, .68) max(c, .19) h / 1);
   --ef-error-label: oklch(from var(--cc-error-text) .85 min(c, .11) h);
 }
-body.vscode-light[data-agent="Codex"] .tool.cc-shell,
-body.vscode-light:not([data-agent="Codex"]) {
+body.vscode-light[data-look="codex"] .tool.cc-shell,
+body.vscode-light[data-look="panel"] {
   --ef-error-mark: oklab(from var(--cc-error) min(l, .55) a b / 1);
 }
-body.vscode-high-contrast-light[data-agent="Codex"] .tool.cc-shell,
-body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+body.vscode-high-contrast-light[data-look="codex"] .tool.cc-shell,
+body.vscode-high-contrast-light[data-look="panel"] {
   --ef-error-mark: var(--cc-error-text);
 }
 
 /* Failed at the right of the head: a pill of the error mark, a quarter of it over the page (15% in a light theme), its
    word in the label colour and weight 500. A high contrast theme draws no fill, a ring of the error text's colour
    around the word in that colour. */
-body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word {
+body[data-look="panel"] .tool-head > .tool-state.ef-word {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   line-height: normal;
   outline: 1px solid transparent;
@@ -45,10 +45,10 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word {
   padding-inline: .5em;
   font-weight: 500;
 }
-body.vscode-light:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word {
+body.vscode-light[data-look="panel"] .tool-head > .tool-state.ef-word {
   background: color-mix(in srgb, var(--ef-error-mark) 15%, transparent);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word {
+body.vscode-high-contrast[data-look="panel"] .tool-head > .tool-state.ef-word {
   background: none;
   padding-block: 1px;
   outline-color: var(--cc-error-text);
@@ -59,7 +59,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state.ef-
    one button that folds them (claude-ended-fold.js, claude-ended-fold.css), as after Declined, also while the head shows
    a button of its own (Open in editor, claude-write-open.js), as the panel's head has both; no other arrow shows before
    the word. */
-body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word::before {
+body[data-look="panel"] .tool-head > .tool-state.ef-word::before {
   display: none;
 }
 
@@ -67,16 +67,16 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word::before {
    alone in their own box. Their OUT label is for a screen reader only, unless the box also shows the call's input
    (ef-with-input), and then the row keeps both IN and OUT. A high contrast theme draws the box's edge and that rule in
    the error text's colour. */
-body:not([data-agent="Codex"]) .tool.ef-failed .tool-out {
+body[data-look="panel"] .tool.ef-failed .tool-out {
   position: relative;
 }
 /* With the call's input hidden and no to-do list above them, the words come first in their box, so they get no rule
    above them (chat.css draws one between a box's rows, counting the hidden input as a row); only the box's own edge
    shows, as on the panel's box for a failed call. */
-body:not([data-agent="Codex"]) .tool.ef-failed > .tool-body:not(:has(> .todo-list:not([hidden]))) > .tool-in[hidden] + .tool-out {
+body[data-look="panel"] .tool.ef-failed > .tool-body:not(:has(> .todo-list:not([hidden]))) > .tool-in[hidden] + .tool-out {
   border-top: none;
 }
-body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label {
+body[data-look="panel"] .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -87,17 +87,17 @@ body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .
 }
 /* Its words 6px in from the box's edges and 10px from its left, in the box's type and the panel's text colour; at 12/13
    of the chat's text over a change's lines, at 0.85 of it alone. Under the call's input they line up with it. */
-body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre {
+body[data-look="panel"] .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre {
   padding: 2px 4px 2px 6px;
   color: var(--cc-primary, var(--vscode-foreground));
 }
-body:not([data-agent="Codex"]) .tool.ef-failed > .tool-body:has(> .tool-diff:not([hidden])) > .tool-out > .out-wrap > pre {
+body[data-look="panel"] .tool.ef-failed > .tool-body:has(> .tool-diff:not([hidden])) > .tool-out > .out-wrap > pre {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
-body:not([data-agent="Codex"]) .tool.ef-failed .tool-out:not([hidden]) ~ .tool-diff:not([hidden]) {
+body[data-look="panel"] .tool.ef-failed .tool-out:not([hidden]) ~ .tool-diff:not([hidden]) {
   border-top: 0.5px solid var(--box-edge);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool.ef-failed > .tool-body,
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool.ef-failed .tool-out:not([hidden]) ~ .tool-diff:not([hidden]) {
+body.vscode-high-contrast[data-look="panel"] .tool.ef-failed > .tool-body,
+body.vscode-high-contrast[data-look="panel"] .tool.ef-failed .tool-out:not([hidden]) ~ .tool-diff:not([hidden]) {
   border-color: var(--cc-error-text);
 }

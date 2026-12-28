@@ -1,0 +1,21 @@
+{
+  "id": "claude-focus-steps",
+  "what": "Focus view on a Claude Code page folds every step between two texts into one row, as the Claude Code panel folds them: a turn of thirteen steps, four thoughts with words among five commands (one failing), three reads and a code search, is your message, one row and the reply; the row says Thinking… and the calls so far while the model thinks, Running a command… while the last command runs, and what the calls did with the failure after a dot once the turn has ended; its one line of times and figures sits over its words, the time and the delay while it runs and a span once it has ended, no thought or call having a row or a time line of its own; a click shows its thirteen steps ended by Collapse, and opening or folding it writes focus_fold_toggled with the fold's counts to the extension's log",
+  "steps": [
+    "claude-focus-steps"
+  ],
+  "looks": [
+    "claude-focus-steps-01-thinking",
+    "claude-focus-steps-02-running",
+    "claude-focus-steps-03-folded",
+    "claude-focus-steps-04-opened"
+  ],
+  "settings": [
+    "agentTower.chat.focusView",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

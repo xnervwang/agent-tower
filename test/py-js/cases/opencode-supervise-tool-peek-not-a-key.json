@@ -1,0 +1,177 @@
+{
+ "agent": "opencode",
+ "script": "supervise-tool",
+ "args": [
+  "{ROOT}/chat/plans"
+ ],
+ "env": {
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+  "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CODEX_HOME": "{ROOT}/codexhome",
+  "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+  "PLUGIN_DATA": "",
+  "CLAUDE_CODE_SESSION_ID": "",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+ },
+ "files": {
+  "sup/stewards.json": {
+   "version": 5,
+   "stewards": {
+    "codex:019a-Thread1": {
+     "manages": [
+      "44444444-0000-4000-8000-444444444444",
+      "codex:Managed2",
+      "opencode-plus:ses_Managed03"
+     ],
+     "at": 3,
+     "title": "Codex supervisor",
+     "names": {
+      "44444444-0000-4000-8000-444444444444": "Fix the build",
+      "codex:Managed2": "Port the parser",
+      "opencode-plus:ses_Managed03": "Docs pass"
+     },
+     "paths": {
+      "codex:Managed2": "{ROOT}/plans/Managed2.json",
+      "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+     }
+    },
+    "11111111-0000-4000-8000-111111111111": {
+     "manages": [
+      "44444444-0000-4000-8000-444444444444"
+     ],
+     "at": 1,
+     "title": "Release supervisor",
+     "names": {
+      "44444444-0000-4000-8000-444444444444": "Fix the build"
+     }
+    },
+    "opencode-plus:ses_SuperVisor01": {
+     "manages": [
+      "opencode-plus:ses_Managed04"
+     ],
+     "at": 4,
+     "title": "OpenCode supervisor",
+     "names": {
+      "opencode-plus:ses_Managed04": "Review docs"
+     },
+     "paths": {
+      "opencode-plus:ses_Managed04": "{ROOT}/plans/ses_Managed04.json"
+     }
+    }
+   },
+   "leads": {
+    "44444444-0000-4000-8000-444444444444": {
+     "lead": "11111111-0000-4000-8000-111111111111",
+     "term": 3,
+     "at": 1,
+     "why": "first"
+    },
+    "codex:Managed2": {
+     "lead": "codex:019a-Thread1",
+     "term": 2,
+     "at": 1,
+     "why": "first",
+     "tell": {
+      "kind": "intro",
+      "from": "",
+      "text": "Welcome.",
+      "at": 5
+     }
+    },
+    "opencode-plus:ses_Managed03": {
+     "lead": "codex:019a-Thread1",
+     "term": 1,
+     "at": 1,
+     "why": "first"
+    },
+    "opencode-plus:ses_Managed04": {
+     "lead": "opencode-plus:ses_SuperVisor01",
+     "term": 1,
+     "at": 1,
+     "why": "first"
+    }
+   }
+  },
+  "config/plugins/data/agent-work-plan-agent-tower/44444444-0000-4000-8000-444444444444.json": {
+   "nodes": [
+    {
+     "title": "Fix the test",
+     "state": "doing"
+    },
+    {
+     "title": "Merge?",
+     "state": "waiting",
+     "waitingOn": "user"
+    }
+   ]
+  },
+  "plans/Managed2.json": {
+   "nodes": [
+    {
+     "title": "Port the reader",
+     "state": "doing"
+    }
+   ]
+  },
+  "plans/ses_Managed04.json": {
+   "nodes": [
+    {
+     "title": "Review",
+     "state": "doing"
+    }
+   ]
+  },
+  "codexdata/019a-Thread1.compacted": "1700000000\n",
+  "chat/plans/ses_SuperVisor01.compacted": "1700000001\n",
+  "shared/attention/w1-0000abcd.json": {
+   "format": 1,
+   "at": 9999999999999,
+   "items": [
+    {
+     "sourceId": "codex",
+     "sessionId": "Managed2",
+     "activity": "working"
+    },
+    {
+     "sourceId": "codex",
+     "sessionId": "019a-Thread1",
+     "activity": "stopped",
+     "here": true
+    },
+    {
+     "sourceId": "opencode-plus",
+     "sessionId": "ses_Managed03",
+     "activity": "waiting",
+     "waitingFor": {
+      "kind": "question"
+     }
+    },
+    {
+     "sourceId": "opencode-plus",
+     "sessionId": "ses_Managed04",
+     "activity": "background"
+    },
+    {
+     "sourceId": "claude-code",
+     "sessionId": "44444444-0000-4000-8000-444444444444",
+     "activity": "working"
+    }
+   ]
+  }
+ },
+ "stdin": {
+  "kind": "peek",
+  "session": "ses_SuperVisor01",
+  "key": "not a key"
+ },
+ "mask": [
+  "[A-Z][a-z]{2} \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d",
+  "\\d{4}-\\d\\d-\\d\\d",
+  "\\b1[6-9]\\d{8}(\\.\\d+)?\\b",
+  "\\b1[6-9]\\d{11}\\b"
+ ]
+}

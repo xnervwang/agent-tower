@@ -47,7 +47,8 @@ const PENDING_MS = 10000;
 
 /* The history list's part of a page other than the chat page, as the sidebar's empty one (src/host/chat-sidebar.js):
    { roots, csp, head, tail }, the folders its files load from, the content security policy's source for them, and the
-   tags that load its styles and its scripts. `extensionUri` is the chat pages' folder. */
+   tags that load its styles and its scripts. `extensionUri` is the chat pages' folder. The rows take Claude's orange
+   from media/palette.css, which the page has before these (the sidebar's home page embeds it, HOME_STYLES). */
 function pageParts(vscode, webview, extensionUri) {
   const media = vscode.Uri.joinPath(extensionUri, 'media'), rows = vscode.Uri.joinPath(extensionUri, '..', 'src', 'page');
   const uri = (dir, file) => String(pageUri(webview, vscode.Uri.joinPath(dir, file))).replace(/"/g, '%22');
@@ -82,7 +83,7 @@ function createHistoryList({ core, ownId = () => '', openChat, log = () => {}, n
   const post = (p, msg) => { Promise.resolve().then(() => p.webview.postMessage(msg)).catch(() => {}); };
   const sendRows = (p) => {
     const got = snapshot();
-    const list = Object.assign({ rows: [], total: 0, archived: [], archivedTotal: 0, running: 0, waiting: 0, sources: [], logos: {}, restricted: false }, got || {},
+    const list = Object.assign({ rows: [], total: 0, archived: [], archivedTotal: 0, running: 0, waiting: 0, sources: [], logos: {}, stewards: {}, restricted: false }, got || {},
       { self: p.self() || '' });
     const json = JSON.stringify(list);
     if (json === p.posted) return;

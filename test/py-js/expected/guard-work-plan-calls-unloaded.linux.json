@@ -1,0 +1,126 @@
+{
+ "calls": [
+  {
+   "value": 60
+  },
+  {
+   "message": "module 'guard-work-plan' has no attribute 'MAX_DETAIL_CHARS'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "module 'guard-work-plan' has no attribute 'MAX_DETAIL_LINES'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "module 'guard-work-plan' has no attribute 'PLAN_NAME'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "module 'guard-work-plan' has no attribute 'SETTING_PREFIX'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "module 'guard-work-plan' has no attribute 'data_dir'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "module 'guard-work-plan' has no attribute 'questions_in'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "module 'guard-work-plan' has no attribute 'settings'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "module 'guard-work-plan' has no attribute 'over'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "name 'questions_in' is not defined",
+   "raised": "NameError"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "message": "name 'over' is not defined",
+   "raised": "NameError"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "name 'over' is not defined",
+   "raised": "NameError"
+  },
+  {
+   "value": []
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "name 'over' is not defined",
+   "raised": "NameError"
+  },
+  {
+   "message": "name 'data_dir' is not defined",
+   "raised": "NameError"
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "message": "Expecting value: line 1 column 1 (char 0)",
+   "raised": "JSONDecodeError"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": 900
+  },
+  {
+   "value": "2 questions in one"
+  }
+ ]
+}

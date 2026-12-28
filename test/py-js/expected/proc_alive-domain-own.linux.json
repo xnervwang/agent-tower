@@ -1,0 +1,25 @@
+{
+ "calls": [
+  {
+   "value": "linux:{MACHINE_ID}:pid:[{PID_NS}]"
+  },
+  {
+   "value": "linux:{MACHINE_ID}:pid:[{PID_NS}]"
+  },
+  {
+   "value": "linux-{MACHINE_ID}-{PID_NS}"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  }
+ ]
+}

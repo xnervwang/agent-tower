@@ -1,0 +1,26 @@
+{
+  "id": "agent-files",
+  "what": "The Agent Files view in the activity bar (src/agent-files-view.js), with the skills, rules, agents, commands and prompts the four agents read, by the user's home, the workspace and the plugins: New Skill, New Rule, Rename, Delete to the trash, Open with a plugin's notice, Copy Path and Refresh. Its step is the chat window test's (test/vscode/chat/steps/agent-files.js), in a window of its own on a home made for it; test/parts/50s-agent-files.js covers the table and the commands",
+  "steps": [
+    "chat/agent-files"
+  ],
+  "looks": [
+    "agent-files-01-activity-bar",
+    "agent-files-02-sidebar",
+    "agent-files-03-delete",
+    "agent-files-04-plugin-note"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.agentFiles.newSkill",
+    "agentTower.agentFiles.newRule",
+    "agentTower.agentFiles.rename",
+    "agentTower.agentFiles.delete",
+    "agentTower.agentFiles.open",
+    "agentTower.agentFiles.copyPath",
+    "agentTower.agentFiles.refresh"
+  ],
+  "views": [
+    "agentTower.agentFiles"
+  ]
+}

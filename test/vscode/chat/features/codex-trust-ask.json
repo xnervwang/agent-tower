@@ -1,0 +1,15 @@
+{
+  "id": "codex-trust-ask",
+  "what": "The work plan hooks waiting for trust in Codex are asked about on the Codex pages, never in a dialog or a notification of the window's own: nothing asks as the window installs or loads the work plan plugin by itself, nor as a Codex conversation starts or is opened again by its id; the first message the window sends a Codex conversation, which starts a turn, goes in and is answered at once, while over the message box the page asks Trust work plan hooks? with how many hooks wait, Show the hooks, Not now and Trust them, taking no focus; Trust them puts the card away and trusts the hooks, Review hooks going. Every Codex page of the window has the card and an answer on one puts it away on all, as chat/test/ui/codex-panel-trustask.test.js covers",
+  "steps": [
+    "cx-trustask"
+  ],
+  "looks": [
+    "cxta1-trust-ask",
+    "cxta1-trust-ask-narrow",
+    "cxta2-trusted"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

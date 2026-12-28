@@ -1,0 +1,125 @@
+{
+  "module": "steward_table",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": "opencode"
+  },
+  "files": {
+    "d/opencode-plus__ses_Kept1234.seen": "{\"written\": \"before\"}",
+    "e/opencode-plus__ses_Both1234.seen": "{\"old\": 1}",
+    "e/opencode__ses_Both1234.seen": "{\"new\": 1}",
+    "f/opencode-plus__ses_Dir12345.seen/inside": "{\"in\": \"dir\"}"
+  },
+  "calls": [
+    {
+      "function": "kept_path",
+      "args": [
+        "{ROOT}/d",
+        "opencode-plus:ses_Kept1234",
+        ".seen"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/d/opencode__ses_Kept1234.seen"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/d/opencode-plus__ses_Kept1234.seen"
+      ]
+    },
+    {
+      "function": "kept_path",
+      "args": [
+        "{ROOT}/d",
+        "opencode:ses_Kept1234",
+        ".seen"
+      ]
+    },
+    {
+      "function": "kept_path",
+      "args": [
+        "{ROOT}/e",
+        "ses_Both1234",
+        ".seen"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/e/opencode__ses_Both1234.seen"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/e/opencode-plus__ses_Both1234.seen"
+      ]
+    },
+    {
+      "function": "kept_path",
+      "args": [
+        "{ROOT}/f",
+        "ses_Dir12345",
+        ".seen"
+      ]
+    },
+    {
+      "function": "read_whole",
+      "args": [
+        "{ROOT}/f/opencode__ses_Dir12345.seen/inside"
+      ]
+    },
+    {
+      "function": "kept_path",
+      "args": [
+        "{ROOT}/g",
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        ".steward-seen"
+      ]
+    },
+    {
+      "function": "kept_path",
+      "args": [
+        "{ROOT}/g",
+        "codex:dddddddd-4444-4444-8444-dddddddddddd",
+        ".json"
+      ]
+    },
+    {
+      "function": "kept_path",
+      "args": [
+        "{ROOT}/g",
+        "bad",
+        ".x"
+      ]
+    },
+    {
+      "function": "kept_path",
+      "args": [
+        "{ROOT}/g/",
+        "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA",
+        ""
+      ]
+    },
+    {
+      "function": "kept_path",
+      "args": [
+        "",
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        ".x"
+      ]
+    },
+    {
+      "function": "kept_path",
+      "args": [
+        null,
+        "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+        ".x"
+      ]
+    }
+  ]
+}

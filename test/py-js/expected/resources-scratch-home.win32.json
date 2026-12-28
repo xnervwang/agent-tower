@@ -1,0 +1,15 @@
+{
+ "calls": [
+  {
+   "value": [
+    "{root}\\home\\.claude\\scratch",
+    2,
+    "aa000000-0000-4000-8000-0000000000a1"
+   ]
+  },
+  {
+   "message": "Not registered: {ROOT}/home/.claude/scratch/x is this conversation's scratch folder or a folder above it; Agent Tower offers to remove the scratch folder anyway.",
+   "raised": "Refused"
+  }
+ ]
+}

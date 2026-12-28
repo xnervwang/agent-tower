@@ -1,0 +1,25 @@
+{
+  "id": "narrow-row-frames",
+  "what": "The row under a narrow message box (400 pixels or less) is drawn fitted from the first frame that shows a change, on a Codex, a Claude Code and an OpenCode page, in Dark 2026 and Light 2026: read on each frame while the tab is made 393, 300, 262, 346 and again 393 pixels wide beside an empty editor group, and while a sub-agent's row comes into the log and brings the sub-agent filter into the row, the row keeps its shape while the page keeps its width and the filter stays as it is, with no frame on which it has a line too many, the send button off its line, a part cut short or other steps than on the frames after",
+  "steps": [
+    "narrow-row-frames"
+  ],
+  "looks": [
+    "narrow-row-frames-01-codex-dark",
+    "narrow-row-frames-02-claude-dark",
+    "narrow-row-frames-03-opencode-dark",
+    "narrow-row-frames-04-codex-light",
+    "narrow-row-frames-05-claude-light",
+    "narrow-row-frames-06-opencode-light"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

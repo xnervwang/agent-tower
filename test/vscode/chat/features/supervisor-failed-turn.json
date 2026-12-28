@@ -1,0 +1,13 @@
+{
+  "id": "supervisor-failed-turn",
+  "what": "A conversation with a supervisor whose turn ends with an error while a row of its plan is in progress: the lead told once, with the first line of the error and the row, once no turn has started for the wait",
+  "steps": [
+    "supervisor-failed-turn"
+  ],
+  "looks": [
+    "sf1-failed-turn-notice"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

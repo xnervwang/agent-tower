@@ -3,13 +3,13 @@
 # line to the blank line before the next one.
 
 === list
-Find the plugin folder two levels above the base directory this skill was loaded from. From the plugin folder, run `hooks/message.py list` with the Python interpreter from the row command in the injected work plan block.
+Find the plugin folder two levels above the base directory this skill was loaded from. From the plugin folder, run `hooks/message.js list` with Node as the row command in the injected work plan block starts it: everything in front of the path of `plan-row.js` there.
 
 === send
-Use the same interpreter and script. Replace `python3` with that interpreter, use the script path under the plugin folder, and put the message in a here-document in the command itself:
+Start the same script the same way. Replace `node` with those words, use the script path under the plugin folder, and put the message in a here-document in the command itself:
 
 ```sh
-python3 <plugin folder>/hooks/message.py send --to <key> <<'EOF'
+node <plugin folder>/hooks/message.js send --to <key> <<'EOF'
 <the message>
 EOF
 ```

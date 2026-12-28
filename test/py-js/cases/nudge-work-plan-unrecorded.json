@@ -1,0 +1,171 @@
+{
+ "module": "nudge-work-plan",
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{\"nodes\": [{\"state\": \"waiting\", \"waitingOn\": \"user\"}]}",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.turn": "{\"prompt\": \"t1\", \"began\": 1767225600.5}"
+ },
+ "calls": [
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {
+     "last_assistant_message": "Go?"
+    },
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    null,
+    {
+     "nodes": []
+    },
+    1767225600.0
+   ]
+  },
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {
+     "last_assistant_message": "Go."
+    },
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    null,
+    {
+     "nodes": []
+    },
+    1767225600.0
+   ]
+  },
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {
+     "last_assistant_message": "Go?",
+     "stop_hook_active": 1
+    },
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    null,
+    {
+     "nodes": []
+    },
+    1767225600.0
+   ]
+  },
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {
+     "last_assistant_message": "Go?"
+    },
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    null,
+    {
+     "nodes": []
+    },
+    null
+   ]
+  },
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {
+     "last_assistant_message": "Go?"
+    },
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    null,
+    null,
+    1767225600.0
+   ]
+  },
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {
+     "last_assistant_message": "Go?"
+    },
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    null,
+    {
+     "nodes": [
+      {
+       "question": "q",
+       "asked": "2026-01-01T00:00:00+00:00"
+      }
+     ]
+    },
+    1767225600.5
+   ]
+  },
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {
+     "last_assistant_message": "Go?"
+    },
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    null,
+    {
+     "nodes": [
+      {
+       "question": "q",
+       "asked": "2026-01-01T00:00:00+00:00"
+      }
+     ]
+    },
+    1767225601.0
+   ]
+  },
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {
+     "last_assistant_message": "Go?"
+    },
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    null
+   ],
+   "kwargs": {
+    "began": 1767225600.0
+   }
+  },
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {
+     "last_assistant_message": "Go?",
+     "session_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+     "prompt_id": "t1"
+    },
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    null,
+    {
+     "nodes": []
+    }
+   ]
+  },
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {
+     "last_assistant_message": "Go?"
+    },
+    "{ROOT}/data/missing.json",
+    null
+   ],
+   "kwargs": {
+    "began": 1767225600.0
+   }
+  },
+  {
+   "function": "unrecorded_question",
+   "args": [
+    {
+     "last_assistant_message": 3
+    },
+    "{ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json",
+    null,
+    {
+     "nodes": []
+    },
+    1767225600.0
+   ]
+  }
+ ]
+}

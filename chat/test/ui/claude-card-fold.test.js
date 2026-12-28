@@ -19,9 +19,10 @@ const RC = require('../../media/claude-request-card.js');
 const vm = require('../../src/ui/view-model');
 const { STYLES } = require('../../src/ui/page-files');
 const { el, findAll } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* Every rule of the page's own style sheets, in the order the page loads them: { sheet, order, selectors, decls }, those
    inside a conditional at-rule (@media, @supports) taken as they are and the frames of an animation and a font's

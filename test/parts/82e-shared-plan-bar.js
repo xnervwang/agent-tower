@@ -53,7 +53,7 @@ module.exports = async ({ eq, root, wait }) => {
     eq(m.bubbles.reduce((sum, b) => sum + b.n, 0) + busy.questions + busy.counts.parked, busy.total - busy.done,
       'the bubbles and "to decide" add up, with the parked rows, to the rows still open');
   }
-  eq([bar.BUBBLES, bar.WORD.todo], [['doing', 'waiting', 'discussing', 'todo'], 'to do'], 'which states get a bubble, and in what order, is set in one place');
+  eq([bar.BUBBLES, bar.WORD.todo], [['doing', 'handoff', 'waiting', 'discussing', 'todo'], 'to do'], 'which states get a bubble, and in what order, is set in one place');
   eq([look(bar.model(busy, narrow)).slice(0, 4), look(bar.model(busy, bar.COMPACT_BELOW))[0], look(bar.model(busy, 0))[0]],
     [[true, 'doing:2 waiting:2 discussing:1 todo:2', false, '3'], false, false],
     'below the threshold the bar is compact and "to decide" keeps only its number; at the threshold, or before the width is known, it is full');

@@ -1,0 +1,13 @@
+{
+  "id": "subagent-transcript-unread",
+  "what": "A subagent that ended with none of its steps in the log says This agent’s transcript isn’t available in its agent map details, as the Claude Code panel's details do",
+  "steps": [
+    "timeline-rows"
+  ],
+  "looks": [
+    "tt05-transcript-unavailable"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

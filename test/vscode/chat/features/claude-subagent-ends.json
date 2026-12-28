@@ -1,0 +1,20 @@
+{
+  "id": "claude-subagent-ends",
+  "what": "The ends of a Claude Code turn's subagents as the Claude Code panel's new look draws them: a subagent's command that failed with its exit code in the error pill at its row's right and its output without that line, one the user stopped with Stopped in the outcome pill and its command alone in its box; a subagent's row in the foreground opened on its prompt and what came back with no OUT word before it and no box of the subagent; in Focus view the run's row counting the stopped ones as stopped; a background subagent that finished with no line of its end and no message of its report, how long its program says it ran at its row's right and Finished in the line a screen reader hears under it",
+  "steps": [
+    "claude-subagent-ends"
+  ],
+  "looks": [
+    "claude-subagent-ends-01-rows",
+    "claude-subagent-ends-02-away-ended"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.focusView"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.toggleFocusView"
+  ],
+  "views": []
+}

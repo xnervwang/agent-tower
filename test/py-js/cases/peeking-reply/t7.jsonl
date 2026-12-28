@@ -1,0 +1,2 @@
+{"type": "user", "message": {"content": "bad ÿ byte"}, "timestamp": "2026-12-07T10:00:00Z"}
+{"type": "assistant", "timestamp": "2026-12-01T10:01:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "after \u00e9"}]}}

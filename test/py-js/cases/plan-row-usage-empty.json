@@ -1,0 +1,17 @@
+{
+ "script": "plan-row",
+ "args": [],
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awph",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CLAUDE_PLUGIN_DATA": "",
+  "COLUMNS": "80",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ],
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"format\": 1,\n  \"nodes\": [\n    {\n      \"title\": \"First\",\n      \"state\": \"todo\",\n      \"opened\": \"2020-01-01T00:00:00+00:00\",\n      \"since\": \"2020-01-01T00:00:00+00:00\",\n      \"children\": []\n    },\n    {\n      \"title\": \"Second\",\n      \"state\": \"doing\",\n      \"since\": \"2020-01-02T00:00:00+00:00\",\n      \"children\": [\n        {\n          \"title\": \"Second child\",\n          \"state\": \"waiting\",\n          \"waitingOn\": \"user\",\n          \"question\": \"Which one?\",\n          \"asked\": \"2020-01-03T00:00:00+00:00\",\n          \"since\": \"2020-01-03T00:00:00+00:00\",\n          \"children\": []\n        }\n      ]\n    },\n    {\n      \"title\": \"Third\",\n      \"state\": \"discussing\",\n      \"since\": \"2020-01-04T00:00:00+00:00\",\n      \"children\": []\n    },\n    {\n      \"title\": \"Recently done\",\n      \"state\": \"done\",\n      \"since\": \"2199-01-01T00:00:00+00:00\",\n      \"closed\": \"2199-01-01T00:00:00+00:00\",\n      \"children\": []\n    },\n    {\n      \"title\": \"Waiting on a session\",\n      \"state\": \"waiting\",\n      \"waitingOn\": \"session\",\n      \"awaits\": {\n        \"session\": \"5e000000-0000-0000-0000-0000000000b2\",\n        \"title\": \"Other work\"\n      },\n      \"since\": \"2020-01-05T00:00:00+00:00\",\n      \"children\": []\n    },\n    {\n      \"title\": \"Sixth\",\n      \"state\": \"todo\",\n      \"since\": \"2020-01-06T00:00:00+00:00\",\n      \"children\": [\n        {\n          \"title\": \"Sixth child\",\n          \"state\": \"waiting\",\n          \"waitingOn\": \"build\",\n          \"since\": \"2020-01-06T00:00:00+00:00\",\n          \"children\": []\n        }\n      ]\n    },\n    {\n      \"title\": \"No children\",\n      \"state\": \"todo\",\n      \"since\": \"2020-01-07T00:00:00+00:00\"\n    }\n  ],\n  \"brief\": {\n    \"summary\": \"Old summary\",\n    \"summaryAt\": \"2020-01-01T00:00:00+00:00\"\n  }\n}\n"
+ }
+}

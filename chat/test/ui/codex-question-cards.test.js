@@ -16,10 +16,11 @@ const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn, findAll, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
 
 const codex = () => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
@@ -80,7 +81,7 @@ const visible = (entry) => findAll(entry.form, /\bq-field\b/).filter((b) => !b.c
 
 test("a question Codex asks is asked on Claude Code's card, its question over its numbered answers, and Codex's own page's card stands nowhere over it", () => {
   assert.match(PAGE, /if \(AGENT === 'Claude Code' \|\| \(AGENT === 'Codex' && !cxOwn\)\) ccAskCard\(entry\);/, "Codex's card is Claude Code's");
-  assert.match(PAGE, /const askedWords = \(f\) => \(AGENT === 'Codex' \? \{ question: f\.description \|\| f\.title \|\| '', header: f\.description \? f\.title \|\| '' : '' \}/,
+  assert.match(PAGE, /function fieldWords\(f\) \{\n\s*return \{ question: f\.description \|\| f\.title \|\| '', header: f\.description \? f\.title \|\| '' : '' \};/,
     "Codex's engine gives the question as a field's description and its header as the title");
   const item = asked();
   assert.deepEqual(item.fields.map((f) => [f.title, f.description]), [['Colour', 'Which colour should the chart use?'], ['Size', 'How big?'], ['Why', 'Why this chart?']]);
@@ -172,7 +173,7 @@ test("a proposed plan is a row of the turn whose title opens the plan rendered i
   await new Promise((r) => setImmediate(r));
   assert.equal(ran.length, 2, 'shown rendered');
   /* The page's row of a proposed plan asks for it by that message: chat.js createPlanRow. */
-  assert.match(PAGE, /if \(style === 'plan' && AGENT === 'Codex'\) \{ createPlanRow\(entry\); return; \}/, 'a plan Codex proposes is a row of the turn');
+  assert.match(PAGE, /if \(style === 'plan' && LOOK === 'codex'\) \{ createPlanRow\(entry\); return; \}/, 'a plan Codex proposes is a row of the turn');
   assert.match(PAGE, /entry\.name = el\('span', 'tool-name', 'Codex\\u2019s plan'\);/);
   assert.match(PAGE, /if \(entry\.item && entry\.item\.text\) api\.postMessage\(\{ type: 'cxShowPlan', text: entry\.item\.text \}\);/, 'its title opens the plan rendered');
   assert.match(PAGE, /const \{ title, whole \} = P\.planRowTitle\(item\.text \|\| ''\);\n\s*put\(entry\.summary, title\);/, "the plan's title, as Claude Code's plan row names its plan");

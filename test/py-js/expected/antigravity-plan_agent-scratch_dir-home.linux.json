@@ -1,0 +1,58 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/home/.agent-tower-chat"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/scratch/a9000000-0000-4000-8000-000000000000"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/scratch/A9000000-0000-4000-8000-00000000ABCD"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/scratch/a9000000-0000-4000-8000-000000000000"
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/scratch/a9000000-0000-4000-8000-000000000000"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/scratch/a9000000"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "{ROOT}/home/.agent-tower-chat/scratch/12345678"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+{
+ "sessionId": "22222222-0000-4000-8000-222222222222",
+ "pid": true,
+ "status": "waiting",
+ "pidDomain": "linux:another-machine"
+}

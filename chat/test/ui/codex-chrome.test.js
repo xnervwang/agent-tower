@@ -17,9 +17,10 @@ const L = require('../../media/history-list');
 const host = require('../../src/host/codex-chrome');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
 const COMPOSER_HOST = fs.readFileSync(path.join(ROOT, 'src', 'host', 'codex-composer.js'), 'utf8');
@@ -63,7 +64,7 @@ test('a click on the meter compacts while no turn runs, and says why not while o
   assert.match(OWN, /function ringClick\(e\) \{\n\s*if \(deps\.caps\(\)\.compact !== true\) return false;/, 'only where the conversation compacts');
   assert.match(PAGE, /ring\.addEventListener\('click', \(e\) => \{\n\s*if \(CH && CH\.ringClick\(e\)\) return;/, 'chat.js hands a Codex page\'s click to it first');
   assert.match(PAGE, /function fillCtxBox\(\) \{\n\s*if \(CH && CH\.fillCtxBox\(ctxBox, meterPlan\)\) return;/, 'and the box over the meter');
-  assert.match(PAGE, /const CH = AGENT === 'Codex' && window\.CodexChrome \?/, 'only a Codex page has it: the others keep the ring as it was');
+  assert.match(PAGE, /const CH = LOOK === 'codex' && window\.CodexChrome \?/, 'only a Codex page has it: the others keep the ring as it was');
 });
 
 test('a reply\'s … menu holds Branch in new chat and Hook stats; the copies are the header\'s', () => {
@@ -210,7 +211,7 @@ test("a Codex page's slash menu names the rows Codex's own panel names by their 
   assert.deepEqual(['ide', 'fork', 'compact', 'feedback', 'goal', 'init', 'mcp', 'plan', 'status', 'new', 'review', 'reasoning', 'history'].map((name) => X.slashTitle({ name })),
     ['IDE context', 'Branch chat', 'Compact', 'Feedback', 'Goal', 'Init', 'MCP', 'Plan mode', 'Status', 'New chat', 'Code review', 'Reasoning', '']);
   assert.equal(X.slashTitle({ name: 'toString' }), '', 'only its own names');
-  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const PAGE = require('./page-text').script();
   assert.match(PAGE, /const title = CH \? \(typeof it\.displayTitle === 'string' && it\.displayTitle\) \|\| CH\.slashTitle\(it\) : '';\n\s*row\.append\(matchName\(title \? '' : '\/', title \|\| it\.name, menu\.token\.query\), matchDesc\(title \|\| it\.name, it\.description, menu\.token\.query\)\);/,
     'only on a Codex page, whose chrome is CH');
 });

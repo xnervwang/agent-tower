@@ -15,7 +15,7 @@
  *   THIRD's reply   the last: its Copy and Bookmark shown, a row 24px high 3px under its words, its room ending there,
  *                   27px under them, as on the panel
  * Each button is 24px wide and as high as its row up to 24px, its icon 16px, Copy and Bookmark at the row's right end,
- * and the time line starts at the words' left edge. On READY's reply, Copy and Bookmark show in the quiet ink of the
+ * and the time line, a line of its own over the words, starts at their left edge. On READY's reply, Copy and Bookmark show in the quiet ink of the
  * buttons when the pointer is over the reply, when its Copy has the focus and when the reply has a bookmark, while
  * nothing under them moves; with the bookmark taken off and the pointer and the focus away they are hidden again in the
  * same place. Colours are compared as the page resolves them, sizes to 0.5px. The channel setting, the theme and the
@@ -130,7 +130,7 @@ async function run(t) {
       check(third.buttons.every((b) => near(b.width, 24) && near(b.height, 24)), `${tag}: THIRD's buttons are 24 by 24`, third.buttons);
       check(third.colors.every((x) => x === r.faint), `${tag}: the last reply's Copy and Bookmark are in the buttons' quiet ink, ${r.faint}`, third);
       const look = { features: ['claude-reply-room'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in a ${tag} theme: the message "Reply with the single word READY" and the reply READY, then the message "Reply with the single word NEXT" right under it and its reply NEXT, then a wavy line "Switched to Sonnet 5.5" close under NEXT, then the message for THIRD and the reply THIRD with the copy and bookmark icons at the right end of the grey time line under it, the line starting under the T of THIRD. Under READY and NEXT there are no icons and no tall empty gap: READY's next message box starts about a line and a half under the word READY, and the switch line about a line under NEXT.` };
+        expect: `A Claude Code chat tab in a ${tag} theme: the message "Reply with the single word READY" and the reply READY, then the message "Reply with the single word NEXT" right under it and its reply NEXT, then a wavy line "Switched to Sonnet 5.5" close under NEXT, then the message for THIRD and the reply THIRD with its grey time line on a line of its own over it, starting over the T of THIRD, and the copy and bookmark icons at the right end of the row under it. Under READY and NEXT there are no icons and no tall empty gap: READY's next message box starts about a line and a half under the word READY, and the switch line about a line under NEXT.` };
       if (tag === 'dark') await shot('claude-reply-room-01-dark', look);
       else await shot('claude-reply-room-02-light', look);
 

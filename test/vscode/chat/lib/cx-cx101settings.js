@@ -290,10 +290,29 @@ async function pointAtRow(chat, until, words) {
     || rowOf(await chat.evaluate(readCallRows).catch(() => null), words);
 }
 
+/* The window as the step needs it before it opens its page: no editor open, the editor area one group, and the
+   secondary side bar closed. The widths the question is read at are made by splitting the editor area, so they need
+   all the room the window has beside the primary side bar; a step before this one, in the whole run or in any run of
+   some steps, may leave the secondary side bar open with the chat view in it (cx-cxreview shows a Codex page there),
+   and an editor area it narrows to some 430 pixels cannot give the conversation's group 393 or 541 pixels beside an
+   empty group, nor even 262. */
+const BARE = 'await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;';
+const EDITORS = 'return { groups: vscode.window.tabGroups.all.length, tabs: vscode.window.tabGroups.all.reduce((n, g) => n + g.tabs.length, 0) };';
+const AUX = '#workbench\\.parts\\.auxiliarybar';
+/* The window's editors and whether the secondary side bar takes room in it: { groups, tabs, aux }. */
+async function bareness(page, call) {
+  const e = await call(EDITORS).catch(() => null);
+  const aux = await page.evaluate((s) => { const a = document.querySelector(s); return !!a && !!a.offsetParent && a.getBoundingClientRect().width > 0; }, AUX).catch(() => null);
+  return { groups: e ? e.groups : null, tabs: e ? e.tabs : null, aux };
+}
+const bare = (b) => !!b && b.groups === 1 && b.tabs === 0 && b.aux === false;
+
 /* t: { page, call, check, shot, until, sleep } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
-  await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+  await call(BARE).catch(() => {});
+  const found = await until(async () => { const b = await bareness(page, call); return bare(b) ? b : null; }, 10000, 100) || await bareness(page, call);
+  check(bare(found), 'before its page opens, no editor is open, the editor area is one group and the secondary side bar is closed, whatever a step before it left', found);
   try {
     const opened = await cx.codexPage(t, {}, 'Settings card stand-in');
     if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab')) return;

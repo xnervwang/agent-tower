@@ -18,16 +18,17 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const ownId = require('../../src/host/source-id');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const PARENT = '01a27100-0000-7000-8000-0000000000aa';
 const READ_ONLY = 'Codex takes messages for this sub-agent only through the conversation that started it, so this tab shows its work and sends nothing.';
 
 test('a request with the agent\'s own answers keeps their words on its buttons', () => {
-  assert.match(PAGE, /if \(!entry\.choiceKey\) \{\n(?:\s*(?:entry\.places = |if \(entry\.places\.length|entry\.place = |\}).*\n)*\s*const grant = decided \? null : P\.allowLabel\(req, AGENT, entry\.places\.length \? entry\.place : ''\);\n\s*const words = grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project';/);
+  assert.match(PAGE, /if \(!entry\.choiceKey\) \{\n(?:\s*(?:const placesOf = |entry\.places = |if \(entry\.places\.length|entry\.place = |\}).*\n)*\s*const grant = decided \? null : P\.allowLabel\(req, AGENT, entry\.places\.length \? entry\.place : ''\);\n\s*const alwaysOf = hook\('alwaysWords'\);\n\s*const words = grant \? grant\.text : alwaysOf \? alwaysOf\(\) : 'Allow in this project';/);
 });
 
 test('a card is headed by the request\'s heading and asks its title, and a detail that is the title is not said again', () => {

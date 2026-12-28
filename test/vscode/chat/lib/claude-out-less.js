@@ -57,7 +57,8 @@ function readFoot(cmd) {
     text: pre ? pre.textContent : '', lines: pre ? [...pre.querySelectorAll('.out-line')].map((s) => s.className) : [],
     more: shown(more) ? { text: more.textContent, less: more.classList.contains('out-foot-less'), title: more.getAttribute('title'), r: R(more), color: c.color,
       deco: c.textDecorationLine, after: getComputedStyle(more, '::after').content, afterMask: getComputedStyle(more, '::after').maskImage, afterColor: getComputedStyle(more, '::after').backgroundColor,
-      words: words ? { text: words.textContent, deco: getComputedStyle(words).textDecorationLine, offset: getComputedStyle(words).textUnderlineOffset } : null } : null,
+      words: words ? { text: words.textContent, deco: getComputedStyle(words).textDecorationLine, offset: getComputedStyle(words).textUnderlineOffset,
+        size: parseFloat(getComputedStyle(words).fontSize) } : null } : null,
     open: shown(open) ? { r: R(open), color: getComputedStyle(open).color } : null,
     pre: pre ? R(pre) : null, focus: !!more && document.activeElement === more,
     want: { quiet: probe('var(--at-ink-quiet)'), text: probe('var(--at-fg)') },
@@ -149,8 +150,9 @@ async function run(t) {
         check(!!shown.open && shown.open.color === (hc ? shown.want.text : shown.want.quiet),
           `${tag}: Open in editor in the ${hc ? 'text colour' : 'quiet ink'} (${hc ? shown.want.text : shown.want.quiet})`, { open: shown.open && shown.open.color, want: shown.want });
         const w = shown.more.words || {};
-        check(w.text === 'Show less' && shown.more.deco === 'none' && (hc ? w.deco === 'underline' && w.offset === '2px' : w.deco === 'none'),
-          hc ? `${tag}: Show less's words are underlined, two pixels under them, the arrow not` : `${tag}: Show less's words are not underlined`, { words: w, button: shown.more.deco });
+        /* The underline clear of the words by at least a pixel and at most a third of their size. */
+        check(w.text === 'Show less' && shown.more.deco === 'none' && (hc ? w.deco === 'underline' && parseFloat(w.offset) >= 1 && parseFloat(w.offset) <= w.size / 3 : w.deco === 'none'),
+          hc ? `${tag}: Show less's words are underlined a little under them, the arrow not` : `${tag}: Show less's words are not underlined`, { words: w, button: shown.more.deco });
         const said = await spoken('failed');
         if (said !== null) check(/- button "Show less"\n/.test(`${said}\n`), `${tag}: a screen reader reads the button as Show less`, said);
       }

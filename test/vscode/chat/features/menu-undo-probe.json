@@ -1,0 +1,20 @@
+{
+  "id": "menu-undo-probe",
+  "what": "Where the focus goes as the Command Palette closes over Claude Code's own panel and over Agent Tower's Claude Code and Codex pages, each given words in its box and then the palette's Undo and Redo three times over and the palette closed with Escape before words are typed; and the palette's Undo with the focus in Claude Code's side bar view, its panel in front; noted, judging nothing; a run takes it only when its steps name it",
+  "steps": [
+    "menu-undo-probe"
+  ],
+  "looks": [
+    "mup1-probe-end"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.codex.channels",
+    "agentTower.chat.engine"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

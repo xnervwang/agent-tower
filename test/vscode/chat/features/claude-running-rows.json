@@ -1,0 +1,18 @@
+{
+  "id": "claude-running-rows",
+  "what": "A Claude Code conversation's rows of work that goes on, as the Claude Code panel's new look draws them: a command run in the background says Running at the right end of its row, a pill in the reading ink on a 17% tint of that ink (the strong ink on a 15% tint of it in a light theme, the contrast border and no fill in high contrast), its dot a hollow ring in the mark of work (the orange of Agent Tower's icon, its deeper orange in a light theme, the icon's orange 2px wide in high contrast), and its box 'Started in the background' with the task's id shown in the hover of its words instead of the program's sentence; a subagent call has no box and shows its label and title on one line, with a dot in the quiet ink between them (Agent for the default types, otherwise the type followed by 'agent', as in 'Explore agent'), the title taken from the call's input; a subagent the turn waits for has nothing at its right and no icon, running or ended, and the filled dot of a call at work, as the panel draws a subagent in the foreground, while a background subagent shows what it is doing ('Bash · Sleep for 60 seconds'), its icon and a ring 1.5px wide in the mark of work; its title is the row's button, whose keyboard focus is the page's ring drawn 2px inside the button, its arrow included; once it ended, still nothing at the right and the success mark's dot; once a background command ended, no line of its end while the conversation runs, nor of the turn the program takes its notice up in, as on the panel, its row's pill gone and its dot the success mark; in Dark 2026, Light 2026 and Default High Contrast",
+  "steps": [
+    "claude-running-rows"
+  ],
+  "looks": [
+    "claude-running-rows-01-running-dark",
+    "claude-running-rows-02-ended-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

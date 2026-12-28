@@ -19,10 +19,12 @@ const CR = require('../../media/claude-running-rows.js');
 const MST = require('../../media/claude-monitor-started.js');
 const vm = require('../../src/ui/view-model');
 const { at } = require('./page-order');
+const { page, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-running-rows.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* The body of the first rule whose selector list includes `sel`. */
 const rule = (sel) => {
   const i = CSS.indexOf(`${sel} {`);
@@ -280,8 +282,9 @@ test('the pill, the rings and the times are drawn as the panel draws them', () =
   assert.match(rule('body.vscode-light[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word'), /15%/);
   assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word'), /padding-block:\s*1px;\s*outline-color:\s*var\(--vscode-contrastBorder\);\s*background:\s*none;/);
   assert.match(CSS, /--cc-row-small: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
-  assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"]'), /--cc-working-mark:\s*#ff8a5b;/);
-  assert.match(rule('body.vscode-high-contrast-light[data-agent="Claude Code"]'), /--cc-working-mark:\s*#c35422;/);
+  const mark = (sel) => resolve((/--cc-working-mark:\s*([^;]+);/.exec(rule(sel)) || [])[1]);
+  assert.equal(mark('body.vscode-high-contrast[data-agent="Claude Code"]'), page('Claude Code', 'hc').mark);
+  assert.equal(mark('body.vscode-high-contrast-light[data-agent="Claude Code"]'), page('Claude Code', 'hc-light').mark);
   assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.tl.bg-runs::before'), /--bg-ring:\s*var\(--cc-working-mark\);/);
   assert.match(rule('body[data-agent="Claude Code"] #log .tool.tl.agent-runs:not(.waiting, .asking)::before'), /box-shadow:\s*inset 0 0 0 1\.5px var\(--cc-working-mark\);/);
   assert.match(rule('body[data-agent="Claude Code"]:not(.one-subagent) .tool.agent-row:not(.open) > .child'), /display:\s*none;/);

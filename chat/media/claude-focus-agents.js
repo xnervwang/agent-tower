@@ -8,8 +8,10 @@
  * the row of a run of folded calls, whether that run is folded or open (claude-focus-agents.css lays them out):
  *
  *   which      each subagent of the agent map that still runs, in the foreground or the background, under the run that
- *              holds the Agent call that started it, in the order of the calls; one whose call is in no run goes under
- *              the last run, after those of its own, the oldest first; with no run at all they go after the log's rows
+ *              holds the Agent call that started it, in the order of the calls; those whose call is in no run go after
+ *              the log's rows, the oldest first, as the panel puts its subagents when it has no fold of calls. Under
+ *              a run that did not start it, a subagent's row would read as that run's, and the run's dot would be a
+ *              ring for it (claude-focus-agents.css has-subs)
  *   a row      a dot like a call at work, the subagent's title and, after a colon, what it is at unless that is its
  *              title (its summary, else its latest step in short); at its right, in small type, its tokens and calls
  *              once the program has counted its tokens, then how long it has run; while one of its requests waits, a
@@ -73,9 +75,7 @@
     if (!running.length) return { byRun, tail: [] };
     const live = new Set(running);
     const taken = new Set();
-    let last = '';
     for (const [key, line] of lines || []) {
-      last = key;
       for (const id of (line && Array.isArray(line.ids) ? line.ids : [])) {
         const s = typeof subOfCall === 'function' ? subOfCall(id) : null;
         if (!s || !live.has(s) || taken.has(s)) continue;
@@ -84,11 +84,7 @@
         byRun.get(key).push(s);
       }
     }
-    const rest = running.filter((s) => !taken.has(s)).sort((a, b) => count(a.startMs) - count(b.startMs));
-    if (!rest.length) return { byRun, tail: [] };
-    if (!last) return { byRun, tail: rest };
-    byRun.set(last, [...(byRun.get(last) || []), ...rest]);
-    return { byRun, tail: [] };
+    return { byRun, tail: running.filter((s) => !taken.has(s)).sort((a, b) => count(a.startMs) - count(b.startMs)) };
   }
 
   function label(sub, step) {

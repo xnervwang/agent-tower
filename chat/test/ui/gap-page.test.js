@@ -18,10 +18,11 @@ const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 /* The page's libraries are in Agent Tower's node_modules, beside chat/. */
 const MODULES = path.join(ROOT, '..', 'node_modules');
@@ -133,7 +134,7 @@ test('a page drawn again from scratch folds its long messages after one layout, 
 test('a conversation redrawn from scratch scrolls to its end once its latest rows are in; the rows above are then added one slice per frame', () => {
   const reset = /if \(m\.type === 'reset'\) \{([\s\S]*?)\} else if \(m\.type === 'update'\)/.exec(PAGE)[1];
   assert.equal((reset.match(/scrollEnd\(\)/g) || []).length, 1, 'one scroll while the message is handled');
-  assert.match(reset, /stick = true;\n\s*showLatest\(\);\n\s*scrollEnd\(\);\n\s*\}\n(?:\s*\/\*[^*]*\*\/\n\s*letWelcomeShow\(\);\n)?\s*\}\);\n\s*$/, 'scrolled to its end after the latest rows are shown, once the rows are made');
+  assert.match(reset, /stick = true;\n\s*showLatest\(\);\n\s*scrollEnd\(\);\n\s*\}\n(?:\s*\/\*[^*]*\*\/\n\s*letWelcomeShow\(\);\n)?(?:\s*tellReading\(\);\n\s*\/\*[^*]*\*\/\n\s*if \(shift\) \{[^\n]*\}\n)?\s*\}\);\n\s*$/, 'scrolled to its end after the latest rows are shown, once the rows are made');
   const latest = /function showLatest\(\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(latest, /const until = performance\.now\(\) \+ SLICE_MS;\n\s*while \(staged\.lastChild && performance\.now\(\) < until\) \{/, "within one slice's time");
   assert.match(latest, /showStaged\(until, n > LATEST_ROWS \? staged\.children\[n - LATEST_ROWS\] : undefined\);/, 'LATEST_ROWS at a time, the latest first');
@@ -157,7 +158,7 @@ test('a conversation redrawn from scratch scrolls to its end once its latest row
   const step = /function stepTo\(dir, toEnd\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.doesNotMatch(step, /showStaged/, 'the previous or next message moves no rows of its own');
   assert.match(step, /e\.item\.kind === 'user' && !e\.el\.hidden && !staged\.contains\(e\.el\)\)/);
-  assert.match(step, /users\.filter\(\(e\) => off\(e\) < -4\)\.pop\(\) \|\| lastStagedUser\(\) \|\| users\[0\]/, 'a step back from the first of them goes to the last staged message');
+  assert.match(step, /const above = dir < 0 \? users\.filter\(\(e\) => off\(e\) < -4\)\.pop\(\) \|\| lastStagedUser\(\) : null;[\s\S]*?const target = dir < 0 \? above \|\| users\[0\]/, 'a step back from the first of them goes to the last staged message');
   assert.match(PAGE, /function lastStagedUser\(\) \{\n\s*for \(let row = staged\.lastChild; row; row = row\.previousElementSibling\) \{/);
   assert.match(CSS, /#log \{[^}]*padding: 12px /, 'the log\'s top padding and a message\'s margin keep a jump to its first row off the top');
   assert.match(CSS, /\.msg\.user \{[^}]*margin: 18px /);
@@ -180,7 +181,7 @@ test('a frame spends SLICE_MS on the waiting replies in the log, the last first,
 });
 
 test('an update lays the page out once: the log is scrolled back to its end a frame later, and the buttons of your messages and the times are written only when they change', () => {
-  assert.match(PAGE, /m\.type === 'update'\) \{\n\s*const wasAtBottom = stick;\n\s*for \(const item of m\.items \|\| \[\]\) upsert\(item\);\n(?:\s*\/\*[^]*?\*\/\n)?\s*const map = [^\n]*\n\s*if \(map\) takeMap\(map, false\);\n\s*if \(m\.head\) applyHead\(m\.head\);\n\s*if \(map\) takeMap\(map\);\n\s*if \(wasAtBottom\) scheduleEnd\(\);/);
+  assert.match(PAGE, /m\.type === 'update'\) \{\n\s*const wasAtBottom = stick;\n\s*headComing = m\.head \|\| null;\n\s*try \{\n\s*for \(const item of m\.items \|\| \[\]\) upsert\(item\);\n\s*\} finally \{\n\s*headComing = null;\n\s*\}\n(?:\s*\/\*[^]*?\*\/\n)?\s*const map = [^\n]*\n\s*if \(map\) takeMap\(map, false\);\n\s*if \(m\.head\) applyHead\(m\.head\);\n\s*if \(map\) takeMap\(map\);\n\s*if \(wasAtBottom\) scheduleEnd\(\);/);
   assert.match(PAGE, /endFrame = requestAnimationFrame\(\(\) => \{ endFrame = 0; if \(stick\) scrollEnd\(\); \}\);/, 'unless the user has scrolled away meanwhile');
   assert.match(PAGE, /if \(key === rewindKey && last === rewindLast\) return;\n\s*rewindKey = key;\n\s*rewindLast = last;\n\s*for \(const entry of userEntries\) showRewind\(entry\);/);
   assert.doesNotMatch(PAGE, /for \(const entry of nodes\.values\(\)\) showRewind\(entry\);/);
@@ -375,10 +376,12 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   assert.deepEqual([props['agentTower.chat.focusView'].default, props['agentTower.chat.pinPrompt'].default, props['agentTower.chat.todoList'].default], [false, true, true]);
   assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentTower.chat.toggleFocusView'));
   const keys = PKG.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.toggleFocusView');
+  /* VS Code sets no focusedView for a webview view's page (chat-sidebar.js ACTIVE), so the side bar's key goes by the
+     view on the screen whose page took the keyboard last, as Ctrl+N there does, and a tab's leaves it to that. */
   assert.deepEqual(keys, [{ command: 'agentTower.chat.toggleFocusView', key: 'ctrl+alt+f',
-    when: "activeCustomEditorId == 'agentTower.chat.chat' && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'" },
+    when: "activeCustomEditorId == 'agentTower.chat.chat' && !agentTower.chat.sidebarAhead && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'" },
   { command: 'agentTower.chat.toggleFocusView', args: { where: 'sidebar' }, key: 'ctrl+alt+f',
-    when: "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')" }],
+    when: "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus)" }],
   'in the sidebar too, as Claude Code, where it turns the sidebar\'s conversation');
   const ext = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(ext, /registerCommand\(`\$\{brand\.prefix\}\.toggleFocusView`/);
@@ -393,7 +396,7 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   asked.length = 0;
   try {
     panel.fromPage({ type: 'ready' });
-    assert.deepEqual(panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: false, toggle: true }]);
+    assert.deepEqual(panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: false, toggle: true, map: false, mapMode: 'graph', seq: 0 }]);
     panel.fromPage({ type: 'setFocusView', on: true });
     await settle();
     assert.deepEqual(set, [[true, conversation.id, true]], 'set for this page\'s conversation, by this page');
@@ -414,7 +417,7 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   const bare = setup();
   try {
     bare.panel.fromPage({ type: 'ready' });
-    assert.deepEqual(bare.panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: true, toggle: false }], 'without the option: off, pinned, no button');
+    assert.deepEqual(bare.panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: true, toggle: false, map: false, mapMode: 'graph', seq: 0 }], 'without the option: off, pinned, no button');
   } finally { bare.panel.dispose(); }
 });
 
@@ -588,15 +591,15 @@ test('the pin of a Claude Code or OpenCode page reads only the boxes it needs, s
 
 test('the pin of a Claude Code or OpenCode page stands 10px below the top of the log and keeps 14px clear of the next turn, which the page reads from its style', () => {
   const PLACE = fs.readFileSync(path.join(ROOT, 'media', 'claude-pin-place.css'), 'utf8');
-  assert.match(PLACE, /body:not\(\[data-agent="Codex"\]\) #pinned \{\s*top: 10px;\s*--pin-below: 14px;\s*\}/);
+  assert.match(PLACE, /body\[data-look="panel"\] #pinned \{\s*top: 10px;\s*--pin-below: 14px;\s*\}/);
   const { at } = require('./page-order');
   assert.ok(at('claude-pin-place.css') > at('chat.css'), 'its sheet loads after chat.css, whose place for the pin it replaces');
   assert.match(CSS, /#pinned \{\s*position: absolute;\s*top: 8px;/, 'a Codex page keeps its pin 8px below the top');
   assert.match(PAGE, /pinTop = parseFloat\(css\.top\) \|\| 0;\s*below = parseFloat\(css\.getPropertyValue\('--pin-below'\)\) \|\| 0;\s*place = P\.pinPlace\(rects, height, pinTop, below\);/);
-  assert.match(PAGE, /const at = AGENT === 'Codex' \? 8 : entry\.item && entry\.item\.kind === 'user' \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : clearOfPin\(entry\.el\);\n\s*scrollLogTo\(entry\.el, false, at\);/,
-    'a jump to your message puts it where the pin would stand, so it is not pinned over itself; a jump to another row puts that row clear of the pin');
-  assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s*const own = AGENT !== 'Codex' && !!entry\.item && entry\.item\.kind === 'user';\n\s*if \(own\) landClear\(entry, at\);\n\s*holdAt\(entry\.el, at, own \? \(\) => landClear\(entry, at\) : null\);/,
-    'a jump to your message, and the hold that keeps it there, leave its box no higher than where the pin stands');
+  assert.match(PAGE, /const at = LOOK === 'codex' \? 8 : P\.pinBegins\(entry\) \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : clearOfPin\(entry\.el\);\n\s*scrollLogTo\(entry\.el, false, at\);/,
+    'a jump to your message, or to a wake-up\'s prompt, which begins a turn as well (P.pinBegins), puts it where the pin would stand, so it is not pinned over itself; a jump to another row, a message folded to one line from another conversation or a subagent among them, puts that row clear of the pin');
+  assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s*const own = LOOK === 'panel' && P\.pinBegins\(entry\);\n\s*if \(own\) landClear\(entry, at\);\n\s*holdAt\(entry\.el, at, own \? \(\) => landClear\(entry, at\) : null\);/,
+    'a jump to a message that begins a turn, and the hold that keeps it there, leave its box no higher than where the pin stands');
   const land = /function landClear\(entry, at\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(land, /for \(let i = 0; i < 3 && over\(\) > 0\.05; i\+\+\) log\.scrollTop -= over\(\) \+ i \* q;/, 'scrolls back by the overlap, adding a screen pixel each time that is not enough');
   assert.match(PAGE, /else \{ still = 0; scrollLogTo\(el, false, at\); if \(after\) after\(\); \}/);
@@ -641,7 +644,8 @@ test('the pin of a Claude Code or OpenCode page is placed again when its rows ar
   assert.match(looks[2], /looks\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['style'\] \}\);/);
   assert.match(looks[3], /looks\.observe\(document\.body, \{ attributes: true, attributeFilter: \['data-vscode-theme-id', 'data-vscode-theme-kind'\] \}\);/,
     "VS Code's theme on the body, not the page's own classes, whose toggles keep the log's place themselves");
-  assert.match(PAGE, /log\.addEventListener\('load', schedulePin, true\);/, 'an image that comes in');
+  assert.match(PAGE, /log\.addEventListener\('load', logImageLoaded, true\);/, 'an image that comes in');
+  assert.match(PAGE, /function logImageLoaded\(e\) \{\n[^\n]*\n\s*schedulePin\(\);\n\s*\}/, 'which places the pin again');
   assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => \{ paintToBottom\(\); schedulePin\(\); \}, true\);/, 'a row opened or closed');
   assert.match(PAGE, /log\.addEventListener\('click', \(\) => requestAnimationFrame\(\(\) => \{ paintToBottom\(\); schedulePin\(\); \}\)\);/);
 });
@@ -710,7 +714,7 @@ test('the page: thinking starts folded, a todo list starts open, an edit row ope
   assert.match(CSS, /button\.q-submit\.idle \{\s*background: var\(--vscode-button-secondaryBackground, var\(--pill\)\);[^}]*opacity: 0\.6;/, 'idle, Submit is a faded secondary button');
   assert.match(CSS, /\.question \.perm-actions button\.q-submit \{\s*width: auto;/, 'a button beside Cancel, not a row as wide as the own-answer box');
   assert.match(CSS, /\nbutton\.secondary \{\s*border: 1px solid var\(--at-quiet-button-border\);/, 'a secondary button such as Copy all is framed by the quiet button token');
-  assert.match(CSS, /body\[data-agent="Codex"\] \{[^}]*--at-quiet-button-border: var\(--vscode-button-border, transparent\);/, "which a Codex page takes from the theme's button border");
+  assert.match(CSS, /body\[data-look="codex"\] \{[^}]*--at-quiet-button-border: var\(--vscode-button-border, transparent\);/, "which a Codex page takes from the theme's button border");
   for (const sel of ['.diff-row.d-add', '.diff-row.d-del', '.todo-completed .todo-text', '.todo-cancelled', '#pinned']) assert.ok(CSS.includes(sel), sel);
 });
 
@@ -767,19 +771,19 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   /* A Codex page's ring, which keeps these; a Claude Code or OpenCode page's is the panel's (claude-composer-ring.test.js). */
   assert.match(CSS, /body\.vscode-high-contrast \.ring \.fill \{\s*stroke: var\(--vscode-foreground\);/, 'the arc is the text colour');
   assert.match(PAGE, /const RING_CAPS = 2\.5;/);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);/,
+  assert.match(PAGE, /if \(LOOK === 'codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);/,
     "the dash is shorter than the share by its round caps");
-  assert.match(PAGE, /ringFill\.style\.visibility = pct \|\| AGENT !== 'Codex' \? '' : 'hidden';/, 'with nothing used the caps would draw a dot');
+  assert.match(PAGE, /ringFill\.style\.visibility = pct \|\| LOOK === 'panel' \? '' : 'hidden';/, 'with nothing used the caps would draw a dot');
   assert.match(CSS, /body\.vscode-high-contrast \.msg\.user\.supervisor, [^{]*\{[^}]*--sup-own-bg: rgba\(192, 132, 252, \.24\);\s*--sup-own-fg: #e9d5ff;/,
     "the supervisor's sentences keep a purple fill with pale purple words");
-  assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned \{\s*border-width: 1px 1px 1px 3px;/,
+  assert.match(CSS, /body\.vscode-high-contrast\[data-look="panel"\] #pinned \{\s*border-width: 1px 1px 1px 3px;/,
     'your pinned message keeps its frame, as your messages in the log keep theirs');
-  assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::before \{\s*top: -9px;/, 'the strip over it starts above the frame');
+  assert.match(CSS, /body\.vscode-high-contrast\[data-look="panel"\] #pinned::before \{\s*top: -9px;/, 'the strip over it starts above the frame');
   assert.match(CSS, /\nbody #pinned \{\n\s*box-shadow: 0 2px 8px var\(--vscode-widget-shadow, rgba\(0, 0, 0, 0\.3\)\), 0 0 0 6px var\(--page-bg\);/,
     'no row scrolling under the pinned message shows past its round corners, on every agent\'s page');
-  assert.match(CSS, /body:not\(\.vscode-high-contrast\)\[data-agent="Codex"\] #pinned::before \{\s*top: -9px;\s*height: 9px;\s*\}/,
+  assert.match(CSS, /body:not\(\.vscode-high-contrast\)\[data-look="codex"\] #pinned::before \{\s*top: -9px;\s*height: 9px;\s*\}/,
     "on a Codex page the strip over it reaches the log's top past the pin's 1px top edge");
-  assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::after \{\s*top: calc\(100% \+ 1px\);/, 'the band under it below the frame');
+  assert.match(CSS, /body\.vscode-high-contrast\[data-look="panel"\] #pinned::after \{\s*top: calc\(100% \+ 1px\);/, 'the band under it below the frame');
   assert.match(PANEL, /<button id="send" class="send-btn empty" type="submit"/, 'dimmed before the page script has run');
   assert.match(PAGE, /sendBtn\.classList\.toggle\('empty', !typed\);/);
   assert.match(CSS, /#send\.empty \{\s*opacity: 0\.4;/);
@@ -799,7 +803,7 @@ test('a failed call, the / and @ lists, an open request, a reply\'s rows and, in
   assert.match(CSS, /#menu \{[^}]*margin-bottom: 7px;/);
   assert.doesNotMatch(CSS.match(/#menu \{[^}]*\}/)[0], /box-shadow/, 'the / and @ lists have no shadow');
   assert.match(CSS, /#menu \.menu-item \{\s*line-height: 18px;/, "a Codex page's rows 28px high");
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #menu:is\(\[data-kind="slash"\], \[data-kind="at"\]\) \.menu-item \{\s*padding-block: max\(\.5em - 2\.5px, 9\.5px - \.5em\);\s*line-height: calc\(1em \+ 5px\);/,
+  assert.match(CSS, /body\[data-look="panel"\] #menu:is\(\[data-kind="slash"\], \[data-kind="at"\]\) \.menu-item \{\s*padding-block: max\(\.5em - 2\.5px, 9\.5px - \.5em\);\s*line-height: calc\(1em \+ 5px\);/,
     "elsewhere 26px high at a 13px font, padded as Claude Code's panel pads them");
   assert.match(CSS, /\.permission:not\(\.settled\) \.perm-title \{\s*font-size: 1\.15em;/);
   assert.match(CSS, /\.permission:not\(\.settled\) \.perm-actions \{\s*gap: 8px;/);
@@ -850,14 +854,20 @@ test('files dropped anywhere on the page go with the message, and a cover shows 
   assert.match(PAGE, /return \(k\.files && \(caps\.images \|\| caps\.pdf \|\| caps\.text \|\| caps\.anyFile\)\) \|\| \(k\.resources && caps\.files\);/,
     'files from the system if the page takes images, PDF, text or any files, and VS Code\'s files if it takes @ files');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'dropFiles', paths \}\);/, 'VS Code\'s files go to the extension, which makes their @ references');
-  assert.match(PAGE, /const files = \[\.\.\.\(dt\.files \|\| \[\]\)\];\n\s*if \(!files\.length\) return;\n\s*e\.preventDefault\(\);\n\s*addFiles\(files\);/,
-    'files from the system are told apart as a pasted or picked one is (addFiles)');
+  assert.match(PAGE, /const files = \[\.\.\.\(dt\.files \|\| \[\]\)\];\n\s*if \(!files\.length\) return;\n\s*e\.preventDefault\(\);\n\s*addFiles\(files, \{ dropped: true \}\);/,
+    'files from the system are told apart as a pasted or picked one is (addFiles), and named to a screen reader as dropped');
   /* VS Code gives a page in an editor tab the drag only while Shift is held. */
-  assert.match(PAGE, /const dragMoves = \(e\) => \{ if \(takesDrag\(e\.dataTransfer\)\) setCover\(e\.shiftKey === true\); \};/);
+  assert.match(PAGE, /const shiftHint = C\.shiftHint\(\);\n\s*const dragMoves = \(e\) => \{\n\s*const k = P\.dragKinds\(e\.dataTransfer && e\.dataTransfer\.types\);\n\s*shiftHint\.moved\(\{ type: e\.type, shiftKey: e\.shiftKey === true, relatedTarget: e\.relatedTarget, files: k\.files \|\| k\.resources \}\);\n\s*if \(takesDrag\(e\.dataTransfer\)\) setCover\(e\.shiftKey === true\);\n\s*\};/,
+    'each drag of files is watched for one VS Code takes because Shift is not held');
   assert.match(PAGE, /document\.addEventListener\('dragenter', dragMoves, true\);\n\s*document\.addEventListener\('dragover', dragMoves, true\);/);
-  assert.match(PAGE, /document\.addEventListener\('dragleave', \(e\) => \{ if \(e\.relatedTarget === null\) setCover\(false\); \}, true\);/, 'gone when the drag leaves the window');
-  assert.match(PAGE, /for \(const type of \['drop', 'dragend', 'mousemove'\]\) document\.addEventListener\(type, \(\) => setCover\(false\), true\);/,
+  assert.match(PAGE, /document\.addEventListener\('dragleave', \(e\) => \{\n\s*if \(e\.relatedTarget === null\) setCover\(false\);\n\s*if \(shiftHint\.left\(\{ relatedTarget: e\.relatedTarget \}\)\) api\.postMessage\(\{ type: 'dropHint' \}\);\n\s*\}, true\);/,
+    'gone when the drag leaves the window, and the extension asked to say to hold Shift when VS Code took it');
+  assert.match(PAGE, /for \(const type of \['drop', 'dragend', 'mousemove'\]\) document\.addEventListener\(type, \(\) => \{ setCover\(false\); shiftHint\.ended\(\); \}, true\);/,
     'hidden after a drop or dragend, and at the first pointer move after a cancelled drag');
+  assert.match(PANEL, /case 'dropHint': \{[\s\S]*?win\.showInformationMessage\(pageLogic\.shiftHintWords\(this\.agentName\(\)\)\)/, 'VS Code says it, naming the page\'s agent');
+  const add = /async function addFiles\(list, \{ dropped = false \} = \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(add, /if \(dropped && reads\.length\) Promise\.all\(reads\)\.then\(\(names\) => \{ const words = C\.attachedWords\(names\); if \(words\) sayToReader\(words\); \}\);/,
+    'a screen reader is told of the files dropped that went in, once they are read');
   assert.match(PANEL, /<\/footer>\n<div id="dropCover" hidden><span>Drop to attach as context<\/span><\/div>/, 'the Claude Code panel\'s words, hidden until a drag');
   const cover = CSS.match(/\n#dropCover \{[^}]*\}/)[0];
   assert.match(cover, /position: fixed;\s*inset: 0;\s*z-index: 100;/, 'over the whole page, the bar and its menus too');
@@ -916,7 +926,7 @@ test("on every agent's page an answered question's row has a time line, Answered
   assert.match(CSS, /\nbody \.question\.settled\.q-shut > \.q-box \{\n\s*display: none;/);
   assert.match(CSS, /\.question\.q-shut \.q-state \.chev::before \{\n\s*content: '\\eab6';/, 'its arrow points right while folded');
   assert.match(CSS, /\nbody \.question\.settled \.q-other-row:not\(:has\(input:checked\)\) \{\n\s*display: none;/, 'an Other row left empty is not among all the choices');
-  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\) \.question/, 'nor are these rules kept from a Codex page');
+  assert.doesNotMatch(CSS, /\[data-look="panel"\] \.question/, 'nor are these rules kept from a Codex page');
 });
 
 test("a permission request carries the change its card can show: the whole file's when it brings one, else its call's own", () => {
@@ -987,10 +997,10 @@ test('after a jump, the row stays where the jump put it for about a second, unti
 
 test('on Codex\'s page only a reply links the conversations it names, and only once it is written', () => {
   assert.match(PAGE, /if \(convLinksHere\) linkConversations\(target\);/, 'renderMarkdown links only where it is told to');
-  assert.match(PAGE, /let convLinksHere = AGENT !== 'Codex';/, 'outside a drawn entry (a plan to approve) not on Codex\'s page; on the others as before');
+  assert.match(PAGE, /let convLinksHere = LOOK === 'panel';/, 'outside a drawn entry (a plan to approve) not on Codex\'s page; on the others as before');
   const draw = PAGE.slice(PAGE.indexOf('  function drawEntry(e) {'), PAGE.indexOf('  function scheduleRender(entry) {'));
-  assert.match(draw, /convLinksHere = AGENT !== 'Codex' \|\| \(!!e\.item && e\.item\.kind === 'text' && !writing\);/, 'a reasoning, plan or summary row links nothing there, nor a reply being written');
-  assert.match(draw, /if \(AGENT === 'Codex' && e\.item && e\.item\.kind === 'text' && writing\) unlinked\.add\(e\); else unlinked\.delete\(e\);/);
+  assert.match(draw, /convLinksHere = LOOK === 'panel' \|\| \(!!e\.item && e\.item\.kind === 'text' && !writing\);/, 'a reasoning, plan or summary row links nothing there, nor a reply being written');
+  assert.match(draw, /if \(LOOK === 'codex' && e\.item && e\.item\.kind === 'text' && writing\) unlinked\.add\(e\); else unlinked\.delete\(e\);/);
   assert.match(draw, /for \(const u of unlinked\) if \(u !== e && !streaming\(u\)\) \{ unlinked\.delete\(u\); scheduleRender\(u\); \}/, 'drawn again once the next entry comes');
   assert.match(PAGE, /function turnEnded\(\) \{[\s\S]{0,200}for \(const e of unlinked\) scheduleRender\(e\);/, 'or once the turn ends');
 });
@@ -1015,8 +1025,8 @@ test('on Codex\'s page a note goes to a region named Notifications alt+T at the 
 });
 
 test('when the message box grows or shrinks and the log follows its end, the pin is placed again in the same frame, before it is drawn, not a frame later', () => {
-  assert.match(PAGE, /const sized = new ResizeObserver\(\(\) => \{ seenSize = `\$\{log\.clientWidth\}x\$\{log\.clientHeight\}`; gutter\(\); floatH\(\); if \(stick\) scrollEnd\(\); placePinNow\(\); \}\);/,
-    'the observer of the log, the bottom bar and the status line places the pin itself');
+  assert.match(PAGE, /const sized = new ResizeObserver\(\(\) => \{ seenSize = `\$\{log\.clientWidth\}x\$\{log\.clientHeight\}`; gutter\(\); floatH\(\); if \(stick\) scrollEnd\(\); placePinNow\(\); if \(!stick \|\| atBottom\(\)\) paintToBottom\(\); \}\);/,
+    'the observer of the log, the bottom bar and the status line places the pin itself, and paints the Jump to bottom button again');
   const now = /function placePinNow\(\) \{([\s\S]*?)\n  \}/.exec(PAGE);
   assert.ok(now, 'placePinNow');
   assert.match(now[1], /if \(pinFrame\) \{ cancelAnimationFrame\(pinFrame\); pinFrame = 0; \}\s*updatePin\(\);/, 'a placing waiting for the next frame is dropped, and the pin placed now');

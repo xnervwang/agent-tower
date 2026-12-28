@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "PASS apply_patch *** Begin Patch *** Update File: /home/u/.codex/plugins/data/agent-wor\nPASS Bash {'command': 'cat /home/u/.codex/plugins/data/agent-work-plan-agent-tow\nPASS Bash {'command': 'jq . /home/u/.codex/plugins/data/agent-work-plan-agent-to\nPASS Bash {'command': 'python3 -c \"open(\\'/home/u/.codex/plugins/data/agent-work\nPASS Bash {'command': \"echo '{}' > /home/u/.codex/plugins/data/agent-work-plan-a\nPASS Bash {'command': '<run plan-row> /home/u/.codex/plugins/data/\nPASS Bash {'command': '<run plan-row> /home/u\nPASS Bash {'command': 'echo hi > {TMP}/other'}\nPASS Bash {'command': 'cp {TMP}/x /home/u/.codex/plugins/data/agent-work-plan-age\nPASS Bash {'command': 'sed -n 1,5p /home/u/.codex/plugins/data/agent-work-plan-a\nPASS Bash {'command': 'cat /home/u/.codex/plugins/data/agent-work-plan-agent-tow\nPASS apply_patch *** Begin Patch *** Update File: src/a.py \nall checks pass\n"
+}

@@ -12,9 +12,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 function rule(selector) {
   const at = CSS.indexOf(`\n${selector} {\n`);
@@ -69,7 +70,7 @@ test("the line stops 7px short of each dot's middle, above it and below it, as t
   }
   const mid = rule('body .tl[data-steps="mid"]::after');
   assert.match(mid, /top: 0;\n\s*bottom: 0;/, 'a step between two others has the line from its top to its bottom');
-  assert.match(mid, /background: linear-gradient\(var\(--line\) calc\(var\(--dot-mid\) - 7px\), transparent 0 calc\(var\(--dot-mid\) \+ 7px\), var\(--line\) 0\);/,
+  assert.match(mid, /background: linear-gradient\(var\(--step-rail, var\(--line\)\) calc\(var\(--dot-mid\) - 7px\), transparent 0 calc\(var\(--dot-mid\) \+ 7px\), var\(--step-rail, var\(--line\)\) 0\);/,
     "with nothing drawn from 7px above its dot's middle to 7px below it");
 });
 

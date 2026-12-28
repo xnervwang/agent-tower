@@ -1,0 +1,15 @@
+{
+  "id": "codex-find",
+  "what": "Ctrl+F (Cmd+F on macOS) in a Codex chat tab opens the page's own Find in session bar, as in a Claude Code or OpenCode tab, and not VS Code's find box: with the keyboard in the page, and with it on the tab's title through Find in Conversation",
+  "steps": [
+    "cx-find"
+  ],
+  "looks": [
+    "cx-find-01-bar"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.findInConversation"
+  ],
+  "views": []
+}

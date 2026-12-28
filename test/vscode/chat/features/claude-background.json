@@ -1,0 +1,12 @@
+{
+  "id": "claude-background",
+  "what": "The work a Claude Code conversation leaves running after its turn: notices that wake the conversation when a command it left running detached, a claude -p worker or a claude --bg session it started ends or waits (agentTower.chat.claude.detachedEndNotices, as the token mode has it)",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.claude.detachedEndNotices"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The window test's only claude program is a stand-in that plays one turn of three calls (claude-tool-rows), so no step changes the background setting or the token mode. chat/test/host/claude-settings.test.js checks what the setting and the token mode give the engine and that the conversation host keeps the latest of it; test/parts/96j-engine-claude-map.js that the engine sends no notice while it is off."
+}

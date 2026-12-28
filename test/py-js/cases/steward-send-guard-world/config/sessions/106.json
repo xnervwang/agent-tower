@@ -1,0 +1,7 @@
+{
+  "pid": 1,
+  "sessionId": "99999999-9999-4999-8999-999999999999",
+  "name": "Twin",
+  "messagingSocketPath": "/run/cc/Twin.sock",
+  "status": "idle"
+}

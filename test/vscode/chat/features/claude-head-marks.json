@@ -1,0 +1,14 @@
+{
+  "id": "claude-head-marks",
+  "what": "The marks of a Claude Code or OpenCode conversation's header drawn as the Claude Code panel's new look draws its own: Bookmarks its bookmark on a 20px grid seen through the 16px square at 2,2, and the rename pencil, in lines 1.25px wide",
+  "steps": [
+    "claude-page-head"
+  ],
+  "looks": [
+    "claude-page-head-01-untitled",
+    "claude-page-head-02-named"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

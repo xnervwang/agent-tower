@@ -1,0 +1,15 @@
+{
+  "id": "codex-subagent-agent-row",
+  "what": "A Codex sub-agent that ran no step and that the log knows no spawning call for (Codex reports it only by its activity) is the shared Agent row as one under its call is: Agent and the sub-agent's name, Finished at its end and the button that opens its conversation on the row, with no Subagent label and no line of times over it; clicking the row opens its box, which says how it ended, with no line of its start and end times (chat/test/ui/codex-panel-cxsubrow.test.js)",
+  "steps": [
+    "cx-subrow"
+  ],
+  "looks": [
+    "cx-subrow-open"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

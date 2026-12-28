@@ -1,0 +1,92 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "clocks",
+   "args": [
+    "America/Los_Angeles",
+    1792341660
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "America/Los_Angeles",
+    1797612060
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "Asia/Tokyo",
+    1792341660
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "Etc/UTC",
+    1792341660
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "Europe/London",
+    1797612060
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "Europe/London",
+    1792341660
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "",
+    1792341660
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    null,
+    1792341660
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    0,
+    1792341660
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    5,
+    1792341660
+   ]
+  },
+  {
+   "function": "clocks",
+   "args": [
+    "Mars/Olympus_Mons",
+    1792341660
+   ]
+  },
+  {
+   "function": "clocks",
+   "kwargs": {
+    "zone": "America/Los_Angeles",
+    "now": 1797612060
+   }
+  }
+ ]
+}

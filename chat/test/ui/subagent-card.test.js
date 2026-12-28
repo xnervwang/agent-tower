@@ -15,10 +15,11 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
 const C = require('../../media/composer');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test("a request a Claude Code subagent makes for one of its own calls names that subagent; one for the conversation's own call does not", () => {
   const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' },

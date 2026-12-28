@@ -10,10 +10,10 @@
  * that comes while it is idle and one that comes while a turn runs, of the three kinds a supervisor is told of (a
  * conversation's turn ended, one waits for the user, one no longer asks a question), beside a message the supervisor
  * passed on and one another conversation sent. In Dark Modern and Light Modern each notice is drawn as another
- * conversation's message is: Agent Tower's mark (the extension's icon) at its left, the name Agent Tower and the time
- * over one line in a grey bubble saying which conversation and what happened, in the type of the other conversation's
- * message, with no dashed frame; a click opens the whole notice in that bubble's place. The theme and the tabs are put
- * back as they were.
+ * conversation's message is: Agent Tower's mark (the extension's icon) at its left, its name, Agent Tower notice, and
+ * the time over one line in a grey bubble saying which conversation and what happened, in the type of the other
+ * conversation's message, with no dashed frame; a click opens the notice in that bubble's place, a line for the
+ * conversation without its key or the notice's opening words. The theme and the tabs are put back as they were.
  */
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -143,8 +143,8 @@ async function run(t) {
           await theme(name);
           const r = await until(async () => { const v = await chat.evaluate(readNotices).catch(() => null); return v && v.theme === tag && v.notices.length === 3 ? v : null; }, 20000, 200);
           const n = r ? r.notices : [];
-          check(n.length === 3 && n.every((x) => x.mark && x.name === 'Agent Tower' && !x.dashed && x.inColumn && !x.open),
-            `${p.agent}, ${tag}: each notice, whether it came while idle or during a turn, is folded, with Agent Tower's mark at its left, the name Agent Tower and no dashed frame`, r);
+          check(n.length === 3 && n.every((x) => x.mark && x.name === 'Agent Tower notice' && !x.dashed && x.inColumn && !x.open),
+            `${p.agent}, ${tag}: each notice, whether it came while idle or during a turn, is folded, with Agent Tower's mark at its left, the name Agent Tower notice and no dashed frame`, r);
           check(n.length === 3 && NOTICES.every((want, i) => n[i].words.includes(`"${want.name}"`) && n[i].words.includes(want.what) && !/claude:0000/.test(n[i].words)),
             `${p.agent}, ${tag}: each notice's line names the conversation and which of the three events happened`, n.map((x) => x.words));
           check(n.length === 3 && !!r.lineHeight && n.every((x) => x.lineHeight <= r.lineHeight * 1.2 + 12),
@@ -153,12 +153,13 @@ async function run(t) {
             `${p.agent}, ${tag}: the notice's text and its name use the type of another conversation's message and sender line`, r && { notice: n.map((x) => [x.wordsFont, x.nameFont]), peer: [r.peerFont, r.peerHeadFont] });
           if (tag === 'dark') {
             await picture(p.engine, { features: ['tower-notice-look'], part: EDITOR,
-              expect: `A ${p.agent} page in a dark theme: three of Agent Tower's notices, each with Agent Tower's mark (a dark rounded square with three coloured parts) at its left, "Agent Tower" and a time over a grey bubble of one line, '"Release notes" finished its turn', '"Docs pass" is waiting for the user' (between a command and a reply) and '"Plan review" no longer asks the user this question', each with a chevron; below them the supervisor's message and Build helper's message with its round letter mark, in the same type. Not: a dashed frame, the notice's whole text spread out, or an id like claude:0000.` });
+              expect: `A ${p.agent} page in a dark theme: three of Agent Tower's notices, each with Agent Tower's mark (a dark rounded square with three coloured parts) at its left, "Agent Tower" and a time over a grey bubble of one line, '"Release notes" finished its turn', '"Docs pass" is waiting for the user' (between a command and a reply) and '"Plan review" no longer asks the user this question', each with a chevron and named "Agent Tower notice"; below them the supervisor's message and Build helper's message with its round letter mark, in the same type. Not: a dashed frame, the notice's whole text spread out, or an id like claude:0000.` });
           }
         }
         await chat.evaluate(toggleNotice, 1);
         const open = await until(async () => { const v = await chat.evaluate(readNotices).catch(() => null); return v && v.notices[1] && v.notices[1].open && v.notices[1].body.includes('is waiting for the user') ? v : null; }, 10000, 200);
-        check(!!open && open.notices[1].body.includes(NOTICES[1].text.split('\n')[0].slice(0, 40)), `${p.agent}: a click opens the whole notice in its line's place`, open && open.notices[1]);
+        check(!!open && open.notices[1].body.includes('Docs pass') && !/not a message from the user|claude:0000/.test(open.notices[1].body),
+          `${p.agent}: a click opens the notice in its line's place, a line for the conversation without its key or the notice's opening words`, open && open.notices[1]);
         await chat.evaluate(toggleNotice, 1);
       } finally {
         await opened.done();

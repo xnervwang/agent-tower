@@ -1,0 +1,18 @@
+{
+  "id": "claude-page-menu-order",
+  "what": "A Claude Code page's right-click menu matches the Claude Code panel's: on the conversation VS Code's Cut, Copy and Paste first, then after the line between groups Mark Session as Unread, Rename Session Tab, Add Session Tab to Group and Fork Conversation, in that order; a link's right-click menu has only two items, with Open in Integrated Browser for a web page or Reveal in Explorer View for a file, followed by Copy Link; in Dark Modern and Light Modern",
+  "steps": [
+    "claude-page-menu"
+  ],
+  "looks": [
+    "claude-page-menu-01-page-dark",
+    "claude-page-menu-01-page-light",
+    "claude-page-menu-02-web-link-dark",
+    "claude-page-menu-03-file-link-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [],
+  "views": []
+}

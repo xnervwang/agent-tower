@@ -14,13 +14,17 @@
  *   createRelay({ d, info, version, build, installed, log, onMoved(key), onClosed(key), onList(list), onGone() })
  *                                the connection to that host's own entry (remote.js with options.relay), which says
  *                                `successor` as it connects. onList hears the conversations that host has open, on
- *                                each connection; onMoved(key, ops), that it let go of one for this host to open (its
- *                                `moved`), `ops` the operation ids of the windows' messages that conversation took there;
+ *                                each connection; onMoved(key, ops, { running }), that it let go of one for this host to
+ *                                open (its `moved`), `ops` the operation ids of the windows' messages that conversation
+ *                                took there, `running` true when it left the conversation's program running for this host
+ *                                to take on;
  *                                onClosed, that it closed one for another reason (deleted, or let go of with no
  *                                message); onGone, once that host has gone, after its last notification
  *     start()                    connects
  *     open(id, cwd)              the earlier host's conversation, as remote.js gives a window one
  *     request(method, params)    any request to the earlier host
+ *     caughtUp()                 resolves once the connection is up and the conversations that catch up as it comes
+ *                                back have, one at a time (remote.js)
  *     alive                      whether the earlier host is still there
  *     dispose()
  *   wrap(conv, { log, leaving })  the stand-in a record of this host keeps as its conversation: it gives `conv`'s
@@ -74,7 +78,7 @@ function createRelay({ d, info, version = '', build = '', installed = 0, log = (
     relay: {
       onNote(method, params) {
         if (method === 'stopping') leaving = true;
-        else if (method === 'moved' && params && params.key) onMoved(String(params.key), Array.isArray(params.ops) ? params.ops.map(String) : []);
+        else if (method === 'moved' && params && params.key) onMoved(String(params.key), Array.isArray(params.ops) ? params.ops.map(String) : [], { running: params.running === true });
         else if (method === 'closed' && params && params.key && params.moved !== true) onClosed(String(params.key));
       },
       onSuccessor(answer) { onList(Array.isArray(answer && answer.conversations) ? answer.conversations : []); },
@@ -115,6 +119,7 @@ function createRelay({ d, info, version = '', build = '', installed = 0, log = (
     },
     open: (id, cwd) => backend.session(String(id), { cwd: String(cwd || '') }),
     request: (method, params) => backend.hostRequest(method, params),
+    caughtUp: () => (typeof backend.caughtUp === 'function' ? backend.caughtUp() : Promise.resolve()),
     /* Resolves once onGone() has run (or at once, when it is not going). */
     ended: () => ending || Promise.resolve(),
     end,

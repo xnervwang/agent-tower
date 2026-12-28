@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The shared inject-work-plan.py as this extension ships it, run on an OpenCode conversation's plan: it reminds a
+ * The shared inject-work-plan.js as this extension ships it, run on an OpenCode conversation's plan: it reminds a
  * conversation without a lead supervisor to keep its title up to date after a compaction and when a new top-level row comes a
  * day after the title record, and says nothing of it while the steward file this extension keeps beside the plan names
  * a lead.
@@ -20,23 +20,23 @@ const HOOKS = path.join(__dirname, '..', '..', 'opencode-plugin', 'agent-work-pl
 const SID = 'ses_titlehint00000000000a';
 const HINT = /Rename this conversation with the retitle skill when its title is still a placeholder/;
 const DAY = 24 * 60 * 60 * 1000;
-const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+const { nodeLauncher } = require('./launcher-home');
 /* The hooks read Claude Code's plans from here too; an empty one keeps this machine's own out. */
 const CLAUDE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'na-title-hint-claude-'));
 
 function setup() {
   const plans = fs.mkdtempSync(path.join(os.tmpdir(), 'na-title-hint-'));
   const plan = path.join(plans, `${SID}.json`);
-  const env = { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools', PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: CLAUDE_DIR };
+  const env = { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools', CLAUDE_CONFIG_DIR: CLAUDE_DIR };
   let turn = 0;
   const add = (title) => {
-    const r = cp.spawnSync(python, [path.join(HOOKS, 'plan-row.py'), plan, 'add', '--', 'todo', title], { encoding: 'utf8', env });
+    const r = cp.spawnSync(process.execPath, [path.join(HOOKS, 'plan-row.js'), plan, 'add', '--', 'todo', title], { encoding: 'utf8', env });
     assert.equal(r.status, 0, r.stderr);
   };
   /* The text this turn injects. */
   const inject = () => {
     const payload = { hook_event_name: 'UserPromptSubmit', session_id: SID, turn_id: `t${++turn}`, prompt: 'go on', cwd: plans, in_panel: true };
-    const r = cp.spawnSync(python, [path.join(HOOKS, 'inject-work-plan.py'), plans], { input: JSON.stringify(payload), encoding: 'utf8', env });
+    const r = cp.spawnSync(process.execPath, [path.join(HOOKS, 'inject-work-plan.js'), plans], { input: JSON.stringify(payload), encoding: 'utf8', env });
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
   };
@@ -44,7 +44,7 @@ function setup() {
   return { plans, add, inject, side };
 }
 
-test('with no supervisor, a compaction or a new top-level row brings the title reminder', { skip: !python && 'no Python 3.7 or later here' }, () => {
+test('with no supervisor, a compaction or a new top-level row brings the title reminder', () => {
   const t = setup();
   t.add('First');
   assert.doesNotMatch(t.inject(), HINT, 'the first injection only shows the plan');
@@ -56,7 +56,7 @@ test('with no supervisor, a compaction or a new top-level row brings the title r
   assert.doesNotMatch(t.inject(), HINT, 'and only the first');
 });
 
-test('a new top-level row reminds only once the title record is a day old', { skip: !python && 'no Python 3.7 or later here' }, () => {
+test('a new top-level row reminds only once the title record is a day old', () => {
   const t = setup();
   t.add('First');
   t.inject();
@@ -76,13 +76,11 @@ async function pluginTurns() {
   const home = path.join(root, 'home');
   fs.mkdirSync(hooks);
   fs.mkdirSync(path.join(home, 'plans'), { recursive: true });
-  for (const n of fs.readdirSync(HOOKS)) if (n.endsWith('.py')) fs.copyFileSync(path.join(HOOKS, n), path.join(hooks, n));
-  const exe = cp.spawnSync(python, ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim();
-  fs.writeFileSync(path.join(hooks, 'launcher.json'), JSON.stringify({ row: [exe] }));
-  const saved = { hooks: process.env.AGENT_TOWER_CHAT_HOOKS_DIR, home: process.env.AGENT_TOWER_CHAT_HOME, claude: process.env.CLAUDE_CONFIG_DIR };
-  process.env.AGENT_TOWER_CHAT_HOOKS_DIR = hooks;
-  process.env.AGENT_TOWER_CHAT_HOME = home;
-  process.env.CLAUDE_CONFIG_DIR = CLAUDE_DIR;
+  for (const n of fs.readdirSync(HOOKS)) if (n.endsWith('.js')) fs.copyFileSync(path.join(HOOKS, n), path.join(hooks, n));
+  const keys = ['AGENT_TOWER_CHAT_HOOKS_DIR', 'AGENT_TOWER_CHAT_HOME', 'CLAUDE_CONFIG_DIR', 'HOME', 'USERPROFILE'];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  Object.assign(process.env, { AGENT_TOWER_CHAT_HOOKS_DIR: hooks, AGENT_TOWER_CHAT_HOME: home, CLAUDE_CONFIG_DIR: CLAUDE_DIR, HOME: home, USERPROFILE: home });
+  nodeLauncher.write({ home, execPath: process.execPath, electron: false });
   const hooked = {};
   const ctx = {
     app: { version: '2.4.1' },
@@ -96,7 +94,7 @@ async function pluginTurns() {
   let n = 0;
   return {
     plans,
-    add: (title) => cp.spawnSync(exe, [path.join(hooks, 'plan-row.py'), path.join(plans, `${SID}.json`), 'add', '--', 'todo', title],
+    add: (title) => cp.spawnSync(process.execPath, [path.join(hooks, 'plan-row.js'), path.join(plans, `${SID}.json`), 'add', '--', 'todo', title],
       { env: { ...process.env, AGENT_TOWER_CHAT_PLAN_TOOLS: 'tools' } }).status,
     side: (suffix, body) => fs.writeFileSync(path.join(plans, `${SID}${suffix}`), typeof body === 'string' ? body : JSON.stringify(body)),
     async turn() {
@@ -106,14 +104,12 @@ async function pluginTurns() {
     },
     async stop() {
       await stop();
-      for (const [k, v] of [['AGENT_TOWER_CHAT_HOOKS_DIR', saved.hooks], ['AGENT_TOWER_CHAT_HOME', saved.home], ['CLAUDE_CONFIG_DIR', saved.claude]]) {
-        if (v === undefined) delete process.env[k]; else process.env[k] = v;
-      }
+      for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     },
   };
 }
 
-test('through the plugin, a turn carries the title reminder after a compaction, unless the conversation has a lead supervisor', { skip: !python && 'no Python 3.7 or later here' }, async () => {
+test('through the plugin, a turn carries the title reminder after a compaction, unless the conversation has a lead supervisor', async () => {
   const p = await pluginTurns();
   try {
     assert.equal(p.add('First'), 0);
@@ -131,7 +127,7 @@ test('through the plugin, a turn carries the title reminder after a compaction, 
   } finally { await p.stop(); }
 });
 
-test('while the steward file names a lead supervisor there is no title reminder; one that only observes does not stop it', { skip: !python && 'no Python 3.7 or later here' }, () => {
+test('while the steward file names a lead supervisor there is no title reminder; one that only observes does not stop it', () => {
   const t = setup();
   const lead = { sourceId: 'claude-code', sessionId: 'aaaaaaaa-1111-4222-8333-444444444444', title: 'Lead', open: true };
   t.side('.steward.json', { format: 1, sourceId: lead.sourceId, sessionId: lead.sessionId, stewards: [lead], lead });

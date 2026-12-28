@@ -54,6 +54,23 @@ test('a conversation keeps its subagent filter beside its Focus view; with none 
   assert.strictEqual(r.sub(C), 'all');
 });
 
+test('a conversation keeps whether its agent map view shows the picture or the tables; the picture is kept as nothing', () => {
+  const memo = memento();
+  const r = createViewRecord({ memo });
+  assert.strictEqual(r.mapMode(A), 'graph');
+  assert.strictEqual(r.setMapMode(A, 'table'), true);
+  assert.deepStrictEqual([r.mapMode(A), r.mapMode(B)], ['table', 'graph']);
+  r.setMap(A, true);
+  assert.deepStrictEqual([r.map(A), r.mapMode(A)], [true, 'table'], 'kept beside whether the view shows');
+  assert.strictEqual(createViewRecord({ memo }).mapMode(A), 'table', 'read again from the Memento, as after a reload');
+  r.setMap(A, false);
+  r.setMapMode(A, 'graph');
+  assert.ok(!(A in memo.m.get(KEY)), 'a conversation with nothing left to save is removed from the record');
+  assert.strictEqual(r.setMapMode(B, 'list'), false, 'not a mode');
+  assert.strictEqual(r.setMapMode('', 'table'), false, 'no id');
+  assert.strictEqual(r.mapMode(B), 'graph');
+});
+
 test('nothing is saved with no id, an overlong id or no Memento; a value of another shape counts as none', () => {
   const memo = memento();
   const r = createViewRecord({ memo });

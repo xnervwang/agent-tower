@@ -1,0 +1,13 @@
+{
+  "id": "corpus-windows",
+  "what": "On a conversation corpus used as the home folder, a user's VS Code with three windows, two on the corpus folder (one through a workspace file of its own) and one on another folder, with Agent Tower's settings as a user has them: each window has its own handles, a conversation stays open in one window and another works in the conversation host with no tab, and the first window's conversation list shows the one open elsewhere dimmed and the one with no tab with the working dot",
+  "steps": [
+    "corpus-windows"
+  ],
+  "looks": [
+    "corpus-windows-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

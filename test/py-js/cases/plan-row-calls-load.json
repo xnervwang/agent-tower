@@ -1,0 +1,113 @@
+{
+ "module": "plan-row",
+ "calls": [
+  {
+   "function": "load",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-0000000000a1.json",
+    false
+   ]
+  },
+  {
+   "function": "load",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-0000000000b2.json",
+    true
+   ]
+  },
+  {
+   "function": "load",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-0000000000b2.json",
+    false
+   ]
+  },
+  {
+   "function": "load",
+   "args": [
+    "{ROOT}/bad.json",
+    false
+   ]
+  },
+  {
+   "function": "load_archive",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-0000000000a1.json"
+   ]
+  },
+  {
+   "function": "load_archive",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-0000000000b2.json"
+   ]
+  },
+  {
+   "function": "load_archive",
+   "args": [
+    "{ROOT}/bad.json"
+   ]
+  },
+  {
+   "function": "save_archive",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-0000000000b2.json",
+    {
+     "2": {
+      "title": "two"
+     },
+     "9": {
+      "title": "nine"
+     },
+     "10": {
+      "title": "ten"
+     },
+     "2.1": {
+      "title": "two one"
+     }
+    }
+   ]
+  },
+  {
+   "function": "save",
+   "args": [
+    "{ROOT}/data/new.json",
+    {
+     "b": 1.5,
+     "a": [
+      "é"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "save_archive",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-0000000000a1.json",
+    {}
+   ]
+  },
+  {
+   "function": "save_archive",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-0000000000a1.json",
+    {}
+   ]
+  }
+ ],
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awph",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CLAUDE_PLUGIN_DATA": "",
+  "COLUMNS": "80",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ],
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"nodes\": [\n    {\n      \"title\": \"a\",\n      \"n\": 1\n    }\n  ]\n}\n",
+  "data/closed/5e000000-0000-0000-0000-0000000000a1.json": "{\"nodes\": [{\"row\": \"2\", \"n\": 2.0}, {\"row\": \"1\"}, {\"row\": \"2\", \"dup\": true}]}",
+  "bad.json": "{",
+  "closed/bad.json": "[1, 2]"
+ }
+}

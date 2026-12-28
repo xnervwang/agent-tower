@@ -1,0 +1,16 @@
+{
+  "id": "opencode-1",
+  "what": "On OpenCode 1 the notice that the work plan needs OpenCode 2, once, and the / and @ lists, question forms, rewind and tab menu showing only what it offers",
+  "steps": [
+    "new-conversation",
+    "opencode1"
+  ],
+  "looks": [
+    "02b-needs-opencode-2",
+    "04z-v1-controls",
+    "04z2-v1-info"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

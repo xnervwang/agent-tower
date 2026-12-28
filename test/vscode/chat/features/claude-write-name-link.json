@@ -1,0 +1,15 @@
+{
+  "id": "claude-write-name-link",
+  "what": "The file a Write's or an Edit's row names on a Claude Code page, as the Claude Code panel's new look draws it: a link from the moment the row is drawn, in weight 500 and the colour of links, also while a Write of a file the folder does not hold waits for its answer, in Dark 2026, Light 2026 and Default High Contrast, underlined at rest only in high contrast and, pointed at, underlined in the same colour; clicked then, VS Code warns 'Couldn't find waiting.txt. It may have been moved or deleted.', opens no editor and the request stays open; once allowed the name opens the written file; an Edit that waits and a Write declined name theirs as a link too",
+  "steps": [
+    "claude-write-name-link"
+  ],
+  "looks": [
+    "claude-write-name-link-01-waiting-dark",
+    "claude-write-name-link-02-waiting-light",
+    "claude-write-name-link-03-click-missing-dark"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

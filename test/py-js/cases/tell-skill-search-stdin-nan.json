@@ -1,0 +1,10 @@
+{
+  "script": "tell-skill-search",
+  "args": [
+    "{ROOT}/data"
+  ],
+  "stdin": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"11111111-2222-4333-8444-555555555555\", \"x\": NaN}",
+  "files": {
+    "data/config.json": "{\"skillSearch\":\"on\"}"
+  }
+}

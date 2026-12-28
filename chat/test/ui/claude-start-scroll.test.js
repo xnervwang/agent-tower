@@ -21,13 +21,14 @@ const S = require('../../media/claude-start-scroll.js');
 const { rulesOf, of, specificity, compare, topLevel } = require('./css-rules');
 const { at } = require('./page-order');
 const { FOLDERS } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (folder, file) => fs.readFileSync(path.join(ROOT, ...FOLDERS[folder], file), 'utf8');
 const SCRIPT_FILE = path.join(ROOT, 'media', 'claude-start-scroll.js');
 const SHEET = read('media', 'claude-start-scroll.css');
 const RULES = rulesOf(SHEET);
-const CHAT = rulesOf(read('media', 'chat.css'));
+const CHAT = rulesOf(chatText.style());
 
 const PAGE = 'body[data-agent="Claude Code"]';
 const BOX = `${PAGE} #welcome`;

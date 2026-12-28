@@ -1,0 +1,27 @@
+{
+ "script": "tell-time-zone",
+ "agent": "codex",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "TZ": "UTC"
+ },
+ "files": {
+  "data/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}",
+  "t.jsonl": "{\"timestamp\": \"2026-01-01T00:00:00Z\", \"type\": \"response_item\", \"payload\": {\"type\": \"message\", \"role\": \"developer\", \"content\": [{\"type\": \"input_text\", \"text\": \"<codex_apps_client_time_context><timezone>Europe/Paris</timezone> <current_date>2026-10-18</current_date> Use this client time context for user-facing dates, times, and schedules instead of the execution host's timezone and current date.</codex_apps_client_time_context>\"}]}}\n{\"timestamp\": \"2026-01-01T00:00:00Z\", \"type\": \"event_msg\", \"payload\": {\"type\": \"token_count\", \"info\": {\"last_token_usage\": {\"input_tokens\": 20000}, \"model_context_window\": 258400}}}\n"
+ },
+ "stdin": {
+  "hook_event_name": "UserPromptSubmit",
+  "session_id": "5e000000-0000-0000-0000-000000000000",
+  "turn_id": "t1",
+  "transcript_path": "{ROOT}/t.jsonl",
+  "prompt": "hi",
+  "cwd": "/w",
+  "in_panel": true
+ },
+ "mask": [
+  "[A-Z][a-z]{2} \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d",
+  "\\d{4}-\\d\\d-\\d\\d"
+ ]
+}

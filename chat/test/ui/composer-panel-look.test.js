@@ -13,10 +13,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 /* The declarations of the rule whose selector is exactly `selector`. */
 const rule = (selector) => {
   const at = CSS.indexOf(`\n${selector} {`);
@@ -34,7 +35,7 @@ test('no line between the text and the row of buttons, the row starting where th
 test("the model's name has no fill but under the pointer, on every agent's page", () => {
   assert.match(CSS, /\n\.model-pill \{\n\s*padding: 0 4px;\n\s*background: transparent;\n\}/);
   assert.match(rule('.model-pill:hover'), /background: var\(--pill-hover\);/);
-  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .model-pill {'), 'a Codex page too');
+  assert.ok(!CSS.includes('body[data-look="panel"] .model-pill {'), 'a Codex page too');
 });
 
 test('the / list is at most 44em wide and the @ list 56em, at the left end, as wide as the box when it has no room, on every agent\'s page', () => {
@@ -84,7 +85,7 @@ test('an image in the box is a small chip on every agent\'s page: a thumbnail 24
   assert.match(rule('.att-chip.att-image .att-name'), /font-size: 11px;/);
   assert.match(rule('.att-chip.att-image .att-remove'), /width: 24px;/);
   assert.match(CSS, /on a light fill\. \*\/\n#attachments \{\n  gap: 4px;\n  padding: 11px 14px 5px;\n\}/, 'in line with the text under it');
-  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .att-chip'), 'a Codex page is not left out');
+  assert.ok(!CSS.includes('body[data-look="panel"] .att-chip'), 'a Codex page is not left out');
 });
 
 test('a pasted image is named Image, or Image N among several; another by its file; its file name is the tooltip', () => {

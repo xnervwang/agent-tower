@@ -92,13 +92,28 @@ function frames(n) {
 function afterTask() {
   return new Promise((resolve) => setTimeout(() => requestAnimationFrame(() => setTimeout(() => resolve(true), 0)), 0));
 }
-/* In the page: the message sent from the box with the keyboard put on the log first, as after a click in the log, and
-   whether the keyboard is on the log once it has gone. */
-function sendFromLog() {
+/* In the page: the message sent from the box with the keyboard put on the log first, as after a click in the log; then,
+   once the panel says it took the message ('sendTaken'), whether the keyboard is on the log and what the box holds.
+   The box keeps a sent message's words until that reply comes, one round trip after the click (media/chat.js
+   sendTaken), so they are read then: this listener, added after the page's own, runs once the page has let them go.
+   `taken` is false when no reply came within `ms`. */
+function sendFromLog(ms) {
   const log = document.getElementById('log');
-  log.focus({ preventScroll: true });
-  document.getElementById('send').click();
-  return { onLog: document.activeElement === log, value: document.getElementById('input').value };
+  const box = document.getElementById('input');
+  return new Promise((resolve) => {
+    let timer = 0;
+    const read = (taken) => ({ taken, onLog: document.activeElement === log, value: box.value });
+    const heard = (e) => {
+      if (!e.data || e.data.type !== 'sendTaken') return;
+      window.removeEventListener('message', heard);
+      clearTimeout(timer);
+      resolve(read(true));
+    };
+    window.addEventListener('message', heard);
+    timer = setTimeout(() => { window.removeEventListener('message', heard); resolve(read(false)); }, ms);
+    log.focus({ preventScroll: true });
+    document.getElementById('send').click();
+  });
 }
 /* In the page: the log's scrollbar lane, the bottom bar's top and the log's box, in the page's pixels, and whether the
    log is long and scrolled to its end. */
@@ -146,8 +161,9 @@ async function run(t) {
     const fresh = await chat.evaluate(readPage);
     check(fresh.placeholder === NEW_TAB, `a new conversation's message box in a tab says "${NEW_TAB}", as Codex's composer does`, fresh.placeholder);
     await chat.fill('#input', 'four');
-    const sentOff = await chat.evaluate(sendFromLog);
-    check(sentOff.onLog && sentOff.value === '', 'the message "four" is sent with the keyboard on the log, in no field that takes typed text', sentOff);
+    const sentOff = await chat.evaluate(sendFromLog, 15000);
+    check(sentOff.taken && sentOff.onLog && sentOff.value === '',
+      'the message "four" is sent with the keyboard on the log, in no field that takes typed text: the panel takes it and the box lets go of its words', sentOff);
     const one = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 1' ? r : null)), 30000) || await chat.evaluate(readPage);
     if (!check(one.open.join() === 'echo 1', 'the message starts a turn whose first request, to run echo 1, waits with its answers', one)) return;
     check(!one.boxShown && !one.toolsShown && one.placeholder === FOLLOW_UP,

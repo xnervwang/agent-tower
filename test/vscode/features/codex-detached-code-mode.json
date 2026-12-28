@@ -1,0 +1,10 @@
+{
+  "id": "codex-detached-code-mode",
+  "what": "A program a Codex conversation's command left running as the leader of a session of its own, such as setsid sleep 150, counted as the conversation's when the model ran its commands in code mode, inside one exec script: listed in the Agent map and Show Status, and told when it ends",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [],
+  "views": [],
+  "notInWindow": "Whether such a leader is the conversation's is read from the rollout file Codex writes, in the lines of its exec tool's script and of the commands it ran, and the stand-in app-server writes no rollout. test/parts/96zp-detached-code-mode.js covers it with rollouts in that form and a made-up /proc: the list the Agent map reads, Show Status, the row's hover, the notice when it ends, and the claude --bg sessions such a script starts."
+}

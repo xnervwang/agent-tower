@@ -1,0 +1,16 @@
+{
+  "id": "codex-settings-card",
+  "what": "Codex's suggestion of settings on a Codex page as Codex's page draws it: the card under Work locally in the message box's place, the box's words and the rest of its row out of the page, the information and sound buttons and the context ring under the card at its left edge; ChatGPT suggested these changes based on your request.; in the log codex_settings requests information while it waits and codex_settings requested information once answered.",
+  "steps": [
+    "cx-cx101settings"
+  ],
+  "looks": [
+    "cxst-1-settings-waiting",
+    "cxst-2-settings-answered"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

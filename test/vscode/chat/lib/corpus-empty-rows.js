@@ -20,7 +20,7 @@
  *   - a third one with no message, left open in a tab of window A, is a row titled New conversation on the panel, and
  *     the panel's Supervisor box names it "New conversation (Claude Code)" as well, with no option that is only an id.
  * Besides, a conversation with a message whose tab in window B closes once it has answered, which the host then keeps
- * idle: window A's Supervisor panel does not list it, and window A's session list draws it closed, with the grey stripe.
+ * idle: window A's Supervisor panel does not list it, and window A's session list draws it closed.
  * What was read is written to <out>/corpus-empty-rows.json.
  */
 const fs = require('fs');
@@ -113,7 +113,7 @@ async function run(t) {
   check(!!shownOption && shownOption.text === 'New conversation (Claude Code)', 'corpus-empty-rows: the Supervisor box names it "New conversation (Claude Code)", as its row is named', shownOption || (sup && sup.options));
   check(!!sup && !bareOptions.length, 'corpus-empty-rows: no option of the Supervisor box is only an id', bareOptions);
   check(!!idle && !!sup && !idleOnPanel, 'corpus-empty-rows: nor does it list a conversation whose tab closed in window B after it answered, which the host keeps idle', { idle, onPanel: idleOnPanel });
-  check(!!idleRow && idleRow.stripe === 'closed', 'corpus-empty-rows: window A\'s session list draws that one closed, with the grey stripe, though another window closed it', idleRow || { idle });
+  check(!!idleRow && idleRow.stripe === 'closed', 'corpus-empty-rows: window A\'s session list draws that one closed, though another window closed it', idleRow || { idle });
   await t.shot('corpus-empty-rows-01', { on: side.a.page, features: ['corpus-empty-rows'],
     expect: 'Window A with the Supervisor panel open in the bottom panel and the conversation list in the side bar. Not: a row in either that shows only a session id such as 0f1e2d3c-…, a "Claude Code" group of such rows.' });
   await side.a.call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});

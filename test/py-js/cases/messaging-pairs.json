@@ -1,0 +1,320 @@
+{
+ "note": "_time, _notice, _current and _write_pairs called on their own",
+ "module": "messaging",
+ "files": {
+  "blocked/messages": "a file",
+  "w/messages/keep": ""
+ },
+ "calls": [
+  {
+   "function": "_time",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "_time",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "_time",
+   "args": [
+    5.5
+   ]
+  },
+  {
+   "function": "_time",
+   "args": [
+    -1
+   ]
+  },
+  {
+   "function": "_time",
+   "args": [
+    -0.5
+   ]
+  },
+  {
+   "function": "_time",
+   "args": [
+    true
+   ]
+  },
+  {
+   "function": "_time",
+   "args": [
+    false
+   ]
+  },
+  {
+   "function": "_time",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "_time",
+   "args": [
+    "5"
+   ]
+  },
+  {
+   "function": "_time",
+   "args": [
+    [
+     5
+    ]
+   ]
+  },
+  {
+   "function": "_time",
+   "args": [
+    {
+     "a": 1
+    }
+   ]
+  },
+  {
+   "function": "_notice",
+   "args": [
+    {
+     "at": 5,
+     "n": 2,
+     "until": 9,
+     "from": "a:b",
+     "titles": {
+      "a:b": "T",
+      "c:d": 7,
+      "e": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    }
+   ]
+  },
+  {
+   "function": "_notice",
+   "args": [
+    {
+     "at": 5
+    }
+   ]
+  },
+  {
+   "function": "_notice",
+   "args": [
+    {
+     "at": 0
+    }
+   ]
+  },
+  {
+   "function": "_notice",
+   "args": [
+    {
+     "at": -1
+    }
+   ]
+  },
+  {
+   "function": "_notice",
+   "args": [
+    {
+     "at": "5"
+    }
+   ]
+  },
+  {
+   "function": "_notice",
+   "args": [
+    {
+     "at": 2.5,
+     "n": -3,
+     "until": true,
+     "from": [
+      "x"
+     ],
+     "titles": "x"
+    }
+   ]
+  },
+  {
+   "function": "_notice",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "_notice",
+   "args": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "function": "_current",
+   "args": [
+    [
+     {
+      "a": "x",
+      "b": "y",
+      "sent": [
+       100,
+       700000,
+       650000
+      ],
+      "notice": null
+     },
+     {
+      "a": "p",
+      "b": "q",
+      "sent": [],
+      "notice": {
+       "at": 699999
+      }
+     },
+     {
+      "a": "r",
+      "b": "s",
+      "sent": [
+       1
+      ],
+      "notice": {
+       "at": 2
+      }
+     },
+     {
+      "a": "t",
+      "b": "u",
+      "sent": [
+       690000
+      ],
+      "notice": {
+       "at": 695000
+      }
+     },
+     {
+      "a": "v",
+      "b": "w",
+      "sent": [
+       690000
+      ],
+      "notice": null
+     }
+    ],
+    700000
+   ]
+  },
+  {
+   "function": "_current",
+   "args": [
+    [],
+    5
+   ]
+  },
+  {
+   "function": "_current",
+   "args": [
+    [
+     {
+      "a": "x"
+     }
+    ],
+    5
+   ]
+  },
+  {
+   "function": "_current",
+   "args": [
+    [
+     {
+      "a": "x",
+      "b": "y",
+      "sent": [
+       1
+      ],
+      "notice": null
+     }
+    ],
+    "x"
+   ]
+  },
+  {
+   "function": "_current",
+   "args": [
+    [
+     {
+      "a": "x",
+      "b": "y",
+      "sent": [],
+      "notice": null
+     }
+    ],
+    "x"
+   ]
+  },
+  {
+   "function": "_current",
+   "args": [
+    "xy",
+    5
+   ]
+  },
+  {
+   "function": "_current",
+   "args": [
+    5,
+    5
+   ]
+  },
+  {
+   "function": "_write_pairs",
+   "args": [
+    "{ROOT}/w",
+    7,
+    [
+     {
+      "a": "x",
+      "b": "y",
+      "sent": [
+       1,
+       2.5
+      ],
+      "notice": null
+     },
+     {
+      "a": "é",
+      "b": "😀",
+      "sent": [],
+      "notice": {
+       "at": 3,
+       "n": 1,
+       "until": 4,
+       "from": "é",
+       "titles": {
+        "é": "ü"
+       }
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "function": "_write_pairs",
+   "args": [
+    "{ROOT}/blocked",
+    7,
+    []
+   ]
+  },
+  {
+   "function": "_write_pairs",
+   "args": [
+    5,
+    7,
+    []
+   ]
+  }
+ ]
+}

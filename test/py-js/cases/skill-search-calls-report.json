@@ -1,0 +1,560 @@
+{
+ "module": "skill-search",
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/cfg",
+  "SKILLFIND_CACHE_DIR": "{ROOT}/cache",
+  "SKILLFIND_CONFIG": "{ROOT}/none.json",
+  "SKILLFIND_NO_LOG": "",
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "report",
+   "args": [
+    [
+     "pdf"
+    ],
+    [],
+    3,
+    {}
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "pdf",
+     "tables"
+    ],
+    null,
+    1,
+    []
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "pdf"
+    ],
+    [],
+    0,
+    null
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a",
+     "b"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    1,
+    {
+     "skills": [
+      {
+       "name": "a",
+       "path": "{ROOT}/a/./SKILL.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    2,
+    {
+     "skills": [
+      {
+       "name": "a",
+       "path": "{ROOT}/a/SKILL.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    2,
+    {
+     "skills": [
+      {
+       "name": 0,
+       "path": "{ROOT}/a/SKILL.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": 5,
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    2,
+    {
+     "skills": [
+      {
+       "name": [
+        "q"
+       ],
+       "path": "{ROOT}/a/SKILL.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": 5,
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    2,
+    {
+     "skills": [
+      {
+       "name": "5",
+       "path": "{ROOT}/a/SKILL.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     },
+     {
+      "name": "x:b",
+      "path": "{ROOT}/b/SKILL.md",
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    2,
+    {
+     "skills": [
+      {
+       "name": null,
+       "path": "{ROOT}/a/SKILL.md"
+      },
+      {
+       "name": "b",
+       "path": "{ROOT}/b/SKILL.md"
+      },
+      {
+       "name": "b2",
+       "path": "{ROOT}/b/SKILL.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    1,
+    {
+     "skills": []
+    }
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": null,
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    1,
+    {
+     "skills": "x"
+    }
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a"
+     }
+    ],
+    1,
+    {}
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "path": "{ROOT}/a/SKILL.md"
+     }
+    ],
+    1,
+    {}
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": 5,
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    1,
+    {}
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     1
+    ],
+    [],
+    1,
+    {}
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    "ab",
+    [],
+    1,
+    {}
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    1,
+    []
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    1,
+    null
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    "ab",
+    1,
+    {}
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     5
+    ],
+    1,
+    {}
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [],
+    "x",
+    {}
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ]
+   ],
+   "kwargs": {
+    "total": 1,
+    "skills": {
+     "skills": [
+      {
+       "name": "k",
+       "path": "{ROOT}/a/SKILL.md"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    1,
+    {
+     "skills": [
+      {
+       "name": "only",
+       "path": "{ROOT}/a/SKILL.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "function": "report",
+   "args": [],
+   "kwargs": {
+    "keywords": [
+     "a"
+    ],
+    "results": [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    "total": 1,
+    "skills": {
+     "skills": []
+    }
+   }
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    [
+     {
+      "name": "x:a",
+      "path": "{ROOT}/a/SKILL.md",
+      "description": "Desc  here",
+      "score": 3.5,
+      "matched": [
+       "a"
+      ],
+      "warnings": []
+     }
+    ],
+    1,
+    {
+     "skills": []
+    },
+    5
+   ]
+  },
+  {
+   "function": "report",
+   "args": [
+    [
+     "a"
+    ],
+    []
+   ]
+  }
+ ]
+}

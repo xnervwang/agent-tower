@@ -1,0 +1,21 @@
+{
+ "script": "resources",
+ "args": [
+  "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+  "add",
+  "{ROOT}/t2"
+ ],
+ "files": {
+  "t2/keep.txt": "x"
+ },
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "TMPDIR": "{ROOT}/no-such",
+  "TEMP": "{ROOT}/t2"
+ },
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

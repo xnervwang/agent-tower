@@ -42,7 +42,7 @@ const crypto = require('crypto');
 const fsDefault = require('fs');
 const path = require('path');
 const httpDefault = require('http');
-const { writeAtomic } = require('../shared/files');
+const { writeAtomic } = require('../../../src/files');
 
 const PAGE = 1000;
 const MOST = 20000;
@@ -171,9 +171,7 @@ function createSessionIndex(deps) {
     if (!deps.readsFile) return;
     try {
       fs.mkdirSync(path.dirname(deps.readsFile), { recursive: true });
-      const tmp = `${deps.readsFile}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ format: 1, reads: [...m].map(([a, b]) => [b, a]) }));
-      fs.renameSync(tmp, deps.readsFile);
+      writeAtomic(deps.readsFile, JSON.stringify({ format: 1, reads: [...m].map(([a, b]) => [b, a]) }));
     } catch (e) { log(`noting a private read of OpenCode's database failed: ${e.message}`); }
   }
 

@@ -16,9 +16,9 @@
    --cc-odd-character-border   the edge of an odd character: the editor's for the characters it highlights
    --cc-warning-mark, --cc-warning-fill, --cc-warning-border   a caution's sign, ground and edge
    --cc-icon      the size of a sign beside words: the chat's size and 3px, to an even number of pixels, from 16 to 20 */
-body[data-agent="Codex"] .tool.cc-shell,
-body[data-agent="Codex"] .permission,
-body:not([data-agent="Codex"]) {
+body[data-look="codex"] .tool.cc-shell,
+body[data-look="codex"] .permission,
+body[data-look="panel"] {
   --cc-warning-accent: #e5a54b;
   --cc-odd-character-border: var(--vscode-editorUnicodeHighlight-border, var(--cc-warning-accent));
   --cc-warning-mark: #e1c08d;
@@ -26,19 +26,19 @@ body:not([data-agent="Codex"]) {
   --cc-warning-border: color-mix(in srgb, var(--cc-warning-mark) 48%, transparent);
   --cc-icon: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
 }
-body.vscode-light[data-agent="Codex"] .permission,
-body.vscode-light:not([data-agent="Codex"]) {
+body.vscode-light[data-look="codex"] .permission,
+body.vscode-light[data-look="panel"] {
   --cc-warning-mark: #a87a00;
   --cc-warning-fill: oklch(from var(--at-raised) calc(l - .03) .03 80);
   --cc-warning-border: color-mix(in srgb, var(--cc-warning-mark) 85%, transparent);
 }
-body.vscode-high-contrast[data-agent="Codex"] .permission,
-body.vscode-high-contrast:not([data-agent="Codex"]) {
+body.vscode-high-contrast[data-look="codex"] .permission,
+body.vscode-high-contrast[data-look="panel"] {
   --cc-warning-fill: transparent;
   --cc-warning-border: var(--cc-warning-mark);
 }
-body.vscode-high-contrast-light[data-agent="Codex"] .permission,
-body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+body.vscode-high-contrast-light[data-look="codex"] .permission,
+body.vscode-high-contrast-light[data-look="panel"] {
   --cc-warning-mark: #8a6408;
 }
 

@@ -15,10 +15,11 @@ const fs = require('fs');
 const path = require('path');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn, findAll, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 const COMPOSER_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.css'), 'utf8');
 const PROMPT = 'Review the current code changes (staged, unstaged, and untracked files) and provide prioritized findings.';
 

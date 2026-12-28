@@ -1,0 +1,13 @@
+{
+  "id": "claude-failed-rows",
+  "what": "A Claude Code conversation's failed turns as the Claude Code panel's new look draws them: only the latest failed row keeps Copy and Try again at rest, an earlier one showing Copy while the pointer is on it and no Try again; Try again sends \"Try again\" while every turn so far failed, and after a turn that did not, the panel's words asking the agent to go on, which its hover gives (chat/test/ui/turn-error-latest.test.js)",
+  "steps": [
+    "claude-failed-rows"
+  ],
+  "looks": [
+    "claude-failed-rows-01-two"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

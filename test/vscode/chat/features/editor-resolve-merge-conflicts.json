@@ -1,0 +1,12 @@
+{
+  "id": "editor-resolve-merge-conflicts",
+  "what": "Resolve Merge Conflicts on a conflicted file and the Source Control view's Merge Changes group, putting Claude Code's draft for it in the message box",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.resolveMergeConflicts"
+  ],
+  "views": [],
+  "notInWindow": "The window test's folder has no git merge. chat/test/host/editor-entries.test.js covers what it puts in the box and where package.json offers it; Add Cell to Chat and Fix with Agent Tower on a failed test are walked in claude-editor-cards."
+}

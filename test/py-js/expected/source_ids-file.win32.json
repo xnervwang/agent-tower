@@ -1,0 +1,16 @@
+{
+ "calls": [
+  {
+   "value": "opencode"
+  },
+  {
+   "value": "opencode:ses_AbC"
+  },
+  {
+   "value": "opencode"
+  },
+  {
+   "value": "{ROOT}/a.txt"
+  }
+ ]
+}

@@ -19,11 +19,12 @@ const path = require('path');
 const P = require('../../media/chat.js');
 const { topLevel } = require('./css-rules');
 const { STYLES } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CSS = read('claude-card-fill.css');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const LINES = path.join(ROOT, 'media', 'command-lines.js');
 
 /* The sheet's rules in order, { at, selector, decl } for each selector of each rule: `at` the conditions of the @media
@@ -89,6 +90,7 @@ function page(agent, theme, { reader = false } = {}) {
   doc.body.className = `vscode-${theme}${reader ? ' vscode-using-screen-reader' : ''}`;
   doc.body.classList = { contains: (c) => doc.body.className.split(/\s+/).includes(c) };
   doc.body.setAttribute('data-agent', agent);
+  doc.body.setAttribute('data-look', agent === 'Codex' ? 'codex' : 'panel');
   doc.documentElement.append(doc.body);
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const log = el('div');
@@ -198,9 +200,9 @@ const COMMAND = 'cd notes && grep --line-number alpha-beta file-one.txt | sort\n
 
 test("the sheet draws a card's command lines and boxes in a dark theme at the lightness and chroma the panel's new look holds them to", () => {
   assert.deepEqual(FILLS.map((r) => r.selector), [
-    'body.vscode-dark[data-agent="Codex"] .permission .perm-what.mono > .cmd-line',
-    'body.vscode-dark:not([data-agent="Codex"]) .permission .perm-what.mono > .cmd-line',
-    'body.vscode-dark:not([data-agent="Codex"]) .permission .perm-box-text',
+    'body.vscode-dark[data-look="codex"] .permission .perm-what.mono > .cmd-line',
+    'body.vscode-dark[data-look="panel"] .permission .perm-what.mono > .cmd-line',
+    'body.vscode-dark[data-look="panel"] .permission .perm-box-text',
   ]);
   for (const r of FILLS) {
     assert.equal(r.at, FILL, 'only where forced colours are off and a colour can be worked out from another');

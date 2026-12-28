@@ -18,9 +18,10 @@ const path = require('path');
 const C = require('../../media/composer.js');
 const SD = require('../../media/claude-slash-dialog.js');
 const { commandsOf } = require('../../../src/engines/claude/mapper');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE_JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE_JS = chatText.script();
 const EXTRAS_JS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
 const how = { agentName: 'Claude Code' };
 

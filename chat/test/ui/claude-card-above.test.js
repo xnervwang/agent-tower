@@ -19,9 +19,10 @@ const RC = require('../../media/claude-request-card.js');
 const CD = require('../../media/claude-card-diff.js');
 const vm = require('../../src/ui/view-model');
 const { fakeEl, el, findAll } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const HLJS = path.join(ROOT, '..', 'node_modules', '@highlightjs', 'cdn-assets', 'highlight.min.js');
 const hl = fs.existsSync(HLJS) ? require(HLJS) : null;
 const NO_HL = !hl && 'no highlight.js here';

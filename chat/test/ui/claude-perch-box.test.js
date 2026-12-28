@@ -16,6 +16,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
 const P = require('../../media/claude-perch.js');
 const M = require('../../media/claude-permission-mode.js');
 
@@ -245,8 +246,8 @@ test('its look: 12 cells by 8, its bottom on the box\'s top 20px in from the rig
     width: 'calc(12 * var(--cc-cell, 3px))', height: 'calc(8 * var(--cc-cell, 3px))', 'pointer-events': 'none',
   });
   assert.equal(rule(`${B} .cc-perch-box > svg`).overflow, 'visible');
-  assert.equal(rule(`${B} .cc-perch-box > svg`).fill, 'var(--cc-orange, #d97757)');
-  assert.equal(rule(`${B} .cc-perch-shade`).fill, 'color-mix(in srgb, var(--cc-orange, #d97757) 88%, black)');
+  assert.equal(resolve(rule(`${B} .cc-perch-box > svg`).fill), `var(--cc-orange, ${colour('claude-code', 'orange')})`);
+  assert.equal(resolve(rule(`${B} .cc-perch-shade`).fill), `color-mix(in srgb, var(--cc-orange, ${colour('claude-code', 'orange')}) 88%, black)`);
   assert.equal(rule(`${B} .cc-perch-eyes`).fill, 'var(--cc-clawd-eye)');
   assert.ok(rule(`${B} .cc-perch-things`));
   assert.equal(rule(`${B} .cc-perch-box path:not(.cc-perch-things)`)['pointer-events'], 'auto');

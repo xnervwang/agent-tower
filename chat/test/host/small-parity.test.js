@@ -13,10 +13,11 @@ const fs = require('fs');
 const path = require('path');
 const { TAKEN } = require('../../src/host/plus-settings');
 const pack = require('../../../shared/build/pack-vsix');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
 test("Claude Code Plus's reopenDroppedTabs is taken over", () => {
@@ -38,7 +39,7 @@ test('with the times off the day lines go too', () => {
 
 test('Toggle Focus View works from a chat in the sidebar, and the sidebar\'s history button closes its list', () => {
   const palette = PKG.contributes.menus.commandPalette.find((m) => m.command === 'agentTower.chat.toggleFocusView');
-  assert.match(palette.when, /focusedView == 'agentTower\.chat\.sidebar' \|\| focusedView == 'agentTower\.chat\.sidebarSecondary'/);
+  assert.equal(palette.when, 'false', 'left out of the Command Palette: Ctrl+Alt+F and the Focus button run it, in the sidebar as in a tab');
   assert.match(INDEX, /return history\.show\(webview, \{ at: 'top', toggle: true \}\);/);
 });
 

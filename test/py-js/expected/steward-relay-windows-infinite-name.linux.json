@@ -1,0 +1,9 @@
+{
+ "files": {
+  "shared/supervisors/windows/1.json": "{\"name\": 1e999, \"folders\": [\"/work/a\"], \"at\": 32503680000000, \"pid\": 1, \"domain\": \"linux-host:elsewhere:pid:[1]\"}\n",
+  "shared/supervisors/windows/2.json": "{\"name\": -1e999, \"at\": 32503680000000, \"pid\": 1, \"domain\": \"linux-host:elsewhere:pid:[1]\"}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "inf: /work/a\n-inf: (no folder)\n"
+}

@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The engines behind Agent Tower's chat pages: OpenCode (src/engines/opencode/, OpenCode's server over ACP), Claude
- * Code (src/engines/claude/, the claude program over its stream-json input and output) and Codex
- * (src/engines/codex/, codex app-server). Each program runs its own harness, so its instructions files, hooks, skills
+ * Code (src/engines/claude/, the claude program over its stream-json input and output), Codex (src/engines/codex/,
+ * codex app-server) and Antigravity (src/engines/antigravity/, Google Antigravity's agy acp over ACP). Each program
+ * runs its own harness, so its instructions files, hooks, skills
  * and plugins load as they do in its own panel. src/engines/index.js puts the engines behind one backend; the chat
  * pages see conversations and their events (the typedefs below) and do not know which engine runs one, except
  * through the fields named here.
@@ -17,7 +18,18 @@
  *   log(line)                  writes a line to the extension's log
  *   channels()                 the engine's channels from the current settings (src/engines/channels.js), the default
  *                              first; read it each time a process starts
- *   onDidChangeChannels(fn)    { dispose }; fn() after the user changes them
+ *   onDidChangeChannels(fn)    { dispose }; fn() after the user changes them. In the conversation host, after the
+ *                              channels of the window that configured changed, or the machine's; fn runs in that
+ *                              window's work, so what is worked out again for each conversation goes through
+ *                              inConversation()
+ *   inConversation(id, fn)     optional (the conversation host's): runs fn() with conversation `id` (the engine's own
+ *                              id) in the work of the window it is in, so that env, channels() and the engine's own
+ *                              settings in fn, after its awaits too, are that window's; the machine's channels and
+ *                              settings, those of the newest build's windows (src/agent-host/context.js), when the host
+ *                              knows no window for it. Returns what fn returns. Without it, fn() runs as it is
+ *   windowOfConversation(id)   optional (the conversation host's): the name of the window the host knows conversation
+ *                              `id` by, or '' when it knows none for it, as for a process taken over from an earlier
+ *                              host that no window has opened yet. Without it, the engine cannot tell
  *   storageDir                 the extension's storage folder for the engine, in the VS Code profile of the window
  *   dataDir                    the engine's own folder for the whole machine, ~/.agent-tower/engines/<engine>
  *                              (src/engines/data-dir.js), the same in a window and in the conversation host: what the
@@ -34,24 +46,29 @@
  *                              skill search (src/engines/codex/skill-list.js)
  *   claudeSettings()           optional (Claude Code's): the window's settings for its conversations, read anew on each
  *                              call (chat/src/host/claude-settings.js): { detachedEndNotices, initialPermissionMode,
- *                              allowDangerouslySkipPermissions, thinkingLevel, promptSuggestions }. `initialPermissionMode` is the mode a new
+ *                              thinkingLevel, promptSuggestions }. `initialPermissionMode` is the mode a new
  *                              conversation starts in as Claude Code's own claudeCode.initialPermissionMode names it
  *                              ('manual', 'acceptEdits', 'plan', 'bypassPermissions', 'default', or '' for the program's
- *                              own); `allowDangerouslySkipPermissions` lets a conversation use Bypass permissions;
- *                              `thinkingLevel` is 'off' or 'default_on', what Thinking a new conversation starts with;
+ *                              own); `thinkingLevel` is 'off' or 'default_on', what Thinking a new conversation starts with;
  *                              `promptSuggestions` false has its program make no prompt suggestions
  *
  * Engine:
- *   id, label                  'opencode' and 'OpenCode', 'claude' and 'Claude Code', 'codex' and 'Codex'
+ *   id, label                  'opencode' and 'OpenCode', 'claude' and 'Claude Code', 'codex' and 'Codex', 'antigravity'
+ *                              and 'Antigravity'
  *   loginArgs                  the arguments that sign in to the program's own account, such as ['auth', 'login']; the
  *                              extension runs them in a terminal after the channel's program and arguments, with its
  *                              environment, and never sees the account's tokens
+ *   signedIn(channelName)      optional (Antigravity, among its remoteCalls; chat/src/antigravity/index.js): Promise of
+ *                              { signedIn, command, failed }, whether the program is signed in on the channel of that
+ *                              name, which Sign In to an Agent asks before it runs loginArgs (chat/src/host/sign-in.js):
+ *                              signed in, no terminal opens unless the user picks Sign In Again
  *   program()                  Promise of the program path used when a channel names none (found on PATH, or inside
  *                              the program's own VS Code extension), or '' when there is none. Codex's is the one its
  *                              VS Code extension ships, which its panel runs, and the first codex on PATH only when no
  *                              such extension has one; a channel that names a program runs that one. The window's work
  *                              plan pass installs the plugin with the same pick (src/engines/codex/index.js
- *                              defaultProgram)
+ *                              defaultProgram). A view of the conversation host's engine (src/agent-host/remote.js)
+ *                              rejects while no host answers: nothing is known of the program then
  *   owns(id)                   whether a conversation id is this engine's (a boolean or a Promise of one). Asked only
  *                              for an id the router has not seen listed or created, such as a tab VS Code restored,
  *                              which may be a conversation the engine started and that has had no message yet. An id
@@ -129,6 +146,8 @@
  *                                           without it the title is the start of its first message
  *                                namedAt    when Codex last named it, epoch milliseconds: the time of its line in
  *                                           Codex's session index (src/engines/codex/items.js); absent when not known
+ *                              Antigravity's rows have `namedHere`, true when the title came in a session update from
+ *                              the agy that runs the conversation here, which is agy naming it (chat/src/antigravity).
  *                              Claude Code's rows have `branch`, `worktree` (the name under .claude/worktrees/), `hover`
  *                              and `leftRunning` too, the last as { detached, workers, sessions }: commands it detached,
  *                              `claude -p` workers and `claude --bg` sessions it started that still run.
@@ -147,9 +166,11 @@
  *                              Codex makes or removes the conversation's lock file, and when what one not open here left
  *                              running changes; its fn({}) when Codex's records, its goals or session_index.jsonl
  *                              change, which it looks at every few seconds.
- *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary? }, `model`
- *                              without the engine's prefix and `channel` a name from ctx.channels(). The program may
- *                              start only when the first message is sent. `temporary` true starts a temporary
+ *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary?, folders? },
+ *                              `model` without the engine's prefix and `channel` a name from ctx.channels(). The program
+ *                              may start only when the first message is sent. `folders`, the window's, are where
+ *                              Antigravity's conversation works besides `cwd` (agy's additionalDirectories); the others
+ *                              ignore them. `temporary` true starts a temporary
  *                              conversation (docs/protocol.md, Temporary conversations): Codex notes it with the
  *                              conversations sent no message, so that their `notKept` error says so; the other engines
  *                              ignore it. Codex's given no folder ('' or '/', as the window has none open) is a
@@ -194,6 +215,10 @@
  *                              'unsupported' for a conversation Codex keeps no record of to hold the name (one started
  *                              as ephemeral). Codex's deleteSession resolves with { children }, the ids of the
  *                              subagents deleted with it, and refuses one whose subagent is open or running.
+ *                              deleteSession(id, { keepScratch: true }) leaves the conversation's scratch folders, which
+ *                              Agent Tower then removes as the user chose (src/resources.js); Claude Code's and
+ *                              Codex's engines take it, and for OpenCode the chat pages' source does instead
+ *                              (chat/src/host/session-source.js).
  *   keepSupervisorChoice(id, { model, effort })   optional: keeps the model and effort a supervisor chose for a
  *                              conversation no window shows, for whichever window opens it next to set (Codex's also
  *                              sets it at once on one open in this window); true, or a Promise of it (Claude Code's and
@@ -227,12 +252,13 @@
  *                              title colours (src/engines/claude/earlier-lists.js), or null when they cannot be read yet
  *   unarchive(id)              optional (Codex): Promise; takes the conversation out of Codex's archive. session() and
  *                              renameSession() do so themselves for one in it.
- *   describeDeletion(ids, { planDir })   optional (Codex): Promise of [{ sessionId, what }], what deleting each removes,
+ *   describeDeletion(ids, { planDir })   optional (Codex): Promise of [{ sessionId, what, scratch }], what deleting each removes,
  *                              for the confirmation: Codex's record of it and of its subagents with their size on disk,
  *                              its work plan and wake-up in `planDir` when the caller gives it, the long pastes it was
  *                              sent ("the pasted text", "N pasted texts": the folders the chat page keeps them in,
  *                              src/engines/codex/pasted.js), and a word when it or a subagent is open elsewhere and so
- *                              is not deleted now
+ *                              is not deleted now; `scratch` lists the work plan plugin's scratch folders of it and of
+ *                              its subagents, which deleteSession(id, { keepScratch: true }) leaves in place
  *   canTemporary(), deleteTemporary(id)   optional (Codex, src/engines/codex/temporary.js): canTemporary() true says
  *                              deleteTemporary(id) deletes a temporary conversation once Agent Tower asks. It never
  *                              rejects: Promise of { sessionId, outcome: 'done' | 'refused' | 'failed', reason, gone,
@@ -338,6 +364,12 @@
  *                              { dispose }
  *   dispose()                  Promise; stops every process the engine started
  *                              (Codex's: and starts none after it, rejecting what would need its app-server)
+ *   bedrockStatus(), detect(), restart(settings), info(), mcpList(), savedData(op, args), dataPaths(), credentials(),
+ *   sessionStore()             optional (OpenCode's): what the engine's program answers with no conversation named, its
+ *                              Amazon Bedrock status, finding and restarting its program, the program running, its MCP
+ *                              servers, what it keeps on disk for a folder, its folders, credentials and session store
+ *                              (chat/src/host/backend.js). The router gives these calls to the default engine
+ *                              (src/engines/registry.js isDefault) when it has them, and to no other
  *   Codex's engine and conversations have more calls of their own (wake-ups, the work plan plugin, commands left
  *   running, readHistory), each described in its part of the engine; src/engines/codex/features.js lists the parts.
  *   Among the work plan plugin's (src/engines/codex/plugin.js):
@@ -533,13 +565,17 @@
  *     dataDir                    as in a window, ~/.agent-tower/engines/<engine>; storageDir is the storage folder
  *                                of the window that configured the host first
  *     log(line)                  the host's log; nothing a conversation says goes into it
+ *     journalMark(id)            where the host's journal of conversation `id` stands now: { epoch, seq }, seq the
+ *                                number of the last event the host has from it; null when the host has no journal of
+ *                                it. Read as a checkpoint is written (below) and kept in it as it is
  *   There is no vscode module, no window, and no other extension.
  *
  *   reportsPending: true says that each of its conversations sends a `pending` event listing what it still waits for
  *   once its turn is over (a timer or a loop it set, a monitor, a wake-up or a goal, a command or a subagent), again
  *   whenever that list changes, and empty once nothing is left. The host closes a conversation only when reportsPending
- *   is true, its latest list is empty, and it has had no window attached for 30 minutes (the host's
- *   idleConversationMs); otherwise it stays open until the user stops the host. Closing stops the conversation's
+ *   is true, its latest list is empty (or it has sent none, and no background command or subagent its events reported
+ *   runs), and it has had no window attached for 30 minutes (the host's idleConversationMs); otherwise it stays open
+ *   until the user stops the host. Closing stops the conversation's
  *   program, and the host looks at nothing but that list, so the list has to name everything the conversation left
  *   running that ends with the program. Closing is dispose() with no turn running; session(id) later opens it again
  *   from the engine's own record, maybe hours later, and history() gives what that record holds. dispose() may be
@@ -561,14 +597,28 @@
  *
  *   A host that restarts, crashes or hands over to a newer build takes over the programs of the one before it. An
  *   engine that can (OpenCode and Codex do) keeps a checkpoint with its program's runner (the spawned child's
- *   checkpoint(state)) and offers:
- *     adopt(children)            Promise of { conversations: [{ conv, replaysTurn }], start() }: of the runners an
- *                                earlier host left, `children` (each with `kept`, the engine's last checkpoint, and
- *                                follow(from) to read the program's output from byte `from`), it takes the one it
- *                                checkpointed and stops the others. Each conversation comes back as an object;
- *                                `replaysTurn` names the turn that was running, which start() tells again from its
- *                                first event before the output is read on, and the host drops what it had logged of it
+ *   checkpoint(state), true once written; `state` names the engine as `engine`) and offers:
+ *     adopt(children)            Promise of { conversations: [{ conv, replaysTurn } or { conv, resumesAt }], start() }:
+ *                                of the runners an earlier host left, `children` (each with `kept`, the engine's last
+ *                                checkpoint, `handedOver`, whether that host let go of it rather than ending without
+ *                                doing so, and follow(from) to read the program's output from byte `from`), it takes
+ *                                the one it checkpointed and stops the others. Each conversation comes back as an
+ *                                object, its turnRunning as at that checkpoint. `replaysTurn` names the turn that was
+ *                                running, which start() tells again from its first event before the output is read on,
+ *                                and the host drops what it had logged of it. `resumesAt` is the journalMark() kept with
+ *                                that checkpoint: the host drops what it logged after it, and start() tells again
+ *                                everything after the checkpoint; a journal that ends there goes on as it is. One of the
+ *                                two at most
  *     suspend()                  a last checkpoint, then the runners are let go of without stopping the programs
+ *   A host may end without suspend(), so an engine whose programs are to go on after a crash keeps the checkpoint up to
+ *   date while they run: written at once before a message goes to the program or a turn starts, as a turn ends, as the
+ *   program asks something and once its answer is written, as work in the background starts or ends, and after any event
+ *   the engine gives that the program's output will not give again (a userMessage, a turnEnd of its own, a
+ *   historyReplaced); otherwise within half a second of a change. A checkpoint read for resumesAt holds the byte of the
+ *   output read so far and the journalMark() taken in the same moment, when every event of the output before that byte
+ *   has been given and none after. A host that asks a program to stop (child.stop(), kill() with SIGTERM or SIGKILL)
+ *   removes its checkpoint, and checkpoint() is false from then on; a checkpoint whose format an engine does not know is
+ *   one it leaves the program to finish rather than stops, where it can.
  *   An engine without them has its programs stopped when the host goes, and its conversations open again from its
  *   records. Claude Code's engine has both. A program that has answered initialize and has something going is left as it
  *   runs, its input open: a turn, a permission prompt or a question waiting, messages queued, work in the background, a
@@ -634,8 +684,13 @@
  *   { kind: 'aborted', message: string } |
  *   { kind: 'stuck', message: string } |
  *   { kind: 'notStarted', message: string } |
+ *   { kind: 'notInstalled', message: string, notInstalled: true, engine: string } |
  *   { kind: 'exited', message: string, exitCode?: number, signal?: string, stderr?: string }
  * )} ProviderError
+ * 'notInstalled' ends a turn whose program could not start because the agent's own program is not installed: none was
+ * found, or the one found cannot be run (Claude Code's, launch.js notInstalledError). Its message is the start's, as
+ * a 'notStarted' one's is; `engine` names the agent, which a page offers to install by. An engine whose error of another
+ * kind says so carries `notInstalled: true` and `engine` with it as well: the page goes by those two.
  * Claude Code's 'exited' error of a program that wrote to its error output has that output as its message and in
  * `stderr`, with its `exitCode` or `signal`, which the message then no longer names.
  * Codex's error of a turn that failed in a way its panel offers to resume carries `resumable: true`, live and replayed.
@@ -830,7 +885,10 @@
  *                    switchNow() can stop it at once), 'elsewhere' while another process has the conversation open
  *                    (`where` names it, as "Claude Code's panel"; `openHere` once a message has waited for it as long
  *                    as Claude Code's panel waits before its notice, while openHereAnyway() can start the program here
- *                    anyway), and '' once no message waits. The page draws it as a line over the held rows.
+ *                    anyway), 'left' while the conversation goes on in a program an earlier conversation host left
+ *                    whose runner still holds its input, which no host here reaches and which does not end by itself
+ *                    (`where` names that process; `canSwitch` while switchNow() can stop it), and '' once no message
+ *                    waits. The page draws it as a line over the held rows.
  *   historyReplaced  (Claude Code) the turns another process added were given, and the conversation's replay no longer
  *                    has some of the turns given before them: they are on a branch the program does not go on with.
  *                    `events` is the whole history as it reads now (the events history() gives), which the page draws
@@ -851,7 +909,26 @@
  *                    not say how long the model thought: for a live thought its engine gives `durationMs` the same way,
  *                    on a reasoning event without words just before the thought ends, and for a replayed thought on the
  *                    reasoning event itself, from the times OpenCode's export gives. A live one carries the time it
- *                    came as `at` (see `at`).
+ *                    came as `at` (see `at`). Claude Code's `besideWords` is true on a thought with words of the
+ *                    conversation's own that came in one message with words of the model's (a transcript record that
+ *                    holds text alongside the thinking block, live and replayed), which Claude Code's panel draws in
+ *                    the row of those words and its Focus view keeps, as it keeps a call there (toolCall); live, a
+ *                    thought whose words streamed gets it on the reasoning event without words its whole block brings.
+ *   textEnd          the text the page is writing as its reply's last row (the last text since the turn's last other
+ *                    row) is whole: the agent finished that block of its reply, as Claude Code's content_block_stop of a
+ *                    text block says, and a page that holds back part of a reply still being written (by paragraphs
+ *                    or by lines) draws it all at once. `replyId` names the reply where the engine knows it; one of
+ *                    another reply than that row's, or with no such row, changes nothing. Text that comes after it for
+ *                    the same row goes on it, and is held back again until the next textEnd. Only live: a replay's text
+ *                    is whole and has none. The Claude engine gives one for each text block of the conversation's own
+ *                    model calls whose words streamed, not a subagent's. The Codex engine gives one, after the item's
+ *                    text, as an agentMessage item of a live turn completes, whether its words streamed or came whole
+ *                    with item/completed; none for a message that only lists questions, nor for reasoning. OpenCode
+ *                    says over ACP when text comes but not when it is whole, so its engine gives one live before what
+ *                    next comes that is not more of the same reply's text: a call (from the pending tool_call OpenCode
+ *                    sends as the model starts writing the call's input), thinking, a permission request, a
+ *                    compaction, a note for the model or another reply's text, and before the turn's end unless the
+ *                    turn failed or was stopped (chat/src/opencode/mapper.js, which agy acp's engine shares).
  *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
  *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
  *                    replayed; the events of one reply have the same one. Left out where the engine cannot tell, as for
@@ -956,6 +1033,8 @@
  *   toolEnd          Claude Code: a call whose toolResult came earlier and that a result of another call of the same
  *                    reply now ends differently: its new `outcome`, `cut` and `beforeRun`, in place of the ones its
  *                    toolResult gave.
+ *   toolSkill        Claude Code: the SKILL.md of the skill a Skill call loaded (`file`), from the message the program
+ *                    adds after the call's result with the skill's folder; none for a skill with no folder.
  *   turnEnd          Codex's `waitingFor: 'question'` says its reply left questions for the user that no message has
  *                    answered yet: from that turn on, each turn that ends before the user writes again carries it, and
  *                    the conversation waits with no turn running (Conversation.turnRunning false). Codex's live turnEnd
@@ -1139,10 +1218,11 @@
  *   { type: 'userMessageTaken', clientId: string } |
  *   { type: 'userMessageTime', messageId: string, at: number } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
- *   { type: 'sendWait', reason: 'stale' | 'elsewhere' | '', waitsFor?: 'turn' | 'answer' | '', canSwitch?: boolean, where?: string, at?: number } |
+ *   { type: 'sendWait', reason: 'stale' | 'elsewhere' | 'left' | '', waitsFor?: 'turn' | 'answer' | '', canSwitch?: boolean, where?: string, at?: number } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
- *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string } |
+ *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string, besideWords?: boolean } |
+ *   { type: 'textEnd', replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string },
  *     replyId?: string, besideWords?: boolean } |
@@ -1151,6 +1231,7 @@
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
  *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string, cut?: true, beforeRun?: true } |
  *   { type: 'toolEnd', id: string, outcome: 'declined' | 'interrupted', cut?: true, beforeRun?: true, at: number } |
+ *   { type: 'toolSkill', id: string, file: string, at: number } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string },
  *     blocking?: false, autoResolveMs?: number } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string, backToPlan?: true, timedOut?: true } |
@@ -1353,6 +1434,10 @@
  *   programVersion   optional (Claude Code, OpenCode): the version of the agent's program, as the program the
  *                    conversation started reports it ("2.1.347"), or '' while that is not known; the chat page writes it
  *                    at the foot of its command menu, as the Claude Code panel writes its own.
+ *   runsNow          optional (every engine, among its remoteFields): whether the conversation's own program runs now:
+ *                    Claude Code's claude process, which leaves after a while idle; the app-server Codex's thread is
+ *                    loaded in; the OpenCode or agy it is loaded on. Its chat tab's icon is filled while it does and
+ *                    framed otherwise, and so is its row in the session list.
  *   compact          optional (Codex): Promise, resolved once the agent has been asked to compact the conversation
  *                    now; the compaction comes as its `compaction` events, and a failure to ask as a 'failed' one.
  *                    Rejects, asking nothing, while a turn runs or waits for an answer: Codex would end that turn and
@@ -1484,6 +1569,19 @@
  *                    of each subagent that runs any, as the background pill counts them.
  *                    Codex's abort() leaves those commands running when it stops a turn, as Codex's panel does, and
  *                    stops them all when no turn runs.
+ *   stopInfo, stopAll optional (Claude Code, among its remoteCalls): the session list's Stop...
+ *                    (chat/src/host/conversation-stop.js). stopInfo() answers { pid, left, held }: the program it runs (0
+ *                    for none), the pids of a program an earlier conversation host left whose turn it follows, and the
+ *                    messages no turn has taken up, [{ messageId, text }]. stopAll({ discard, work }) takes those messages
+ *                    back with `discard`, stops the turn, the background items `work` names by their event ids and the
+ *                    program, or the program an earlier host left in its place; kept messages go to the next program.
+ *                    Promise of { ok, said }, as stopBackground's.
+ *   stopTurn         optional (OpenCode, among its conversation's remoteCalls): stops the running turn as abort() does
+ *                    and keeps the messages queued behind it, which run once it has stopped.
+ *   interrupt        optional (OpenCode, among its conversation's remoteCalls): stops the running turn as abort() does
+ *                    and holds the messages queued behind it, as OpenCode's own interrupt does: they go, first and in
+ *                    order, once another message is sent or one of them is sent at once (sendNow()). The page's Stop
+ *                    and Esc use it where the conversation has it, abort() elsewhere.
  *   stopAllLeftRunning optional (Codex): stops everything the conversation left running at once, the commands that
  *                    left the agent too (Codex's: stopAllBackground(), then each of detached()'s detached commands,
  *                    its subagents' among them, its `codex exec`s going on); the conversation host calls it in place of
@@ -1552,6 +1650,7 @@
  *   checkBackground(): void,
  *   info?(): Promise<Array<{ label: string, value: string }>>,
  *   programVersion?(): string,
+ *   runsNow?(): boolean,
  *   runsUnasked?(): boolean | null,
  *   hasThread?(): boolean,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
@@ -1597,9 +1696,10 @@
  * }} Conversation
  */
 
-const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex']);
+/* The engines, in the order the router loads them (src/engines/registry.js). */
+const { ENGINE_IDS } = require('./registry');
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
-const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
+const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'notInstalled', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 /* What a rewind takes back (rewindModes()), in the order Claude Code's panel lists them. */
 const REWIND_MODES = Object.freeze(['both', 'conversation', 'code']);
@@ -1612,7 +1712,9 @@ class EngineError extends Error {
      that holds the conversation lets go of it some time, and the page opens it then) and `where`, the phrase
      runningElsewhere() gave. Codex's own refusal to open one carries the same three, `where` '' when it cannot name the
      holder; its refusal to rename or delete one carries `engine`, `where` when it can name the holder, and `retryable`
-     only while the holder lets go of it. */
+     only while the holder lets go of it. A start or an opening that fails because the agent's own program is not
+     installed carries `notInstalled: true` and `engine`, whatever its code ('notFound' for Claude Code's), which a page
+     offers to install it by; the window gets both as they are (src/agent-host/wire.js). */
   constructor(code, message) {
     super(message);
     this.name = 'EngineError';
