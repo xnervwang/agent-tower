@@ -198,12 +198,24 @@ function offenders(before, after) {
   return out;
 }
 
+/* In the page, once the colours have been forced or let go: the colour transitions that set off have ended (a switch's
+   track eases its fill into the selection colour), two seconds at most. The page's spinners run on and are not waited
+   for. */
+async function eased() {
+  void document.body.offsetHeight;
+  const runs = document.getAnimations().filter((a) => a.transitionProperty).map((a) => a.finished.catch(() => null));
+  await Promise.race([Promise.all(runs), new Promise((done) => setTimeout(done, 2000))]);
+}
+
 /* t: { page, check }, f the page's frame, `where` names the page and its state in the check. Marks the page's marks with
-   colours not forced, forces the colours, reads them, leaves the colours forced or not as they were, and checks that
-   none is lost. The offenders are returned, for a step to record. */
+   colours not forced, forces the colours, reads them once their transitions have ended, leaves the colours forced or not
+   as they were, and checks that none is lost. The offenders are returned, for a step to record. */
 async function sweep(t, f, where) {
   const forced = () => f.evaluate(() => matchMedia('(forced-colors: active)').matches).catch(() => false);
-  const settle = (on) => f.waitForFunction((x) => matchMedia('(forced-colors: active)').matches === x, on, { timeout: 5000 }).catch(() => {});
+  const settle = async (on) => {
+    await f.waitForFunction((x) => matchMedia('(forced-colors: active)').matches === x, on, { timeout: 5000 }).catch(() => {});
+    await f.evaluate(eased).catch(() => {});
+  };
   const was = await forced();
   if (was) { await t.page.emulateMedia({ forcedColors: 'none' }); await settle(false); }
   const before = await f.evaluate(mark).catch((e) => ({ error: String(e) }));
