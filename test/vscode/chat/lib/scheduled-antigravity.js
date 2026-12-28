@@ -209,7 +209,8 @@ async function run(t) {
       v = (await k.view()) || v;
       await k.act(v, task.id, 'run');
       const held = await until(() => { const r = store.runs(task.id); return r.length > runs2 && r[r.length - 1].outcome !== 'dispatched' ? r[r.length - 1] : null; }, 60000, 500);
-      const st = store.state(task.id) || {};
+      /* The host writes the run's record before the state it leaves: the state is read once it has been written. */
+      const st = (held && await until(() => { const x = store.state(task.id) || {}; return x.lastRun && x.lastRun.runId === held.runId && x.lastRun.outcome !== 'dispatched' ? x : null; }, 15000, 200)) || store.state(task.id) || {};
       check(!!held && held.outcome === 'skipped' && /^permission-widened: it runs in mode=accept-edits skip=0 now, which lets more run without asking than mode=default skip=0/.test(String(held.reason || ''))
         && agy.prompts(log).length === before2 && st.status === 'paused' && /^permission-widened\b/.test(String(st.pausedReason || '')),
       `${NAME}: in the wider mode Run now sends agy nothing: the run is skipped, permission-widened, and the task paused for it`, { held, state: st, prompts: agy.prompts(log).slice(before2) });

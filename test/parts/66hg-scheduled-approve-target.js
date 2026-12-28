@@ -42,6 +42,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([V.askerText(other), V.askerText(other, 'Lead'), V.askerText(task('x', 'x', { kind: 'conversation', key: `claude:${SUP}`, engine: 'claude', sessionId: SUP })), V.askerText({ createdBy: { kind: 'user' } })],
     ['the model of "Supervisor" (Claude Code)', 'the model of "Lead" (Claude Code)', 'the model of "Supervisor" (Claude Code), the conversation it sends to', 'you'],
     'who asked: the conversation that did, by its name and agent');
+  eq([V.targetText({ kind: 'conversation', engine: 'opencode', title: 'Get ready.\nPlay:  [1]' }), V.askerText({ createdBy: { kind: 'model', key: 'opencode:s1', title: 'Two\nlines' } })],
+    ['"Get ready. Play: [1]" (OpenCode)', 'the model of "Two lines" (OpenCode)'], 'a title over several lines is named on one line, as the dialog has one line for it');
 
   /* ── The chat pages ── */
   {

@@ -101,13 +101,13 @@ function conversationName(target, live = '') {
 }
 
 /* Where task target `target` sends, as the approval dialog, the chat pages' approval cards and the history tab say it:
-   an existing conversation by its name (conversationName(), `live` the lists' title) and its agent, or the folder and
-   agent of the new conversation it starts each time. */
+   an existing conversation by its name (conversationName(), `live` the lists' title) on one line and its agent, or the
+   folder and agent of the new conversation it starts each time. */
 function targetText(target, live = '') {
   const t = target && typeof target === 'object' ? target : {};
   const label = require('../engines/registry').labelOf(String(t.engine || '')) || String(t.engine || '') || 'an agent';
   if (t.kind === 'new') return `A new ${t.temporary === true ? 'temporary ' : ''}conversation in ${String(t.cwd || '') || 'no folder'} each time (${label})`;
-  return `"${conversationName(t, live)}" (${label})`;
+  return `"${conversationName(t, live).replace(/\s+/g, ' ')}" (${label})`;
 }
 
 /* For task `task` that starts a new conversation each time, what the approval dialog and cards say of it: `runsWith`
@@ -127,14 +127,14 @@ function newRunText(task) {
 }
 
 /* Who asked for task `task`, as the approval dialog says it: you, or the model of the conversation that asked, named
-   as the lists name it (`live`) else by the title the task keeps of it, with its agent. */
+   on one line as the lists name it (`live`) else by the title the task keeps of it, with its agent. */
 function askerText(task, live = '') {
   const by = (task && task.createdBy) || {};
   if (by.kind !== 'model') return 'you';
   const k = String(by.key || ''), i = k.indexOf(':');
   const engine = i > 0 ? k.slice(0, i) : '';
   const label = require('../engines/registry').labelOf(engine) || engine || 'an agent';
-  const name = String(live || '').trim() || String(by.title || '').trim() || (i > 0 ? `Conversation ${k.slice(i + 1, i + 9)}` : 'a conversation');
+  const name = (String(live || '').trim() || String(by.title || '').trim() || (i > 0 ? `Conversation ${k.slice(i + 1, i + 9)}` : 'a conversation')).replace(/\s+/g, ' ');
   const t = task.target || {};
   const self = t.kind === 'conversation' && t.key === k;
   return `the model of "${name}" (${label})${self ? ', the conversation it sends to' : ''}`;

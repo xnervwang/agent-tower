@@ -89,7 +89,8 @@ async function run(t) {
     }))).catch(() => null);
     const shown = await until(async () => { const l = await cards(); return l && [toB, fresh, temp].every((x) => l.some((c) => c.id === x.id)) ? l : null; }, 45000, 500);
     const card = (id) => (shown || []).find((c) => c.id === id) || { facts: {} };
-    const bTitle = tasks[0].target.title || '';
+    /* A title over several lines is named on one line (view.js targetText). */
+    const bTitle = String(tasks[0].target.title || '').replace(/\s+/g, ' ');
     check(!!shown && card(toB.id).facts['Sends to'] === `"${bTitle}" (OpenCode)` && !card(toB.id).facts['Runs with']
       && card(fresh.id).facts['Sends to'] === `A new conversation in ${cwd} each time (OpenCode)` && /^OpenCode's own default model, effort and permission mode$/.test(card(fresh.id).facts['Runs with'] || '')
       && !!card(fresh.id).facts['Allowed without asking'] && card(temp.id).facts['Sends to'] === `A new temporary conversation in ${cwd} each time (OpenCode)`,
@@ -123,7 +124,7 @@ async function run(t) {
       if (d) await k.pressDialog('Approve');
       await k.until(f, (r) => { const row = k.row(r, x.id); return !!row && !row.decide.length; }, 30000);
     }
-    const aTitle = (tasks[0].createdBy && tasks[0].createdBy.title) || '';
+    const aTitle = String((tasks[0].createdBy && tasks[0].createdBy.title) || '').replace(/\s+/g, ' ');
     const asked = `Asked for by: the model of "${aTitle}" (OpenCode)`;
     check(lines[toB.id][0] === `Sends to: "${bTitle}" (OpenCode)` && lines[toB.id].includes(asked)
       && lines[fresh.id][0] === `Sends to: A new conversation in ${cwd} each time (OpenCode)` && lines[fresh.id][1] === 'Runs with: OpenCode\'s own default model, effort and permission mode'
@@ -134,10 +135,10 @@ async function run(t) {
 
     // T3. At their time the runs go where they send.
     const ran = await until(() => {
-      const r = [toB, fresh, temp].map((x) => store.runs(x.id).map((y) => y.doc).find((d) => d.outcome !== 'dispatched'));
+      const r = [toB, fresh, temp].map((x) => store.runs(x.id).find((d) => d && d.outcome !== 'dispatched'));
       return r.every(Boolean) ? r : null;
     }, Math.max(60e3, due.getTime() - Date.now() + 150e3), 2000);
-    check(!!ran && ran.every((x) => x.outcome === 'done' && x.summary === REPLY), `${NAME}: at their time the three runs end done with the reply`, ran || [toB, fresh, temp].map((x) => store.runs(x.id).map((y) => y.doc)));
+    check(!!ran && ran.every((x) => x.outcome === 'done' && x.summary === REPLY), `${NAME}: at their time the three runs end done with the reply`, ran || [toB, fresh, temp].map((x) => store.runs(x.id)));
     if (!ran) return;
     const all = sessions();
     const got = (id) => ((all[id] || {}).events || []).some((e) => e && e.type === 'userMessage' && String(e.text || '').includes('Look at what changed since yesterday.'));

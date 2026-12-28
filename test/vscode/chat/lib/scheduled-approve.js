@@ -84,7 +84,7 @@ async function run(t) {
     const shown = await until(() => k.dialog(), 10000);
     const detail = shown ? shown.detail : '';
     check(!!shown && shown.message === `Approve the scheduled task ${label(yes, 'Review watch')}?` && shown.buttons.includes('Approve') && detail.includes('When: cron "3 9 1 1 *", in UTC')
-      && /^Sends to: "[^"\n]+" \(OpenCode\)$/m.test(detail) && /^Asked for by: the model of "[^"\n]+" \(OpenCode\), the conversation it sends to$/m.test(detail) && detail.includes('Revision: 1') && detail.includes(PROMPT) && /Ends: \d{4}-\d\d-\d\d \d\d:\d\d UTC/.test(detail),
+      && /^Sends to: ".+" \(OpenCode\)$/m.test(detail) && /^Asked for by: the model of ".+" \(OpenCode\), the conversation it sends to$/m.test(detail) && detail.includes('Revision: 1') && detail.includes(PROMPT) && /Ends: \d{4}-\d\d-\d\d \d\d:\d\d UTC/.test(detail),
     `${NAME}: Approve… shows the whole task in a modal dialog, named by its number and name: its conversation by title and agent, its times and zone, when it ends, the conversation that asked for it, its revision and its prompt`, shown);
     if (shown) await k.pressDialog('Approve');
     const approved = await k.until(f, (r) => { const x = k.row(r, yes); return !!x && !x.status && !x.decide.length && !!x.next && x.acts.every((b) => !b.disabled); }, 30000);
