@@ -91,14 +91,15 @@ function firstLine(text) {
  *   - `plan` as src/workplan.js readPlanAt gives it, or null; or instead `part`, what planPart() gave of it, and
  *     `planTitle`, its title,
  *   - `reply` { text, at } of its latest reply, or null,
- *   - `subagents` how many sub-agents run in it, or null when not known.
+ *   - `subagents` how many sub-agents run in it, or null when not known,
+ *   - `brief` { doing, statusAt }, the status its plan's brief says it is doing and when that was written, or null.
  * `stewards` is the supervisors' table (src/supervisors/table.js read), `leads` its "leads" (key -> { lead, ... }).
  * `titles` is a Map of key -> a title for a conversation `convs` has none for (one an `awaits` or the supervisors'
  * table gave). `overlaps` is { key: [mark] } of the conversations whose changes overlap now
  * (src/supervisors/overlap-marks.js read()); a mark's other conversation is named by its node's title where it has one.
  * Returns { nodes: Map key -> node, edges: [edge] }; a node is
  *   { key, sourceId, sessionId, title, where, doing, waitsUser, waitsUnknown, waitsOthers, waitedBy, rows, last,
- *     subagents, supervisor, managed, overlaps },
+ *     subagents, supervisor, managed, overlaps, brief },
  * an edge { from, to, kind, count, mutual, lead, rows }.
  */
 function build({ convs = new Map(), stewards = {}, leads = {}, titles = new Map(), overlaps = {} } = {}) {
@@ -110,7 +111,8 @@ function build({ convs = new Map(), stewards = {}, leads = {}, titles = new Map(
     const n = { key, sourceId: ids.sourceId, sessionId: ids.sessionId, title: clean(c.title) || clean(titles.get(key)) || '',
       where: c.where || { kind: 'none', label: '' }, dot: c.dot || '', doing: 0, waitsUser: 0, waitsUnknown: 0, waitsOthers: 0, waitedBy: 0,
       rows: [], last: c.reply ? firstLine(c.reply.text) : '', lastAt: c.reply ? +c.reply.at || 0 : 0,
-      subagents: Number.isInteger(c.subagents) ? c.subagents : null, supervisor: false, managed: false, active: false, overlaps: [] };
+      subagents: Number.isInteger(c.subagents) ? c.subagents : null, supervisor: false, managed: false, active: false, overlaps: [],
+      brief: c.brief && typeof c.brief === 'object' ? { doing: clean(c.brief.doing, MAX_LINE), statusAt: +c.brief.statusAt || 0 } : null };
     nodes.set(key, n);
     return n;
   };

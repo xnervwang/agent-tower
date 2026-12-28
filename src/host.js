@@ -62,7 +62,7 @@ const COMMANDS = ['refreshWorkPlan', 'openWorkPlanFile', 'showWorkPlanDetail', '
   'openConversation', 'showBrief', 'goToConversation', 'showStatus', 'restoreWebviewRequestLimit', 'chooseTokenMode', 'openAttention',
   'showAttention', 'showWorkPlanOf', 'answerQuestionOf', 'writeAboutRow', 'archiveClosedRows', 'searchSessions', 'filterSessions', 'newSessionGroup', 'newSession',
   'reopenClosedConversation', 'findConversation', 'newTemporaryConversation', 'openSettings', 'newScheduledTask', 'showScheduledTasks',
-  'pauseAllScheduledTasks', 'openDependencyGraph', 'nextConversation', 'previousConversation'];
+  'pauseAllScheduledTasks', 'openDependencyGraph', 'openGlobalConversations', 'nextConversation', 'previousConversation'];
 
 /* The interface returned when start() threw: present, so a dependent extension can tell why it was not taken. */
 function unavailable(error) {

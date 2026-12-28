@@ -248,6 +248,11 @@
         "icon": "$(type-hierarchy)"
       },
       {
+        "command": "agentTower.openGlobalConversations",
+        "title": "Agent Tower: Show Global Conversations",
+        "icon": "$(list-flat)"
+      },
+      {
         "command": "agentTower.nextConversation",
         "title": "Agent Tower: Next Conversation"
       },
@@ -979,6 +984,11 @@
           "group": "navigation@4"
         },
         {
+          "command": "agentTower.openGlobalConversations",
+          "when": "view == agentTower.sessions",
+          "group": "navigation@4.5"
+        },
+        {
           "command": "agentTower.reopenClosedConversation",
           "when": "view == agentTower.sessions",
           "group": "2_closed@0"
@@ -1702,6 +1712,11 @@
           "command": "agentTower.openDependencyGraph",
           "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'off'",
           "group": "navigation@0.7"
+        },
+        {
+          "command": "agentTower.openGlobalConversations",
+          "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'off'",
+          "group": "navigation@0.75"
         }
       ],
       "webview/context": [
