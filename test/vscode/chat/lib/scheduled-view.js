@@ -168,7 +168,7 @@ async function run(t) {
     check(!!tabIcon && /scheduled-tasks\.svg/.test(tabIcon.mask) && !/\bcodicon-calendar\b/.test(tabIcon.classes),
       `${NAME}: with the panel's tabs drawn as icons, the Scheduled tasks tab is its own calendar icon, images/scheduled-tasks.svg`, tabIcon);
     await k.toastsAway();
-    await shot('scheduled-view-02-tab-icon', { on: w.page, features: ['scheduled-tasks'], part: PANEL,
+    await shot('scheduled-view-02-tab-icon', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel with its tabs drawn as icons, no words. The Scheduled tasks tab, in front, is a calendar: a box with a bar across its top, two rings over its top edge '
         + 'and two rows of short dashes, drawn with lines as thick as those of the icons beside it and as large as they are, not smaller. The Scheduled tasks view below it.' });
     await k.setting('workbench.panel.showLabels', true);
