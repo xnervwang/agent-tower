@@ -1468,6 +1468,7 @@
         entry.head.addEventListener('keydown', keep, true);
       }
       if (mcp) paintMcpResult(entry, item);
+      if (item.mcp || entry.cxProgress) paintMcpProgress(entry, item);
       if (item.name === 'apply_patch') paintEmptyDiff(entry, item);
       /* A gallery's row says how many images it holds and nothing after that: not the file's name, nor its folder. Its
          words come after Codex's icon of a photo over a tilted card (PHOTOS_SVG), the gallery being Codex's own. */
@@ -1846,6 +1847,26 @@
       raw.addEventListener('click', (e) => { e.stopPropagation(); showRaw(entry.item || item, raw); });
       kids.push(raw);
       entry.cxMcp.replaceChildren(...kids);
+    }
+    /* What an MCP call's server last said of the task it runs (the item's `progress`: Codex's item/mcpToolCall/progress,
+       from Codex 0.180.0), while the call runs, on its row after the call's words and before its state, as Codex's
+       terminal writes it after the call's name ("Calling warehouse.query · Scanning 12 of 30 partitions"); Codex's own
+       panel draws none. It is the row's, not the card's, so it is in sight with the card folded: one line, cut short
+       where the row has no room, the whole of it the line's hover. A newer one takes its place, and the row has none
+       once the call's result comes or its turn ends (view-model.js). */
+    function paintMcpProgress(entry, item) {
+      const words = item.state === 'running' && typeof item.progress === 'string' ? item.progress : '';
+      if (!words && !entry.cxProgress) return;
+      if (!entry.cxProgress) entry.cxProgress = el('span', 'cx-mcp-progress');
+      const line = entry.cxProgress;
+      put(line, words);
+      line.title = words;
+      line.hidden = !words;
+      if (!words) return;
+      const before = entry.state && entry.state.parentNode === entry.head ? entry.state : null;
+      if (line.parentNode !== entry.head || (before && line.nextElementSibling !== before)) {
+        if (before) before.before(line); else entry.head.append(line);
+      }
     }
     /* The raw output of an MCP call in a box over the page, as Codex's page opens it: its heading and the JSON, closed by
        its × , Esc or a click outside it. */

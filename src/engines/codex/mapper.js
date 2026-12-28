@@ -22,6 +22,12 @@ const { isBio } = require('./approvals');
 const { replyShown } = require('./async-answers');
 
 const clip = (s, n = TEXT_MAX) => (typeof s === 'string' && s.length > n ? `${s.slice(0, n)}…` : String(s == null ? '' : s));
+/* The status an MCP server gives a call's task, as one line for the call's row: without terminal codes or other control
+   characters, each line break or tab a space, cut short past PROGRESS_MAX characters (Codex's terminal bounds it at
+   16 KiB before it wraps it); '' for one with no words. */
+const PROGRESS_MAX = 16384;
+const progressWordsOf = (message) => clip(plainOutput(String(message == null ? '' : message)).replace(/[\r\n\t]/g, ' ')
+  .replace(/[\u0000-\u001f\u007f]/g, '').trim(), PROGRESS_MAX);
 const ms = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
 /* Thread and turn times from Codex are in seconds; item times (startedAtMs, completedAtMs) are in milliseconds. */
 const secondsToMs = (v) => { const n = ms(v); return n && n < 1e11 ? n * 1000 : n; };
@@ -691,6 +697,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
   const summarized = new Set();
   const rawStreamed = new Set();
   const called = new Set();
+  /* The MCP calls of the turn running that have no result yet, each with the status it was last given (toolProgress). */
+  const mcpRunning = new Map();
   /* The phase of each agent message streaming, as its started item said, and when Codex began it, which times its text. */
   const phases = new Map();
   const began = new Map();
@@ -801,12 +809,14 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
            completed one has it. */
         if (item.type === 'webSearch' && phase !== 'completed' && !searchNamed(item)) return;
         startTool(item, at);
+        if (item.type === 'mcpToolCall' && phase !== 'completed' && !mcpRunning.has(id)) mcpRunning.set(id, '');
         for (const ev of subagentEventsOf(item)) subagent(ev, at);
         if (phase === 'completed') {
           const r = toolResultOf(item);
           if (r) emit({ type: 'toolResult', id: r.id, content: r.content, isError: r.isError, at, ...(r.display ? { display: r.display } : {}) });
           for (const ev of reports.of(item, at)) emit(ev);
           called.delete(id);
+          mcpRunning.delete(id);
         }
     }
   }
@@ -840,12 +850,29 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         phases.clear();
         began.clear();
         called.clear();
+        mcpRunning.clear();
         hooked.clear();
         usersGiven.clear();
         emit(ev);
         return true;
       }
       case 'item/started': noteRunning(p.turnId); onItem(p.item, 'started', ms(p.startedAtMs) || at, p.turnId); return true;
+      /* While Codex waits on the task an MCP call returned (Codex 0.180.0), the newest status the server gave it, for the
+         call's row to show until its result comes, as Codex's terminal shows it after the call's name. Codex sends one
+         for each new status; one for a call that has no row running in this turn (not started, done, or its turn ended,
+         which can end before the call's item/completed), a repeat, or one with no words gives nothing. Each comes from a
+         poll of the task whose status changed, at the interval the server names (100 ms for an interval of 0) or one
+         to thirty seconds apart when it names none, and replaces the one before it on the row: they are passed on as
+         they come, not merged as a command's output is (live-output.js), the page being sent the newest state once a
+         frame at most (chat/src/ui/chat-panel.js FLUSH_MS). */
+      case 'item/mcpToolCall/progress': {
+        const id = String(p.itemId || '');
+        const message = progressWordsOf(p.message);
+        if (!mcpRunning.has(id) || !message || mcpRunning.get(id) === message) return true;
+        mcpRunning.set(id, message);
+        emit({ type: 'toolProgress', id, message, at });
+        return true;
+      }
       case 'item/completed': noteRunning(p.turnId); onItem(p.item, 'completed', ms(p.completedAtMs) || at, p.turnId); return true;
       case 'item/agentMessage/delta':
         if (p.itemId) streamed.add(String(p.itemId));
