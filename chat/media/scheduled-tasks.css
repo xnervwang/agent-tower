@@ -15,9 +15,10 @@
    Over the message box, the card for a task that waits for your approval is drawn as an open permission request is
    (chat.css .permission): framed in the page's mark mixed with the box's ground, 8px corners and padding, its question a
    size larger and bold, its answers stacked, each across the card, the first filled with the page's main button. Its
-   prompt is in a well of the editor's font, scrolled within it past 160 pixels; the card itself scrolls past 60% of
-   the page's height, so that the log keeps room above it. In a card narrower than 300 pixels, as in a narrow side bar,
-   each fact's value goes under its name. */
+   prompt is in a well of the editor's font, scrolled within it past 160 pixels; a warning that the task's new
+   conversations run every tool without asking comes over it, tinted with the theme's warning colour; the card itself
+   scrolls past 60% of the page's height, so that the log keeps room above it. In a card narrower than 300 pixels, as in
+   a narrow side bar, each fact's value goes under its name. */
 .map-sched-num {
   flex: 0 0 auto;
   color: var(--vscode-descriptionForeground);
@@ -52,6 +53,27 @@
   margin-top: 2px;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+/* That the task's new conversations run every tool without asking: the theme's warning colour mixed into the card's
+   ground, as a Claude Code page draws a call auto mode held back (claude-call-says.css .auto-blocked), a ring of it in
+   a high contrast theme. */
+.task-ask-warn {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 24%, transparent);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+body.vscode-light .task-ask-warn {
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 15%, transparent);
+}
+body.vscode-high-contrast .task-ask-warn {
+  background: none;
+  outline-color: var(--vscode-editorWarning-foreground);
+  color: var(--vscode-editorWarning-foreground);
 }
 .task-ask-prompt {
   box-sizing: border-box;

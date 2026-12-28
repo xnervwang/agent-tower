@@ -311,3 +311,25 @@ test('the card of a task that starts a new conversation each time says where, wh
   part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 2, target: '"Release notes" (Codex)', runsWith: '', allowed: '' }] });
   assert.deepEqual(facts().map(([k]) => k).filter((k) => k === 'Runs with' || k === 'Allowed without asking'), [], 'neither line for a task that sends to an existing conversation');
 });
+
+test('the card of a task whose new conversations run every tool without asking says so in a warning of its own, apart from its facts', () => {
+  const dock = el('div', 'dock');
+  const form = el('form', 'form');
+  dock.append(form);
+  const part = ST.create({ api: { postMessage() {} }, el, dock, form, joined: [] });
+  const WARN = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it '
+    + 'sees fit, as soon as the task runs. Approve it only if that is what you want.';
+  const ask = { id: 'a8b8a8b8a8b8', revision: 1, name: 'Loose look', prompt: 'Look', made: 'made', by: { title: '', self: true },
+    schedule: 'Every day at 09:00', zone: 'UTC', next: ['Mon, Dec 21, 09:00 UTC'], local: [], localZone: '', target: 'A new conversation in /w/project each time (OpenCode)',
+    catchUp: true, whenClosed: true, expires: '', permission: '', mode: { value: '', skip: false }, runsWith: "OpenCode's own default model, effort and permission mode",
+    allowed: 'Every tool', warning: WARN };
+  part.onMessage({ type: 'scheduling', on: true, asks: [ask] });
+  const box = () => dock.find(has('task-ask-wrap'));
+  const warn = box().find(has('task-ask-warn'));
+  assert.deepEqual([!!warn && warn.textContent, !!warn && warn.getAttribute('role')], [WARN, 'note'], 'the warning is drawn in words of its own');
+  assert.ok(!box().all(has('task-ask-fact')).some((f) => f.textContent.includes('nobody watching')), 'apart from the facts');
+  const kids = box().find(has('task-ask')).children.map((c) => c.className);
+  assert.ok(kids.indexOf('task-ask-warn') > kids.indexOf('task-ask-desc') && kids.indexOf('task-ask-warn') < kids.indexOf('task-ask-prompt'), `under who made it, over the prompt: ${kids}`);
+  part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 2, warning: '' }] });
+  assert.equal(box().find(has('task-ask-warn')), null, 'a task without it has no warning');
+});

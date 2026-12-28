@@ -26,7 +26,7 @@
  *     says for each of them that cannot be used now why not, `number` the task's as the view's row has it (absent for none).
  *     The order is the view's: the one due first, then by name.
  *   An ask: { id, revision, number?, name, prompt, made, by: { title, self }, schedule, zone, next, local, localZone, target,
- *     catchUp, whenClosed, expires, permission, mode, runsWith, allowed }: all the task will do, for the user to approve
+ *     catchUp, whenClosed, expires, permission, mode, runsWith, allowed, warning }: all the task will do, for the user to approve
  *     revision `revision` of it. `made` is 'made' for a task the model made, 'changed' for one it changed; `by` the
  *     conversation it was made in (its title as the lists give it, else as the task keeps it), `self` when that is this
  *     one; `next` and `local` its next three times in its zone and in the reader's; `target` this conversation's title,
@@ -35,7 +35,8 @@
  *     conversations, and `mode` { value, skip } the mode option value it stands for, which the page names as its mode
  *     menu does (src/schedules/permission.js optionOf), '' for another conversation's; for a task that starts a new
  *     conversation each time, `runsWith` and `allowed` what those run with and may run without asking (view.js
- *     newRunText), '' otherwise.
+ *     newRunText), '' otherwise; `warning` the words that say its new conversations run every tool without asking, where
+ *     they do (view.js unaskedWarning), else ''.
  *
  *   scheduleText(schedule, tz, now)   a schedule in words: "Weekdays at 09:03", "Every 30 minutes"; a cron line it
  *                                     has no words for as written, after "cron "
@@ -147,6 +148,7 @@ function askOf(r, item, { now, zone, key, titleOf }) {
     permission: run ? '' : recorded.slice(0, MAX_PERMISSION),
     mode: own ? permissionModes.optionOf(String(target.engine || ''), recorded) : { value: '', skip: false },
     runsWith: run ? run.runsWith : '', allowed: run ? run.allowed : '',
+    warning: viewPart.unaskedWarning(t),
   };
 }
 

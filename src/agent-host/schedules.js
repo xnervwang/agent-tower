@@ -143,11 +143,15 @@
  *     of an agent the host starts conversations of (registry.js inHost and settingsDeclared), the asking conversation's
  *     unless `agent` names one, whose program is on this machine (agent-missing when moduleApi programHere() says it is
  *     not); in a folder that is there (folder) and that the windows trust (untrusted, as the user's form offers only
- *     those); with the agent's own model, effort and mode, as the form starts a task of the user's; and not where those
- *     new conversations would run every tool without asking (unasked-unconfirmed), which only the user confirms. Its
+ *     those); with the agent's own model, effort and mode, as the form starts a task of the user's. Where those new
+ *     conversations would run every tool without asking (the form's unasked-unconfirmed, or, for Claude Code, whose own
+ *     default the form does not read, the mode opts.startsIn(engine, folder) says they start in), the task is made all
+ *     the same, kept as such (permission.unasked, no mode recorded): its approval, which every task of a model's waits
+ *     for, says so (src/scheduled-tasks/view.js unaskedWarning), and its runs then send as a run of the user's
+ *     confirmed task does (schedule-dispatch.js newPermissionWhy), until a run records the mode it finds. Otherwise its
  *     permission mode is the asking conversation's where the agent is that conversation's, so that a new conversation
- *     that would run more unasked than the one that asked pauses the task at its run (schedule-dispatch.js), else none,
- *     so that one that would run every tool unasked does.
+ *     that would run more unasked than the one that asked pauses the task at its run, else none, so that one that would
+ *     run every tool unasked does.
  *
  * opts: base (dirs.js folder), dirs, info ({ build, version, installed } of this host, for the writer stamps), dispatch,
  * deliver (true, or schedule-dispatch.js's opts), autostart, uninstalled (true, or launcher.js kept()'s opts), log,
@@ -155,7 +159,8 @@
  * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf, archiveMs, tempPassMs (the keeper's passMs;
  * 0 for none), tempShared (the session list's folder the keeper writes in), askMs, askRetryMs, archived(sourceId,
  * sessionId) and closedTemporary(engine, sessionId) (whether a model's target conversation is archived, or temporary and
- * closed).
+ * closed), and startsIn(engine, folder) (the permission mode a new conversation of `engine` starts in there, '' when it
+ * cannot be told; main.js gives Claude Code's).
  *
  * No editor API here.
  */
@@ -626,9 +631,10 @@ function create(opts = {}) {
       return { target: Object.assign({ kind: 'conversation', key: hostKey, engine, sessionId: row.sessionId, cwd: c.cwd }, c.title ? { title: c.title } : {}), permission: c.permission, trust: c.trust };
     }
     /* A new conversation each time in folder `aim.cwd`, of agent `aim.agent` or the asking conversation's, with the
-       agent's own model, effort and mode, as the form starts a task of the user's. Its new conversations are held to
-       the asking conversation's mode where the agent is its own (their modes compare), else to running not every tool
-       without asking: a model's task has no user's confirmation of that (permission.unasked). */
+       agent's own model, effort and mode, as the form starts a task of the user's. One whose new conversations would
+       run every tool without asking is kept as such (`unasked`, no mode recorded), for the user's approval to say so;
+       any other is held to the asking conversation's mode where the agent is its own (their modes compare), else to
+       running not every tool without asking. */
     async function newTarget(aim, caller, conv) {
       if (store.enabled().newConversations !== true) return { refused: require('../schedules/scheduler').NEW_OFF };
       const own = caller.slice(0, caller.indexOf(':'));
@@ -644,8 +650,11 @@ function create(opts = {}) {
       if (!dir) return { refused: `folder: ${cwd} is not a folder on this machine` };
       const target = Object.assign({ kind: 'new', engine, cwd, settings: { model: '', effort: '', permissionMode: '' } }, aim.temporary ? { temporary: true } : {});
       const why = newFault(target, null);
-      if (why.startsWith('unasked-unconfirmed')) return { refused: `unasked-unconfirmed: ${d.label}'s new conversations here would run every tool without asking, which only the user can choose, in the Scheduled tasks view` };
-      if (why) return { refused: why };
+      if (why && !why.startsWith('unasked-unconfirmed')) return { refused: why };
+      let starts = '';
+      try { starts = typeof opts.startsIn === 'function' ? String(opts.startsIn(engine, cwd) || '') : ''; } catch (_) { starts = ''; }
+      const unasked = !!why || (!!starts && permissionModes.wider(engine, starts, ''));
+      if (unasked) return { target, permission: '', unasked: true, trust: trustNow(cwd) };
       return { target, permission: engine === own ? String(conv.permission || '') : '', trust: trustNow(cwd) };
     }
     const targetFor = (aim, caller, conv) => (aim.kind === 'new' ? newTarget(aim, caller, conv || {}) : conversationTarget(String(aim.key || ''), caller, conv || {}));

@@ -217,7 +217,21 @@ function main(argv = process.argv.slice(2)) {
          conversations, keep the system's entry that starts the host with VS Code closed, and run nothing once
          Agent Tower is uninstalled from a host no window reached. */
       require('./schedules').create({ base: d.base, dirs: d, info: { build: copy ? copy[1] : '', version, installed }, log,
-        deliver: true, autostart: require('./autostart'), uninstalled: true })],
+        deliver: true, autostart: require('./autostart'), uninstalled: true,
+        /* The permission mode a new Claude Code conversation in folder `cwd` starts in, as its engine chooses it
+           (src/engines/claude/index.js initialMode, then the folder's or the user's defaultMode): the window's initial
+           mode, else conversation.js settingsMode() of the folder and of the Claude Code folder of the machine's
+           environment; '' for another engine, or when none is named. */
+        startsIn: (engine, cwd) => {
+          if (engine !== 'claude') return '';
+          try {
+            const c = contexts.contexts().claude;
+            const first = require('../engines/claude/launch').startingMode(c && typeof c.claudeSettings === 'function' ? c.claudeSettings() : null);
+            if (first) return first;
+            const home = require('../engines/claude/sessions').homeOf(contexts.engineEnv('claude', '', '') || process.env);
+            return require('../engines/claude/conversation').settingsMode(cwd, home);
+          } catch (_) { return ''; }
+        } })],
     /* Whether OpenCode's conversations run tools without asking, from the options the windows gave it; whether
        Antigravity's do, from whether its first channel, the one agy starts with, passes agy
        --dangerously-skip-permissions (chat/src/antigravity/index.js runner args). */

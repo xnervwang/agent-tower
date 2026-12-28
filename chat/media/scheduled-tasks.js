@@ -23,8 +23,9 @@
  *   conversation (this one by its title, another by its title and agent) or the folder and agent of the new
  *   conversation it starts each time, with what those run with and may run without asking, whether a missed time is
  *   caught up, whether it runs while VS Code is closed, when it expires and the permission mode recorded for it, as the
- *   page's mode menu names that mode (the recorded words where it names none). The page of a conversation also shows
- *   the cards of the tasks its model asked for that send elsewhere.
+ *   page's mode menu names that mode (the recorded words where it names none). A task whose new conversations run every
+ *   tool without asking says so under who made it, in a warning of its own (scheduled-tasks.css .task-ask-warn). The
+ *   page of a conversation also shows the cards of the tasks its model asked for that send elsewhere.
  *   Approve and Reject post 'taskAnswer' { id, revision, answer } for the revision the card shows and wait for
  *   'taskAnswered' { id, ok }; the card goes once the task no longer waits. The card is no part
  *   of the conversation: it goes in the dock over the message box, over the parts joined to the box's top as the token
@@ -148,7 +149,8 @@
       by: { title: words(by.title, 200), self: by.self === true }, schedule: words(a.schedule, 200), zone: words(a.zone, 100), next: strings(a.next, 3),
       local: strings(a.local, 3), localZone: words(a.localZone, 100), target: words(a.target, 200), catchUp: a.catchUp === true, whenClosed: a.whenClosed === true,
       expires: words(a.expires, 100), permission: words(a.permission, 100),
-      mode: { value: words(a.mode && a.mode.value, 100), skip: !!a.mode && a.mode.skip === true }, runsWith: words(a.runsWith, 300), allowed: words(a.allowed, 300) };
+      mode: { value: words(a.mode && a.mode.value, 100), skip: !!a.mode && a.mode.skip === true }, runsWith: words(a.runsWith, 300), allowed: words(a.allowed, 300),
+      warning: words(a.warning, 400) };
   }
   /* The permission mode a task keeps, as `name(value)` (the page's mode menu, chat.js) names the mode option value it
      stands for, with agy's --dangerously-skip-permissions after it; the kept words where the menu names none. */
@@ -226,7 +228,11 @@
         });
         acts.append(b);
       }
-      box.append(el('div', 'task-ask-title', `Approve the scheduled task ${numbered(a.number, `"${a.name}"`)}?`), el('div', 'task-ask-desc', madeBy(a)), el('pre', 'task-ask-prompt', a.prompt), facts, acts);
+      /* That its new conversations run every tool without asking, apart from the facts, as a warning. */
+      let warn = null;
+      if (a.warning) { warn = el('div', 'task-ask-warn', a.warning); warn.setAttribute('role', 'note'); }
+      box.append(...[el('div', 'task-ask-title', `Approve the scheduled task ${numbered(a.number, `"${a.name}"`)}?`), el('div', 'task-ask-desc', madeBy(a)), warn,
+        el('pre', 'task-ask-prompt', a.prompt), facts, acts].filter(Boolean));
       wrap.append(box);
       card.wrap = wrap;
       return card;

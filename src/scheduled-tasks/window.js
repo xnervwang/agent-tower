@@ -621,7 +621,8 @@ function create(deps) {
 
   /* What the approval dialog says a task does: where it sends (view.js targetText), and for a task that starts a new
      conversation each time what those run with and may run without asking (newRunText), its times, its end, the
-     conversation that asked for it (askerText), its revision and its prompt. */
+     conversation that asked for it (askerText), its revision and its prompt; first, apart from the rest, that its new
+     conversations run every tool without asking, where they do (unaskedWarning). */
   function approvalText(item) {
     const t = item.task || {}, s = t.schedule || {};
     const when = s.type === 'every' ? `every ${s.minutes} minutes` : s.type === 'cron' ? `cron "${s.cron}"` : s.type === 'at' ? `once, at ${s.at}` : String(s.type || '');
@@ -630,14 +631,17 @@ function create(deps) {
     const ends = t.expiresAt ? new Date(Number(t.expiresAt)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never';
     const fresh = !!t.target && t.target.kind === 'new';
     const run = fresh ? viewPart.newRunText(t) : null;
-    return [`Sends to: ${t.target ? targetName(t.target) : 'a conversation'}`, ...(run ? [`Runs with: ${run.runsWith}`, `Allowed without asking: ${run.allowed}`] : []),
+    const warning = viewPart.unaskedWarning(t);
+    return [...(warning ? [warning, ''] : []), `Sends to: ${t.target ? targetName(t.target) : 'a conversation'}`, ...(run ? [`Runs with: ${run.runsWith}`, `Allowed without asking: ${run.allowed}`] : []),
       `When: ${when}, in ${t.tz || 'UTC'}`, `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', 'Prompt:', String(t.prompt || '')].join('\n');
   }
   async function decide(item, approve) {
     const name = require('./words').labelOf(item.task.name, item.number);
     const yes = approve ? 'Approve' : 'Reject';
+    /* A task whose new conversations run every tool without asking is approved from a warning, which says so first. */
+    const shown = approve && viewPart.unaskedWarning(item.task) ? 'showWarningMessage' : 'showInformationMessage';
     const pick = approve
-      ? await vscode.window.showInformationMessage(`Approve the scheduled task ${name}?`, { modal: true, detail: approvalText(item) }, yes)
+      ? await vscode.window[shown](`Approve the scheduled task ${name}?`, { modal: true, detail: approvalText(item) }, yes)
       : await vscode.window.showWarningMessage(`Reject the scheduled task ${name}?`, { modal: true, detail: 'It will not run. The conversation that asked for it is not told.' }, yes);
     if (pick !== yes) return;
     const r = await (approve ? ask().approve(item.task.id, item.task.revision) : ask().reject(item.task.id, item.task.revision));
