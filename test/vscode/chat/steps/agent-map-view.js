@@ -11,5 +11,5 @@ module.exports = {
   order: 5495,
   needs: [],
   runs: ['fake'],
-  run: ({ page, call, ext, check, shot, until, sleep, frameWith, p, root, w }) => require('../lib/agent-map-view').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, reload: w.reload }),
+  run: ({ page, call, ext, check, shot, until, sleep, frameWith, p, root, w, OUT }) => require('../lib/agent-map-view').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, reload: w.reload, out: OUT }),
 };

@@ -233,7 +233,7 @@ const { historyFor, withEarlier, leftOut } = require('../host/history');
 const turnPages = require('../host/turn-pages');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
-const { logoFiles } = require('../host/logo');
+const { logoFiles, tabDrawings } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
 const { pickedDocument } = require('../host/picked-files');
@@ -362,9 +362,23 @@ function wordmarkOf(engine, agent) {
   }
   return `<svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${agent}</span>`;
 }
+/* Each agent's mark at the start of a row of an empty page's latest conversations: the letter icon in the agent's
+   colour that the session list draws beside a conversation with no tab (../host/logo.js tabDrawings, its closed
+   state), a drawing for each theme (chat.css .mark-light, .mark-dark), or the agent's packed logo where there is none. */
+function rowMark(engine) {
+  const drawn = tabDrawings(path.join(__dirname, '..', '..'), engine);
+  const closed = drawn && drawn.closed;
+  if (!closed) return AGENT_MARKS[engine];
+  const one = (svg, cls) => String(svg).replace(/^<svg\b[^>]*>/, `<svg${cls ? ` class="${cls}"` : ''} width="24" height="24" viewBox="0 0 24 24" fill="none">`);
+  return closed.light === closed.dark ? one(closed.light, '') : one(closed.light, 'mark-light') + one(closed.dark, 'mark-dark');
+}
+const ROW_MARKS = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, rowMark(id)])));
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
-   agent's conversation is among them (media/chat.js paintRecent). */
-const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');
+   agent's conversation is among them (media/chat.js paintRecent): the session list's letter icons, and on a Codex page,
+   which marks its rows with the agents' official logos as Codex's own page does, their packed logos. */
+const markSet = (marks) => Object.keys(marks).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${marks[id]}</svg>`).join('');
+const AGENT_MARK_SET = markSet(AGENT_MARKS);
+const ROW_MARK_SET = markSet(ROW_MARKS);
 /* Agent Tower's mark (the extension's icon, images/icon.svg at the package's root), the face of Agent Tower's own
    notices in the log (media/chat.js paintTowerNotice), drawn 22px wide; its ids renamed so that they meet no other
    drawing's on the page. */
@@ -1421,7 +1435,7 @@ ${chatFonts.style(chatFonts.read(this.vscode))}
 ${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
+<div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${engine === 'codex' ? AGENT_MARK_SET : ROW_MARK_SET}</template></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>

@@ -21,16 +21,16 @@ body.map-view #toBottom {
 body.map-view #bottom {
   background: var(--page-bg, var(--vscode-editor-background)) !important;
 }
-/* A grid of two columns: the bar at the top across both; under it, at the left, the line of the requests, the line
-   saying the window gives no links, the picture or the tables, and the legend, one row each; at the right the column of
-   the view's buttons (.mv-side below) down all of those rows. */
+/* A grid of one column: the bar at the top; under it the line of the requests, the line saying the window gives no
+   links, the picture or the tables, and the legend, one row each; the column of the view's buttons (.mv-side below)
+   stands over the picture's right end. */
 #mapView {
   position: absolute;
   inset: 0;
   z-index: 19;
   background: var(--page-bg, var(--vscode-editor-background));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   min-height: 0;
   color: var(--vscode-foreground);
@@ -86,32 +86,75 @@ body.map-view #middle {
 #mapView .mv-all input {
   margin: 0;
 }
-/* The picture and, at its right, the column of the view's buttons (agent-map-view.js SIDE_ROOM), halfway down the
-   view under the bar at the top: Back to conversation, the switch between the picture and the tables (.mv-mode below)
-   and Dependencies, each a 32px button with its mark in the page's own colour (palette.css --at-page-mark) and an edge
-   as the view's cards have, lit under the pointer as a toolbar's button is. The column runs down every row under the
-   bar, the line of the requests, the line saying the window gives no links and the legend's included, so the room it
-   is centred in is the view's height less the bar's whatever shows: the picture with its legend or the tables without
-   one, a long map or an empty one, a request waiting or none; those lines and the legend stay at its left. The body is
-   no box of its own: the canvas and the tables are the grid's, in the row that takes what the others leave. The column
-   takes its room beside the canvas, so that nothing of the picture, nor the canvas's scroll bar, is under it. In a view
-   too narrow for that room (agent-map-view.js SIDE_MIN) the three are the page's 26px buttons at the right end of the
-   bar at the top (.mv-side-up), on a line of their own at its right where they do not fit beside the title and Show
-   ended. */
+/* The picture and, over its right end, the column of the view's buttons: Back to conversation, the switch between the
+   picture and the tables (.mv-mode below) and Dependencies, each a 32px button with its mark in the page's own colour
+   (palette.css --at-page-mark) and an edge as the view's cards have, lit under the pointer as a toolbar's button is.
+   The column stands where the conversation's rail stands, so that the page's buttons at its right edge do not move as
+   the page turns to the view and back: at the left of the scroll bar (--sb, the log's), its middle at the rail's
+   (--mv-side-mid, which agent-map-view.js measures on the rail, hidden but laid out while the view shows, and keeps
+   4px clear of the bar at the top and of the view's foot), or halfway down the room under that bar on a page that
+   shows no rail. The canvas and the tables run to the view's right edge, so that their
+   scroll bar is at the page's edge as the log's is, and keep the column's room at their right (agent-map-view.js
+   SIDE_ROOM) inside it, so that nothing of the picture is under a button; the line of the requests, the line saying the
+   window gives no links and the legend stop short of the column. The body is no box of its own: the canvas and the
+   tables are the grid's, in the row that takes what the others leave. In a view too narrow for that room
+   (agent-map-view.js SIDE_MIN) on a page that draws no rail at rest, the three are the page's 26px buttons at the right
+   end of the bar at the top (.mv-side-up), on a line of their own at its right where they do not fit beside the title
+   and Show ended; where the page draws its rail, the column stands at the rail's place at any width, over the
+   picture's right edge in such a view (.mv-side-over below). */
 #mapView .mv-body {
   display: contents;
 }
 #mapView .mv-side {
-  grid-column: 2;
-  grid-row: 2 / -1;
+  position: absolute;
+  z-index: 1;
+  top: var(--mv-side-mid, 50%);
+  right: var(--sb, 0px);
+  transform: translateY(-50%);
   flex: none;
   box-sizing: border-box;
-  width: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
+}
+#mapView.mv-side-right :is(.mv-canvas, .mv-tables) {
+  scrollbar-gutter: stable;
+}
+/* The scroll bars of the canvas and the tables are the log's (chat-log.css #log): 10px, no arrows, the slider's
+   colours, so that the one down the view's right edge is as wide as the log's and the column, at --sb from that edge,
+   stands right at its left. VS Code's standard scrollbar-color on the page would draw the browser's own bar instead. */
+#mapView :is(.mv-canvas, .mv-tables) {
+  scrollbar-color: auto;
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-button {
+  display: none;
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-thumb {
+  background: var(--vscode-scrollbarSlider-background);
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-thumb:hover {
+  background: var(--vscode-scrollbarSlider-hoverBackground);
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* In a view narrower than SIDE_MIN where the column stands at the rail's place (.mv-side-over, agent-map-view.js
+   placeSide), the canvas keeps no room for it: the picture's two columns take its whole width there, and the buttons
+   stand over the picture's right edge. The tables keep the room, as their columns give way to it. */
+#mapView.mv-side-right:not(.mv-side-over) .mv-canvas {
+  padding-right: 44px;
+}
+#mapView.mv-side-right .mv-tables {
+  padding-right: calc(12px + 44px);
+}
+#mapView.mv-side-right :is(.mv-asks, .mv-note, .mv-legend) {
+  margin-right: calc(var(--sb, 0px) + 44px);
 }
 #mapView .mv-side-btn {
   box-sizing: border-box;
@@ -133,8 +176,19 @@ body.map-view #middle {
 #mapView .mv-side-btn:hover {
   background: var(--vscode-toolbar-hoverBackground, #7f7f7f22);
 }
+/* Over the picture's right edge (.mv-side-over), the buttons and the switch's frame are on the page's ground, so that
+   no card or line shows through them; the hover's and the pressed cell's washes lie on that ground. */
+#mapView.mv-side-over .mv-side-btn,
+#mapView.mv-side-over .mv-mode {
+  background: var(--page-bg, var(--vscode-editor-background));
+}
+#mapView.mv-side-over .mv-side-btn:hover {
+  background: linear-gradient(var(--vscode-toolbar-hoverBackground, #7f7f7f22), var(--vscode-toolbar-hoverBackground, #7f7f7f22)),
+    var(--page-bg, var(--vscode-editor-background));
+}
 #mapView .mv-side.mv-side-up {
-  width: auto;
+  position: static;
+  transform: none;
   flex-direction: row;
   gap: 4px;
   margin-left: auto;

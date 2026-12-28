@@ -429,7 +429,7 @@ In a narrow sidebar, the menu also lists the history button and, if you're viewi
 
 #### A new conversation's page
 
-A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's mark. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
+A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's icon, the same letter icon in the agent's colour as in the session list. On a Codex page, each row starts with its agent's logo instead. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
 
 If the conversation uses another worktree of the folder's repository, **In worktree** and the worktree's name appear at the top of the page. Select **Open** to open the worktree's folder in a new window.
 
@@ -571,7 +571,7 @@ The map shows how one conversation connects to others and what work it started. 
 
 ![Agent map in place of a Claude Code conversation, above the message box. In the left column, you can see which conversation supervises the open conversation and which one is waiting on it. The middle column shows the conversation and its work plan rows. For each work plan row in the waiting state, the right column shows who the row is waiting for: another conversation, you, or a question mark if the row names no one. At the view's right, halfway down, the buttons that go back to the conversation and open the dependency graph.](../images/shots/chat-agent-map-view.png)
 
-Halfway down the map's right edge, you'll see **Back to conversation** (a back arrow), a switch with **Graph** (the drawing) above **Table** in one frame, and **Dependencies**, stacked in that order; the cell for the view you're using looks pressed. To return, click **Back to conversation** or click the background pill a second time. Esc also closes the map when the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
+At the right, where the conversation's scroll buttons are and to the left of the scroll bar, you'll see **Back to conversation** (a back arrow), a switch with **Graph** (the drawing) above **Table** in one frame, and **Dependencies**, stacked in that order; the cell for the view you're using looks pressed. On a page narrower than 480 pixels that doesn't show its scroll buttons, these buttons appear at the right end of the bar at the top instead. To return, click **Back to conversation** or click the background pill a second time. Esc also closes the map when the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
 
 The map draws small cards connected by lines in three columns:
 
