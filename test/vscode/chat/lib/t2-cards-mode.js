@@ -104,14 +104,14 @@ async function run(t) {
     const kept = await until(async () => { const k = await LC.closedKinds(call); return k.includes('fromDefault') && k.includes('on') ? k : null; }, 5000, 200);
     check(!!kept, 'the extension keeps the default\'s line and the other one closed for the pages opened later', kept || await LC.closedKinds(call));
 
-    // TM5. Keys on the mode pill with its menu open, as on the panel. A key in the message box first, so that the
-    // focus moved to the pill from there shows its ring as after a key.
+    // TM5. Keys on the mode pill while its menu is open, as on the panel. A key is pressed in the message box first, so
+    // that the pill shows its focus ring when the focus moves to it from there, as after any key press.
     await C.key(f, '#input', 'Shift');
     await C.key(f, '#mode', 'Enter');
     const byKeys = await until(async () => { const m = await f.evaluate(readMode); return m.menu ? m : null; }, 5000, 200);
     const order = byKeys ? byKeys.menu.filter((r) => !r.off).map((r) => r.mode) : [];
     const next = order.length > 1 ? order[(order.indexOf('auto') + 1) % order.length] : '';
-    check(!!byKeys && order.includes('auto') && !!next && next !== 'bypassPermissions', 'Enter on the mode pill opens the Mode menu, auto mode in it with a mode after it to move on to', { menu: byKeys, next });
+    check(!!byKeys && order.includes('auto') && !!next && next !== 'bypassPermissions', 'Enter on the mode pill opens the Mode menu, which lists auto mode and a mode after it', { menu: byKeys, next });
     await C.key(f, '#mode', 'Shift+Tab');
     const moved = await until(async () => {
       const m = await f.evaluate(readMode);
@@ -119,17 +119,17 @@ async function run(t) {
       return m.mode === next && now2.length === 1 && now2[0].mode === next && now2[0].checked ? m : null;
     }, 5000, 200);
     const onPill = await f.evaluate(() => ({ on: document.activeElement && document.activeElement.id, keys: !!document.activeElement && document.activeElement.matches(':focus-visible') }));
-    check(!!moved && onPill.on === 'mode' && onPill.keys, `Shift+Tab on the mode pill moves auto mode on to the next one (${next}) as in the message box, the menu kept open with it checked and the keys left on the pill`,
+    check(!!moved && onPill.on === 'mode' && onPill.keys, `Shift+Tab on the mode pill moves auto mode on to the next one (${next}) as in the message box; the menu stays open with that mode checked and the keys stay on the pill`,
       { moved: moved || await f.evaluate(readMode), onPill });
     await shot('cards-mode-04-shift-tab', { features: ['claude-mode-line'],
-      expect: 'Over the message box the menu headed "Mode" with "Shift Tab to switch" still open, its rows "Manual", "Accept edits", "Plan" and "Auto"; the check now at the right of "Manual", none at "Auto". The mode pill under the box shows the Manual icon (a raised hand) and has the keyboard\'s ring round the whole pill.' });
+      expect: 'Over the message box the menu headed "Mode" with "Shift Tab to switch" still open, its rows "Manual", "Accept edits", "Plan" and "Auto"; the check now at the right of "Manual", none at "Auto". The mode pill under the box shows the Manual icon (a raised hand) and has a focus ring round the whole pill.' });
     await C.key(f, '#mode', 'Tab');
     const inRow = await until(() => f.evaluate(() => { const rows = [...document.querySelectorAll('.mode-menu:not([hidden]) .mode-row')]; const a = rows.indexOf(document.activeElement); return a >= 0 ? { a } : null; }), 5000, 200);
-    check(!!inRow && inRow.a === 0, 'Tab on the mode pill takes the keys into the menu, to its first row, the menu kept open', inRow || await f.evaluate(readMode));
+    check(!!inRow && inRow.a === 0, 'Tab on the mode pill moves the keys to the menu\'s first row and the menu stays open', inRow || await f.evaluate(readMode));
     await t.page.keyboard.press('Escape');
     const shut2 = await until(async () => { const m = await f.evaluate(readMode); return !m.menu ? m : null; }, 5000, 200);
     const back2 = await f.evaluate(() => ({ on: document.activeElement && document.activeElement.id, keys: !!document.activeElement && document.activeElement.matches(':focus-visible') }));
-    check(!!shut2 && shut2.mode === next && back2.on === 'mode' && back2.keys, 'Esc from that row shuts the menu the keys opened and gives them back to the mode pill, with its ring, the mode as it was',
+    check(!!shut2 && shut2.mode === next && back2.on === 'mode' && back2.keys, 'Esc from that row closes the menu and gives the keys back to the mode pill, with its ring, leaving the mode as it was',
       { shut: shut2 || await f.evaluate(readMode), back: back2 });
     /* Auto mode again, picked with the pointer. */
     await f.focus('#input');

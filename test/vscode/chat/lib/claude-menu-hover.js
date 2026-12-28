@@ -20,13 +20,13 @@
  *                              lit then ringed 1px inside its edge in the accent (claude-menu-look.css); the model
  *                              list's row a key lit then ringed 1px inside its edge in the panel's accent
  *                              (model-menu-focus.css).
- *   the mode menu              opened with the pointer, the mode button keeps the focus with no ring of the keys and no
- *                              row has it; the mode in use, in a high contrast theme, inside a 1px edge of the contrast
- *                              border. The button, the pointer still on it, is on the ghost button's hover fill, in a
- *                              high contrast theme unfilled inside a dashed 1px line of the focus colour and a 1px edge
- *                              of the contrast border; the pointer moved off it, the fill (the edge) stays while the
- *                              menu is open and the dashed line goes. The mode under the pointer is on the list's hover
- *                              fill inside the dashed line.
+ *   the mode menu              opened with the pointer, the mode button keeps the focus with no focus ring and no row
+ *                              has it; in a high contrast theme the mode in use is inside a 1px edge of the contrast
+ *                              border. While the pointer is still on the button, it is on the ghost button's hover
+ *                              fill; in a high contrast theme it is unfilled, inside a dashed 1px line of the focus
+ *                              colour and a 1px edge of the contrast border. Once the pointer moves off, the fill (the
+ *                              edge) stays while the menu is open and the dashed line goes. The mode under the pointer
+ *                              is on the list's hover fill inside the dashed line.
  *   a message's menu           Fork or rewind's row under the pointer is on the list's hover fill inside the dashed line.
  *
  * The theme and the channel setting are put back as they were, and the tab opened closed.
@@ -80,8 +80,8 @@ function readRows([sel, list]) {
   };
 }
 
-/* In the page: the mode button, whether it has the focus and its ring, its fill, its ring under the pointer and the
-   edge of its fill, and the ghost button's fill from the text colour `P` (the panel's 14% over nothing). */
+/* In the page: the mode button's state, and the ghost button's hover fill worked out from the text colour `P` (14% of
+   it over transparent, as the panel mixes it). */
 function readPick(P) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
@@ -235,12 +235,12 @@ async function run(t) {
       const used = modes ? modes.rows.find((r) => r.current) : null;
       const pressed = await until(async () => { const x = await f.evaluate(readPick, EXPECT.dark.P); return x && x.focus && x.expanded ? x : null; }, 5000, 100) || await f.evaluate(readPick, EXPECT.dark.P);
       check(!!pressed && pressed.focus && !pressed.keys && pressed.own === 'none' && !!modes && !modes.rows.some((r) => r.focus),
-        `the mode menu in ${label}, opened with the pointer: the mode button keeps the focus, with no ring of the keys and none round its select, and no row has it`, { pressed, modes });
+        `the mode menu in ${label}, opened with the pointer: the mode button keeps the focus with no focus ring, on the button or round its select, and no row has the focus`, { pressed, modes });
       check(!!used && !used.focus && (high ? line(used.outline, 'solid', 1, want.edge, -1) : none(used.outline)),
         `the mode menu in ${label}: the mode in use ${high ? 'inside a 1px edge of the contrast border' : 'not framed'}`, used);
       check(!!pressed && pressed.hover && (high ? clear(pressed.bg) && line(pressed.outline, 'dashed', 1, want.focus, -1) && same(pressed.inset, want.edge)
         : same(pressed.bg, pressed.ghost) && none(pressed.outline)),
-        `the mode menu in ${label}, the pointer still on the mode button: ${high ? 'unfilled, inside a dashed 1px line of the focus colour and a 1px edge of the contrast border' : 'on the ghost button\'s hover fill (the text colour 14% over nothing), not framed'}`, { pressed, want });
+        `the mode menu in ${label}, the pointer still on the mode button: ${high ? 'unfilled, inside a dashed 1px line of the focus colour and a 1px edge of the contrast border' : 'on the ghost button\'s hover fill, not framed'}`, { pressed, want });
       await away();
       const left = await until(async () => { const x = await f.evaluate(readPick, EXPECT.dark.P); return x && !x.hover ? x : null; }, 5000, 100);
       check(!!left && left.focus && none(left.outline) && (high ? clear(left.bg) && same(left.inset, want.edge) : same(left.bg, left.ghost)),
