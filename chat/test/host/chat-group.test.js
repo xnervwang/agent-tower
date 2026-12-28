@@ -39,11 +39,15 @@ test('lockEditorGroups off: placeChat goes where chatColumn does and locks nothi
   assert.deepEqual(placeChat(windowWith([1, [file, chat]], [2, [file], true]), isChat, { lock: false, fromList: true }), { viewColumn: 1, lock: false });
 });
 
-test('lockEditorGroups on: a group of chat tabs alone, else an empty group, else a new group beside, and the group is locked', () => {
+test('lockEditorGroups on: a group of chat tabs alone, locked; else one with chat tabs among others, unlocked; else the window\'s only group when it is empty, else a new group beside, locked', () => {
   assert.deepEqual(placeChat(windowWith([1, [file]], [2, [chat]]), isChat, { lock: true }), { viewColumn: 2, lock: true }, 'a group of chats takes it');
   assert.deepEqual(placeChat(windowWith([1, [], true]), isChat, { lock: true }), { viewColumn: 1, lock: true }, 'an empty window: its group, locked');
-  assert.deepEqual(placeChat(windowWith([1, [file]], [2, [], true]), isChat, { lock: true }), { viewColumn: 2, lock: true });
-  assert.deepEqual(placeChat(windowWith([1, [file, chat], true]), isChat, { lock: true }), { viewColumn: -2, lock: true }, 'a chat among files does not count: a new group beside');
+  assert.deepEqual(placeChat(windowWith([1, [file, chat], true]), isChat, { lock: true }), { viewColumn: 1, lock: false }, 'a chat among files: that group, not locked');
+  const eight = Array.from({ length: 8 }, () => chat);
+  assert.deepEqual(placeChat(windowWith([1, [...eight, file]]), isChat, { lock: true }), { viewColumn: 1, lock: false }, 'eight chat tabs and a file: that group, not a new one beside it');
+  assert.deepEqual(placeChat(windowWith([1, [file, chat]], [2, [chat], true]), isChat, { lock: true }), { viewColumn: 2, lock: true }, 'a group of chats alone before a mixed one');
+  assert.deepEqual(placeChat(windowWith([1, [file, chat]], [2, [chat, file], true]), isChat, { lock: true }), { viewColumn: 2, lock: false }, 'of two mixed groups, the active one');
+  assert.deepEqual(placeChat(windowWith([1, [file]], [2, [], true]), isChat, { lock: true }), { viewColumn: -2, lock: true }, 'an empty group beside others: a new group beside, as Claude Code\'s panel does');
   assert.deepEqual(placeChat(windowWith([1, [file]], [2, [file], true]), isChat, { lock: true }), { viewColumn: -2, lock: true });
 });
 

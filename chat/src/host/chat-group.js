@@ -12,9 +12,11 @@
  * placeChat() (agentTower.chat.lockEditorGroups, agentTower.chat.openSessionsInActiveGroup): a conversation picked in a
  * list with openSessionsInActiveGroup on goes into a group that already holds chat tabs, as Claude Code's panel opens a
  * session where its tabs are, and only with no such group into the active one. Otherwise, with lockEditorGroups on, it goes into a
- * group that holds chat tabs alone, else into an empty group, else into a new group beside the active one, and that
- * group is locked once the tab is in it, so that files open in the others. With lockEditorGroups off, chatColumn()
- * decides and nothing is locked. Returns { viewColumn, lock }.
+ * group that holds chat tabs alone, else into a group that holds chat tabs among other tabs, else into the window's only
+ * group when that one is empty, else into a new group beside the active one, as Claude Code's panel picks a group for a
+ * session. The group of chat tabs alone, the empty one and the new one are locked once the tab is in it, so that files
+ * open in the others; a group that also holds other tabs is not locked. With lockEditorGroups off, chatColumn() decides
+ * and nothing is locked. Returns { viewColumn, lock }.
  */
 function groupsOf(vscode, isChatTab) {
   return vscode.window.tabGroups.all.map((g) => {
@@ -49,8 +51,11 @@ function placeChat(vscode, isChatTab, { lock = true, fromList = false, inActiveG
   const pick = (test) => (groups.find((g) => g.isActive && test(g)) || groups.find(test) || {}).viewColumn;
   const own = pick((g) => g.chats > 0 && g.other === 0);
   if (own) return { viewColumn: own, lock: true };
-  const empty = pick((g) => g.chats === 0 && g.other === 0);
-  if (empty) return { viewColumn: empty, lock: true };
+  const shared = pick((g) => g.chats > 0);
+  if (shared) return { viewColumn: shared, lock: false };
+  if (groups.length === 1 && groups[0].chats === 0 && groups[0].other === 0 && typeof groups[0].viewColumn === 'number') {
+    return { viewColumn: groups[0].viewColumn, lock: true };
+  }
   return { viewColumn: vscode.ViewColumn.Beside, lock: true };
 }
 

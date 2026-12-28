@@ -79,7 +79,7 @@ If Agent Tower has no record of a Claude Code conversation, such as one you ran 
 
 ### Where a new chat tab opens
 
-With `agentTower.chat.lockEditorGroups` on (the default), Agent Tower opens a new chat tab in an editor group that holds only chat tabs. Its next choice is an empty group. If neither is available, Agent Tower creates a group beside the active one. Agent Tower locks the group so that files you open go to other groups. With the setting off, it uses a group that already has chat tabs or falls back to the first group, without creating or locking a group.
+With `agentTower.chat.lockEditorGroups` on (the default), Agent Tower opens a new chat tab in an editor group that holds only chat tabs. Its next choice is a group that holds chat tabs alongside other tabs, such as files, images, diffs, or previews. Agent Tower checks the active group first for each of these two choices. Its third choice is an empty group, but only if the window has just one group. If none of these groups is available, Agent Tower creates a group beside the active one. Agent Tower locks the chosen group unless it also holds other kinds of tabs. The lock sends files you open to other groups. With the setting off, it uses a group that already has chat tabs or falls back to the first group, without creating or locking a group.
 
 Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in your active editor group when you pick them from the **Conversations** sidebar or the list of conversations shown by **Session History**. The history button in the **Agent Tower Chat** view's title bar opens the same list. If a group already has chat tabs, the conversation opens there instead. This setting is off by default. If the conversation already has a chat tab, that tab comes to the front regardless of either setting.
 
@@ -745,7 +745,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
 | `agentTower.chat.detachedCommands` | `true` | Lists the commands a conversation left running detached in its Agent map and counts them on the background pill |
-| `agentTower.chat.lockEditorGroups` | `true` | Opens a new chat tab in an editor group of its own and locks that group: [Open a conversation](#open-a-conversation) |
+| `agentTower.chat.lockEditorGroups` | `true` | Opens a new chat tab in a group of chat tabs and locks that group unless it holds other tabs too: [Where a new chat tab opens](#where-a-new-chat-tab-opens) |
 | `agentTower.chat.openSessionsInActiveGroup` | `false` | Opens a conversation you pick in a list in the editor group you are in: [Open a conversation](#open-a-conversation) |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | Scrolls the page to its end when you send a message; otherwise the page stays where you are reading |
 | `agentTower.chat.typingDelay` | `true` | Times each key you type into the message box, from the key going down to the end of the frame that shows it, for **Show Typing Delay** and the log. The page keeps the latest 300 times in memory and writes none of them to disk. Off, no key is timed |
