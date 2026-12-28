@@ -10,8 +10,8 @@
  *
  * The panel keeps its column the same distance from both sides of the page: max(16px, half of what is left of 1280px),
  * its scrollbar counted in the right one. With the side bars closed, the page is laid out about 463, 800, 1280, 1542
- * and 1920 pixels wide (the chat's editor group a share of the editor area for the narrow ones, the window zoomed out
- * for the wide ones). At each width the log's column, your message, the Edit's box, the reply and the pinned message
+ * and 1920 pixels wide (the chat's editor group a share of the editor area for the narrow ones, the window zoomed, in
+ * or out, for the wide ones). At each width the log's column, your message, the Edit's box, the reply and the pinned message
  * start at that margin from the left; they end at it from the right, or, while the rail shows, at least the rail's 35px
  * and the scrollbar from the right; the message box keeps the margin at both sides and the header's title starts at it. Measured in a dark
  * theme at every width and in a light and a high contrast theme at two, the pinned message's words in the page's strong
@@ -192,7 +192,7 @@ async function run(t) {
     return await until(async () => { const v = await f.evaluate(() => document.documentElement.clientWidth).catch(() => 0); const same = v > 0 && v === last; last = v; return same ? v : null; }, 15000, 300) || last;
   };
   /* Lays the page out about `want` pixels wide: a share of the editor area at no zoom for a page narrower than the
-     editor area, else the chat alone with the window zoomed out until the page is that wide. */
+     editor area, else the chat alone with the window zoomed in or out until the page is that wide. */
   const widthOf = async (want) => {
     await layout(0);
     await update('window', 'zoomLevel', 0);
@@ -281,7 +281,7 @@ async function run(t) {
       const m = v ? marginOf(v.vw) : EDGE;
       const r = v ? rightOf(v.vw, true, v.sb) : RAIL_ROOM;
       await dark(want, { features: ['claude-column'], ...partFor(want),
-        expect: `A Claude Code conversation about ${want} pixels wide in a dark theme${want > 1000 ? ', the window zoomed out so that the page is that wide, the conversation alone in it (the picture is larger than the window, which fills its top left, the rest blank)' : ', the chat\'s editor group at the left beside an empty one'}, scrolled to its end: your message pinned at the top of the log, the numbered list of fruit to 70. Lemon under it, and the message box at the bottom. The pinned message and the list start where the header's title and the message box start, about ${Math.round(m)} pixels from the page's left side; the pinned message ends about ${Math.round(r)} pixels from the page's right side, ${m < r ? 'just left of the rail\'s buttons at the right edge, a little short of the message box\'s right edge' : 'level with the message box\'s right edge, the rail\'s buttons in the margin beyond it'}. Not: a pinned message that runs on past the message box's right edge in a wide page, or one under the rail's buttons.` });
+        expect: `A Claude Code conversation about ${want} pixels wide in a dark theme${want > 1000 ? ', the window zoomed so that the page is that wide, the conversation alone in it (a window zoomed in has the picture of the whole window; one zoomed out can give a picture larger than the window, which then fills its top left, the rest blank)' : ', the chat\'s editor group at the left beside an empty one'}, scrolled to its end: your message pinned at the top of the log, the numbered list of fruit to 70. Lemon under it, and the message box at the bottom. The pinned message and the list start where the header's title and the message box start, about ${Math.round(m)} pixels from the page's left side; the pinned message ends about ${Math.round(r)} pixels from the page's right side, ${m < r ? 'just left of the rail\'s buttons at the right edge, a little short of the message box\'s right edge' : 'level with the message box\'s right edge, the rail\'s buttons in the margin beyond it'}. Not: a pinned message that runs on past the message box's right edge in a wide page, or one under the rail's buttons.` });
     }
 
     // CO3, CO4. A light and a high contrast theme, at the narrowest and a wide width.
@@ -302,7 +302,7 @@ async function run(t) {
         const narrow = marginOf(want) < RAIL_ROOM + (v ? v.sb : 0);
         await pointerAway(page, f, until);
         await other(which, want, { features: ['claude-column'], ...partFor(want),
-          expect: `The same conversation about ${want} pixels wide in a ${which} theme${want > 1000 ? ', the window zoomed out (the picture larger than the window, the rest blank)' : ''}, scrolled to its end: the pinned message and the list of fruit start where the header's title and the message box start, and the pinned message ends ${narrow ? 'just left of the rail\'s buttons at the right edge' : 'level with the message box\'s right edge'}; the pinned message casts no shadow, ${which === 'high contrast' ? 'and nothing faded under it' : 'and a line of the list just under it shows faded'}. Not: a pinned message past the message box's right edge, or under the rail, or a dark shadow under it.` });
+          expect: `The same conversation about ${want} pixels wide in a ${which} theme${want > 1000 ? ', the window zoomed (a window zoomed in has the picture of the whole window; one zoomed out can give a picture larger than the window, which then fills its top left, the rest blank)' : ''}, scrolled to its end: the pinned message and the list of fruit start where the header's title and the message box start, and the pinned message ends ${narrow ? 'just left of the rail\'s buttons at the right edge' : 'level with the message box\'s right edge'}; the pinned message casts no shadow, ${which === 'high contrast' ? 'and nothing faded under it' : 'and a line of the list just under it shows faded'}. Not: a pinned message past the message box's right edge, or under the rail, or a dark shadow under it.` });
       }
     }
     await update('workbench', 'colorTheme', themeWas);

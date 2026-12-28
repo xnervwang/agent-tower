@@ -24,6 +24,7 @@
 const common = require('./t3-replies-common');
 const { ROWS, STOPPED, PLAN_OTHER } = require('../helper/stand-in-turns/claude-row-state');
 const SP = require('./screen-px');
+const LP = require('./log-place');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 /* How far two lengths may be apart and still be the same. */
@@ -169,7 +170,9 @@ async function run(t) {
       }
 
       const opts = { features: ['claude-row-state'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}. In the log, eight call rows: "Bash ${ROWS.silent.description}" with "No output" at its right end in small ${hc ? 'dim' : 'grey'} words; "Web fetch ${ROWS.fetch.url}" with "Fetched" at its right end, underlined, in ${hc ? 'the text colour' : 'the same small grey words'}; "Bash ${ROWS.declined.description}" with "Declined" at its right end in a small rounded pill, its words a little bolder than the grey words, ${hc ? 'outlined in the theme\'s border colour and not filled' : 'on a faint fill of their own colour'}, and nothing under its command; "Bash ${ROWS.stopped.description}" with "Stopped" in the same pill and under its command a box beginning "The user doesn't want to proceed with this tool use", in the box's usual text colour, not red; "Bash ${ROWS.ran.description}" and "Bash ${ROWS.left.description}" each with "Stopped" in the same pill and nothing under the command; two "Plan mode" rows each with "Entered" at its right end, the first underlined as a link; then the reply "${ROWS.done}". Not: any of those words bigger than the other small words of the rows, nor "Declined" or "Stopped" as plain words without a pill.` };
+        expect: `A Claude Code conversation in ${name}, its log at its top: your message, then eight call rows: "Bash ${ROWS.silent.description}" with "No output" at its right end in small ${hc ? 'dim' : 'grey'} words; "Web fetch ${ROWS.fetch.url}" with "Fetched" at its right end, underlined, in ${hc ? 'the text colour' : 'the same small grey words'}; "Bash ${ROWS.declined.description}" with "Declined" at its right end in a small rounded pill, its words a little bolder than the grey words, ${hc ? 'outlined in the theme\'s border colour and not filled' : 'on a faint fill of their own colour'}, and nothing under its command; "Bash ${ROWS.stopped.description}" with "Stopped" in the same pill and under its command a box beginning "The user doesn't want to proceed with this tool use", in the box's usual text colour, not red; "Bash ${ROWS.ran.description}" and "Bash ${ROWS.left.description}" each with "Stopped" in the same pill and nothing under the command; two "Plan mode" rows each with "Entered" at its right end, the first underlined as a link. The reply after them, "${ROWS.done}", can be below the view, the round jump-to-end button then over the message box. Not: any of those words bigger than the other small words of the rows, nor "Declined" or "Stopped" as plain words without a pill.` };
+      /* The eight rows from the log's top: the clicks and hovers above leave the log wherever they moved it. */
+      await LP.logAt(c.f, 'top');
       if (tag === 'dark') await shot('claude-row-state-01-dark', opts);
       else if (tag === 'light') await shot('claude-row-state-02-light', opts);
       else if (tag === 'high-contrast') await shot('claude-row-state-03-high-contrast', opts);

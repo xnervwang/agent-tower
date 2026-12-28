@@ -8,8 +8,8 @@
  * request (media/rail-over.js, claude-row-look.css), for test/vscode/chat/run.js. A made-up conversation of TURNS
  * turns, long enough that the log scrolls, is posted to the page the way the extension posts one, its last turn waiting
  * on a request: a command's approval, a plan to accept on a Claude Code page, and a question. Each is read on pages
- * about 300, 700 and 1200 pixels wide (a share of the editor area, or the chat alone with the window zoomed out for the
- * wide one) in the window as it is, and at 300 and 700 in a window SHORT pixels high, where the rail has no room over
+ * about 300, 700 and 1200 pixels wide (a share of the editor area, or the chat alone with the window zoomed for the wide
+ * one) in the window as it is, and at 300 and 700 in a window SHORT pixels high, where the rail has no room over
  * the request; each with the log at its end and scrolled to its middle, where the request still waits right above the
  * message box:
  *   - the open request shows, as wide as the message box, and the log scrolls, so that its scrollbar is drawn;
@@ -261,7 +261,7 @@ async function run(t) {
         return await until(async () => { const v = await f.evaluate(() => document.documentElement.clientWidth).catch(() => 0); const same = v > 0 && v === last; last = v; return same ? v : null; }, 15000, 300) || last;
       };
       /* The page about `want` pixels wide: a share of the editor area at no zoom where the area is wider, else the chat
-         alone with the window zoomed out until the page is that wide. */
+         alone with the window zoomed in or out until the page is that wide. */
       const widthOf = async (want) => {
         await layout(0);
         await update('window', 'zoomLevel', 0);
@@ -344,7 +344,7 @@ async function run(t) {
             await picture(kind, 2, opts(`A ${kind} conversation about 700 pixels wide, scrolled to the middle of a long run of "Look at part N of the parser" messages and their replies; right above the message box the open ${ask === 'plan' ? '"Accept this plan?" card' : 'card asking "Which tests should run first?"'} as wide as the message box, and the strip of five buttons at the right, just left of the scrollbar, standing above the card, clear of it. Not: a button over the card's top right corner or its right edge, or the buttons over the scrollbar.`, EDITOR));
           }
           if (!low && where === 'end' && want === 1200 && ask === 'approval') {
-            await picture(kind, 3, opts(`A ${kind} conversation about 1200 pixels wide, the window zoomed out so that the page is that wide (the picture larger than the window, the rest blank), scrolled to its end: right above the message box the request card asking to run "npm test", as wide as the message box, and the strip of five buttons at the right beside the scrollbar, above the card, clear of it. Not: a button over the card's top right corner.`));
+            await picture(kind, 3, opts(`A ${kind} conversation about 1200 pixels wide, the window zoomed so that the page is that wide (a window zoomed in has the picture of the whole window; one zoomed out can give a picture larger than the window, which then fills its top left, the rest blank), scrolled to its end: right above the message box the request card asking to run "npm test", as wide as the message box, and the strip of five buttons at the right beside the scrollbar, above the card, clear of it. Not: a button over the card's top right corner.`));
           }
           if (low && where === 'end' && want === 300 && ask === 'approval') {
             await picture(kind, 4, opts(`The same ${kind} conversation about 300 pixels wide in a window ${SHORT} pixels high: the request card asking to run "npm test" fills most of the log over the message box, as wide as the message box, its fourth answer's words whole, and no strip of buttons at the right edge, which has no room above the card. Not: buttons over the card, the card narrower than the message box, or its words cut with "…".`, EDITOR));

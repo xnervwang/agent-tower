@@ -7,7 +7,8 @@
    of a Claude Code page, the green of a Codex page and the blue of an OpenCode page (--at-page-mark), and its main
    button (--at-main-button-fill, -text and -hover).
 
-   In the agent map, a task's state and how its last run ended are in the theme's warning or error colour when they
+   In the agent map, a task's number is in the map's quieter colour before its name and keeps its room while the name
+   is cut short; its state and how its last run ended are in the theme's warning or error colour when they
    are one, as the Scheduled tasks view draws them; its card and buttons are the map's own (chat.css .map-card and
    .map-act).
 
@@ -17,6 +18,11 @@
    prompt is in a well of the editor's font, scrolled within it past 160 pixels; the card itself scrolls past 60% of
    the page's height, so that the log keeps room above it. In a card narrower than 300 pixels, as in a narrow side bar,
    each fact's value goes under its name. */
+.map-sched-num {
+  flex: 0 0 auto;
+  color: var(--vscode-descriptionForeground);
+  font-variant-numeric: tabular-nums;
+}
 .map-sched-status.tone-warn, .map-sched-out.tone-warn {
   color: var(--vscode-editorWarning-foreground);
 }

@@ -13,7 +13,9 @@
  *
  * - the pill under the message box counts the tasks with the timers; the Agent map's Timers table, which the pill and
  *   the view's Table switch show, has a row for each with its Pause (greyed out for the model's task), and a click on
- *   one shows the map's list beside the tables, whose Scheduled tasks section lists both, each with how often it runs ("Weekdays at 09:03 · 3 9 * * 1-5" on a line of its own, the card's hover text
+ *   one shows the map's list beside the tables, whose Scheduled tasks section lists both, each with its number before its
+ *   name (the host numbers the two, which carry none as a build before numbers writes them, 1 and 2 in the order they were
+ *   made; the table's rows and the card over the message box name them so too), how often it runs ("Weekdays at 09:03 · 3 9 * * 1-5" on a line of its own, the card's hover text
  *   naming the whole cron line and the zone), its next run (in the task's zone and in the reader's for the user's
  *   task), its state, and Run now,
  *   Pause or Resume, Edit and Delete; the model's task cannot run or pause before it is approved; under them is
@@ -46,10 +48,11 @@ function read() {
   const dlg = document.querySelector('#background .map-dialog');
   const sec = dlg && dlg.querySelector('.map-sched');
   const rows = sec ? [...sec.querySelectorAll('.map-item')].map((it) => ({
-    key: it.dataset.key || '', name: text(it.querySelector('.map-name')), lines: [...it.querySelectorAll('.map-meta')].map(text), title: (it.querySelector('.map-card') || {}).title || '',
+    key: it.dataset.key || '', num: text(it.querySelector('.map-sched-num')), name: text(it.querySelector('.map-name')), lines: [...it.querySelectorAll('.map-meta')].map(text), title: (it.querySelector('.map-card') || {}).title || '',
     freq: text(it.querySelector('.map-sched-freq')),
-    /* Whether the frequency's words start inside the card's text column: a line clips the room left of its parts. */
-    freqWhole: (() => { const l = it.querySelector('.map-sched-freq'), p = l && l.querySelector('.map-part'), n = it.querySelector('.map-name');
+    /* Whether the frequency's words start inside the card's text column, where the first line's words start (the task's
+       number, else its name): a line clips the room left of its parts. */
+    freqWhole: (() => { const l = it.querySelector('.map-sched-freq'), p = l && l.querySelector('.map-part'), n = it.querySelector('.map-sched-num') || it.querySelector('.map-name');
       return !!p && !!n && p.getBoundingClientRect().left >= n.getBoundingClientRect().left - 1; })(),
     dot: (it.querySelector('.map-dot') || { className: '' }).className,
     buttons: [...it.querySelectorAll('button.map-act[data-act]')].map((b) => ({ act: b.dataset.act, text: text(b), off: b.classList.contains('off'), title: b.title })),
@@ -122,9 +125,11 @@ async function run(t) {
     /* Both keep the permission mode as the form and a model's request keep it, the one the conversation is in as the task
        is made (src/agent-host/schedules.js): OpenCode's conversations run every tool without asking while
        agentTower.chat.opencode.askPermissions is off, as it is by default. One kept with none is a task made while the
-       mode could not be read, which a run holds back from a conversation that runs every tool without asking. */
+       mode could not be read, which a run holds back from a conversation that runs every tool without asking.
+       Neither task carries a number, as a build before numbers writes them; the user's was made first, so the host
+       numbers it 1 and the model's 2. */
     fs.writeFileSync(path.join(tasks, `${MINE}.json`), JSON.stringify(task(MINE, 'Weekday check', { createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at: Date.now() },
-      permission: { recorded: 'unasked' } })), { mode: 0o600 });
+      permission: { recorded: 'unasked' }, createdAt: Date.now() - 1000 })), { mode: 0o600 });
     fs.writeFileSync(path.join(tasks, `${MODEL}.json`), JSON.stringify(task(MODEL, 'Model check', { createdBy: { kind: 'model', key }, approval: { state: 'pending', revision: 1, at: 0 },
       expiresAt: Date.now() + 7 * 86400e3, permission: { recorded: 'unasked' } })), { mode: 0o600 });
     await setting(SETTING, false);
@@ -134,17 +139,23 @@ async function run(t) {
     const when = (ok, ms = 30000) => until(async () => { const r = await now(); return r && ok(r) ? r : null; }, ms, 250);
     const seen = await until(async () => { const p = await core('return a.scheduledTasks.of(arg);', key).catch(() => null); return p && p.tasks && p.tasks.length === 2 ? p : null; }, 60000, 500);
     check(!!seen, 'scheduled-map: the core hands the page both tasks that send to its conversation', seen || await core('return a.scheduledTasks.of(arg);', key).catch((e) => String(e)));
+    const numberOf = (id) => { try { return JSON.parse(fs.readFileSync(path.join(tasks, `${id}.json`), 'utf8')).number; } catch (_) { return undefined; } };
+    check(numberOf(MINE) === 1 && numberOf(MODEL) === 2 && !!seen && seen.tasks.map((x) => [x.id, x.number]).sort().join() === `${MINE},1,${MODEL},2`,
+      'scheduled-map: the host numbers the two tasks in the order they were made, 1 and 2, and the page has the numbers', { files: [numberOf(MINE), numberOf(MODEL)], page: seen && seen.tasks.map((x) => [x.id, x.number]) });
 
     // S2. The pill, the map's section and the card.
     const pill = await when((r) => /2 timers/.test(r.pill));
     check(!!pill, 'scheduled-map: the pill counts the two tasks as timers', pill || await now());
     await MAP_DIALOG.table(c.f);
     const tabled = await when((r) => r.table.length === 2);
-    const tableRow = (r, name) => r && r.table.find((x) => x.name === name);
+    /* A row of the table, named by its task's number and name. */
+    const tableRow = (r, name) => r && r.table.find((x) => x.name.replace(/^#\d+ /, '') === name);
     const mineRow = tableRow(tabled, 'Weekday check'), modelRow = tableRow(tabled, 'Model check');
     check(!!mineRow && mineRow.buttons.map((b) => [b.act, b.text, b.off]).join() === 'pause,Pause,false' && mineRow.buttons[0].key === `schedule:${MINE}`
       && !!modelRow && modelRow.buttons.length === 1 && modelRow.buttons[0].act === 'pause' && modelRow.buttons[0].off && !!modelRow.buttons[0].title,
       "scheduled-map: the map's Timers table has a row for each task with its Pause, greyed out with the reason for the model's task", tabled || await now());
+    check(!!mineRow && mineRow.name === '#1 Weekday check' && !!modelRow && modelRow.name === '#2 Model check', "scheduled-map: each row of the table names its task by its number and its name",
+      tabled && tabled.table.map((x) => x.name));
     const side = await MAP_DIALOG.pick(c.f, /Weekday check/);
     check(side === 'list', "scheduled-map: a click on the user's task's row in the map's Timers table shows the map's list beside the tables", side);
     const listed = await when((r) => r.open && r.rows.length === 2 && r.entry);
@@ -153,13 +164,15 @@ async function run(t) {
     check(!!mine && /^SCHEDULED TASKS ?2$|^Scheduled tasks ?2$/i.test(listed.heading) && /next .* GMT\+9|next .* JST/.test(mine.lines[1]) && /your time /.test(mine.lines[1])
       && mine.dot.includes('dot-timer') && mine.buttons.map((b) => b.text).join() === 'Run now,Pause,Edit,Delete' && mine.buttons.every((b) => !b.off),
     "scheduled-map: the map's Scheduled tasks section lists the user's task with its next run in its zone and in the reader's, and its four buttons", listed || await now());
+    check(!!mine && !!model && mine.num === '#1' && model.num === '#2' && mine.title.split('\n')[0] === '#1 Weekday check',
+      "scheduled-map: each card shows its task's number before its name, and its hover text starts with both", [mine && [mine.num, mine.name, mine.title.split('\n')[0]], model && [model.num, model.name]]);
     check(!!mine && mine.freq === 'Weekdays at 09:03 · 3 9 * * 1-5' && mine.freqWhole && mine.lines[0] === mine.freq && mine.title.split('\n')[1] === `Cron: 3 9 * * 1-5 · Time zone: ${ZONE}`,
       'scheduled-map: each card says how often its task runs on a line under its name, and its hover text names the whole cron line and the zone', mine || null);
     check(!!model && model.lines.some((l) => /Waiting for your approval/.test(l)) && model.buttons.filter((b) => b.off).map((b) => b.act).join() === 'run,pause',
       "scheduled-map: the model's task waits for approval and cannot run or pause yet", model || null);
     await shot('scheduled-map-00-map', { features: ['scheduled-map'], part: oc.EDITOR,
-      expect: 'An OpenCode chat tab with the agent map\'s tables in the conversation\'s place, a Timers table with a row for each task and a framed Pause at each row\'s right end, the "Model check" one greyed out, and beside the tables at the right the map\'s list: after the conversation\'s own row, a SCHEDULED TASKS section with the count 2 and two cards, "Model check" (grey dot, '
-        + '"Weekdays at 09:03 · 3 9 * * 1-5", "Waiting for your approval", Run now and Pause greyed out) and "Weekday check" (orange dot, "Weekdays at 09:03 · 3 9 * * 1-5", '
+      expect: 'An OpenCode chat tab with the agent map\'s tables in the conversation\'s place, a Timers table with a row for each task, "#1 Weekday check" and "#2 Model check", and a framed Pause at each row\'s right end, the "Model check" one greyed out, and beside the tables at the right the map\'s list: after the conversation\'s own row, a SCHEDULED TASKS section with the count 2 and two cards, each with its number in grey between its dot and its name, "#2 Model check" (grey dot, '
+        + '"Weekdays at 09:03 · 3 9 * * 1-5", "Waiting for your approval", Run now and Pause greyed out) and "#1 Weekday check" (orange dot, "Weekdays at 09:03 · 3 9 * * 1-5", '
         + '"next Mon ... GMT+9 · your time ...", "not run yet"), each with Run now, Pause, Edit '
         + 'and Delete under it, then a "Schedule a task for this conversation" button. Nothing is cut off, overlaps or wraps inside a word.' });
 
@@ -191,7 +204,7 @@ async function run(t) {
     // S4. The card over the message box, answered with Reject.
     const asked = await when((r) => !!r.card);
     const card = asked && asked.card;
-    check(!!card && card.title === 'Approve the scheduled task "Model check"?' && card.prompt === PROMPT && card.buttons.join() === 'Approve,Reject'
+    check(!!card && card.title === 'Approve the scheduled task #2 "Model check"?' && card.prompt === PROMPT && card.buttons.join() === 'Approve,Reject'
       && card.facts.some(([k, v]) => k === 'When' && v === `Weekdays at 09:03 (${ZONE})`) && card.facts.some(([k, v]) => k === 'VS Code closed' && /only while VS Code is open/.test(v))
       && card.facts.some(([k]) => k === 'Expires') && card.beforeBox,
     "scheduled-map: a card over the message box shows the model's task whole, with Approve and Reject", asked || await now());
@@ -199,7 +212,7 @@ async function run(t) {
       "scheduled-map: the card names the permission mode the task keeps as the page's mode menu names it, OpenCode's prompts off as Bypass permissions", card && card.facts);
     check(!!card && !!card.mark && card.edge !== '', 'scheduled-map: the card is framed in the page\'s own colour', card ? { edge: card.edge, mark: card.mark } : null);
     await shot('scheduled-map-01-ask', { features: ['scheduled-map'], part: oc.EDITOR,
-      expect: 'An OpenCode chat tab: over the message box a card framed in blue, "Approve the scheduled task "Model check"?" in bold, "This conversation\'s agent made it. It runs only '
+      expect: 'An OpenCode chat tab: over the message box a card framed in blue, "Approve the scheduled task #2 "Model check"?" in bold, "This conversation\'s agent made it. It runs only '
         + 'once you approve it.", the two-line prompt in a code well, then When, Next runs (three times, and three more in your time zone), Sends to, Catch up, VS Code closed, '
         + 'Expires and Permission mode "Bypass permissions", each name beside its value, and Approve (filled blue) and Reject stacked across the card. Nothing is cut off or overlaps.' });
     await c.f.evaluate(() => { const b = document.querySelector('#dock > .task-ask-wrap .task-ask-reject'); if (b) b.click(); });

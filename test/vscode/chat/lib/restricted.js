@@ -179,8 +179,7 @@ async function run(t) {
   const fromTab = await until(async () => { const x = await trustEditor(); return x.editor || x.dialog.length ? x : null; }, 20000);
   check(!!fromTab && fromTab.editor && !fromTab.dialog.length, "the chat tab's Manage Workspace Trust button opens the Workspace Trust editor", fromTab);
   await shot('r04-trust-editor', { features: ['Manage Workspace Trust'],
-    expect: 'The Workspace Trust editor is open in a tab: it says the window is in Restricted Mode and offers a "Trust" button (with "Trust Parent" or similar beside it). No dialog covers it.',
-    part: '#workbench\\.parts\\.editor' });
+    expect: 'VS Code\'s Workspace Trust editor is open, in a tab or, as newer VS Code opens it, in a floating panel titled "Workspace Trust" over the dimmed window: it says the window is in Restricted Mode and offers a "Trust" button. No other dialog covers it.' });
   /* The editor draws its buttons once it has its input, after its frame is there: the click waits for Trust. */
   const trustButton = () => page.evaluate(() => {
     const all = [...document.querySelectorAll('.workspace-trust-editor .workspace-trust-buttons .monaco-button')];

@@ -313,7 +313,8 @@ function fakeProgram() {
       ok({ still_queued: waiting.map((w) => w.uuid).filter(Boolean) });
     } else if (req.subtype === 'get_settings' && !process.env.FAKE_NO_SETTINGS) {
       /* A program before get_settings (FAKE_NO_SETTINGS) answers it as any request it does not know. */
-      ok({ effective: {}, sources: [], applied: { model, effort: effortLevel || 'medium' } });
+      /* FAKE_NO_EFFORT: a program that names no effort it applies, as for a model that takes none. */
+      ok({ effective: {}, sources: [], applied: { model, ...(process.env.FAKE_NO_EFFORT ? {} : { effort: effortLevel || 'medium' }) } });
     } else if (req.subtype === 'apply_flag_settings') {
       const s = req.settings || {};
       if (Object.prototype.hasOwnProperty.call(s, 'effortLevel')) effortLevel = s.effortLevel || '';

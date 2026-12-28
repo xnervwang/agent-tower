@@ -59,8 +59,9 @@
  * Agent Tower's scheduled tasks that send their prompt to the conversation (`schedules`, from the core through
  * src/host/scheduled-page.js mapPart, shaped by src/scheduled-tasks/page.js) are in the map only when it has some, every
  * agent's conversation alike, and a task alone shows the map as a scheduled prompt does. Each is { key, kind:
- * 'schedule', id (the task's), name, revision, dot ('timer' while it will run, 'failed' once the scheduler paused it,
- * else 'idle'), status { text, tone }, next { text, zone, local, localZone }, last { text, tone, why, ago } or null,
+ * 'schedule', id (the task's), number (the task's, as the Scheduled tasks view shows it; absent for none), name,
+ * revision, dot ('timer' while it will run, 'failed' once the scheduler paused it, else 'idle'), status { text, tone },
+ * next { text, zone, local, localZone }, last { text, tone, why, ago } or null,
  * actions (its card's buttons: run, pause or resume, edit, remove), off (why each that cannot be used now cannot),
  * readOnly }.
  *
@@ -226,7 +227,7 @@ function schedulesOf(list) {
     const actions = (Array.isArray(x.actions) ? x.actions : []).filter((a, i, all) => SCHEDULE_ACTIONS.includes(a) && all.indexOf(a) === i);
     const off = {};
     if (x.off && typeof x.off === 'object') for (const a of actions) if (typeof x.off[a] === 'string' && x.off[a]) off[a] = str(x.off[a], MAX_WORDS);
-    out.push({ key: `schedule:${id}`, kind: 'schedule', id, name: str(x.name, MAX_NAME) || 'Untitled task', revision: num(x.revision),
+    out.push({ key: `schedule:${id}`, kind: 'schedule', id, ...(Number.isSafeInteger(x.number) && x.number > 0 ? { number: x.number } : {}), name: str(x.name, MAX_NAME) || 'Untitled task', revision: num(x.revision),
       dot: SCHEDULE_DOTS.includes(x.dot) ? x.dot : 'idle', status: { text: str(st.text, MAX_WORDS), tone: tone(st.tone) },
       next: { text: str(nx.text, MAX_NAME), zone: str(nx.zone, MAX_NAME), local: str(nx.local, MAX_NAME), localZone: str(nx.localZone, MAX_NAME) },
       ...(fq && typeof fq.text === 'string' && fq.text ? { freq: { text: str(fq.text, MAX_NAME), title: str(fq.title, MAX_WORDS) } } : {}),

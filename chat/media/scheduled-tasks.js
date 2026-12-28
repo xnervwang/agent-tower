@@ -8,7 +8,8 @@
  * host's side is chat/src/host/scheduled-page.js, the look scheduled-tasks.css):
  *
  * - Their cards in the agent map's Scheduled tasks section (mapItems), drawn as the map's other cards are (chat.css
- *   .map-card): the task's dot, orange while it will run, red once the scheduler paused it, grey otherwise; its name; a
+ *   .map-card): the task's dot, orange while it will run, red once the scheduler paused it, grey otherwise; its number
+ *   (#3, as the Scheduled tasks view shows it, for a task that holds one), which keeps its room, then its name; a
  *   line with how often it runs, in VS Code's language as the host words it (src/scheduled-tasks/words.js
  *   frequencyOf); a line with its state and its next run, in its own zone and, where yours reads otherwise, in yours; a
  *   line with how its last run ended, why and how long ago; and its buttons under the card, Run now, Pause or Resume,
@@ -16,7 +17,8 @@
  *   is greyed out and says why on its hover. A card's hover text names its whole schedule and the zones and is its own
  *   (data-own-hover), which the map's clock leaves as it is. Under them, while the setting is on, Schedule a task for this conversation (newButton).
  * - A card over the message box for each task a model made or changed that waits for your approval (create), drawn as
- *   an open permission request is (chat.css .permission): its question in the request's larger bold words, who made the
+ *   an open permission request is (chat.css .permission): its question in the request's larger bold words, naming the
+ *   task by its number and its name (Approve the scheduled task #3 "Morning triage"?), who made the
  *   task, its whole prompt, and what it will do: its schedule with the next three times in its zone and yours, the
  *   conversation, whether a missed time is caught up, whether it runs while VS Code is closed, when it expires and the
  *   permission mode recorded for it, as the page's mode menu names that mode (the recorded words where it names none).
@@ -54,6 +56,9 @@
   const words = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
   const toneOf = (v) => (TONES.includes(v) ? v : 'ok');
   const strings = (v, n) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, n).map((x) => x.slice(0, 100)) : []);
+  /* A task's number, 0 for none, and how it names the task before its name. */
+  const numberOf = (v) => (Number.isSafeInteger(v) && v > 0 ? v : 0);
+  const numbered = (n, name) => (n ? `#${n} ${name}` : name);
 
   /* ── The agent map ── */
   function mapItems(list, { el, metaParts, acting = new Set() } = {}) {
@@ -66,13 +71,14 @@
   }
   function itemOf(t, { el, metaParts, acting }) {
     const name = words(t.name, 200) || 'Untitled task';
+    const num = numberOf(t.number);
     const next = t.next && typeof t.next === 'object' ? t.next : {};
     const st = t.status && typeof t.status === 'object' ? t.status : {};
     const last = t.last && typeof t.last === 'object' ? t.last : null;
     const freq = t.freq && typeof t.freq === 'object' ? t.freq : {};
     const c = el('div', 'map-card bg-row bg-schedule');
     const line = el('span', 'map-line');
-    line.append(el('span', `map-dot dot-${DOTS.includes(t.dot) ? t.dot : 'idle'}`), el('span', 'map-name', name));
+    line.append(...[el('span', `map-dot dot-${DOTS.includes(t.dot) ? t.dot : 'idle'}`), num ? el('span', 'map-sched-num', `#${num}`) : null, el('span', 'map-name', name)].filter(Boolean));
     /* How often it runs, in the host's words (VS Code's language), on a line of its own, drawn as a part as the other
        lines are: a line keeps the room left of its parts for their dots out of sight (chat-composer.css .map-meta). */
     let often = null;
@@ -91,7 +97,7 @@
       words(last.ago, 40)] : ['not run yet']);
     c.append(...[line, often, when, ran].filter(Boolean));
     c.dataset.ownHover = '';
-    c.title = [name, words(freq.title, 300), words(st.text, 300), words(next.text, 100) ? `Next run: ${words(next.text, 100)} (${words(next.zone, 100)})` : '',
+    c.title = [numbered(num, name), words(freq.title, 300), words(st.text, 300), words(next.text, 100) ? `Next run: ${words(next.text, 100)} (${words(next.zone, 100)})` : '',
       words(next.local, 100) ? `In your time zone: ${words(next.local, 100)} (${words(next.localZone, 100)})` : '',
       last ? `Last run: ${words(last.text, 100)}${words(last.why, 300) ? `: ${words(last.why, 300)}` : ''}` : 'Not run yet', words(t.readOnly, 300)].filter(Boolean).join('\n');
     const acts = el('div', 'map-acts');
@@ -135,7 +141,7 @@
   function askOf(a) {
     if (!a || typeof a !== 'object' || typeof a.id !== 'string' || !TASK_ID.test(a.id) || !Number.isInteger(a.revision) || a.revision < 1) return null;
     const by = a.by && typeof a.by === 'object' ? a.by : {};
-    return { id: a.id, revision: a.revision, name: words(a.name, 200) || 'Untitled task', prompt: words(a.prompt, 20000), made: a.made === 'changed' ? 'changed' : 'made',
+    return { id: a.id, revision: a.revision, number: numberOf(a.number), name: words(a.name, 200) || 'Untitled task', prompt: words(a.prompt, 20000), made: a.made === 'changed' ? 'changed' : 'made',
       by: { title: words(by.title, 200), self: by.self === true }, schedule: words(a.schedule, 200), zone: words(a.zone, 100), next: strings(a.next, 3),
       local: strings(a.local, 3), localZone: words(a.localZone, 100), target: words(a.target, 200), catchUp: a.catchUp === true, whenClosed: a.whenClosed === true,
       expires: words(a.expires, 100), permission: words(a.permission, 100),
@@ -176,7 +182,7 @@
       wrap.dataset.id = a.id;
       const box = el('div', 'task-ask');
       box.setAttribute('role', 'group');
-      box.setAttribute('aria-label', `Scheduled task waiting for your approval: ${a.name}`);
+      box.setAttribute('aria-label', `Scheduled task waiting for your approval: ${numbered(a.number, a.name)}`);
       const facts = el('div', 'task-ask-facts');
       const fact = (key, value) => {
         const f = el('div', 'task-ask-fact');
@@ -214,7 +220,7 @@
         });
         acts.append(b);
       }
-      box.append(el('div', 'task-ask-title', `Approve the scheduled task "${a.name}"?`), el('div', 'task-ask-desc', madeBy(a)), el('pre', 'task-ask-prompt', a.prompt), facts, acts);
+      box.append(el('div', 'task-ask-title', `Approve the scheduled task ${numbered(a.number, `"${a.name}"`)}?`), el('div', 'task-ask-desc', madeBy(a)), el('pre', 'task-ask-prompt', a.prompt), facts, acts);
       wrap.append(box);
       card.wrap = wrap;
       return card;

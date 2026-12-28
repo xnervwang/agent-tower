@@ -260,8 +260,13 @@ async function run(t) {
           check(c.toldMs >= 0 && c.toldMs <= NOTICE_MS && c.seenMs >= 0 && c.seenMs <= TOAST_MS, `${A.label}: closed while a turn runs, its notification comes within a second`, c);
           const stopped = await until(async () => { const r = await listed(A.src, n.id, c.from); return r && r[1] !== 'working' ? r : null; }, 6000, 300);
           check(!!stopped, `${A.label}: and that turn stops at once rather than running its 15 seconds`, { row: await listed(A.src, n.id), since: Date.now() - c.from });
-          await clickToast(TEMP_TOAST, 'Delete Now');
-          check(!!await until(async () => ((await isTemp(A.src, n.id)) === false ? true : null), 15000, 300), `${A.label}: Delete Now deletes it`);
+          const shown = await toasts();
+          const at = Date.now();
+          const clicked = await clickToast(TEMP_TOAST, 'Delete Now');
+          const deleted = await until(async () => ((await isTemp(A.src, n.id)) === false ? true : null), 15000, 300);
+          check(!!deleted, `${A.label}: Delete Now deletes it`, deleted ? undefined : { clicked, toasts: shown, told: await notices(at),
+            backend: ((await ext('return api.test.sessions();').catch(() => null)) || []).filter((r) => r.id === n.id)
+              .map((r) => ({ status: r.status, open: r.open, live: r.live, elsewhere: r.elsewhere })) });
         }
       }
       // waiting for a permission or an answer
@@ -380,7 +385,10 @@ async function run(t) {
         await closeAndTell(n.id);
         await clearToasts();
         await h.show();
-        const line = await until(async () => (await h.notice()).find((x) => x.text.includes('will be deleted in')) || null, 5000, 200);
+        /* Its own line: one a conversation of an earlier case left counting down may be above it. */
+        const stem = String(title || '').replace(/\u2026$/, '');
+        const mine = (x) => x.text.includes('will be deleted in') && (!stem || x.text.includes(stem));
+        const line = await until(async () => (await h.notice()).find(mine) || null, 5000, 200);
         check(!!line && /will be deleted in 10 minutes\./.test(line.text) && ['Keep', 'Delete Now', 'Open'].every((b) => line.buttons.includes(b)),
           'Claude Code: while it counts down, a line at the top of the Conversations list names it, with the minutes left and Keep, Delete Now and Open', { line, title });
         await h.away();
@@ -390,14 +398,14 @@ async function run(t) {
         await call(INSTALL).catch(() => null);
         await page.bringToFront().catch(() => {});
         await h.show();
-        const after = await until(async () => (await h.notice()).find((x) => x.text.includes('will be deleted in')) || null, 20000, 300);
+        const after = await until(async () => (await h.notice()).find(mine) || null, 20000, 300);
         check(!!after, 'Claude Code: after a reload the line is still there', after);
         if (after) {
           const at = Date.now();
-          await h.sl.locator('.sl-countdown .sl-note-btn', { hasText: 'Delete Now' }).first().click();
+          await h.sl.locator('.sl-countdown', { hasText: stem }).locator('.sl-note-btn', { hasText: 'Delete Now' }).first().click();
           const gone = await until(async () => ((await isTemp(C.src, n.id)) === false ? true : null), 10000, 200);
           check(!!gone && Date.now() - at <= 3000, "Claude Code: the line's Delete Now deletes it at once, within three seconds", { ms: Date.now() - at, gone: !!gone });
-          check(!!await until(async () => (!(await h.notice()).some((x) => x.text.includes('will be deleted in')) ? true : null), 5000, 200), 'and its line goes');
+          check(!!await until(async () => (!(await h.notice()).some(mine) ? true : null), 5000, 200), 'and its line goes');
         }
       }
     }

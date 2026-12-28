@@ -98,6 +98,17 @@ module.exports = async ({ eq, tmp, root }) => {
   };
   eq([await state({ activity: 'waiting' }), await state({ activity: 'stopped' })], [[false, 'live', true], [true, 'closed', true]],
     'one its agent keeps waiting is not in Recently closed; one it keeps idle is, placed as closed, and both have the filled icon, as their agent runs them');
+  /* The same with the place OpenCode's source gives a conversation the host keeps with no page of it here, the agent's
+     own background process (chat/src/host/session-source.js rowOf): that is the host this window runs it in, not
+     another place it is open in. */
+  const heldPlace = { elsewhere: [{ kind: 'other', label: 'the Agent Tower background process', detail: [], running: false, background: true }] };
+  const inHost = async (o) => {
+    const [closed, stripe, alive] = await state({ ...heldPlace, ...o });
+    const row = list.model().sections.find((s) => s.key === 'ungrouped').rows.find((r) => r.title === 'Alpha') || {};
+    return [closed, stripe, alive, row.elsewhere, row.away];
+  };
+  eq([await inHost({ activity: 'waiting' }), await inHost({ activity: 'stopped' })], [[false, 'live', true, false, ''], [true, 'closed', true, false, '']],
+    'held by the host this window runs it in, it is placed as one its agent runs, or as closed once kept idle, not dimmed as open elsewhere and with no icon of a place at its end');
   eq([R.stripeOf({ title: 'x', live: true, closedAt: 5 }), R.isOpen({ title: 'x', live: true, closedAt: 5 }), R.isOpen({ title: 'x', live: true }),
     R.programRuns({ title: 'x', live: true, closedAt: 5 })], ['closed', false, true, true],
     'a row the list counts closed is ordered and filtered as closed though its agent keeps it, and its icon still says its program runs');

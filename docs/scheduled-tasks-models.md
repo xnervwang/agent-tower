@@ -20,6 +20,8 @@ A task the model creates is held to these limits:
 
 The model can list, change or stop only the tasks that its conversation created or that send to it. It cannot start a run itself. If the model asks to delete a task, Agent Tower pauses it and shows `Paused: its conversation asked to stop it`. You can then resume or delete it.
 
+When the model lists its conversation's tasks, each line starts with the number you see in **Scheduled tasks** (such as `#3`), followed by the task's name and id. You can ask the model to change or stop a task by number. It finds the task's id in its list and passes that id to its tools.
+
 You control the permission mode, the folder's trust and whether the task can run while VS Code is closed. For tasks a model creates, **Run while VS Code is closed** is on by default unless the agent needs an open VS Code window to continue the conversation.
 
 ## Approve or reject a model's task

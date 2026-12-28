@@ -102,7 +102,80 @@ module.exports = async ({ eq, ok, bad, root }) => {
     fs.writeFileSync(full, pixels.encode(picture(true)));
     const whole = el(false);
     eq((await cutPart(page([], { innerWidth: 20, innerHeight: 12 }), whole, out, { full })).note, null, 'with a picture drawn all over, the part is taken as its own screenshot');
+
+    /* A window zoomed in: 20 by 12 CSS pixels at a ratio of 1.5, drawn all over a picture of its own 30 by 20 pixels. */
+    eq([drawnScale(picture(true), view, 1.5), drawnScale(picture(true), view, 1.2), drawnScale(picture(true), { width: 21, height: 13 }, 1.5)], [1.5, 0, 1.5],
+      'drawnScale gives a zoomed-in window\'s ratio for a picture of the window\'s size at that ratio, to within the pixels of rounding, and 0 at a ratio the size does not fit');
+    const zoomedIn = el(false, { x: 2, y: 2, width: 4, height: 6 });
+    const cutIn = await cutPart(page([], { innerWidth: 20, innerHeight: 12, devicePixelRatio: 1.5 }), zoomedIn, out, { full });
+    const gotIn = pixels.decode(fs.readFileSync(out));
+    eq([cutIn.image, gotIn.width, gotIn.height, [...gotIn.data.subarray(0, 4)], zoomedIn.taken.length, cutIn.note], [out, 6, 9, [3, 3, 7, 255], 0, null],
+      'from a zoomed-in window\'s whole picture the part is cut at its ratio, with no screenshot of the element taken and nothing put in the step\'s note');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+
+  /* windowShot(): a window zoomed in past the ratio it opened at is taken whole through the DevTools protocol; any other
+     by Playwright, as is a zoomed-in one whose protocol picture fails. */
+  const shotDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shot-whole-'));
+  try {
+    const { windowShot } = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'shot-place.js'));
+    const PNG = Buffer.from('whole window');
+    const zoomPage = (ratio, fail = false) => {
+      const pg = { asked: [], shot: [], detached: 0,
+        async evaluate(fn) { const saved = global.window; global.window = { devicePixelRatio: ratio }; try { return fn(); } finally { global.window = saved; } },
+        context: () => ({ newCDPSession: async () => ({
+          send: async (m, o) => { pg.asked.push([m, o]); if (fail) throw new Error('no protocol'); return { data: PNG.toString('base64') }; },
+          detach: async () => { pg.detached++; } }) }),
+        async screenshot(o) { pg.shot.push(o.path); fs.writeFileSync(o.path, 'playwright'); } };
+      return pg;
+    };
+    const file = path.join(shotDir, 'w.png');
+    const zin = zoomPage(1.2);
+    eq([await windowShot(zin, file, 1), fs.readFileSync(file, 'utf8'), zin.asked, zin.shot, zin.detached], ['protocol', 'whole window', [['Page.captureScreenshot', { format: 'png' }]], [], 1],
+      'a window zoomed in past the ratio it opened at is taken whole through the protocol, with no clip, and the session let go');
+    const plain = zoomPage(1);
+    eq([await windowShot(plain, file, 1), plain.asked, plain.shot], ['playwright', [], [file]], 'a window at the ratio it opened at is taken by Playwright');
+    const out2 = zoomPage(0.8);
+    eq([await windowShot(out2, file, 1), out2.asked.length], ['playwright', 0], 'and a zoomed-out one too');
+    const failing = zoomPage(1.2, true);
+    eq([await windowShot(failing, file, 1), failing.shot, failing.detached], ['playwright', [file], 1], 'a zoomed-in window whose protocol picture fails is taken by Playwright');
+    const dense = zoomPage(2);
+    eq([await windowShot(dense, file, 2), dense.asked.length], ['playwright', 0], 'a window that opened at twice the density and is not zoomed is taken by Playwright');
+  } finally { fs.rmSync(shotDir, { recursive: true, force: true }); }
+
+  /* holdIn(): in a workbench page, one style that clips the webview holders' overflow; none in a webview's own page. */
+  {
+    const { holdIn, HOLD } = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'shot-place.js'));
+    const docOf = (pathname, head = true) => {
+      const added = [], waiting = [];
+      const d = { added, waiting, head: head ? { appendChild: (s) => added.push(s) } : null,
+        getElementById: (id) => added.find((s) => s.id === id) || null, createElement: () => ({}),
+        addEventListener: (type, fn) => waiting.push([type, fn]) };
+      return { d, run: () => { const saved = { document: global.document, location: global.location };
+        global.document = d; global.location = { pathname };
+        try { holdIn(HOLD); } finally { global.document = saved.document; global.location = saved.location; } } };
+    };
+    const bench = docOf('/opt/code/resources/app/out/vs/code/electron-browser/workbench/workbench.html');
+    bench.run(); bench.run();
+    eq([bench.d.added.length, bench.d.added[0] && bench.d.added[0].textContent], [1, 'div.webview-overlay-content { overflow: clip !important; }'],
+      'in a workbench page one style clips the webview holders\' overflow, however often it is put in');
+    const webview = docOf('/index.html');
+    webview.run();
+    eq(webview.d.added.length, 0, 'a webview\'s own page is left alone');
+    const early = docOf('/x/workbench.html', false);
+    early.run();
+    eq(early.d.waiting.map(([t]) => t), ['DOMContentLoaded'], 'a workbench page with no head yet gets the style once its content is loaded');
+    const win = fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'lib', 'window.js'), 'utf8');
+    is(/waitForSelector\('\.monaco-workbench'[^\n]*\n(?:[^\n]*\n){0,3}\s*await holdFrames\(page\);/.test(win), 'the chat window holds the webview holders in its workbench page, and in the pages it loads after, once the workbench is there');
+    /* The page's own scrollIntoView() never moves the holders: each call brings its element only as near as it has to. */
+    const pageFiles = [...fs.readdirSync(path.join(root, 'chat', 'media')).filter((n) => n.endsWith('.js')).map((n) => path.join('chat', 'media', n)),
+      ...fs.readdirSync(path.join(root, 'src', 'page')).filter((n) => n.endsWith('.js')).map((n) => path.join('src', 'page', n))];
+    const far = [];
+    for (const f of pageFiles) {
+      const text = fs.readFileSync(path.join(root, f), 'utf8');
+      for (const m of text.matchAll(/\.scrollIntoView\(([^)]*)\)/g)) if (!/block: 'nearest'/.test(m[1])) far.push(`${f}: ${m[0]}`);
+    }
+    eq(far, [], "every scrollIntoView() of the chat pages and the session list brings its element with the block nearest, which never scrolls VS Code's holder of the page");
+  }
 
   /* shot() itself: the frame is put back before the window's picture, and the part goes through cutPart(). */
   const run = fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'run.js'), 'utf8');
@@ -110,7 +183,7 @@ module.exports = async ({ eq, ok, bad, root }) => {
   if (!body) bad('shot() is found in test/vscode/chat/run.js');
   else {
     const reset = body.indexOf('shotPlace.overlayScroll(pg)');
-    const picture = body.indexOf('await pg.screenshot({ path: full })');
+    const picture = body.indexOf('await shotPlace.windowShot(pg, full, baseRatio)');
     is(reset > 0 && picture > reset, 'shot() puts the webview frame back before it takes the window\'s picture');
     is(/shotPlace\.cutPart\(pg, el, [^\n]*\{ full \}\)/.test(body) && !/el\.screenshot\(/.test(body), 'shot() cuts the part with cutPart(), passing it the window\'s picture');
     is(/notes\.join\('; '\)/.test(body), 'what shot() had to put right is in the step\'s note');

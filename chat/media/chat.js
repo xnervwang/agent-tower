@@ -16641,13 +16641,15 @@
   /* On a Codex page a request waiting with its card shown takes the message box's place, as on Codex's own page: an
      approval with its card open (codex-chrome.js approvalCovers), a question's card over the box until it goes from
      there (questionCovers, dockAsk), and Implement this plan?. The bar is marked while one does, and codex-chrome.css takes the box out of the page with
-     what it holds kept, until the request is answered, here or elsewhere, or its card is folded or put away. The
+     what it holds kept, until the request is answered, here or elsewhere, or its card is folded or put away. The log
+     carries the same mark, so that the sheet can stand the request at the log's foot without a :has() on the body. The
      context ring leaves the page with the box, and the box opened over the ring closes in the same frame, since the
      pointer that opened it is no longer on the ring. */
   function coverBox() {
     const CHR = window.CodexChrome;
     const on = CHR.approvalCovers(openPermission()) || CHR.questionCovers(dockedCard()) || !implementBox.hidden;
     if (on !== bottom.hasAttribute(CHR.APPROVAL_COVERS)) bottom.toggleAttribute(CHR.APPROVAL_COVERS, on);
+    if (on !== log.hasAttribute(CHR.APPROVAL_COVERS)) log.toggleAttribute(CHR.APPROVAL_COVERS, on);
     if (on && !ctxBox.hidden) closeCtxBox();
   }
 

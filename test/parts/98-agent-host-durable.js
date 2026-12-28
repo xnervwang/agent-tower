@@ -34,6 +34,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
   const remote = H('remote.js');
+  /* The status bar lines of a hand-over are short enough for the status bar of a window about 800px wide, which cuts a
+     longer line with no ellipsis. */
+  const statusLines = [...fs.readFileSync(path.join(root, 'src', 'agent-host', 'remote.js'), 'utf8').matchAll(/'(Agent Tower: [^']*)'/g)].map((m) => m[1]);
+  eq([statusLines.length >= 4, statusLines.filter((t) => t.length > 48)], [true, []], 'each status bar line of a hand-over is 48 characters at most');
   const handoff = H('handoff.js');
   const { createFakeEngine } = require(path.join(root, 'test', 'fake-host-engine.js'));
   const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));

@@ -156,7 +156,7 @@ async function run(t) {
       "the declined Edit's row shows the change of its own strings without line numbers, as the panel's row of a call with no result to number it does", r4 && { state: r4.state, rows: said(r4.rows) });
     await f.evaluate(bringIn, ['plan.py', DENIED.new]);
     await shot('row-context-02-declined', { features: ['claude-row-context'], part: C.EDITOR,
-      expect: 'The second Edit row of plan.py, marked Declined: its change "NAME = "budget"" and "NAME = "planner"" side by side, with no line number before either and no other line of the file. Not: "19" before them, "LIMIT = 120" above them, or a row "unchanged lines".' });
+      expect: 'The second Edit row of plan.py, marked Declined: its change "NAME = "budget"" marked with a minus sign over "NAME = "planner"" marked +, in one column, since the row\'s box is narrower than the 1200 pixels a change is drawn side by side from, with no line number before either and no other line of the file. Not: "19" before them, "LIMIT = 120" above them, or a row "unchanged lines".' });
 
     // RX5. A light and a high contrast theme: the same rows, the row of lines left out in those themes' colours.
     const themes = await call(`const all = vscode.extensions.all.flatMap((e) => (e.packageJSON.contributes && e.packageJSON.contributes.themes) || []);

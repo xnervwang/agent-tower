@@ -118,6 +118,15 @@ function endedPending(ev, cwd, held) {
   return changed ? { type: 'pending', items: out } : null;
 }
 
+/* The status bar lines of a hand-over to this window's version. The status bar cuts a line with no ellipsis where the
+   window has no room for it, so each says what happens in a few words, short enough for a window about 800px wide. */
+const HANDOVER_NOTICE = Object.freeze({
+  done: 'Agent Tower: conversations moved to this version',
+  restarting: 'Agent Tower: restarting background conversations',
+  whenIdle: 'Agent Tower: moving conversations once idle',
+  noneBusy: 'Agent Tower: moving once no conversation is busy',
+});
+
 /* A short line in this window's status bar, where there is one. */
 function statusLine(text) {
   try { require('vscode').window.setStatusBarMessage(text, 15000); } catch (_) { /* no window here */ }
@@ -346,7 +355,7 @@ function connectHost(options = {}) {
     stoppedSince = 0;
     if (!build) return;
     if (h.build === build) {
-      if (askedOver) { askedOver = false; notice('Agent Tower: the background conversations now run on this version.'); }
+      if (askedOver) { askedOver = false; notice(HANDOVER_NOTICE.done); }
       return;
     }
     const canYield = Array.isArray(h.capabilities) && h.capabilities.includes('yield');
@@ -366,10 +375,10 @@ function connectHost(options = {}) {
     request('yield', { build, loadedAt, installed, version, ...(each ? { each: true } : {}) }).then((r) => {
       if (r && r.yielding && r.each) {
         log('the conversation host hands its conversations over to this window\'s version: the newer host has it stop them, and each starts again there');
-        notice('Agent Tower: the background conversations of the earlier version stop and start again in this version.');
+        notice(HANDOVER_NOTICE.restarting);
       } else if (r && r.yielding) log('the conversation host hands over to this window\'s version now');
       else if (r && r.refused) log(`the conversation host did not hand over: ${r.refused}`);
-      else { log('the conversation host hands over to this window\'s version once that stops nothing a conversation does'); notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.'); }
+      else { log('the conversation host hands over to this window\'s version once that stops nothing a conversation does'); notice(HANDOVER_NOTICE.whenIdle); }
     }, (e) => log(`asking the conversation host to hand over: ${(e && e.message) || e}`));
   }
 
@@ -393,7 +402,7 @@ function connectHost(options = {}) {
     if (hello.build === build || !Array.isArray(hello.capabilities) || hello.capabilities.includes('queuedHandover')) return;
     client.request('conversations').then((list) => {
       if (!askedOver || disposed) return;
-      const wait = () => { notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.'); again(); };
+      const wait = () => { notice(HANDOVER_NOTICE.whenIdle); again(); };
       if (!Array.isArray(list) || list.some((c) => c && c.keeps !== true && c.state !== 'stopped')) { stoppedSince = 0; wait(); return; }
       const cut = new Set(list.filter((c) => c && c.keeps !== true).map((c) => String(c.key || '')));
       /* Read again when the request is sent, so that a message sent after the list arrived is counted. */
@@ -419,7 +428,7 @@ function connectHost(options = {}) {
     const hello = client.hello || {};
     if (hello.build === build || (Array.isArray(hello.capabilities) && hello.capabilities.includes('yield'))) return;
     client.request('conversations').then(async (list) => {
-      if (!Array.isArray(list) || list.some((c) => c && c.state !== 'stopped')) { notice('Agent Tower: background conversations move to this version once none is busy.'); again(); return; }
+      if (!Array.isArray(list) || list.some((c) => c && c.state !== 'stopped')) { notice(HANDOVER_NOTICE.noneBusy); again(); return; }
       handingOver = true;
       log('stopping the older conversation host, which cannot hand over, while no conversation is busy');
       try { await client.request('stop'); } catch (e) { log(`stopping the older conversation host: ${(e && e.message) || e}`); }

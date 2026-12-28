@@ -23,6 +23,7 @@
  */
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
+const LP = require('./log-place');
 const { readSearches } = require('./claude-web-search');
 const { LIST } = require('../helper/stand-in-turns/claude-web-search-marks');
 
@@ -63,8 +64,10 @@ async function run(t) {
     check(await c.send(MESSAGE), 'the message goes to the stand-in program', await now().catch(() => null));
     if (await checks('live')) {
       await pointerAway(page, c.f, until);
+      /* The rows from the first, which at the log's end is under the message pinned at its top. */
+      await LP.logAt(c.f, 'top');
       await shot('claude-web-search-marks-01-live', { features: ['claude-web-search-marks'], part: kit.EDITOR,
-        expect: `A Claude Code chat tab in a dark theme with five Web search rows: "Web search ${LIST.coded.query}" with a red dot, a red "Failed" pill at its right and a box reading only "Web search error: ${LIST.coded.code}"; "Web search ${LIST.rewritten.query}" with a box reading "${LIST.rewritten.text}"; "Web search ${LIST.changed.query}" with a box whose first line is "${firstLine}"; "Web search ${LIST.screened.query}" with a box reading "${LIST.screened.said}"; "Web search ${LIST.carried.query}" ending in "2 results" with a caret, folded, two sites under it; "Web search ${LIST.unnamed.query}" ending in "2 results" too. Not: a count at the right of the second, third or fourth row, an IN box, nor "Web search results for query" over the first box.` });
+        expect: `A Claude Code chat tab in a dark theme, its log at its top: your message, then the Web search rows: "Web search ${LIST.coded.query}" with a red dot, a red "Failed" pill at its right and a box reading only "Web search error: ${LIST.coded.code}"; "Web search ${LIST.rewritten.query}" with a box reading "${LIST.rewritten.text}"; "Web search ${LIST.changed.query}" with a box whose first line is "${firstLine}"; "Web search ${LIST.screened.query}" with a box reading "${LIST.screened.said}"; "Web search ${LIST.carried.query}" ending in "2 results" with a caret, folded, two sites under it; "Web search ${LIST.unnamed.query}" ending in "2 results" too. Not: a count at the right of the second, third or fourth row, an IN box, nor "Web search results for query" over the first box.` });
     }
     const uri = await call('const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg); return x ? x.input.uri.toString() : "";', c.id);
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', c.id).catch(() => false);
@@ -74,8 +77,9 @@ async function run(t) {
     if (check(!!f, 'the conversation opens again in a tab of its own, drawn from its transcript', { uri })) {
       if (await checks('opened again')) {
         await pointerAway(page, c.f, until);
+        await LP.logAt(c.f, 'top');
         await shot('claude-web-search-marks-02-reopened', { features: ['claude-web-search-marks'], part: kit.EDITOR,
-          expect: `The same Claude Code conversation opened again from its transcript, in a dark theme, drawn as before: the first Web search row failed with a red "Failed" pill and only "Web search error: ${LIST.coded.code}" in its box; the next three with their text in a box and no count; the last two ending in "2 results". Not: a count at the right of the second, third or fourth row.` });
+          expect: `The same Claude Code conversation opened again from its transcript, in a dark theme, its log at its top, drawn as before: the first Web search row failed with a red "Failed" pill and only "Web search error: ${LIST.coded.code}" in its box; the next three with their text in a box and no count; the last two ending in "2 results". Not: a count at the right of the second, third or fourth row.` });
       }
     }
   } finally {

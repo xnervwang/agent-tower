@@ -95,7 +95,8 @@ test('only the placeholder is cut: no rule cuts the words typed into either box'
       assert.match(r.selector, /\.(perm-deny|q-other):placeholder-shown$/, `${name}: ${r.selector} cuts the box only while its placeholder shows`);
     }
     if (name === 'claude-look.css') assert.equal(cutting.length, 2, 'claude-look.css cuts the two placeholders');
-    else assert.equal(cutting.length, 0, 'chat.css cuts neither box');
+    else assert.deepEqual(cutting.map((r) => r.selector), ['.perm-deny-row .perm-deny:placeholder-shown'],
+      'the pages\' shared sheets cut only the deny box\'s placeholder, on every agent\'s card');
   }
 });
 
