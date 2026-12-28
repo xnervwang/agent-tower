@@ -79,11 +79,11 @@ test('a page hears the banner once it has loaded; Dismiss puts it away in every 
   b.part.dispose();
 });
 
-test('a turn\'s end and Check again read the spend anew, and a limit reached is read again every minute', async (t) => {
+test('a turn\'s end and Check again read the spend anew, Check again its channel too, and a limit reached is read again every minute', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   let reached = true;
   const asked = [];
-  const engine = { providerSpend: async (o) => { asked.push(o.fresh === true ? 'fresh' : 'kept'); return { channel: 'Test', spend: spendAt(reached ? 100 : 40, { provider: 'reached-gw', reached }) }; } };
+  const engine = { providerSpend: async (o) => { asked.push(o.channelFresh === true ? 'channel' : o.fresh === true ? 'fresh' : 'kept'); return { channel: 'Test', spend: spendAt(reached ? 100 : 40, { provider: 'reached-gw', reached }) }; } };
   const h = make('c', engine);
   h.part.onMessage({ type: 'codexReady' });
   await settle();
@@ -92,10 +92,10 @@ test('a turn\'s end and Check again read the spend anew, and a limit reached is 
   await settle();
   h.part.onMessage({ type: 'codexSpendRead', fresh: true });
   await settle();
-  assert.deepEqual(asked, ['kept', 'fresh', 'fresh'], 'a turn\'s end and Check again read anew');
+  assert.deepEqual(asked, ['kept', 'fresh', 'channel'], 'a turn\'s end reads the conversation\'s own spend anew, and Check again its channel\'s reading too');
   t.mock.timers.tick(S ? S.REACHED_POLL_MS : 60e3);
   await settle();
-  assert.equal(asked.length, 4, 'a minute later the reached limit is read again');
+  assert.deepEqual(asked.slice(3), ['fresh'], 'a minute later the reached limit is read again, the conversation\'s own spend alone');
   reached = false;
   t.mock.timers.tick(S ? S.REACHED_POLL_MS : 60e3);
   await settle();

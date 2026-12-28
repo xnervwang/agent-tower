@@ -8,9 +8,10 @@
  * spend this month nears or reaches its limit, as Codex's own page shows it (chat/media/codex-composer.js draws it).
  *
  * The engine reads the provider's spend for the page's conversation (providerSpend, src/engines/codex/account.js): when
- * the page has loaded, when a turn ends, when the page asks ('codexSpendRead', as it gets the focus) and, read anew, for
- * Check again ('codexSpendRead' { fresh: true }); while the limit is reached, again every REACHED_POLL_MS, as Codex's
- * page reads it again then. bannerOf() turns it into the banner: once the provider says the limit is reached, "<provider>
+ * the page has loaded and when the page asks ('codexSpendRead', as it gets the focus); the conversation's own spend
+ * anew when a turn ends and, while the limit is reached, every REACHED_POLL_MS, as Codex's page reads it again then
+ * (its channel's reading then waits for the engine's own next one); and, with the channel's reading too, for Check
+ * again ('codexSpendRead' { fresh: true }). bannerOf() turns it into the banner: once the provider says the limit is reached, "<provider>
  * spending limit reached" with Check again; else, of a finite limit, at 70% and at 85% used, "You’re approaching the
  * <provider> spending limit" with Dismiss.
  *
@@ -70,7 +71,7 @@ function createCodexSpend({ conversation, engine, post, log = () => {} } = {}) {
 
   function setPoll(on) {
     if (on && !poll && !disposed) {
-      poll = setInterval(() => read(true), REACHED_POLL_MS);
+      poll = setInterval(() => read({ fresh: true }), REACHED_POLL_MS);
       if (typeof poll.unref === 'function') poll.unref();
     } else if (!on && poll) { clearInterval(poll); poll = null; }
   }
@@ -84,12 +85,13 @@ function createCodexSpend({ conversation, engine, post, log = () => {} } = {}) {
     shown = key;
     say({ type: 'codexSpend', banner });
   }
-  async function read(fresh = false) {
+  /* `how` is { fresh?, channelFresh? } as providerSpend() takes them. */
+  async function read(how = {}) {
     const e = codex();
     if (disposed || !e || typeof e.providerSpend !== 'function') return;
     const mine = ++seq;
     let r = null;
-    try { r = await e.providerSpend({ sessionId: sid(), ...(fresh ? { fresh: true } : {}) }); } catch (err) { log(`provider spend of ${sid()}: ${messageOf(err)}`); return; }
+    try { r = await e.providerSpend({ sessionId: sid(), ...(how.fresh ? { fresh: true } : {}), ...(how.channelFresh ? { channelFresh: true } : {}) }); } catch (err) { log(`provider spend of ${sid()}: ${messageOf(err)}`); return; }
     if (mine === seq) show(r && r.spend, r && r.channel);
   }
   /* Another page dismissed a warning, which may be this page's. */
@@ -97,7 +99,7 @@ function createCodexSpend({ conversation, engine, post, log = () => {} } = {}) {
   function follow() {
     if (offConv || !conversation || typeof conversation.on !== 'function') return;
     try {
-      const o = conversation.on((ev) => { if (ev && ev.type === 'turnEnd') read(true); });
+      const o = conversation.on((ev) => { if (ev && ev.type === 'turnEnd') read({ fresh: true }); });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
     } catch (_) { offConv = null; }
   }
@@ -107,7 +109,7 @@ function createCodexSpend({ conversation, engine, post, log = () => {} } = {}) {
     ready() { follow(); shown = undefined; read(); },
     onMessage(msg) {
       if (!msg || disposed) return false;
-      if (msg.type === 'codexSpendRead') { read(msg.fresh === true); return true; }
+      if (msg.type === 'codexSpendRead') { read(msg.fresh === true ? { fresh: true, channelFresh: true } : {}); return true; }
       if (msg.type === 'codexSpendDismiss') {
         const key = str(msg.key, 2000);
         const threshold = Number(msg.threshold);

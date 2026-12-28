@@ -696,22 +696,33 @@ function create(api) {
    * A Promise of the provider's spend for conversation `id` (providerSpendOf()), or null where its usage is the ChatGPT
    * account's (usesProviderUsage()). A conversation with a thread whose provider is not openai, or whose config.toml
    * defines its own, is read for its thread (account/rateLimits/read with its threadId, on the app-server that loaded
-   * it), again once that reading is DIRTY_MS old or `fresh`; any other is the channel's reading. The channel is read
-   * first when it never was, or again with `channelFresh`. A read Codex refuses, as for a thread whose provider reports
-   * no usage, is no spend.
+   * it), again once that reading is DIRTY_MS old or `fresh`; any other is the channel's reading, which `fresh` asks to
+   * be read again as its notifications do (touch(), at most every DIRTY_MS). Which of the two it is comes from the
+   * channel's last reading: the channel is read first only when it never was, or at once with `channelFresh` (Check
+   * again), so that a conversation whose usage is the account's costs no request. A read Codex refuses, as for a thread
+   * whose provider reports no usage, is no spend.
    */
   async function spendOf(id, { fresh = false, channelFresh = false } = {}) {
     const name = channelOf(id);
     const st = stateOf(name);
-    if (st.loading) await st.loading;
-    else if (channelFresh || !st.loadedAt) await load(name);
+    if (channelFresh || !st.loadedAt) await load(name);
     const c = convOf(id);
     const thread = c && !waitsForFirst(c) ? c : null;
     const own = thread && typeof thread._modelProvider === 'string' ? thread._modelProvider : '';
     if (!usesProviderUsage(own, st.usageConfig)) return null;
-    if (!thread) return channelSpend(st);
-    const kept = spends.get(id);
-    if (kept && kept.loading) return kept.loading;
+    if (!thread) {
+      if (fresh && !channelFresh) touch(name);
+      return channelSpend(st);
+    }
+    /* A reading under way serves one that need not be new; one asked anew follows it, as the reading may have started
+       before what made it old (a turn's end). */
+    let kept = spends.get(id);
+    if (kept && kept.loading) {
+      if (!fresh) return kept.loading;
+      await kept.loading;
+      kept = spends.get(id);
+      if (kept && kept.loading) return kept.loading;
+    }
     if (kept && !fresh && kept.at && now() - kept.at < DIRTY_MS) return kept.spend;
     const reading = (async () => {
       try {
@@ -811,11 +822,12 @@ function create(api) {
         return statusOf({ state: st, sessionId: id, threadIds, usage: (id && tokens.get(id)) || null, channel: channelNames().length > 1 ? name : '', model, spend });
       },
       /* For the banner over the message box: a Promise of { channel, spend }, the provider's spend for the conversation
-         `o` names (a conversation's id, or { sessionId?, fresh? }) as spendOf() reads it, read anew with `fresh`. */
+         `o` names (a conversation's id, or { sessionId?, fresh?, channelFresh? }) as spendOf() reads it: `fresh` reads
+         the conversation's own spend anew, `channelFresh` (Check again) its channel's reading too. */
       async providerSpend(o = '') {
         const id = typeof o === 'string' ? o : o && typeof o.sessionId === 'string' ? o.sessionId : '';
-        const fresh = !!(o && typeof o === 'object' && o.fresh === true);
-        const spend = await spendOf(id, { fresh, channelFresh: fresh }).catch(() => null);
+        const asked = (k) => !!(o && typeof o === 'object' && o[k] === true);
+        const spend = await spendOf(id, { fresh: asked('fresh') || asked('channelFresh'), channelFresh: asked('channelFresh') }).catch(() => null);
         return { channel: channelOf(id), spend };
       },
       /* A Promise of how the channel `o` names is signed in (signInOf()), read first when it never was; a change is told

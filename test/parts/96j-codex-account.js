@@ -355,6 +355,70 @@ module.exports = async ({ eq, tmp, root }) => {
     } finally { await engine.dispose(); }
   }
 
+  /* ── what the spend banner reads as a turn ends (chat/src/host/codex-spend.js on the engine): nothing for a
+     conversation whose usage is the ChatGPT account's, and for a provider's only the thread's own spend, the channel's
+     reading left to its own pace ── */
+  {
+    let spendPart = null;
+    try { spendPart = require(path.join(root, 'chat', 'src', 'host', 'codex-spend.js')); } catch (_) { spendPart = null; }
+    const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (fn, ms = 5000) => { const end = Date.now() + ms; while (Date.now() < end && !fn()) await pause(20); return fn(); };
+    const threadReadsIn = (log) => readJsonLines(log).filter((r) => r.method === 'account/rateLimits/read' && r.params && r.params.threadId).length;
+    const bannerOn = (c, engine) => (spendPart ? spendPart.createCodexSpend({ conversation: c, engine: () => engine, post: () => {} }) : null);
+
+    const logA = path.join(tmp('codex-account-turns-chatgpt'), 'log.jsonl');
+    const chatgptEngine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+      env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: logA, FAKE_CODEX_ACCOUNT_STATE: JSON.stringify(chatgpt) } }], env: process.env, now: () => T0 });
+    let partA = null;
+    try {
+      const changed = next(chatgptEngine);
+      chatgptEngine.accountInfo('');
+      await changed;
+      const c = await chatgptEngine.createSession('/w');
+      /* Codex names the thread's model provider openai, as for a ChatGPT sign-in. */
+      await c._server.request('fake/notify', { method: 'thread/settings/updated', params: { threadId: c.id, threadSettings: { modelProvider: 'openai' } } });
+      await until(() => c._modelProvider === 'openai');
+      partA = bannerOn(c, chatgptEngine);
+      if (partA) partA.ready();
+      await pause(200);
+      const before = [reads(logA, 'account/read'), reads(logA, 'account/rateLimits/read')];
+      await c.send('hello');
+      await pause(400);
+      eq([!!partA, c._modelProvider, reads(logA, 'account/read') - before[0], reads(logA, 'account/rateLimits/read') - before[1], threadReadsIn(logA)], [true, 'openai', 0, 0, 0],
+        'as a turn of a conversation on the ChatGPT account ends, the spend banner reads nothing: neither the account nor its limits, nor a thread\'s');
+      c.dispose();
+    } finally { if (partA) partA.dispose(); await chatgptEngine.dispose(); }
+
+    const logB = path.join(tmp('codex-account-turns-gateway'), 'log.jsonl');
+    const gateway = (used, left) => ({ accountId: null, rateLimits: { limitId: 'gateway', limitName: 'Acme gateway', normalModelSlug: null, primary: null, secondary: null,
+      credits: null, individualLimit: { unit: 'usd', limit: '5.00', used, remainingPercent: left, resetsAt: 1798000000 }, spendControlReached: false, planType: null,
+      rateLimitReachedType: null }, rateLimitsByLimitId: null, ordinaryUsageAllowed: null, rateLimitResetCredits: null, rateLimitUpsell: null });
+    const gatewayEngine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+      env: { FAKE_CODEX_EXTRA: [extra, path.join(root, 'test', 'fake-codex', 'status.js')].join(path.delimiter), FAKE_CODEX_LOG: logB,
+        FAKE_CODEX_ACCOUNT_STATE: JSON.stringify({ account: { account: null, requiresOpenaiAuth: false }, rateLimits: gateway('3.35', 33), threadRateLimits: gateway('3.60', 28),
+          usage: { error: 'codex account authentication required to read token usage' } }), FAKE_CODEX_PROVIDER: 'gateway', FAKE_CODEX_PROVIDER_NAME: 'Acme gateway' } }],
+    env: process.env, now: () => T0 });
+    let partB = null;
+    try {
+      const changed = next(gatewayEngine);
+      gatewayEngine.accountInfo('');
+      await changed;
+      const c = await gatewayEngine.createSession('/w');
+      partB = bannerOn(c, gatewayEngine);
+      if (partB) partB.ready();
+      await until(() => threadReadsIn(logB) >= 1);
+      const before = [reads(logB, 'account/read'), threadReadsIn(logB)];
+      await c.send('one');
+      await until(() => threadReadsIn(logB) >= before[1] + 1);
+      await c.send('two');
+      await until(() => threadReadsIn(logB) >= before[1] + 2);
+      await pause(300);
+      eq([!!partB, reads(logB, 'account/read'), reads(logB, 'account/read') - before[0], threadReadsIn(logB) - before[1]], [true, 1, 0, 2],
+        'two turns of a provider\'s conversation ending within a few seconds read the thread\'s own spend twice and the channel once, as it was read at first');
+      c.dispose();
+    } finally { if (partB) partB.dispose(); await gatewayEngine.dispose(); }
+  }
+
   /* ── Codex cannot be started ── */
   {
     const engine = createEngine({ channels: () => [{ name: 'Test', program: path.join(tmp('codex-account-none'), 'no-such-codex'), args: [], env: {} }], env: process.env, now: () => T0 });
