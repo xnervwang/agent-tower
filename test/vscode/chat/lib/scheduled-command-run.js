@@ -13,6 +13,8 @@
  *   there is not saved ("That folder does not exist."). Create makes a task of kind command that wakes nobody, its
  *   folder this window's.
  * - Its row shows the command and "wakes nobody"; Open Log is greyed out before it ran.
+ * - agentTower.chat.scheduledCommands off: enabled.json says so, its rows are shown only (Show All Runs, Open Log and
+ *   Delete stay), and the form has no Type; on again, they can be used again.
  * - Run now: the command runs in its folder with the window's environment, the task's name in AGENT_TOWER_TASK_NAME;
  *   its record ends done, exit code 0, with its output's last lines as its summary and a log of the bytes it wrote. The
  *   row says "Exit 0" and how long it ran; the run under the arrow says the same, its output's end in a fixed font, with
@@ -174,8 +176,9 @@ async function run(t) {
     /* The host reads the switch at its next pass, at most 30 s on, and tells the windows then. */
     const ro = await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && x.ro === 'It runs a command, which runs only while agentTower.chat.scheduledCommands is on'; }, 75000);
     const roRow = ro ? await k.hovered(f, task.id) : null;
-    check(!!roRow && roRow.acts.filter((b) => !b.disabled).map((b) => b.act).sort().join() === 'history,remove',
-      `${NAME}: its rows say they run only while the setting is on, and only Show All Runs and Delete can be used`, roRow || k.row(await k.read(f), task.id));
+    /* What changes nothing stays: Show All Runs and Open Log; and Delete. */
+    check(!!roRow && roRow.acts.filter((b) => !b.disabled).map((b) => b.act).sort().join() === 'history,log,remove',
+      `${NAME}: its rows say they run only while the setting is on, and only Show All Runs, Open Log and Delete can be used`, roRow || k.row(await k.read(f), task.id));
     await k.exec('agentTower.newScheduledTask');
     const offForm = await k.form('New Scheduled Task');
     const offRead = offForm ? await k.readForm(offForm) : null;
