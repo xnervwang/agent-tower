@@ -13,7 +13,8 @@
  * and the editor title bar's buttons while the Agent Tower button opens a tab and while it opens the sidebar. Every one
  * of them draws the agents' official logos packed with Agent Tower (chat/src/host/logo.js logoFiles), except the session
  * list's rows, its New bar's agent button and that button's menu, the title bar filter's menu, the heads of Account &
- * usage and the Conversations view's rows, which draw the agent's letter icon (logo.js tabDrawings): a row of a
+ * usage, the Conversations view's rows and the rows of a Claude Code page's latest conversations, which draw the
+ * agent's letter icon (logo.js tabDrawings), the last framed as the session list's row of a conversation with no tab: a row of a
  * conversation open in a tab and stopped, the white letter, C, X or O, on a square of the agent's colour with no dot (a
  * row of the Conversations view, the framed one once the conversation has stopped running); the button, the menus and
  * Account & usage, which name no conversation, the letter in a rounded frame, both in the agent's colour. An agent whose program is not installed has its letter white on a grey square there instead
@@ -733,8 +734,10 @@ async function run(t) {
     }
     await call('await vscode.commands.executeCommand("workbench.action.closeSidebar"); await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
 
-    // AL5. A new Claude Code and a new Codex conversation's empty pages: the wordmark's mark is the agent's packed logo,
-    // and each of the latest conversations under it starts with its agent's.
+    // AL5. A new Claude Code and a new Codex conversation's empty pages: the wordmark's mark is the agent's packed logo;
+    // each of the latest conversations under it starts, on the Claude Code page, with its agent's letter icon as the
+    // session list draws it beside a conversation with no tab (framed, in the agent's colour), and on the Codex page
+    // with its agent's packed logo.
     const wantMark = { claude: CLAUDE_PATH, codex: `d="${CODEX_PATH}"`, opencode: 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z' };
     /* A Claude Code page's wordmark is the official one, with the starburst first. */
     const ownMark = (a, e, ok) => (a === 'claude' ? e.art && e.markShown.length === 1 && e.markShown[0].startsWith(`<path d="${WORDMARK_STAR}" fill="#D97757">`) : !e.art && ok(a, e.markShown));
@@ -753,18 +756,27 @@ async function run(t) {
           const e = await f.evaluate(readEmpty).catch(() => null);
           const fill = which === 'light' ? 'fill="black"' : 'fill="white"';
           const ok = (a, drawn) => drawn.length === 1 && drawn[0].includes(wantMark[a]) && (a !== 'codex' || drawn[0].includes(fill));
+          /* The session list's framed letter icon of agent `a` in this theme: its frame's colour and its letter. */
+          const framed = (a, drawn) => {
+            const d = tabDrawings(CHAT_ROOT, a).closed[which];
+            const colour = (/stroke="(#[0-9a-f]{6})"/i.exec(d) || [])[1] || '';
+            const letter = (/<path d="([^"]+)"/.exec(d) || [])[1] || '';
+            return drawn.length === 1 && !!colour && !!letter && drawn[0].toLowerCase().includes(`stroke="${colour.toLowerCase()}"`) && drawn[0].includes(`d="${letter}"`);
+          };
+          const rowOk = agent === 'codex' ? ok : framed;
           return e && e.light === (which === 'light') && ownMark(agent, e, ok) && e.rows.length >= 3
-            && e.rows.every((r) => ok(AGENT_OF[r.agent], r.drawn)) && new Set(e.rows.map((r) => r.agent)).size >= 3 ? e : null;
+            && e.rows.every((r) => rowOk(AGENT_OF[r.agent], r.drawn)) && new Set(e.rows.map((r) => r.agent)).size >= 3 ? e : null;
         }, 20000);
         const seen = empty || await f.evaluate(readEmpty).catch(() => null);
-        check(!!empty, `logos, ${which} theme: a new ${NAMES[agent]} conversation's wordmark is ${agent === 'claude' ? 'Claude Code\'s official one' : 'its packed logo and its name'}, and each of the latest conversations under it starts with its agent's logo, ${which === 'light' ? 'Codex\'s in black' : 'Codex\'s in white'}`,
+        check(!!empty, `logos, ${which} theme: a new ${NAMES[agent]} conversation's wordmark is ${agent === 'claude' ? 'Claude Code\'s official one' : 'its packed logo and its name'}, and each of the latest conversations under it starts with ${agent === 'codex' ? `its agent's logo, ${which === 'light' ? 'Codex\'s in black' : 'Codex\'s in white'}` : 'its agent\'s framed letter icon, as the session list draws it'}`,
           seen && { agent: seen.agent, mark: seen.markShown.map((d) => d.slice(0, 60)), rows: seen.rows.map((r) => ({ agent: r.agent, title: r.title, drawn: r.drawn.map((d) => d.slice(0, 60)) })) });
         const rows = seen ? seen.rows.map((r) => `"${r.title}" (${r.agent})`).join(', ') : '';
         const logo = agent === 'claude' ? 'Claude Code\'s official wordmark: its orange starburst followed by "Claude Code" in its own serif lettering'
           : `the knot of six interlaced loops of Codex's logo, in ${which === 'light' ? 'black' : 'white'}, followed by "Codex" in large serif letters`;
         await page.mouse.move(5, 5);
         await clear();
-        const expect = `A new ${NAMES[agent]} conversation's chat tab in a ${which} theme, empty: in the middle the wordmark, ${logo}; under it the folder's latest conversations, ${rows}, each row starting with its agent's logo (Claude Code's orange starburst, Codex's knot in ${which === 'light' ? 'black' : 'white'}, OpenCode's upright frame ${which === 'light' ? 'near black' : 'near white'}) and ending with how long ago. Nowhere a rounded box holding ">_" or curly braces round a dot. The message box is at the bottom.`;
+        const expect = `A new ${NAMES[agent]} conversation's chat tab in a ${which} theme, empty: in the middle the wordmark, ${logo}; under it the folder's latest conversations, ${rows}, each row starting with ${agent === 'codex' ? `its agent's logo (Claude Code's orange starburst, Codex's knot in ${which === 'light' ? 'black' : 'white'}, OpenCode's upright frame ${which === 'light' ? 'near black' : 'near white'})`
+          : "its agent's letter icon as the session list draws it, a letter in a thin rounded frame both in the agent's colour (Claude Code's orange C, Codex's green X, OpenCode's blue O)"} and ending with how long ago. Nowhere a rounded box holding ">_" or curly braces round a dot. The message box is at the bottom.`;
         if (agent === 'claude' && which === 'light') await shot('agent-logos-09-claude-empty-light', { on: page, part: EDITOR, features: ['agent logos'], expect });
         else if (agent === 'claude') await shot('agent-logos-10-claude-empty-dark', { on: page, part: EDITOR, features: ['agent logos'], expect });
         else if (which === 'light') await shot('agent-logos-11-codex-empty-light', { on: page, part: EDITOR, features: ['agent logos'], expect });

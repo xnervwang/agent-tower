@@ -24,7 +24,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const REPO = path.join(ROOT, '..');
 const IMAGES = path.join(ROOT, 'images');
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
-const { logoFiles } = require('../../src/host/logo');
+const { logoFiles, tabDrawings } = require('../../src/host/logo');
 const { createEngineSource, AGENTS } = require('../../src/host/engine-source');
 const chatText = require('../ui/page-text');
 
@@ -157,12 +157,19 @@ function pageHtml(engine) {
 }
 const wordmarkOf = (html) => /<div id="welcome"><div class="welcome-words"><div class="wordmark">([\s\S]*?)<\/div><p>/.exec(html)[1];
 const markOf = (wordmark) => (/^<svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">([\s\S]*?)<\/svg><span class="wordmark-name">/.exec(wordmark) || [])[1];
+/* An agent's letter icon as the session list draws it beside a conversation with no tab (logo.js tabDrawings, closed),
+   inside an <svg> of the 24-unit box, one for each theme where the two differ. */
+const letterIcon = (engine) => {
+  const closed = tabDrawings(ROOT, engine).closed;
+  const one = (svg, cls) => svg.replace(/^<svg\b[^>]*>/, `<svg${cls ? ` class="${cls}"` : ''} width="24" height="24" viewBox="0 0 24 24" fill="none">`);
+  return closed.light === closed.dark ? one(closed.light, '') : one(closed.light, 'mark-light') + one(closed.dark, 'mark-dark');
+};
 const rowMarkOf = (html, agent) => new RegExp(`<svg data-agent="${agent}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">([\\s\\S]*?)</svg>(?=<svg data-agent=|</template>)`).exec(html)[1];
 /* A packed file's drawing as the page holds it: inside an <svg> of the 24-unit box, on one line (the page's empty view
    is one line of its HTML), without its title. */
 const inside = (file) => { const t = read(file); const open = /<svg\b[^>]*>/.exec(t); return t.slice(open.index + open[0].length, t.lastIndexOf('</svg>')).replace(/<title\b[\s\S]*?<\/title>/g, '').replace(/\s*\n\s*/g, ' ').replace(/>\s+</g, '><').trim(); };
 
-test("an empty page's wordmark and the marks of its latest conversations' rows are the agents' packed logos", () => {
+test("an empty page's wordmark is the agent's packed logo, and its latest conversations' rows start with the session list's letter icons, on a Codex page with the packed logos", () => {
   const want = {
     claude: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none">${inside(PACKED.claude.light)}</svg>`,
     codex: `<svg class="mark-light" width="24" height="24" viewBox="0 0 24 24" fill="none">${inside(PACKED.codex.light)}</svg>`
@@ -183,7 +190,9 @@ test("an empty page's wordmark and the marks of its latest conversations' rows a
       assert.equal(wordmarkOf(html), `<svg class="wordmark-graphic" role="img" aria-label="Claude Code" width="172" height="24" viewBox="0 0 172 24" fill="none">${inside(path.join(IMAGES, 'claude-code-wordmark.svg'))}</svg>`,
         "claude: Claude Code's official wordmark packed with Agent Tower");
     } else assert.equal(markOf(wordmarkOf(html)), want[engine], `${engine}: the wordmark's mark`);
-    for (const [other, name] of Object.entries(names)) assert.equal(rowMarkOf(html, name), want[other], `${engine} page: the mark of a row of ${name}'s`);
+    for (const [other, name] of Object.entries(names)) {
+      assert.equal(rowMarkOf(html, name), engine === 'codex' ? want[other] : letterIcon(other), `${engine} page: the mark of a row of ${name}'s`);
+    }
   }
   assert.equal(markOf(wordmarkOf(pageHtml('nobody'))), want.opencode, "an unknown agent gets OpenCode's, as its name");
   const PANEL = read(ROOT, 'src', 'ui', 'chat-panel.js');

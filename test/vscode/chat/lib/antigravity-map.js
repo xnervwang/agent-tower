@@ -12,9 +12,12 @@
  * the run's Stop has the hover text "Asks Antigravity to stop it.", and the command's Stop is greyed out with
  * "Antigravity did not say which process runs it." A click on the run's row shows the map's list beside the tables,
  * whose Work left running section has Antigravity's note on its heading. Nothing is stopped: a click on the greyed Stop
- * sends the host nothing. The channel and the tab are put back.
+ * sends the host nothing. With the tables showing, the view's column of buttons stands where the conversation's rail
+ * stood, at the left of the scroll bar down the page's right edge, its middle and its right edge the rail's within 1 px
+ * (lib/agent-map-view.js readSide, sideFaults). The channel and the tab are put back.
  */
 const MAP_DIALOG = require('./map-dialog');
+const AMV = require('./agent-map-view');
 const path = require('path');
 const agy = require('./agy');
 
@@ -69,7 +72,19 @@ async function run(t) {
     await f.evaluate(post, map);
     const pill = await until(async () => { const r = await f.evaluate(readMap).catch(() => null); return r && r.pill ? r : null; }, 5000, 100);
     if (!check(!!pill, 'antigravity map: with work left running the page shows the map\'s pill', await f.evaluate(readMap).catch(() => null))) return;
+    await page.mouse.move(2, 2);
+    const railBefore = await f.evaluate(AMV.readRail).catch(() => null);
     await MAP_DIALOG.table(f);
+    /* The view's column where the conversation's rail stood, at the left of the scroll bar. Where it stands, not which
+       buttons it has: this page has no links, so no Dependencies. */
+    const where = (x) => AMV.sideFaults(x, null).filter((w) => !/^the column shows /.test(w));
+    const placed = await until(async () => { const x = await f.evaluate(AMV.readSide).catch(() => null); return x && !where(x).length ? x : null; }, 3000, 150)
+      || await f.evaluate(AMV.readSide).catch(() => null);
+    const shown = placed ? placed.buttons.filter((b) => b.box) : [];
+    const mid = shown.length ? (Math.min(...shown.map((b) => b.box.top)) + Math.max(...shown.map((b) => b.box.bottom))) / 2 : NaN;
+    check(!!placed && !where(placed).length && (placed.up || !railBefore || (Math.abs(mid - railBefore.mid) <= 1 && Math.abs(placed.side.right - railBefore.right) <= 1)),
+      "antigravity map: the view's column of buttons stands where the conversation's rail stood, its middle and its right edge within 1 px, at the left of the scroll bar down the page's right edge",
+      { faults: placed ? where(placed).slice(0, 6) : null, rail: railBefore, column: placed && { up: placed.up, right: placed.side.right, mid }, scroll: placed && placed.scroller });
     const tr = await until(async () => { const x = await f.evaluate(readMap).catch(() => null); return x && x.rows.length === 2 ? x : null; }, 5000, 100) || await f.evaluate(readMap).catch(() => null);
     const run1 = tr && tr.rows.find((c) => c.key === 'run:4242:r1');
     const cmd = tr && tr.rows.find((c) => c.key === 'detached:0:watch');

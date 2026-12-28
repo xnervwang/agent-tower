@@ -20,12 +20,14 @@
  * Open of the view's own for another conversation). A click on a row, or Enter or Space on it, does what a click on
  * its card does (`pick`). Show ended works on both.
  *
- * The view's own buttons are a column at the right of the picture, halfway down the view under its bar: Back to
+ * The view's own buttons are a column over the right end of the picture, where the conversation's rail stands: at the
+ * left of the scroll bar, which runs down the view's right edge as the log's does, its middle at the rail's (railMiddle,
+ * the rail hidden but laid out while the view shows): Back to
  * conversation, which calls back(); the switch between the picture and the tables, two cells in one frame, the picture's over the tables', the
  * one showing pressed in the colour the pill under the message box has while the view shows, which calls mode(m) with 'graph' or 'table' as it changes; and
- * Dependencies, which calls graph() and opens the dependency graph on this conversation. The column is beside the
- * canvas rather than over it, so the picture is laid out in the width left (widthFor of the canvas's width) and no
- * card, line or scroll bar runs under a button; SIDE_ROOM is its width. In a view narrower than SIDE_MIN, where that
+ * Dependencies, which calls graph() and opens the dependency graph on this conversation. The canvas keeps the
+ * column's room, SIDE_ROOM, at its right inside it, so the picture is laid out in the width left (widthFor of the
+ * canvas's width less its padding) and no card or line runs under a button. In a view narrower than SIDE_MIN, where that
  * room would leave the picture's two columns too little, they go to the right end of the bar at the top, as the
  * page's smaller buttons, the switch's cells side by side, onto a line of their own in the bar where it has no room
  * for them beside the title and Show ended; the canvas then has the view's whole width. Where the buttons go follows the
@@ -49,8 +51,8 @@
   const HOVER_MS = 120;
   const LIT_CHECK_MS = 400;
   const MIN_SCALE = 0.75;
-  /* The width of the column of the view's buttons beside the canvas (agent-map-view.css .mv-side), and the narrowest
-     view that has it: the picture's two columns made smaller to MIN_SCALE take about 405px. */
+  /* The room the canvas keeps at its right for the column of the view's buttons (agent-map-view.css .mv-side), and the
+     narrowest view that has the column there: the picture's two columns made smaller to MIN_SCALE take about 405px. */
   const SIDE_ROOM = 44;
   const SIDE_MIN = 480;
   /* The room kept for the canvas's scroll bar down its side, which a picture taller than the view brings. */
@@ -190,10 +192,16 @@
       timer = setTimeout(() => { timer = 0; paint(); }, PAINT_MS);
     }
     doc.addEventListener('visibilitychange', () => { if (doc.visibilityState !== 'hidden' && stale) { stale = false; schedule(); } });
+    /* The canvas's width for the picture: its own, less the room it keeps for the column of buttons over it. */
+    function canvasRoom() {
+      const cs = typeof root.getComputedStyle === 'function' ? root.getComputedStyle(canvas) : null;
+      const pad = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 0;
+      return Math.max(0, canvas.clientWidth - pad);
+    }
     /* The picture's size in the view: its own, made smaller to fit the view's width down to MIN_SCALE. */
     function size(svg) {
       if (!built || !svg) return;
-      const room = Math.max(0, canvas.clientWidth - 2);
+      const room = Math.max(0, canvasRoom() - 2);
       const scale = room > 0 && built.width > room ? Math.max(MIN_SCALE, room / built.width) : 1;
       const w = String(Math.round(built.width * scale)), h = String(Math.round(built.height * scale));
       if (svg.getAttribute('width') !== w) svg.setAttribute('width', w);
@@ -270,7 +278,7 @@
       hide(canvas, shows === 'table');
       hide(tablesEl, shows !== 'table');
       if (shows === 'table') { paintTables(); return; }
-      const room = canvas.clientWidth;
+      const room = canvasRoom();
       const input = { map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now(),
         ...(room > 0 ? { maxWidth: widthFor(room) } : {}) };
       let next = G.build(input);
@@ -358,7 +366,7 @@
       if (first && canvas.scrollWidth > canvas.clientWidth) {
         const me = next.boxes[next.meId];
         const scale = Number(svg.getAttribute('width')) / next.width;
-        if (me) canvas.scrollLeft = Math.max(0, me.x * scale - canvas.clientWidth / 2);
+        if (me) canvas.scrollLeft = Math.max(0, me.x * scale - canvasRoom() / 2);
       }
       /* The new picture's lines lit for the item the pointer is on, at once, as the old picture's were. */
       clearTimeout(hoverTimer);
@@ -598,11 +606,12 @@
         if (!on || sizing) return;
         sizing = root.requestAnimationFrame(() => {
           sizing = 0;
+          /* The rail moves with the view's height, which follows the message box: the column follows it each time. */
+          placeSide();
           const w = canvas.clientWidth, vw = view.clientWidth;
           if (w === seenCanvas && vw === seenView) return;
           seenCanvas = w;
           seenView = vw;
-          placeSide();
           resized();
         });
       });
@@ -610,16 +619,40 @@
       sizes.observe(canvas);
       sizes.observe(view);
     }
-    /* The view's buttons beside the canvas in a view SIDE_MIN wide or wider, else at the right end of the bar at the top. */
+    /* The rail moves without the view changing size too, as an open request lifts it (rail-over.js sets its style): the
+       column follows it. */
+    const railEl = doc && typeof doc.getElementById === 'function' ? doc.getElementById('rail') : null;
+    if (railEl && typeof root.MutationObserver === 'function') {
+      new root.MutationObserver(() => { if (on) placeSide(); }).observe(railEl, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+    }
+    /* The column's middle last given it (--mv-side-mid), '' for none. */
+    let sideMid = '';
+    /* The middle of the conversation's rail (#rail) from the view's top, or null on a page that draws no rail: the
+       rail is hidden while the view shows (agent-map-view.css) but keeps its place. */
+    function railMiddle() {
+      const rail = doc && typeof doc.getElementById === 'function' ? doc.getElementById('rail') : null;
+      if (!rail || typeof rail.getClientRects !== 'function' || !rail.getClientRects().length) return null;
+      const r = rail.getBoundingClientRect(), v = view.getBoundingClientRect();
+      return r.height > 0 ? r.top + r.height / 2 - v.top : null;
+    }
+    /* The view's buttons over the canvas's right end, where the rail stands, in a view SIDE_MIN wide or wider; else at
+       the right end of the bar at the top. */
     function placeSide() {
       const up = view.clientWidth > 0 && view.clientWidth < SIDE_MIN;
       const into = up ? headEl : body;
       if (side.parentNode !== into) into.append(side);
       side.classList.toggle('mv-side-up', up);
+      if (view.classList) view.classList.toggle('mv-side-right', !up);
+      const mid = up ? null : railMiddle();
+      const at = mid === null ? '' : `${Math.round(mid * 10) / 10}px`;
+      if (at === sideMid || !side.style || typeof side.style.setProperty !== 'function') return;
+      sideMid = at;
+      if (at) side.style.setProperty('--mv-side-mid', at);
+      else if (typeof side.style.removeProperty === 'function') side.style.removeProperty('--mv-side-mid');
     }
     function resized() {
       if (!on || !built || shows === 'table') return;
-      const room = canvas.clientWidth;
+      const room = canvasRoom();
       const wide = G.build({ map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now(),
         ...(room > 0 ? { maxWidth: widthFor(room) } : {}) });
       const want = room > 0 && wide.width * MIN_SCALE > room && wide.headings.some((h) => h.col === 'left');

@@ -18,8 +18,10 @@
  * show the conversation again too. While the view shows, the pill says it is pressed and looks it: it looks otherwise
  * than it does back on the conversation (its colour), with the pointer off it; not pressed, it is framed as a
  * button. The view's buttons, Back to conversation, the switch between the picture and the tables (two cells in one
- * frame, the one showing pressed) and Dependencies, are a column at its right, halfway down the view under its bar,
- * evenly spaced, clear of every card, line, bar and the legend, at the page's width, about a side bar's width, 262px and
+ * frame, the one showing pressed) and Dependencies, are a column where the conversation's rail stands, at the left of
+ * the scroll bar that runs down the view's right edge as the log's does, its middle and its right edge the rail's within
+ * 1 px as the page turns from the conversation to the view, evenly spaced, clear of every card, line, bar and the
+ * legend, at the page's width, about a side bar's width, 262px and
  * beside the details of an item; Dependencies opens the dependency graph's tab, with this conversation's card
  * selected where the graph draws it, and with that tab closed the conversation's tab shows the view again. While the view shows, the
  * log is covered, the message box stays, and the line at the top counts the request waiting; its Answer shows the
@@ -45,6 +47,7 @@
  * conversation opened again, and after a reload of the window, the pill pressed then too. The theme,
  * the editor layout and the tabs are put back.
  */
+const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
@@ -247,7 +250,23 @@ function readSide() {
   if (!side) return null;
   const bg = document.getElementById('background');
   const dialog = bg && bg.open ? bg.querySelector('.map-dialog') : null;
+  /* The canvas or the tables, whichever shows: its box, the width of its scroll bar's room down its right side, and the
+     room it keeps for the picture or the rows, its box less that and its own right padding. */
+  const scrollerOf = (n) => {
+    const box = R(n);
+    if (!box) return null;
+    const gutter = n.offsetWidth - n.clientWidth - (parseFloat(getComputedStyle(n).borderLeftWidth) || 0) - (parseFloat(getComputedStyle(n).borderRightWidth) || 0);
+    const room = { ...box, right: box.right - gutter - (parseFloat(getComputedStyle(n).paddingRight) || 0) };
+    room.width = room.right - room.left;
+    return { box, gutter, room };
+  };
+  /* The conversation's rail, hidden but laid out while the view shows (agent-map-view.css), or null on a page that
+     draws none. */
+  const railEl = document.getElementById('rail');
+  const rail = railEl && !railEl.hidden && railEl.getClientRects().length ? railEl.getBoundingClientRect() : null;
   return {
+    scroller: scrollerOf(view.querySelector('.mv-canvas')) || scrollerOf(view.querySelector('.mv-tables')),
+    rail: rail ? { left: rail.left, right: rail.right, top: rail.top, bottom: rail.bottom, mid: rail.top + rail.height / 2 } : null,
     /* A Claude Code or OpenCode page draws a button's tip itself while the pointer or a click holds it, its title
        kept in data-tip meanwhile (chat/media/claude-page-tip.js): the hover is either. */
     buttons: [...side.querySelectorAll('button')].map((b) => ({ kind: [...b.classList].filter((c) => c !== 'mv-side-btn' && c !== 'mv-mode-cell').pop() || '', name: b.getAttribute('aria-label') || '', tip: b.title || b.getAttribute('data-tip') || '',
@@ -258,14 +277,40 @@ function readSide() {
     legend: R(view.querySelector('.mv-legend')), bottom: R(document.getElementById('bottom')), pane: document.body.classList.contains('map-pane') ? R(dialog) : null,
   };
 }
+/* In the page, with the conversation showing: the rail's middle and its right edge, whether it is drawn, and the log's
+   right edge and the width of its scroll bar's room; null on a page that draws no rail. */
+function readRail() {
+  const rail = document.getElementById('rail');
+  if (!rail || rail.hidden || !rail.getClientRects().length) return null;
+  const r = rail.getBoundingClientRect();
+  const log = document.getElementById('log');
+  const l = log ? log.getBoundingClientRect() : null;
+  return { mid: r.top + r.height / 2, right: r.right, drawn: getComputedStyle(rail).visibility === 'visible' && document.body.classList.contains('map-view') === false,
+    log: l ? { right: l.right, gutter: log.offsetWidth - log.clientWidth } : null };
+}
+/* Where the column and the rail were read, for the window's results (map-side-align.json): each reading's page, what
+   showed, the view's width and the column's, the rail's and the scroll area's edges and middles. */
+const ALIGN = [];
+const alignRow = (label, at, s) => {
+  if (!s || !s.side || !s.view) return;
+  const shown = s.buttons.filter((b) => b.box);
+  const mid = shown.length ? (Math.min(...shown.map((b) => b.box.top)) + Math.max(...shown.map((b) => b.box.bottom))) / 2 : null;
+  const r1 = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v);
+  ALIGN.push({ page: label, at, up: s.up, view: { width: r1(s.view.width), right: r1(s.view.right) }, column: { right: r1(s.side.right), mid: r1(mid) },
+    rail: s.rail ? { right: r1(s.rail.right), mid: r1(s.rail.mid) } : null, scroll: s.scroller ? { right: r1(s.scroller.box.right), gutter: r1(s.scroller.gutter) } : null });
+};
+
 /* What is wrong with the view's buttons `s` (readSide) over the view `r` (readView), as sentences: Back to
    conversation, the switch's Graph and Table and Dependencies shown in that order, each with its mark, name and hover,
    one of the switch's two cells pressed, Back to conversation, the switch's frame and Dependencies one gap apart. In a
-   view SIDE_MIN wide or wider, a column of 32px buttons at the view's right edge, its middle halfway down the view
-   under the bar at the top (the room the column is centred in, the same whatever shows), clear of that bar, the switch's cells one over the other in a frame
-   as wide as a button; narrower, 26px buttons at the right end of that bar, clear of its title and Show ended, the
-   cells side by side in a frame as high as one. Clear, either way, of the canvas, every card and line, the line of the
-   requests, the legend, the message box's bar and the details beside the picture. */
+   view SIDE_MIN wide or wider, a column of 32px buttons where the conversation's rail stands: the canvas or the
+   tables running to the view's right edge, where their scroll bar is, as the log's is; the column at that scroll bar's
+   left, ending where the rail ends, its middle at the rail's (halfway down the view under the bar at the top on a page
+   with no rail), clear of that bar, the switch's cells one over the other in a frame as wide as a button; narrower,
+   26px buttons at the right end of that bar, clear of its title and Show ended, the cells side by side in a frame as
+   high as one, and the canvas or the tables still running to the view's right edge. Clear, either way, of the room the
+   canvas keeps for the picture, every card and line, the line of the requests, the legend, the message box's bar and
+   the details beside the picture. */
 function sideFaults(s, r) {
   if (!s || !s.side || !s.view) return ['the view has no column of buttons'];
   const out = [];
@@ -286,15 +331,19 @@ function sideFaults(s, r) {
   } else if (!s.modes) out.push('the switch has no frame');
   const meets = (a, b) => !!a && !!b && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
   const inside = (a, b) => !!a && !!b && a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5;
+  const sc = s.scroller;
+  if (sc && Math.abs(sc.box.right - s.view.right) > 1) out.push(`the picture's or the tables' scroll area ends at ${sc.box.right}, not at the view's right edge, ${s.view.right}, where its scroll bar runs as the log's does`);
   if (up) {
     if (!inside(s.side, s.head)) out.push('the buttons run out of the bar at the top');
     if (s.head && Math.abs(s.side.right - (s.head.right - 12)) > 1) out.push(`the buttons end at ${s.side.right}, not at the bar's right end, ${s.head.right - 12}`);
   } else {
-    if (Math.abs(s.side.right - s.view.right) > 1) out.push(`the column ends at ${s.side.right}, not at the view's right edge, ${s.view.right}`);
+    const barLeft = sc ? sc.box.right - sc.gutter : s.view.right;
+    if (Math.abs(s.side.right - barLeft) > 1) out.push(`the column ends at ${s.side.right}, not at the left of the scroll bar, ${barLeft}`);
+    if (s.rail && Math.abs(s.side.right - s.rail.right) > 1) out.push(`the column ends at ${s.side.right}, not where the conversation's rail ends, ${s.rail.right}`);
     if (shown.length && s.head) {
       const mid = (Math.min(...shown.map((b) => b.box.top)) + Math.max(...shown.map((b) => b.box.bottom))) / 2;
-      const room = (s.head.bottom + s.view.bottom) / 2;
-      if (Math.abs(mid - room) > 1) out.push(`the buttons' middle is at ${mid}, not halfway down the view under its bar, ${room}`);
+      const room = s.rail ? s.rail.mid : (s.head.bottom + s.view.bottom) / 2;
+      if (Math.abs(mid - room) > 1) out.push(`the buttons' middle is at ${mid}, not ${s.rail ? 'the rail\'s' : 'halfway down the view under its bar'}, ${room}`);
     }
   }
   /* Back to conversation, the switch's frame and Dependencies (where it shows), in their order down the column or
@@ -310,7 +359,7 @@ function sideFaults(s, r) {
     if (Math.abs(box.width - want) > 0.6 || Math.abs(box.height - want) > 0.6) out.push(`${b.kind} is ${box.width} by ${box.height}, not ${want}px square`);
     if (!b.mark || !b.name || !b.tip) out.push(`${b.kind} has no mark, name or hover`);
     if (box.left < s.view.left - 0.5 || box.right > s.view.right + 0.5) out.push(`${b.kind} runs out of the view`);
-    for (const [what, other] of [['the canvas', s.canvas], ['the bar at the top', up ? null : s.head], ['the title', up ? s.title : null], ['Show ended', up ? s.all : null],
+    for (const [what, other] of [['the room the canvas or the tables keep for the picture or the rows', sc && sc.room], ['the bar at the top', up ? null : s.head], ['the title', up ? s.title : null], ['Show ended', up ? s.all : null],
       ['the line of the requests', s.asks], ['the legend', s.legend], ['the message box\'s bar', s.bottom], ['the details beside the picture', s.pane]]) if (meets(box, other)) out.push(`${b.kind} overlaps ${what}`);
     for (const t of (r && r.things) || []) if (t.frame && meets(box, t.frame)) out.push(`${b.kind} overlaps the card ${t.key}`);
     for (const l of (r && r.lines) || []) if (l.pts.some(([x, y]) => x > box.left && x < box.right && y > box.top && y < box.bottom)) out.push(`a line ${l.from}>${l.to} runs under ${b.kind}`);
@@ -397,7 +446,8 @@ async function onePage(t, p, theme) {
       bad = sideFaults(s, r);
       return !bad.length;
     }, 3000, 150).catch(() => {});
-    check(!bad.length, `agent map view, ${label}, ${at}: Back to conversation, the switch and Dependencies stand in a column at the view's right halfway down the view under its bar, evenly spaced, or in a view narrower than ${MV.SIDE_MIN}px at the right end of the bar at the top, clear of every card, line, bar and the legend`,
+    alignRow(label, at, s);
+    check(!bad.length, `agent map view, ${label}, ${at}: Back to conversation, the switch and Dependencies stand in a column where the conversation's rail stands, at the left of the scroll bar, evenly spaced, or in a view narrower than ${MV.SIDE_MIN}px at the right end of the bar at the top, clear of every card, line, bar and the legend`,
       { faults: bad.slice(0, 8), view: s && s.view && s.view.width, up: s && s.up, buttons: s && s.buttons });
     return s;
   };
@@ -408,7 +458,7 @@ async function onePage(t, p, theme) {
   const spotOf = (s) => {
     if (!s || !s.view) return null;
     const top = s.view.top;
-    return { up: s.up, view: s.view.height, centre: s.head ? (s.head.bottom + s.view.bottom) / 2 - top : NaN,
+    return { up: s.up, view: s.view.height, centre: s.rail && !s.up ? s.rail.mid - top : s.head ? (s.head.bottom + s.view.bottom) / 2 - top : NaN,
       buttons: s.buttons.filter((b) => b.box).map((b) => ({ kind: b.kind, left: b.box.left, top: b.box.top - top, width: b.box.width, height: b.box.height })) };
   };
   /* How spot `b` stands off spot `a`, as sentences: other buttons shown, or one moved or resized by more than 1 px. With
@@ -480,6 +530,9 @@ async function onePage(t, p, theme) {
        of sight: there the view is entered with the turn ended, and the request given while it shows. */
     await feed(f, engine, engine !== 'codex');
     await entriesWhen((e) => !!e.pill && e.pill.shown, 10000);
+    /* The rail as the conversation shows it, before the view: the view's column takes its place. */
+    await page.mouse.move(2, 2);
+    const railBefore = await f.evaluate(readRail).catch(() => null);
     await press(f, PILL, `${label}: the pill`);
     const on = await fed(f, engine, when);
     /* A Codex page puts a waiting request in the message box's place at the foot of the log, which the view covers: there
@@ -494,6 +547,17 @@ async function onePage(t, p, theme) {
       `agent map view, ${label}: the picture has its sections and a legend of the lines on it`, { heads: on.heads, legend: on.legend });
     clean(on, 'dark');
     const sided = await sideCheck('dark');
+    /* The column where the rail was, as the page turned to the view: its middle and its right edge within 1 px, and the
+       scroll bar at the page's edge in both, the column and the rail at its left. */
+    if (sided && !sided.up) {
+      const shownNow = sided.buttons.filter((b) => b.box);
+      const midNow = shownNow.length ? (Math.min(...shownNow.map((b) => b.box.top)) + Math.max(...shownNow.map((b) => b.box.bottom))) / 2 : NaN;
+      const turned = { rail: railBefore, column: { mid: midNow, right: sided.side.right }, scroll: sided.scroller && { right: sided.scroller.box.right, gutter: sided.scroller.gutter } };
+      ALIGN.push({ page: label, at: 'turning from the conversation to the view', ...turned });
+      check(!!railBefore && railBefore.drawn && Math.abs(midNow - railBefore.mid) <= 1 && Math.abs(sided.side.right - railBefore.right) <= 1
+        && !!railBefore.log && Math.abs(railBefore.right - (railBefore.log.right - railBefore.log.gutter)) <= 1,
+        `agent map view, ${label}: turned to from the conversation, the view's column of buttons has its middle and its right edge where the conversation's rail had them, within 1 px, at the left of the scroll bar as the rail is`, turned);
+    }
     const wide = await steady('at the page\'s width');
     const named = (kind) => (sided && sided.buttons.find((b) => b.kind === kind)) || {};
     check(named('mv-back').name === 'Back to conversation' && named('mv-back').tip === 'Back to conversation'
@@ -672,7 +736,7 @@ async function onePage(t, p, theme) {
       await pictureOf(shot, `agent-map-view-0${tag === 'dark' ? n[0] : n[1]}-${engine}-${tag}`, { features: ['agent-map-view'], part: EDITOR,
         expect: `A ${label} chat tab in a ${tag} theme showing the agent map view in the conversation's place, ${engine === 'codex'
           ? 'and at the bottom only the row under the message box (Work locally): a Codex page puts a waiting request in the box\'s place, at the foot of the conversation, which the view covers'
-          : 'the message box still at the bottom'}. A thin bar at the top: "Agent map" and Show ended; at the right, halfway down the view, a column of three square buttons with an edge, their marks in the page's colour: a back arrow, a list and the dependency graph's mark, clear of every card and line; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
+          : 'the message box still at the bottom'}. A thin bar at the top: "Agent map" and Show ended; at the right, where the conversation's column of scroll buttons stood and at the left of the scroll bar that runs down the page's right edge, a column of three square buttons with an edge, their marks in the page's colour: a back arrow, a list and the dependency graph's mark, clear of every card and line; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
       if (tag === 'dark') {
         const laid = await widthTo(t, f, NARROW);
         const nr = await fed(f, engine, when);
@@ -716,7 +780,7 @@ async function onePage(t, p, theme) {
         clean(r, 'with many of everything');
         await page.mouse.move(2, 2);
         await pictureOf(shot, 'agent-map-view-12-claude-many', { features: ['agent-map-view'], part: EDITOR,
-          expect: `A Claude Code chat tab in a dark theme showing the agent map view with many cards, the picture made smaller to fit the width and scrolled at its top: at the right, halfway down the view, the column of three square buttons (a back arrow, a list, the dependency graph's mark), clear of every card and line. Columns of small rounded cards under small headings: Supervised by (Supervisor 1 with a crown, 2, 3), Waiting on this (Waiting 1 to 8), Messages (Peer 1 to 3); this conversation's card with the rows of its plan under it as thin pills, Row 1 to Row 16 as far as the view shows; Started here with the Survey part cards, the npm run watch ones and the Check build timers, then Manages (Managed 1 to 9) and Waits on (You and the Managed ones further down). Lines 1 px in lanes of their own, none over a card, no two lying on each other. Judge: every card's words inside it, no card cut or overlapping another, nothing reading "N more"; dense but tidy, as the official look would be with this many items.` });
+          expect: `A Claude Code chat tab in a dark theme showing the agent map view with many cards, the picture made smaller to fit the width and scrolled at its top: at the right, at the left of the scroll bar down the page's right edge, the column of three square buttons (a back arrow, a list, the dependency graph's mark), clear of every card and line. Columns of small rounded cards under small headings: Supervised by (Supervisor 1 with a crown, 2, 3), Waiting on this (Waiting 1 to 8), Messages (Peer 1 to 3); this conversation's card with the rows of its plan under it as thin pills, Row 1 to Row 16 as far as the view shows; Started here with the Survey part cards, the npm run watch ones and the Check build timers, then Manages (Managed 1 to 9) and Waits on (You and the Managed ones further down). Lines 1 px in lanes of their own, none over a card, no two lying on each other. Judge: every card's words inside it, no card cut or overlapping another, nothing reading "N more"; dense but tidy, as the official look would be with this many items.` });
         // The same as tables: one a section, each with a row for each of its items, the picture out of sight; a click
         // on a subagent's row shows its details beside them, as its card does; Graph shows the picture again.
         await press(f, '#mapView .mv-side .mv-mode-table', `${label}: Table`);
@@ -736,7 +800,7 @@ async function onePage(t, p, theme) {
           await sideCheck('with many of everything, as tables');
           await page.mouse.move(2, 2);
           await pictureOf(shot, 'agent-map-view-13-claude-many-table', { features: ['agent-map-view'], part: EDITOR,
-            expect: `The same Claude Code chat tab, the agent map view now showing tables where the picture was: small headings with a count (Supervised by 3, Waiting on this 8, Messages 3, Under way 16, and further down Subagents 12, Background tasks 4, Timers 11, Manages 9, Waits on 1), each over a table with a header row (Name, Details, Count or State, ...) and one thin line a row, its words cut with an ellipsis where they do not fit, and at the right of a conversation's row a small Open button. At the right, halfway down the view, the column of buttons: the back arrow, then a framed pair of cells, the upper one with a diagram mark, the lower one with a list mark lit in the page's orange wash as the pill under the box is while the view shows, then the dependency graph's mark. Judge: rows in line, no words over another column, no table running under the column of buttons; tidy as a settings table.` });
+            expect: `The same Claude Code chat tab, the agent map view now showing tables where the picture was: small headings with a count (Supervised by 3, Waiting on this 8, Messages 3, Under way 16, and further down Subagents 12, Background tasks 4, Timers 11, Manages 9, Waits on 1), each over a table with a header row (Name, Details, Count or State, ...) and one thin line a row, its words cut with an ellipsis where they do not fit, and at the right of a conversation's row a small Open button. At the right, at the left of the scroll bar down the page's right edge, the column of buttons: the back arrow, then a framed pair of cells, the upper one with a diagram mark, the lower one with a list mark lit in the page's orange wash as the pill under the box is while the view shows, then the dependency graph's mark. Judge: rows in line, no words over another column, no table running under the column of buttons; tidy as a settings table.` });
           await f.evaluate(() => { const r = [...document.querySelectorAll('#mapView .mv-tables tr.mv-row')].find((x) => x.textContent.startsWith('Survey part 1'));
             if (r) r.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
           const pane = await when((x) => !!x.dialog && x.dialog.pane && !!x.tables);
@@ -786,9 +850,71 @@ async function onePage(t, p, theme) {
   }
 }
 
+/* The Claude Code page in the secondary side bar, as wide as the side bar opens and with the side bar as wide as the
+   editor area (Maximize Secondary Side Bar): turned from the conversation to the view, the view's column of buttons, or
+   its buttons up in the bar at the top where the view is too narrow for the column, where the conversation's rail
+   stood, and the view's scroll area running to the page's right edge (sideFaults), the column's middle and right edge
+   the rail's within 1 px. The side bar is closed again, and its width put back. */
+async function sideBarCells(t) {
+  const { page, call, check, until, sleep } = t;
+  /* The side bar's page is of the agent the setting names: Claude Code's for this, put back after. */
+  const engineWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("engine").globalValue;').catch(() => undefined);
+  const engineTo = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', v).catch(() => false);
+  await engineTo('claude');
+  const opened = await call('await vscode.commands.executeCommand("agentTower.chat.openSidebar"); return true;').catch(() => false);
+  if (!check(!!opened, 'agent map view: a Claude Code page opens in the secondary side bar')) return;
+  const inBar = () => until(async () => {
+    for (const fr of page.frames()) {
+      try { if (await fr.evaluate(() => document.body.dataset.ground === 'side-bar' && document.body.dataset.agent === 'Claude Code' && !!document.getElementById('input'))) return fr; } catch (_) { /* not ready */ }
+    }
+    return null;
+  }, 30000, 300);
+  let widened = false;
+  try {
+    for (const [at, widen] of [['in the secondary side bar', false], ['in the secondary side bar as wide as the editor area', true]]) {
+      if (widen) {
+        widened = await call('await vscode.commands.executeCommand("workbench.action.toggleMaximizedAuxiliaryBar"); return true;').catch(() => false);
+        if (!check(!!widened, 'agent map view: Maximize Secondary Side Bar widens the side bar')) break;
+        await sleep(800);
+      }
+      const f = await inBar();
+      if (!check(!!f, `agent map view, Claude Code ${at}: the page is found`)) break;
+      await f.evaluate(() => { const b = document.querySelector('#mapView .mv-side .mv-back'); if (b && document.body.classList.contains('map-view')) b.click(); }).catch(() => {});
+      await feed(f, 'claude', false);
+      const pill = await until(async () => ((await f.evaluate((sel) => { const n = document.querySelector(sel); return !!n && n.getClientRects().length > 0; }, PILL).catch(() => false)) ? true : null), 10000, 200);
+      if (!check(!!pill, `agent map view, Claude Code ${at}: the pill shows under the message box`)) continue;
+      await page.mouse.move(2, 2);
+      const railBefore = await f.evaluate(readRail).catch(() => null);
+      await f.click(PILL, { timeout: 5000 }).catch(() => f.evaluate((sel) => document.querySelector(sel).click(), PILL).catch(() => {}));
+      const on = await until(async () => { const r = await f.evaluate(readView).catch(() => null); return r && r.on ? r : null; }, 10000, 200);
+      if (!check(!!on, `agent map view, Claude Code ${at}: the pill shows the view`)) continue;
+      let sNow = null;
+      let bad = [];
+      await until(async () => { sNow = await f.evaluate(readSide).catch(() => null); bad = sideFaults(sNow, null); return !bad.length; }, 3000, 150).catch(() => {});
+      alignRow('Claude Code', at, sNow);
+      check(!bad.length, `agent map view, Claude Code ${at}: the view's buttons stand where the conversation's rail stood, at the left of the scroll bar down the page's right edge, or in the bar at the top in a view narrower than ${MV.SIDE_MIN}px`,
+        { faults: bad.slice(0, 8), view: sNow && sNow.view && sNow.view.width, up: sNow && sNow.up });
+      if (sNow && !sNow.up && railBefore) {
+        const shownNow = sNow.buttons.filter((b) => b.box);
+        const mid = (Math.min(...shownNow.map((b) => b.box.top)) + Math.max(...shownNow.map((b) => b.box.bottom))) / 2;
+        ALIGN.push({ page: 'Claude Code', at: `${at}, turning from the conversation to the view`, rail: railBefore, column: { mid, right: sNow.side.right } });
+        check(Math.abs(mid - railBefore.mid) <= 1 && Math.abs(sNow.side.right - railBefore.right) <= 1,
+          `agent map view, Claude Code ${at}: turned to from the conversation, the column's middle and right edge are the rail's, within 1 px`, { rail: railBefore, column: { mid, right: sNow.side.right } });
+      }
+      await f.evaluate(() => { const b = document.querySelector('#mapView .mv-side .mv-back'); if (b) b.click(); }).catch(() => {});
+      await until(async () => ((await f.evaluate(() => !document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 10000, 200);
+    }
+  } finally {
+    if (widened) await call('await vscode.commands.executeCommand("workbench.action.toggleMaximizedAuxiliaryBar"); return true;').catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+    await engineTo(engineWas === undefined ? null : engineWas);
+  }
+}
+
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root, reload } */
 async function run(t) {
   const { page, call, check, until, frameWith, sleep } = t;
+  ALIGN.length = 0;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const tabsNow = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.toString());');
@@ -875,9 +1001,11 @@ async function run(t) {
         for (const u of open) await closeUri(u);
       }
     }
+    await sideBarCells(t);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    if (t.out) fs.writeFileSync(path.join(t.out, 'map-side-align.json'), JSON.stringify(ALIGN, null, 1));
   }
 }
 
-module.exports = { run: ownTabsClosed(run), readView, readEntries, readSide, sideFaults, faults, feed, LINKS };
+module.exports = { run: ownTabsClosed(run), readView, readEntries, readSide, readRail, sideFaults, faults, feed, LINKS };
