@@ -608,10 +608,13 @@ function create(deps) {
     if (!newOn() || typeof deps.lookForAgents !== 'function') { open(); return undefined; }
     return Promise.resolve().then(() => deps.lookForAgents()).catch(() => { /* the form opens with what is known */ }).then(() => { open(); return undefined; });
   };
+  /* What the form offers (Type among it) follows the host's list, so a form asked for before this window has read the
+     list opens once it has. */
+  const listFirst = (open) => (list || closed ? open() : Promise.resolve(refresh()).catch(() => {}).then(() => open()));
   function newTask() {
     if (!on()) return offNotice();
     if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to make a scheduled task.');
-    return afterLook(() => forms.open(null));
+    return listFirst(() => afterLook(() => forms.open(null)));
   }
   async function pauseAll() {
     if (!on()) return offNotice();
@@ -657,10 +660,10 @@ function create(deps) {
     if (!engine || !sessionId) return undefined;
     if (!on()) return offNotice();
     if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to make a scheduled task.');
-    return afterLook(() => {
+    return listFirst(() => afterLook(() => {
       const choice = formPart.choicesOf(allRows(), { folders: folders(), engineOf }).find((c) => c.engine === engine && c.sessionId === sessionId);
       forms.open(null, { target: choice ? choice.key : '' });
-    });
+    }));
   }
   const page = Object.freeze({
     of: pageOf, act: pageAct, schedule: scheduleFor, targets: () => alarms.keys(),

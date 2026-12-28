@@ -289,5 +289,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(/name="kind"/.test(panels[panels.length - 1].webview.html), false, 'and not with a host that has none');
 
   w.dispose();
+
+  /* New Task before the window has read the list: the form opens once it has, with Type. */
+  {
+    let answer = null;
+    const slow = () => ({ running: async () => true, onConnect: () => ({ dispose() {} }), onModuleEvent: () => ({ dispose() {} }), dispose() {},
+      module: async (name) => (name === 'schedules.list' ? new Promise((r) => { answer = () => r(JSON.parse(JSON.stringify(listOf()))); }) : {}) });
+    const w2 = W.create({ vscode, context: { globalState: fake.memento() }, say: () => {}, trusted: () => true, folders: () => ['/w/proj'], rows: () => [], others: () => [],
+      front: () => ({}), link: slow, base: tmp('cmd-window-early'), now: () => NOW, machine: 'm-here', stopped: () => false, pollMs: 3600e3, autostart: null, trustedFolders: () => [] });
+    const before = panels.length;
+    const opening = w2.newTask();
+    await wait(30);
+    const early = panels.length;
+    if (answer) answer();
+    await opening;
+    await wait(30);
+    eq([early, panels.length, /name="kind" value="command"/.test((panels[panels.length - 1] || { webview: { html: '' } }).webview.html)], [before, before + 1, true],
+      'New Task asked for before the list was read opens once it has, and offers Type');
+    w2.dispose();
+  }
   undo();
 };
