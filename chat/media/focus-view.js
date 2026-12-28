@@ -97,9 +97,11 @@
     }
     return NAMES[name.toLowerCase()] || 'tool';
   }
-  /* What a call of kind `kind` worked on, which the row counts once however many calls worked on it: a file, a page, or
+  /* What a call of kind `kind` worked on, which the row counts once however many calls worked on it: a file, a page,
+     each question of a call that asks several (`questionCount`, src/ui/view-model.js), as the panel counts them, or
      else the call itself. */
   function targetsOf(it, kind) {
+    if (kind === 'question' && Number.isInteger(it.questionCount) && it.questionCount > 1) return Array.from({ length: it.questionCount }, (_, i) => `${it.id}:${i}`);
     const k = KINDS[kind];
     if (k && k.one === 'a file') {
       if (kind === 'read' && Array.isArray(it.actions) && it.actions.length) return it.actions.map((a, i) => str(a.path) || `${it.id}:${i}`);
@@ -274,7 +276,8 @@
    *   count   the number of calls, the row's words when there are no others;
    *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you; with
    *           `opts.warns`, 'warning' for a run none of whose calls failed but one was blocked, declined or stopped, as
-   *           the Claude Code panel's new look draws the dot of such a folded row in its warning colour; `goesOn`
+   *           the Claude Code panel's new look draws the dot of such a folded row in its warning colour, and 'declined'
+   *           for one whose only miss is a question the user declined, which the panel draws as a ring; `goesOn`
    *           while a command it started still runs in the background (`opts.goOn`), for a dot drawn as a ring;
    *   collapse the Collapse row's name for a screen reader;
    *   text    the whole row as one string.
@@ -288,7 +291,12 @@
     const states = statesOf(all, opts.declined, opts.blocked);
     const running = all.filter((it) => it.state === 'running');
     const failed = states.some(([, w]) => w === 'failed');
-    const state = running.length ? 'running' : failed ? 'error' : opts.warns === true && states.length ? 'warning' : 'done';
+    /* The panel's warning dot is for a run with a call blocked, declined or stopped, a question the user declined left
+       out (its t$(): the run's errors less its unanswered questions); a run whose only miss is such a question has the
+       ring of the question's own row ('declined'). */
+    const declinedAsk = (it) => kindOf(it) === 'question' && outcome(it, opts.declined, opts.blocked) === 'declined';
+    const warned = states.length ? statesOf(all.filter((it) => !declinedAsk(it)), opts.declined, opts.blocked) : states;
+    const state = running.length ? 'running' : failed ? 'error' : opts.warns === true && warned.length ? 'warning' : opts.warns === true && states.length ? 'declined' : 'done';
     const statesText = (sep, alone) => states.map(([a, w]) => `${sep}${alone && n === 1 && a === 1 ? w : `${counted(a)} ${w}`}`).join('');
     if (running.length) {
       const now = running.reduce((a, b) => (Number(b.at) >= Number(a.at) ? b : a));

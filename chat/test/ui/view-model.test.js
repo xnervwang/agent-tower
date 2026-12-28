@@ -787,3 +787,48 @@ test('a thinking block without words gets its time on the turn\'s reasoning row,
   assert.deepEqual(kinds(run([start, { type: 'reasoning', delta: '', durationMs: 3000 }])), [], 'a short one is not drawn');
   assert.deepEqual(kinds(run([start, { type: 'reasoning', delta: '' }])), [], 'nor one without its time');
 });
+
+test("the head carries how long the running turn waited for the user and since when it waits, from the requests' own times", () => {
+  const ask = (requestId, at) => ({ type: 'question', requestId, message: 'Which?', schema: { type: 'object', properties: {} }, at });
+  const events = [
+    { type: 'turnStart', turnId: 't1', at: T0 },
+    { type: 'userMessage', text: 'go', at: T0 },
+    ask('q1', T0 + 10000),
+    { type: 'questionSettled', requestId: 'q1', action: 'accept', at: T0 + 70000 },
+    { type: 'permission', requestId: 'p1', request: { tool: 'Bash' }, at: T0 + 80000 },
+    { type: 'permission', requestId: 'p2', request: { tool: 'Bash' }, at: T0 + 85000 },
+    { type: 'permissionSettled', requestId: 'p1', decision: 'allowOnce', at: T0 + 90000 },
+    { type: 'permissionSettled', requestId: 'p2', decision: 'allowOnce', at: T0 + 95000 },
+    ask('q2', T0 + 100000),
+  ];
+  const live = run(events);
+  assert.deepEqual([vm.head(live).turnWaitedMs, vm.head(live).turnWaitingSince], [75000, T0 + 100000],
+    'a minute on the first question, 15 s on two requests that overlapped, counted once; the second question waits since it was asked');
+  /* A page drawn again much later, from the same events: the same figures, not the time it was drawn. */
+  const again = vm.reduceAll(events, vm.initialState(), T0 + 3600000);
+  assert.deepEqual([vm.head(again).turnWaitedMs, vm.head(again).turnWaitingSince], [75000, T0 + 100000]);
+  const answered = vm.reduce(live, { type: 'questionSettled', requestId: 'q2', action: 'accept', at: T0 + 130000 });
+  assert.deepEqual([vm.head(answered).turnWaitedMs, vm.head(answered).turnWaitingSince], [105000, null]);
+  const ended = vm.reduce(answered, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T0 + 140000 });
+  assert.deepEqual([vm.head(ended).turnWaitedMs, vm.head(ended).turnWaitingSince], [0, null], 'no turn, no waits');
+});
+
+test("an AskUserQuestion call of several questions keeps how many it asks, for Focus view's row", () => {
+  const two = { questions: [{ question: 'A?', options: [] }, { question: 'B?', options: [] }] };
+  const s = run([
+    { type: 'turnStart', turnId: 't1', at: T0 },
+    { type: 'toolCall', id: 'c1', name: 'AskUserQuestion', input: two },
+    { type: 'toolCall', id: 'c2', name: 'AskUserQuestion', input: { questions: [{ question: 'C?', options: [] }] } },
+  ]);
+  const calls = s.items.filter((i) => i.kind === 'tool');
+  assert.deepEqual(calls.map((c) => c.questionCount), [2, undefined]);
+});
+
+test("a Claude Code question's options keep the preview the model gave each, for the card to show", () => {
+  const QA = require('../../../src/engines/claude/question-answer');
+  const form = QA.questionForm({ questions: [{ question: 'Which layout?', header: 'Layout', options: [{ label: 'Table', description: 'Rows', preview: '| a | b |' }, { label: 'List' }] }] });
+  assert.deepEqual(form.schema.properties.q0.oneOf.map((o) => o.preview), ['| a | b |', undefined], 'the form carries it beside the option\'s words');
+  const s = run([{ type: 'turnStart', turnId: 't1', at: T0 }, { type: 'question', requestId: 'q1', message: form.message, schema: form.schema }]);
+  const q = s.items.find((i) => i.kind === 'question');
+  assert.deepEqual(q.fields[0].options.map((o) => o.preview), ['| a | b |', undefined]);
+});

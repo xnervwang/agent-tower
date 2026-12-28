@@ -303,7 +303,7 @@ const { switchedWords } = require('./program-dialogs');
 const { imageAttachmentsOf, documentBlockOf, documentAttachmentOf, wireContentOf, mentions, withoutNamedFiles } = require('./attachments');
 const { approvalOf } = require('./cloud');
 const { SUBAGENT_REFUSED } = require('./call-end');
-const { questionForm } = require('./question-answer');
+const { questionForm, earlierMessage } = require('./question-answer');
 const { createReplyTail } = require('./quiet-reply');
 const { createLeftTurn } = require('./left-turn');
 const { programLayers, lookup, methodOfAccount } = require('./account');
@@ -1026,6 +1026,14 @@ function createConversation(opts) {
   let modelTyped = '';
   const listeners = new Set();
   const pendingAsks = new Map();
+  /* The questions at the transcript's end that waited when their program was stopped (history.js earlierAsks), by
+     request id: { questions }, offered again while no program runs; answered, the answers go as a message
+     (respondQuestion), and any other message sent puts them away (send()), as Claude Code's panel does. */
+  const earlierAsked = new Map();
+  /* Settles each such question still offered with `action`, as the page's card goes then. */
+  const putEarlierAway = (action) => {
+    for (const rid of [...earlierAsked.keys()]) { earlierAsked.delete(rid); emit({ type: 'questionSettled', requestId: rid, action, at: now() }); }
+  };
   /* The messages the program says it keeps queued, by uuid in the order sent, and what its init says it can do with
      them. */
   const queuedIds = new Set();
@@ -1841,8 +1849,11 @@ function createConversation(opts) {
   const askPermission = (req, { requestId, signal }) => new Promise((resolve) => {
     const isQuestion = req.tool_name === 'AskUserQuestion';
     const isPlan = req.tool_name === PLAN_TOOL;
-    const settled = (decision, choice) => (isQuestion ? { type: 'questionSettled', requestId, action: decision }
-      : { type: 'permissionSettled', requestId, decision, ...(choice ? { choice } : {}) });
+    /* The request and its settling carry the times they happen: a page drawn again later from the events counts the
+       turn's waits for the user from them (chat/src/ui/view-model.js turnWaits). */
+    const settled = (decision, choice) => (isQuestion ? { type: 'questionSettled', requestId, action: decision, at: now() }
+      : { type: 'permissionSettled', requestId, decision, ...(choice ? { choice } : {}), at: now() });
+    const askedAt = now();
     /* `again`: asked as the output is read again (takeOver()), a request the host before had not answered by its
        checkpoint; it may have answered it after (answeredBefore()). */
     pendingAsks.set(requestId, { req, resolve, settled, isQuestion, isPlan, again: muted });
@@ -1859,13 +1870,13 @@ function createConversation(opts) {
          same terms as a permission request's (grantOffer()). The program suggests nothing to keep for this tool, so a
          card has it only for a request that brings suggestions. */
       const grant = grantOffer(req);
-      emit({ type: 'question', requestId, message: form.message, schema: form.schema, toolId, ...(grant ? { grant } : {}) });
+      emit({ type: 'question', requestId, message: form.message, schema: form.schema, toolId, ...(grant ? { grant } : {}), at: askedAt });
       return;
     }
     /* The program's ExitPlanMode call carries no input of its own; the plan is in this request's, so its card is put
        from here, under the id the call's own would have (mapper.js planOf()). */
     if (isPlan && toolId) { const plan = planOf(toolId, req.input, new Date().toISOString()); if (plan) emit(plan); }
-    emit({ type: 'permission', requestId, request: isPlan ? planRequest(req) : withFileChange(permissionOf(req), req, { cwd }), toolId });
+    emit({ type: 'permission', requestId, request: isPlan ? planRequest(req) : withFileChange(permissionOf(req), req, { cwd }), toolId, at: askedAt });
   });
 
   /*
@@ -2713,6 +2724,7 @@ function createConversation(opts) {
   const ideLost = (e) => { if (e && e === ideCarrier) { ideSent = ''; ideCarrier = null; } };
 
   conv.send = (text, extra) => new Promise((finish) => {
+    if (earlierAsked.size) putEarlierAway('cancel');
     const { extra: ex, ide } = withIde(text, extra);
     const { blocks, attachments, shown } = contentOf(text, ex, { cwd });
     /* `/model` and `/effort` are read as the command only when no image, file or document goes with them. */
@@ -3305,6 +3317,18 @@ function createConversation(opts) {
 
   conv.respondQuestion = (requestId, answer) => {
     const ask = pendingAsks.get(requestId);
+    /* A question offered again from the transcript (earlierAsked): its answers go as the user's message in Claude
+       Code's panel's words, which starts a turn; declined or cancelled, the card goes and nothing is sent. */
+    if (!ask && earlierAsked.has(String(requestId))) {
+      const { questions } = earlierAsked.get(String(requestId));
+      earlierAsked.delete(String(requestId));
+      const accepted = !!answer && answer.action === 'accept';
+      const given = accepted && answer.content && typeof answer.content === 'object' && !Array.isArray(answer.content) ? answer.content : {};
+      const text = accepted ? earlierMessage(questions, answersOf(questions, given)) : '';
+      emit({ type: 'questionSettled', requestId, action: accepted && text ? 'accept' : answer && answer.action === 'decline' ? 'decline' : 'cancel', ...(accepted && text ? { answer: { ...given } } : {}), at: now() });
+      if (text) conv.send(text).catch(() => { /* its turn says what went wrong */ });
+      return true;
+    }
     if (!ask || !ask.isQuestion) return false;
     /* Cancel and decline on a question's card answer the program as Claude Code's panel does when its card is closed
        with Esc or the close button: a denial with the message sent when the user turns a call down without a reason, an
@@ -3317,16 +3341,7 @@ function createConversation(opts) {
       return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { ...wordless(ask, DENIED), ...USER_REJECT });
     }
     const input = ask.req.input || {};
-    const answers = {};
-    /* An answer of the user's own (q<i>_custom, Other) stands for the question when no option was chosen, and joins
-       the chosen ones of a question with several answers. */
-    (Array.isArray(input.questions) ? input.questions : []).forEach((q, i) => {
-      const v = answer.content ? answer.content[`q${i}`] : undefined;
-      const own = answer.content && typeof answer.content[`q${i}_custom`] === 'string' ? answer.content[`q${i}_custom`].trim() : '';
-      const chosen = Array.isArray(v) ? v.map(String).filter(Boolean) : v === undefined || v === null || v === '' ? [] : [String(v)];
-      const all = Array.isArray(v) || (q && q.multiSelect) ? [...chosen, ...(own ? [own] : [])] : chosen.length ? chosen : own ? [own] : [];
-      if (all.length && q && q.question) answers[q.question] = all.join(', ');
-    });
+    const answers = answersOf(input.questions, answer.content);
     /* The answer goes with its settling, by property as the page gave it: a page drawn again from the events the
        conversation host keeps shows the form as it was filled in. */
     const given = answer.content && typeof answer.content === 'object' && !Array.isArray(answer.content) ? answer.content : {};
@@ -3340,6 +3355,21 @@ function createConversation(opts) {
     const at = typeof answer.destination === 'string' ? answer.destination : '';
     return settle(requestId, 'accept', { behavior: 'allow', updatedInput, updatedPermissions: grantOf(ask.req.permission_suggestions, at) });
   };
+
+  /* The answers ({ <question>: <answer> }) the page's form values `content` (question-answer.js questionForm's q<i> and
+     q<i>_custom) give `questions`: an answer of the user's own (Other) stands for the question when no option was
+     chosen, and joins the chosen ones of a question with several answers. */
+  function answersOf(questions, content) {
+    const answers = {};
+    (Array.isArray(questions) ? questions : []).forEach((q, i) => {
+      const v = content ? content[`q${i}`] : undefined;
+      const own = content && typeof content[`q${i}_custom`] === 'string' ? content[`q${i}_custom`].trim() : '';
+      const chosen = Array.isArray(v) ? v.map(String).filter(Boolean) : v === undefined || v === null || v === '' ? [] : [String(v)];
+      const all = Array.isArray(v) || (q && q.multiSelect) ? [...chosen, ...(own ? [own] : [])] : chosen.length ? chosen : own ? [own] : [];
+      if (all.length && q && q.question) answers[q.question] = all.join(', ');
+    });
+    return answers;
+  }
 
   /* The conversation's transcript, '' while it has none: a new conversation no message has reached yet. A copy has one
      from the start (fork.js). */
@@ -3411,7 +3441,13 @@ function createConversation(opts) {
         for (const ev of Array.isArray(events) ? events : []) if (ev && ev.type === 'turnStart' && ev.turnId) shownTurns.add(String(ev.turnId));
       }
       if (!whole) return events;
-      const list = Array.isArray(events) ? events : [];
+      let list = Array.isArray(events) ? events : [];
+      /* A question offered again is one no program waits on: while one runs, its own requests stand. */
+      earlierAsked.clear();
+      if (list.some((ev) => ev && ev.type === 'question' && ev.earlier === true)) {
+        if (proc || starting) list = list.filter((ev) => !(ev && ev.type === 'question' && ev.earlier === true));
+        else for (const ev of list) if (ev && ev.type === 'question' && ev.earlier === true) earlierAsked.set(String(ev.requestId), { questions: Array.isArray(ev.questions) ? ev.questions : [] });
+      }
       const held = heldTail(list);
       return followLeft(held.length ? [...list, ...held] : events);
     });
@@ -3911,17 +3947,19 @@ function createConversation(opts) {
      model nor a subagent goes on with something no one can answer. With `work`, the words from busyWords(), the process
      is ended for that instead, and killed if it has not exited once ASKED_STOP_MS has passed. The program does not exit
      while its background commands and subagents run: it goes on with them, and with the main agent's turn that the end
-     of one begins, with no one to see it. */
-  const stopAsked = (reason, work = '') => {
+     of one begins, with no one to see it. With `atOnce`, for a question that waits, the process is killed at once with
+     its input left open, so that it answers nothing and the transcript keeps the call without a result. */
+  const stopAsked = (reason, work = '', atOnce = false) => {
     const child = proc;
     if (!child) return;
-    const form = !work && goesOnWaits.size > 0;
+    const form = !atOnce && !work && goesOnWaits.size > 0;
     const ids = work || form ? null : new Set([...pendingAsks.values()].filter((a) => !a.isQuestion).map((a) => String(a.req.tool_use_id || '')).filter(Boolean));
     ending = child;
     reviewIdle();
     stopReasons.set(child, String(reason));
-    say(`claude (pid ${child.pid}): the engine stops it: ${reason}; ${work ? `it has ${work} going, so it is killed if it has not exited ${askedWait / 1000} s after its input closed`
-      : form ? "an MCP server's form waited, so it is killed once a call it runs has its result" : 'a permission prompt waited, so it is killed once it has refused the call'}`);
+    say(`claude (pid ${child.pid}): the engine stops it: ${reason}; ${atOnce ? 'a question for the user waited, so it is killed now and the call keeps no result'
+      : work ? `it has ${work} going, so it is killed if it has not exited ${askedWait / 1000} s after its input closed`
+        : form ? "an MCP server's form waited, so it is killed once a call it runs has its result" : 'a permission prompt waited, so it is killed once it has refused the call'}`);
     let t = null;
     const stop = {
       child, ids, form, work: !!work,
@@ -3939,6 +3977,7 @@ function createConversation(opts) {
       const cap = setTimeout(resolve, askedWait + ASKED_EXIT_MS);
       if (cap.unref) cap.unref();
     });
+    if (atOnce) { stop.kill('a question for the user waited'); return; }
     child.end();
     t = setTimeout(() => stop.kill(work ? `it had not exited ${askedWait / 1000} s after its input closed`
       : form ? `it had given no call its result ${askedWait / 1000} s after its input closed` : `it had not refused the call ${askedWait / 1000} s after its input closed`), askedWait);
@@ -4085,7 +4124,11 @@ function createConversation(opts) {
     releaseStale();
     if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
     if (proc && proc !== finishing && proc !== ending) {
-      if ((turnGoesOn() || !current) && refusedWaits()) stopAsked(closedWhy);
+      /* A question waits for the user: the program is stopped at once, as Claude Code's panel stops its program, so
+         that it gives the call no result and the transcript keeps the question unanswered, offered again once the
+         conversation is opened again (history.js earlierAsks). Its input closed, it would end the turn by itself. */
+      if (!refusedWaits() && !(current && current.aborting) && [...pendingAsks.values()].some((a) => a.isQuestion)) stopAsked(closedWhy, '', true);
+      else if ((turnGoesOn() || !current) && refusedWaits()) stopAsked(closedWhy);
       else if (turnGoesOn()) { const child = proc; endInput(closedWhy, false); noteLetGo(child, true); } else {
         const busy = busyWords();
         if (busy) stopAsked(closedWhy, busy); else conv.stop(closedWhy);

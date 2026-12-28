@@ -188,10 +188,20 @@ test("Focus view's row of a run with a call refused and none failed says blocked
   assert.equal(FV.lineWords([hooked, failed], opts).state, 'error', 'a failure wins');
   assert.equal(FV.lineWords([done], opts).state, 'done', 'with none refused');
   assert.equal(FV.lineWords([{ id: 'x', name: 'Bash', state: 'error', outcome: 'declined' }, done], opts).state, 'warning', 'one declined too, as the panel draws it');
+  /* The panel counts a question the user declined as no miss of the run (its t$(): the run's errors less its unanswered
+     questions): a run whose only one is such a question has its ring, as the declined question's own row has. */
+  const asked = { id: 'q', name: 'AskUserQuestion', state: 'error', outcome: 'declined' };
+  const quiet = FV.lineWords([done, asked], opts);
+  assert.deepEqual([quiet.text, quiet.state], ['Ran a command, asked a question · 1 declined', 'declined'], 'a declined question alone: the ring, not the warning dot');
+  assert.equal(FV.lineWords([done, asked, { id: 'y', name: 'Bash', state: 'error', outcome: 'declined' }], opts).state, 'warning', 'a declined command beside it still warns');
+  assert.equal(FV.lineWords([asked, { id: 's', name: 'Bash', state: 'aborted' }], opts).state, 'warning', 'and a stopped one');
+  assert.equal(FV.lineWords([done, asked], { ...opts, warns: false }).state, 'done', 'not on a page that draws no warning dot');
   assert.match(PAGE, /\n {4}warns: AGENT === 'Claude Code',\n/, 'a Claude Code page asks for it');
   const says = sheet('claude-call-says.css');
   assert.equal(of(says, 'body[data-agent="Claude Code"] :is(.focus-line, .focus-end).tl.state-warning::before').background,
     'var(--cc-warning-mark, var(--vscode-editorWarning-foreground))', 'the dot of its row and of its Collapse row');
+  const ring = of(says, 'body[data-agent="Claude Code"] :is(.focus-line, .focus-end).tl.state-declined::before');
+  assert.deepEqual([ring.background, ring.border], ['transparent', '1.5px solid var(--cc-quiet, var(--at-ink-quiet))'], 'the ring of a run whose only miss is a declined question');
   assert.equal(of(says, 'body[data-agent="Claude Code"] .tool.auto-blocked.tl::before').background, 'var(--cc-warning-mark, var(--vscode-editorWarning-foreground))',
     'as the dot of the call itself');
   assert.match(PAGE, /if \(held && held\.word === 'Blocked'\) entry\.el\.classList\.add\('auto-blocked'\);/, 'which a call whose row says Blocked has');

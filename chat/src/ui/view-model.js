@@ -1173,6 +1173,40 @@ function replace(s, id, patch) {
   return { ...s, items };
 }
 
+/* The kinds of item a turn waits on the user for while they are open. */
+const WAIT_KINDS = new Set(['question', 'permission', 'dialog']);
+/*
+ * The running turn's waits for the user, from the times of its requests (each one's `at`, and its `settledAt` once it
+ * settled after waiting): { ms, since }, the time of the waits that are over, where two overlapped counted once, and
+ * since when it waits now, null while it does not. A request it answers by itself (`blocking` false) is no wait. The
+ * times are the events' own, so a page drawn again from the conversation's events, however much later, gets the same
+ * figures; the working line counts the turn's time without them (media/chat.js turnWorked), as the Claude Code panel's
+ * new look does.
+ */
+function turnWaits(s) {
+  if (!s.turn) return { ms: 0, since: null };
+  const open = new Set(waitingIds(s));
+  const from = Number(s.turn.startedAt) || 0;
+  const spans = [];
+  for (let i = s.items.length - 1; i >= 0; i--) {
+    const it = s.items[i];
+    if (!it) continue;
+    if (it.turn !== s.turn.id) { if (Number(it.at) < from) break; continue; }
+    if (!WAIT_KINDS.has(it.kind) || it.blocking === false || !(Number(it.at) > 0)) continue;
+    if (open.has(it.id)) spans.push([Number(it.at), Infinity]);
+    else if (Number(it.settledAt) >= Number(it.at)) spans.push([Number(it.at), Number(it.settledAt)]);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  let ms = 0;
+  let cur = null;
+  for (const [a, b] of spans) {
+    if (cur && a <= cur[1]) cur[1] = Math.max(cur[1], b);
+    else { if (cur) ms += cur[1] - cur[0]; cur = [a, b]; }
+  }
+  if (cur && cur[1] !== Infinity) ms += cur[1] - cur[0];
+  return { ms, since: cur && cur[1] === Infinity ? cur[0] : null };
+}
+
 function statusOf(s) {
   if (waitingIds(s).length) return 'waiting';
   return s.turn ? 'working' : 'idle';
@@ -2250,7 +2284,8 @@ function fileOf(input, change) {
 
 function optionsOf(list) {
   return (Array.isArray(list) ? list : []).filter((o) => o && (typeof o.const === 'string' || typeof o.const === 'number'))
-    .map((o) => ({ value: String(o.const), label: String(o.title || o.const), description: typeof o.description === 'string' ? o.description : '' }));
+    .map((o) => ({ value: String(o.const), label: String(o.title || o.const), description: typeof o.description === 'string' ? o.description : '',
+      ...(typeof o.preview === 'string' && o.preview.trim() ? { preview: clip(o.preview, 8000) } : {}) }));
 }
 
 /*
@@ -2985,6 +3020,9 @@ function reduce(s, ev, now) {
         /* A call that came in one message with the model's words: Focus view keeps it, as Claude Code's panel keeps
            that message's row (src/engines/contract.js toolCall besideWords; media/chat.js focusHidden). */
         ...(ev.besideWords === true ? { besideWords: true } : {}),
+        /* How many questions an AskUserQuestion call of several asks: Focus view's row counts each, as the Claude Code
+           panel's does ("asked 2 questions"); the input it keeps is cut short and is not read for it. */
+        ...(ev.name === 'AskUserQuestion' && ev.input && Array.isArray(ev.input.questions) && ev.input.questions.length > 1 ? { questionCount: Math.min(ev.input.questions.length, 50) } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id],
         ...(figures.callFacts ? { unwindowed: true } : {}) } };
@@ -3197,7 +3235,8 @@ function reduce(s, ev, now) {
       const action = ['accept', 'decline', 'cancel'].includes(ev.action) ? { action: ev.action } : {};
       const given = ev.answer && typeof ev.answer === 'object' && !Array.isArray(ev.answer) ? { answer: { ...ev.answer } } : {};
       s = endAskCall(s, itemId, ev.action === 'accept', at);
-      const settled = settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed', ...action, ...given }), pending });
+      const waited = s.pending[ev.requestId] ? { settledAt: at } : {};
+      const settled = settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed', ...action, ...given, ...waited }), pending });
       /* The user answered it: the turn is the user's too, so its end chimes though a notice or a scheduled prompt
          started it. */
       return ev.action === 'accept' && settled.turn && (settled.turnBy === 'message' || settled.turnBy === 'notice') ? { ...settled, turnBy: 'user' } : settled;
@@ -3231,7 +3270,8 @@ function reduce(s, ev, now) {
       if (!itemId) return s;
       const pending = { ...s.pending };
       delete pending[ev.requestId];
-      return settle({ ...replace(s, itemId, { decision: typeof ev.choice === 'string' && ev.choice ? ev.choice : 'withdrawn' }), pending });
+      const waited = s.pending[ev.requestId] ? { settledAt: at } : {};
+      return settle({ ...replace(s, itemId, { decision: typeof ev.choice === 'string' && ev.choice ? ev.choice : 'withdrawn', ...waited }), pending });
     }
 
     /* Auto mode's classifier refused a call: its row says why in the classifier's words. */
@@ -3324,7 +3364,8 @@ function reduce(s, ev, now) {
       const choice = typeof ev.choice === 'string' && ev.choice ? { choice: ev.choice } : {};
       /* A plan the user kept planning on that brought the conversation back to plan mode (Claude Code). */
       const back = ev.backToPlan === true ? { backToPlan: true } : {};
-      let next = replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice, ...back });
+      const waited = s.pending[ev.requestId] ? { settledAt: at } : {};
+      let next = replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice, ...back, ...waited });
       /* Such a call whose failure came before the user's Deny was settled is marked declined then. */
       const asked = next.items[indexOf(itemId)];
       const call = ACP_ENGINES.has(s.engine) && ev.decision === 'deny' && asked && asked.toolItem ? next.items[indexOf(asked.toolItem)] : null;
@@ -3749,6 +3790,7 @@ function lastFigures(s) {
 function head(s) {
   const window = s.model ? s.model.contextWindow || 0 : 0;
   const waits = waitingIds(s);
+  const waited = turnWaits(s);
   /* Questions left in a reply wait for the user once the turn is over: they count as one open request each, so that
      the page chimes for a question in place of the turn's end. */
   const asking = openAsks(s);
@@ -3798,6 +3840,9 @@ function head(s) {
     sendWait: s.sendWait || null,
     retry: s.retry,
     turnStartedAt: s.turn ? s.turn.startedAt : sentAt,
+    /* How long the running turn waited for the user and since when it waits (turnWaits()). */
+    turnWaitedMs: waited.ms,
+    turnWaitingSince: waited.since,
     thinkingTokens: s.turn && s.thinkingTokens != null ? s.thinkingTokens : null,
     pending: waits.length + asked,
     /* How many of the questions an agent left in its reply still wait for the user's next message. */

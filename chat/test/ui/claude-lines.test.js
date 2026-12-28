@@ -252,7 +252,12 @@ test("the working line counts the turn's time as the new look does: its waits fo
   assert.deepEqual(P.turnWorked(w.kept, undefined, false, 31000), { kept: null, ms: 0 });
   assert.deepEqual([4999, 5000, 59999, 60000, 125000, 3599000, 3600000, 3780000].map(P.workedWords), ['', '5s', '59s', '1m 0s', '2m 5s', '59m 59s', '1h 0m', '1h 3m']);
   assert.deepEqual([0, 1999, 2000, 4999, 5000, 9999, 10000, 15000].map(P.verbSlot), [0, 0, 1, 1, 2, 2, 3, 4]);
-  assert.ok(PAGE.includes("worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow());"));
+  /* With the waits the head says the turn had (view-model.js head turnWaitedMs, turnWaitingSince), those count, not
+     what this page saw: a page opened while a question waits, or after one, counts the waits from before it. */
+  assert.equal(P.turnWorked(null, 1000, true, 90000, { turnWaitedMs: 0, turnWaitingSince: 3000 }).ms, 2000, 'a page opened long into a wait');
+  assert.equal(P.turnWorked(null, 1000, false, 95000, { turnWaitedMs: 87000, turnWaitingSince: null }).ms, 7000, 'and once it is answered');
+  assert.equal(P.turnWorked(null, 1000, false, 4000, { turnWaitedMs: 0, turnWaitingSince: null }).ms, 3000);
+  assert.ok(PAGE.includes("worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow(), head);"));
   assert.ok(PAGE.includes("if (w.dots.parentNode !== statusEl) {\n      statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);"), 'the dots are made once and swell on');
   assert.match(CSS, /\nbody #status\.working::before \{\n\s*content: none;/, 'no spinner but the dots, on every agent\'s page');
   assert.match(CSS, /#status \.st-dots i \{[^}]*animation: st-dot 1\.44s ease-in-out infinite;/);
@@ -314,6 +319,13 @@ test("the Other row of Claude Code's question card is a text box, and once it is
   assert.match(PAGE, /entry\.form\.querySelectorAll\('\.q-option input:not\(:checked\):not\(\.q-other\)'\)\.length/, 'Show all options counts the choices left out, not the box');
 });
 
+test("an answered Claude Code question folds the choices left out behind Show all options only from two of them, its Other row not counted, as the panel's does", () => {
+  assert.match(PAGE, /const unpicked = decided \? entry\.form\.querySelectorAll\('\.q-option input:not\(:checked\):not\(\[data-bool\]\):not\(\[data-other\]\):not\(\.q-other\)'\)\.length : 0;/,
+    'the Other row\'s own pick is no choice: a question of two options with one picked shows both, as the Claude Code panel does');
+  assert.match(PAGE, /function paintAllOptions\(entry, decided, unpicked\) \{\n\s*const folds = unpicked > 1;/, 'folded from two left out');
+  assert.match(CSS, /body \.question\.settled \.q-other-row:not\(:has\(input:checked\)\) \{/, 'and an Other row not picked stays hidden when every choice shows');
+});
+
 test("an answered Claude Code question whose answer is words of the user's own shows its Other row picked", () => {
   assert.match(PAGE, /pick\.dataset\.other = f\.otherKey;/);
   assert.match(PAGE, /Object\.assign\(i, A\.answeredInput\(i, item\.answer, item\.requestId\)\)/, 'the form is filled as media/asks.js says');
@@ -321,4 +333,18 @@ test("an answered Claude Code question whose answer is words of the user's own s
   const other = { name: 'r1:q0', type: 'radio', value: '', dataset: { other: 'q0_custom' } };
   assert.deepEqual(A.answeredInput(other, { q0_custom: 'Mint tea' }, 'r1'), { checked: true });
   assert.deepEqual(A.answeredInput(other, { q0: 'Tea', q0_custom: '  ' }, 'r1'), { checked: false }, 'only words of the user\'s own pick it');
+});
+
+test("a Claude Code question whose options have previews shows the picked one's beside the options, below them on a narrow page, its header kept, as the panel's card does", () => {
+  assert.match(PAGE, /if \(cc && f\.options\.some\(\(o\) => o\.preview\)\) \{/, 'a field with previews gets the pane');
+  assert.match(PAGE, /box\.classList\.add\('q-has-preview'\);/);
+  /* The card's classes are written anew at each fill (className), so the header's cut reads the field's class. */
+  assert.match(PAGE, /const open = !!entry\.askOneTab && !entry\.askFolded && !card\.querySelector\('\.q-field\.q-has-preview'\)/, 'its one header is not cut away');
+  assert.doesNotMatch(PAGE, /entry\.el\.classList\.add\('q-has-preview'\)/, 'no class on the card, which its next fill would take away');
+  const LOOK_CSS = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'claude-look.css'), 'utf8');
+  assert.match(LOOK_CSS, /\.question\.cc-ask \.q-field\.q-has-preview \{\s*display: flex;\s*flex-direction: column;/, 'on a narrow page one column, the preview under the options');
+  assert.match(LOOK_CSS, /@media \(min-width: 576px\) \{\s*body\[data-look="panel"\] \.question\.cc-ask \.q-field\.q-has-preview \{\s*display: grid;\s*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 3fr\);\s*column-gap: 12px;/, 'from 576px two columns, two fifths for the question and its options, three for the preview, as the panel lays them');
+  assert.match(LOOK_CSS, /\.q-field\.q-has-preview > legend \{\s*float: left;/, 'the question floated into the grid, so that it stands in the first column');
+  assert.match(LOOK_CSS, /\.question\.cc-ask \.q-preview \{[^}]*border: 1px solid var\(--vscode-editorWidget-border, transparent\);[^}]*background: var\(--vscode-textCodeBlock-background/, 'the preview a box of its own, as the panel draws it');
+  assert.match(LOOK_CSS, /\.question\.settled \.q-preview \{\s*display: none;/, 'and the answered row shows the answer alone, as the panel\'s does');
 });
