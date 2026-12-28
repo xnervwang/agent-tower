@@ -18,10 +18,14 @@
  *                                      (agentTower.temporaryConversations.deleteAfterMinutes, 1 to 1440; absent, 10);
  *                                      `removeOneTimeAfterDays` the days a one-time task stays once it has run or was
  *                                      missed (agentTower.chat.scheduledTasksRemoveOneTimeAfterDays; 0 keeps them;
- *                                      absent, or not a whole number of days, is REMOVE_DAYS)
+ *                                      absent, or not a whole number of days, is REMOVE_DAYS); `commands` whether tasks
+ *                                      that run a command run (agentTower.chat.scheduledCommands; absent, as an earlier
+ *                                      build writes it, is off)
  *   tasks/<id>.json                    a task's definition
  *   tasks/<id>.state.json              its state
  *   tasks/<id>.runs/<slot>-<n>.json    one record per run, the latest RUNS_KEPT kept
+ *   tasks/<id>.runs/<slot>-<n>.log     a command task's run's output (src/agent-host/command-run.js), removed with its
+ *                                      record's file when that is pushed out to the history
  *   tasks/<id>.history/<YYYY-MM>.jsonl the records pushed out of those, one line each, in the file of the UTC month the
  *                                      record ended in (below)
  *   tasks/<id>.running/owner.json      the claim of the run under way: the folder made with mkdir is the claim
@@ -66,7 +70,7 @@
 const fs = require('fs');
 const path = require('path');
 const { writeAtomic } = require('../files');
-const { FORMAT, writerStamp } = require('./format');
+const { FORMAT, BASE_FORMAT, formatOf, writerStamp } = require('./format');
 
 const RUNS_KEPT = 200;
 /* The minutes a scheduled task's temporary conversation is kept once its turn has ended, when the windows gave none, as
@@ -88,21 +92,32 @@ const LINE_KEY = /^\{"k":"(\d{1,16}-\d{1,6})"/;
 /* A month file is some megabytes for a task that runs every minute; one far larger is not one of them. */
 const MONTH_MAX = 512 * 1024 * 1024;
 const DAY_MS = 24 * 3600e3;
+/* The states of a wake whose message may still go (a later phase's; a record in one keeps its file). */
+const WAKE_HELD = Object.freeze(['queued', 'handing', 'pending', 'held']);
 /* The last instant whose UTC month toISOString() writes with four digits of year. */
 const LAST_MS = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
 
 /* The UTC month of instant `t`, as a month file is named: "2026-12". */
 const monthOf = (t) => new Date(Math.min(Math.max(Number(t) || 0, 0), LAST_MS)).toISOString().slice(0, 7);
 
-/* Record `doc` of slot `slot`, number `n`, as one line of a month file: `k` its name first, then `f`, then its fields
-   but those that are only the files' own (seen, format, writer) and those empty, with `engine` the agent of the
-   conversation it started. */
-function historyLine(slot, n, doc) {
-  const out = { k: `${slot}-${n}`, f: FORMAT, slot, n };
+/* Record `doc` of slot `slot`, number `n`, as one line of a month file in format `f` (its task's): `k` its name first,
+   then `f`, then its fields but those that are only the files' own (seen, format, writer) and those empty, with
+   `engine` the agent of the conversation it started. Of a command's run (`command`), the line keeps what the history
+   shows of it and leaves out the tail of its output and the log's path, which go with the record's file (the log is
+   removed with it); a wake's message is left out the same way. */
+function historyLine(slot, n, doc, f = BASE_FORMAT) {
+  const out = { k: `${slot}-${n}`, f, slot, n };
   for (const [key, v] of Object.entries(doc && typeof doc === 'object' ? doc : {})) {
     if (['k', 'f', 'slot', 'n', 'engine', 'seen', 'format', 'writer'].includes(key) || v === null || v === undefined || v === '' || v === false || v === 0) continue;
     out[key] = v;
   }
+  if (out.command && typeof out.command === 'object') {
+    const c = Object.assign({}, out.command);
+    delete c.tail; delete c.log; delete c.fingerprint;
+    c.logGone = true;
+    out.command = c;
+  }
+  if (out.wake && typeof out.wake === 'object') { const w = Object.assign({}, out.wake); delete w.payload; out.wake = w; }
   const conv = typeof out.conversationKey === 'string' ? out.conversationKey : '';
   if (conv.indexOf(':') > 0) out.engine = conv.slice(0, conv.indexOf(':'));
   return JSON.stringify(out);
@@ -211,7 +226,15 @@ function createStore(opts = {}) {
   const archiveOf = (id) => path.join(archive, `${id}.json`);
   const temps = path.join(root, 'temps');
   const tempsOf = (id) => path.join(temps, `${id}.json`);
-  const stamped = (doc) => Object.assign({}, doc, { format: FORMAT, writer: writerStamp(opts.info, now()) });
+  const stamped = (doc, f) => Object.assign({}, doc, { format: f, writer: writerStamp(opts.info, now()) });
+  /* The format the files of task `id` are written in: its definition's; for a list that outlives the task (archive/,
+     temps/), the one that list was written in. */
+  const formatFor = (id, file) => {
+    const t = readJson(fileOf(id));
+    if (t) return formatOf(t);
+    const was = file ? readJson(file) : null;
+    return was && Number.isInteger(was.format) && was.format >= BASE_FORMAT && was.format <= FORMAT ? was.format : BASE_FORMAT;
+  };
   /* Whether every folder of `dirs` is there as a folder, not a link: reading through a linked folder would read
      elsewhere, which O_NOFOLLOW, for the last part of a path only, does not prevent. */
   const realDirs = (...dirs) => dirs.every((p) => { try { const st = fs.lstatSync(p); return st.isDirectory() && !st.isSymbolicLink(); } catch (_) { return false; } });
@@ -236,7 +259,7 @@ function createStore(opts = {}) {
      removeOneTimeAfterDays, tooNew }, all false when there is none, autostart null while the user has not answered,
      deleteAfterMinutes 10 when not given, the days REMOVE_DAYS unless given. */
   function enabled() {
-    const off = { enabled: false, runInBackground: false, autostart: null, newConversations: false, deleteAfterMinutes: TEMP_MINUTES,
+    const off = { enabled: false, runInBackground: false, autostart: null, newConversations: false, commands: false, deleteAfterMinutes: TEMP_MINUTES,
       removeOneTimeAfterDays: REMOVE_DAYS, tooNew: false };
     const st = (() => { try { return fs.lstatSync(root); } catch (_) { return null; } })();
     if (!st || st.isSymbolicLink() || !st.isDirectory()) return off;
@@ -244,7 +267,7 @@ function createStore(opts = {}) {
     if (!doc) return off;
     if (require('./format').tooNew(doc)) return Object.assign({}, off, { tooNew: true });
     return { enabled: doc.enabled === true, runInBackground: doc.runInBackground !== false, autostart: typeof doc.autostart === 'boolean' ? doc.autostart : null,
-      newConversations: doc.newConversations === true, deleteAfterMinutes: minutesOf(doc.deleteAfterMinutes),
+      newConversations: doc.newConversations === true, commands: doc.commands === true, deleteAfterMinutes: minutesOf(doc.deleteAfterMinutes),
       removeOneTimeAfterDays: Number.isInteger(doc.removeOneTimeAfterDays) && doc.removeOneTimeAfterDays >= 0 && doc.removeOneTimeAfterDays <= 3650 ? doc.removeOneTimeAfterDays : REMOVE_DAYS,
       tooNew: false };
   }
@@ -259,8 +282,8 @@ function createStore(opts = {}) {
   const readable = (id) => ID_RE.test(String(id || '')) && usable();
   const task = (id) => (readable(id) ? readJson(fileOf(id)) : null);
   const state = (id) => (readable(id) ? readJson(stateOf(id)) : null);
-  const putTask = (doc) => { const v = stamped(doc); writeJson(fileOf(checkId(doc.id)), v); return v; };
-  const putState = (id, doc) => { const v = stamped(doc); writeJson(stateOf(checkId(id)), v); return v; };
+  const putTask = (doc) => { const v = stamped(doc, formatOf(doc)); writeJson(fileOf(checkId(doc.id)), v); return v; };
+  const putState = (id, doc) => { const v = stamped(doc, formatFor(checkId(id))); writeJson(stateOf(id), v); return v; };
 
   /* The run records of task `id`, oldest first: [{ slot, n, doc }]. */
   function runs(id) {
@@ -326,7 +349,7 @@ function createStore(opts = {}) {
   function putRun(id, slot, n, doc) {
     checkId(id);
     safeDir(runsOf(id));
-    const v = stamped(doc);
+    const v = stamped(doc, formatFor(id));
     writeJson(path.join(runsOf(id), `${Math.floor(slot)}-${Math.floor(n)}.json`), v);
     prune(id);
     return v;
@@ -339,13 +362,15 @@ function createStore(opts = {}) {
     let over = all.length - keep;
     for (const r of all) {
       if (over <= 0) break;
-      if (r.doc.outcome === 'dispatched') continue;
+      /* A run under way, and one whose result still waits to reach its conversation, keep their files. */
+      if (r.doc.outcome === 'dispatched' || (r.doc.wake && typeof r.doc.wake === 'object' && WAKE_HELD.includes(r.doc.wake.state))) continue;
       try {
         safeDir(historyOf(id));
         const at = Number(r.doc.endedAt) > 0 ? Number(r.doc.endedAt) : Number(r.doc.dispatchedAt) || Number(r.doc.claimedAt) || r.slot;
-        appendLine(path.join(historyOf(id), `${monthOf(at)}.jsonl`), historyLine(r.slot, r.n, r.doc));
+        appendLine(path.join(historyOf(id), `${monthOf(at)}.jsonl`), historyLine(r.slot, r.n, r.doc, formatFor(id)));
       } catch (_) { return; }
       try { fs.unlinkSync(path.join(runsOf(id), `${r.slot}-${r.n}.json`)); } catch (_) { /* another host pushed it out */ }
+      try { fs.unlinkSync(path.join(runsOf(id), `${r.slot}-${r.n}.log`)); } catch (_) { /* none, or gone already */ }
       over--;
     }
   }
@@ -471,7 +496,7 @@ function createStore(opts = {}) {
     if (!list.length) { try { fs.unlinkSync(archiveOf(id)); } catch (_) { /* none */ } return; }
     safeDir(root);
     safeDir(archive);
-    writeJson(archiveOf(id), stamped({ task: id, keys: list }));
+    writeJson(archiveOf(id), stamped({ task: id, keys: list }, formatFor(id, archiveOf(id))));
   }
   /* Adds `keys` to task `id`'s list. */
   const addArchive = (id, keys) => {
@@ -502,7 +527,7 @@ function createStore(opts = {}) {
     if (!list.length) { try { fs.unlinkSync(tempsOf(id)); } catch (_) { /* none */ } return; }
     safeDir(root);
     safeDir(temps);
-    writeJson(tempsOf(id), stamped({ task: id, items: list }));
+    writeJson(tempsOf(id), stamped({ task: id, items: list }, formatFor(id, tempsOf(id))));
   }
 
   return { root, tasks, ready, enabled, ids, task, state, putTask, putState, runs, runsOfSlot, putRun, prune, history, remove, claim, claimOf, heartbeat, release, takeOver,

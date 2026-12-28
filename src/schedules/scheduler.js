@@ -8,7 +8,8 @@
  * the queue they wait in, their claims, records and states, and the requests that change the tasks. The files are
  * store.js's and the times time.js's; what a run does is the `dispatch` it is given.
  *
- * A pass looks at every task of this machine that this build understands (format.js) and whose target is an existing
+ * A pass looks at every task of this machine that this build understands (format.js: of a format it reads, naming no need
+ * it does not know) and whose target is an existing
  * conversation, or a new one in a folder, of an agent this build knows (src/engines/registry.js); tasks of another
  * machine, of a newer format or of an agent not known here are shown and left alone: never run, changed or removed
  * here, and never handed to another agent in its place. A request that names an agent not known here is refused. A
@@ -128,7 +129,7 @@
 const crypto = require('crypto');
 const path = require('path');
 const time = require('./time');
-const { tooNew } = require('./format');
+const { tooNew, unknownNeeds } = require('./format');
 const registry = require('../engines/registry');
 
 /* Whether `engine` is an agent this build knows, and whether the host can, with no window, do what a task of `target`
@@ -286,7 +287,7 @@ function createScheduler(deps = {}) {
   /* A task of a kind this build runs, whether or not its switch is on now. */
   const runnable = (task) => !!(task && task.target && (task.target.kind === 'conversation' || startsNew(task.target)));
   const readOnlyOf = (task, state) => {
-    if (tooNew(task) || tooNew(state)) return 'format-newer';
+    if (tooNew(task) || tooNew(state) || unknownNeeds(task).length) return 'format-newer';
     if (String((task && task.machine) || '') !== machine) return 'machine-other';
     if (!knownAgent(String((task && task.target && task.target.engine) || ''))) return 'agent-unknown';
     return null;

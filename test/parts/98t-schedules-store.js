@@ -14,7 +14,7 @@ const path = require('path');
 module.exports = async ({ eq, note, tmp }) => {
   const S = (f) => require(path.join(__dirname, '..', '..', 'src', 'schedules', f));
   const { createStore, writeJson, RUNS_KEPT } = S('store.js');
-  const { FORMAT, tooNew, writerStamp } = S('format.js');
+  const { BASE_FORMAT, tooNew, writerStamp } = S('format.js');
   const { machineId, machineLabel } = S('machine.js');
   const posix = process.platform !== 'win32';
   const modeOf = (p) => fs.statSync(p).mode & 0o777;
@@ -30,13 +30,13 @@ module.exports = async ({ eq, note, tmp }) => {
   const id = 'a1b2c3d4e5f6';
   store.putTask({ id, revision: 1, name: 'n' });
   const doc = store.task(id);
-  eq([doc.format, Object.keys(doc.writer).sort()], [FORMAT, ['at', 'build', 'installed', 'machine', 'pid', 'procStart', 'version']], 'a written task carries the format and the writer stamp');
+  eq([doc.format, Object.keys(doc.writer).sort()], [BASE_FORMAT, ['at', 'build', 'installed', 'machine', 'pid', 'procStart', 'version']], 'a written task carries the format and the writer stamp');
   eq([doc.writer.build, doc.writer.version, doc.writer.installed, doc.writer.pid, doc.writer.at, doc.writer.machine === machineId()], ['b0123456789a', '9.9.9', 5, process.pid, 1000, true],
     'the stamp names this build, process, time and machine');
   if (posix) eq(modeOf(store.paths.fileOf(id)), 0o600, 'and only the user can read it');
   const own = writerStamp();
   eq([typeof own.build, own.build.length, typeof own.version], ['string', 12, 'string'], 'a stamp made without the build given reads this build\'s');
-  eq([tooNew({ format: 1 }), tooNew({ format: 2 }), tooNew({ format: '1' }), tooNew({ format: 1.5 }), tooNew({}), tooNew(null)], [false, true, true, true, false, false],
+  eq([tooNew({ format: 1 }), tooNew({ format: 3 }), tooNew({ format: '1' }), tooNew({ format: 1.5 }), tooNew({}), tooNew(null)], [false, true, true, true, false, false],
     'a newer format, or one that is not a whole number, is not understood');
 
   /* ── States and runs ── */
@@ -62,11 +62,11 @@ module.exports = async ({ eq, note, tmp }) => {
   eq(store.claimOf(id), undefined, 'and a released one is gone');
 
   /* ── The switch ── */
-  eq(store.enabled(), { enabled: false, runInBackground: false, autostart: null, newConversations: false, deleteAfterMinutes: 10, removeOneTimeAfterDays: 3, tooNew: false },
+  eq(store.enabled(), { enabled: false, runInBackground: false, autostart: null, newConversations: false, commands: false, deleteAfterMinutes: 10, removeOneTimeAfterDays: 3, tooNew: false },
     'with no switch file the tasks are off, a temporary conversation of theirs kept the default 10 minutes');
   const sw = path.join(store.root, 'enabled.json');
   writeJson(sw, { format: 1, writer: {}, enabled: true });
-  eq(store.enabled(), { enabled: true, runInBackground: true, autostart: null, newConversations: false, deleteAfterMinutes: 10, removeOneTimeAfterDays: 3, tooNew: false }, 'the windows\' switch turns them on, the user not yet asked about the entry, those that start a new conversation not');
+  eq(store.enabled(), { enabled: true, runInBackground: true, autostart: null, newConversations: false, commands: false, deleteAfterMinutes: 10, removeOneTimeAfterDays: 3, tooNew: false }, 'the windows\' switch turns them on, the user not yet asked about the entry, those that start a new conversation not');
   writeJson(sw, { format: 1, writer: {}, enabled: true, runInBackground: false });
   eq(store.enabled().runInBackground, false, 'and says when agentTower.chat.runInBackground is off');
   writeJson(sw, { format: 1, writer: {}, enabled: true, autostart: false });
@@ -81,8 +81,8 @@ module.exports = async ({ eq, note, tmp }) => {
   eq(store.enabled().deleteAfterMinutes, 25, 'and how many minutes a temporary conversation of such a task is kept once its turn has ended');
   const minutes = [0, 1441, 2.5, '5'].map((v) => { writeJson(sw, { format: 1, writer: {}, enabled: true, deleteAfterMinutes: v }); return store.enabled().deleteAfterMinutes; });
   eq(minutes, [10, 10, 10, 10], 'a number of minutes that is not a whole one from 1 to 1440 reads as the default 10');
-  writeJson(sw, { format: 2, writer: {}, enabled: true });
-  eq(store.enabled(), { enabled: false, runInBackground: false, autostart: null, newConversations: false, deleteAfterMinutes: 10, removeOneTimeAfterDays: 3, tooNew: true }, 'a switch of a newer format leaves them off');
+  writeJson(sw, { format: 3, writer: {}, enabled: true });
+  eq(store.enabled(), { enabled: false, runInBackground: false, autostart: null, newConversations: false, commands: false, deleteAfterMinutes: 10, removeOneTimeAfterDays: 3, tooNew: true }, 'a switch of a newer format leaves them off');
 
   /* ── The conversations to archive ── */
   eq(store.archiveDue(), [], 'no conversation waits to be archived at first');

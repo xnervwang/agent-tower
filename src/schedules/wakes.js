@@ -19,7 +19,7 @@
  * the same objects otherwise. Window and host both use this; no editor API here.
  */
 const { createStore } = require('./store');
-const { tooNew } = require('./format');
+const { tooNew, unknownNeeds } = require('./format');
 
 const CACHE_MS = 5000;
 /* The engine of a source id, as the conversation host names it in its keys (src/agent-host/module-api.js). */
@@ -45,7 +45,7 @@ function createWakes(deps = {}) {
     for (const id of store.ids()) {
       const task = store.task(id);
       const state = store.state(id);
-      if (!task || !state || tooNew(task) || tooNew(state) || String(task.machine || '') !== machine) continue;
+      if (!task || !state || tooNew(task) || tooNew(state) || unknownNeeds(task).length || String(task.machine || '') !== machine) continue;
       const target = task.target || {};
       if (target.kind !== 'conversation' || typeof target.key !== 'string' || !target.key) continue;
       if (state.status !== 'active') continue;
