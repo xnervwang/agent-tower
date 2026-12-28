@@ -41,8 +41,9 @@ module.exports = async ({ eq, tmp, root }) => {
   {
     const t = await start(() => ({ view: VIEWED }));
     const r = await t.s.list.accountLink('claude-code', 0);
-    eq([r, t.asked, t.opened], [{ usageDialog: VIEWED }, [{ sessionId: 's1' }], []],
-      'View details asks for the dialog\'s figures of the conversation it names and gives them to the page, without opening the conversation\'s chat page');
+    eq([r, t.asked, t.opened], [{ usageDialog: VIEWED, link: { command: DETAILS, args: [{ sessionId: 's1' }] } }, [{ sessionId: 's1' }], []],
+      'View details asks for the dialog\'s figures of the conversation it names and gives them to the page, with the link it was opened by, '
+      + 'without opening the conversation\'s chat page');
   }
   {
     const t = await start(() => null);
