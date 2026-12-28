@@ -661,6 +661,16 @@ function start(context, log, gate, channel, core) {
   const models = createModels({ vscode, listModels: () => backend.listModels(), memo: context.globalState, kept: startKept, log });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });
   subs.push(locks);
+  /* The chat pages' part of the record of the answers sent from Agent Tower's Answer view (src/answer-log.js): a page
+     that sends an answer the Answer view left in its box says so in a file of its own there, and takes that back if the
+     message comes back unsent. Not in Restricted Mode, where the record is not kept. */
+  const answerLog = require('../src/answer-log');
+  const answerLogDir = () => path.join(require('../src/files').sharedHome(), answerLog.DIR);
+  const answerMarks = {
+    sent: (sessionId, sourceOk, text) => (vscode.workspace.isTrusted === false || !answerLog.looksLikeAnswer(text) ? null
+      : answerLog.markSent(answerLogDir(), { sessionId, sourceOk, text, window: windowToken(context.workspaceState, WINDOW_KEY) })),
+    unsent: (mark) => answerLog.unmark(answerLogDir(), mark),
+  };
   /* `made` keeps a session this window has just created until its chat tab opens it. `folders` keeps the folder of each
      listed or forked session, so that opening it starts it there. */
   const made = new Map();
@@ -1436,6 +1446,7 @@ function start(context, log, gate, channel, core) {
       panel,
       extensionUri: context.extensionUri,
       conversation: conv,
+      answerMarks,
       /* The title its opening block shows (src/ui/opening-splash.js): the one the window knows, the conversation's own
          where the window knows none. */
       openingTitle: () => { const snap = manager.snapshot(entry.id); return openingLook(entry.id).title || (snap && snap.named ? plainTitle(snap.title || '') : ''); },

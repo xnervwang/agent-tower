@@ -23,5 +23,29 @@ module.exports = {
     const fits = await answerFits(answer);
     check(fitsWide(fits), 'in the panel\'s half width that line takes at least half the view, and nothing runs past the view\'s edge', fits);
     await look('answer-drafted', { expect: 'The Answer view keeps From the hotfix branch. in the box, and says it was put in the conversation\'s input box at a time, not sent, and to press Enter there. That text runs across the view, on its own lines above the buttons where it does not fit beside them; both buttons are whole, inside the view, and nothing scrolls sideways.' }, pane('agentTower.answer'));
+
+    /* Sent later from that input box by the conversation's chat page in another window, which writes a file of its own
+       beside the record naming the answer: the list and the status line say it was sent from there, within seconds,
+       and the answer's own file, which this window wrote, is as it was. */
+    const dir = path.join(profile.shared, 'answer-log');
+    const readJson = (n) => { try { return JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { return null; } };
+    const entry = fs.readdirSync(dir).filter((n) => /^[0-9a-z]+-[0-9a-f]{8}\.json$/.test(n)).map(readJson)
+      .find((e) => e && e.text === 'From the hotfix branch.' && e.kind === 'drafted');
+    check(!!entry, 'the answer left in the input box is in the shared record as left there', fs.readdirSync(dir));
+    if (!entry) return;
+    const written = fs.readFileSync(path.join(dir, `${entry.id}.json`), 'utf8');
+    const at = Date.now();
+    const mark = { format: 1, id: `${at.toString(36)}-5e575e57`, window: 'page-window', entry: entry.id, sourceId: entry.sourceId, sessionId: entry.sessionId, at, edited: false };
+    fs.writeFileSync(path.join(dir, `${mark.id}.sent.part`), JSON.stringify(mark));
+    fs.renameSync(path.join(dir, `${mark.id}.sent.part`), path.join(dir, `${mark.id}.sent.json`));
+    const went = await until(async () => {
+      const l = await answerLog(answer), s = await answerSays(answer), e = l.items.slice(-1)[0];
+      return !!e && e.text === 'From the hotfix branch.' && /^\d\d:\d\d · Sent from the conversation's input box$/.test(e.when)
+        && /^Sent from the conversation's input box at \d\d:\d\d\.$/.test(s.status) && { l, s, ms: Date.now() - at };
+    }, 15000, 200);
+    check(!!went && went.ms < 6000 && !went.l.items.slice(-1)[0].failed && went.s.text === 'From the hotfix branch.',
+      'once the conversation\'s page in another window sends it from the input box, the list and the status line say it was sent from there, within seconds',
+      went || { list: await answerLog(answer), says: await answerSays(answer) });
+    check(fs.readFileSync(path.join(dir, `${entry.id}.json`), 'utf8') === written, 'and the answer\'s own file is as this window wrote it');
   })(); },
 };
