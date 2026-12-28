@@ -276,6 +276,14 @@
       en: ['Set Chat: Transcript Width to full to fill the tab or panel.'],
       zh: ['把 Chat: Transcript Width 设成 full，对话记录占满整个标签页或面板。'],
       'zh-tw': ['把 Chat: Transcript Width 設成 full，對話記錄佔滿整個分頁或面板。'] }),
+    tip('plugin-install', 'claude.md#claude-codes-dialogs-cards-and-commands', [], {
+      en: ['/plugin install name@marketplace jumps to its install.'],
+      zh: ['输入 /plugin install 插件名@市场，直达安装步骤。'],
+      'zh-tw': ['輸入 /plugin install 外掛名@市集，直達安裝步驟。'] }),
+    tip('codex-spend', 'codex.md#what-depends-on-how-codex-is-signed-in', [], {
+      en: ['Codex\'s /status shows your provider\'s monthly spend.'],
+      zh: ['Codex 的 /status 显示服务商报的本月花费。'],
+      'zh-tw': ['Codex 的 /status 顯示服務商回報的本月花費。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
