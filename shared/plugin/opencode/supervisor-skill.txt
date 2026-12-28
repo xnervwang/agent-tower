@@ -323,10 +323,11 @@ conversations do not count. Call `supervise_archive` with `ids` set to the conve
 separated by spaces, at most 50 at a time; call it again for the rest.
 
 Archiving does what Archive on a row of the session list does: the conversation leaves its group in that list and is
-unpinned, and it can still be opened, run and unarchived. A conversation you observe is not archived; the tool says
-which supervisor leads it. Neither is one that is working, waiting for the user or running background work. The tool
-gives `Archived: ...` or `Not archived: ...: <reason>` for each. Tell the user which conversations were not archived and
-why. Take no further action on them.
+unpinned, and it can still be opened, run and unarchived. It stays in Archived sessions when it is opened, resumed or
+run again; only Unarchive takes it out, and archiving it again says it is in Archived sessions already. A conversation
+you observe is not archived; the tool says which supervisor leads it. Neither is one that is working, waiting for the
+user or running background work. The tool gives `Archived: ...` or `Not archived: ...: <reason>` for each. Tell the
+user which conversations were not archived and why. Take no further action on them.
 
 === list-commands
 When the user asks you in this conversation to change your list, call `supervise_manage`:
