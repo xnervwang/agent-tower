@@ -284,6 +284,10 @@
       en: ['The model deletes its own tasks; yours await your Delete or Keep.'],
       zh: ['模型能直接删它建的定时任务；删你建的先暂停，问你 Delete 或 Keep。'],
       'zh-tw': ['模型能直接刪它建的排程任務；刪你建的先暫停，問你 Delete 或 Keep。'] }),
+    tip('answer-log', 'conversations-panel.md#your-answers', ['workPlan', 'conversationsView'], {
+      en: ['Answer lists each answer you sent and what became of it.'],
+      zh: ['Answer 里列出你对这个问题发过的每条回答，以及它发没发出去。'],
+      'zh-tw': ['Answer 裡列出你對這個問題發過的每則回答，以及它有沒有送出。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

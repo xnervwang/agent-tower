@@ -25,6 +25,7 @@ const folders = require('./folders');
 const sourceIcons = require('./sourceicons');
 const { AnswerView, questionKey } = require('./answer-view');
 const answers = require('./answers');
+const { messagesOf } = require('./answer-log');
 const tempWords = require('./temp-words');
 const messages = require('./messages');
 const { sharedHome, privateDir } = require('./files');
@@ -62,6 +63,9 @@ const REFRESH_MS = 30000;
  * again, a home folder on a network file system, or a file that arrived while no conversation it could go to was open.
  */
 const ANSWER_POLL_MS = 2000;
+/* How long a source has to give a conversation's messages for the Answer view's list of answers (OpenCode's runs a
+   program to read them). */
+const USER_MESSAGES_MS = 20000;
 /* The messages folder is also read on this interval, in case fs.watch() misses a change: well under the 15 seconds
    a request waits for a window to take it (shared/plugin/hooks/messaging.py). */
 const MESSAGE_POLL_MS = 1000;
@@ -1494,6 +1498,16 @@ function create(host, opts = {}) {
       if (!trusted()) { answerView.setRestricted(true); return; }
       if (!q.running && !canTake(q.sourceId, q.sessionId)) { answerStopped(q, text).catch((e) => say('answer: ' + ((e && e.message) || e))); return; }
       sendAnswer(q, text);
+    },
+    /* The user's messages in the question's conversation, from its source's userMessages() (docs/protocol.md), for
+       the list of answers sent to it; null from a source without it, or one that has not answered in time. */
+    history: (q) => {
+      const read = sources.optional(registry.get(q.sourceId), 'userMessages');
+      if (!read || !trusted()) return Promise.resolve(null);
+      let timer = null;
+      const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), USER_MESSAGES_MS); });
+      return Promise.race([Promise.resolve().then(() => read(q.sessionId)).then(messagesOf, () => null), late])
+        .finally(() => clearTimeout(timer));
     },
   });
   const sendAnswer = (q, text, ticket) => {
