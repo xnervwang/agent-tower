@@ -95,10 +95,11 @@ async function run(t) {
       + 'Delete removes it; its conversation stays as it is. Keep lets it run on its schedule again.' : '';
     check(!!note && !!want && note.text.endsWith(want) && note.buttons.join() === 'Delete,Keep',
       `${NAME}: one notification names the conversation as the row does and the task by its number and name, with Delete and Keep`, { note, want });
-    const all = (await k.allNotices()).filter((n) => n.text.includes(ASKED));
-    check(all.length === 1, `${NAME}: only one such notification`, all);
+    /* The picture first, while the toast shows: opening the list of notifications below hides it. */
     await shot('scheduled-model-delete-00-notice', { on: w.page, features: ['scheduled-tasks'], part: NOTICES,
       expect: `A notification at the bottom right with a warning icon: "[<time>] The conversation "<its title>" asked to delete the scheduled task ${row ? row.number : '#<n>'} "Inbox sweep". It did not make that task, so the task is paused until you choose. Delete removes it; its conversation stays as it is. Keep lets it run on its schedule again." with the buttons Delete and Keep. Nothing is cut off.` });
+    const all = (await k.allNotices()).filter((n) => n.text.includes(ASKED));
+    check(all.length === 1, `${NAME}: only one such notification`, all);
     check(await k.pressNotice(ASKED, 'Keep'), `${NAME}: Keep can be pressed`, await k.notices());
     const kept = await k.until(f, (r) => { const x = k.row(r, users); return !!x && x.status !== PAUSED && !!x.next; }, 30000);
     check(!!kept && (store.state(users) || {}).status === 'active' && !(store.state(users) || {}).pausedReason, `${NAME}: Keep puts it back running, with its next run`,
