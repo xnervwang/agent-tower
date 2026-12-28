@@ -97,6 +97,12 @@
  *                 agentTower.chat.runInBackground has them by default (the window reloaded to turn it on
  *                 before each and off after), and read each moment into <side>-ask.json, with
  *                 whether the log is at its end
+ *   ends          in a new conversation with Focus view on, the stand-in's ends turn for each case    —
+ *                 (ENDS.cases; fewer with AGENT_TOWER_CHAT_CC_PROBE_ENDS_CASES): commands, a read, a
+ *                 plan and a question that fail, are refused by auto mode, are declined or stopped
+ *                 (Escape), alone and mixed; each turn's folded row read into <side>-ends.json: its
+ *                 words, classes and data attributes, and its dot read from a picture of it, filled
+ *                 or a ring and its colour
  *   keys          Ctrl+Escape and Meta+Escape to an editor and back, Ctrl+N and Meta+N on a tab      C6.04 C6.05
  *   keys-side     Ctrl+Escape and Meta+Escape with the page in the side bar                          C6.04 (side bar)
  *   focusview     Ctrl+Alt+F on the page, twice                                                      C6.06 C8.02
@@ -1879,6 +1885,204 @@ async function askWaitRun(P, tag, away) {
   }
 }
 
+/* ── Focus view's folded row of each way a turn's calls can end (ends) ── */
+
+const ENDS = TURNS.ENDS;
+/* The cases ends plays, in order; AGENT_TOWER_CHAT_CC_PROBE_ENDS_CASES names fewer. */
+const endsCases = () => {
+  const want = String(process.env.AGENT_TOWER_CHAT_CC_PROBE_ENDS_CASES || '').split(',').map((s) => s.trim()).filter((s) => ENDS.cases[s]);
+  return want.length ? want : Object.keys(ENDS.cases);
+};
+/* The pixels of a PNG as Playwright writes one, 8 bits a channel, RGB or RGBA, not interlaced: { width, height, at(x, y) }
+   giving [r, g, b]; null for any other kind. */
+function pngPixels(buf) {
+  const zlib = require('zlib');
+  let p = 8, width = 0, height = 0, depth = 0, kind = 0, laced = 0;
+  const data = [];
+  while (p + 8 <= buf.length) {
+    const len = buf.readUInt32BE(p);
+    const type = buf.toString('ascii', p + 4, p + 8);
+    const body = buf.subarray(p + 8, p + 8 + len);
+    if (type === 'IHDR') { width = body.readUInt32BE(0); height = body.readUInt32BE(4); depth = body[8]; kind = body[9]; laced = body[12]; }
+    else if (type === 'IDAT') data.push(body);
+    else if (type === 'IEND') break;
+    p += 12 + len;
+  }
+  if (depth !== 8 || (kind !== 2 && kind !== 6) || laced) return null;
+  const bpp = kind === 6 ? 4 : 3;
+  const raw = zlib.inflateSync(Buffer.concat(data));
+  const stride = width * bpp;
+  const px = Buffer.alloc(height * stride);
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const cur = px.subarray(y * stride, (y + 1) * stride);
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? cur[x - bpp] : 0, b = prev[x], c = x >= bpp ? prev[x - bpp] : 0;
+      let v = line[x];
+      if (filter === 1) v += a;
+      else if (filter === 2) v += b;
+      else if (filter === 3) v += (a + b) >> 1;
+      else if (filter === 4) { const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      cur[x] = v & 255;
+    }
+    prev = cur;
+  }
+  return { width, height, at: (x, y) => { const i = y * stride + x * bpp; return [px[i], px[i + 1], px[i + 2]]; } };
+}
+/* The dot in a picture of the left end of a folded row (`scale` image pixels to a CSS pixel): the leftmost patch of
+   pixels unlike the picture's commonest colour that is about a dot's size, not counting a column as tall as the
+   picture (a rail through it). { filled, colour, size, ground }: filled when its middle is unlike the ground, its
+   colour then its middle's, else the patch's mean; null when there is no such patch. */
+function dotIn(img, scale) {
+  const key = (c) => c.join(',');
+  const counts = new Map();
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) { const k = key(img.at(x, y)); counts.set(k, (counts.get(k) || 0) + 1); }
+  const ground = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+  const unlike = (c) => Math.abs(c[0] - ground[0]) + Math.abs(c[1] - ground[1]) + Math.abs(c[2] - ground[2]) > 60;
+  const on = Array.from({ length: img.height }, (_, y) => Array.from({ length: img.width }, (__, x) => unlike(img.at(x, y))));
+  for (let x = 0; x < img.width; x++) {
+    let n = 0;
+    for (let y = 0; y < img.height; y++) if (on[y][x]) n++;
+    if (n >= img.height * 0.85) for (let y = 0; y < img.height; y++) on[y][x] = false;
+  }
+  const seen = on.map((r) => r.map(() => false));
+  const patches = [];
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+    if (!on[y][x] || seen[y][x]) continue;
+    const todo = [[x, y]];
+    seen[y][x] = true;
+    const cells = [];
+    while (todo.length) {
+      const [cx, cy] = todo.pop();
+      cells.push([cx, cy]);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx >= 0 && ny >= 0 && nx < img.width && ny < img.height && on[ny][nx] && !seen[ny][nx]) { seen[ny][nx] = true; todo.push([nx, ny]); }
+      }
+    }
+    const xs = cells.map((c) => c[0]), ys = cells.map((c) => c[1]);
+    const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    const w = (box.x1 - box.x0 + 1) / scale, h = (box.y1 - box.y0 + 1) / scale;
+    if (w >= 4 && w <= 12 && h >= 4 && h <= 12 && Math.abs(w - h) <= 2.5) patches.push({ box, cells, w, h });
+  }
+  if (!patches.length) return null;
+  const d = patches.sort((a, b) => a.box.x0 - b.box.x0)[0];
+  const mx = Math.round((d.box.x0 + d.box.x1) / 2), my = Math.round((d.box.y0 + d.box.y1) / 2);
+  const middle = [[0, 0], [1, 0], [-1, 0]].map(([dx, dy]) => img.at(Math.min(img.width - 1, Math.max(0, mx + dx)), my + dy));
+  const filled = middle.every(unlike);
+  const mean = [0, 1, 2].map((i) => Math.round(d.cells.reduce((s, [x, y]) => s + img.at(x, y)[i], 0) / d.cells.length));
+  const colour = filled ? middle[0] : mean;
+  return { filled, colour: `rgb(${colour.join(', ')})`, size: [Number(d.w.toFixed(1)), Number(d.h.toFixed(1))], ground: `rgb(${ground.join(', ')})` };
+}
+/* In the page: the last of Focus view's folded rows that holds calls, marked with data-ccp-endfold: its words (Agent
+   Tower's .focus-words), its classes and data attributes, and how many such rows there are. A row of hidden steps alone
+   ("1 hidden step", such as Agent Tower's back in plan mode after a plan sent back) is passed over. */
+function endsFold() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  for (const x of document.querySelectorAll('[data-ccp-endfold]')) x.removeAttribute('data-ccp-endfold');
+  const rows = [...document.querySelectorAll('[data-testid="focus-fold-row"], [class*="focusFoldRow_"], #log .focus-line')].filter(shown)
+    .filter((e, i, all) => !all.some((o) => o !== e && o.contains(e)));
+  const steps = /^\s*(\S+\s+)?\d+ hidden steps?\s*$/;
+  const e = [...rows].reverse().find((r) => !steps.test(tidy((r.querySelector('.focus-words') || r).innerText))) || rows[rows.length - 1];
+  if (!e) return { rows: 0 };
+  e.setAttribute('data-ccp-endfold', '');
+  e.scrollIntoView({ block: 'center' });
+  const cls = String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className || '');
+  return { rows: rows.length, words: tidy((e.querySelector('.focus-words') || e).innerText), cls,
+    data: [...e.attributes].filter((a) => a.name.startsWith('data-') && a.name !== 'data-ccp-endfold').map((a) => `${a.name}=${a.value}`) };
+}
+/* Reads the last folded row after case `c` into <side>-ends.json, with its dot read from a picture of the row's left
+   end (<side>-ends-<c>-dot.png), and pictures the page. */
+async function endsRead(P, c) {
+  await P.settle(2500);
+  const fold = await P.frame.evaluate(endsFold).catch((e) => ({ error: e.message }));
+  await sleep(400);
+  let dot = null;
+  try {
+    const h = await P.frame.$('[data-ccp-endfold]');
+    const b = h ? await h.boundingBox() : null;
+    if (b) {
+      const clip = { x: Math.max(0, b.x - 30), y: b.y, width: 56, height: Math.max(8, Math.min(30, b.height)) };
+      const buf = await P.t.page.screenshot({ clip });
+      fs.mkdirSync(P.dir, { recursive: true });
+      fs.writeFileSync(path.join(P.dir, `${P.side}-ends-${c}-dot.png`), buf);
+      const img = pngPixels(buf);
+      dot = img ? dotIn(img, img.width / clip.width) : { error: 'not a picture this reads' };
+    }
+  } catch (e) { dot = { error: e.message }; }
+  P.endsOut = P.endsOut || {};
+  P.endsOut[c] = { at: new Date().toISOString(), steps: ENDS.cases[c], ...fold, dot };
+  fs.writeFileSync(path.join(P.dir, `${P.side}-ends.json`), JSON.stringify(P.endsOut, null, 1));
+  P.note('ends fold', { case: c, words: fold && fold.words, dot });
+  await P.snap(`ends-${c}`);
+}
+/* In the page: marks with data-ccp-hit the smallest element shown whose words are a plan card's No answer. */
+function markPlanNo() {
+  for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
+  const no = /^(\d\s*)?No, keep planning$/;
+  const all = [...document.querySelectorAll('button, [role="option"], [role="radio"], [role="button"], label, li, div, span')]
+    .filter((e) => e.getClientRects().length > 0 && no.test(String(e.innerText || '').replace(/\s+/g, ' ').trim()));
+  const e = all.find((x) => !all.some((o) => o !== x && x.contains(o)));
+  if (!e) return false;
+  (e.closest('button, [role="option"], [role="radio"], [role="button"], label') || e).setAttribute('data-ccp-hit', '');
+  return true;
+}
+/* Declines what waits for the user in a step: a command's or a question's with Escape, the focus in the message box;
+   a plan's with a click on its No answer, as its review shows the plan elsewhere, Escape when there is none. */
+async function endsDecline(P, step) {
+  if (step === 'plan') {
+    if (!(await P.waitText('No, keep planning', 20000))) return false;
+    await sleep(1200);
+    if (await P.frame.evaluate(markPlanNo).catch(() => false)) {
+      await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('ends: the plan\'s No answer did not take the click', { error: e.message }));
+      await sleep(1500);
+    }
+    if (await P.frame.evaluate(markPlanNo).catch(() => false)) { await P.box(); await P.key('Escape'); P.note('ends: plan declined with Escape', {}); }
+    await sleep(1500);
+    return true;
+  }
+  const sign = step === 'deny' ? ENDS.deny.command : ENDS.question.question;
+  if (!(await P.waitText(sign, 20000))) return false;
+  await sleep(1200);
+  await P.box();
+  await P.key('Escape');
+  await sleep(1500);
+  return true;
+}
+/* ends: each case a turn of its own with Focus view on; what waits declined and the long command stopped with Escape;
+   the turn's folded row then read. */
+async function endsRun(P) {
+  if (!(await P.open('empty'))) return;
+  const view = { focus: false };
+  try {
+    await askFocus(P, view, true);
+    for (const c of endsCases()) {
+      const steps = ENDS.cases[c];
+      await P.box();
+      await P.send(`[turn:cc-probe] ends ${c}`);
+      let ok = true;
+      for (const s of steps) {
+        if (s === 'deny' || s === 'plan' || s === 'ask') ok = (await endsDecline(P, s)) && ok;
+        else if (s === 'stop') {
+          if (!(await P.waitText('Running a command', 20000))) { ok = false; continue; }
+          await sleep(1500);
+          await P.box();
+          await P.key('Escape');
+          await sleep(3500);
+        }
+      }
+      if (steps[steps.length - 1] !== 'stop' && !(await P.waitText(`Finished the ${c} case.`, 25000))) ok = false;
+      if (!ok) P.note('ends: the case did not play through', { case: c });
+      await endsRead(P, c);
+    }
+  } finally {
+    if (view.focus) await askFocus(P, view, false).catch(() => {});
+  }
+}
+
 const PROBES = {
   longmsg: { place: 'mid', items: ['C1.01'], run: async (P) => {
     if (!(await P.open('empty'))) return;
@@ -2741,6 +2945,7 @@ const PROBES = {
     await sleep(800);
     return !!(await X.refind('', 15000));
   }) },
+  ends: { place: 'mid', items: [], ms: 900000, run: endsRun },
   'askwait-close': { place: 'mid', items: [], ms: 600000, before: askBefore, after: askAfter, run: (P) => askWaitRun(P, 'closed', async (X) => {
     const id = await askId(X);
     await exec(X.t, 'workbench.action.closeAllEditors');

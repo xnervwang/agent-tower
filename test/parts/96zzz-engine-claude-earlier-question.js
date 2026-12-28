@@ -117,6 +117,17 @@ module.exports = async ({ eq, tmp, root }) => {
     [[['ask:toolu_e2', 'accept', { q0: 'notes.txt', q1: ['lint', 'tests'] }]], true],
     'one the user answered since in the panel\'s words is answered with those answers, before that message');
 
+  /* Stopped while the question waited, the program has written records of its own after the call, as Claude Code
+     2.1.358 writes them: the last prompt, its request's route and its costs, none of them the user's message. */
+  const own = [JSON.stringify({ type: 'last-prompt', lastPrompt: 'Go.', leafUuid: uuid(), sessionId: SID }),
+    JSON.stringify({ type: 'api-request-route', provider: 'bedrock', credential: 'cloud', sessionId: SID }),
+    JSON.stringify({ type: 'cost-state', sessionId: SID, startTime: at, totalCostUSD: 0.01, totalAPIDuration: 1200, totalAPIDurationWithoutRetries: 1200, totalDuration: 1500,
+      totalToolDuration: 0, totalLinesAdded: 0, totalLinesRemoved: 0, hasUnknownModelCost: false, modelUsage: {} })];
+  fs.writeFileSync(file, `${[typed('Go.'), call('toolu_e4'), ...own].join('\n')}\n`);
+  evs = await H.historyOf(file);
+  eq(evs.filter((e) => e.type === 'question').map((e) => [e.requestId, e.blocking, e.earlier, e.settled]), [['ask:toolu_e4', false, true, undefined]],
+    'one followed only by the program\'s own records, as a stopped program leaves it, still waits for an answer again');
+
   /* ---------- answered on its card ---------- */
   fs.writeFileSync(file, `${[typed('Go.'), call('toolu_e3')].join('\n')}\n`);
   const log = [];
