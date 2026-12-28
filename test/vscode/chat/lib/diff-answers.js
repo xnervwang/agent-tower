@@ -63,7 +63,7 @@ async function run(t) {
   check(allowed.asked && allowed.button && allowed.closed && /^Allowed in this project/.test(allowed.said || '') && written === 'yes',
     "Allow in This Project in the diff's title bar allows the request, closes the diff and writes the file", { ...allowed, written });
   await shot('diff-03-answered', { features: ['diff title bar answers'], part: EDITOR,
-    expect: 'The conversation after the two requests: the write of deny-me.txt has a row ending "· Denied"; the write of project-ok.txt has no row of its own for its request, its write row is done, and the reply says project-ok.txt now holds yes.' });
+    expect: 'The conversation after the two requests: the write of deny-me.txt has a row ending "· Denied"; the write of project-ok.txt has no row of its own for its request, its write row is done, and the reply says project-ok.txt now holds yes. The page\'s header is the conversation\'s title, which the stand-in OpenCode makes of the first message\'s first 60 characters, so it stops at "contai" with no ellipsis, the header having room for more.' });
 
   /* Where the focus goes back to while a request waits, then once it is answered. */
   const DENY = '#log .permission:not(.settled) .perm-actions > button[data-decision="deny"]';
