@@ -242,6 +242,8 @@ function noteParts(text) {
     return s;
   };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  /* `e` holding a note's words, with their places to break (noteParts()). */
+  const worded = (e, text) => { for (const x of noteParts(text)) e.append(x.wbr ? document.createElement('wbr') : document.createTextNode(x.text)); return e; };
   const button = (cls, title, ...kids) => { const b = el('button', cls); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.append(...kids); return b; };
   const setText = (e, text) => { if (e.textContent !== text) e.textContent = text; };
   const themeColor = (id) => (id ? `var(--vscode-${String(id).replace(/\./g, '-')})` : '');
@@ -618,8 +620,6 @@ function noteParts(text) {
       (model.temps || []).map((c) => [c.key, c.text]), !!model.restricted, light(), logos ? logos.version : 0]);
     if (notes._sig === sig) return;
     notes._sig = sig;
-    /* `e` holding the note's words, with their places to break (noteParts()). */
-    const worded = (e, text) => { for (const x of noteParts(text)) e.append(x.wbr ? document.createElement('wbr') : document.createTextNode(x.text)); return e; };
     const lines = (model.problems || []).map((p) => worded(el('div', 'sl-note sl-warn'), p.text));
     for (const n of model.notices || []) {
       const line = el('div', 'sl-note sl-notice');
