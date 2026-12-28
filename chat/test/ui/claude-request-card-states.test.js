@@ -34,9 +34,9 @@ test('in a high contrast theme the stop button of a Claude Code page is clay wit
   assert.match(r, /color: #faf9f5;/);
 });
 
-test('a turn whose last row is a call you stopped has no Interrupted row, on a Claude Code page only', () => {
+test('a turn whose last row is a call you stopped has no Interrupted row, on a Claude Code page only, unless Focus view folds that row', () => {
   assert.match(PAGE, /if \(item\.reason !== 'aborted' \|\| stoppedCallEnds\(item\.turn\)\) \{/);
-  assert.match(PAGE, /function stoppedCallEnds\(turn\) \{\n\s*const ends = hook\('stoppedLastCall'\);\n\s*return !!ends && ends\(turn\);/);
+  assert.match(PAGE, /function stoppedCallEnds\(turn\) \{\n\s*const ends = hook\('stoppedLastCall'\);\n\s*return !!ends && ends\(turn\) && !focusFolds\(turn\);/);
   assert.equal(pageHook({ AGENT: 'OpenCode' })('stoppedLastCall'), null, 'a Claude Code page alone');
   const at = PAGE.indexOf('function stoppedLastCall(turn) {');
   assert.ok(at >= 0);

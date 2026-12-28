@@ -103,6 +103,14 @@
  *                 (Escape), alone and mixed; each turn's folded row read into <side>-ends.json: its
  *                 words, classes and data attributes, and its dot read from a picture of it, filled
  *                 or a ring and its colour
+ *   stops         in a new conversation with Focus view on, the stand-in's ends turn for each case of    —
+ *                 STOPS_CASES (fewer with AGENT_TOWER_CHAT_CC_PROBE_STOPS_CASES): stopped while a command
+ *                 runs or the model writes (Escape), while a command's or a question's request waits
+ *                 (the stop button), a request declined, and a turn that ends as any does after them;
+ *                 each Interrupted row read into <side>-stops.json once its turn has ended, then all
+ *                 again, with the stopped command's folded row opened and folded again, and with Focus
+ *                 view off (stopRows(): the case it is under, the lines above and below it, its parent,
+ *                 classes, ink and size, and its dot read from a picture)
  *   keys          Ctrl+Escape and Meta+Escape to an editor and back, Ctrl+N and Meta+N on a tab      C6.04 C6.05
  *   keys-side     Ctrl+Escape and Meta+Escape with the page in the side bar                          C6.04 (side bar)
  *   focusview     Ctrl+Alt+F on the page, twice                                                      C6.06 C8.02
@@ -2052,6 +2060,37 @@ async function endsDecline(P, step) {
   await sleep(1500);
   return true;
 }
+/* Plays the steps of ends case `c`, sent as a turn: what waits declined (deny, plan, ask, denystop) with Escape or a
+   click, the turn stopped with Escape while a command runs (stop) or the model writes (speak), and with the stop
+   button while a request waits (waitstop, askstop). False when a step did not play through. */
+async function endsPlay(P, c) {
+  const steps = ENDS.cases[c];
+  await P.box();
+  await P.send(`[turn:cc-probe] ends ${c}`);
+  let ok = true;
+  for (const s of steps) {
+    if (s === 'deny' || s === 'plan' || s === 'ask' || s === 'denystop') ok = (await endsDecline(P, s === 'denystop' ? 'deny' : s)) && ok;
+    else if (s === 'stop' || s === 'speak') {
+      if (!(await P.waitText(s === 'stop' ? 'Running a command' : ENDS.speaking.slice(0, 40), 20000))) { ok = false; continue; }
+      await sleep(1500);
+      await P.box();
+      await P.key('Escape');
+      await sleep(3500);
+    } else if (s === 'waitstop' || s === 'askstop') {
+      if (!(await P.waitText(s === 'waitstop' ? ENDS.deny.command : ENDS.question.question, 20000))) { ok = false; continue; }
+      await sleep(1200);
+      const stop = await P.waitControl({ sel: 'button[title^="Stop"], button[aria-label^="Stop"], #send.stop, .stop-btn', prefer: 'lowest' });
+      P.note('stops: stop button', { case: c, stop });
+      if (stop) await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('stops: the stop button did not take the click', { case: c, error: e.message }));
+      else ok = false;
+      await sleep(3500);
+    }
+  }
+  const last = steps[steps.length - 1];
+  if (!['stop', 'speak', 'waitstop', 'askstop', 'denystop'].includes(last) && !(await P.waitText(`Finished the ${c} case.`, 25000))) ok = false;
+  if (!ok) P.note('ends: the case did not play through', { case: c });
+  return ok;
+}
 /* ends: each case a turn of its own with Focus view on; what waits declined and the long command stopped with Escape;
    the turn's folded row then read. */
 async function endsRun(P) {
@@ -2060,24 +2099,159 @@ async function endsRun(P) {
   try {
     await askFocus(P, view, true);
     for (const c of endsCases()) {
-      const steps = ENDS.cases[c];
-      await P.box();
-      await P.send(`[turn:cc-probe] ends ${c}`);
-      let ok = true;
-      for (const s of steps) {
-        if (s === 'deny' || s === 'plan' || s === 'ask') ok = (await endsDecline(P, s)) && ok;
-        else if (s === 'stop') {
-          if (!(await P.waitText('Running a command', 20000))) { ok = false; continue; }
-          await sleep(1500);
-          await P.box();
-          await P.key('Escape');
-          await sleep(3500);
-        }
-      }
-      if (steps[steps.length - 1] !== 'stop' && !(await P.waitText(`Finished the ${c} case.`, 25000))) ok = false;
-      if (!ok) P.note('ends: the case did not play through', { case: c });
+      await endsPlay(P, c);
       await endsRead(P, c);
     }
+  } finally {
+    if (view.focus) await askFocus(P, view, false).catch(() => {});
+  }
+}
+
+/* ── the Interrupted row after a stopped turn (stops) ── */
+
+/* The cases stops plays, in order; AGENT_TOWER_CHAT_CC_PROBE_STOPS_CASES names fewer. */
+const STOPS_CASES = ['stop', 'speak', 'ok-speak', 'wait-stop', 'ask-stop', 'deny-end', 'fail-cmd'];
+const stopsCases = () => {
+  const want = String(process.env.AGENT_TOWER_CHAT_CC_PROBE_STOPS_CASES || '').split(',').map((s) => s.trim()).filter((s) => STOPS_CASES.includes(s));
+  return want.length ? want : STOPS_CASES;
+};
+/* In the page: each element shown whose own words are "Interrupted" alone (the smallest such), marked with
+   data-ccp-stop="<n>", in the log's order: the case of the message above it ("[turn:cc-probe] ends <case>"), the words
+   of its parent and of the nearest line drawn above it and below it, its tag and classes and its parent's, its box, and
+   its ink, size and weight; and the words of the messages of the cases, in order. */
+function stopRows() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  /* The messages in the log: those in the scrolled box that holds most of them, none in a fixed or sticky box (the
+     page's title, a message pinned over the log). */
+  const caseMessages = (list) => {
+    const fixed = (e) => { for (let x = e; x; x = x.parentElement) { const p = getComputedStyle(x).position; if (p === 'fixed' || p === 'sticky') return true; } return false; };
+    const scroller = (e) => { for (let x = e.parentElement; x; x = x.parentElement) { const s = getComputedStyle(x); if (/(auto|scroll)/.test(s.overflowY) && x.scrollHeight > x.clientHeight + 4) return x; } return null; };
+    const flow = list.filter((e) => !fixed(e));
+    const by = new Map();
+    for (const e of flow) { const s = scroller(e); if (s) by.set(s, (by.get(s) || 0) + 1); }
+    const log = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
+    return (log ? flow.filter((e) => scroller(e) === log[0]) : flow).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+  };
+  for (const x of document.querySelectorAll('[data-ccp-stop]')) x.removeAttribute('data-ccp-stop');
+  const sent = /^\[turn:cc-probe\] ends (\S+)$/;
+  const all = [...document.querySelectorAll('body *')].filter((e) => !['SCRIPT', 'STYLE', 'TEXTAREA'].includes(e.tagName));
+  const leaf = (re) => all.filter((e) => re.test(tidy(e.innerText)) && shown(e)).filter((e, i, list) => !list.some((o) => o !== e && e.contains(o)));
+  const msgs = caseMessages(leaf(sent)).map((e) => ({ e, c: sent.exec(tidy(e.innerText))[1], top: e.getBoundingClientRect().top }));
+  /* Shown text lines, each with its box, for the lines above and below a row. */
+  const lines = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const t = tidy(n.textContent);
+    if (!t || !n.parentElement || !shown(n.parentElement) || ['SCRIPT', 'STYLE'].includes(n.parentElement.tagName)) continue;
+    const r = document.createRange();
+    r.selectNodeContents(n);
+    const b = r.getBoundingClientRect();
+    if (b.width > 0 && b.height > 0) lines.push({ t, top: b.top, bottom: b.bottom, left: b.left });
+  }
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const rows = leaf(/^Interrupted$/).map((e, i) => {
+    e.setAttribute('data-ccp-stop', String(i));
+    const b = e.getBoundingClientRect();
+    const cs = getComputedStyle(e);
+    const above = lines.filter((l) => l.bottom <= b.top + 1 && l.t !== 'Interrupted').sort((x, y) => y.bottom - x.bottom)[0];
+    const below = lines.filter((l) => l.top >= b.bottom - 1).sort((x, y) => x.top - y.top)[0];
+    const under = msgs.filter((m) => m.top < b.top).pop();
+    const p = e.parentElement;
+    const cls = (x) => String(x && x.className && x.className.baseVal !== undefined ? x.className.baseVal : (x && x.className) || '');
+    return { n: i, case: under ? under.c : '', tag: e.tagName.toLowerCase(), cls: cls(e), parentCls: cls(p), parent: tidy(p && p.innerText).slice(0, 160),
+      above: above ? above.t.slice(0, 120) : '', below: below ? below.t.slice(0, 120) : '',
+      box: { left: r1(b.left), top: r1(b.top), width: r1(b.width), height: r1(b.height) }, aboveGap: above ? r1(b.top - above.bottom) : null,
+      ink: cs.color, size: cs.fontSize, weight: cs.fontWeight, line: cs.lineHeight };
+  });
+  return { rows, messages: msgs.map((m) => m.c) };
+}
+/* In the page: marks with data-ccp-hit the folded row of case `c`'s turn: the first Focus view row after the message
+   of that case and before the next message, once that message has been brought to the log's top, where a page that
+   draws only the turns in view draws its turn. */
+async function markCaseFold(c) {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && e.getClientRects().length > 0;
+  const sent = /^\[turn:cc-probe\] ends (\S+)$/;
+  /* The messages in the log, as stopRows() takes them, in their order down the page. */
+  const fixed = (e) => { for (let x = e; x; x = x.parentElement) { const p = getComputedStyle(x).position; if (p === 'fixed' || p === 'sticky') return true; } return false; };
+  const scroller = (e) => { for (let x = e.parentElement; x; x = x.parentElement) { const s = getComputedStyle(x); if (/(auto|scroll)/.test(s.overflowY) && x.scrollHeight > x.clientHeight + 4) return x; } return null; };
+  const messages = () => {
+    const flow = [...document.querySelectorAll('body *')].filter((e) => sent.test(tidy(e.innerText)) && shown(e)).filter((e, i, list) => !list.some((o) => o !== e && e.contains(o)))
+      .filter((e) => !fixed(e));
+    const by = new Map();
+    for (const e of flow) { const s = scroller(e); if (s) by.set(s, (by.get(s) || 0) + 1); }
+    const log = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
+    return (log ? flow.filter((e) => scroller(e) === log[0]) : flow).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+  };
+  for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
+  const mine = messages().find((e) => sent.exec(tidy(e.innerText))[1] === c);
+  if (!mine) return false;
+  mine.scrollIntoView({ block: 'start' });
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  const all = messages();
+  const at = all.findIndex((e) => sent.exec(tidy(e.innerText))[1] === c);
+  if (at < 0) return false;
+  const from = all[at].getBoundingClientRect().top;
+  const to = all[at + 1] ? all[at + 1].getBoundingClientRect().top : Infinity;
+  const folds = [...document.querySelectorAll('[data-testid="focus-fold-row"], [class*="focusFoldRow_"], #log .focus-line')].filter(shown)
+    .filter((e, i, list) => !list.some((o) => o !== e && o.contains(e)))
+    .filter((e) => { const t = e.getBoundingClientRect().top; return t > from && t < to; });
+  if (!folds.length) return false;
+  folds[0].setAttribute('data-ccp-hit', '');
+  folds[0].scrollIntoView({ block: 'center' });
+  return true;
+}
+/* Reads every Interrupted row into <side>-stops.json under `label`, each with its dot read from a picture of its left
+   end (<side>-stops-<label>-<n>-dot.png), and pictures the page. */
+async function stopsRead(P, label) {
+  await P.settle(2500);
+  const got = await P.frame.evaluate(stopRows).catch((e) => ({ error: e.message, rows: [] }));
+  for (const row of got.rows || []) {
+    try {
+      const h = await P.frame.$(`[data-ccp-stop="${row.n}"]`);
+      if (!h) continue;
+      await h.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      await sleep(300);
+      const b = await h.boundingBox();
+      if (!b) continue;
+      const clip = { x: Math.max(0, b.x - 30), y: b.y, width: 50, height: Math.max(8, Math.min(30, b.height)) };
+      const buf = await P.t.page.screenshot({ clip });
+      fs.mkdirSync(P.dir, { recursive: true });
+      fs.writeFileSync(path.join(P.dir, `${P.side}-stops-${label}-${row.n}-dot.png`), buf);
+      const img = pngPixels(buf);
+      row.dot = img ? dotIn(img, img.width / clip.width) : { error: 'not a picture this reads' };
+    } catch (e) { row.dot = { error: e.message }; }
+  }
+  P.stopsOut = P.stopsOut || {};
+  P.stopsOut[label] = { at: new Date().toISOString(), ...got };
+  fs.writeFileSync(path.join(P.dir, `${P.side}-stops.json`), JSON.stringify(P.stopsOut, null, 1));
+  P.note('stops read', { label, messages: got.messages, rows: (got.rows || []).map((r) => ({ case: r.case, above: r.above, parent: r.parent.slice(0, 60), cls: r.cls, ink: r.ink, size: r.size, dot: r.dot })) });
+  await P.snap(`stops-${label}`);
+}
+/* stops: in a new conversation with Focus view on, each case of STOPS_CASES a turn of its own (endsPlay), each read
+   once it has ended; then all read again, the stopped command's folded row opened and read, folded again; then Focus
+   view turned off and all read; each page's log pictured at each. */
+async function stopsRun(P) {
+  if (!(await P.open('empty'))) return;
+  const view = { focus: false };
+  try {
+    await askFocus(P, view, true);
+    for (const c of stopsCases()) {
+      await endsPlay(P, c);
+      await stopsRead(P, `${c}-live`);
+    }
+    await stopsRead(P, 'on');
+    if (stopsCases().includes('stop') && await P.frame.evaluate(markCaseFold, 'stop').catch(() => false)) {
+      await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('stops: the fold did not take the click', { error: e.message }));
+      await sleep(1500);
+      await stopsRead(P, 'on-open');
+      if (await P.frame.evaluate(markCaseFold, 'stop').catch(() => false)) await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch(() => {});
+      await sleep(1500);
+      await stopsRead(P, 'on-folded');
+    } else P.note('stops: no folded row for the stop case', {});
+    await askFocus(P, view, false);
+    await stopsRead(P, 'off');
   } finally {
     if (view.focus) await askFocus(P, view, false).catch(() => {});
   }
@@ -2946,6 +3120,7 @@ const PROBES = {
     return !!(await X.refind('', 15000));
   }) },
   ends: { place: 'mid', items: [], ms: 900000, run: endsRun },
+  stops: { place: 'mid', items: [], ms: 900000, run: stopsRun },
   'askwait-close': { place: 'mid', items: [], ms: 600000, before: askBefore, after: askAfter, run: (P) => askWaitRun(P, 'closed', async (X) => {
     const id = await askId(X);
     await exec(X.t, 'workbench.action.closeAllEditors');

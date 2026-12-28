@@ -272,7 +272,19 @@ const ASKROWS = Object.freeze({
  *   stop      a command that runs until the probe stops the turn (the interrupt), which ends stopped while it ran
  *   plan      a plan to approve (ExitPlanMode), which the probe declines
  *   ask       a question (AskUserQuestion), which the probe declines
- * A declined step goes on to the next, as the model goes on after a denial it can work around.
+ *   speak     the model writes ENDS.speaking and goes on writing until the probe stops the turn; it ends as the program
+ *             ends a turn stopped while the model writes: the message "[Request interrupted by user]" and a result
+ *             whose terminal reason is aborted_streaming
+ *   waitstop  a command that asks for permission, the turn stopped while it waits (the stop button): the request is
+ *             withdrawn, the call ends with the program's words for a call it did not run, marked stopped_before_run,
+ *             and the turn with the message INTERRUPT and a result whose terminal reason is aborted_tools
+ *   askstop   a question, the turn stopped while it waits: the request is withdrawn, the call ends with INTERRUPT as
+ *             its error, and the turn as waitstop's
+ *   denystop  a command that asks for permission, which the probe declines; an answer that asks to interrupt ends the
+ *             turn as the program ends one the user's answer stopped (the words for a call it did not run, INTERRUPT,
+ *             aborted_tools), one that does not goes on as `deny` does
+ * A declined step goes on to the next, as the model goes on after a denial it can work around. With CLAUDE_STAND_IN_LOG
+ * set, the answer to each request goes to that log as a line { pid, ends, step, answered }.
  */
 const ENDS = Object.freeze({
   opening: 'I will work through the steps.',
@@ -286,6 +298,8 @@ const ENDS = Object.freeze({
   blockedOutput: 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: deploying is outside what the task asked for. If you have other tasks that don\'t depend on this action, continue working on those.',
   deny: Object.freeze({ command: 'rm -rf build/output', description: 'Clear the build output' }),
   long: Object.freeze({ command: 'npm run test:e2e', description: 'Run the end-to-end tests' }),
+  speaking: 'The parser splits each file once, and I am now writing up how the split could stream instead',
+  speakStopped: '[Request interrupted by user]',
   plan: '1. Split the parser into a module of its own.\n2. Add tests for each rule.',
   question: Object.freeze({ question: 'Which branch should the changelog cover?', header: 'Branch', multiSelect: false,
     options: Object.freeze([Object.freeze({ label: 'main', description: 'Everything merged since the last release' }),
@@ -295,6 +309,7 @@ const ENDS = Object.freeze({
     'deny-ask': ['ask'], 'fail-blocked': ['fail', 'blocked'], 'blocked-deny': ['blocked', 'deny'], 'fail-deny': ['fail', 'deny'],
     'deny-ask-cmd': ['deny', 'ask'], 'blocked-ask': ['blocked', 'ask'], 'fail-stop': ['fail', 'stop'], 'deny-stop': ['deny', 'stop'],
     'blocked-plan': ['blocked', 'plan'],
+    speak: ['speak'], 'ok-speak': ['ok', 'speak'], 'wait-stop': ['waitstop'], 'ask-stop': ['askstop'], 'deny-end': ['denystop'],
   }),
 });
 const DENIED = "The user doesn't want to proceed with this tool use.";
@@ -702,6 +717,25 @@ async function play(ctx, words) {
       const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : DENIED;
       failed(id, said, `Error: ${said}`);
     };
+    const logged = (step, answer) => {
+      if (!process.env.CLAUDE_STAND_IN_LOG) return;
+      try { fs.appendFileSync(process.env.CLAUDE_STAND_IN_LOG, `${JSON.stringify({ pid: process.pid, ends: which, step, at: Date.now(), answered: answer })}\n`); } catch (_) { /* no log */ }
+    };
+    /* The turn's end once the user's answer or the stop ended it: the message INTERRUPT and aborted_tools. */
+    const stoppedEnd = () => {
+      const note = { role: 'user', content: [{ type: 'text', text: INTERRUPT }] };
+      ctx.out({ type: 'user', message: note, parent_tool_use_id: null, ...ctx.base() });
+      ctx.keep({ type: 'user', message: note });
+      ctx.end('', { subtype: 'error_during_execution', is_error: true, stop_reason: 'tool_use', terminal_reason: 'aborted_tools' });
+    };
+    /* A call the program did not run, its request answered no or withdrawn: `ended` its call_ended, if any. */
+    const notRun = (id, said, ended) => {
+      const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: said, is_error: true }] };
+      ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: 'User rejected tool use',
+        tool_result_meta: [{ id, non_execution_kind: 'user-rejected', ...(ended ? { call_ended: ended } : {}) }] });
+      ctx.keep({ type: 'user', message, toolUseResult: 'User rejected tool use', toolDenialKind: 'user-rejected', toolDenialBeforeRun: true,
+        ...(ended ? { toolCallEnded: ended } : {}) });
+    };
     for (let i = 0; i < steps.length; i++) {
       const step = steps[i];
       const id = ctx.id('toolu');
@@ -746,6 +780,41 @@ async function play(ctx, words) {
         ctx.out({ type: 'user', message: note, parent_tool_use_id: null, ...ctx.base() });
         ctx.keep({ type: 'user', message: note });
         ctx.end('', { subtype: 'error_during_execution', is_error: true, stop_reason: 'tool_use', terminal_reason: 'aborted_tools' });
+        return;
+      } else if (step === 'speak') {
+        stopNow = false;
+        ctx.answer([...lead, { type: 'text', text: ENDS.speaking }], 'end_turn');
+        if (!stopNow) await new Promise((resolve) => { wake = resolve; });
+        wake = null;
+        const note = { role: 'user', content: [{ type: 'text', text: ENDS.speakStopped }] };
+        ctx.out({ type: 'user', message: note, parent_tool_use_id: null, ...ctx.base() });
+        ctx.keep({ type: 'user', message: note });
+        ctx.end('', { subtype: 'error_during_execution', is_error: true, stop_reason: null, terminal_reason: 'aborted_streaming' });
+        return;
+      } else if (step === 'waitstop' || step === 'denystop') {
+        stopNow = false;
+        use('Bash', ENDS.deny);
+        const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input: ENDS.deny, tool_use_id: id });
+        logged(step, answer);
+        if (answer && answer.behavior === 'allow') { ran(id, ''); continue; }
+        const stops = stopNow || (answer && answer.cancelled === true);
+        if (!stops && !(answer && answer.interrupt === true)) { declined(id, answer); continue; }
+        notRun(id, answer && typeof answer.message === 'string' && answer.message ? answer.message : DECLINED, stops ? 'stopped_before_run' : '');
+        stoppedEnd();
+        return;
+      } else if (step === 'askstop') {
+        stopNow = false;
+        const input = { questions: [ENDS.question] };
+        use('AskUserQuestion', input);
+        const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input, tool_use_id: id });
+        logged(step, answer);
+        const given = answer && answer.behavior === 'allow' && answer.updatedInput && answer.updatedInput.answers ? answer.updatedInput.answers : null;
+        if (given) { ctx.result(id, answerWords([ENDS.question], given).words, { questions: [ENDS.question], answers: given }); continue; }
+        if (!stopNow && !(answer && (answer.cancelled === true || answer.interrupt === true))) { declined(id, answer); continue; }
+        const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: INTERRUPT, is_error: true }] };
+        ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base() });
+        ctx.keep({ type: 'user', message, toolUseResult: `Error: ${INTERRUPT}` });
+        stoppedEnd();
         return;
       }
     }

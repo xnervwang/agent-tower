@@ -13,8 +13,11 @@
  *       questions; a turn whose question was declined, Focus view still on: its line has the grey ring of a declined
  *       call, not the warning dot; Focus view off with Ctrl+Alt+F at the end of the log: the log stays at its end;
  *  AL2b with Focus view on, a turn with a command declined and one stopped while it ran: its line counts only the
- *       declined one among the commands tried and has the ring; a turn whose plan is sent back to planning: its line
- *       says "1 tool call · 1 failed" with the warning dot, the count not in red;
+ *       declined one among the commands tried and has the ring, and the row after it is the turn's Interrupted row,
+ *       which stays after the Collapse row once the line is opened; a turn whose command's request is stopped with
+ *       the stop button: its line "1 tool call · 1 stopped", then the Interrupted row; a turn whose plan is sent back
+ *       to planning: its line says "1 tool call · 1 failed" with the warning dot, the count not in red; Focus view
+ *       off, the two stopped turns have no Interrupted row, their calls' rows ending in Stopped and Interrupted;
  *   AL3 in the secondary side bar, narrower: the preview under the options and the header over the card; with the
  *       focus in its message box, Ctrl+Alt+F turns Focus view on and off, Ctrl+Alt+Up and Down go to your message
  *       before and after, and Ctrl+Esc goes back to the file editor.
@@ -86,6 +89,38 @@ function markLook([card, spec]) {
   if (!el) return false;
   el.setAttribute('data-al-hit', '');
   return true;
+}
+
+/* In the page: for the last Focus view line whose words are `words`, the first row shown after it, and once the line is
+   open the first shown after its Collapse row, each its classes and words; with data-al-line on the line. Null when
+   there is no such line. */
+function afterLine(words) {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+  for (const x of document.querySelectorAll('[data-al-line]')) x.removeAttribute('data-al-line');
+  const lines = [...document.querySelectorAll('#log .focus-line')].filter(shown).filter((l) => tidy((l.querySelector('.focus-words') || l).textContent) === words);
+  const line = lines[lines.length - 1];
+  if (!line) return null;
+  line.setAttribute('data-al-line', '');
+  const next = (from) => { let x = from.nextElementSibling; while (x && !shown(x)) x = x.nextElementSibling; return x; };
+  const say = (x) => (x ? { cls: String(x.className), words: tidy(x.textContent).slice(0, 80) } : null);
+  let end = null;
+  for (let x = line.nextElementSibling; x && !(x.classList.contains('msg') && x.classList.contains('user')); x = x.nextElementSibling) {
+    if (x.classList.contains('focus-end')) { end = x; break; }
+  }
+  return { open: line.classList.contains('open'), next: say(next(line)), afterEnd: end && shown(end) ? say(next(end)) : null };
+}
+/* In the page: how many Interrupted rows are shown between your message whose words are `words` (the last such) and
+   your next message. */
+function stopRowsAfter(words) {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+  const users = [...document.querySelectorAll('#log .msg.user')].filter((m) => tidy(m.textContent).includes(words));
+  const from = users[users.length - 1];
+  if (!from) return -1;
+  let n = 0;
+  for (let x = from.nextElementSibling; x && !(x.classList.contains('msg') && x.classList.contains('user')); x = x.nextElementSibling) if (x.classList.contains('interrupted-row') && shown(x)) n += 1;
+  return n;
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, folder, root } */
@@ -235,6 +270,39 @@ async function run(t) {
     let line = v.lines[v.lines.length - 1];
     check(!!line && line.words === 'Tried to run a command · 1 declined · 1 stopped' && line.state === 'declined',
       'AL2b: a command declined and one stopped: the line counts only the declined one among the commands tried, with the ring, as Claude Code\'s panel draws it', v.lines.slice(-2));
+    /* The turn ends with the stopped command, which its line folds away: the Interrupted row follows the line, and once
+       the line is opened the Collapse row, as on Claude Code's panel. */
+    const STOPPED_LINE = 'Tried to run a command · 1 declined · 1 stopped';
+    let after = await until(async () => { const a = await f.evaluate(afterLine, STOPPED_LINE).catch(() => null); return a && a.next && /\binterrupted-row\b/.test(a.next.cls) ? a : null; }, 5000, 200)
+      || await f.evaluate(afterLine, STOPPED_LINE).catch(() => null);
+    check(!!after && !after.open && !!after.next && /\binterrupted-row\b/.test(after.next.cls) && after.next.words === 'Interrupted',
+      'AL2b: the turn ends with the command stopped while it ran, folded on its line: the row after the line is Interrupted, as Claude Code\'s panel ends a stopped turn in Focus view', after);
+    await f.click('[data-al-line]', { timeout: 5000 }).catch(() => {});
+    after = await until(async () => { const a = await f.evaluate(afterLine, STOPPED_LINE).catch(() => null); return a && a.open && a.afterEnd ? a : null; }, 5000, 200)
+      || await f.evaluate(afterLine, STOPPED_LINE).catch(() => null);
+    check(!!after && after.open && !!after.afterEnd && /\binterrupted-row\b/.test(after.afterEnd.cls) && after.afterEnd.words === 'Interrupted',
+      'AL2b: its line opened, the stopped command shown, the Interrupted row stays, after the Collapse row', after);
+    /* The turn is the log's last: at the log's end its rows, the Collapse row and the Interrupted row are in view. */
+    await f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = l.scrollHeight; });
+    await sleep(600);
+    await shot('claude-ask-look-05-stopped-open', { features: ['claude-ask-look'], part: C.EDITOR,
+      expect: 'Focus view on, the last turn\'s line "Tried to run a command · 1 declined · 1 stopped" opened: under it the two Bash rows of the turn, the first ending in "Declined", the second in "Stopped", then a row "Collapse", then a row "Interrupted" with a small hollow grey ring. Not: "Interrupted" between the Bash rows and "Collapse", or no "Interrupted" row.' });
+    await f.click('[data-al-line]', { timeout: 5000 }).catch(() => {});
+    after = await until(async () => { const a = await f.evaluate(afterLine, STOPPED_LINE).catch(() => null); return a && !a.open ? a : null; }, 5000, 200)
+      || await f.evaluate(afterLine, STOPPED_LINE).catch(() => null);
+    check(!!after && !after.open && !!after.next && /\binterrupted-row\b/.test(after.next.cls), 'AL2b: folded again, the Interrupted row is again the row after the line', after);
+    /* A command whose request is still waiting when the stop button is pressed: its line, then the Interrupted row. */
+    await f.fill('#input', '');
+    await C.send(f, '[turn:cc-probe] ends wait-stop');
+    if (await until(() => f.evaluate(() => !!document.querySelector('#log .permission:not(.settled)')).catch(() => false), 20000, 300)) {
+      await sleep(1200);
+      await C.tap(f, '#stop');
+    }
+    v = await until(async () => { const x = await read(f); const l = x.lines[x.lines.length - 1]; return x.status === 'idle' && l && l.words === '1 tool call · 1 stopped' ? x : null; }, 30000, 300) || await read(f);
+    after = await until(async () => { const a = await f.evaluate(afterLine, '1 tool call · 1 stopped').catch(() => null); return a && a.next && /\binterrupted-row\b/.test(a.next.cls) ? a : null; }, 5000, 200)
+      || await f.evaluate(afterLine, '1 tool call · 1 stopped').catch(() => null);
+    check(!!after && !!after.next && /\binterrupted-row\b/.test(after.next.cls) && after.next.words === 'Interrupted',
+      'AL2b: a command\'s request stopped with the stop button while it waited: the line "1 tool call · 1 stopped", then the Interrupted row, as on Claude Code\'s panel', { after, lines: v.lines.slice(-2) });
     await f.fill('#input', '');
     await C.send(f, '[turn:cc-probe] ends deny-plan');
     const planNo = await until(() => f.evaluate(() => [...document.querySelectorAll('.permission:not(.settled) button, .permission:not(.settled) [role="option"]')]
@@ -253,6 +321,12 @@ async function run(t) {
     await shot('claude-ask-look-04-ended-lines', { features: ['claude-ask-look'], part: C.EDITOR,
       expect: 'Focus view on: a line "Tried to run a command · 1 declined · 1 stopped" with a hollow grey ring, and later a line "1 tool call · 1 failed" with a pale yellow dot and "1 failed" in the ordinary grey of the line, not red.' });
     await focusKey(f, false);
+    /* Focus view off, the two stopped turns end with their calls' rows, Stopped and Interrupted, and no row after them. */
+    const ends = await until(async () => {
+      const n = [await f.evaluate(stopRowsAfter, '[turn:cc-probe] ends deny-stop').catch(() => -1), await f.evaluate(stopRowsAfter, '[turn:cc-probe] ends wait-stop').catch(() => -1)];
+      return n[0] === 0 && n[1] === 0 ? n : null;
+    }, 5000, 200) || [await f.evaluate(stopRowsAfter, '[turn:cc-probe] ends deny-stop').catch(() => -1), await f.evaluate(stopRowsAfter, '[turn:cc-probe] ends wait-stop').catch(() => -1)];
+    check(ends[0] === 0 && ends[1] === 0, 'AL2b: Focus view off, the turns whose last call was stopped have no Interrupted row, their calls\' rows ending in Stopped and Interrupted, as on Claude Code\'s panel', { ends });
     await closeTab(id);
     id = '';
 

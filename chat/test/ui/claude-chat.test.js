@@ -223,7 +223,7 @@ test('a turn whose last row is a call you stopped ends with no Interrupted row o
     const turnLast = new Map();
     const nodes = new Map();
     const hook = hooksOf(agent, { turnLast, nodes });
-    const stoppedCallEnds = new Function('hook', `${fnSrc('stoppedCallEnds')}return stoppedCallEnds;`)(hook);
+    const stoppedCallEnds = new Function('hook', 'focusFolds', `${fnSrc('stoppedCallEnds')}return stoppedCallEnds;`)(hook, () => false);
     const call = { item: { kind: 'tool', id: 'c1', name: 'Bash', state: 'error', outcome: 'interrupted', cut: true } };
     nodes.set('c1', call);
     turnLast.set(1, call);
@@ -237,6 +237,48 @@ test('a turn whose last row is a call you stopped ends with no Interrupted row o
     assert.equal(stoppedCallEnds(3), false, 'a reply');
     assert.equal(stoppedCallEnds(4), false, 'no row');
   }
+});
+
+test("in Focus view a turn whose last call you stopped keeps its Interrupted row while that call is in a run, folded or shown, as on the panel", () => {
+  for (const agent of PAGES) {
+    const turnLast = new Map();
+    const nodes = new Map();
+    const hook = hooksOf(agent, { turnLast, nodes });
+    const at = { focusMarked: false, focusRunOf: new Map() };
+    const make = new Function('hook', 'turnLast', 'at', `${fnSrc('stoppedCallEnds')}${fnSrc('focusFolds').replace(/focusMarked/g, 'at.focusMarked').replace(/focusRunOf/g, 'at.focusRunOf')}return stoppedCallEnds;`);
+    const stoppedCallEnds = make(hook, turnLast, at);
+    const call = { item: { kind: 'tool', id: 'c1', name: 'Bash', state: 'error', outcome: 'interrupted', cut: true } };
+    nodes.set('c1', call);
+    turnLast.set(1, call);
+    turnLast.set(2, { item: { kind: 'permission', id: 'p1', toolItem: 'c1' } });
+    const claude = agent === 'Claude Code';
+    const now = () => [stoppedCallEnds(1), stoppedCallEnds(2)];
+    assert.deepEqual(now(), [claude, claude], `${agent}: Focus view off, the call's row ends the turn`);
+    at.focusMarked = true;
+    assert.deepEqual(now(), [claude, claude], `${agent}: Focus view on, the rows not yet in a run`);
+    at.focusRunOf = new Map([['c1', 'c1'], ['p1', 'c1']]);
+    assert.deepEqual(now(), [false, false], `${agent}: the call, or the request standing for it, in a run: the turn ends with its Interrupted row`);
+    at.focusMarked = false;
+    assert.deepEqual(now(), [claude, claude], `${agent}: Focus view off again`);
+  }
+  assert.match(fnSrc('focusFolds'), /return focusMarked && !!last && !!last\.item && focusRunOf\.has\(last\.item\.id\);/,
+    'a run of Focus view, whether it is folded or shown (focusRunOf holds the rows of every run)');
+  assert.match(fnSrc('focusRuns'), /for \(const id of line\.rows\) runOf\.set\(id, key\);/, 'every run, open or not');
+});
+
+test("each stopped turn's Interrupted row is drawn again as Focus view works out its runs, on a Claude Code page alone", () => {
+  const ordered = [{ item: { kind: 'figures', id: 'f1', reason: 'aborted' } }, { item: { kind: 'figures', id: 'f2', reason: 'endTurn' } },
+    { item: { kind: 'tool', id: 'c1', reason: 'aborted' } }, { item: null }, { item: { kind: 'figures', id: 'f3', reason: 'aborted' } }];
+  for (const agent of PAGES) {
+    const painted = [];
+    const paintStopRows = new Function('ordered', 'paintInterrupted', 'hook', `${fnSrc('paintStopRows')}return paintStopRows;`)(ordered,
+      (e, it) => painted.push([e === ordered.find((x) => x.item === it), it.id]), hooksOf(agent));
+    paintStopRows();
+    assert.deepEqual(painted, agent === 'Claude Code' ? [[true, 'f1'], [true, 'f3']] : [], `${agent}: the figures of each turn you stopped, with their entries, on a Claude Code page`);
+  }
+  const side = fnSrc('renderSide');
+  assert.match(side, /\n {6}placeFocusLines\(out\);\n(?:[^\n]*\n)*? {6}for \(const e of entries\) if \(e\.item\) e\.el\.classList\.toggle\('focus-out', [^\n]*\);\n {6}focusMarked = focusing;\n {6}paintStopRows\(\);\n/,
+    'once the runs are worked out and the rows marked, Focus view on or going off');
 });
 
 test('Bookmark under a reply says the Claude Code panel\'s words on the panel look, and the Codex page\'s own there', () => {
