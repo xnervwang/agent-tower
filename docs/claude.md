@@ -653,6 +653,8 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | `/logout` where it is not available adds a line to the conversation | The line shows under the message box for 8 seconds |
 | **Review PR #<number>** comes from the Claude Code extension | Agent Tower asks `gh pr view` in the conversation's folder |
 | Whether Claude is told a long paste was pasted depends on a switch on Anthropic's side | Agent Tower always tells Claude Code it was pasted |
+| A path dropped from the **Explorer** or an editor tab goes into the message box even when it isn't on the machine where the extension runs | The page leaves that path out and its note names it: [Dragging files onto the page](chat.md#dragging-files-onto-the-page) |
+| A folder dropped from the **Explorer** goes in as `@<folder>` | It goes in as `@<folder>/`, the form **Add to Conversation** uses for a folder |
 
 ## Settings
 
