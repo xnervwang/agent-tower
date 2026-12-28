@@ -115,15 +115,16 @@ async function run(t) {
     /* The folder as VS Code gives it, also as the folder the task was made for: on Windows with its drive letter in lower
        case, which the host's real path has in upper case, and takes for the same folder (folder-key.js sameFolder). */
     const cwd = await call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
-    /* The permission mode as the form and a model's request keep it, the one the conversation is in as the task is made
-       (src/agent-host/schedules.js): OpenCode's conversations run every tool without asking while
-       agentTower.chat.opencode.askPermissions is off, as it is by default. A task kept with none is one made while the
-       mode could not be read, which a run holds back from a conversation that runs every tool without asking. */
     const task = (id, name, extra) => ({ format: FORMAT, writer: writerStamp(), id, revision: 1, name, machine: machineId(), machineLabel: machineLabel(),
       target: { kind: 'conversation', key, engine: 'opencode', sessionId: c.id, cwd, title: 'Scheduled map' }, prompt: PROMPT,
-      schedule: { type: 'cron', cron: '3 9 * * 1-5' }, tz: ZONE, catchUp: true, whenClosed: false, expiresAt: null, permission: { recorded: 'unasked' }, maxRunMinutes: 120,
+      schedule: { type: 'cron', cron: '3 9 * * 1-5' }, tz: ZONE, catchUp: true, whenClosed: false, expiresAt: null, permission: { recorded: '' }, maxRunMinutes: 120,
       trust: { trusted: true, realPath: cwd, at: Date.now() }, createdAt: Date.now(), updatedAt: Date.now(), ...extra });
-    fs.writeFileSync(path.join(tasks, `${MINE}.json`), JSON.stringify(task(MINE, 'Weekday check', { createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at: Date.now() } })), { mode: 0o600 });
+    /* The user's task keeps the permission mode as the form keeps it, the one the conversation is in as the task is made
+       (src/agent-host/schedules.js): OpenCode's conversations run every tool without asking while
+       agentTower.chat.opencode.askPermissions is off, as it is by default. One kept with none is a task made while the
+       mode could not be read, which a run holds back from a conversation that runs every tool without asking. */
+    fs.writeFileSync(path.join(tasks, `${MINE}.json`), JSON.stringify(task(MINE, 'Weekday check', { createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at: Date.now() },
+      permission: { recorded: 'unasked' } })), { mode: 0o600 });
     fs.writeFileSync(path.join(tasks, `${MODEL}.json`), JSON.stringify(task(MODEL, 'Model check', { createdBy: { kind: 'model', key }, approval: { state: 'pending', revision: 1, at: 0 },
       expiresAt: Date.now() + 7 * 86400e3 })), { mode: 0o600 });
     await setting(SETTING, false);
