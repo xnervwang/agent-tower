@@ -143,6 +143,11 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([sup.describe(archived, 'archive').split('\n'), sup.succeeded(archived, 'archive')], [[`Archived: "Fix the build" (${M}).`,
       `Not archived: "Docs pass" (${OTHER}): "Docs pass" is led by "Release supervisor" (${LEAD}); you observe it. To act on it, call supervise_take_lead with key ${OTHER} and ask true.`], false],
     'a line for each, and not all were archived');
+    /* The same call, with the one it leads answered as archived already and no other named. */
+    const already = Object.assign({}, archived, { results: [{ sessionId: M, outcome: 'archived', reason: 'it is in Archived sessions already', title: 'Fix the build' }],
+      local: Object.assign({}, archived.local, { skipped: [] }) });
+    eq([sup.describe(already, 'archive'), sup.succeeded(already, 'archive')], [`Archived: "Fix the build" (${M}): it is in Archived sessions already.`, true],
+      'one archived already is said to be archived, and that it was already, and the call succeeds');
 
     /* transfer */
     const [moved, moveReq] = await ask({ outcome: 'submitted', reason: '', results: [{ key: CXM, title: 'Port the parser', outcome: 'moved', reason: '' }], targetLine: 'It leads it.' },

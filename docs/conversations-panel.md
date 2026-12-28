@@ -75,7 +75,7 @@ The conversation receives `My answer to row N ("<question>"):` with your answer 
 
 You can switch questions and come back to what you typed. While the window stays open, **Answer** keeps drafts for up to 200 questions.
 
-The box clears once the conversation has your answer as a message, unless you've changed the text since sending it. If your answer was only put in the conversation's input box, it stays in the **Answer** box too.
+The box clears once the conversation has your answer as a message, unless you've changed the text since sending it. If your answer was only put in the conversation's input box, it stays in the **Answer** box too, until you send it from that input box on Agent Tower's chat page.
 
 Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` on the [status line](#what-the-status-line-says). If the list is visible, it stays on screen with the same message above the `Your answers` heading; the message appears under the `Row N` line when no answers are listed.
 
@@ -91,8 +91,11 @@ For a stopped conversation, the status reads `Opening the conversation. The answ
 | --- | --- |
 | `Sent at 14:05.` | The conversation has your answer as a message |
 | `Put in the conversation's input box at 14:05, not sent. Press Enter there to send it.` | Your answer waits in the conversation's message box; send it from there |
+| `Sent from the conversation's input box at 14:07.` | You sent the answer from the conversation's input box at that time |
+| `Changed in the conversation's input box and sent from there at 14:07.` | You changed the answer in the conversation's input box, then sent it from there at that time |
 | `Not sent: no VS Code window with this conversation open took it. Copied to the clipboard.` | No window took the answer within 15 seconds; your answer is on the clipboard |
 | `Not sent: <reason>. Copied to the clipboard.` | `<reason>` varies; for a stopped conversation that couldn't open, see the reasons below |
+| `Not sent, and not copied to the clipboard: the row stopped asking this before any window took it.` | The row stopped asking the question before a window accepted your answer, so Agent Tower took the answer back. It stays in the box |
 | `Handed over at 14:05, and whether it arrived is not known. Look in the conversation before sending it again; the answer is kept here.` | A window took it, and no outcome came back. It may still arrive, so it is not copied, and it stays in the box |
 | `Not sent: it could not be handed over. Copied to the clipboard.` | Agent Tower could not pass the answer on to any window; your answer is on the clipboard |
 
@@ -106,19 +109,23 @@ The line above each answer's text shows the time and what happened to the answer
 | --- | --- |
 | `14:05 · Sent` | The conversation has the answer as a message. |
 | `14:05 · In the conversation's input box, not sent` | The answer is waiting in the conversation's input box. Send it from there. |
+| `14:05 · Sent from the conversation's input box` | The answer waited in the conversation's input box, and you sent it from there. |
+| `14:05 · Sent from the conversation's input box, changed there` | You changed the answer in the conversation's input box, then sent it from there. |
 | `14:05 · Not sent; copied to the clipboard` | Your answer didn't reach the conversation and is on your clipboard. You see this line in red for any [status line](#what-the-status-line-says) message that starts with `Not sent`. |
 | `14:05 · Not sent` | The answer didn't reach the conversation and wasn't copied to the clipboard: the window sending it closed first, or the row asked something else before any window took it. |
 | `14:05 · Handed over; whether it arrived is not known` | A window took the answer but didn't report whether it arrived. Look in the conversation. |
 | `14:05 · Not known whether it was sent; the window sending it stopped` | The window sending the answer stopped without saying what became of it. |
 | `14:05 · Sending...` or `14:05 · Opening the conversation...` | Your answer is on its way. |
 
-The list shows only answers you send to this question from **Answer** in any VS Code window on this machine. The sending window saves your answer when you send it and updates the entry each time its status changes. If you send an answer from another window, it appears here within a few seconds. When that window gets the result, the line above the answer changes here within a few seconds. In [Restricted Mode](#restricted-mode), **Answer** doesn't read answers sent from other windows.
+The list for this question shows only answers you send from **Answer**. You can use any VS Code window on this machine. That window saves your answer when you send it and updates the entry each time its status changes. You see each update from another window within a few seconds: the answer appears here after you send it, and the line above it changes after that window gets the result. In [Restricted Mode](#restricted-mode), **Answer** doesn't read answers sent from other windows.
 
-An answer from another window can show any status. If its line reads `Not sent; copied to the clipboard`, that window copied the answer. An answer marked `In the conversation's input box, not sent` keeps that line even after you send it from that box. **Answer** doesn't see what you do in the conversation itself. The list doesn't include what you type in the conversation's own input box, answers a [supervisor](supervisor.md) passes on for you, or messages from another conversation.
+An answer from another window can show any status, and `Not sent; copied to the clipboard` means that window made the copy. With any agent, you can send an answer marked `In the conversation's input box, not sent` on the conversation's Agent Tower chat page. When you send it from the input box, the line above the answer reads `Sent from the conversation's input box` if you leave it unchanged or `Sent from the conversation's input box, changed there` if you edit it there but keep its first line, `My answer to row N ("<question>"):`. Every VS Code window on this machine shows the new status within a few seconds, even if you use **Answer** in one window and send the answer in another.
 
-If you close or reload the sending window before it gets a result, the line changes to `Not sent`, or to `Handed over; whether it arrived is not known` if another window had already taken the answer. If the sending window stops without closing while the answer is pending (for example, if VS Code is killed), the line in other windows changes once 10 minutes have passed since you sent the answer. It reads `Not known whether it was sent; the window sending it stopped`, or `Not sent` if the sending window was still opening the conversation when it stopped.
+The status stays `In the conversation's input box, not sent` for answers with a changed or missing first line and for answers you send from another extension's page. You see that status again if the answer returns to the input box unsent. The list doesn't include what you type in the conversation's own input box, answers a [supervisor](supervisor.md) passes on for you, or messages from another conversation.
 
-When you open the question again after reloading the window or restarting VS Code, the list is still there. It works the same way for Claude Code, Codex, OpenCode and Antigravity conversations and for conversations another extension adds.
+If you close or reload the sending window before it gets a result, the line changes to `Not sent`, or to `Handed over; whether it arrived is not known` if another window had already taken the answer. The sending window can also stop without closing (for example, if VS Code is killed). Other windows then update the line for a pending answer 10 minutes after you send it. If the window is still opening the conversation when it stops, the line reads `Not sent`; otherwise it reads `Not known whether it was sent; the window sending it stopped`.
+
+When you open the question again after reloading the window or restarting VS Code, the list is still there. It works the same way for conversations with Claude Code, Codex, OpenCode or Antigravity and for any that another extension adds.
 
 ## Answer a conversation that is in another window or not running
 
@@ -197,7 +204,7 @@ The **Conversations** and **Answer** views follow VS Code's display language whe
 
 A conversation added by another extension can have a brief and receive suggested answers from a supervisor. You get each feature only if that extension supports it. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 
-Agent Tower keeps one file per answer in `~/.agent-work-plan/answer-log`, in your home folder on the machine where it runs. Each file identifies the conversation, row and question and records your answer's text, when you sent it and what happened to it. On macOS and Linux, only your user account can read the folder. Nothing from these files is sent anywhere else. A Remote-SSH window keeps the files on the remote machine and shares the list only with [windows connected to that machine](known-limits.md#vs-code-windows-on-one-machine). For each of the 200 questions you answered most recently, Agent Tower keeps the latest 100 answers. Each answer stays for up to 30 days. When no row asks a question anymore, Agent Tower removes that question's answers a day after you sent the last one.
+Agent Tower stores answers in your home folder on the machine where it runs. It keeps one file per answer in `~/.agent-work-plan/answer-log`. Each file contains the text of your answer and identifies the conversation, row and question. It also records when you sent the answer and what happened to it. When you send an answer from a conversation's input box, the conversation's chat page adds a small file there that names the answer and says when you sent it. On macOS and Linux, only your user account can read the folder. Nothing from these files is sent anywhere else. A Remote-SSH window keeps the files on the remote machine and shares the list only with [windows connected to that machine](known-limits.md#vs-code-windows-on-one-machine). For the 200 questions you answered most recently, Agent Tower keeps the latest 100 answers per question for up to 30 days. If a question is no longer asked in any row, Agent Tower removes its answers a day after you sent the last one.
 
 ## See also
 

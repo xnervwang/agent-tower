@@ -21,6 +21,12 @@
  * (close()); one that stopped without doing so leaves an answer on its way that will never move, and past STALE_MS it
  * is listed as such.
  *
+ * An answer left in the conversation's input box ('drafted') can be sent from there later, from a chat page of this
+ * extension, which may be in another window than the one that sent the answer. That page does not touch the answer's
+ * file: it writes one of its own beside it, <id>.sent.json, naming the answer, its conversation, when it went and
+ * whether it was changed in the box (markSent()), and the answer is listed as sent from the box. Such a file goes with
+ * the answer it names, or once it is older than KEEP_MS.
+ *
  * No editor API here: the tests load it directly.
  */
 const crypto = require('crypto');
@@ -28,6 +34,8 @@ const fs = require('fs');
 const path = require('path');
 const { usableId } = require('./sources');
 const { privateDir, writeAtomic } = require('./files');
+const { message } = require('./answers');
+const { LANGUAGES, textFor } = require('./conversations-text');
 
 /* The folder in the shared home, and the format of its files. */
 const DIR = 'answer-log';
@@ -57,7 +65,17 @@ const MAX_ROW = 40;
 const KINDS = ['waiting', 'opening', 'submitted', 'drafted', 'notReceived', 'uncertain', 'error', 'withdrawn'];
 const ON_ITS_WAY = ['waiting', 'opening'];
 const NAME = /^([0-9a-z]+-[0-9a-f]{8})\.json$/;
+/* A chat page's word that an answer left in its box was sent from there. */
+const SENT = /^([0-9a-z]+-[0-9a-f]{8})\.sent\.json$/;
+const ID = /^[0-9a-z]+-[0-9a-f]{8}$/;
 const NEWER = Symbol('newer');
+/* The first line of the message the Answer view sends (conversations-text.js answerMessage), in each language: the row
+   and the question are left open. */
+const HEADS = LANGUAGES.map((lang) => {
+  const head = textFor(lang).answerMessage('\u0001', '\u0002', '');
+  const re = head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\u0001', '[^\\n]+?').replace('\u0002', '[\\s\\S]*?');
+  return new RegExp('^' + re);
+});
 
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
@@ -76,6 +94,74 @@ function entryOf(raw, name) {
   return { format: FORMAT, id: raw.id, window: str(raw.window, 64), sourceId: raw.sourceId, sessionId: raw.sessionId,
     row: raw.row.slice(0, MAX_ROW), question: str(raw.question, MAX_QUESTION), since: num(raw.since), text: raw.text.slice(0, MAX_TEXT),
     at: num(raw.at), kind: raw.kind, reason: str(raw.reason, MAX_REASON), done: num(raw.done) };
+}
+
+/* A page's word as a file of `name` holds it: { id, window, entry, sourceId, sessionId, at, edited }, NEWER for one of
+   a newer format, null for one that is not such a word. */
+function markOf(raw, name) {
+  if (!raw || typeof raw !== 'object' || !Number.isInteger(raw.format) || raw.format < 1) return null;
+  if (raw.format > FORMAT) return NEWER;
+  const m = SENT.exec(name);
+  if (!m || raw.id !== m[1] || typeof raw.entry !== 'string' || !ID.test(raw.entry) || !usableId(raw.sourceId) || !usableId(raw.sessionId)
+    || !(num(raw.at) > 0)) return null;
+  return { format: FORMAT, id: raw.id, window: str(raw.window, 64), entry: raw.entry, sourceId: raw.sourceId, sessionId: raw.sessionId,
+    at: num(raw.at), edited: raw.edited === true };
+}
+
+/** Whether `text` begins as a message the Answer view sends does, in any language. */
+function looksLikeAnswer(text) {
+  const t = String(text || '').replace(/\r\n?/g, '\n');
+  return HEADS.some((re) => re.test(t));
+}
+
+/**
+ * A chat page sent `text` from the box of conversation `sessionId`, whose source ids `sourceOk(sourceId)` accepts: if it
+ * is an answer the Answer view left in that box (still 'drafted' in the record of folder `dir`, and not already said to
+ * have gone), writes the file that says it went from there, and resolves with what it wrote, else with null. The text
+ * is that answer when it is the message the Answer view sent (answers.js message()); one that keeps that message's
+ * first line, naming the row and question, with the answer changed, is that answer changed there (`edited`). Of
+ * several, one sent as it was goes before one changed, and the latest before the older. Never rejects.
+ */
+async function markSent(dir, { sessionId, sourceOk = () => true, text, window = '', now = Date.now() } = {}) {
+  try {
+    const sent = String(text || '').replace(/\r\n?/g, '\n').trim();
+    if (!dir || !usableId(sessionId) || !looksLikeAnswer(sent)) return null;
+    let names = [];
+    try { names = await fs.promises.readdir(dir); } catch (_) { return null; }
+    const said = new Set();
+    const left = [];
+    for (const n of names) {
+      const s = SENT.exec(n);
+      if (!s && !NAME.test(n)) continue;
+      let raw;
+      try { raw = JSON.parse(await fs.promises.readFile(path.join(dir, n), 'utf8')); } catch (_) { continue; }
+      if (s) {
+        const k = markOf(raw, n);
+        if (k && k !== NEWER) said.add(k.entry);
+        continue;
+      }
+      const e = entryOf(raw, n);
+      let ours = false;
+      try { ours = !!e && e !== NEWER && e.kind === 'drafted' && e.sessionId === sessionId && sourceOk(e.sourceId) === true; } catch (_) { ours = false; }
+      if (ours) left.push(e);
+    }
+    const latest = (list) => list.filter((e) => !said.has(e.id)).sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1))[0] || null;
+    const same = latest(left.filter((e) => message(e.row, e.question, e.text) === sent));
+    const changed = same ? null : latest(left.filter((e) => (sent + '\n').startsWith(message(e.row, e.question, '').trim() + '\n')));
+    const e = same || changed;
+    if (!e) return null;
+    const mark = { format: FORMAT, id: now.toString(36) + '-' + crypto.randomBytes(4).toString('hex'), window: str(window, 64), entry: e.id,
+      sourceId: e.sourceId, sessionId: e.sessionId, at: now, edited: !same };
+    privateDir(dir);
+    writeAtomic(path.join(dir, mark.id + '.sent.json'), JSON.stringify(mark), 0o600);
+    return mark;
+  } catch (_) { return null; }
+}
+
+/** Takes back `mark`, what markSent() wrote, for a message that came back to its page unsent. */
+function unmark(dir, mark) {
+  if (!dir || !mark || typeof mark.id !== 'string' || !ID.test(mark.id)) return;
+  try { fs.unlinkSync(path.join(dir, mark.id + '.sent.json')); } catch (_) { /* gone already */ }
 }
 
 /*
@@ -118,6 +204,9 @@ class AnswerLog {
     /* What was read of each file in the folder, by name: { mtimeMs, size, entry }, entry null for a file that is not an
        answer and NEWER for one of a newer format. */
     this.files = new Map();
+    /* The pages' words that an answer went from the box, by name: the word, null for a file that is not one, NEWER for
+       one of a newer format. Such a file does not change, so it is read once. */
+    this.marks = new Map();
     this.swept = 0;
   }
 
@@ -127,6 +216,7 @@ class AnswerLog {
     if (!dir || this.dir === dir) return;
     this.dir = dir;
     this.files.clear();
+    this.marks.clear();
     try { privateDir(dir); } catch (e) { this.say(`${dir}: ${(e && e.message) || e}`); }
     for (const e of this.mine.values()) this.write(e);
     this.sweep(null, true);
@@ -171,7 +261,8 @@ class AnswerLog {
 
   /**
    * Reads what changed in the folder since the last read: new files, files of answers that were on their way, and
-   * files gone. Returns whether another window's answers changed. This window's own are not read: memory has them.
+   * files gone. Returns whether another window's answers, or what the pages said of any answer, changed. This window's
+   * own answers are not read: memory has them.
    */
   read() {
     if (!this.dir) return false;
@@ -180,6 +271,16 @@ class AnswerLog {
     let changed = false;
     const seen = new Set();
     for (const n of names) {
+      if (SENT.test(n)) {
+        seen.add(n);
+        if (this.marks.has(n)) continue;
+        let raw;
+        try { raw = JSON.parse(fs.readFileSync(path.join(this.dir, n), 'utf8')); } catch (_) { continue; }
+        const mark = markOf(raw, n);
+        this.marks.set(n, mark);
+        if (mark && mark !== NEWER) changed = true;
+        continue;
+      }
       const m = NAME.exec(n);
       if (!m) continue;
       seen.add(n);
@@ -201,7 +302,29 @@ class AnswerLog {
       this.files.delete(n);
       if (f.entry && f.entry !== NEWER) changed = true;
     }
+    for (const [n, mark] of [...this.marks]) {
+      if (seen.has(n)) continue;
+      this.marks.delete(n);
+      if (mark && mark !== NEWER) changed = true;
+    }
     return changed;
+  }
+
+  /** What a page said of answer `e` ({ id, sourceId, sessionId }), the first of its words: { at, edited }, or null. */
+  boxSent(e) {
+    if (!e) return null;
+    let first = null;
+    for (const mark of this.marks.values()) {
+      if (!mark || mark === NEWER || mark.entry !== e.id || mark.sourceId !== e.sourceId || mark.sessionId !== e.sessionId) continue;
+      if (!first || mark.at < first.at) first = mark;
+    }
+    return first ? { at: first.at, edited: first.edited } : null;
+  }
+
+  /** What a page said of this window's answer `id` (boxSent()). */
+  boxSentOf(id) {
+    const e = this.mine.get(id);
+    return e && e.kind === 'drafted' ? this.boxSent(e) : null;
   }
 
   /* Every answer known: this window's, and the others' as last read. */
@@ -216,7 +339,8 @@ class AnswerLog {
    * latest PER_QUESTION, as [{ id, text, at, kind, reason }]: those sent since it was asked, and one sent to the same
    * words asked before that was still on its way when they were asked again. Another window's answer that stays on its
    * way past STALE_MS is listed as not sent ('withdrawn') when its conversation was still being opened, since it was
-   * never handed over, and as 'lost' when it was.
+   * never handed over, and as 'lost' when it was. One left in the input box that a page says it sent from there is
+   * 'sentFromBox', or 'editedInBox' when it was changed there first.
    */
   answersOf(q) {
     if (!q) return [];
@@ -226,15 +350,17 @@ class AnswerLog {
       if (e.sourceId !== q.sourceId || e.sessionId !== q.sessionId || e.row !== String(q.row) || e.question !== question) continue;
       const stale = !e.done && !this.mine.has(e.id) && now - e.at > STALE_MS;
       if (!(e.at >= since || e.since === since || (e.done ? e.done >= since : !stale))) continue;
-      const kind = stale ? (e.kind === 'opening' ? 'withdrawn' : 'lost') : e.kind;
+      const box = e.kind === 'drafted' ? this.boxSent(e) : null;
+      const kind = stale ? (e.kind === 'opening' ? 'withdrawn' : 'lost') : box ? (box.edited ? 'editedInBox' : 'sentFromBox') : e.kind;
       out.push({ id: e.id, text: e.text, at: e.at, kind, reason: e.reason });
     }
     return out.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)).slice(-PER_QUESTION);
   }
 
   /**
-   * Removes the answers past the limits (expired()), with `asked` as there, at most once in SWEEP_MS unless `force`,
-   * and temporary files a writer left behind. Returns how many files went.
+   * Removes the answers past the limits (expired()), with `asked` as there, at most once in SWEEP_MS unless `force`;
+   * the pages' words about an answer no longer in the folder or older than KEEP_MS; and temporary files a writer left
+   * behind. Returns how many files went.
    */
   sweep(asked = null, force = false) {
     const now = this.now();
@@ -251,6 +377,13 @@ class AnswerLog {
     if (!this.dir) return gone;
     let names = [];
     try { names = fs.readdirSync(this.dir); } catch (_) { names = []; }
+    /* An answer's file is gone only when the limits took it: a page names an answer it read from the folder. */
+    const there = new Set(names);
+    for (const [n, mark] of [...this.marks]) {
+      if (!mark || mark === NEWER || (there.has(mark.entry + '.json') && now - mark.at <= KEEP_MS)) continue;
+      this.marks.delete(n);
+      try { fs.unlinkSync(path.join(this.dir, n)); gone++; } catch (_) { /* another window removed it */ }
+    }
     for (const n of names) {
       if (!n.endsWith('.tmp')) continue;
       try { if (now - fs.statSync(path.join(this.dir, n)).mtimeMs > TMP_MS) { fs.unlinkSync(path.join(this.dir, n)); gone++; } } catch (_) { /* gone */ }
@@ -259,4 +392,5 @@ class AnswerLog {
   }
 }
 
-module.exports = { AnswerLog, expired, entryOf, DIR, FORMAT, PER_QUESTION, QUESTIONS, KEEP_MS, GONE_MS, STALE_MS, SWEEP_MS, KINDS, ON_ITS_WAY };
+module.exports = { AnswerLog, expired, entryOf, markOf, looksLikeAnswer, markSent, unmark, DIR, FORMAT, PER_QUESTION, QUESTIONS, KEEP_MS, GONE_MS,
+  STALE_MS, SWEEP_MS, KINDS, ON_ITS_WAY };

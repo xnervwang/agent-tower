@@ -49,7 +49,7 @@ const { AnswerLog } = require('./answer-log');
 const KEEP_DRAFTS = 200;
 /* The states of an answer on its way, and those of one listed without the colour of a failure. */
 const ON_ITS_WAY = ['waiting', 'opening'];
-const NOT_FAILED = ['submitted', 'drafted', 'uncertain', 'lost', ...ON_ITS_WAY];
+const NOT_FAILED = ['submitted', 'drafted', 'sentFromBox', 'editedInBox', 'uncertain', 'lost', ...ON_ITS_WAY];
 
 /* How a question is named: its source, its conversation and its row. Encoded so that two different triples cannot
    give the same name. */
@@ -376,6 +376,9 @@ class AnswerView {
    * not shown.
    */
   setState(key, state, ticket) {
+    /* One that failed and was not put on the clipboard is withdrawn: the window took it back because its row stopped
+       asking before any window took it (src/views.js finish), and the status line says that, not "copied". */
+    if (['notReceived', 'error'].includes(state.kind) && state.copied === false) state = Object.assign({}, state, { kind: 'withdrawn' });
     /* The record follows the answer's outcome also once the row asks something else: other windows may still show
        what it asked. One that failed before it got a ticket is recorded as it is. */
     if (ticket !== undefined) this.mark(ticket, state);
@@ -424,6 +427,21 @@ class AnswerView {
     }
     this.shownBrief = '';
     const state = this.states.get(q.key);
+    /* An answer left in the input box that its chat page then sent from there, in this window or another (the record's
+       word, answer-log.js), is reported as sent from the box. */
+    let box = null;
+    if (state && state.kind === 'drafted') {
+      try { box = this.log.boxSentOf(this.entries.get(this.tickets.get(q.key))); } catch (_) { box = null; }
+    }
+    /* It was sent, so the box is cleared as for an answer the conversation took, while it still holds what was sent. */
+    if (box) {
+      const text = this.sent.get(q.key);
+      this.sent.delete(q.key);
+      if (text !== undefined && this.drafts.get(q.key) === text) {
+        this.drafts.set(q.key, '');
+        this.view.webview.postMessage({ type: 'clear', key: q.key, text });
+      }
+    }
     const ago = this.age(q.since);
     this.shownAge = ago;
     const hint = this.suggested.get(q.key);
@@ -446,7 +464,8 @@ class AnswerView {
       can: !q.gone && !this.restricted,
       busy: this.sending(q.key),
       notRunning: this.restricted ? t.answerRestricted : q.gone ? t.answerGone : t.answerNotRunning,
-      status: state ? t.answerState(state.kind, this.clock(state.at), state.reason || '') : '',
+      status: box ? t.answerState(box.edited ? 'editedInBox' : 'sentFromBox', this.clock(box.at), '')
+        : state ? t.answerState(state.kind, this.clock(state.at), state.reason || '') : '',
       failed: !!(state && !['submitted', 'drafted', 'waiting', 'opening'].includes(state.kind)),
       log,
     });

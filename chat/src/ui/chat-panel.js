@@ -145,6 +145,11 @@
  *   branch     (turnId) => Promise: Codex's Branch in new chat under a reply ('branch' { itemId }), a new conversation
  *              with everything through that reply's turn, opened in a tab of its own; for a conversation with
  *              forkThrough()
+ *   answerMarks { sent(sessionId, sourceOk, text), unsent(mark) }: the record of the answers sent from Agent Tower's
+ *              Answer view (src/answer-log.js). sent() hears each message the box sends, with whether a source id
+ *              names this conversation, and gives null, or a promise of what it wrote when the message is an answer
+ *              the Answer view left in this box (markSent); unsent() takes that back for a message that comes back
+ *              to the box unsent
  *
  * For a conversation with implementPlan() (Codex's plan mode), 'implementPlan' asks it to carry out the plan it
  * proposed, as Implement this plan? in Codex's panel; 'savePlan' { text } saves a proposed plan as PLAN.md where the
@@ -289,6 +294,9 @@ const KEEP_AHEAD_MS = 2000;
 /* How many of the ids of the messages its page sent from the box a panel keeps (onPageMessage): a page sends one again
    under its id only while the box still holds it, a few seconds after it went. */
 const SENDS_KEPT = 50;
+/* How many answers from the Answer view its box sent a panel keeps (noteAnswerSent): one comes back unsent within a
+   turn or two of going. */
+const ANSWERS_KEPT = 20;
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -1031,6 +1039,10 @@ class ChatPanel {
        src/host/claude-folder-trust.js): '' until asked, then 'trusted' or 'declined'. */
     this.trustGate = opts.trustGate && typeof opts.trustGate.gate === 'function' ? opts.trustGate : null;
     this.trustState = '';
+    /* `answerMarks` (above), and the answers this page's box sent lately with what each made the record say, so that
+       one that comes back unsent can be taken back (giveBack). */
+    this.answerMarks = opts.answerMarks && typeof opts.answerMarks.sent === 'function' ? opts.answerMarks : null;
+    this.answersSent = [];
     this.trustSub = this.trustGate && typeof this.trustGate.onTrusted === 'function'
       ? this.trustGate.onTrusted(() => { if (this.trustState === 'declined') this.afterTrust(this.folderTrusted()); }) : null;
     /* `waitToStart` () => boolean, optional: true while the page is the one the sidebar shows in its empty view, a new
@@ -3732,6 +3744,8 @@ ${files.scripts}
         const sent = { ...msg };
         delete sent[RESEND];
         this.lastSent = { msg: sent, ide, text };
+        /* An answer the Answer view left in this box goes now: the record of answers hears so. */
+        this.noteAnswerSent(text);
         const going = () => (this.conversation.keepsSends === true
           ? this.conversation.send(text, words, { op, before: () => this.saveFirst(op) })
           : this.saveFirst(op).then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, words) : this.conversation.send(text))));
@@ -3739,7 +3753,7 @@ ${files.scripts}
           .then((r) => {
             /* Refused for want of a folder: the page's dialog, with the words back in the box (src/host/send-blocked.js). */
             const blocked = sendBlocked.refusedOf(r);
-            if (blocked) { this.dispatch({ type: 'ui.unsent', text }); this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); return; }
+            if (blocked) { this.dispatch({ type: 'ui.unsent', text }); this.post({ type: 'sendBlocked', ...blocked }); this.post({ type: 'draft', text }); this.dropAnswerSent(text); return; }
             if ((r === null || (r && r.type === 'turnEnd' && (r.reason === 'error' || r.reason === 'aborted'))) && notTaken()) return;
             if (r && r.type === 'turnEnd' && r.error && r.error.message && this.conversation.engine === 'codex' && (this.errorEnds || 0) === errorsBefore) this.showError(new Error(String(r.error.message)));
           })
@@ -4463,10 +4477,33 @@ ${files.scripts}
     return !!c && typeof c.takeBack === 'function';
   }
 
+  /* Tells the record of answers (`answerMarks`) that the box sent `text`; what it wrote, when the text is an answer the
+     Answer view left in the box, is kept for dropAnswerSent(). The last ANSWERS_KEPT are kept. */
+  noteAnswerSent(text) {
+    const id = this.ownConversationId();
+    if (!this.answerMarks || !id || !text) return;
+    let said = null;
+    try { said = this.answerMarks.sent(id, (sourceId) => this.namesThis(sourceId, id), text); } catch (_) { said = null; }
+    if (!said || typeof said.then !== 'function') return;
+    said.catch(() => {});
+    this.answersSent.push({ text, said });
+    if (this.answersSent.length > ANSWERS_KEPT) this.answersSent.shift();
+  }
+
+  /* `text` came back to the box unsent: what the record was told of it, as the last such message, is taken back. */
+  dropAnswerSent(text) {
+    const i = this.answersSent.map((a) => a.text).lastIndexOf(text);
+    if (i < 0) return;
+    const [{ said }] = this.answersSent.splice(i, 1);
+    const marks = this.answerMarks;
+    said.then((mark) => { if (mark && marks && typeof marks.unsent === 'function') marks.unsent(mark); }).catch(() => {});
+  }
+
   /* The words of messages that were not sent go back to the page together, those withdrawn at once in one 'unsent'
      { texts, queued }: the page puts them in an empty message box, or keeps them for Up, and says they were not sent,
      as Claude Code's panel gives back a queued message that was not sent. */
   giveBack(text, queued) {
+    this.dropAnswerSent(text);
     if (this.disposed) return;
     const b = this.unsentBack || (this.unsentBack = { texts: [], queued: false });
     b.texts.push(String(text).slice(0, 200000));

@@ -100,6 +100,21 @@ conversations. Judge them by the same list as the agent map's, and call them **w
 Cards a picture says were dragged by hand may sit anywhere; their lines may cross where the places chosen make it
 unavoidable, and that alone is not wrong.
 
+## Pictures of a list: the Global Conversations tab
+
+The pictures named `global-conversations-*` show the Global Conversations tab, a row for each conversation in groups.
+Judge them against VS Code's own lists and the session list, and call them **wrong** for any of these:
+
+- the columns of the rows not lined up from row to row: icons, states, what it does now or the buttons at different
+  places in two rows of one group;
+- words cut in the middle without an ellipsis, a tag or a button wrapped onto a second line, or two columns' words
+  running into each other;
+- the states not told apart by colour as the picture's expect says, or what waits on the user not in its warning colour;
+- a greyed status without its note, or a note without the greyed status;
+- in the By supervisor view, the supervisor's own row not set apart from the rows it leads (bold, the others indented);
+- the header's chips wrapped under one another while the tab is wide, or the lit chip not in the button colour;
+- the light theme less clean than the dark one: tags or buttons whose borders disappear, or colours that glare.
+
 ## REVIEW.md
 
 ```markdown
