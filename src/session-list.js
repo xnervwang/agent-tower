@@ -2178,7 +2178,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     /* How long a process there has run is said as of now from its start, not as its source said it when it last
        listed the row: a source lists a row again only when something changes or a minute later, and one whose
        background process was stopped not at all. */
-    for (const x of [...r.elsewhere, ...(r.alsoIn || [])]) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of processLines.detailNow(x, now())) where.push(`  ${d}`); }
+    /* A place whose process the lines of the row's processes name (processesSaid, for two or more) has its own line
+       alone, so that its process, start and command are not said twice. */
+    const named = new Set(Array.isArray(r.procs) && r.procs.length > 1 ? r.procs.map((p) => p.pid) : []);
+    for (const x of [...r.elsewhere, ...(r.alsoIn || [])]) {
+      where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`);
+      if (named.has(placePid(x))) continue;
+      for (const d of processLines.detailNow(x, now())) where.push(`  ${d}`);
+    }
     if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
     const deps = depsOf(r);
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
@@ -2210,6 +2217,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* The hover's lines for a conversation open in more than one process: each of them when its source names them,
      else how many. */
+  /* The pid of the process of place `x` of a row's `elsewhere`: its own, or the one its first detail line names, as
+     Codex's places name theirs ("process 4242, started …"); 0 when it names none. */
+  const placePid = (x) => (Number.isInteger(x.pid) && x.pid > 0 ? x.pid
+    : Number((/^(?:process|pid) (\d+)\b/.exec(String((Array.isArray(x.detail) && x.detail[0]) || '')) || [])[1]) || 0);
   const processesSaid = (r, label) => {
     const each = processLines.processLines(label, r.procs, stampOf);
     return each.length ? each : r.processes ? [`Open in ${r.processes} processes at once`] : [];
