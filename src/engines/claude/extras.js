@@ -42,8 +42,10 @@
  *                             back, which the restart would leave unanswered
  *   programRun()              how many programs have run the conversation since the engine took it up, one more as each
  *                             starts: a page that sees it change knows its program was started anew
- *   promptCachingOff()        { tag, text } once the program that runs says that a variable turns prompt caching off
- *                             (program-notes.js cachingOffOf()), null before it says so and once another program starts
+ *   promptCachingOff()        { tag, text } while a variable turns prompt caching off for the program that runs: worded
+ *                             from the variables it reads as it starts (the environment, its channel's and the `env` of
+ *                             the user, project and local settings, program-notes.js cachingOffFrom()), and in the
+ *                             program's words once it says so itself (cachingOffOf()); null when none does
  *   signInExpiresAt()         when the program's sign-in expires, as the last result that said so gave it
  *                             (credential_expires_at, program-notes.js expiresAtOf()); '' before one does
  *   autoMode()                { nudge, noticeSeen, fromDefaultFallback, bypassOffer, available, unavailable,
@@ -90,7 +92,7 @@
  * { toolId, reason } when auto mode's classifier refused a call, as the call's result says; `alwaysDeliver`
  * { scope, paused } when what of "always deliver" is on changes, { scope: '' } once it is off; `promptCachingOff`
  * { tag, text } when the program says prompt caching is off, and { tag: '', text: '' } when the next program starts after
- * one that said so; `signInExpiry` { at } when a result gives another time the sign-in expires. An MCP server's request
+ * one that turned it off; `signInExpiry` { at } when a result gives another time the sign-in expires. An MCP server's request
  * that cannot be put to the user is cancelled with a line saying so. The fields go to a window through the
  * conversation host as remoteFields, the calls as remoteCalls (src/engines/contract.js); the conversation's own calls
  * (conversation.js) that the panel's dialogs and slash commands need are named among them too: answerBypassSwitch,
@@ -102,6 +104,9 @@
  * (plugin-ops.js), and addMarketplace({ source, fromLink, cwd, channel }), removeMarketplace({ name, cwd, channel }) and
  * refreshMarketplace({ name, cwd, channel }) for the Marketplaces tab, each resolving to listPlugins()'s answer after it with `reload` { told, failed }: the programs that
  * run were told to load their plugins again, as the panel tells them after each change (reload: false leaves them);
+ * signInStatus({ channel, cwd, again }), what `claude auth status --json` says for that channel and folder
+ * (program-notes.js signInStatusOf()), read once and kept until asked `again`, null when the program does not answer
+ * it, fails or takes longer than SIGN_IN_STATUS_MS;
  * updatePlugin({ id, scope, cwd, channel }), the same with `update`, what the program said of the update;
  * pluginOptions({ id, cwd, channel }) and savePluginOptions({ id, values, cwd, channel }), a plugin's options read and
  * saved (plugin-ops.js); reloadPlugins(), which tells them only; setUserDialogs(kinds): the dialog
@@ -117,6 +122,7 @@ const path = require('path');
 const { writeAtomic } = require('../../files');
 const { launchOf, pick } = require('../channels');
 const { cleanEnv } = require('./launch');
+const { programLayers, lookup } = require('./account');
 const { createSessionChanges } = require('./session-changes');
 const { createPromptCache } = require('./prompt-cache');
 const dialogs = require('./program-dialogs');
@@ -137,6 +143,8 @@ const REMOVE_MS = 60000;
 const MCP_SAID_MAX = 2000;
 const AUTO_FILE = 'claude-auto-mode.json';
 const ANSWER_READ_MS = 30000;
+/* How long `claude auth status --json` may take. */
+const SIGN_IN_STATUS_MS = 10000;
 /* The admin_limit_request notifications sent so far, for their request ids. */
 let adminAsks = 0;
 /* How a call's result begins when auto mode's classifier refused it, and what follows its reason. */
@@ -149,7 +157,7 @@ const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusI
   'mcpServers', 'mcpAuthenticate', 'mcpClearAuth', 'mcpSubmitCallback', 'mcpRemove',
   ...cfg.CALLS]);
 const ENGINE_CALLS = Object.freeze(['listPlugins', 'installPlugin', 'uninstallPlugin', 'setPluginEnabled', 'addMarketplace', 'removeMarketplace',
-  'refreshMarketplace', 'reloadPlugins', 'setUserDialogs', 'showHeldMessages', 'updatePlugin', 'pluginOptions', 'savePluginOptions']);
+  'refreshMarketplace', 'reloadPlugins', 'setUserDialogs', 'showHeldMessages', 'updatePlugin', 'pluginOptions', 'savePluginOptions', 'signInStatus']);
 /* What Claude Code's panel says when an MCP server's request for input cannot be put to the user: its link is not one
    to open, or no page draws the form. */
 const MCP_UNSAFE = (s) => `The MCP server “${s}” asked you to open a link that may be unsafe, so its request was canceled.`;
@@ -297,7 +305,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       s.proto.request('get_settings', {}, { timeout: 5000 }).then((r) => { s.effective = r && r.effective && typeof r.effective === 'object' ? r.effective : null; }, () => {});
     }
     if (msg && msg.type === 'result') { s.turns += 1; s.mcpWarned.clear(); }
-    /* Prompt caching turned off: the warning over the message box, until the program ends. */
+    /* Prompt caching turned off, in the program's words: they take the place of the engine's. */
     const off = notes.cachingOffOf(msg);
     if (off && !(s.cachingOff && s.cachingOff.tag === off.tag && s.cachingOff.text === off.text)) { s.cachingOff = off; emitOf(c)({ type: 'promptCachingOff', ...off }); }
     /* When the sign-in expires: the panel's warning in its last 3 days. */
@@ -326,6 +334,37 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         if (reason !== null) emitOf(c)({ type: 'autoModeBlock', toolId: String(b.tool_use_id || ''), reason, at: Date.parse(msg.timestamp || '') || Date.now() });
       }
     }
+  };
+
+  /* The warning that prompt caching is off for the program `c` starts now ({ tag, text }), from the variables it reads
+     in its folder, or null. */
+  const cachingOffNow = (c) => {
+    try {
+      const name = typeof c.channel === 'function' ? c.channel() : '';
+      const { layers } = programLayers({ env, channel: pick(channels(), name) || { name: '', env: {} }, cwd: typeof c.cwd === 'string' ? c.cwd : '' });
+      const off = notes.cachingOffFrom((n) => { const v = lookup(layers, n); return v ? v.value : undefined; });
+      return off ? { tag: off.tag, text: off.text } : null;
+    } catch (_) { return null; }
+  };
+  /* What `claude auth status --json` said, by channel and folder: the reads kept, each a promise. */
+  const statusReads = new Map();
+  const signInStatus = (o) => {
+    const x = o && typeof o === 'object' ? o : {};
+    const name = typeof x.channel === 'string' ? x.channel : '';
+    const cwd = typeof x.cwd === 'string' && x.cwd ? x.cwd : process.cwd();
+    let key = '';
+    try { key = JSON.stringify([pick(channels(), name) || name, cwd]); } catch (_) { key = `${name}\n${cwd}`; }
+    if (x.again !== true && statusReads.has(key)) return statusReads.get(key);
+    const read = (async () => {
+      try {
+        const l = (await launcher(name, cwd))(['auth', 'status', '--json']);
+        if (!l) return null;
+        const r = await run(l.command, l.args, { cwd, env: l.env, timeout: SIGN_IN_STATUS_MS });
+        return r && !r.timedOut && !r.tooLarge ? notes.signInStatusOf(r.stdout) : null;
+      } catch (_) { return null; }
+    })();
+    statusReads.set(key, read);
+    return read;
   };
 
   /* The models of `c`'s program, from its answer to initialize. */
@@ -424,8 +463,11 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         /* A new program holds none of the last one's messages, and is told again that a page shows them. */
         s.held.clear(); s.cards.clear(); s.toldShows = false; s.always = undefined;
         if (typeof c.waitsOn === 'function') c.waitsOn('held', '');
-        /* The warning that the program before said prompt caching is off goes with it; this one says it again if it is. */
-        if (s.cachingOff) { s.cachingOff = null; emitOf(c)({ type: 'promptCachingOff', tag: '', text: '' }); }
+        /* Whether a variable turns prompt caching off for this program: the warning over the message box, worded here,
+           as the program tells only a process with the panel's entry point. */
+        const was = s.cachingOff;
+        s.cachingOff = cachingOffNow(c);
+        if (s.cachingOff ? !was || was.tag !== s.cachingOff.tag || was.text !== s.cachingOff.text : !!was) emitOf(c)({ type: 'promptCachingOff', ...(s.cachingOff || { tag: '', text: '' }) });
         proto.handle('request_user_dialog', userDialog(c));
         proto.handle('elicitation', elicitation(c));
       },
@@ -727,6 +769,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         return ops.savePluginOptions({ launch: await launcher(typeof x.channel === 'string' ? x.channel : '', cwd), run, cwd, id: x.id, values: x.values });
       },
       reloadPlugins: () => reloadAll(),
+      signInStatus,
       setUserDialogs: async (kinds) => {
         userDialogs = [...new Set((Array.isArray(kinds) ? kinds : []).filter((k) => dialogs.DIALOG_KINDS.includes(k)))];
         return userDialogs.slice();

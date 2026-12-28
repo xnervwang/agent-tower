@@ -13,14 +13,17 @@
  *     "Changes: <title>". Its title bar's Show Latest Changes (the refreshSessionChanges command) counts them again, and
  *     Review Session Changes opens them for the conversation in front;
  *   - the prompt cache's record ('claudeCache'), from which the page tells how long the cache stays warm;
- *   - the program's word that a variable turns prompt caching off ('claudeCachingOff' { tag, text, closed }, the
+ *   - that a variable turns prompt caching off for the conversation's program ('claudeCachingOff' { tag, text, closed }, the
  *     engine's promptCachingOff event and field; tag '' once it no longer holds), for the warning over the message box,
  *     with `closed` the tags whose warning Don't show again closed on this computer (claude-notice-kept.js), which the
  *     page's close of one keeps ('claudeCachingOffClosed' { tag });
- *   - when the program's sign-in expires ('claudeSignInExpiry' { at, signIn, promptOff }, the engine's signInExpiry
- *     event and signInExpiresAt field), with how it signs in and whether the prompt to sign in is turned off, for the
- *     warning over the message box in its last 3 days, whose Sign in again ('claudeSignInAgain') shows the sign-in page
- *     as Switch account does;
+ *   - when the program's sign-in expires ('claudeSignInExpiry' { at, signIn, promptOff }), with how it signs in and
+ *     whether the prompt to sign in is turned off, for the warning over the message box in its last 3 days, whose Sign
+ *     in again ('claudeSignInAgain') shows the sign-in page as Switch account does. `at` is the later of the
+ *     loginExpiresAt of `claude auth status --json` (the engine's signInStatus(), read as the page opens, which the
+ *     engine keeps for the window, and read again once a sign-in from the page ends or the account the engine names
+ *     changes) and a result's credential_expires_at (the engine's signInExpiry event and signInExpiresAt field), as
+ *     Claude Code's panel takes it; `signIn` is 'claudeAi' where that command says claude.ai;
  *   - a new program for the conversation, once the page is up ('claudeProgram', when the engine's programRun() has
  *     changed), on which the page forgets what the program before needed to take plugin changes up;
  *   - the slash commands Claude Code's panel runs itself (COMMANDS), by their names and its aliases:
@@ -494,22 +497,64 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     try { closed = noticeKept.closedTags(noticeFile); } catch (_) { closed = []; }
     return { type: 'claudeCachingOff', tag: off && typeof off.tag === 'string' ? off.tag : '', text: off && typeof off.text === 'string' ? off.text : '', closed };
   };
-  /* When the sign-in expires (`at`), with how the program signs in and whether the prompt to sign in is turned off. */
-  const expirySays = (at) => ({ type: 'claudeSignInExpiry', at: typeof at === 'string' ? at : '', signIn: signInMethod() || '', promptOff: loginPromptOff(vscode) === true });
+  /* When the sign-in expires: what `claude auth status --json` last said (null before it answers, and where it does
+     not), the time the last result gave ('' for none), and whether the page was told of one. */
+  let signInStatusNow = null;
+  let resultExpiresAt = '';
+  let expiryTold = false;
+  /* The later of two times, as the program gives them; '' for neither. */
+  const laterOf = (a, b) => {
+    const ms = [a, b].filter((x) => typeof x === 'string' && x).map((x) => ({ x, t: Date.parse(x) })).filter((v) => Number.isFinite(v.t));
+    return ms.length ? ms.reduce((p, q) => (q.t > p.t ? q : p)).x : '';
+  };
+  /* When the sign-in expires, with how the program signs in (what `claude auth status` says, else the engine) and
+     whether the prompt to sign in is turned off. */
+  const expirySays = (at) => {
+    const st = signInStatusNow;
+    const signIn = st ? (st.loggedIn && st.authMethod === 'claude.ai' ? 'claudeAi' : st.authMethod || 'none') : signInMethod() || '';
+    return { type: 'claudeSignInExpiry', at: typeof at === 'string' ? at : '', signIn, promptOff: loginPromptOff(vscode) === true };
+  };
+  /* Tells the page when the sign-in expires now, once there is a time or the page was told of one before. */
+  function postExpiry() {
+    const at = laterOf(signInStatusNow && signInStatusNow.loginExpiresAt, resultExpiresAt);
+    if (!at && !expiryTold) return;
+    expiryTold = !!at;
+    say(expirySays(at));
+  }
+  /* Reads `claude auth status --json` for this conversation's channel and folder: the engine's read for the window, or
+     a new one (`again`). A command that fails or takes too long says nothing. */
+  function readSignInStatus(again) {
+    const e = eng();
+    if (!e || typeof e.signInStatus !== 'function') { postExpiry(); return; }
+    Promise.resolve().then(() => e.signInStatus({ channel: channelNow() || '', cwd: typeof conv.cwd === 'string' ? conv.cwd : '', ...(again ? { again: true } : {}) }))
+      .then((st) => { if (disposed) return; signInStatusNow = st && typeof st === 'object' ? st : null; postExpiry(); }, () => { if (!disposed) postExpiry(); });
+  }
+  /* The account the engine names for this conversation: when it changes (a sign-in elsewhere, another account, a
+     sign-out), `claude auth status` is read again. */
+  let accountSeen = null;
+  const accountNamed = () => {
+    const info = accountNow();
+    const d = info && info.details && typeof info.details === 'object' ? info.details : {};
+    const a = d.account && typeof d.account === 'object' ? d.account : {};
+    return `${signInMethod() || ''}|${typeof a.email === 'string' ? a.email : ''}`;
+  };
   function ready() {
     say({ type: 'claudeChanges', ...totals(read('sessionChanges')) });
     say({ type: 'claudeCache', record: read('promptCache'), opened: true });
     /* Prompt caching turned off, as the program that runs said it before the page opened. */
     const off = read('promptCachingOff');
     if (off && typeof off === 'object' && off.tag) say(cachingOffSays(off));
-    /* When the sign-in expires, as a result said it before the page opened. */
-    const expires = read('signInExpiresAt');
-    if (typeof expires === 'string' && expires) say(expirySays(expires));
     /* A sign-in command running, or failed, as the page opens. */
     const auth = read('authStatus');
     if (auth && typeof auth === 'object' && auth.state) say({ type: 'claudeAuth', status: plainOf(auth, RESULT_MAX) });
     pageUp = true;
     lastRun = has('programRun') ? read('programRun') : null;
+    /* When the sign-in expires: as a result said it before the page opened, and as `claude auth status` says it. */
+    const expires = read('signInExpiresAt');
+    resultExpiresAt = typeof expires === 'string' ? expires : '';
+    expiryTold = false;
+    accountSeen = accountNamed();
+    readSignInStatus(false);
     postAuto(true);
     tellDialogs();
     postHeld();
@@ -1060,9 +1105,15 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (signInAsked && !signInMissing()) signInAsked = false;
     paintSignIn();
     say({ type: 'claudeSignInState', state: 'idle' });
+    /* The sign-in may expire at another time now. */
+    if (pageUp) readSignInStatus(true);
   }
   function accountRead() {
     paintSignIn();
+    if (pageUp && accountSeen !== null) {
+      const now = accountNamed();
+      if (now !== accountSeen) { accountSeen = now; readSignInStatus(true); }
+    }
     if (signingIn && !(signInTerminals && signInTerminals.length)) signInEnded();
   }
   const terminalsNow = () => (vscode.window && Array.isArray(vscode.window.terminals) ? vscode.window.terminals.slice() : []);
@@ -1398,7 +1449,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       /* The program says prompt caching is off, or a new program no longer does: the warning over the message box. */
       else if (ev.type === 'promptCachingOff') say(cachingOffSays(ev));
       /* A result says when the sign-in expires: the warning in its last 3 days. */
-      else if (ev.type === 'signInExpiry') say(expirySays(ev.at));
+      else if (ev.type === 'signInExpiry') { resultExpiresAt = typeof ev.at === 'string' ? ev.at : ''; postExpiry(); }
       else if (ev.type === 'heldMessage') {
         const { type, ...held } = ev;
         say({ type: 'claudeHeld', held });

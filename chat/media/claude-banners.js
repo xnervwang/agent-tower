@@ -32,8 +32,9 @@
  *     sign-in page (deps.signInAgain), and × (Dismiss warning) keeps it away for the rest of the day (the page's storage
  *     under EXPIRY_KEY, as the panel keeps it);
  *   - a variable turns prompt caching off, claudeCachingOff { tag, text, closed }: a warning on top of the message box,
- *     under the sign-in's, with the program's words and × (Don't show again), which keeps the warning of that tag away for
- *     good (the page's storage under CACHING_KEY and the tag, as the panel keeps it, and `closed`, the host's record);
+ *     under the sign-in's, with its words (the engine's, or the program's where it said so) and × (Don't show again),
+ *     which keeps the warning of that tag away for good (the page's storage under CACHING_KEY and the tag, as the panel
+ *     keeps it, and `closed`, the host's record);
  *     a message with no tag, as when the next program starts, takes it away.
  *
  * Messages in: claudeAuth, claudeLimit, claudeRefusal, claudeCachingOff, claudeSignInExpiry. Out, through deps: signInAgain

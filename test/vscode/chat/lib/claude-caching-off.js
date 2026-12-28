@@ -6,15 +6,21 @@
 /*
  * The warning over a Claude Code page's message box that a variable turns prompt caching off, as Claude Code's panel
  * shows it, for test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js) with the profile
- * helper/stand-in-profiles/claude-notices.js and DISABLE_PROMPT_CACHING=1 in its channel's environment:
- *   shown     once the program has started, the warning is on top of the message box with the program's words, a
- *             warning sign and × (Don't show again), its words neither cut nor under ×, and the conversation has no
- *             line of them
+ * helper/stand-in-profiles/claude-notices.js, which, as the real program, says nothing of it to a program started as the
+ * engine starts one: the warning comes from the variables in the channel's environment alone.
+ *   shown     with DISABLE_PROMPT_CACHING=1, once the program has started, the warning is on top of the message box in
+ *             the program's words, with a warning sign and × (Don't show again), its words neither cut nor under ×,
+ *             and the conversation has no line of them
  *   closed    × takes it away, and a new conversation started the same way does not show it again
- * The unit check is test/parts/96ox-claude-caching-off.js.
+ *   some      with DISABLE_PROMPT_CACHING_OPUS=1 alone, the warning for some models, which that × did not close
+ * The unit checks are test/parts/96ox-claude-caching-off.js and test/parts/96oxa-claude-caching-vars.js.
  */
+const path = require('path');
 const common = require('./t3-replies-common');
 const { CACHING_OFF } = require('../helper/stand-in-profiles/claude-notices');
+/* The words for some models, as the engine words them (src/engines/claude/program-notes.js cachingOffFrom()). */
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const SOME = require(path.join(ROOT, 'src', 'engines', 'claude', 'program-notes.js')).cachingOffFrom((n) => (n === 'DISABLE_PROMPT_CACHING_OPUS' ? '1' : undefined)).text;
 
 const TAG = '[turn:claude-notices]';
 
@@ -50,9 +56,8 @@ function close() {
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { check, shot, until } = t;
-  const env = { CLAUDE_STAND_IN_PROFILE: 'claude-notices', DISABLE_PROMPT_CACHING: '1' };
-  const conversation = async (name, body) => {
-    const c = await common.open(t, name, env);
+  const conversation = async (name, body, vars = { DISABLE_PROMPT_CACHING: '1' }) => {
+    const c = await common.open(t, name, { CLAUDE_STAND_IN_PROFILE: 'claude-notices', ...vars });
     if (!c) return;
     const state = () => c.f.evaluate(cachingState).catch(() => null);
     const seen = (pred, ms = 20000) => until(async () => { const s = await state(); return s && pred(s) ? s : null; }, ms, 150);
@@ -85,6 +90,12 @@ async function run(t) {
     const s = await state();
     check(!!s && s.status === 'idle' && !s.banner && !s.inLog, 'a new conversation started the same way does not show the warning again', s);
   });
+
+  await conversation('caching-off-some', async (c, state, seen) => {
+    const s = await seen((x) => !!x.banner, 15000);
+    check(!!s && s.banner.text === SOME && s.banner.tag === 'prompt_caching_partly_off' && s.banner.first && !s.banner.cut && !s.banner.overlaps,
+      'with DISABLE_PROMPT_CACHING_OPUS alone, the warning for some models shows; closing the other one did not close it', s && s.banner);
+  }, { DISABLE_PROMPT_CACHING_OPUS: '1' });
 }
 
 module.exports = { run, cachingState, TAG };

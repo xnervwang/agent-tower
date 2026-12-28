@@ -60,6 +60,8 @@
  * CLAUDE_STAND_IN_AVAILABLE, the JSON of an array of plugins to install as `--available` lists them ({ pluginId, name,
  * marketplaceName, ... }), gives those instead of none, and CLAUDE_STAND_IN_MARKETPLACES, the JSON of an array of
  * marketplaces as `claude plugin marketplace list --json` lists them ({ name, source, repo | url | path }), those.
+ * `claude auth status --json` prints the status of the profile CLAUDE_STAND_IN_PROFILE names, when it exports
+ * `authStatus()`, else that of no sign-in, as the program prints it with an empty config folder (authAnswer).
  *
  * CLAUDE_STAND_IN_LOG, when set, names a file it appends a JSON line to as it starts ({ pid, args, cwd }) and for each
  * message it reads ({ pid, received, at }, `at` the time it read it). CLAUDE_STAND_IN_START_MS, when set, has it read nothing for that many
@@ -230,6 +232,18 @@ function pluginAnswer(args) {
   return '';
 }
 
+/* What `claude auth status --json` prints: the profile's `authStatus()`, else no sign-in. */
+function authAnswer() {
+  const name = process.env.CLAUDE_STAND_IN_PROFILE || '';
+  let status = null;
+  try {
+    const file = path.join(PROFILES_DIR, `${name}.js`);
+    const p = NAME.test(name) && fs.existsSync(file) ? require(file) : null;
+    if (p && typeof p.authStatus === 'function') status = p.authStatus();
+  } catch (_) { status = null; }
+  return `${JSON.stringify(status && typeof status === 'object' ? status : { loggedIn: false, authMethod: 'none', apiProvider: 'firstParty', loginExpiresAt: null })}\n`;
+}
+
 function main() {
   const args = process.argv.slice(2);
   /* An option's value from `--name value`, or from `--name=value` as Claude Code's extension passes it. */
@@ -247,6 +261,7 @@ function main() {
   if (!args.includes('--input-format')) {
     if (args.includes('--version')) process.stdout.write(`${VERSION} (Claude Code)\n`);
     else if (args[0] === 'plugin' && process.env.CLAUDE_STAND_IN_PLUGINS) { process.stdout.write(pluginAnswer(args), () => process.exit(0)); return; }
+    else if (args[0] === 'auth' && args[1] === 'status') { process.stdout.write(authAnswer(), () => process.exit(0)); return; }
     process.exit(0);
   }
 

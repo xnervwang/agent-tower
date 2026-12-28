@@ -6,14 +6,15 @@
 /*
  * The warning over a Claude Code page's message box in the last 3 days before the sign-in expires, as Claude Code's
  * panel shows it, for test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js) with the profile
- * helper/stand-in-profiles/claude-notices.js, whose answer to initialize reports a claude.ai account, and the turns of
- * helper/stand-in-turns/claude-notices.js, whose results give credential_expires_at:
+ * helper/stand-in-profiles/claude-notices.js, whose `claude auth status --json` reports a claude.ai sign-in that expires
+ * CLAUDE_NOTICES_EXPIRES_HOURS hours from now; its results give no credential_expires_at, as on Amazon Bedrock:
  *   far       a sign-in that expires in more than 3 days: no warning
- *   near      one that expires in 40 hours: "Your sign-in expires within 2 days · Sign in again" on top of the message box,
- *             with a warning sign and × (Dismiss warning), its words neither cut nor under ×
+ *   near      one that expires in 40 hours: "Your sign-in expires within 2 days · Sign in again" on top of the message box
+ *             as the page opens, before any message, with a warning sign and × (Dismiss warning), its words neither cut
+ *             nor under ×
  *   again     Sign in again shows the sign-in page over the conversation; its Cancel puts it away
- *   closed    × takes the warning away, and a later result in the same 3 days does not bring it back that day
- * The unit check is test/parts/96oy-claude-sign-in-expiry.js.
+ *   closed    × takes the warning away, and a turn after it does not bring it back that day
+ * The unit checks are test/parts/96oy-claude-sign-in-expiry.js and test/parts/96oya-claude-auth-status.js.
  */
 const common = require('./t3-replies-common');
 const { REPLY } = require('../helper/stand-in-turns/claude-notices');
@@ -38,7 +39,8 @@ function expiryState() {
       cut: !!words && words.scrollWidth > words.clientWidth + 1, overlaps: !!words && !!x && box(words).right > box(x).left + 0.5 };
   }
   const page = document.querySelector('.cl-signin');
-  return { status: document.body.dataset.status || '', banner, signIn: shown(page) ? flat(page.innerText) : '' };
+  const log = document.getElementById('log');
+  return { status: document.body.dataset.status || '', banner, signIn: shown(page) ? flat(page.innerText) : '', replies: log ? flat(log.textContent).split('Hello from the stand-in.').length - 1 : 0 };
 }
 /* In the page: presses the button of the warning or of the sign-in page whose words or label are `words`. */
 function press(words) {
@@ -53,32 +55,33 @@ function press(words) {
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { check, shot, until } = t;
-  const c = await common.open(t, 'sign-in-expiry', { CLAUDE_STAND_IN_PROFILE: 'claude-notices' });
-  if (!c) return;
-  const state = () => c.f.evaluate(expiryState).catch(() => null);
-  const seen = (pred, ms = 20000) => until(async () => { const s = await state(); return s && pred(s) ? s : null; }, ms, 150);
-  /* How many replies the log shows. */
-  const replies = async () => { const p = await c.state().catch(() => null); return p ? p.log.split(REPLY).length - 1 : 0; };
-  /* Sends a turn whose result says the sign-in expires `hours` from now, and waits for its reply and for the page to be
-     idle again. */
-  const turn = async (hours) => {
-    const words = `${TAG} expiry ${hours}`;
-    const before = await replies();
-    await c.send(words);
-    await until(() => c.received().some((r) => r.received === words) || null, 20000, 150);
-    await until(async () => ((await replies()) > before ? true : null), 30000, 150);
-    return seen((s) => s.status === 'idle', 20000);
+  const conversation = async (name, hours, body) => {
+    const c = await common.open(t, name, { CLAUDE_STAND_IN_PROFILE: 'claude-notices', CLAUDE_NOTICES_EXPIRES_HOURS: String(hours) });
+    if (!c) return;
+    const state = () => c.f.evaluate(expiryState).catch(() => null);
+    const seen = (pred, ms = 20000) => until(async () => { const s = await state(); return s && pred(s) ? s : null; }, ms, 150);
+    /* Sends a turn and waits for its reply and for the page to be idle again. */
+    const turn = async () => {
+      const before = ((await state()) || {}).replies || 0;
+      await c.send(`${TAG} hello`);
+      await until(async () => (((await state()) || {}).replies > before ? true : null), 30000, 150);
+      return seen((s) => s.status === 'idle', 20000);
+    };
+    try { await body(c, state, seen, turn); } finally { await c.close(); }
   };
-  try {
-    /* ── far ── */
-    let s = await turn(100);
-    await new Promise((r) => setTimeout(r, 1000));
-    s = await state();
-    check(!!s && !s.banner, 'a sign-in that expires in more than 3 days shows no warning', s && s.banner);
 
+  /* ── far ── */
+  await conversation('sign-in-expiry-far', 100, async (c, state, seen, turn) => {
+    await turn();
+    await new Promise((r) => setTimeout(r, 1000));
+    const s = await state();
+    check(!!s && !s.banner, 'a sign-in that expires in more than 3 days shows no warning', s && s.banner);
+  });
+
+  await conversation('sign-in-expiry-near', 40, async (c, state, seen, turn) => {
     /* ── near ── */
-    await turn(40);
-    s = await seen((x) => !!x.banner, 10000);
+    let s = await seen((x) => !!x.banner, 15000);
+    check(!!s && s.replies === 0, 'the warning comes as the page opens, before any message, from what claude auth status says', s);
     check(!!s && s.banner.text === 'Your sign-in expires within 2 days \u00b7 Sign in again' && s.banner.sign && s.banner.inForm && s.banner.first,
       'in its last 3 days, the warning is on top of the message box: "Your sign-in expires within 2 days · Sign in again", with a warning sign', s && s.banner);
     check(!!s && s.banner.link && s.banner.linkLooks.includes('underline') && s.banner.close === 'Dismiss warning', 'Sign in again is an underlined button, and × says Dismiss warning', s && s.banner);
@@ -98,14 +101,12 @@ async function run(t) {
     await c.f.evaluate(press, 'Dismiss warning');
     s = await seen((x) => !x.banner, 5000);
     check(!!s, '× takes the warning away', await state());
-    s = await turn(30);
+    await turn();
     await new Promise((r) => setTimeout(r, 1000));
     s = await state();
-    check(!!s && !s.banner, 'and a later result in the same 3 days does not bring it back that day', s && s.banner);
+    check(!!s && !s.banner, 'and a turn after it does not bring it back that day', s && s.banner);
     common.drewCleanly(check, await c.state(), 'the sign-in expiry warning');
-  } finally {
-    await c.close();
-  }
+  });
 }
 
-module.exports = { run, expiryState, TAG };
+module.exports = { run, expiryState, TAG, REPLY };
