@@ -1085,12 +1085,14 @@ function createScheduler(deps = {}) {
     if (gone.length) giveUp(task, gone, off || 'task-changed: the task wakes another conversation now');
     const left = open.filter((r) => !gone.includes(r));
     if (!left.length) { summarize(id); return; }
+    /* Held, or with command tasks off, they are looked at again later, or at once when the task runs again. */
     if (s.status === 'paused' || s.status === 'pending' || !approvedNow(task)) {
       hold(id, left, s.status === 'paused' ? `paused: ${s.pausedReason || 'user'}` : 'approval-needed: the task waits for the user\'s approval');
       summarize(id);
+      wakeAt.set(id, now() + limits.wakeRetryMs);
       return;
     }
-    if (!cmdOn) return;
+    if (!cmdOn) { wakeAt.set(id, now() + limits.wakeRetryMs); return; }
     const key = task.target.key;
     if ([...running.values()].some((r) => r.key === key) || [...waking.values()].some((w) => w.key === key)) return;
     if ([...running.values()].filter((r) => !r.command).length + waking.size >= limits.concurrent) return;

@@ -112,7 +112,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const askCard = fs.readFileSync(path.join(root, 'chat', 'media', 'scheduled-tasks.js'), 'utf8');
     const drawn = (text, c) => text.includes(`'${c}`) || text.includes(` ${c}`);
     /* A conversation's request card on the chat page, which a step answers (scheduled-command-wake-held.js). */
-    const chatPage = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
+    const chatPage = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
     const onCard = (sel) => /^#log \.permission\b/.test(sel);
 
     /* The steps that use the kit; scheduled-map.js reads the chat page's Agent map and approval card, which neither page

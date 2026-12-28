@@ -9,7 +9,8 @@
  * and for the dispatch: one waking a conversation that runs every tool without asking is made only with the user's
  * confirmation, keeping that mode; a result given up, and the first failure no longer sent for being the same, are told
  * in a window once; a wake that waited for a turn is tried again once the turn has ended and settled, and one that
- * waited for a window once another window connects.
+ * waited for a window once another window connects; the model of the conversation it wakes sees it listed as a task
+ * that runs a command, with its condition.
  */
 const fs = require('fs');
 const path = require('path');
@@ -63,6 +64,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await w.module('schedules.delete', { id: yes.id });
   const plain = await w.module('schedules.create', { task: task() });
   eq((await w.module('schedules.list', {})).tasks.find((x) => x.task.id === plain.id).task.permission, { recorded: '' }, 'one whose mode cannot be read now keeps none, for its first wake to find');
+  const { shownTask } = H('schedule-requests.js');
+  const shown = shownTask((await w.module('schedules.list', {})).tasks.find((x) => x.task.id === plain.id), 'claude:c-1');
+  eq([shown.kind, shown.wakeWhen, shown.sendsTo, shown.prompt], ['command', 'failure', 'this conversation', 'Look at the build.'],
+    'to the model of the conversation it wakes, it is listed as a task that runs a command, with its condition and the message its result comes after');
 
   const runOnce = async (id, result) => {
     const n = runs.length;
