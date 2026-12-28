@@ -14,7 +14,7 @@
    not set. */
 const ACCOUNT = Object.freeze({ email: 'notices@example.invalid', organization: 'Example Notices Org' });
 const CACHING_OFF = 'Prompt caching is off, so requests can be slower and cost more. If that isn\'t intended, remove DISABLE_PROMPT_CACHING from your settings or environment, then restart your editor.';
-const CACHING_SOME = 'Prompt caching is off for some models, so their requests can be slower and cost more. If that isn\'t intended, remove DISABLE_PROMPT_CACHING_OPUS from your settings or environment, then restart your editor.';
+const CACHING_SOME = 'Prompt caching is off for some models, so requests can be slower and cost more. If that isn\'t intended, remove DISABLE_PROMPT_CACHING_OPUS from your settings or environment, then restart your editor.';
 const FAMILIES = Object.freeze(['OPUS', 'SONNET', 'HAIKU', 'FABLE', 'MYTHOS']);
 
 const on = (v) => typeof v === 'string' && v !== '' && v !== '0' && v.toLowerCase() !== 'false';

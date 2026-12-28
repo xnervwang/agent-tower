@@ -307,21 +307,20 @@ const CACHING_VARS = Object.freeze(['DISABLE_PROMPT_CACHING', 'DISABLE_PROMPT_CA
   'DISABLE_PROMPT_CACHING_FABLE', 'DISABLE_PROMPT_CACHING_MYTHOS']);
 /* Whether a variable's value turns its switch on, as this engine takes it: 1, true, yes or on. */
 const switchOn = (v) => typeof v === 'string' && ['1', 'true', 'yes', 'on'].includes(v.trim().toLowerCase());
-/* Names in a sentence: "A", "A and B", "A, B and C". */
-const namesWords = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '');
 /*
  * The warning that prompt caching is off, from `valueOf(name)`, the value the program gets for a variable (undefined
  * for none): { tag, text, names } with the names of the variables that are on, the tag prompt_caching_off when
  * DISABLE_PROMPT_CACHING is one of them and prompt_caching_partly_off when only a model family's are; null when none
- * is. For every model the words are the program's: "Prompt caching is off, so requests can be slower and cost more.
- * If that isn't intended, remove <names> from your settings or environment, then restart your editor." For a model
- * family's, the program's words have " for some models" in them, and here it follows "off", as this engine words it.
+ * is. The words are the program's: "Prompt caching is off, so requests can be slower and cost more. If that isn't
+ * intended, remove <names> from your settings or environment, then restart your editor.", with " for some models"
+ * after "off" when only a model family's are on, whichever model the conversation uses, and the names joined by ", "
+ * in this list's order.
  */
 function cachingOffFrom(valueOf) {
   const names = CACHING_VARS.filter((n) => { try { return switchOn(valueOf(n)); } catch (_) { return false; } });
   if (!names.length) return null;
   const all = names.includes(CACHING_VARS[0]);
-  const text = `Prompt caching is off${all ? '' : ' for some models'}, so requests can be slower and cost more. If that isn't intended, remove ${namesWords(names)} from your settings or environment, then restart your editor.`;
+  const text = `Prompt caching is off${all ? '' : ' for some models'}, so requests can be slower and cost more. If that isn't intended, remove ${names.join(', ')} from your settings or environment, then restart your editor.`;
   return { tag: all ? 'prompt_caching_off' : 'prompt_caching_partly_off', text, names };
 }
 

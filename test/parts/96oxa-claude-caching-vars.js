@@ -31,8 +31,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       of({ DISABLE_PROMPT_CACHING: 'on', DISABLE_PROMPT_CACHING_HAIKU: '1' }), of({ DISABLE_PROMPT_CACHING: '0', DISABLE_PROMPT_CACHING_FABLE: 'false' }), of({ DISABLE_PROMPT_CACHING_MYTHOS: '' }), of({})],
     [{ tag: 'prompt_caching_off', text: ALL, names: ['DISABLE_PROMPT_CACHING'] },
       { tag: 'prompt_caching_partly_off', text: SOME('DISABLE_PROMPT_CACHING_OPUS'), names: ['DISABLE_PROMPT_CACHING_OPUS'] },
-      { tag: 'prompt_caching_partly_off', text: SOME('DISABLE_PROMPT_CACHING_OPUS and DISABLE_PROMPT_CACHING_SONNET'), names: ['DISABLE_PROMPT_CACHING_OPUS', 'DISABLE_PROMPT_CACHING_SONNET'] },
-      { tag: 'prompt_caching_off', text: ALL.replace('remove DISABLE_PROMPT_CACHING from', 'remove DISABLE_PROMPT_CACHING and DISABLE_PROMPT_CACHING_HAIKU from'),
+      { tag: 'prompt_caching_partly_off', text: SOME('DISABLE_PROMPT_CACHING_OPUS, DISABLE_PROMPT_CACHING_SONNET'), names: ['DISABLE_PROMPT_CACHING_OPUS', 'DISABLE_PROMPT_CACHING_SONNET'] },
+      { tag: 'prompt_caching_off', text: ALL.replace('remove DISABLE_PROMPT_CACHING from', 'remove DISABLE_PROMPT_CACHING, DISABLE_PROMPT_CACHING_HAIKU from'),
         names: ['DISABLE_PROMPT_CACHING', 'DISABLE_PROMPT_CACHING_HAIKU'] },
       null, null, null],
     'engine: DISABLE_PROMPT_CACHING turns it off for every model, in the program\'s words; a model family\'s only, for some models; the variables on are named; 0, false or empty turn nothing off');
