@@ -64,6 +64,7 @@ test('the tips of a feature that is off are left out', () => {
     'Antigravity turned off for new conversations');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'off' } }), ['editor-graph'], 'no buttons in the editors\' title bar');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'sidebar' } }), [], 'the buttons are there with the sidebar setting too');
+  assert.deepEqual(skipOf({ set: { 'agentTower.notifications.enabled': false } }), ['system-notifications'], 'no notifications at all, so none from the operating system either');
   assert.deepEqual(skipOf({ set: { 'agentTower.sessions.newConversationAgents': { claude: false } } }), [], 'another agent turned off leaves the Antigravity tip in');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.reopenClosedSessionShortcut': false, 'agentTower.chat.conversationNavigation': false, 'agentTower.chat.replyImages': false } }),
     ['reopen', 'navigate', 'images']);

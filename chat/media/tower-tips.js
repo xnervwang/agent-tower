@@ -272,6 +272,10 @@
       en: ['Scheduled tasks are numbered: ask the model to stop #3.'],
       zh: ['每个定时任务都有编号，比如 #3，可以直接让模型停掉 #3。'],
       'zh-tw': ['每個排程任務都有編號，例如 #3，可以直接請模型停止 #3。'] }),
+    tip('system-notifications', 'notifications.md#notifications-outside-vs-code', ['notifications'], {
+      en: ['Turn on system notifications to hear from agents outside VS Code.'],
+      zh: ['打开系统通知，人不在 VS Code 里时也能知道对话在等你。'],
+      'zh-tw': ['開啟系統通知，人不在 VS Code 裡時也能知道對話在等你。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

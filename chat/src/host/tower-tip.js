@@ -46,12 +46,14 @@ const NEEDS = Object.freeze({
   tabBarButton: (v) => read(v, 'agentTower.chat.tabBarButton', 'tab') !== 'off',
   /* Antigravity left in the lists of agents for a new conversation (agentTower.sessions.newConversationAgents). */
   antigravityOffered: (v) => { const on = read(v, 'agentTower.sessions.newConversationAgents', null); return !(on && typeof on === 'object' && on.antigravity === false); },
+  /* Agent Tower's notifications, which the notifications of the operating system follow. */
+  notifications: (v) => read(v, 'agentTower.notifications.enabled', true) !== false,
 });
 /* The settings info() reads, for affects(). */
 const KEYS = Object.freeze([SETTING, tokenMode.SETTING, 'agentTower.chat.workPlan', 'agentTower.chat.conversationBrief', 'agentTower.chat.resources',
   'agentTower.conversationsView', 'agentTower.chat.planBar', 'agentTower.chat.scheduledTasks', 'agentTower.chat.runInBackground',
   'agentTower.chat.reopenClosedSessionShortcut', 'agentTower.chat.conversationNavigation', 'agentTower.chat.replyImages',
-  'agentTower.chat.scheduledNewConversations', 'agentTower.sessions.newConversationAgents', 'agentTower.chat.tabBarButton']);
+  'agentTower.chat.scheduledNewConversations', 'agentTower.sessions.newConversationAgents', 'agentTower.chat.tabBarButton', 'agentTower.notifications.enabled']);
 
 function skipOf(vscode) {
   const off = new Set(Object.keys(NEEDS).filter((k) => { try { return !NEEDS[k](vscode); } catch (_) { return false; } }));
