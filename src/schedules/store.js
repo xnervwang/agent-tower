@@ -73,6 +73,8 @@ const { writeAtomic } = require('../files');
 const { FORMAT, BASE_FORMAT, formatOf, writerStamp } = require('./format');
 
 const RUNS_KEPT = 200;
+/* The most the logs of a command task's runs take in all. */
+const LOGS_MAX = 256 * 1024 * 1024;
 /* The minutes a scheduled task's temporary conversation is kept once its turn has ended, when the windows gave none, as
    agentTower.temporaryConversations.deleteAfterMinutes defaults to, and the range that setting has. */
 const TEMP_MINUTES = 10;
@@ -375,6 +377,32 @@ function createStore(opts = {}) {
     }
   }
 
+  /* Keeps the logs of task `id` under `max` bytes in all: the oldest go first, each one's record then saying it is gone;
+     a run under way keeps its log. */
+  function capLogs(id, max = LOGS_MAX) {
+    if (!readable(id) || !realDirs(runsOf(id))) return 0;
+    const logs = [];
+    for (const r of runs(id)) {
+      const f = path.join(runsOf(id), `${r.slot}-${r.n}.log`);
+      let st = null;
+      try { st = fs.lstatSync(f); } catch (_) { continue; }
+      if (st.isFile()) logs.push({ r, f, size: st.size });
+    }
+    let total = logs.reduce((a, x) => a + x.size, 0);
+    let gone = 0;
+    for (const x of logs) {
+      if (total <= max) break;
+      if (x.r.doc.outcome === 'dispatched') continue;
+      try { fs.unlinkSync(x.f); } catch (_) { continue; }
+      total -= x.size;
+      gone++;
+      const doc = Object.assign({}, x.r.doc, { command: Object.assign({}, x.r.doc.command, { logGone: true }) });
+      delete doc.format; delete doc.writer;
+      try { writeJson(path.join(runsOf(id), `${x.r.slot}-${x.r.n}.json`), stamped(doc, formatFor(id))); } catch (_) { /* the record still names it */ }
+    }
+    return gone;
+  }
+
   /* The count of records month file `file` names, read again only once it changed. */
   function countOf(file) {
     let st = null;
@@ -437,11 +465,11 @@ function createStore(opts = {}) {
   }
 
   /* Removes every file of task `id`: its definition first, so that it is no longer listed; its history with its
-     records. */
-  function remove(id) {
+     records, the logs among them. `keepClaim` leaves its claim folder, in which a command's keeper still writes. */
+  function remove(id, { keepClaim = false } = {}) {
     checkId(id);
     for (const f of [fileOf(id), stateOf(id)]) { try { fs.unlinkSync(f); } catch (_) { /* none */ } }
-    for (const d of [runsOf(id), historyOf(id), runningOf(id)]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) { /* left */ } }
+    for (const d of [runsOf(id), historyOf(id), ...(keepClaim ? [] : [runningOf(id)])]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) { /* left */ } }
     for (const f of [...counted.keys()]) if (path.dirname(f) === historyOf(id)) counted.delete(f);
   }
 
@@ -530,8 +558,8 @@ function createStore(opts = {}) {
     writeJson(tempsOf(id), stamped({ task: id, items: list }, formatFor(id, tempsOf(id))));
   }
 
-  return { root, tasks, ready, enabled, ids, task, state, putTask, putState, runs, runsOfSlot, putRun, prune, history, remove, claim, claimOf, heartbeat, release, takeOver,
+  return { root, tasks, ready, enabled, ids, task, state, putTask, putState, runs, runsOfSlot, putRun, prune, capLogs, history, remove, claim, claimOf, heartbeat, release, takeOver,
     archiveDue, putArchive, addArchive, tempsAll, putTemps, paths: { fileOf, stateOf, runsOf, historyOf, runningOf, archiveOf, tempsOf } };
 }
 
-module.exports = { createStore, readJson, writeJson, safeDir, RUNS_KEPT, REMOVE_DAYS, HISTORY_PAGE, ID_RE, TEMP_MINUTES };
+module.exports = { createStore, readJson, writeJson, safeDir, RUNS_KEPT, LOGS_MAX, REMOVE_DAYS, HISTORY_PAGE, ID_RE, TEMP_MINUTES };
