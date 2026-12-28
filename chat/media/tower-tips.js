@@ -308,6 +308,10 @@
       en: ['A scheduled task can run a command: pick Run a command.'],
       zh: ['定时任务也能到点跑一个命令：在表单里选 Run a command。'],
       'zh-tw': ['排程任務也能定時執行一個命令：在表單裡選 Run a command。'] }),
+    tip('command-wake', 'scheduled-tasks-commands.md#wake-a-conversation-with-the-result', ['scheduledTasks', 'scheduledCommands'], {
+      en: ['A scheduled command can wake a conversation with its result.'],
+      zh: ['定时任务的命令可以叫醒一个对话，把结果发给它。'],
+      'zh-tw': ['排程任務的命令可以喚醒一個對話，把結果傳給它。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
