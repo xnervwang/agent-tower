@@ -26,6 +26,8 @@
  * lines on Linux, the LaunchAgent on macOS, the scheduled task on Windows (src/agent-host/autostart.js reconcile, forced
  * past a launcher a later build wrote). When it cannot go, the reason is logged; the launcher then removes its entry
  * itself at its next run, as no editor keeps a copy.
+ * The scheduled tasks' commands still running are asked to stop (src/agent-host/schedule-commands.js stopAllIn, the
+ * reason uninstall), as no conversation host may run to stop them; that is only logged.
  * Each step is safe to run again.
  *
  * The hook cannot read VS Code settings. It uses the program a channel with no program specified would start:
@@ -151,6 +153,12 @@ async function run({ extensionPath = path.resolve(__dirname, '..'), env = proces
       return 'failed';
     }
   };
+  /* The scheduled tasks' commands under way, which no host may be left to stop. */
+  try {
+    const base = agentTowerHome || (env.AGENT_TOWER_HOST_HOME ? path.resolve(env.AGENT_TOWER_HOST_HOME) : path.join(home, '.agent-tower'));
+    const n = require('./agent-host/schedule-commands').stopAllIn(base, 'uninstall');
+    if (n) log(`asked ${n} scheduled command${n === 1 ? '' : 's'} still running to stop`);
+  } catch (e) { log(`the scheduled commands still running were not asked to stop: ${(e && e.message) || e}`); }
   const codex = await fromCodex();
   const claude = fromClaude();
   return { codex, claude, antigravity: fromAntigravity(), autostart: await fromAutostart() };

@@ -379,4 +379,22 @@ function createCommands(deps = {}) {
   return { run, adopt, stop, sweep, envFor, watched: () => [...watched.keys()], runIdOf: (id) => (watched.get(id) || {}).runId || '' };
 }
 
-module.exports = { createCommands, outcomeOf, shellOf, finishEnv, installKeeper, STOPPED, NOT_FOUND, POLL_MS, CHECK_MS, STUCK_MS, START_GRACE_MS };
+/* Asks the keeper of every command task's run under way in the host's folder `base` to stop, for `reason`, without a
+   host: the uninstall hook (src/uninstall.js) does, as no host may run then to do it. How many were asked. */
+function stopAllIn(base, reason, { now = Date.now } = {}) {
+  const tasks = path.join(base, 'schedules', 'tasks');
+  let names = [];
+  try { names = fs.readdirSync(tasks); } catch (_) { return 0; }
+  let n = 0;
+  for (const name of names) {
+    if (!/^[0-9a-f]{12}\.running$/.test(name)) continue;
+    const dir = path.join(tasks, name);
+    try { if (fs.lstatSync(dir).isSymbolicLink()) continue; } catch (_) { continue; }
+    const o = readJson(path.join(dir, 'owner.json'));
+    if (!o || o.kind !== 'command' || typeof o.runId !== 'string' || !fs.existsSync(path.join(dir, 'keeper.json'))) continue;
+    try { require('./files').writeAtomic(path.join(dir, 'stop.json'), JSON.stringify({ runId: o.runId, reason, at: now() }), 0o600); n++; } catch (_) { /* not asked */ }
+  }
+  return n;
+}
+
+module.exports = { createCommands, stopAllIn, outcomeOf, shellOf, finishEnv, installKeeper, STOPPED, NOT_FOUND, POLL_MS, CHECK_MS, STUCK_MS, START_GRACE_MS };

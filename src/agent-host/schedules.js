@@ -30,6 +30,11 @@
  *                                         page numbers standing on `anchor` runs (scheduler.js history, store.js
  *                                         history): { task, running, rows, total, anchor, newer, page, pages, size },
  *                                         or { refused } for a task that is not there
+ *   schedules.stopRun { id }              { stopping: runId } or { refused }: asks the keeper of the task's command under
+ *                                         way to stop (schedule-commands.js)
+ *   schedules.stopCommands { reason }     { stopping: n, settled }: asks every command under way to stop, for `reason`
+ *                                         ('user-stop', which a window sends before it stops the background
+ *                                         conversations), and waits up to STOP_WAIT_MS for them to end
  *   schedules.retitle { id, title }       { title }: keeps `title` as the title of the conversation the task sends to,
  *                                         which a window found renamed; the task keeps its revision, or { refused }
  *   schedules.entry {}                    the system's entry that starts the host while no window is open, made to be
@@ -68,6 +73,13 @@
  * than those the keeper has told from the session list's record (runStateOf()); removing the task, by the user's Delete (with nothing to
  * archive) or as a one-time task the core removes days after it ran (scheduler.js onRemoved), has the keeper delete
  * those counting down at once and one still in its turn once it ends.
+ *
+ * A task that runs a command (kind 'command') is made only in a folder the windows trust, as one that starts a new
+ * conversation is, and its runs go to schedule-commands.js (opts.commands replaces it for the checks). The user's delete
+ * of one whose command runs asks its keeper to stop (delete) and waits up to STOP_WAIT_MS before the task's files go. A
+ * run of one that fails while it wakes nobody, after one that did not, or a third in a row that did not run, is told to
+ * the user at once in one window (the window action 'notice', window-actions.js), the record marked as told; with no
+ * window it waits for the summary of the next one that opens.
  *
  * A run is handed to dispatch(task, run, api), which opts.dispatch or setDispatch() replace. With opts.deliver (main.js
  * gives it) the dispatch is schedule-dispatch.js's, which sends the prompt to the conversation; without, the default
@@ -128,6 +140,8 @@ const { createScheduleChecks } = require('./checks');
 const { createScheduleRequests } = require('./schedule-requests');
 
 const LIST_CUT_AT = 100;
+/* How long a delete, or the stop of every command, waits for the commands under way to end. */
+const STOP_WAIT_MS = 20e3;
 /* How often the conversations to archive are looked at. */
 const ARCHIVE_MS = 60e3;
 /* The states of a conversation that still runs. */
@@ -187,11 +201,15 @@ function create(opts = {}) {
       onRecorded: (task, mode) => { if (scheduler.notePermission(task.id, task.revision, mode)) say(`scheduled tasks: task ${task.id} keeps the permission mode its first run found, ${mode}`); } },
     typeof opts.deliver === 'object' ? opts.deliver : {})) : null;
 
+    /* The commands of the tasks that run one. */
+    const commands = opts.commands || require('./schedule-commands').createCommands(Object.assign({ store, d, api, log: say }, opts.commandOpts || {}));
     scheduler = createScheduler({
       store,
       now: opts.now,
       timers: opts.timers,
       dispatch: opts.dispatch || delivery || undefined,
+      commands,
+      onRun: (task, doc) => { noticeFor(task, doc).catch((e) => say(`scheduled tasks: telling a window of task ${task.id}: ${(e && e.message) || e}`)); },
       blocked,
       onWant: () => { entrySoon(); },
       /* A task whose new conversations are temporary has them deleted when it goes, by the user's Delete or on its own
@@ -212,6 +230,36 @@ function create(opts = {}) {
       emit: (id) => { if (typeof api.emit === 'function') api.emit('schedules.changed', { id }); },
       onHold: () => { tellHold(); },
     });
+
+    /* ---------- telling the user of a command that wakes nobody ---------- */
+    const FAILED = Object.freeze(['failed', 'timeout', 'unknown']);
+    const failedRun = (r) => !!r && FAILED.includes(r.outcome) && String(r.reason || '').split(':')[0].trim() !== 'stopped';
+    const notRun = (r) => !!r && r.outcome === 'skipped' && ['queue-timeout', 'command-busy'].includes(String(r.reason || '').split(':')[0].trim());
+    /* A run `doc` of command task `task` that wakes nobody, told once in one window: a failure after a run that did not
+       fail, or the third run in a row that did not run. */
+    async function noticeFor(task, doc) {
+      if (!task || task.kind !== 'command' || !doc || doc.told === true || (task.target && task.target.kind !== 'none')) return;
+      const recs = store.runs(task.id).map((x) => x.doc).filter((r) => r.outcome !== 'dispatched');
+      const i = recs.findIndex((r) => r.runId === doc.runId && r.slot === doc.slot);
+      const before = i > 0 ? recs.slice(0, i) : [];
+      let text = '';
+      const label = `${Number(task.number) > 0 ? `#${task.number} ` : ''}"${String(task.name || '').slice(0, 100)}"`;
+      const word = String(doc.reason || '').split(':')[0].trim();
+      const detail = String(doc.reason || '').split(':').slice(1).join(':').trim();
+      if (failedRun(doc) && !failedRun(before[before.length - 1])) {
+        text = `Scheduled task ${label} ${doc.outcome === 'timeout' ? 'timed out' : doc.outcome === 'unknown' ? 'ended in a way Agent Tower does not know' : 'failed'}: ${word === 'exit' ? `exit ${detail}` : detail || doc.outcome}.`;
+      }
+      else if (notRun(doc)) {
+        const count = (r) => (notRun(r) ? Math.max(1, Number(r.command && r.command.count) || 1) : 0);
+        let n = 0;
+        for (let k = before.length; k >= 0; k--) { const r = k === before.length ? doc : before[k]; const c = count(r); if (!c) break; n += c; }
+        const was = n - count(doc);
+        if (n >= 3 && was < 3) text = `Scheduled task ${label} has not run ${n} times in a row: ${String(doc.reason || '').split(':').slice(1).join(':').trim()}.`;
+      }
+      if (!text || !(Number(safe(() => api.windows())) > 0) || typeof api.windowAction !== 'function') return;
+      const got = await api.windowAction('notice', { taskId: task.id, runId: doc.runId, slot: doc.slot, text, log: (doc.command && !doc.command.logGone && doc.command.log) || '' }, {});
+      if (got && (got.outcome === 'shown' || got.shown === true)) scheduler.markTold({ id: task.id, runIds: [doc.runId] });
+    }
 
     /* ---------- the system's entry ---------- */
     let entry = null;
@@ -263,8 +311,19 @@ function create(opts = {}) {
       }
       return '';
     }
+    /* Why a command task in folder `cwd` is not made or changed so, or '': its folder is not trusted. */
+    function commandFault(cwd) {
+      const tr = cwd && path.isAbsolute(cwd) ? safe(() => trustOf(cwd)) : null;
+      return !tr || tr.state !== 'trusted' ? `untrusted: VS Code has not trusted ${cwd || 'its folder'} in a window of this machine, so no command runs there` : '';
+    }
     function filled(a) {
       const src = a && a.task && typeof a.task === 'object' ? a.task : null;
+      if (src && src.kind === 'command') {
+        const cwd = String((src.command && src.command.cwd) || '');
+        const why = commandFault(cwd);
+        if (why) return { refused: why };
+        return Object.assign({}, a, { task: Object.assign({}, src, { trust: trustNow(cwd) }) });
+      }
       if (src && src.target && src.target.kind === 'new') {
         const why = newFault(src.target, src.permission);
         if (why) return { refused: why };
@@ -291,6 +350,12 @@ function create(opts = {}) {
       const id = String((a && a.id) || '');
       const before = store.task(id);
       const patch = a && a.patch && typeof a.patch === 'object' ? a.patch : {};
+      /* A command moved to another folder is held to that folder's trust, and keeps its real path. */
+      if (before && before.kind === 'command' && patch.command && patch.command.cwd && patch.command.cwd !== (before.command && before.command.cwd)) {
+        const why = commandFault(String(patch.command.cwd));
+        if (why) return { refused: why };
+        return Object.assign({}, a, { patch: Object.assign({}, patch, { trust: trustNow(String(patch.command.cwd)) }) });
+      }
       const t = 'target' in patch ? patch.target : before && before.target;
       if (!t || t.kind !== 'new' || !before || (!('target' in patch) && !('permission' in patch))) return a;
       const why = newFault(t, 'permission' in patch ? patch.permission : before.permission);
@@ -305,6 +370,11 @@ function create(opts = {}) {
          takes the mode its next one finds once the user resumes it. */
       if (task && task.target && task.target.kind === 'new' && s && s.status === 'paused' && s.pausedReason === 'permission-widened' && task.permission && task.permission.recorded) {
         scheduler.update({ id, revision: task.revision, patch: { permission: Object.assign({}, task.permission, { recorded: '' }) } }, user);
+      }
+      /* A command whose folder changed takes the folder's real path now. */
+      if (task && task.kind === 'command' && s && s.status === 'paused' && s.pausedReason && String(s.pausedReason).startsWith('folder-changed')) {
+        const tr = trustNow(String((task.command && task.command.cwd) || ''));
+        if (tr) scheduler.update({ id, revision: task.revision, patch: { trust: tr } }, user);
       }
       const t = task && task.target && task.target.kind === 'conversation' ? task.target : null;
       if (t && s && s.status === 'paused') {
@@ -338,8 +408,13 @@ function create(opts = {}) {
     };
     /* The user's delete: a task whose conversations are temporary archives none of them; the core's onRemoved has them
        deleted. */
-    const removed = (a) => {
+    const removed = async (a) => {
       const id = String((a && a.id) || '');
+      /* A command under way is stopped first; one that has not ended after STOP_WAIT_MS keeps its claim folder. */
+      if (scheduler.commandRuns().includes(id)) {
+        commands.stop(id, 'delete');
+        await scheduler.settled([id], STOP_WAIT_MS);
+      }
       const before = store.task(id);
       const temporary = !!before && !!before.target && before.target.temporary === true;
       return temporary ? scheduler.remove(a || {}, user, { archive: false, why: 'removed; its temporary conversations are deleted' }) : scheduler.remove(a || {});
@@ -358,6 +433,13 @@ function create(opts = {}) {
       api.handle('schedules.markSeen', (a) => scheduler.markSeen(a || {})),
       api.handle('schedules.history', (a) => historyWithTemps(scheduler.history(a || {}))),
       api.handle('schedules.retitle', (a) => scheduler.retitle(a || {})),
+      api.handle('schedules.stopRun', (a) => scheduler.stopRun(a || {})),
+      api.handle('schedules.stopCommands', async (a) => {
+        const ids = scheduler.commandRuns();
+        const r = scheduler.stopCommands({ reason: String((a && a.reason) || 'user-stop') });
+        const settled = ids.length ? await scheduler.settled(ids, STOP_WAIT_MS) : true;
+        return { stopping: r.stopping || 0, settled };
+      }),
       api.handle('schedules.newChoices', (a) => newChoices(String((a && a.engine) || ''))),
       api.handle('schedules.entry', async () => {
         await scheduler.tick();
@@ -487,4 +569,4 @@ function create(opts = {}) {
   };
 }
 
-module.exports = { create, LIST_CUT_AT, ARCHIVE_MS };
+module.exports = { create, LIST_CUT_AT, ARCHIVE_MS, STOP_WAIT_MS };

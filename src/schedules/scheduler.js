@@ -273,6 +273,8 @@ function createScheduler(deps = {}) {
   const commands = deps.commands || null;
   const platform = deps.platform || process.platform;
   const emit = (id) => { try { if (deps.emit) deps.emit(id); } catch (e) { say(`telling the windows of ${id}: ${(e && e.message) || e}`); } };
+  /* A command task's run that ended, or was skipped, for the host to tell the user of it (deps.onRun). */
+  const ranCommand = (task, doc) => { if (isCommand(task) && typeof deps.onRun === 'function') { try { deps.onRun(task, doc); } catch (e) { say(`task ${task.id}: ${(e && e.message) || e}`); } } };
 
   /* The runs waiting: { id, slot, catchUp, manual, extra, queuedAt }. */
   const queue = [];
@@ -490,9 +492,12 @@ function createScheduler(deps = {}) {
       delete doc.format; delete doc.writer;
       store.putRun(id, last.slot, last.n, doc);
       emit(id);
+      ranCommand(store.task(id), doc);
       return doc;
     }
-    return note(id, slot, 'skipped', why, Object.assign({ command: { count: 1 } }, extra));
+    const doc = note(id, slot, 'skipped', why, Object.assign({ command: { count: 1 } }, extra));
+    ranCommand(store.task(id), doc);
+    return doc;
   }
 
   /* Puts the run of slot `slot` in the queue, or records why not. */
@@ -572,6 +577,7 @@ function createScheduler(deps = {}) {
       queue.splice(queue.indexOf(q), 1);
       const r = note(q.id, q.slot, 'skipped', `queue-timeout: it waited more than ${Math.round(limits.queueMs / 60e3)} minutes for its turn`, q.extra);
       patchState(q.id, (s, task) => { s.lastRun = lastOf(r); if (endsOnce(task, s, q)) s.status = 'missed'; });
+      ranCommand(store.task(q.id), r);
     }
   }
 
@@ -831,6 +837,7 @@ function createScheduler(deps = {}) {
       }
     });
     store.release(id);
+    ranCommand(task, r.record);
     reckon();
     pump();
     arm();
@@ -1381,6 +1388,22 @@ function createScheduler(deps = {}) {
     return {};
   }
 
+  /* Marks the runs `runIds` of task `id` as told to the user at once, for the summary not to tell them again. */
+  function markTold(args) {
+    const id = String((args && args.id) || '');
+    const want = new Set(Array.isArray(args && args.runIds) ? args.runIds.map(String) : []);
+    const task = store.task(id);
+    if (!task || readOnlyOf(task, store.state(id)) || !want.size) return {};
+    for (const r of store.runs(id)) {
+      if (!want.has(String(r.doc.runId)) || r.doc.told === true) continue;
+      const doc = Object.assign({}, r.doc, { told: true });
+      delete doc.format; delete doc.writer;
+      store.putRun(id, r.slot, r.n, doc);
+    }
+    emit(id);
+    return {};
+  }
+
   function retitle(args) {
     const id = String((args && args.id) || '');
     const task = store.task(id);
@@ -1451,6 +1474,7 @@ function createScheduler(deps = {}) {
     reject: guard((a) => decide(a, false)),
     pauseAll: guard(pauseAll),
     markSeen: guard(markSeen),
+    markTold: guard(markTold),
     stopRun: guard((a) => stopRun(a, 'stop-run')),
     stopCommands: guard((a) => ({ stopping: stopCommands(String((a && a.reason) || 'user-stop')) })),
     settled: (ids, ms) => settled(Array.isArray(ids) ? ids.map(String) : [], Number(ms) > 0 ? Number(ms) : 20000),

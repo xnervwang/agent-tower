@@ -170,6 +170,16 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   try { await w1.module('echo', null); } catch (e) { refused = e.code; }
   eq(refused, 'unsupported', 'a request no module answers is refused');
 
+  /* ── The environment of the window that has a folder open ── */
+  {
+    const inner = path.join(base, 'proj', 'sub');
+    eq(api.windowEnvFor(inner), null, 'before a window names its folders, no window has a folder open');
+    await chatWindow.listSessions({ folders: [path.join(base, 'proj')] });
+    const w = api.windowEnvFor(inner);
+    eq([w && w.folder, !!(w && w.env && typeof w.env.PATH === 'string'), api.windowEnvFor(path.join(tmp('host-elsewhere'), 'x')), api.windowEnvFor('relative/path')],
+      [path.join(base, 'proj'), true, null, null], 'the window whose folder holds it gives its environment; for another folder, none');
+  }
+
   for (const w of [w1, w2, w3]) w.dispose();
   await chatWindow.dispose();
   await host.close({});
