@@ -189,6 +189,9 @@ function noteParts(text) {
   const root = document.getElementById('root');
   if (!root) return;
   const send = (msg) => { try { host.postMessage(msg); } catch (_) { /* the host is gone */ } };
+  /* The notifications of the operating system that the core sends while no VS Code window has the focus
+     (chat/media/system-notices.js, loaded before this file). */
+  if (window.SystemNotices) window.SystemNotices.follow({ post: send, listen: (fn) => window.addEventListener('message', (e) => fn(e.data)), root: window });
 
   const saved = host.getState() || {};
   const boot = root.dataset.boot || '';

@@ -276,6 +276,10 @@
       en: ['Set Chat: Transcript Width to full to fill the tab or panel.'],
       zh: ['把 Chat: Transcript Width 设成 full，对话记录占满整个标签页或面板。'],
       'zh-tw': ['把 Chat: Transcript Width 設成 full，對話記錄佔滿整個分頁或面板。'] }),
+    tip('system-notifications', 'notifications.md#notifications-outside-vs-code', ['notifications'], {
+      en: ['Get system notifications while you work in another app.'],
+      zh: ['打开系统通知，人不在 VS Code 里时也能知道对话在等你。'],
+      'zh-tw': ['開啟系統通知，人不在 VS Code 裡時也能知道對話在等你。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

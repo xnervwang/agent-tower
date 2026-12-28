@@ -29,6 +29,7 @@ const updateNotice = require('./update-notice');
 const oldExtensions = require('./old-extensions');
 const switchover = require('./switchover');
 const sessionHistory = require('./session-history');
+const systemNotices = require('./system-notices');
 
 const FAMILY = 'agent-tower';
 /*
@@ -96,6 +97,9 @@ function start(context, log, opts = {}) {
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); try { fn(); } catch (e) { say(`${(e && e.stack) || e}`); } }, ms); timers.add(t); return t; };
   let closing = false;
   let views = null;
+  /* The pages of this window that can put up a notification of the operating system (src/system-notices.js), kept here
+     because a chat page restored at start-up links itself before the views are built. */
+  const noticePages = systemNotices.createRegistry({ log: say });
   /* The chat pages' listeners of the dependency graph (core.depGraph), kept here because a page restored at start-up asks
      before the views are built; hookDep() joins them to the graph once it is there. */
   const depChanged = new Set();
@@ -113,6 +117,7 @@ function start(context, log, opts = {}) {
     vscode, context, say, registry, core, later,
     trusted: () => vscode.workspace.isTrusted !== false,
     closing: () => closing,
+    systemNotices: noticePages,
   };
 
   /*
@@ -696,6 +701,13 @@ function start(context, log, opts = {}) {
     setModel: modelTo,
     /* Agent Tower's own chat pages hand Show Status their engines here; returns { dispose }. */
     offerStatus,
+    /* For Agent Tower's own chat pages: link({ post, webview, alive, from }) makes the page one that can put up the
+       notifications of the operating system (src/system-notices.js) and returns the function that takes it out again;
+       pages() lists those linked, [{ from, permission, alive }]. */
+    systemNotices: Object.freeze({
+      link: (o) => { try { return systemNotices.link(noticePages, o || {}); } catch (e) { say(`system notification: ${(e && e.message) || e}`); return () => {}; } },
+      pages: () => noticePages.pages(),
+    }),
     /* For Agent Tower's own chat pages: the ask for a token mode over their message box, which the first message one of
        their pages sends puts up in place of the first-install notice (src/token-choice.js pageAsk). now() is
        { title, detail, busy } or null; raise() puts it up while a first install has not had its mode asked for yet;

@@ -84,7 +84,7 @@ VS Code marks Agent Tower's extension folder for removal within a few seconds of
 - In a remote window, the times in a row's details use the remote machine's time zone: [Conversations sidebar](conversations.md#limits).
 - Agent Tower shows no plan for a plan file over 8 MB: [Work plan](work-plan.md#limits).
 - The items a conversation registered stay on disk if the conversation is deleted outside Agent Tower, and the delete confirmation lists no scratch folder for another extension's conversation: [Resources](resources.md#limits).
-- Notifications appear only in a focused VS Code window, and there are no system notifications: [Notifications and the status bar](notifications.md#which-window-shows-a-notification).
+- Notifications inside VS Code appear only in the [focused window](notifications.md#which-window-shows-a-notification). To get [notifications outside VS Code](notifications.md#notifications-outside-vs-code) when no window on this machine has focus, turn them on and keep an Agent Tower page open in at least one window.
 - OpenCode 1 conversations lack the work plan, messages, supervising and several other features: [OpenCode](opencode.md#opencode-versions).
 - A conversation Agent Tower reads back from OpenCode shows fewer details: [OpenCode](opencode.md#reopening-an-opencode-conversation).
 - An OpenCode rewind left waiting for your confirmation when the window closes stays pending in OpenCode: [OpenCode](opencode.md#opencode-versions).
