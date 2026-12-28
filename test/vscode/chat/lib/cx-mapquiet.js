@@ -105,7 +105,7 @@ async function quiet(t, chat) {
   check(log.tools.length >= 1 && log.tools.every((r) => !r.shown), 'the command run before a [[quiet]] reply is hidden with it', log.tools);
   await CTR.pointerAway(chat);
   await shot('cx-mapquiet-quiet', { features: ['codex-quiet-reply-hidden'], part: '#workbench\\.parts\\.editor',
-    expect: 'A Codex conversation with four messages, each "Notice q0…" to "Notice q3…" in a bubble at the right. Only under the first is a reply, "Noted, nothing to do."; the other three have no reply under them, no dash, no "[[quiet]]", no figures and no command row.' });
+    expect: 'A Codex conversation with four messages, each "Notice q0…" to "Notice q3…" in your message\'s box across the log, Codex\'s faint green fill with a green bar down its left. Only under the first is a reply, "Noted, nothing to do."; the other three have no reply under them, no dash, no "[[quiet]]", no figures and no command row.' });
 }
 
 async function codexCard(t, chat) {

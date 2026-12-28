@@ -128,10 +128,10 @@ async function run(t) {
         `${name}: Yes in the main button's fill and words, No in the card's ink on no fill, as the theme's variables resolve`, { vars: x.vars, rows: brief(x) });
       if (name === 'dark') {
         await shot('claude-chain-answers-01-dark', { features: ['claude-chain-answers'], part: EDITOR,
-          expect: 'A Claude Code chat tab in Dark Modern with the card "Allow this bash command?" over the message box, its box holding the chain "mkdir -p notes/q/a00 && touch notes/q/a01 && ..." up to "touch notes/q/a22" and under it "Make the notes folder and its files". Under that, three rows only: "1 Yes" lit in blue, "2 No" with "Esc" at its right, then "3 Tell Claude what to do instead" in a box of its own. Not wanted: a row "Yes, and don\'t ask again", or the box numbered 4.' });
+          expect: 'A Claude Code chat tab in Dark Modern with the card "Allow this bash command?" over the message box, its box holding the chain "mkdir -p notes/q/a00 && touch notes/q/a01 && ..." up to "touch notes/q/a22" and under it "Make the notes folder and its files". Under that, three rows only: "1 Yes" filled in Claude\'s deeper orange with white words, a thin ring of the theme\'s blue focus colour at its edge, "2 No" with "Esc" at its right, then "3 Tell Claude what to do instead" in a box of its own. Not wanted: a row "Yes, and don\'t ask again", or the box numbered 4.' });
       } else {
         await shot('claude-chain-answers-02-light', { features: ['claude-chain-answers'], part: EDITOR,
-          expect: 'The same card in Light Modern (white ground): "1 Yes" lit in blue with white words, "2 No" in dark words with "Esc" at its right, then "3 Tell Claude what to do instead". Not wanted: a row "Yes, and don\'t ask again", or the box numbered 4.' });
+          expect: 'The same card in Light Modern (white ground): "1 Yes" filled in Claude\'s deeper orange with white words, a thin ring of the theme\'s blue focus colour at its edge, "2 No" in dark words with "Esc" at its right, then "3 Tell Claude what to do instead". Not wanted: a row "Yes, and don\'t ask again", or the box numbered 4.' });
       }
     }
     await inTheme(THEMES[0]);
@@ -164,7 +164,7 @@ async function run(t) {
     check(!!box && box.number === '4' && evenRows(y, box),
       'the box for other words is 4, the answers clear of each other and evenly apart, the box clear under No and close to it', { spaces: spaces(y), rows: brief(y), em: y.em });
     await shot('claude-chain-answers-03-five', { features: ['claude-chain-answers'], part: EDITOR,
-      expect: 'A Claude Code chat tab in Dark Modern with the card "Allow this bash command?" for "mkdir -p notes/q/a00 && touch notes/q/a01 && ... && touch notes/q/a04". Under it four rows: "1 Yes" lit in blue, "2 Yes, allow mkdir -p notes/q/a00 ..." with the rest of what it allows and "this project (just you)" underlined, and an arrow at its right, "3 No" with "Esc" at its right, then "4 Tell Claude what to do instead". Not wanted: the second row reading "Yes, and don\'t ask again".' });
+      expect: 'A Claude Code chat tab in Dark Modern with the card "Allow this bash command?" for "mkdir -p notes/q/a00 && touch notes/q/a01 && ... && touch notes/q/a04". Under it four rows: "1 Yes" filled in Claude\'s deeper orange with white words, a thin ring of the theme\'s blue focus colour at its edge, "2 Yes, allow mkdir -p notes/q/a00 ..." with the rest of what it allows and "this project (just you)" underlined, and an arrow at its right, "3 No" with "Esc" at its right, then "4 Tell Claude what to do instead". Not wanted: the second row reading "Yes, and don\'t ask again".' });
     await f.locator(`${CARD} .perm-actions > button[data-decision]`).first().click();
     const done = await idle();
     const said = done ? await f.evaluate((w) => document.getElementById('log').innerText.includes(w), CHAIN.done) : false;

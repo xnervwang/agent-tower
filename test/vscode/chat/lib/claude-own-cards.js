@@ -242,7 +242,7 @@ async function run(t) {
           `${key} ${kind}: the first in the main button's colours, the others ${key === 'light' ? "on the card's raised ground" : 'on the control fill'} in the strong hairline, in the text colour`, { buttons: b, vars: x.vars });
         if (key === 'dark' && kind === 'link') {
           await shot('claude-own-cards-04-mcp-link-dark', { features: ['claude-own-cards'], part: common.EDITOR,
-            expect: 'A Claude Code chat tab in Dark Modern with the card "MCP server “ledger” asks you to open a link", the address with example.com in bold and "Sign in to the ledger to continue.", then on one line, at the words\' left, three small buttons: a blue "Open in browser", "I’m done, continue" and "Decline". Not wanted: the buttons stacked as rows across the card.' });
+            expect: 'A Claude Code chat tab in Dark Modern with the card "MCP server “ledger” asks you to open a link", the address with example.com in bold and "Sign in to the ledger to continue.", then on one line, at the words\' left, three small buttons: an "Open in browser" filled in Claude\'s deeper orange, "I’m done, continue" and "Decline". Not wanted: the buttons stacked as rows across the card.' });
         }
         if (kind === 'link') await c.f.locator('#log .cl-dialog:not(.settled) .perm-actions > button', { hasText: 'done, continue' }).first().click();
         else {

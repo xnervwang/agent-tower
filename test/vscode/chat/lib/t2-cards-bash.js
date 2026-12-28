@@ -72,7 +72,7 @@ async function run(t) {
     const lights = lit ? lit.answers.filter((a) => a.primary).map((a) => a.decision) : [];
     check(JSON.stringify(lights) === JSON.stringify(['allowSession']), 'with the message box empty, the second answer, the one the focus was last on, is the highlighted answer, 1 Yes not', lit && lit.answers);
     await shot('cards-bash-02-enter', { features: ['claude-place-menu'],
-      expect: 'The same card with the menu gone; the second answer "2 Yes, allow npm test * for this project (just you), and lasting access to …/shared/fixtures/" is filled in blue as the highlighted answer and "1 Yes" is not; the message box under the card is empty, its caret in it.' });
+      expect: 'The same card with the menu gone; the second answer "2 Yes, allow npm test * for this project (just you), and lasting access to …/shared/fixtures/" is filled in Claude\'s deeper orange as the highlighted answer and "1 Yes" is not; the message box under the card is empty, its caret in it.' });
     await C.key(f, '#input', 'Enter');
     const kept = await until(async () => ((await f.evaluate(C.readCards)).log.includes('Allowed and kept in localSettings.') ? true : null), 20000, 300);
     const received = C.received(conv.log);
@@ -98,7 +98,7 @@ async function run(t) {
       moved && { place: moved.placeTip, answer: grant.tip });
     await C.tap(f, '#input');
     await shot('cards-bash-03-session', { features: ['claude-place-menu'],
-      expect: `A card "Allow this bash command?" with the command "${BASH.commands[1]}"; its second answer reads "2 Yes, allow npm test … for this session, and access to …/shared/fixtures/" with "this session" underlined and no word "lasting"; that second answer is filled in blue as the highlighted one, and "1 Yes" is not.` });
+      expect: `A card "Allow this bash command?" with the command "${BASH.commands[1]}"; its second answer reads "2 Yes, allow npm test … for this session, and access to …/shared/fixtures/" with "this session" underlined and no word "lasting"; that second answer is filled in Claude's deeper orange as the highlighted one, and "1 Yes" is not.` });
     await C.key(f, '#input', 'Enter');
     const session = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes('Allowed and kept in session.') ? r : null; }, 20000, 300);
     check(!!session, 'Enter in the empty box then presses the second answer: the call is allowed with its grant kept for the session', (await f.evaluate(C.readCards)).log.slice(-300));

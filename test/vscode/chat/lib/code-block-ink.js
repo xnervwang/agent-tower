@@ -286,10 +286,10 @@ async function checkShapes(t, f, who, pics) {
   const b = x.box;
   check(boxShape(b, x.px),
     `${who}: your one-line message's box has 7px over and under its words inside a 1px edge, 11px after them and its words 12px in past its 3px bar, its line as tall as a line with the time's box on its baseline and 16px more`, b);
-  check(boxFill(b), `${who}: and lies on the panel's fill, the text colour a tenth of the way into the page, under the blue at 18%, to the sixth decimal place`, b && { bg: b.bg, want: b.want, was: b.was });
+  check(boxFill(b), `${who}: and lies on the panel's fill, the text colour a tenth of the way into the page, under the page's own colour at 18%, to the sixth decimal place`, b && { bg: b.bg, want: b.want, was: b.was });
   await f.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user .user-box')].pop(); if (m) m.scrollIntoView({ block: 'center' }); });
   await pics.box({ features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
-    expect: `The Dark 2026 theme, a ${who} conversation: your one-line message in a box with large round corners, a blue bar down its left edge and a dark slate blue fill a shade lighter than a plain blue-grey, its time and words on one line with a little more room over and under them than a tight fit, the time starting clear of the bar by about the room over the words. Not: the time touching the bar, the box no taller than its words, or a fill so pale or so dark that the box hardly shows on the page.` });
+    expect: `The Dark 2026 theme, a ${who} conversation: your one-line message in a box with large round corners, ${who === 'Claude Code' ? 'a bar of Claude\'s orange down its left edge and a dark warm brown fill, the orange faintly in it' : 'a blue bar down its left edge and a dark slate blue fill a shade lighter than a plain blue-grey'}, its time and words on one line with a little more room over and under them than a tight fit, the time starting clear of the bar by about the room over the words. Not: the time touching the bar, the box no taller than its words, or a fill so pale or so dark that the box hardly shows on the page.` });
   /* The page 262px wide, as in a narrow side bar: its message box is then under 400px, the narrow box's lines. */
   await f.evaluate(() => { document.documentElement.style.width = '262px'; document.body.style.width = '262px'; });
   const narrow = await until(async () => { const y = await f.evaluate(readShapes); return y.tools.width <= 262 && y.tools.lines.length >= 2 ? y : null; }, 8000, 200);

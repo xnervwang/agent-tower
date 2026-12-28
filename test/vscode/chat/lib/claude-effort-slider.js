@@ -166,7 +166,7 @@ async function run(t) {
       await pictures[name]({ features: ['claude-effort-slider'], part: EDITOR,
         expect: `The model popup open over the message box in ${idOf}. Under its list a thin line, then "Effort (Medium)" at the left and at the right end of the row a slim rounded track about as long as the word "Effort" twice, with five small round dots evenly along it. ${name === 'hc'
           ? 'The track is a thin outline in the theme\'s contrast colour with nothing filled inside it except a light blue part from its left end up to a white round knob on the second dot; the dots after the knob are light blue, the first one, under the blue part, black.'
-          : `From its left end up to and round the knob on the second dot the track is filled ${name === 'light' ? 'in a strong blue' : 'in a bright blue'}; the knob is a white circle a little smaller than the track is high; the dot under the blue part is pale white, the three after the knob grey on the ${name === 'light' ? 'light grey' : 'dark grey'} rest of the track.`} There are no square cells or boxes between the dots and no dot larger than the others except the knob. Then "Ultracode" with a switch under it.` });
+          : `From its left end up to and round the knob on the second dot the track is filled ${name === 'light' ? 'in Claude\'s deeper orange' : 'in Claude\'s orange'}; the knob is a white circle a little smaller than the track is high; the dot under the orange part is pale white, the three after the knob grey on the ${name === 'light' ? 'light grey' : 'dark grey'} rest of the track.`} There are no square cells or boxes between the dots and no dot larger than the others except the knob. Then "Ultracode" with a switch under it.` });
     }
 
     // ES2. A press on High's dot takes High: the knob and the fill slide there, each a transition that runs to its end.
@@ -190,7 +190,7 @@ async function run(t) {
     high ? { label: high.label, pill: high.pill, knob: hk, fill: hf } : await f.evaluate(readSlider));
     check(!!slid, 'the knob and the fill slide to High, each a transition that runs to its end, as the panel\'s', slid || await f.evaluate(() => window.__effortSlides));
     await shot('effort-slider-04-high', { features: ['claude-effort-slider'], part: EDITOR,
-      expect: 'The same model popup in Default Dark Modern, now "Effort (High)": the bright blue part of the track runs from its left end up to and round the white knob on the third of the five dots, the two dots before it pale white on the blue, the two after it grey. The model button under the message box ends in "High". No square cells between the dots.' });
+      expect: 'The same model popup in Default Dark Modern, now "Effort (High)": the orange part of the track runs from its left end up to and round the white knob on the third of the five dots, the two dots before it pale white on the orange, the two after it grey. The model button under the message box ends in "High". No square cells between the dots.' });
 
     // ES3. The keys: a ring of the accent with the keys on it; the level moved as the panel's slider moves it.
     const sel = '#modelMenu .model-effort-steps';

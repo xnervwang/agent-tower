@@ -103,10 +103,10 @@ async function run(t) {
         `${themeName}: the field's name is in the primary ink at a weight of 500, a pixel under the chat's text`, x.card && { name: nm, primary: x.card.primary, size: x.card.nameSize });
       if (tag === 'dark') {
         await shot('claude-mcp-form-card-01-dark', { features: ['claude-mcp-form-card'], part: C.EDITOR,
-          expect: 'A Claude Code chat tab in Dark 2026 with a card over the message box: the bold title "MCP server “ledger” asks for your input", under it "Which currency is the statement in?" in light text as bright as the reply\'s words, a "Currency" list showing "Choose…", and under it two small buttons side by side at the left: a blue "Send" and a dark grey "Decline" a little lighter than the card, with a thin grey edge. Not: a blue edge round Decline, Send and Decline as two bars across the whole card one above the other, the question in dim grey.' });
+          expect: 'A Claude Code chat tab in Dark 2026 with a card over the message box: the bold title "MCP server “ledger” asks for your input", under it "Which currency is the statement in?" in light text as bright as the reply\'s words, a "Currency" list showing "Choose…", and under it two small buttons side by side at the left: a "Send" filled in Claude\'s deeper orange and a dark grey "Decline" a little lighter than the card, with a thin grey edge. Not: a blue edge round Decline, Send and Decline as two bars across the whole card one above the other, the question in dim grey.' });
       } else if (tag === 'light') {
         await shot('claude-mcp-form-card-02-light', { features: ['claude-mcp-form-card'], part: C.EDITOR,
-          expect: 'The same card in Light 2026: the question in dark text, the blue "Send" with white words and a light grey "Decline" side by side at the card\'s left under the "Currency" list. Not: two full-width bars, the question in light grey.' });
+          expect: 'The same card in Light 2026: the question in dark text, the "Send" in Claude\'s deeper orange with white words and a light grey "Decline" side by side at the card\'s left under the "Currency" list. Not: two full-width bars, the question in light grey.' });
       }
     }
     await setTheme('Dark 2026');
