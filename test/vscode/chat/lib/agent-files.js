@@ -158,6 +158,11 @@ async function run(t) {
       expect: 'The side bar titled AGENT TOWER with two sections: WORK PLAN, open (its rows or a line saying there is no work plan for the conversation in front), and below it AGENT FILES, closed, with its arrow pointing right and nothing under its header.' });
 
     // AF2. The three groups, the folders and a hover.
+    /* A section opened for the first time gets VS Code's smallest height, too short for the tree to draw every row,
+       until the user drags its edge; with the Work plan's section closed, the Agent Files section has the side bar's
+       height. */
+    await page.locator(`${TOWER} .pane:has(> .pane-header[aria-label^="Work plan"]) > .pane-header[aria-expanded="true"]`).first().click({ timeout: 5000 }).catch(() => {});
+    await sleep(300);
     await exec('agentTower.agentFiles.focus');
     const groups = await until(async () => { const r = await rows(); return r && ['User', 'Workspace', 'Plugins'].every((g) => r.some((x) => x.title === g && x.level === 1)) ? r : null; }, 20000, 300);
     check(!!groups, `${NAME}: the view lists three groups, User, Workspace and Plugins`, groups || await rows());
@@ -198,7 +203,7 @@ async function run(t) {
     check(!!hover && hover.includes('Summarizes the day\'s changes'), `${NAME}: a skill's hover gives the description in its front matter`, hover);
     await page.mouse.move(2, 300).catch(() => {});
     await shot('agent-files-02-sidebar', { on: page, part: SIDEBAR, features: ['agent-files'],
-      expect: 'The side bar titled AGENT TOWER, its WORK PLAN section above and the open AGENT FILES section below it, whose header may show buttons for a new folder, a new file and refresh at its right. In AGENT FILES, three groups: User (described ~), Workspace and Plugins. Under User, folders named by their paths from ~, such as ~/.claude/skills described "Claude Code, OpenCode", ~/.agents/skills described with Codex, Antigravity and OpenCode, and ~/.gemini/skills described "Antigravity → ~/shelf/skills"; some folders are open, showing skills with a book icon (at-summarize, at-shared) and a rule file at-style.md. Under Plugins, agent-work-plan described "Claude Code", agent-work-plan described "Antigravity" (Agent Tower\'s own copy for each agent), and at-tools (Antigravity) open with its skill at-deploy-check. No error.' });
+      expect: 'The side bar titled AGENT TOWER, with the closed WORK PLAN section header at the top and the open AGENT FILES section below it, whose header may show buttons for a new folder, a new file and refresh at its right. In AGENT FILES, three groups: User (described ~), Workspace and Plugins. Under User, folders named by their paths from ~, such as ~/.claude/skills described "Claude Code, OpenCode", ~/.agents/skills described with Codex, Antigravity and OpenCode, and ~/.gemini/skills described "Antigravity → ~/shelf/skills"; some folders are open, showing skills with a book icon (at-summarize, at-shared) and a rule file at-style.md. Under Plugins, agent-work-plan described "Claude Code", agent-work-plan described "Antigravity" (Agent Tower\'s own copy for each agent), and at-tools (Antigravity) open with its skill at-deploy-check. No error.' });
 
     // AF3. New Skill from the title bar, New Rule on the rules folder.
     const making = exec('agentTower.agentFiles.newSkill');

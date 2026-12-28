@@ -217,8 +217,10 @@ function writeBatch(t, on) {
 }
 const BOXES = 'input[type="checkbox"][data-key]';
 
-/* The Agent Files view's section (src/agent-files-view.js) in the Agent Tower side bar, by its header. */
+/* The Agent Files view's section (src/agent-files-view.js) in the Agent Tower side bar, by its header, and the Work
+   plan's above it. */
 const AGENT_FILES = '[id="workbench.view.extension.agentTower"] .pane:has(> .pane-header[aria-label^="Agent Files"])';
+const WORK_PLAN = '[id="workbench.view.extension.agentTower"] .pane:has(> .pane-header[aria-label^="Work plan"])';
 const skillText = (name, description) => `---\nname: ${name}\ndescription: ${description}\n---\n\n${description}.\n`;
 /*
  * Writes what the agent-files picture lists, as test/vscode/chat/lib/agent-files.js makes its home: skills and rules
@@ -547,11 +549,13 @@ const shots = [
   {
     /* The Agent Tower side bar with the Agent Files section open, below the Work plan's, over the files of agentFiles():
        a few agents' skills and rules in the demo HOME and the workspace, and the Claude Code plugins, release-notes
-       open to its skill. The section is closed at first; focusing the view opens it. */
+       open to its skill. The section is closed at first; focusing the view opens it. Opened for the first time it gets
+       VS Code's smallest height, so the Work plan's section is closed and the Agent Files section has the side bar. */
     name: 'agent-files',
     async arrange(t) {
       t.agentFilesBack = agentFiles(t);
       await t.exec('workbench.view.extension.agentTower');
+      await t.page.locator(`${WORK_PLAN} > .pane-header[aria-expanded="true"]`).first().click({ timeout: 3000 }).catch(() => {});
       await t.exec('agentTower.agentFiles.focus');
       await t.sleep(1500);
       const open = ['~/.claude/skills', '~/.agents/skills', '.claude/skills', 'release-notes'];
@@ -576,8 +580,9 @@ const shots = [
     area: async (t) => sidebarDown(t, await treeBottom(t)),
     async restore(t) {
       if (t.agentFilesBack) t.agentFilesBack();
-      /* Closed again, as the pictures after it have it. */
+      /* Closed again, and the Work plan's section open, as the pictures after it have them. */
       await t.page.locator(`${AGENT_FILES} > .pane-header[aria-expanded="true"]`).first().click({ timeout: 3000 }).catch(() => {});
+      await t.page.locator(`${WORK_PLAN} > .pane-header[aria-expanded="false"]`).first().click({ timeout: 3000 }).catch(() => {});
       await t.list();
       await t.sleep(800);
     },
