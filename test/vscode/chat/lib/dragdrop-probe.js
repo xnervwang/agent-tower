@@ -347,7 +347,10 @@ async function run(t) {
  *   - on the home page, files from the Explorer go into the box as @ references (a folder as @src/), a text file from
  *     the system is a card beside the picture, a file of no type the agent takes is named in the page's words, a path
  *     not on this machine is named in the banner, and the message sent from it starts a conversation in the side bar
- *     that is sent the text file and the reference (the fake backend's reply reads both).
+ *     that is sent the text file and the reference (the fake backend's reply reads both);
+ *   - on the home page again, Attach file of its "+" takes what a drop takes: a text file picked in VS Code's open
+ *     dialog (its simple dialog, which the window draws itself on every system) is a card over the box, and a file of
+ *     no type the agent takes is named in the banner in the words of a drop.
  */
 async function checks(t) {
   const { page, call, ext, check, shot, until, sleep, folder, root } = t;
@@ -355,7 +358,8 @@ async function checks(t) {
   fs.writeFileSync(path.join(folder, 'notes.txt'), 'Notes for the drag probe.\n');
   fs.mkdirSync(path.join(folder, 'src'), { recursive: true });
   const read = (key) => call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', key);
-  const was = { claude: await k.channels(), codex: await read('agentTower.chat.codex.channels'), agy: await read('agentTower.chat.antigravity.channels'), engine: await read('agentTower.chat.engine') };
+  const was = { claude: await k.channels(), codex: await read('agentTower.chat.codex.channels'), agy: await read('agentTower.chat.antigravity.channels'), engine: await read('agentTower.chat.engine'),
+    simple: await read('files.simpleDialog.enable') };
   const standDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dragdrop-'));
   const codexHome = path.join(standDir, 'codex-home');
   fs.mkdirSync(codexHome);
@@ -474,6 +478,38 @@ async function checks(t) {
           expect: 'An OpenCode conversation in the side bar started from the home page: your message "Read these: @notes.txt @src/" with its files, and the reply naming what came with it, "report.txt reads: Quarterly numbers…" and "notes.txt reads: Notes for the drag probe."' });
         await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
       }
+      // DC3. The home page's Attach file, through VS Code's open dialog.
+      const back = home ? await frameIn(page, part, '#homeInput', until, 20000) : null;
+      if (home && check(!!back, 'drag checks: the side bar\'s home page shows again once its conversation is closed')) {
+        const pickText = path.join(folder, 'attach-pick.txt');
+        const pickOdd = path.join(folder, 'attach-pick.bin');
+        fs.writeFileSync(pickText, 'Picked for the home page.\n');
+        fs.writeFileSync(pickOdd, Buffer.from(ODD, 'base64'));
+        await k.setting('files.simpleDialog.enable', true);
+        /* Attach file of the home page's "+", the path of `file` typed into the open dialog and taken with Enter: false
+           when the dialog did not open. */
+        const attach = async (file) => {
+          await back.click('#homeAttach', { timeout: 8000 }).catch(() => {});
+          await back.locator('#homeAttachPop .home-item', { hasText: /Attach file/ }).first().click({ timeout: 8000 }).catch(() => {});
+          const field = page.locator('.quick-input-widget input.input').first();
+          if (!(await field.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false))) return false;
+          await field.fill(file);
+          await page.keyboard.press('Enter');
+          return true;
+        };
+        await back.evaluate(clearBox).catch(() => {});
+        const asked = await attach(pickText);
+        const card = asked ? await until(async () => { const r = await after(back); return r && (r.chips || []).some((c) => c.includes('attach-pick.txt')) ? r : null; }, 15000, 200) : null;
+        check(!!card && !notes(card), 'drag checks (side bar home page): a text file picked with Attach file in VS Code\'s open dialog is a card over the box, as one dropped is',
+          card || { asked, after: await after(back) });
+        await shot('dragdrop-04-home-attach', { part, features: ['drop-home-refs'],
+          expect: 'The side bar\'s home page: over its box a card of the text file attach-pick.txt with a file icon and ×, and no banner.' });
+        const askedOdd = await attach(pickOdd);
+        const odd = askedOdd ? await until(async () => { const r = await after(back); return r && /^Couldn’t attach attach-pick\.bin\. Only PNG, JPG, GIF, WebP, PDF, and common text files work\./.test(notes(r)) ? r : null; }, 15000, 200) : null;
+        check(!!odd, 'drag checks (side bar home page): a file of no type the agent takes, picked with Attach file, is named in the banner in the words of a drop',
+          odd || { asked: askedOdd, after: await after(back) });
+        await back.evaluate(clearBox).catch(() => {});
+      }
       await k.setting('agentTower.chat.engine', 'claude');
       const standby = await frameIn(page, part, '#input', until, 30000);
       if (check(!!standby, 'drag checks: while New Conversation starts Claude Code the side bar\'s empty view is a new conversation\'s page')) {
@@ -488,6 +524,7 @@ async function checks(t) {
     await k.putBack(was.claude).catch(() => {});
     await k.setting('agentTower.chat.codex.channels', was.codex).catch(() => {});
     await k.setting('agentTower.chat.antigravity.channels', was.agy).catch(() => {});
+    await k.setting('files.simpleDialog.enable', was.simple).catch(() => {});
     try { fs.rmSync(standDir, { recursive: true, force: true }); } catch (_) { /* left for the system */ }
   }
 }

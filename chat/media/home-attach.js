@@ -23,9 +23,9 @@
  *   the "+" menu      on Codex's home page its own (media/codex-home.js), whose Files and folders gives the images
  *                     picked as pictures (the host's homePicked `images`) and whose Add group has Sketch's row; on the
  *                     others a "+" at the box's bottom left, as a Claude Code or OpenCode page has it, whose rows are
- *                     that page's for a message that takes images and nothing else (composer.js addMenu): Attach file,
- *                     VS Code's open dialog read by the host (homeAttachPick, answered by homeAttachPicked), and
- *                     Sketch's row
+ *                     that page's (composer.js addMenu): Attach file, VS Code's open dialog read by the host
+ *                     (homeAttachPick, answered by homeAttachPicked), whose files go in as the same files dropped from
+ *                     the system do, and Sketch's row
  *   Sketch            the editor of a conversation's page (media/sketch.js), offered while the page takes pictures and,
  *                     on Codex's home page, no goal is set, as Codex offers it; what is drawn goes in as Sketch.png, and
  *                     its card opens the editor again with the drawing, a new one taking the old one's place
@@ -115,10 +115,14 @@
     if (img.name !== 'image.png') return img.name;
     return images.length > 1 ? `Image ${images.indexOf(img) + 1}` : 'Image';
   }
+  /* What the agent of a home page takes from the computer besides pictures, as its conversation's page takes them, for
+     a drop and for Attach file alike (the host reads what Attach file picks by `other`, chat/src/host/chat-sidebar.js
+     takeAttached): every file on Codex's, PDF and text files on another's. */
+  const TAKES = Object.freeze({ codex: Object.freeze({ images: true, text: true, anyFile: true }), other: Object.freeze({ images: true, pdf: true, text: true }) });
   /* The rows of a "+" other than Codex's: a Claude Code or OpenCode page's (composer.js addMenu) for a message that
-     takes images and nothing else, Sketch's row (media/sketch.js addRow) while it is offered. */
+     takes what TAKES.other names, Sketch's row (media/sketch.js addRow) while it is offered. */
   function plusRows(C, sketchRow) {
-    return C.addMenu({ images: true, sketch: sketchRow && typeof sketchRow === 'object' ? sketchRow : false });
+    return C.addMenu({ ...TAKES.other, sketch: sketchRow && typeof sketchRow === 'object' ? sketchRow : false });
   }
   /* What a message carries of the pictures: { mediaType, data, name } each, as a conversation's page sends them. */
   function forMessage(images) {
@@ -184,9 +188,8 @@
     const picked = [];
     let seq = 0;
     let reading = 0;
-    /* What the agent of the home page takes from the computer besides pictures, as its conversation's page takes them:
-       every file on Codex's, PDF and text files on another's. */
-    const takes = () => (codexOn ? { images: true, text: true, anyFile: true } : { images: true, pdf: true, text: true });
+    /* What the agent of the home page takes from the computer (TAKES). */
+    const takes = () => (codexOn ? TAKES.codex : TAKES.other);
     /* Words for a screen reader alone, in a status region made the first time, as a conversation's page has
        (media/chat.js sayToReader). */
     let liveSay = null;
@@ -306,9 +309,11 @@
     /* Files pasted, dropped or picked, told apart as a conversation's page tells them (media/chat.js addFiles): a
        picture as a picture, a PDF or a text file as a card and, on Codex's home page, a file of another type as a card;
        the rest named as left out in a conversation's page's words (composer.js attachRefusal) for what this agent takes
-       (takes()). Files dropped (`dropped`) are named to a screen reader once those that went in are read. */
-    async function addFiles(list, { dropped = false } = {}) {
+       (takes()), with those the host already left out (`given`: empty, unsupported and words of its own, `more`).
+       Files dropped (`dropped`) are named to a screen reader once those that went in are read. */
+    async function addFiles(list, { dropped = false, given = null } = {}) {
       const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], more: [] };
+      for (const k of ['empty', 'unsupported', 'more']) if (given && Array.isArray(given[k])) refused[k].push(...given[k]);
       const took = takes();
       const reads = [];
       for (const f of Array.from(list || [])) {
@@ -361,6 +366,33 @@
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return new win.File([bytes], name, { type: m[1] });
     }
+    /* A PDF or a text file the host read for Attach file ({ kind, name, size, data }), as a File; one with no data, past
+       the limits by its size alone, as one of that size, which addFiles names as too large before it reads anything. */
+    function documentOf(d) {
+      if (!d || (d.kind !== 'pdf' && d.kind !== 'text')) return null;
+      const name = String(d.name || 'Document').slice(0, 200);
+      const type = DOCUMENT_TYPES[d.kind];
+      if (typeof d.data !== 'string' || !d.data) return Number(d.size) > 0 ? { name, type, size: Number(d.size) } : null;
+      let bin = '';
+      try { bin = win.atob(d.data); } catch (_) { return null; }
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new win.File([bytes], name, { type });
+    }
+    /* What Attach file picked on a home page other than Codex's, as the host read it ('homeAttachPicked'): its pictures
+       and its PDF and text files go in as the same files dropped from the system do (addFiles), those the host left out
+       named with them in the same words. */
+    function addAttached(m) {
+      const r = m && m.refused && typeof m.refused === 'object' ? m.refused : {};
+      const names = (l) => (Array.isArray(l) ? l : []).slice(0, 20).map((n) => String(n || 'a file').slice(0, 200));
+      const given = { empty: names(r.empty), unsupported: names(r.unsupported), more: [] };
+      const files = [];
+      for (const img of Array.isArray(m && m.images) ? m.images.slice(0, 50) : []) { const f = fileOf(img, given.more); if (f) files.push(f); }
+      for (const d of Array.isArray(m && m.documents) ? m.documents.slice(0, 50) : []) { const f = documentOf(d); if (f) files.push(f); }
+      addFiles(files, { given });
+      box.focus();
+    }
+    /* The images Codex's Files and folders picked ('homePicked'). */
     function addPicked(m) {
       const refused = { empty: [], unsupported: [], more: [] };
       const r = m && m.refused && typeof m.refused === 'object' ? m.refused : {};
@@ -546,7 +578,8 @@
       onMessage(m) {
         if (!m || typeof m.type !== 'string') return false;
         if (m.type === 'homeCodex') { codexOn = m.on === true && m.signIn !== true; paintPlus(); return false; }
-        if ((m.type === 'homePicked' && Array.isArray(m.images)) || m.type === 'homeAttachPicked') { addPicked(m); return true; }
+        if (m.type === 'homePicked' && Array.isArray(m.images)) { addPicked(m); return true; }
+        if (m.type === 'homeAttachPicked') { addAttached(m); return true; }
         if (m.type === 'homeRefs') { addRefs(m); return true; }
         return false;
       },
@@ -580,5 +613,5 @@
     };
   }
 
-  return { MAX_IMAGES, MAX_IMAGE_BYTES, IMAGE_TYPES, DOCUMENT_TYPES, WORDS, label, plusRows, forMessage, fromPage, documentsForMessage, documentsFromPage, dragKinds, dropPaths, create };
+  return { MAX_IMAGES, MAX_IMAGE_BYTES, IMAGE_TYPES, DOCUMENT_TYPES, TAKES, WORDS, label, plusRows, forMessage, fromPage, documentsForMessage, documentsFromPage, dragKinds, dropPaths, create };
 }));

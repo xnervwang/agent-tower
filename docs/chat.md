@@ -180,9 +180,9 @@ To drop files anywhere on the view, hold Shift while you drag them. Without Shif
 
 Files you drop from VS Code's **Explorer** or an editor tab appear in the box as `@` references, as on a chat page. A folder appears as `@<folder>/`. The files go with your first message if the box still names them when you send it. On Codex's **Chats**, dropping files from the **Explorer** still adds them the same way **Files and folders** does.
 
-When you drop files from your computer, the box shows pictures as images and each PDF or text file as a chip with its name. On Codex's **Chats**, you also get a chip for any other file type. These attachments go with your first message.
+When you drop files from your computer, the box shows pictures as images and each PDF or text file as a chip with its name. If **Chats** is for an agent other than Codex, files you choose with **Attach file** appear the same way. On Codex's **Chats**, you also get a chip for any other file type you drop from your computer. These attachments go with your first message.
 
-If you drop a file of a type the box doesn't accept, a banner above the box names the file and lists the types you can use. The banner also names any path that isn't on the machine where the extension runs. If the conversation you start doesn't accept one of the file types in the box, its page says which files it left out.
+If you drop an empty file or one over the size limits, a banner above the box names it. If the box doesn't accept the file type, the banner names the file and lists the types you can use. You see the same message in the banner if you choose the file with **Attach file**. The banner also names any path that isn't on the machine where the extension runs. If the conversation you start doesn't accept one of the file types in the box, its page says which files it left out.
 
 On Codex's **Chats**, choose **Files and folders** from **+** to attach files. Images appear as pictures, as on a Codex chat page. To draw, choose **Sketch** below **Plan mode** in the **Add** group of **+**, or type `@` or `/` and choose **Sketch** (in the `/` menu, `draw` and `drawing` also find it). Setting a goal hides **Sketch**.
 

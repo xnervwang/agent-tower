@@ -236,6 +236,7 @@ const agentMap = require('../host/agent-map');
 const { logoFiles } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
+const { pickedDocument } = require('../host/picked-files');
 const monitorStarted = require('../../media/claude-monitor-started.js');
 /* The round × on the buttons of a row on a Codex page (media/codex-chrome.js swapMark). */
 const { CLEAR_MARK: CODEX_CLEAR_MARK } = require('../../media/codex-home.js');
@@ -857,32 +858,6 @@ function documentsOf(list, takes) {
       ...(editor ? { context: 'editor' } : {}), ...(d.kind === 'text' && d.pasted === true ? { pasted: true } : {}) });
   }
   return out;
-}
-
-/* A file Attach file picked as the page takes a PDF or a text file (media/composer.js attachKind, readsAsText), where
-   the agent takes that kind: { kind, name, size, data }, with no `data` for an empty file or one past the limits
-   beside those already read (`sizes`), whose note the page gives; null for any other file. */
-async function pickedDocument(file, takes, sizes) {
-  if (!takes || (takes.pdf !== true && takes.text !== true)) return null;
-  let st = null;
-  try { st = await fs.promises.stat(file); } catch (_) { return null; }
-  if (!st.isFile()) return null;
-  const name = path.basename(file);
-  let kind = pageLogic.attachKind(path.extname(file).toLowerCase() === '.pdf' ? 'application/pdf' : '', name);
-  if (kind === 'unsupported' && takes.text === true && st.size > 0) {
-    let start = null;
-    try {
-      const h = await fs.promises.open(file, 'r');
-      try { const b = Buffer.alloc(Math.min(st.size, pageLogic.SNIFF_BYTES)); const { bytesRead } = await h.read(b, 0, b.length, 0); start = b.subarray(0, bytesRead); } finally { await h.close(); }
-    } catch (_) { start = null; }
-    if (start && pageLogic.readsAsText(new Uint8Array(start.buffer, start.byteOffset, start.length))) kind = 'text';
-  }
-  if ((kind !== 'pdf' && kind !== 'text') || takes[kind] !== true) return null;
-  if (!st.size || pageLogic.documentFits(st.size, sizes)) return { kind, name, size: st.size };
-  let bytes = null;
-  try { bytes = await fs.promises.readFile(file); } catch (_) { return null; }
-  sizes.push(bytes.length);
-  return { kind, name, size: bytes.length, data: bytes.toString('base64') };
 }
 
 /* The plan a plan call's input carries (`input`, the JSON the view keeps), and the file it names, as Claude Code's

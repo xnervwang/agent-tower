@@ -183,11 +183,17 @@ test('the "+" of a home page other than Codex\'s has Attach file and Sketch; Att
   rows[0].click();
   assert.deepEqual(p.sent.pop(), { type: 'homeAttachPick' });
   assert.equal(pop.hidden, true);
-  p.say({ type: 'homeAttachPicked', images: [{ name: 'a.png', dataUrl: `data:image/png;base64,${PNG}` }, { name: 'huge.png', size: HA.MAX_IMAGE_BYTES + 1 }], refused: { unsupported: ['x.pdf'] } });
+  p.say({ type: 'homeAttachPicked', images: [{ name: 'a.png', dataUrl: `data:image/png;base64,${PNG}` }, { name: 'huge.png', size: HA.MAX_IMAGE_BYTES + 1 }],
+    documents: [{ kind: 'text', name: 'notes.md', size: 6, data: 'aGVsbG8K' }, { kind: 'pdf', name: 'big.pdf', size: C.MAX_DOCUMENT_BYTES + 1 }], refused: { unsupported: ['x.zip'] } });
+  await flush();
   await flush();
   assert.deepEqual(p.cards().map((c) => c.name), ['a.png']);
-  assert.match(p.note(), /Couldn’t attach x\.pdf\./);
-  assert.match(p.note(), /huge\.png is larger than 5 MB and was not added\./);
+  assert.deepEqual(p.doc.querySelectorAll('#homeImages .att-chip.att-document').map((c) => c.querySelector('.att-name').textContent), ['notes.md'],
+    'a text file picked is a card of its name, as one dropped is');
+  assert.equal(p.note(), C.attachRefusal({ unsupported: ['x.zip'], tooLarge: ['big.pdf'], more: ['huge.png is larger than 5 MB and was not added.'] }, HA.TAKES.other),
+    'and what was left out is named in the words of a drop');
+  assert.match(p.note(), /^Couldn’t attach x\.zip\. Only PNG, JPG, GIF, WebP, PDF, and common text files work\./);
+  assert.deepEqual(p.ha.message('Read it').documents, [{ kind: 'text', name: 'notes.md', mediaType: 'text/plain', data: 'aGVsbG8K' }], 'it goes with the message');
   /* The keys: Down to Sketch, Enter opens the editor. */
   plus.click();
   p.box.focus();

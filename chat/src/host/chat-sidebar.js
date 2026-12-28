@@ -48,13 +48,15 @@
  *
  * On every agent's home page the message takes pictures, as a conversation's page does (media/home-attach.js): pasted
  * into the box, image files dropped from the system, picked with "+" (Codex's Files and folders, the images of what it
- * picks; elsewhere a "+" at the box's bottom left with Attach file, VS Code's open dialog, homeAttachPick), dragged
+ * picks; elsewhere a "+" at the box's bottom left with Attach file, VS Code's open dialog, homeAttachPick, which takes
+ * what a drop from the system takes, takeAttached), dragged
  * from VS Code's Explorer (homeDropFiles: on Codex's home page taken as files picked there, on another's made @
  * references as a conversation's page makes them, takeRefs), and drawn
  * with Sketch (media/sketch.js), whose row is in Codex's "+", "@" and "/" and in the other "+", and whose editor's
  * files the page loads from the extension the first time it opens (sketchParts(), `chatUri`). They go with the
  * message that starts the conversation (deps.start `images`), as many and as large as a conversation's page sends. A PDF
- * or a text file dropped from the system goes with it too (`documents`, every file on Codex's home page), and the @
+ * or a text file dropped from the system or picked with Attach file goes with it too (`documents`, every file dropped
+ * on Codex's home page), and the @
  * references its words still name (`files`). A drag of files VS Code took from the page because Shift was not held
  * (homeDropHint) has VS Code say to hold Shift, naming the agent New Conversation starts, as a conversation's page has
  * it said (src/ui/chat-panel.js dropHint).
@@ -70,6 +72,7 @@ const { pageUri } = require('../../../src/page-mark');
 const homeAttach = require('../../media/home-attach.js');
 const composer = require('../../media/composer.js');
 const mentions = require('./mentions');
+const { pickedDocument } = require('./picked-files');
 const engineRegistry = require('../../../src/engines/registry');
 
 const VIEW = 'agentTower.chat.sidebar';
@@ -982,7 +985,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         const href = typeof m.href === 'string' ? m.href : '';
         if (/^https:\/\/github\.com\/xnervwang\/agent-tower\//.test(href)) Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(href))).catch(() => {});
       } else if (m.type === 'homePick') pickFiles(w);
-      else if (m.type === 'homeAttachPick') pickImages(w);
+      else if (m.type === 'homeAttachPick') pickAttachments(w);
       /* Files dragged from VS Code's Explorer or an editor tab, as the page read their paths (media/home-attach.js
          dropPaths): Codex's home page takes them as its Files and folders does; another's puts them in the box as @
          references, as a conversation's page does (takeRefs). */
@@ -1081,10 +1084,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     if ((items.length || images.length) && view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homePicked', items, ...(images.length ? { images } : {}) })).catch(() => {});
   }
   /* Attach file on a home page other than Codex's: VS Code's open dialog, as a Claude Code or OpenCode page's Attach
-     file (src/ui/chat-panel.js pickAttachments), taking pictures alone (a PDF or a text file goes in when dropped from
-     the system, media/home-attach.js): the images, those too large by their size alone, and the names of the empty
-     files and the others, which the page says it left out. */
-  async function pickImages(w) {
+     file (src/ui/chat-panel.js pickAttachments), the files picked read by takeAttached. */
+  async function pickAttachments(w) {
     const win = vscode.window;
     if (!win || typeof win.showOpenDialog !== 'function') return;
     let uris = null;
@@ -1092,7 +1093,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       uris = await win.showOpenDialog({ canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' });
     } catch (e) { log(`the home page's Attach file: ${(e && e.message) || e}`); return; }
     const chosen = (Array.isArray(uris) ? uris : []).map((u) => u && u.fsPath).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_PICKED);
-    if (chosen.length) await takeImages(w, chosen);
+    if (chosen.length) await takeAttached(w, chosen);
   }
   /* The absolute paths `chosen` dragged from the Explorer to a home page other than Codex's: @ references, as a
      conversation's page makes them (mentions.refsOfFiles), whose words the page puts into its box ('homeRefs'), with the
@@ -1105,11 +1106,23 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     const sent = refs.map((r) => ({ path: r.path, name: r.name, rel: r.rel, token: r.token }));
     if (view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homeRefs', refs: sent, note })).catch(() => {});
   }
-  /* The absolute paths `chosen` on a home page other than Codex's: the images read, those too large by their size alone,
-     and the names of the empty files and the others, which the page says it left out. */
-  async function takeImages(w, chosen) {
-    const { images, empty, others } = await picturesOf(chosen);
-    if (view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homeAttachPicked', images, ...(empty.length || others.length ? { refused: { empty, unsupported: others } } : {}) })).catch(() => {});
+  /* The absolute paths `chosen` picked with Attach file on a home page other than Codex's, told apart as a
+     conversation's page's Attach file tells them (src/ui/chat-panel.js pickAttachments) for what the home page takes
+     from the computer, the same as for a drop (media/home-attach.js TAKES): the images read (one too large by its size
+     alone), each PDF or text file read (picked-files.js pickedDocument; one empty, or past the limits by its size
+     alone), and the names of the empty files and the others, which the page names as left out in a drop's words. */
+  async function takeAttached(w, chosen) {
+    const images = [], documents = [], empty = [], unsupported = [], sizes = [];
+    for (const p of chosen) {
+      const one = await picturesOf([p]);
+      if (one.images.length || one.empty.length) { images.push(...one.images); empty.push(...one.empty); continue; }
+      const d = await pickedDocument(p, homeAttach.TAKES.other, sizes);
+      if (d && !d.size) empty.push(d.name);
+      else if (d) documents.push(d);
+      else unsupported.push(path.basename(p));
+    }
+    if (view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homeAttachPicked', images, ...(documents.length ? { documents } : {}),
+      ...(empty.length || unsupported.length ? { refused: { empty, unsupported } } : {}) })).catch(() => {});
   }
   /* The agent, the model or effort of an agent's new conversations (new-settings.js), or Claude Code's starting mode
      changed (standby.key()): the empty view is drawn again, and the home page switches to or from Codex's. */

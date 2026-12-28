@@ -6,8 +6,9 @@
 /*
  * The host's side of the pictures of the chat sidebar's home page (src/host/chat-sidebar.js, src/host/codex-cmds.js
  * startInSidebar): the pictures a message from the page carries go to the conversation it starts, as many and as large
- * as a conversation's page sends, on every agent's home page; Attach file and Codex's Files and folders read the images
- * picked; and the page loads the Sketch editor's files from the chat pages' folder, its policy letting them in.
+ * as a conversation's page sends, on every agent's home page; Attach file reads the images and the PDF and text files
+ * picked, as a drop takes them, and Codex's Files and folders the images it picks; and the page loads the Sketch
+ * editor's files from the chat pages' folder, its policy letting them in.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -67,19 +68,24 @@ test('a message from the home page takes its pictures to the conversation it sta
   }
 });
 
-test('Attach file reads the images picked in VS Code\'s dialog and names the rest; Codex\'s Files and folders gives its images as pictures', async () => {
+test('Attach file reads the images and the PDF and text files picked in VS Code\'s dialog, as a drop takes them, and names the rest; Codex\'s Files and folders gives its images as pictures', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-images-'));
   const png = path.join(dir, 'shot.png'), empty = path.join(dir, 'empty.png'), md = path.join(dir, 'notes.md');
+  const pdf = path.join(dir, 'spec.pdf'), bin = path.join(dir, 'blob.bin'), none = path.join(dir, 'empty.txt');
   fs.writeFileSync(png, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   fs.writeFileSync(empty, '');
   fs.writeFileSync(md, '# notes\n');
-  const h = make({ picked: [png, empty, md] });
+  fs.writeFileSync(pdf, '%PDF-1.4\n');
+  fs.writeFileSync(bin, Buffer.from([0, 1, 2, 0xff, 0xfe, 0]));
+  fs.writeFileSync(none, '');
+  const h = make({ picked: [png, empty, md, pdf, bin, none] });
   await settle();
   h.say({ type: 'homeAttachPick' });
   await settle();
   assert.deepEqual(h.dialogs[0], { canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' }, 'the dialog of a Claude Code or OpenCode page\'s Attach file');
   assert.deepEqual(h.posts.find((m) => m.type === 'homeAttachPicked'), { type: 'homeAttachPicked', images: [{ name: 'shot.png', dataUrl: 'data:image/png;base64,iVBORw==' }],
-    refused: { empty: ['empty.png'], unsupported: ['notes.md'] } });
+    documents: [{ kind: 'text', name: 'notes.md', size: 8, data: Buffer.from('# notes\n').toString('base64') }, { kind: 'pdf', name: 'spec.pdf', size: 9, data: Buffer.from('%PDF-1.4\n').toString('base64') }],
+    refused: { empty: ['empty.png', 'empty.txt'], unsupported: ['blob.bin'] } }, 'a text file, sniffed as a drop is, and a PDF go as files; an empty one and one of no type the home page takes are named');
   h.s.dispose();
   const cx = make({ info: { modes: MODES, mode: 'ask', title: 'q', learn: '' }, picked: [png, empty, md] });
   await settle();
