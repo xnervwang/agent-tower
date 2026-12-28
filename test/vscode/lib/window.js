@@ -19,6 +19,7 @@ const { spawn } = require('child_process');
 const { assertIsolated } = require('../../lib/real-home');
 const { proxyFlags } = require('./proxy-flags');
 const { stopTree } = require('../chat/lib/run-deadline');
+const xd = require('./xdisplay');
 
 const HELPER = path.join(__dirname, '..', 'helper');
 const SECRETS = ['--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : [])];
@@ -73,17 +74,32 @@ function scaleOf(args) {
   }
   return scale;
 }
-/* The program and arguments that start VS Code `exe` with `args` on `platform`. On Linux a window drawn at a scale other
-   than 1, such as a look run's at twice the pixel density (ui.js), gets a screen of its own under xvfb-run, SCREEN made
-   that much larger, so that it is laid out on as many CSS pixels as a window at no scale is: on the screen the run was
-   given, VS Code would fit the window to that screen's pixels, and a window at twice the density would have half as
-   many CSS pixels each way. Elsewhere, and at no scale, VS Code is started as it is. The windows opened after it take
-   its display (openWindow()). */
-function launch(exe, args, platform = process.platform) {
+/* The screen in pixels that a window started with `args` is laid out on as many CSS pixels as SCREEN: SCREEN times the
+   window's scale. */
+function screenFor(args) {
   const scale = scaleOf(args);
-  if (platform !== 'linux' || scale === 1) return [exe, args];
-  const screen = `${Math.round(SCREEN.width * scale)}x${Math.round(SCREEN.height * scale)}`;
-  return ['xvfb-run', ['-a', `--server-args=-screen 0 ${screen}x24`, exe, ...args]];
+  return { width: Math.round(SCREEN.width * scale), height: Math.round(SCREEN.height * scale) };
+}
+/* The program and arguments that start VS Code `exe` with `args` on `platform`. On Linux a window drawn at a scale other
+   than 1, such as a look run's at twice the pixel density (ui.js), needs a screen screenFor(args) large, so that it is
+   laid out on as many CSS pixels as a window at no scale is: VS Code fits the window to its screen's pixels, and on a
+   screen of SCREEN a window at twice the density would have half as many CSS pixels each way. `shown` is the screen
+   the run was given (xdisplay.js screenOf()): when it is that large or larger VS Code starts on it, as it does
+   elsewhere and at no scale (readme-shots.js asks for a screen of 3200x2000 itself); otherwise, or when its size is
+   not known, it gets a screen of its own under xvfb-run on display `free()`, a number no X server answers on. The
+   windows opened after it take its display (openWindow()). */
+function launch(exe, args, platform = process.platform, { shown = null, free = () => xd.freeDisplay() } = {}) {
+  if (platform !== 'linux' || scaleOf(args) === 1) return [exe, args];
+  const want = screenFor(args);
+  if (shown && shown.width >= want.width && shown.height >= want.height) return [exe, args];
+  const [prog, pre] = xd.xvfbRun(`${want.width}x${want.height}`, free());
+  return [prog, [...pre, exe, ...args]];
+}
+/* What is wrong with the screen `got` ({ width, height } in pixels) of a window that was given a screen of its own of
+   `want`: '' when they are the same size. */
+function screenMismatch(want, got) {
+  if (got && Math.round(got.width) === want.width && Math.round(got.height) === want.height) return '';
+  return `VS Code's screen is ${got ? `${Math.round(got.width)}x${Math.round(got.height)}` : 'of no size it reports'} pixels, not the ${want.width}x${want.height} started for it: another X server answers on its display`;
 }
 
 /* `profile` comes from run.js as { exts, user, folder, control }; with `trust` the window's settings decide workspace
@@ -98,7 +114,8 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
   fs.rmSync(portFile, { force: true });
   const args = [profile.folder, ...FLAGS, ...(trust ? [] : ['--disable-workspace-trust']), `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`,
     `--extensionDevelopmentPath=${HELPER}`, ...dev.map((d) => `--extensionDevelopmentPath=${d}`), '--remote-debugging-port=0', ...SCALE, ...more];
-  const [prog, argv] = launch(exe, args);
+  const [prog, argv] = launch(exe, args, process.platform, { shown: process.platform === 'linux' ? xd.screenOf(childEnv.DISPLAY) : null });
+  const own = prog === 'xvfb-run';
   const proc = spawn(prog, argv, { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
   const out = fs.createWriteStream(log);
   proc.stdout.pipe(out);
@@ -117,6 +134,13 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
   const page = await until(workbench, 60000);
   if (!page) throw new Error('no workbench page among the DevTools targets');
   await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+  /* A screen of its own is the size it was started at, or the run stops here rather than lay its pictures out on
+     another screen. */
+  if (own) {
+    const got = await page.evaluate(() => ({ width: screen.width * devicePixelRatio, height: screen.height * devicePixelRatio })).catch(() => null);
+    const wrong = screenMismatch(screenFor(args), got);
+    if (wrong) { await stopTree(proc.pid).catch(() => {}); throw new Error(`${wrong}; see ${log}`); }
+  }
 
   const { call, hostUp } = channel(profile.control);
   /* Quits through VS Code first, which saves the profile's state as a normal exit does, and sends a signal only if
@@ -208,4 +232,4 @@ function channel(control) {
   return { call, hostUp };
 }
 
-module.exports = { open, until, sleep, every, launch, scaleOf, SCREEN, SECRETS, FLAGS };
+module.exports = { open, until, sleep, every, launch, scaleOf, screenFor, screenMismatch, SCREEN, SECRETS, FLAGS };
