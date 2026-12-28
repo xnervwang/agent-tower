@@ -5,9 +5,10 @@
 
 'use strict';
 /*
- * A model's requests about Agent Tower's scheduled tasks: make one that sends a prompt to this conversation at the times
- * it names (create), list this conversation's (list), change one (update) or delete one (delete: one this conversation
- * made is removed; one that only sends to it is paused, and the user asked whether to delete it). The Codex plugin's
+ * A model's requests about Agent Tower's scheduled tasks: make one that sends a prompt at the times it names (create), to
+ * this conversation, to another (`to`) or to a new one it starts each time (`new_in`), list the ones this conversation
+ * made or that send to it (list), change one (update) or delete one (delete: one this conversation made is removed; one
+ * that only sends to it is paused, and the user asked whether to delete it). The Codex plugin's
  * schedule_* tools, the OpenCode plugin's and Claude Code's schedule-task.js call request() with the tool's parameters as
  * the model gave them; Agent Tower's conversation host carries the request out (its src/agent-host/schedule-requests.js),
  * once it has found that very call in the conversation the request names, so a request in another conversation's name
@@ -23,10 +24,10 @@
  * extension wrote it for the plugin, for a create that names none. The host takes a request by renaming it; one not taken
  * within `wait` seconds is withdrawn ("untaken"), and one taken but not answered within `claimed_wait` is "unclear".
  *
- * What a task may be is the host's to decide: it sends its prompt to this conversation only, waits for the user's
- * approval in Agent Tower before it ever runs, runs at most every five minutes, ends after seven days unless
- * expires_in_days says otherwise, and a conversation has at most five that may still run. describe() puts the answer in
- * the words the model is given.
+ * What a task may be is the host's to decide: it sends its prompt to a conversation the host finds, or to a new one in a
+ * folder the user trusts, waits for the user's approval in Agent Tower before it ever runs, runs at most every five
+ * minutes, ends after seven days unless expires_in_days says otherwise, and a conversation has at most five that may
+ * still run. describe() puts the answer in the words the model is given.
  *
  * The tools are offered only while the plugin's config.json says scheduleTools is true (on(), from Agent Tower's token
  * mode and its scheduled-tasks switch); request() refuses while it is not.
@@ -335,7 +336,8 @@ function request(op, caller, call, { via = 'tool', zone = '', wait = WAIT, claim
 
 /* One task of a list, as a line and its prompt on the next: its number first (#3, as the Scheduled tasks view shows it,
    for a task that holds one), its name, its id and revision. Its state starts with whether the user approved it:
-   approved, waiting for their approval, or the approval's state, such as rejected, after the task's own. */
+   approved, waiting for their approval, or the approval's state, such as rejected, after the task's own. Where it sends
+   comes before who made it, from a host that says it. */
 function taskLine(t) {
   const n = get(t, 'number');
   const num = Number.isSafeInteger(n) && n > 0 ? `#${n} ` : '';
@@ -359,6 +361,7 @@ function taskLine(t) {
     if (!isDict(last)) throw new AttributeError(`'${typeName(last)}' object has no attribute 'get'`);
     bits.push(`last run ${pyStr(get(last, 'outcome'))} at ${pyStr(get(last, 'at'))}`);
   }
+  if (truthy(get(t, 'sendsTo'))) bits.push(`sends to ${pyStr(t.sendsTo)}`);
   bits.push(`made by ${pyStr(or(get(t, 'madeBy'), 'the user'))}`);
   bits.forEach((b, i) => { if (typeof b !== 'string') throw new TypeError(`sequence item ${i}: expected str instance, ${typeName(b)} found`); });
   return `- ${bits.join('; ')}\n  prompt: ${pySplit(pyStr(or(get(t, 'prompt'), ''))).join(' ')}`;

@@ -135,7 +135,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     vscode.window.showInformationMessage = (message, opts, ...rest) => { if (/Approve the scheduled task/.test(String(message)) && opts && opts.detail) detail = opts.detail; return shown(message, opts, ...rest); };
     await view.got({ type: 'act', act: 'approve', id: 'aaaaaaaaaaa2' });
     vscode.window.showInformationMessage = shown;
-    eq(/^Sends to: Untrusted rename$/m.test(detail), true, 'the approval dialog names the conversation as the list does');
+    eq(/^Sends to: "Untrusted rename" \(Claude Code\)$/m.test(detail), true, 'the approval dialog names the conversation as the list does');
     w.dispose();
   } finally { undo(); fake.fresh(root); }
 };

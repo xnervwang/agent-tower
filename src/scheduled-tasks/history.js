@@ -26,7 +26,8 @@
  *   pageModel(answer, { now, name, number, sendsTo }) -> what the page shows for `answer`, the host's answer to
  *     schedules.history (or null while it is read): { state, name, number, sendsTo, text, page, pages, total, newer,
  *     rows: [runOf()], taskId }, `number` the task's (0 for none), the answer's when it gives one,
- *     `sendsTo` the name of the task's conversation ('' for a task that starts a new one); `state` 'ok',
+ *     `sendsTo` the name of the task's conversation, or where the new conversation it starts each time is (window.js
+ *     gives view.js targetText of it); `state` 'ok',
  *     'loading', 'gone' (no host answers), 'refused' (the task is not there) or 'failed', with `text` saying so
  *   pageHtml(m) -> its HTML
  *   titleOf(name, number) -> the tab's title
