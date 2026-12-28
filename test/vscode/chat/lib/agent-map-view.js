@@ -279,7 +279,7 @@ function readSide() {
     buttons: [...side.querySelectorAll('button')].map((b) => ({ kind: [...b.classList].filter((c) => c !== 'mv-side-btn' && c !== 'mv-mode-cell').pop() || '', name: b.getAttribute('aria-label') || '', tip: b.title || b.getAttribute('data-tip') || '',
       mark: !!b.querySelector('.codicon'), box: R(b), pressed: b.getAttribute('aria-pressed') })),
     modes: R(view.querySelector('.mv-side .mv-mode')),
-    up: side.classList.contains('mv-side-up'), title: R(view.querySelector('.mv-title')), all: R(view.querySelector('.mv-all')),
+    up: side.classList.contains('mv-side-up'), over: view.classList.contains('mv-side-over'), title: R(view.querySelector('.mv-title')), all: R(view.querySelector('.mv-all')),
     side: R(side), view: R(view), canvas: R(view.querySelector('.mv-canvas')), head: R(view.querySelector('.mv-head')), asks: R(view.querySelector('.mv-asks')),
     legend: R(view.querySelector('.mv-legend')), bottom: R(document.getElementById('bottom')), pane: document.body.classList.contains('map-pane') ? R(dialog) : null,
   };
@@ -321,7 +321,8 @@ const alignRow = (label, at, s) => {
    26px buttons at the right end of that bar, clear of its title and Show ended, the cells side by side in a frame as
    high as one, and the canvas or the tables still running to the view's right edge. Clear, either way, of the room the
    canvas keeps for the picture, every card and line, the line of the requests, the legend, the message box's bar and
-   the details beside the picture. */
+   the details beside the picture; a column at the rail's place in a view narrower than SIDE_MIN stands over the
+   picture's right edge instead, which keeps no room for it, and is checked clear of the rest. */
 /* Whether the view of reading `s` (readSide) ends at the log's right edge, where the rail stands. */
 const reachesLog = (s) => !!s.log && Math.abs(s.view.right - s.log.right) <= 1;
 /* What the column keeps clear of the bar at the top and of the view's foot: the 4px the rail keeps clear of the log's
@@ -344,6 +345,11 @@ function sideFaults(s, r) {
   const up = s.view.width < MV.SIDE_MIN && !s.rail;
   const size = up ? 26 : 32;
   if (s.up !== up) out.push(`in a view ${s.view.width}px wide of a page that draws ${s.rail ? 'its rail' : 'no rail'} at rest, the buttons are not ${up ? 'in the bar at the top' : 'beside the picture'}`);
+  /* Narrower than SIDE_MIN, a column at the rail's place stands over the picture's right edge, the canvas keeping no
+     room for it: cards and lines may pass under it there, as they do under the rail in the conversation. */
+  const over = !up && s.view.width < MV.SIDE_MIN;
+  if (!up && !!s.over !== over) out.push(`in a view ${s.view.width}px wide the column ${over ? 'does not stand' : 'stands'} over the picture's right edge`);
+  const overPicture = over && !!s.canvas;
   const shown = s.buttons.filter((b) => b.box);
   const kinds = shown.map((b) => b.kind).join(', ');
   if (kinds !== 'mv-back, mv-mode-graph, mv-mode-table, mv-graph') out.push(`the column shows ${kinds || 'nothing'}, not Back to conversation, Graph and Table, and Dependencies`);
@@ -387,8 +393,9 @@ function sideFaults(s, r) {
     if (Math.abs(box.width - want) > 0.6 || Math.abs(box.height - want) > 0.6) out.push(`${b.kind} is ${box.width} by ${box.height}, not ${want}px square`);
     if (!b.mark || !b.name || !b.tip) out.push(`${b.kind} has no mark, name or hover`);
     if (box.left < s.view.left - 0.5 || box.right > s.view.right + 0.5) out.push(`${b.kind} runs out of the view`);
-    for (const [what, other] of [['the room the canvas or the tables keep for the picture or the rows', sc && sc.room], ['the bar at the top', up ? null : s.head], ['the title', up ? s.title : null], ['Show ended', up ? s.all : null],
+    for (const [what, other] of [['the room the canvas or the tables keep for the picture or the rows', sc && !overPicture ? sc.room : null], ['the bar at the top', up ? null : s.head], ['the title', up ? s.title : null], ['Show ended', up ? s.all : null],
       ['the line of the requests', s.asks], ['the legend', s.legend], ['the message box\'s bar', s.bottom], ['the details beside the picture', s.pane]]) if (meets(box, other)) out.push(`${b.kind} overlaps ${what}`);
+    if (overPicture) continue;
     for (const t of (r && r.things) || []) if (t.frame && meets(box, t.frame)) out.push(`${b.kind} overlaps the card ${t.key}`);
     for (const l of (r && r.lines) || []) if (l.pts.some(([x, y]) => x > box.left && x < box.right && y > box.top && y < box.bottom)) out.push(`a line ${l.from}>${l.to} runs under ${b.kind}`);
   }

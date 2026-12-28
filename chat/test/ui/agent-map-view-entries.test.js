@@ -159,7 +159,7 @@ test('the column stands over the picture\'s right end where the conversation\'s 
     `the canvas's and the tables' bar is the log's ${logBar[1]}`);
   assert.equal(rule(VIEW_CSS, '#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-button'), rule(LOG_CSS, '#log::-webkit-scrollbar-button'), 'with no arrows, as the log\'s');
   assert.equal(rule(VIEW_CSS, '#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-thumb'), rule(LOG_CSS, '#log::-webkit-scrollbar-thumb'), 'and its slider');
-  assert.match(rule(VIEW_CSS, '#mapView.mv-side-right .mv-canvas') || '', new RegExp(`padding-right: ${MV.SIDE_ROOM}px;`), `the canvas keeps SIDE_ROOM (${MV.SIDE_ROOM}px) at its right for the column`);
+  assert.match(rule(VIEW_CSS, '#mapView.mv-side-right:not(.mv-side-over) .mv-canvas') || '', new RegExp(`padding-right: ${MV.SIDE_ROOM}px;`), `the canvas keeps SIDE_ROOM (${MV.SIDE_ROOM}px) at its right for the column`);
   assert.match(rule(VIEW_CSS, '#mapView.mv-side-right .mv-tables') || '', new RegExp(`padding-right: calc\\(12px \\+ ${MV.SIDE_ROOM}px\\);`), 'and the tables, past their own 12px');
   assert.match(rule(VIEW_CSS, '#mapView.mv-side-right :is(.mv-asks, .mv-note, .mv-legend)') || '', new RegExp(`margin-right: calc\\(var\\(--sb, 0px\\) \\+ ${MV.SIDE_ROOM}px\\);`),
     'the line of the requests, the line of no links and the legend stop short of the column');
@@ -192,6 +192,7 @@ test('the column\'s middle is the rail\'s, read on the rail from the view\'s top
   const at = () => { view.show(false); view.show(true); return side.style['--mv-side-mid']; };
   assert.equal(at(), '343px', 'the rail\'s middle, 300 + 166 / 2, from the view\'s top at 40');
   assert.match(el.className, /\bmv-side-right\b/, 'the view keeps the column\'s room');
+  assert.doesNotMatch(el.className, /\bmv-side-over\b/, 'the canvas keeping it too, in a view SIDE_MIN wide');
   railTop = 50;
   assert.equal(at(), '104px', 'a rail higher than the column can stand: 4px under the bar, 30 + 4 + 140 / 2');
   railTop = 600;
@@ -210,11 +211,13 @@ test('the column\'s middle is the rail\'s, read on the rail from the view\'s top
   root.RailPeek = { RAIL_NARROW: '(max-width: 400px)' };
   root.matchMedia = (q) => ({ matches: q === '(max-width: 400px)' && narrowPage });
   assert.equal(at(), '343px', 'a page 420px wide draws its rail at rest: the column at its middle');
-  assert.match(el.className, /\bmv-side-right\b/, 'with the column\'s room kept');
+  assert.match(el.className, /\bmv-side-right\b/, 'with the column\'s room kept in the tables');
+  assert.match(el.className, /\bmv-side-over\b/, 'and none in the canvas: the column over the picture\'s right edge');
   assert.ok(body.children.includes(side), 'over the canvas, not in the bar at the top');
   narrowPage = true;
   assert.equal(at(), undefined, 'a page of the panel\'s look 400px wide or narrower draws its rail only in use: up in the bar, no middle of its own');
   assert.doesNotMatch(el.className, /\bmv-side-right\b/, 'and the canvas has the view\'s whole width');
+  assert.doesNotMatch(el.className, /\bmv-side-over\b/, 'with no column over it');
   assert.ok(head.children.includes(side), 'in the bar at the top');
   root.document.body.dataset.look = 'codex';
   assert.equal(at(), '343px', 'a Codex page draws its rail at rest at that width too: the column at its middle');

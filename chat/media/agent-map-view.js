@@ -28,9 +28,10 @@
  * one showing pressed in the colour the pill under the message box has while the view shows, which calls mode(m) with 'graph' or 'table' as it changes; and
  * Dependencies, which calls graph() and opens the dependency graph on this conversation. The canvas keeps the
  * column's room, SIDE_ROOM, at its right inside it, so the picture is laid out in the width left (widthFor of the
- * canvas's width less its padding) and no card or line runs under a button; a canvas too narrow for the picture's two
- * columns beside that room takes the picture's narrow layout. Only in a view narrower than SIDE_MIN of a page that draws
- * no rail at rest (restingRail), where the column would have no rail's place to stand in, do they go to the right end
+ * canvas's width less its padding) and no card or line runs under a button. In a view narrower than SIDE_MIN of a page
+ * that draws its rail at rest (restingRail) the column stands at the rail's place over the picture's right edge, the
+ * canvas keeping no room for it (the tables still do). Only in such a view of a page that draws no rail at rest, where
+ * the column would have no rail's place to stand in, do they go to the right end
  * of the bar at the top, as the page's smaller buttons, the switch's cells side by side, onto a line of their own in
  * the bar where it has no room for them beside the title and Show ended; the canvas then has the view's whole width.
  * Where the buttons go follows the view's width and the rail, whether the view shows the picture or the tables.
@@ -672,14 +673,18 @@
     }
     /* The view's buttons over the canvas's right end, where the rail stands, wherever the page draws its rail at rest
        or the view is SIDE_MIN wide or wider; else, in a narrower view of a page that shows no rail, at the right end of
-       the bar at the top. The canvas keeps the column's room either way, and in a view too narrow for the picture's two
-       columns beside that room the picture takes its narrow layout (resized). */
+       the bar at the top. In a view narrower than SIDE_MIN the column stands over the picture's right edge
+       (mv-side-over), the canvas keeping no room for it: with that room the picture's two columns would not fit the
+       canvas even made smaller to MIN_SCALE, and would run under the buttons all the same. */
     function placeSide() {
       const up = view.clientWidth > 0 && view.clientWidth < SIDE_MIN && !restingRail();
       const into = up ? headEl : body;
       if (side.parentNode !== into) into.append(side);
       side.classList.toggle('mv-side-up', up);
-      if (view.classList) view.classList.toggle('mv-side-right', !up);
+      if (view.classList) {
+        view.classList.toggle('mv-side-right', !up);
+        view.classList.toggle('mv-side-over', !up && view.clientWidth < SIDE_MIN);
+      }
       const mid = up ? null : sideMiddle();
       const at = mid === null ? '' : `${Math.round(mid * 10) / 10}px`;
       if (at === sideMid || !side.style || typeof side.style.setProperty !== 'function') return;
