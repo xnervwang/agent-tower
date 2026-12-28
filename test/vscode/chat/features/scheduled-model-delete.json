@@ -1,0 +1,14 @@
+{
+  "id": "scheduled-model-delete",
+  "what": "A model's delete of a scheduled task with the plugin's schedule_delete tool, confirmed by the conversation host from the conversation's own call: a task its conversation made goes, its row and its files with it; a task the user made for the conversation is paused, its row saying it, and one notification names the conversation and the task with Delete and Keep, whose Keep puts the task back running and whose Delete removes it with no dialog after it. The scheduler's rules (the ask kept until a window shows it, Keep of a task that waited for approval, the tasks a model may not delete) are in test/parts/98tk-schedules-model-delete.js, the window's notification in 66y-scheduled-stop-ask.js",
+  "steps": [
+    "scheduled-model-delete"
+  ],
+  "looks": [
+    "scheduled-model-delete-00-notice",
+    "scheduled-model-delete-01-gone"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}
