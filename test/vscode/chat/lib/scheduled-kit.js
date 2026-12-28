@@ -92,6 +92,8 @@ const FORM_LOOK = Object.freeze({
    (src/scheduled-tasks/window.js confirmUnasked), as OpenCode's do while agentTower.chat.opencode.askPermissions is off,
    as it is by default: its words, as dialog() reads them, and the button that makes the task. */
 const UNASKED = Object.freeze({ message: /^".+" runs its conversations without asking$/, detail: /^Its new conversations run every tool without asking: /, button: 'Create Anyway' });
+/* The same for a command whose result wakes a conversation that runs every tool without asking. */
+const WAKE_UNASKED = Object.freeze({ message: /^".+" wakes a conversation that runs without asking$/, detail: /^The conversation it wakes runs every tool without asking: /, button: 'Save Anyway' });
 
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -465,6 +467,19 @@ function kit(w, t, prof) {
     }, 30000, 250);
     return { asked, closed };
   };
+  /* Presses Create or Save, and answers Save Anyway when VS Code asks to confirm that the conversation a command wakes
+     runs every tool without asking (WAKE_UNASKED): { asked, closed } as saveAsked() gives them. */
+  k.saveWake = async (f, label) => {
+    await f.click('#save');
+    let asked = null;
+    const closed = !!await until(async () => {
+      if (!(await k.tabs()).includes(label)) return true;
+      const d = asked ? null : await k.dialog();
+      if (d && d.buttons.includes(WAKE_UNASKED.button)) { asked = d; await k.pressDialog(WAKE_UNASKED.button); }
+      return null;
+    }, 30000, 250);
+    return { asked, closed };
+  };
   k.makeTask = async (d) => {
     await exec('agentTower.newScheduledTask');
     const f = await k.form('New Scheduled Task');
@@ -525,4 +540,4 @@ function kit(w, t, prof) {
   return k;
 }
 
-module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, CONTAINER, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, UNASKED, ROOT };
+module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, CONTAINER, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, UNASKED, WAKE_UNASKED, ROOT };

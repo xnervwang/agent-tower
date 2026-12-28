@@ -9,8 +9,10 @@
  * own (lib/scheduled-kit.js), on an OpenCode conversation of the run's fake backend.
  *
  * - The form's Wake lists the conversation; chosen, Wake when (It fails at first) and Message before the result show,
- *   with what Agent Tower adds after the message. Create makes a task that wakes that conversation when it fails, its
- *   message the one written, needing a build that wakes conversations.
+ *   with what Agent Tower adds after the message. The conversation on the fake backend runs every tool without asking,
+ *   so Create has VS Code ask to confirm that its output would reach such an agent; Save Anyway makes a task that wakes
+ *   that conversation when it fails, its message the one written, needing a build that wakes conversations, keeping the
+ *   conversation's mode and the confirmation.
  * - Its row names the conversation, which a click opens, and when: "→ <its title>, when it fails". The conversation's
  *   row in the session list has the alarm clock, whose hover says a scheduled task's command can wake it; on its page
  *   the Agent map lists the task with its command and when it wakes the conversation.
@@ -22,7 +24,7 @@
  *   pictures of each.
  */
 const fs = require('fs');
-const { windowFor, storeOf, kit, PANEL, EDITOR, FORM_LOOK } = require('./scheduled-kit');
+const { windowFor, storeOf, kit, PANEL, EDITOR, FORM_LOOK, WAKE_UNASKED } = require('./scheduled-kit');
 const sessionList = require('./session-list');
 const MAP_DIALOG = require('./map-dialog');
 
@@ -98,10 +100,13 @@ async function run(t) {
       expect: `The New Scheduled Task form in an editor tab: Name "${TASK}", Type with "Run a command" chosen, Command with the echo line in a fixed font, Folder, Time limit 30, Wake with the `
         + `OpenCode conversation chosen, Wake when "It fails", and "Message before the result" holding "${NOTE}" with a grey line under it saying Agent Tower adds the result after it. `
         + 'Nothing cut off or overlapping.' });
-    const closed = await k.save(form, 'New Scheduled Task');
-    const task = closed ? await until(() => store.named(TASK), 15000) : null;
+    const saved = await k.saveWake(form, 'New Scheduled Task');
+    check(!!saved.asked && WAKE_UNASKED.message.test(saved.asked.message) && saved.asked.message.startsWith(`"${TASK}"`) && WAKE_UNASKED.detail.test(saved.asked.detail),
+      `${NAME}: the conversation runs every tool without asking, so Create has VS Code ask to confirm that the command's output would reach its agent`, saved.asked);
+    const task = saved.closed ? await until(() => store.named(TASK), 15000) : null;
     check(!!task && task.kind === 'command' && task.target && task.target.kind === 'conversation' && task.target.key === `opencode:${c.id}` && task.wake && task.wake.when === 'failure'
-      && task.prompt === NOTE && JSON.stringify(task.needs) === '["wake-conversation"]', `${NAME}: Create makes a task that wakes the conversation when its command fails, after the message`,
+      && task.prompt === NOTE && JSON.stringify(task.needs) === '["wake-conversation"]' && task.permission && task.permission.unasked === true && !!task.permission.recorded,
+    `${NAME}: Save Anyway makes a task that wakes the conversation when its command fails, after the message, keeping the conversation's mode and the confirmation`,
     task || await k.readForm(form));
     if (!task) return;
 

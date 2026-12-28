@@ -44,8 +44,15 @@ async function run(t) {
     const cwd = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
     const c = await k.conversation();
     if (!c) return;
-    const task = await k.makeTask({ kind: 'command', name: TASK, line: LINE, cwd, wake: c.id, note: NOTE, preset: 'daily', time: '06:00', tz: 'UTC', whenClosed: false });
-    if (!task) return;
+    /* The conversation runs every tool without asking: Save Anyway in the dialog that says so. */
+    await k.exec('agentTower.newScheduledTask');
+    const form = await k.form('New Scheduled Task');
+    if (!check(!!form, `${NAME}: New Scheduled Task opens its form`, await k.tabs())) return;
+    await k.fill(form, { kind: 'command' });
+    await k.fill(form, { name: TASK, line: LINE, cwd, wake: c.id, note: NOTE, preset: 'daily', time: '06:00', tz: 'UTC', whenClosed: false });
+    const saved = await k.saveWake(form, 'New Scheduled Task');
+    const task = saved.closed ? await until(() => store.named(TASK), 15000) : null;
+    if (!check(!!task && !!saved.asked && task.target.key === `opencode:${c.id}`, `${NAME}: the task is made, its conversation's mode confirmed`, task || saved)) return;
 
     // H1. The conversation waits for an answer.
     let page = await c.again(15000);
