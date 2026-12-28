@@ -54,11 +54,11 @@ async function run(t) {
   };
 
   const denied = await answer('deny-me.txt', 'no', 'Deny', (act) => viaUi('agentTower.chat.diffDeny', act), () => shot('diff-01-deny', { features: ['diff title bar answers'],
-    expect: 'A diff editor "deny-me.txt (proposed change)" is open in a group to the right of the conversation, empty on the left and "no" on the right; at the right end of its tab row a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny).' }));
+    expect: 'A diff editor "deny-me.txt (proposed change)" is open in a group to the right of the conversation, the group too narrow for VS Code to show two sides, so in one column: an empty removed line 1 over the added line 1 "no"; at the right end of its tab row a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny).' }));
   check(denied.asked && denied.button && denied.closed && /^Denied/.test(denied.said || '') && !fs.existsSync(path.join(folder, 'deny-me.txt')),
     "Deny in a diff's title bar refuses the request: the diff closes and the file is not written", denied);
   const allowed = await answer('project-ok.txt', 'yes', 'Allow in This Project', (act) => viaUi('agentTower.chat.diffAllowInProject', act), () => shot('diff-02-allow-in-project', { features: ['diff title bar answers'],
-    expect: 'A diff editor "project-ok.txt (proposed change)" is open in a group to the right of the conversation, empty on the left and "yes" on the right; at the right end of its tab row the check, double check and cross icons.' }));
+    expect: 'A diff editor "project-ok.txt (proposed change)" is open in a group to the right of the conversation, in one column as VS Code shows a change in a group this narrow: an empty removed line 1 over the added line 1 "yes"; at the right end of its tab row the check, double check and cross icons.' }));
   const written = (() => { try { return fs.readFileSync(path.join(folder, 'project-ok.txt'), 'utf8'); } catch (_) { return null; } })();
   check(allowed.asked && allowed.button && allowed.closed && /^Allowed in this project/.test(allowed.said || '') && written === 'yes',
     "Allow in This Project in the diff's title bar allows the request, closes the diff and writes the file", { ...allowed, written });
