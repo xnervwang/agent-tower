@@ -4,7 +4,9 @@
   "steps": [
     "notify-system"
   ],
-  "looks": [],
+  "looks": [
+    "notify-system"
+  ],
   "settings": [
     "agentTower.systemNotifications"
   ],

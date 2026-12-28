@@ -20,7 +20,7 @@ module.exports = {
     await openNotes();
     await clearToasts();
     await showSessions('agentTower.sessions');
-    const real = await sl.evaluate(() => (typeof Notification === 'function' ? Notification.permission : 'unsupported'));
+    const real = await sl.evaluate(() => (typeof window.Notification === 'function' ? window.Notification.permission : 'unsupported'));
     note(`Notification.permission on the Conversations list's page here (${process.platform}): ${real}`);
     fs.writeFileSync(path.join(out, 'notification-permission.json'), JSON.stringify({ platform: process.platform, page: 'agentTower.sessions', permission: real }, null, 2) + '\n');
     /* The stand-in: what it was asked to put up, and what was taken down. */
@@ -61,6 +61,8 @@ module.exports = {
     const down = await until(async () => (await closedNow()).includes(two && two.tag) || null, 10000, 300);
     check(!!down, 'once the window has the focus again, the notification of the operating system is taken down', await closedNow());
     check(!!await toastWith(`"${NSYS2}" is waiting for you.`, 10000), 'and the window shows what it kept, as without the setting', await toasts());
+    await look('notify-system', { toasts: true, expect: `Back in the window after a notification of the operating system: a notification at the bottom right reading "${NSYS2}" is waiting for you, with Open and Dismiss, as the window shows one without the setting.` },
+      toastLoc(`"${NSYS2}" is waiting for you.`));
     await clearToasts();
 
     await stand('denied');

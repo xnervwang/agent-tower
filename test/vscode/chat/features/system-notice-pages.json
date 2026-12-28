@@ -4,7 +4,9 @@
   "steps": [
     "system-notice-pages"
   ],
-  "looks": [],
+  "looks": [
+    "system-notice-pages-01-claude"
+  ],
   "settings": [],
   "commands": [],
   "views": []

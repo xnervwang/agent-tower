@@ -20,12 +20,13 @@ const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
 const AGY_STAND_IN = path.join(REPO, 'test', 'fake-agy.js');
 const VIEW = 'agentTower.chat.chat';
+const EDITOR = '#workbench\\.parts\\.editor';
 const AGENTS = ['claude', 'codex', 'antigravity', 'opencode'];
 const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity' };
 const COMMANDS = { claude: 'newClaudeConversation', codex: 'newCodexConversation', antigravity: 'newAntigravityConversation', opencode: 'newOpenCodeConversation' };
 
 async function run(t) {
-  const { call, check, until, folder, root } = t;
+  const { call, check, until, shot, folder, root } = t;
   const k = kit(t);
   const claudeWas = await k.channels();
   const codexWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
@@ -54,11 +55,13 @@ async function run(t) {
       made.push(id);
       const f = await until(() => k.pageOf(id), 30000);
       if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent).catch(() => '')) === NAMES[agent], `system notices: the page shows a ${NAMES[agent]} conversation`, id)) continue;
-      const own = await f.evaluate(() => (typeof Notification === 'function' ? Notification.permission : 'unsupported'));
+      const own = await f.evaluate(() => (typeof window.Notification === 'function' ? window.Notification.permission : 'unsupported'));
       seen[agent] = own;
       const listed = await until(async () => { const l = await linked(); return l && l.some((p) => p.from === `a tab of ${agent} chat`) ? l : null; }, 15000, 300);
       check(!!listed && listed.some((p) => p.from === `a tab of ${agent} chat` && p.permission === own),
         `system notices: the ${NAMES[agent]} page is one the core can put them up on, with its permission (${own})`, await linked());
+      if (agent === 'claude') await shot('system-notice-pages-01-claude', { features: ['system-notice-pages'], part: EDITOR,
+        expect: 'A new Claude Code conversation in a chat tab, its empty page with the message box: the page that puts up the notifications of the operating system looks as any chat page does, with nothing added to it.' });
       /* The page's side, its Notification a stand-in: the core's message puts one up with its title and words. */
       const got = await f.evaluate(() => {
         const made = [];
