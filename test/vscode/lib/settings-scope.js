@@ -21,6 +21,8 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.openCodeModels',
   'agentTower.chat.scheduledTasks',
   'agentTower.chat.scheduledNewConversations',
+  /* Read by the background process through enabled.json as `commands`, one value for the machine. */
+  'agentTower.chat.scheduledCommands',
   /* Read by the background process through enabled.json, one value for the machine (src/scheduled-tasks/enabled.js). */
   'agentTower.chat.scheduledTasksRemoveOneTimeAfterDays',
   'agentTower.chat.attachOpenFile',

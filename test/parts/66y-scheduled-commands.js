@@ -155,7 +155,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([Wd.outcomeOf(run(1, 'failed', 'registry-failed: reg.exe was not found', {})).why, Wd.statusOf({}, { status: 'paused', pausedReason: 'failures: registry-failed' }).text],
       ['your user and system environment could not be read from the registry (reg.exe was not found)', 'Paused: it failed three times in a row (your user and system environment could not be read from the registry)'],
       'an environment Windows\' registry could not give says so, on the run and on the pause');
-    eq([Wd.durationText(12e3), Wd.durationText(72e3), Wd.durationText(3780e3), Wd.durationText(0)], ['12 s', '1 min 12 s', '1 h 3 min', ''], 'how long a command ran');
+    eq([Wd.durationText(300), Wd.durationText(12e3), Wd.durationText(72e3), Wd.durationText(3780e3), Wd.durationText(0)], ['<1 s', '12 s', '1 min 12 s', '1 h 3 min', ''], 'how long a command ran, under a second said so');
     eq([Wd.unsuccessful(run(1, 'failed', 'stopped: you stopped it', {})), Wd.unsuccessful(run(1, 'failed', 'exit: 2', { exitCode: 2 }))], [false, true],
       'a command the user stopped did not fail; one that exited with 2 did');
     const busy = rowOf([run(1, 'running', '', { activeMs: 0 }, { outcome: 'dispatched' })], { running: true, runningSince: NOW - 12 * 60e3 });

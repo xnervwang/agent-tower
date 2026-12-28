@@ -25,6 +25,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { realPath } = require('../folders');
 
 const HASH_MAX = 16 * 1024 * 1024;
 const OPERATORS = /^(?:;|&&|\|\||\||&|\(|\)|<|>|>>|<&|>&|2>|2>>|2>&1|&>)$/;
@@ -69,7 +70,7 @@ function onPath(name, env, platform) {
 
 function filesOf(line, { cwd = process.cwd(), env = process.env, platform = process.platform, home = os.homedir() } = {}) {
   const out = new Map();
-  const add = (p) => { if (!p || !isFile(p)) return; let real = p; try { real = fs.realpathSync(p); } catch (_) { real = p; } if (!out.has(real)) out.set(real, { path: p, real }); };
+  const add = (p) => { if (!p || !isFile(p)) return; const real = realPath(p); if (!out.has(real)) out.set(real, { path: p, real }); };
   const resolve = (w) => (w.startsWith('~/') || w === '~' ? path.join(home, w.slice(1)) : path.resolve(cwd, w));
   for (const words of wordsOf(line)) {
     const [prog, ...rest] = words;

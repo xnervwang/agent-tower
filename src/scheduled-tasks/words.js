@@ -12,7 +12,7 @@
  *                         a command (one whose record has `command`) says how its command ended: "Exit 0", "Failed: exit
  *                         code 2", "Program not found: exit code 127", "Ended by SIGSEGV", "Timed out", "Could not
  *                         start", "Stopped", and its slots skipped in a row counted ("Skipped 5 times")
- *   durationText(ms)      how long a command ran: "12 s", "1 min 12 s", "2 h 3 min"; '' for none
+ *   durationText(ms)      how long a command ran: "<1 s", "12 s", "1 min 12 s", "2 h 3 min"; '' for none
  *   statusOf(task, state, machine)
  *                         { text, tone, auto }: the state in words ('' for an active task), `auto` true for a pause the
  *                         scheduler made itself
@@ -159,6 +159,7 @@ const UNSUCCESSFUL = new Set(['failed', 'timeout', 'unknown', 'waiting-approval'
 function durationText(ms) {
   const s = Math.round(Math.max(0, Number(ms) || 0) / 1000);
   if (!(Number(ms) > 0)) return '';
+  if (Number(ms) < 1000) return '<1 s';
   if (s < 60) return `${s} s`;
   const m = Math.floor(s / 60);
   if (m < 60) return s % 60 ? `${m} min ${s % 60} s` : `${m} min`;
