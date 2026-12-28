@@ -4,7 +4,7 @@
 
 'use strict';
 module.exports = {
-  order: 1815,
+  order: 1821,
   needs: [],
   runs: ['fake'],
   run: ({ check, shot, until, sleep, ownWindow, root }) => require('../lib/scheduled-command-run').run({ check, shot, until, sleep, ownWindow, root }),
