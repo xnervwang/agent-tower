@@ -47,6 +47,7 @@ const DENY_WORDS = 'Change only the first line instead';
 const ARTIFACT_URL = require('../helper/stand-in-turns/claude-log-gaps-artifact').ART.url;
 const { REFUSED } = require('../helper/stand-in-turns/claude-log-gaps-compact');
 const SP = require('./screen-px');
+const LP = require('./log-place');
 
 /* One screen pixel in page pixels (screen-px.js), read once a run starts. */
 let PX = 1;
@@ -430,7 +431,16 @@ async function run(t) {
           `${tag}: the sign is the panel's branch drawing in the quiet ink, not the codicon glyph (${g && [g.color, g.fill, g.glyph].join(', ')})`, g);
       }
       const look = { features: ['claude-log-gaps'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" after a grey branch sign of three small rings joined by a line, and a bordered Open button at its right, as far in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)", each with a short dash before it and no time: your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; your message, a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
+        expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" after a grey branch sign of three small rings joined by a line, and a bordered Open button at its right, as far in from both sides of the page. `
+          + (tag === 'dark'
+            ? 'In the log, scrolled so that your message "before the switch" is at its top, under the message pinned there: under it two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message "before the calls", a call box saying Started in the background with little room under it, a second call box; your message "before the error", a red "API Error: Connection refused" with a small Try again button; the rows after these can be below the view. '
+            : 'In the log, at its end: your message "before the error", a red "API Error: Connection refused" with a small Try again button on a light grey ground; your message "before the compaction", a wavy line "Compacted · manual"; your message "before the hook", a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it; last, your message "right over the working line"; the rows before these are above the view, your earlier message pinned at the top of the log. ')
+          + 'No row overlaps another, no box runs past the page\'s edge.' };
+      /* The rows put in are taller than the page: the dark picture from the first of them, the light one at the log's end. */
+      if (tag === 'dark') {
+        await c.f.evaluate((words) => { const m = [...document.querySelectorAll('#log .msg.user')].find((x) => x.textContent.includes(words)); if (m) m.scrollIntoView({ block: 'start' }); }, 'before the switch').catch(() => {});
+        await new Promise((r) => setTimeout(r, 300));
+      } else await LP.logAt(c.f, 'end');
       if (tag === 'dark') await shot('claude-log-gaps-01-dark', look);
       else await shot('claude-log-gaps-02-light', look);
       await c.f.evaluate(lgClear);

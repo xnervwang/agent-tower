@@ -1836,6 +1836,22 @@ const MCP_ASK = { serverName: 'ledger', mode: 'form', message: 'Allow the ledger
     tool_params_display: [{ name: 'month', value: 'April', display_name: 'Month' }, { name: 'currency', value: 'EUR', display_name: 'Currency' }] } };
 const LINK = { mode: 'url', serverName: 'importer', message: 'Sign in to the bank portal to allow the import.', url: 'https://example.com/bank/sign-in?from=importer' };
 
+/* The most room, in pixels, between the foot of a request's card that takes the message box's place and the top of
+   Work locally under it: the bar's own room over that strip. */
+const FOOT_GAP = 40;
+
+/* Where the open request's card ends over Work locally: the card's bottom, the strip's top and the room between them
+   (`gap`), with the message's bottom for the picture. Null without both. */
+function readFoot() {
+  const cards = [...document.querySelectorAll('#log > .permission')].filter((c) => !c.hidden && !c.classList.contains('settled') && c.getBoundingClientRect().height > 0);
+  const card = cards.pop(), where = document.querySelector('.cx-where');
+  if (!card || !where || !where.getClientRects().length) return null;
+  const c = card.getBoundingClientRect(), w = where.getBoundingClientRect();
+  const msg = [...document.querySelectorAll('#log .msg.user')].pop();
+  return { card: { top: Math.round(c.top), bottom: Math.round(c.bottom) }, where: Math.round(w.top), gap: Math.round(w.top - c.bottom),
+    message: msg ? Math.round(msg.getBoundingClientRect().bottom) : null };
+}
+
 /* The open request's card: its words, the parts shown, its answers. */
 function readRequest() {
   const cards = [...document.querySelectorAll('.permission')].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
@@ -1873,6 +1889,10 @@ async function requests(t) {
   const p1 = await until(() => chat.evaluate(readRequest), 8000);
   check(!!p1 && p1.label === PERMISSIONS.title && !p1.what && p1.desc === PERMISSIONS.detail && !p1.detail && p1.words.split(PERMISSIONS.title).length === 2,
     'a request for permissions asks its question once, with Codex\'s reason in grey under it and no box of it', p1);
+  /* In the message box's place: in a conversation of one message the card still ends right over Work locally, with
+     the log's spare room above it, not under the message with that room between it and Work locally. */
+  const foot = await chat.evaluate(readFoot);
+  check(!!foot && foot.gap >= -1 && foot.gap <= FOOT_GAP, `in a short conversation the card ends right over Work locally, at most ${FOOT_GAP}px above it, the log's spare room over the card`, foot);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-permissions', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',

@@ -948,8 +948,12 @@ async function main() {
      (lib/run-deadline.js stopLeft). */
   const stopLeft = () => deadline.stopLeft({ root, say: (line) => console.log(line) })
     .catch((e) => console.log(`  note  the processes left by this run were not looked for: ${(e && e.message) || e}`));
-  const drawn = await page.evaluate(() => ({ size: `${window.innerWidth} by ${window.innerHeight}`, version: (/Code\/([\d.]+)/.exec(navigator.userAgent) || [])[1] }))
+  const drawn = await page.evaluate(() => ({ size: `${window.innerWidth} by ${window.innerHeight}`, version: (/Code\/([\d.]+)/.exec(navigator.userAgent) || [])[1],
+    ratio: window.devicePixelRatio }))
     .catch(() => ({ size: 'of unknown size' }));
+  /* The window's pixels per CSS pixel before any step zooms it: a picture of a window zoomed in past it is taken whole
+     (lib/shot-place.js windowShot). */
+  const baseRatio = drawn.ratio > 0 ? drawn.ratio : 1;
   console.log(`  note  VS Code ${drawn.version || 'of unknown version'} on ${process.platform}-${process.arch}, its window ${drawn.size}`);
   RESULT.vscode = drawn.version || '';
   let previous = null;
@@ -972,7 +976,7 @@ async function main() {
     }
     if (NO_SHOTS) return;
     const full = path.join(shots, `${name}-full.png`);
-    await pg.screenshot({ path: full });
+    await shotPlace.windowShot(pg, full, baseRatio);
     let image = full;
     if (part) {
       const el = await pg.$(part);
@@ -1528,7 +1532,7 @@ async function main() {
           && replyLine.replyLines.length > 0 && replyLine.replyLines.every((d) => !d.remark && d.line === 'none'),
           "the line down the reply's steps runs from 7px under the first one's dot to 7px over the last one's, not to the bottom of the last row, as in the Claude Code panel's new look, and none of its words are on it, the one line before a call included", replyLine);
         await shot('04-reply', { features: ['reply', 'reply figures'],
-          expect: 'Below your message\'s box a thinking row with a dot that reads "Thought for" and a number of seconds, kept though the page was reloaded while the request waited, the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then the read_file and edit_file rows, each with a dot, their two dots joined by a thin line that stops at the last one. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
+          expect: 'Below your message\'s box a thinking row with a dot that reads "Thought for" and a number of seconds, kept though the page was reloaded while the request waited, the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then the read_file and edit_file rows, each with a dot, their two dots joined by a thin line that stops at the last one. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change in one column, its box narrower than the 1200 pixels a change is drawn side by side from: the old line in red marked with a minus sign, the new one in green marked + under it, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
           part: '#workbench\\.parts\\.editor' });
 
         // 4z. Rename from the chat tab's menu: the tab, the page and the list show the new title.
