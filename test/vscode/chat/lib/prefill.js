@@ -7,7 +7,14 @@
  * Agent Tower's prefill, through the source's prefill(): it opens a conversation whose tab is closed, brings it to the
  * front and puts the text in its message box after whatever the box already holds, and sends nothing. An id with no
  * conversation behind it gets notReceived.
+ *
+ * An answer Agent Tower's Answer view left in the box, as its record of answers has it ('drafted', in the shared
+ * answer-log folder), that the box then sends: the page writes a file of its own there naming that answer, the latest
+ * of two with the same words, and leaves the answers' own files as they were; one whose answer was changed under its
+ * first line is marked as changed.
  */
+const fs = require('fs');
+const path = require('path');
 const SCHEME = 'agenttowerchat-session:';
 const FIRST = 'About row 1 (list the files): ';
 const SECOND = 'About row 2 (check the box): ';
@@ -124,6 +131,52 @@ async function run(t) {
     'prefill on an id that names no conversation answers notReceived, and no message box gets the text', { r3, ms: Date.now() - started });
   console.log(`  note  prefill on an id with no conversation answered after ${Date.now() - started} ms`);
   await close(`${SCHEME}/${MISSING}`);
+
+  /* Answers the Answer view of another window left in this conversation's box, as that window records them. */
+  const shared = await call('return process.env.AGENT_WORK_PLAN_HOME || require("path").join(require("os").homedir(), ".agent-work-plan");');
+  const sourceId = await ext('return api.test.source.id;');
+  const dir = path.join(shared, 'answer-log');
+  fs.mkdirSync(dir, { recursive: true });
+  const now = Date.now();
+  const left = (n, row, question, text, at) => ({ format: 1, id: `${at.toString(36)}-${(0xa0b0c000 + n).toString(16)}`, window: 'answer-window', sourceId, sessionId: id,
+    row, question, since: at - 5000, text, at, kind: 'drafted', reason: '', done: at + 500 });
+  const QA = 'Ship it on Friday?', QB = 'Which branch?';
+  const older = left(1, '1', QA, 'Yes, after the tests.', now - 120e3);
+  const newer = left(2, '1', QA, 'Yes, after the tests.', now - 60e3);
+  const other = left(3, '2', QB, 'Main.', now - 30e3);
+  const ours = [older, newer, other];
+  for (const e of ours) {
+    fs.writeFileSync(path.join(dir, `${e.id}.part`), JSON.stringify(e));
+    fs.renameSync(path.join(dir, `${e.id}.part`), path.join(dir, `${e.id}.json`));
+  }
+  const bytes = () => ours.map((e) => fs.readFileSync(path.join(dir, `${e.id}.json`), 'utf8'));
+  const kept = bytes();
+  const marks = () => fs.readdirSync(dir).filter((n) => n.endsWith('.sent.json')).map((n) => { try { return JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { return null; } })
+    .filter((m) => m && ours.some((e) => e.id === m.entry));
+  const sendBox = async (put, typed) => {
+    const r = await prefill(id, put);
+    const b = await until(() => holding(put), 15000);
+    if (!r || r.outcome !== 'drafted' || !b) return false;
+    if (typed !== put) await setBox(b.f, typed);
+    await b.f.press('#input', 'Enter');
+    return true;
+  };
+  const sayA = `My answer to row 1 ("${QA}"):\nYes, after the tests.`;
+  const wentA = await sendBox(sayA, sayA);
+  const markA = wentA && await until(async () => { const m = marks(); return m.length ? m : null; }, 15000);
+  check(!!markA && markA.length === 1 && markA[0].entry === newer.id && markA[0].edited === false && markA[0].sessionId === id && markA[0].sourceId === sourceId
+    && /^[0-9a-f-]{36}$/.test(markA[0].window),
+  'an answer the Answer view left in the box, sent from it, is marked as sent from there in a file of its own, the latest of two with those words, by this window',
+  { wentA, marks: marks(), newer: newer.id, older: older.id });
+  const sayB = `My answer to row 2 ("${QB}"):\nMain.`;
+  const wentB = await sendBox(sayB, `My answer to row 2 ("${QB}"):\nMain, then the hotfix.`);
+  const markB = wentB && await until(async () => { const m = marks().find((x) => x.entry === other.id); return m || null; }, 15000);
+  check(!!markB && markB.edited === true, 'one whose answer was changed in the box under its first line is marked as changed there', { wentB, marks: marks() });
+  check(JSON.stringify(bytes()) === JSON.stringify(kept) && !marks().some((m) => m.entry === older.id),
+    'the answers\' own files are as their window wrote them, and the older answer with the same words is not marked', marks());
+  for (const n of fs.readdirSync(dir)) {
+    if (ours.some((e) => n === `${e.id}.json`) || marks().some((m) => n === `${m.id}.sent.json`)) { try { fs.unlinkSync(path.join(dir, n)); } catch (_) { /* gone */ } }
+  }
 }
 
 module.exports = { run };
