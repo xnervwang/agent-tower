@@ -77,8 +77,9 @@
  * it has one (run.onConversation(key)), which goes into the run's record while it is still dispatched, so that a host
  * that stops then leaves the record unknown with the conversation named. Of the conversations its runs started, those
  * of the latest KEEP_NEW runs are kept; each one older is handed once to deps.onRetire(task, keys), to be archived, and
- * its record marked `retired`. The user's delete of such a task hands every conversation of it not handed yet; a
- * model's delete, which only stops the task, hands none. A task whose new conversations are temporary (target
+ * its record marked `retired`. The user's delete of such a task hands every conversation of it not handed yet, and so
+ * does a model's delete of one its conversation made; a model's delete that only stops the task hands none. A task
+ * whose new conversations are temporary (target
  * `temporary`, only of an agent that can delete its conversations, registry.js deletes; else temporary-unsupported)
  * hands none at all: its conversations are deleted, not archived (src/agent-host/schedule-temps.js).
  *
@@ -90,8 +91,13 @@
  * new one; it runs at most every minMinutes; a conversation has at most perConversation of its own that may still run
  * (any but those ended, cancelled or stopped at its request); it ends after seven days (MODEL_EXPIRY_MS) unless it names
  * a later or sooner instant, never never; USERS_ONLY are the user's fields, which the host fills in for it. A model lists,
- * changes and stops only the tasks its conversation made or that send to it, and to it any other task is not there. Its
- * delete stops the task (paused, pausedReason `model`), which the user may resume or delete.
+ * changes and deletes only the tasks its conversation made or that send to it, and to it any other task is not there.
+ * Its delete of a task its conversation made removes the task as the user's Delete does. Its delete of one that only
+ * sends to it (as one the user made does) stops it instead: an active or waiting task is paused (pausedReason `model`),
+ * its state's `ask` ({ by, at, from }: the conversation that asked, when, and the status it had) saying that the user is
+ * to be asked whether to delete it or keep it, and deps.onAsk(id) is told; asks() lists those no window has shown yet
+ * (asked(id, at) marks one shown), and keep() puts such a task back as resume() does, running if it is approved and
+ * waiting for approval if not. A task in any other state is left as it is, and nothing is asked.
  *
  * The system's entry that starts the host while no window is open is wanted (wantsEntry(), onWant) while the windows'
  * switch is on and a task of this machine is active, approved and set to run with VS Code closed, of an agent the host
@@ -828,8 +834,9 @@ function createScheduler(deps = {}) {
   const byModel = (by) => !!by && by.kind === 'model';
   /* Why `by` names no conversation the host found, or ''. */
   const callerFault = (by) => (typeof by.key === 'string' && HOST_KEY.test(by.key) ? '' : 'caller: the request names no conversation as the one that made it');
-  /* Whether `task` is one model conversation `k` made or that sends to it. */
-  const ownBy = (task, k) => !!task && ((task.createdBy && task.createdBy.kind === 'model' && task.createdBy.key === k) || (!!task.target && task.target.key === k));
+  /* Whether `task` is one model conversation `k` made, and one it made or that sends to it. */
+  const madeBy = (task, k) => !!task && !!task.createdBy && task.createdBy.kind === 'model' && task.createdBy.key === k;
+  const ownBy = (task, k) => madeBy(task, k) || (!!task && !!task.target && task.target.key === k);
   const notYours = (src) => {
     const given = USERS_ONLY.filter((f) => f in src);
     return given.length ? `not-yours: only the user sets ${given.join(', ')}` : '';
@@ -1002,16 +1009,53 @@ function createScheduler(deps = {}) {
     return { revision: task.revision };
   }
 
-  /* A model's delete: an active or waiting task is paused for its conversation (pausedReason `model`), and kept. */
-  function stopFor(id) {
+  /* A model's delete of a task that sends to its conversation `by` and that it did not make: an active or waiting task
+     is paused for its conversation (pausedReason `model`) and kept, with the ask of the user in its state; `waitsForUser`
+     whether the task waits for the user's answer now. */
+  function stopFor(id, by) {
+    let asking = false;
     const r = change({ id }, (s, task) => {
       if (s.status !== 'active' && s.status !== 'pending') return null;
+      s.ask = { by: text(by.key, 260), at: now(), from: s.status };
       s.status = 'paused';
       s.pausedReason = 'model';
       dropQueued(task.id);
+      asking = true;
       return null;
     });
-    return r.state ? { stopped: true, state: r.state } : r;
+    if (!r.state) return r;
+    if (asking && typeof deps.onAsk === 'function') { try { deps.onAsk(id); } catch (e) { say(`asking the user about task ${id}: ${(e && e.message) || e}`); } }
+    return { stopped: true, state: r.state, waitsForUser: waitsAsk(r.state) };
+  }
+
+  /* Whether state `s` is of a task paused at its conversation's request that waits for the user's answer. */
+  const waitsAsk = (s) => !!s && s.status === 'paused' && s.pausedReason === 'model' && !!s.ask && typeof s.ask === 'object' && Number(s.ask.at) > 0;
+  /* The tasks a model asked to delete whose ask no window has shown yet, for a window to ask the user: { id, number,
+     name, key (the conversation that asked), at, from (the status the task had), target }. */
+  function asks() {
+    const held = holders(allTasks());
+    const out = [];
+    for (const id of store.ids()) {
+      const task = deleted.has(id) ? null : store.task(id);
+      const s = task ? store.state(id) : null;
+      if (!task || !waitsAsk(s) || s.ask.shown === true || readOnlyOf(task, s)) continue;
+      out.push({ id, number: held.get(id) || 0, name: task.name, key: String(s.ask.by || ''), at: Number(s.ask.at), from: String(s.ask.from || ''), target: task.target });
+    }
+    return out;
+  }
+  /* A window showed the ask of task `id` made at `at`: true when that marked it. */
+  function asked(id, at) {
+    const s = store.state(String(id || ''));
+    if (!waitsAsk(s) || s.ask.shown === true || Number(s.ask.at) !== Number(at)) return false;
+    return !!patchState(String(id), (x) => { x.ask = Object.assign({}, x.ask, { shown: true }); });
+  }
+  /* The user's Keep in that ask: the task back as resume() puts it; one not paused at its conversation's request is left
+     as it is. */
+  function keep(args) {
+    const id = String((args && args.id) || '');
+    if (!store.task(id)) return refuse('there is no such task');
+    const s = store.state(id);
+    return s && s.status === 'paused' && s.pausedReason === 'model' ? resume({ id }) : { state: plainState(s || blankState(id)) };
   }
 
   /* The user's delete, and the one that removes a one-time task some days after it ended, which passes `archive` false
@@ -1020,7 +1064,10 @@ function createScheduler(deps = {}) {
     const id = String((args && args.id) || '');
     if (byModel(by)) {
       if (callerFault(by)) return refuse(callerFault(by));
-      return ownBy(store.task(id), by.key) ? stopFor(id) : refuse('there is no such task');
+      const mine = store.task(id);
+      if (!ownBy(mine, by.key)) return refuse('there is no such task');
+      /* A task its conversation made goes as the user's Delete removes it; one that only sends to it is stopped. */
+      return madeBy(mine, by.key) ? remove({ id }, { kind: 'user' }, { why: 'removed at the request of the conversation that made it' }) : stopFor(id, by);
     }
     const task = store.task(id);
     if (!task) return { deleted: true };
@@ -1072,6 +1119,7 @@ function createScheduler(deps = {}) {
     s.pausedReason = approvedNow(task) ? null : 'approval-needed';
     s.status = approvedNow(task) ? 'active' : 'pending';
     delete s.retrySlot;
+    delete s.ask;
     /* A one-time task run now while paused: done once that run went, waiting while it waits or runs, else its time again. */
     if (oneShot(task) && Number(s.runNowSlot) > 0) {
       if (store.runsOfSlot(task.id, Number(s.runNowSlot)).some(went)) { s.status = 'done'; s.nextDueAt = 0; return null; }
@@ -1253,6 +1301,9 @@ function createScheduler(deps = {}) {
     remove: guard(remove),
     pause: guard(pause),
     resume: guard(resume),
+    keep: guard(keep),
+    asks: () => { try { return asks(); } catch (e) { say(`the asks of the user: ${(e && e.message) || e}`); return []; } },
+    asked: (id, at) => { try { return asked(id, at); } catch (e) { say(`marking the ask of task ${id} shown: ${(e && e.message) || e}`); return false; } },
     runNow: guard(runNow),
     approve: guard((a) => decide(a, true)),
     reject: guard((a) => decide(a, false)),

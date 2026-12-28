@@ -14,5 +14,5 @@
  },
  "status": 0,
  "stderr": "",
- "stdout": "Scheduled tasks made by this conversation or sending to it:\n- Build check (id abcdef012345, revision 1); waiting for the user's approval; cron \"0 9 * * 1-5\" in Europe/Paris; next 2026-01-05T09:00; made by this conversation\n  prompt: Check the build.\n- Queue (id 0123456789ab, revision 4); approved, paused: the user paused it; every 30 minutes in UTC; ends 2026-01-09T00:00; last run ok at 2026-01-02T03:04; made by the user\n  prompt: Look.\n"
+ "stdout": "Scheduled tasks made by this conversation or sending to it:\n- Build check (id abcdef012345, revision 1); waiting for the user's approval; cron \"0 9 * * 1-5\" in Europe/Paris; next 2026-01-05T09:00; made by this conversation\n  prompt: Check the build.\n- Queue (id 0123456789ab, revision 4); approved, paused: the user paused it; every 30 minutes in UTC; ends 2026-01-09T00:00; last run ok at 2026-01-02T03:04; made by the user\n  prompt: Look.\ndelete removes a task made by this conversation; any other it pauses, and Agent Tower asks the user whether to delete it.\n"
 }
