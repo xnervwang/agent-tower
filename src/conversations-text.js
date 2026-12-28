@@ -69,11 +69,16 @@ const TEXT = {
       opening: 'Opening the conversation. The answer goes once the conversation can take messages...',
       submitted: `Sent at ${time}.`,
       drafted: `Put in the conversation's input box at ${time}, not sent. Press Enter there to send it.`,
+      /* One left in the input box that its chat page sent from there, at `time`, as it was or changed there. */
+      sentFromBox: `Sent from the conversation's input box at ${time}.`,
+      editedInBox: `Changed in the conversation's input box and sent from there at ${time}.`,
       notReceived: reason === 'nobody'
         ? 'Not sent: no VS Code window with this conversation open took it. Copied to the clipboard.'
         : `Not sent${reason ? ': ' + reason : ''}. Copied to the clipboard.`,
       uncertain: `Handed over at ${time}, and whether it arrived is not known. Look in the conversation before sending it again; `
         + 'the answer is kept here.',
+      /* Taken back, and not copied, because its row stopped asking before any window took it. */
+      withdrawn: 'Not sent, and not copied to the clipboard: the row stopped asking this before any window took it.',
     }[kind] || 'Not sent: it could not be handed over. Copied to the clipboard.'),
     answerMessage: (row, question, answer) => `My answer to row ${row} ("${question}"):\n${answer}`,
     /* The list of the answers sent to the question (src/answer-log.js): its heading, and above each answer when it was
@@ -82,6 +87,8 @@ const TEXT = {
     answerLogState: (kind, time) => `${time ? time + ' · ' : ''}${({
       submitted: 'Sent',
       drafted: 'In the conversation\'s input box, not sent',
+      sentFromBox: 'Sent from the conversation\'s input box',
+      editedInBox: 'Sent from the conversation\'s input box, changed there',
       waiting: 'Sending...',
       opening: 'Opening the conversation...',
       uncertain: 'Handed over; whether it arrived is not known',
