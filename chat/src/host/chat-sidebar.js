@@ -984,8 +984,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       } else if (m.type === 'homePick') pickFiles(w);
       else if (m.type === 'homeAttachPick') pickImages(w);
       /* Files dragged from VS Code's Explorer or an editor tab, as the page read their paths (media/home-attach.js
-         dropPaths): taken as files picked, Codex's home page's as its Files and folders takes them, another's as its
-         Attach file does. */
+         dropPaths): Codex's home page takes them as its Files and folders does; another's puts them in the box as @
+         references, as a conversation's page does (takeRefs). */
       else if (m.type === 'homeDropFiles') {
         const given = [...new Set((Array.isArray(m.paths) ? m.paths : []).filter((x) => typeof x === 'string' && x && x.length <= 1024 && !/[\0\r\n]/.test(x) && path.isAbsolute(x)))];
         const chosen = given.slice(0, MAX_PICKED);
