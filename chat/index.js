@@ -1489,6 +1489,10 @@ function start(context, log, gate, channel, core) {
         /* /reset finds it too, as the program's /clear is also named. */
         if (engine === 'claude') list.push({ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true, aliases: ['reset'] });
         if (cxComposer) {
+          /* While Persistent mode stands for Goal, the row says so and /goal with no words puts it on, as in Codex's
+             composer (src/host/codex-composer.js goalCommand); /goal <objective> still sets the goal. */
+          const goal = list.find((c) => c.name === 'goal');
+          if (goal) Object.assign(goal, cxComposer.goalCommand());
           list.push(...cxComposer.pageCommands(), { name: 'mcp', description: 'Show MCP server status', icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
         }

@@ -114,16 +114,17 @@
   /*
    * The "+" menu's rows, as Codex's composer has them: the Add group (Files and folders, where the conversation takes
    * files, else Images; Goal; Plan mode; Sketch), the Plugins group, and Files, whose row starts a search for files.
-   * `adds` says which of the Add group's rows the page offers: { files, goal, plan, planOn, sketch }. `sketch` is
-   * Sketch's row (media/sketch.js plusRow) on a page that offers it now, and false elsewhere, such as the sidebar's home
-   * page.
+   * `adds` says which of the Add group's rows the page offers: { files, goal, goalWords, plan, planOn, sketch }.
+   * `goalWords` are Goal's words while the page's Goal row stands for Persistent mode (media/page-extras.js goalWords),
+   * '' or none for Codex's usual ones. `sketch` is Sketch's row (media/sketch.js plusRow) on a page that offers it now,
+   * and false elsewhere, such as the sidebar's home page.
    */
   function plusItems({ images = false, plugins = [], adds = null } = {}) {
     const a = adds && typeof adds === 'object' ? adds : {};
     const out = [];
     if (a.files) out.push({ kind: 'action', id: 'files', group: 'Add', name: 'Files and folders', description: '', icon: 'attach' });
     else if (images) out.push({ kind: 'action', id: 'images', group: 'Add', name: 'Images', description: 'Attach images to the message', icon: 'file-media' });
-    if (a.goal) out.push({ kind: 'action', id: 'goal', group: 'Add', name: 'Goal', description: 'Set a goal to keep pursuing', icon: 'target' });
+    if (a.goal) out.push({ kind: 'action', id: 'goal', group: 'Add', name: 'Goal', description: typeof a.goalWords === 'string' && a.goalWords ? a.goalWords : 'Set a goal to keep pursuing', icon: 'target' });
     if (a.plan) out.push({ kind: 'action', id: 'plan', group: 'Add', name: 'Plan mode', description: a.planOn ? 'Turn plan mode off' : 'Turn plan mode on', icon: 'lightbulb' });
     if (a.sketch && typeof a.sketch === 'object') out.push(a.sketch);
     /* A plugin's row has the plugin's own icon where it has one (a data: URL from the host), else Codex's mark. */
