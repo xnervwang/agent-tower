@@ -43,8 +43,8 @@ module.exports = {
       return !!e && e.text === 'From the hotfix branch.' && /^\d\d:\d\d · Sent from the conversation's input box$/.test(e.when)
         && /^Sent from the conversation's input box at \d\d:\d\d\.$/.test(s.status) && { l, s, ms: Date.now() - at };
     }, 15000, 200);
-    check(!!went && went.ms < 6000 && !went.l.items.slice(-1)[0].failed && went.s.text === 'From the hotfix branch.',
-      'once the conversation\'s page in another window sends it from the input box, the list and the status line say it was sent from there, within seconds',
+    check(!!went && went.ms < 6000 && !went.l.items.slice(-1)[0].failed && went.s.text === '',
+      'once the conversation\'s page in another window sends it from the input box, the list and the status line say it was sent from there, within seconds, and the box is cleared',
       went || { list: await answerLog(answer), says: await answerSays(answer) });
     check(fs.readFileSync(path.join(dir, `${entry.id}.json`), 'utf8') === written, 'and the answer\'s own file is as this window wrote it');
   })(); },

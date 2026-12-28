@@ -433,6 +433,15 @@ class AnswerView {
     if (state && state.kind === 'drafted') {
       try { box = this.log.boxSentOf(this.entries.get(this.tickets.get(q.key))); } catch (_) { box = null; }
     }
+    /* It was sent, so the box is cleared as for an answer the conversation took, while it still holds what was sent. */
+    if (box) {
+      const text = this.sent.get(q.key);
+      this.sent.delete(q.key);
+      if (text !== undefined && this.drafts.get(q.key) === text) {
+        this.drafts.set(q.key, '');
+        this.view.webview.postMessage({ type: 'clear', key: q.key, text });
+      }
+    }
     const ago = this.age(q.since);
     this.shownAge = ago;
     const hint = this.suggested.get(q.key);

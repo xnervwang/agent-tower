@@ -182,11 +182,26 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq([last().status, last().failed, last().log.items.map((a) => a.when)],
       ['Sent from the conversation\'s input box at t180.', false, ['t120 · Sent from the conversation\'s input box']],
       'once its page sent it from there, the status line and the list say it was sent from the input box, and when');
+    eq([v.drafts.get(key), last().draft, posted.some((m) => m.type === 'clear' && m.key === key && m.text === 'Into the box.')], ['', '', true],
+      'and the box, which still held what was sent, is cleared, as for an answer the conversation took');
     v.setLanguage('zh-cn');
     eq([last().status, last().log.items.map((a) => a.when)], ['t180 已从对话的输入框发出。', ['t120 · 放进了对话的输入框，从那里发出了']], 'in Chinese for a window in Chinese');
     eq([TEXT['zh-cn'].answerState('editedInBox', 't1'), TEXT['zh-cn'].answerLogState('editedInBox', 't1'), TEXT.en.answerState('editedInBox', 't1')],
       ['在对话的输入框里改过，t1 从那里发出。', 't1 · 放进了对话的输入框，在那里改过后发出了', 'Changed in the conversation\'s input box and sent from there at t1.'],
       'and one changed there says so in both languages');
+    /* A second answer left in the box, then typed over in the Answer view before its page sent it: what was typed stays. */
+    v.setLanguage('en');
+    clock = 200000;
+    v.receive({ type: 'send', key, text: 'Second one.' });
+    const second = v.begin(key);
+    v.setState(key, { kind: 'drafted' }, second);
+    v.receive({ type: 'draft', key, text: 'Something new.' });
+    clock = 220000;
+    pageWrites(dir, { id: `${clock.toString(36)}-05060708`, entry: v.entries.get(second), sourceId: 'claude', sessionId: 'S', at: clock });
+    mine.read();
+    v.logChanged();
+    eq([v.drafts.get(key), last().status], ['Something new.', 'Sent from the conversation\'s input box at t220.'],
+      'one typed over after sending keeps what was typed once its page sends the first');
   });
 
   /* ── Through the window: another window's page sends it ── */

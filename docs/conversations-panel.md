@@ -75,7 +75,7 @@ The conversation receives `My answer to row N ("<question>"):` with your answer 
 
 You can switch questions and come back to what you typed. While the window stays open, **Answer** keeps drafts for up to 200 questions.
 
-The box clears once the conversation has your answer as a message, unless you've changed the text since sending it. If your answer was only put in the conversation's input box, it stays in the **Answer** box too.
+The box clears once the conversation has your answer as a message, unless you've changed the text since sending it. If your answer was only put in the conversation's input box, it stays in the **Answer** box too, until you send it from that input box on Agent Tower's chat page.
 
 Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` on the [status line](#what-the-status-line-says). If the list is visible, it stays on screen with the same message above the `Your answers` heading; the message appears under the `Row N` line when no answers are listed.
 
