@@ -948,8 +948,12 @@ async function main() {
      (lib/run-deadline.js stopLeft). */
   const stopLeft = () => deadline.stopLeft({ root, say: (line) => console.log(line) })
     .catch((e) => console.log(`  note  the processes left by this run were not looked for: ${(e && e.message) || e}`));
-  const drawn = await page.evaluate(() => ({ size: `${window.innerWidth} by ${window.innerHeight}`, version: (/Code\/([\d.]+)/.exec(navigator.userAgent) || [])[1] }))
+  const drawn = await page.evaluate(() => ({ size: `${window.innerWidth} by ${window.innerHeight}`, version: (/Code\/([\d.]+)/.exec(navigator.userAgent) || [])[1],
+    ratio: window.devicePixelRatio }))
     .catch(() => ({ size: 'of unknown size' }));
+  /* The window's pixels per CSS pixel before any step zooms it: a picture of a window zoomed in past it is taken whole
+     (lib/shot-place.js windowShot). */
+  const baseRatio = drawn.ratio > 0 ? drawn.ratio : 1;
   console.log(`  note  VS Code ${drawn.version || 'of unknown version'} on ${process.platform}-${process.arch}, its window ${drawn.size}`);
   RESULT.vscode = drawn.version || '';
   let previous = null;
@@ -972,7 +976,7 @@ async function main() {
     }
     if (NO_SHOTS) return;
     const full = path.join(shots, `${name}-full.png`);
-    await pg.screenshot({ path: full });
+    await shotPlace.windowShot(pg, full, baseRatio);
     let image = full;
     if (part) {
       const el = await pg.$(part);
