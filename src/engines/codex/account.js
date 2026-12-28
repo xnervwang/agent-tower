@@ -40,6 +40,13 @@
  * limits are left out. Signing out (account/updated with no auth mode) takes the account's limits and tokens out at
  * once, ahead of the reading it asks for.
  *
+ * A model provider with a usage endpoint (a gateway) reports the month's spend in US dollars instead
+ * (providerSpendOf()), which Codex's page reads where the conversation's usage is the provider's (usesProviderUsage()):
+ * the part has a Monthly spend row of what was spent, and of a finite limit a bar of the share used, marked high from
+ * 70% and full once the provider says the limit is reached. /status reads it for the conversation's own thread
+ * (account/rateLimits/read with its threadId), and shows it in place of the rate limits; providerSpend(o) gives it to
+ * the banner over the message box.
+ *
  * usageAndBilling(o) is what Codex's Usage & billing settings show of the account (usageOf()), read anew with the reset
  * credits' details; useLimitReset(o) redeems one of those resets with account/rateLimitResetCredit/consume, which spends
  * something of the user's, so a caller holds the user's yes first. Codex's own page reads more of the same settings from
@@ -179,6 +186,85 @@ function barsOf(st) {
   });
 }
 
+/* The model provider in config/read's `config` as far as usesProviderUsage() needs it: { modelProvider, ownOpenai },
+   ownOpenai whether config.toml defines a provider of its own named openai; null without a config. */
+function usageConfigOf(config) {
+  if (!config || typeof config !== 'object') return null;
+  const all = config.model_providers && typeof config.model_providers === 'object' ? config.model_providers : {};
+  return { modelProvider: typeof config.model_provider === 'string' && config.model_provider ? config.model_provider : '',
+    ownOpenai: Object.prototype.hasOwnProperty.call(all, 'openai') };
+}
+
+/*
+ * Whether a conversation's usage is its model provider's rather than the ChatGPT account's, as Codex's page decides
+ * it: its thread runs on a provider other than openai (`threadProvider`, '' when not known), or the provider config.toml
+ * names (the thread's, else the default one) is another than openai or an openai config.toml defines itself.
+ * `config` is usageConfigOf()'s; without one the usage is the account's.
+ */
+function usesProviderUsage(threadProvider, config) {
+  const own = typeof threadProvider === 'string' ? threadProvider : '';
+  if (own && own !== 'openai') return true;
+  if (!config) return false;
+  const id = own || config.modelProvider || 'openai';
+  return id !== 'openai' || config.ownOpenai === true;
+}
+
+/* An amount in US dollars as Codex's page writes it: two decimals, and three significant digits below a cent; '' for
+   one that is not a number. */
+function usd(raw) {
+  const n = Number(raw);
+  if (raw === null || raw === '' || !Number.isFinite(n)) return '';
+  const a = Math.abs(n);
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2,
+    ...(a > 0 && a < 0.01 ? { maximumSignificantDigits: 3 } : {}) }).format(n);
+}
+
+/*
+ * The model provider's spend this month in account/rateLimits/read's answer `r`, as Codex's page takes it: an answer
+ * for no ChatGPT account (no accountId) whose limit is in US dollars and says whether it is reached. { provider, name,
+ * used, limit, unlimited, remainingPercent, usedPercent, resetsAt, reached }: provider the limit's id, name its name
+ * (the id without one), used and limit the amounts as Codex's page writes them (limit '' when there is none),
+ * resetsAt in epoch milliseconds. Null for any other answer.
+ */
+function providerSpendOf(r) {
+  if (!r || typeof r !== 'object' || (r.accountId !== null && r.accountId !== undefined)) return null;
+  const snap = r.rateLimits && typeof r.rateLimits === 'object' ? r.rateLimits : null;
+  const cap = snap && snap.individualLimit && typeof snap.individualLimit === 'object' ? snap.individualLimit : null;
+  if (!cap || typeof cap !== 'object' || cap.unit !== 'usd' || !snap.limitId || typeof snap.spendControlReached !== 'boolean') return null;
+  const used = usd(cap.used);
+  if (!used) return null;
+  const unlimited = cap.limit === 'unlimited';
+  const limit = unlimited ? '' : usd(cap.limit);
+  if (!unlimited && !limit) return null;
+  const left = Number.isFinite(num(cap.remainingPercent)) ? Math.max(0, Math.min(100, Math.round(num(cap.remainingPercent)))) : 0;
+  return { provider: String(snap.limitId), name: String(snap.limitName || snap.limitId), used, limit, unlimited, remainingPercent: left, usedPercent: 100 - left,
+    resetsAt: resetMs(cap.resetsAt), reached: snap.spendControlReached };
+}
+
+/* The thresholds of a finite monthly limit Codex's page warns at, the highest first. */
+const SPEND_THRESHOLDS = Object.freeze([85, 70]);
+/* The threshold `spend` (providerSpendOf()'s) has crossed, or null: none for no limit or below 70% used. */
+const spendThreshold = (spend) => (!spend || spend.unlimited ? null : SPEND_THRESHOLDS.find((t) => spend.usedPercent >= t) || null);
+
+/* What a provider's spend is, in Codex's /status words: "<used> of <limit> used", or "<used> used · No limit". */
+const spendWords = (spend) => (spend.unlimited ? `${spend.used} used · No limit` : `${spend.used} of ${spend.limit} used`);
+
+/* The part's row and bar of the provider's spend: the row says what was spent, the bar the share used of a finite limit
+   and when it resets, high once a threshold is crossed and full once the provider says the limit is reached, with
+   Codex's words for each in its tooltip. */
+function spendRowsOf(spend) {
+  if (!spend) return { rows: [], bars: [] };
+  const rows = [{ label: 'Monthly spend', value: spendWords(spend) }];
+  if (spend.unlimited) return { rows, bars: [] };
+  const high = spendThreshold(spend);
+  const tooltip = spend.reached ? `${spend.name} spending limit reached` : high ? `You\u2019re approaching the ${spend.name} spending limit` : '';
+  return { rows, bars: [{ label: 'Monthly spend', percent: spend.usedPercent, resetsAt: spend.resetsAt, level: spend.reached ? 'full' : high ? 'high' : 'normal',
+    ...(tooltip ? { tooltip } : {}) }] };
+}
+
+/* The provider's spend in channel reading `st`, where its usage is the provider's by config.toml's provider. */
+const channelSpend = (st) => (st && st.read && usesProviderUsage('', st.usageConfig) ? providerSpendOf({ accountId: st.accountId, rateLimits: st.limits }) : null);
+
 /* `today` is the day of Codex's daily buckets to show, as YYYY-MM-DD. */
 function tokenRows(st, today) {
   const rows = [];
@@ -208,10 +294,11 @@ function conversationOf(conv, usage) {
 
 /*
  * The part, from one channel's reading: { rows, bars, links, conversation? } as docs/protocol.md has it. `state` is
- * { read, failed, account, requiresOpenaiAuth, limits, byId, allowed, usage }: limits the rate-limit snapshot, byId
- * the other limits' snapshots by limit id, allowed Codex's ordinaryUsageAllowed. `channel` names it when there is
- * more than one, `conv` and `usage` are the conversation in front's (conversationOf()), and `today` the day of the
- * token rows.
+ * { read, failed, account, requiresOpenaiAuth, limits, byId, allowed, usage, accountId, usageConfig }: limits the
+ * rate-limit snapshot, byId the other limits' snapshots by limit id, allowed Codex's ordinaryUsageAllowed, accountId the
+ * reading's, usageConfig usageConfigOf()'s. `channel` names it when there is more than one, `conv` and `usage` are the
+ * conversation in front's (conversationOf()), and `today` the day of the token rows. A model provider's spend
+ * (channelSpend()) adds its row after the tokens and its bar after the windows (spendRowsOf()).
  */
 function viewOf({ state, channel = '', conv = null, usage = null, today = '' } = {}) {
   const st = state || {};
@@ -219,8 +306,10 @@ function viewOf({ state, channel = '', conv = null, usage = null, today = '' } =
   if (channel) rows.push({ label: 'Channel', value: channel });
   rows.push(...signInRows(st));
   if (st.read) rows.push(...tokenRows(st, today));
+  const spend = spendRowsOf(channelSpend(st));
+  rows.push(...spend.rows);
   const conversation = conversationOf(conv, usage);
-  return { rows: rows.slice(0, 12), bars: st.read ? barsOf(st) : [], links: linksOf(st, channel), ...(conversation ? { conversation } : {}) };
+  return { rows: rows.slice(0, 12), bars: st.read ? [...barsOf(st), ...spend.bars].slice(0, 4) : [], links: linksOf(st, channel), ...(conversation ? { conversation } : {}) };
 }
 
 /* A length of `m` minutes that Codex's /status names by months or years: within 5% of a whole number of them. */
@@ -273,9 +362,11 @@ function alertOf(snap) {
  * resetsAt }, `section` the heading Codex puts over another limit's windows ("<name> limit:") and resetsAt in epoch
  * milliseconds, 0 when Codex gives none. `alert` is { severity, usedPercent, remainingPercent, windowMins, window,
  * resetsAt } of the limit Codex's box warns about, or null. `why` says why there are no limits ('' when there are).
+ * `spend` is the model provider's spend for the conversation (providerSpendOf()), or null: Codex's /status shows it in
+ * place of the rate limits, so with it there are no limits and no alert.
  */
-function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel = '', model = '' } = {}) {
-  const st = state || {};
+function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel = '', model = '', spend = null } = {}) {
+  const st = spend ? { ...(state || {}), limits: null, byId: null } : state || {};
   const main = st.limits || {};
   const mainId = main.limitId || 'codex';
   /* Codex's choice of limits: the main one, and the one whose name is the model's, or the one in use. */
@@ -313,12 +404,12 @@ function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel
     context = { used, window: usage.window, percentLeft: Math.max(0, 100 - Math.round(used / usage.window * 100)) };
   }
   const a = st.account;
-  const why = limits.length ? ''
+  const why = limits.length || spend ? ''
     : !st.read ? (st.failed ? `Codex could not be asked: ${String(st.failed).slice(0, 200)}` : 'Codex has not been read yet')
       : !a || a.type !== 'chatgpt' ? 'Codex reads rate limits only for a ChatGPT sign-in' : 'Codex reported no rate limits';
   return { sessionId, threadIds: (Array.isArray(threadIds) ? threadIds : []).filter((t) => t && t !== sessionId), channel, context, limits, alert,
-    reached: REACHED[main.rateLimitReachedType] || (st.allowed === false ? 'Reached' : ''), spendCapReached: main.spendControlReached === true,
-    rateLimitUpsell: upsellOf(st), why };
+    reached: REACHED[main.rateLimitReachedType] || (st.allowed === false ? 'Reached' : ''), spendCapReached: spend ? spend.reached : main.spendControlReached === true,
+    rateLimitUpsell: upsellOf(st), why, spend: spend || null };
 }
 
 /* The banner the ChatGPT backend gives with a reading (rateLimitUpsell), as Codex gives it, or null. */
@@ -472,7 +563,7 @@ function create(api) {
   const stateOf = (name) => {
     if (!states.has(name)) {
       states.set(name, { read: false, failed: '', account: null, requiresOpenaiAuth: false, userId: null, authMode: null, limits: null, byId: null, allowed: null, usage: null,
-        resets: null, upsell: null, provider: null, loadedAt: 0, loading: null, dirty: false });
+        resets: null, upsell: null, provider: null, accountId: null, usageConfig: null, loadedAt: 0, loading: null, dirty: false });
     }
     return states.get(name);
   };
@@ -556,6 +647,7 @@ function create(api) {
       st.byId = r && r.rateLimitsByLimitId && typeof r.rateLimitsByLimitId === 'object' ? r.rateLimitsByLimitId : null;
       st.allowed = r && typeof r.ordinaryUsageAllowed === 'boolean' ? r.ordinaryUsageAllowed : null;
       st.upsell = r && r.rateLimitUpsell && typeof r.rateLimitUpsell === 'object' && !Array.isArray(r.rateLimitUpsell) ? r.rateLimitUpsell : null;
+      st.accountId = r && r.accountId !== null && r.accountId !== undefined ? String(r.accountId) : null;
       /* A background read keeps the details an earlier detailed one gave, while the count stays the same. */
       const resets = r && r.rateLimitResetCredits && typeof r.rateLimitResetCredits === 'object' ? r.rateLimitResetCredits : null;
       st.resets = resets && !Array.isArray(resets.credits) && st.resets && Array.isArray(st.resets.credits) && st.resets.availableCount === resets.availableCount
@@ -564,7 +656,7 @@ function create(api) {
       st.usage = u.result || null;
       if (u.error) sayOnce(`${name}:usage`, `channel ${name}: account/usage/read: ${u.error.message}`);
       /* The provider is kept from the last reading that had it. */
-      if (c.result) st.provider = providerOf(c.result.config);
+      if (c.result) { st.provider = providerOf(c.result.config); st.usageConfig = usageConfigOf(c.result.config); }
     })().catch((e) => log(`channel ${name}: ${e.message}`)).finally(() => {
       if (st.loading === reading) st.loading = null;
       fire();
@@ -597,6 +689,50 @@ function create(api) {
     return gone;
   }
 
+  /* Each conversation's own reading of its provider's spend, by its id: { at, spend, loading }, the newest last. */
+  const spends = new Map();
+  const waitsForFirst = (c) => { try { return !!c && typeof c.standsBy === 'function' && c.standsBy() === true; } catch (_) { return false; } };
+  /*
+   * A Promise of the provider's spend for conversation `id` (providerSpendOf()), or null where its usage is the ChatGPT
+   * account's (usesProviderUsage()). A conversation with a thread whose provider is not openai, or whose config.toml
+   * defines its own, is read for its thread (account/rateLimits/read with its threadId, on the app-server that loaded
+   * it), again once that reading is DIRTY_MS old or `fresh`; any other is the channel's reading. The channel is read
+   * first when it never was, or again with `channelFresh`. A read Codex refuses, as for a thread whose provider reports
+   * no usage, is no spend.
+   */
+  async function spendOf(id, { fresh = false, channelFresh = false } = {}) {
+    const name = channelOf(id);
+    const st = stateOf(name);
+    if (st.loading) await st.loading;
+    else if (channelFresh || !st.loadedAt) await load(name);
+    const c = convOf(id);
+    const thread = c && !waitsForFirst(c) ? c : null;
+    const own = thread && typeof thread._modelProvider === 'string' ? thread._modelProvider : '';
+    if (!usesProviderUsage(own, st.usageConfig)) return null;
+    if (!thread) return channelSpend(st);
+    const kept = spends.get(id);
+    if (kept && kept.loading) return kept.loading;
+    if (kept && !fresh && kept.at && now() - kept.at < DIRTY_MS) return kept.spend;
+    const reading = (async () => {
+      try {
+        const s = thread._server && typeof thread._server.request === 'function' ? thread._server : await api.server(name);
+        return providerSpendOf(await s.request('account/rateLimits/read', { threadId: id, excludeResetCreditDetails: true }));
+      } catch (e) {
+        sayOnce(`${name}:spend`, `channel ${name}: account/rateLimits/read for a conversation: ${e.message}`);
+        return null;
+      }
+    })();
+    spends.delete(id);
+    spends.set(id, { at: kept ? kept.at : 0, spend: kept ? kept.spend : null, loading: reading });
+    const spend = await reading;
+    spends.delete(id);
+    spends.set(id, { at: now(), spend, loading: null });
+    if (spends.size > USAGE_KEEP) spends.delete(spends.keys().next().value);
+    return spend;
+  }
+  /* Every conversation's reading of its spend is old. */
+  const spendsOld = () => { for (const r of spends.values()) r.at = 0; };
+
   function onNotification(method, p, channel) {
     if (method === 'thread/tokenUsage/updated') {
       const id = String((p && p.threadId) || '');
@@ -608,8 +744,10 @@ function create(api) {
       fire();
       return;
     }
-    if (method === 'thread/deleted') { tokens.delete(String((p && p.threadId) || '')); return; }
+    if (method === 'thread/deleted') { tokens.delete(String((p && p.threadId) || '')); spends.delete(String((p && p.threadId) || '')); return; }
     if (!ACCOUNT_NOTES.has(method) || !p) return;
+    /* A provider's spend may have moved, or another sign-in has another. */
+    spendsOld();
     if (method === 'account/gatewayOAuth/changed' && p.status !== 'succeeded' && p.status !== 'failed') return;
     const running = live();
     const name = channel && running.some((r) => r.name === channel) ? channel : running.length === 1 ? running[0].name : '';
@@ -624,7 +762,7 @@ function create(api) {
         const type = MODE_KINDS[p.authMode];
         st.authMode = typeof p.authMode === 'string' ? p.authMode : null;
         if (type) st.account = { ...(st.account && st.account.type === type ? st.account : {}), type, planType: p.planType || (st.account || {}).planType };
-        else if (p.authMode === null) Object.assign(st, { account: null, limits: null, byId: null, allowed: null, usage: null, resets: null, upsell: null, userId: null });
+        else if (p.authMode === null) Object.assign(st, { account: null, limits: null, byId: null, allowed: null, usage: null, resets: null, upsell: null, userId: null, accountId: null });
         if (type || p.authMode === null || p.authMode === 'personalAccessToken') st.read = true;
       }
       /* Another sign-in may have other limits. */
@@ -655,7 +793,8 @@ function create(api) {
        * when the last reading is DIRTY_MS old or a notification made it old. `o.model` is the model the box is for when
        * there is no conversation (the home page's); a conversation's own model is used otherwise. A conversation that
        * waits for its first message (its standsBy()) has no thread, so Codex is not asked for its sub-agents; the rate
-       * limits are still its channel's.
+       * limits are still its channel's. Where its usage is its model provider's, the provider's spend (spendOf()), read
+       * anew as well, takes the place of the rate limits.
        */
       async statusInfo(sessionId = '', o = {}) {
         const id = typeof sessionId === 'string' ? sessionId : '';
@@ -664,11 +803,20 @@ function create(api) {
         if (st.loading) await st.loading;
         else if (!st.loadedAt || st.dirty || now() - st.loadedAt >= DIRTY_MS) await load(name);
         const c = convOf(id);
-        const waits = !!c && typeof c.standsBy === 'function' && c.standsBy() === true;
+        const waits = waitsForFirst(c);
         let threadIds = [];
         if (c && !waits && typeof api.subAgentsOf === 'function') { try { threadIds = await api.subAgentsOf(c._server, id); } catch (_) { threadIds = []; } }
+        const spend = await spendOf(id, { fresh: true }).catch(() => null);
         const model = c ? convInfo(c).model : String((o && typeof o.model === 'string' && o.model) || '').replace(/^codex\//, '');
-        return statusOf({ state: st, sessionId: id, threadIds, usage: (id && tokens.get(id)) || null, channel: channelNames().length > 1 ? name : '', model });
+        return statusOf({ state: st, sessionId: id, threadIds, usage: (id && tokens.get(id)) || null, channel: channelNames().length > 1 ? name : '', model, spend });
+      },
+      /* For the banner over the message box: a Promise of { channel, spend }, the provider's spend for the conversation
+         `o` names (a conversation's id, or { sessionId?, fresh? }) as spendOf() reads it, read anew with `fresh`. */
+      async providerSpend(o = '') {
+        const id = typeof o === 'string' ? o : o && typeof o.sessionId === 'string' ? o.sessionId : '';
+        const fresh = !!(o && typeof o === 'object' && o.fresh === true);
+        const spend = await spendOf(id, { fresh, channelFresh: fresh }).catch(() => null);
+        return { channel: channelOf(id), spend };
       },
       /* A Promise of how the channel `o` names is signed in (signInOf()), read first when it never was; a change is told
          to onDidChangeAccountInfo's listeners. `o` is a conversation's id, or { sessionId?, channel? }. */
@@ -787,10 +935,12 @@ function create(api) {
        for two channels or more, and its listeners are told. */
     channelsChanged(names = []) {
       for (const name of names) states.delete(name);
+      spendsOld();
       fire();
     },
     dispose() { listeners.clear(); sandbox.dispose(); },
   };
 }
 
-module.exports = { create, viewOf, statusOf, usageOf, signInOf, logOutOf, alertOf, limitLabel, limitKey, providerOf, windowName, planName, mergeLimits, NOT_KNOWN, RELOAD_MS, DIRTY_MS, PLANS_URL };
+module.exports = { create, viewOf, statusOf, usageOf, signInOf, logOutOf, alertOf, limitLabel, limitKey, providerOf, windowName, planName, mergeLimits,
+  usageConfigOf, usesProviderUsage, providerSpendOf, spendThreshold, usd, NOT_KNOWN, RELOAD_MS, DIRTY_MS, PLANS_URL, SPEND_THRESHOLDS };

@@ -90,6 +90,51 @@ module.exports = async ({ eq, tmp, root }) => {
     'a limit reached, included usage Codex does not allow now, a spend cap reached, the credit balance and the resets available are no rows, as in Codex\'s list block');
     const capped = view({ account: { type: 'apiKey' }, limits: { limitId: 'codex', individualLimit: { limit: '50', used: '40', remainingPercent: 20, resetsAt: 1797300000, unit: 'usd' } } });
     eq(barsOf(capped), [], 'a spend cap is no bar');
+
+    /* A model provider's own spend this month, as a gateway reports it. The engine's helpers are looked up so that a
+       build without them fails these checks rather than ending the part. */
+    const helper = (name, none) => (typeof account[name] === 'function' ? account[name] : () => none);
+    const providerSpendOf = helper('providerSpendOf', undefined);
+    const usageConfigOf = helper('usageConfigOf', null);
+    const usesProviderUsage = helper('usesProviderUsage', undefined);
+    const used = (sp) => (sp ? sp.used : undefined);
+    const gatewayRead = (used, left, more = {}) => ({ accountId: null, rateLimits: { limitId: 'gateway', limitName: 'Acme gateway', normalModelSlug: null, primary: null, secondary: null,
+      credits: null, individualLimit: { unit: 'usd', limit: '5.00', used, remainingPercent: left, resetsAt: 1798000000 }, spendControlReached: false, planType: null,
+      rateLimitReachedType: null, ...more } });
+    eq(providerSpendOf(gatewayRead('3.35', 33)),
+      { provider: 'gateway', name: 'Acme gateway', used: '$3.35', limit: '$5.00', unlimited: false, remainingPercent: 33, usedPercent: 67, resetsAt: 1798000000000, reached: false },
+      'a provider\'s spend is taken as Codex\'s page takes it: its limit\'s id and name, the amounts in US dollars, the share left and used, when it resets and whether it is reached');
+    eq([providerSpendOf({ ...gatewayRead('3.35', 33), accountId: 'acct-1' }), providerSpendOf(gatewayRead('3.35', 33, { spendControlReached: null })),
+      providerSpendOf(gatewayRead('3.35', 33, { individualLimit: { unit: 'credit', limit: '500', used: '335', remainingPercent: 33, resetsAt: 1798000000 } })),
+      providerSpendOf(gatewayRead('3.35', 33, { limitId: null })), providerSpendOf(null)],
+    [null, null, null, null, null], 'an answer for a ChatGPT account, one that does not say whether the limit is reached, a limit in credits or one with no id is no provider\'s spend');
+    const free = providerSpendOf(gatewayRead('1.005', 100, { individualLimit: { unit: 'usd', limit: 'unlimited', used: '1.005', remainingPercent: 100, resetsAt: 1798000000 } })) || {};
+    eq([free.used, free.limit, free.unlimited, used(providerSpendOf(gatewayRead('0.001234', 99))), used(providerSpendOf(gatewayRead('0', 100)))],
+      ['$1.01', '', true, '$0.00123', '$0.00'], 'an amount has two decimals, three significant digits below a cent, and no limit is unlimited');
+    eq([['test', null], ['openai', { modelProvider: '', ownOpenai: false }], ['', { modelProvider: 'gateway', ownOpenai: false }], ['', { modelProvider: '', ownOpenai: true }],
+      ['', null], ['openai', { modelProvider: 'gateway', ownOpenai: false }], ['', usageConfigOf({ model_provider: 'openai', model_providers: { openai: { name: 'Mine' } } })]]
+      .map(([t, c]) => usesProviderUsage(t, c)), [true, false, true, true, false, false, true],
+    'the usage is the provider\'s, as Codex\'s page decides it, for a thread on a provider other than openai, or where config.toml names another or defines its own openai');
+    const gatewayView = (read, config = { model_provider: 'gateway' }) => view({ account: null, requiresOpenaiAuth: false, limits: read.rateLimits, accountId: read.accountId,
+      usageConfig: usageConfigOf(config), provider: { id: 'gateway', name: 'Acme gateway', region: '' } });
+    const spent = gatewayView(gatewayRead('3.35', 33));
+    eq([rowsOf(spent), barsOf(spent), spent.bars.map((b) => [b.level, b.tooltip])],
+      [['Sign-in: Acme gateway', 'Monthly spend: $3.35 of $5.00 used'], ['Monthly spend 67% 1798000000000'], [['normal', undefined]]],
+      'a gateway\'s spend is a Monthly spend row of what was spent of the limit and a bar of the share used with when it resets');
+    eq([69, 70, 84, 85, 99].map((u) => gatewayView(gatewayRead('1', 100 - u)).bars.map((b) => `${b.level} ${b.tooltip || ''}`.trim())[0]),
+      ['normal', 'high You\u2019re approaching the Acme gateway spending limit', 'high You\u2019re approaching the Acme gateway spending limit',
+        'high You\u2019re approaching the Acme gateway spending limit', 'high You\u2019re approaching the Acme gateway spending limit'],
+      'the bar is high from 70% used, with Codex\'s warning in its tooltip');
+    const atCap = gatewayView(gatewayRead('5.00', 0, { spendControlReached: true }));
+    eq(atCap.bars.map((b) => [b.percent, b.level, b.tooltip]), [[100, 'full', 'Acme gateway spending limit reached']], 'and full once the provider says the limit is reached');
+    const noCap = gatewayView(gatewayRead('1.01', 100, { individualLimit: { unit: 'usd', limit: 'unlimited', used: '1.01', remainingPercent: 100, resetsAt: 1798000000 } }));
+    eq([rowsOf(noCap), barsOf(noCap)], [['Sign-in: Acme gateway', 'Monthly spend: $1.01 used · No limit'], []], 'with no limit there is the row of what was spent and no bar');
+    eq([rowsOf(gatewayView(gatewayRead('3.35', 33), {})), rowsOf(gatewayView(gatewayRead('3.35', 33), null))], [['Sign-in: Acme gateway'], ['Sign-in: Acme gateway']],
+      'where config.toml\'s provider is openai, or was not read, the usage is the account\'s and there is no spend');
+    const spendStatus = account.statusOf({ state: { read: true, account: { type: 'chatgpt' }, limits: main }, spend: providerSpendOf(gatewayRead('4.40', 12)) });
+    eq([spendStatus.limits, spendStatus.alert, spendStatus.why, spendStatus.spend && spendStatus.spend.used, spendStatus.spend && spendStatus.spend.remainingPercent],
+      [[], null, '', '$4.40', 12], '/status shows a provider\'s spend in place of the rate limits and their alert, as Codex\'s /status does');
+    eq(account.statusOf({ state: { read: true, account: { type: 'chatgpt' }, limits: main } }).spend, null, 'and without one has none');
     const withConv = view({ account: { type: 'apiKey' } }, { channel: 'Work', conv: { title: 'Fix it', model: 'gpt-x', effort: 'high' },
       usage: { total: { inputTokens: 21526, outputTokens: 4, cachedInputTokens: 0, cacheWriteInputTokens: 21524, reasoningOutputTokens: 0, totalTokens: 21530 },
         last: { inputTokens: 21526 }, window: 828400 } });
@@ -266,6 +311,47 @@ module.exports = async ({ eq, tmp, root }) => {
         'and is merged into the reading of the channel that sent it, without reading it again');
       eq(rowsOf(engine.accountInfo('')), ['Channel: One', 'Sign-in: API key'], 'while the other channel keeps its own reading');
       c1.dispose(); c2.dispose();
+    } finally { await engine.dispose(); }
+  }
+
+  /* ── a gateway that reports its own spend: the channel's reading and a conversation's own ── */
+  {
+    let clock = T0;
+    const log = path.join(tmp('codex-account-spend'), 'log.jsonl');
+    const gateway = (used, left, reached = false) => ({ accountId: null, rateLimits: { limitId: 'gateway', limitName: 'Acme gateway', normalModelSlug: null, primary: null,
+      secondary: null, credits: null, individualLimit: { unit: 'usd', limit: '5.00', used, remainingPercent: left, resetsAt: 1798000000 }, spendControlReached: reached,
+      planType: null, rateLimitReachedType: null }, rateLimitsByLimitId: null, ordinaryUsageAllowed: null, rateLimitResetCredits: null, rateLimitUpsell: null });
+    const state = { account: { account: null, requiresOpenaiAuth: false }, rateLimits: gateway('3.35', 33), threadRateLimits: gateway('3.60', 28),
+      usage: { error: 'codex account authentication required to read token usage' } };
+    const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+      env: { FAKE_CODEX_EXTRA: [extra, path.join(root, 'test', 'fake-codex', 'status.js')].join(path.delimiter), FAKE_CODEX_LOG: log, FAKE_CODEX_ACCOUNT_STATE: JSON.stringify(state),
+        FAKE_CODEX_PROVIDER: 'gateway', FAKE_CODEX_PROVIDER_NAME: 'Acme gateway' } }], env: process.env, now: () => clock });
+    const threadReads = () => readJsonLines(log).filter((r) => r.method === 'account/rateLimits/read' && r.params && r.params.threadId);
+    try {
+      const changed = next(engine);
+      engine.accountInfo('');
+      await changed;
+      const v = engine.accountInfo('');
+      eq([rowsOf(v), barsOf(v), v.bars.map((b) => b.level)], [['Sign-in: Acme gateway', 'Monthly spend: $3.35 of $5.00 used'], ['Monthly spend 67% 1798000000000'], ['normal']],
+        'Account & usage has the gateway\'s spend of the channel\'s reading: what was spent of the limit, and a bar of the share used');
+      const home = await engine.statusInfo('');
+      eq([home.limits, home.spend && home.spend.used, home.spend && home.spend.name, threadReads().length], [[], '$3.35', 'Acme gateway', 0],
+        '/status with no conversation has the channel\'s spend in place of the rate limits, and reads no thread');
+      const c = await engine.createSession('/w');
+      const own = await engine.statusInfo(c.id);
+      eq([own.spend && own.spend.used, own.spend && own.spend.remainingPercent, own.limits, threadReads().map((r) => [r.params.threadId === c.id, r.params.excludeResetCreditDetails])],
+        ['$3.60', 28, [], [[true, true]]], '/status in a conversation on a provider other than openai reads that thread\'s spend, as Codex\'s page reads it');
+      const said = typeof engine.providerSpend === 'function' ? await engine.providerSpend(c.id) : {};
+      eq([said.channel, said.spend && said.spend.usedPercent, threadReads().length], ['Test', 72, 1], 'providerSpend() gives the banner the same, without reading again within a few seconds');
+      await c._server.request('fake/account', { threadRateLimits: gateway('5.00', 0, true) });
+      clock += account.DIRTY_MS;
+      const reached = typeof engine.providerSpend === 'function' ? await engine.providerSpend(c.id) : {};
+      eq([reached.spend && reached.spend.reached, reached.spend && reached.spend.usedPercent, threadReads().length], [true, 100, 2],
+        'once the reading is old it is read again, which says the limit is reached');
+      await c._server.request('fake/account', { threadRateLimits: { error: 'usage is unavailable for model provider `test`' } });
+      const fresh = typeof engine.providerSpend === 'function' ? await engine.providerSpend({ sessionId: c.id, fresh: true }) : {};
+      eq([fresh.spend, threadReads().length], [null, 3], 'read anew when asked, and a thread whose provider reports no usage has no spend');
+      c.dispose();
     } finally { await engine.dispose(); }
   }
 

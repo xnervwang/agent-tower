@@ -52,8 +52,9 @@
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexUpsell', 'codexNudge',
  * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistent', 'codexPersistentModels', 'codexMemoriesOpen',
  * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }. src/host/codex-mcp-reauth.js
- * handles the prompt to reconnect an MCP server whose sign-in expired, and src/host/codex-winsandbox.js the banner of
- * Codex's Windows sandbox setup.
+ * handles the prompt to reconnect an MCP server whose sign-in expired, src/host/codex-winsandbox.js the banner of
+ * Codex's Windows sandbox setup, and src/host/codex-spend.js the banner of a model provider's monthly spend near or at
+ * its limit. /status shows that spend in place of the rate limits.
  */
 const fs = require('fs');
 const path = require('path');
@@ -61,6 +62,7 @@ const brand = require('../brand');
 const { createCodexChrome } = require('./codex-chrome');
 const { createCodexMcpReauth } = require('./codex-mcp-reauth');
 const { createCodexWinSandbox } = require('./codex-winsandbox');
+const { createCodexSpend } = require('./codex-spend');
 const { createCodexAgents } = require('./codex-agents');
 const { createCodexHooks } = require('./codex-hooks');
 
@@ -206,7 +208,20 @@ function statusForPage(st) {
     spendCapReached: s.spendCapReached === true,
     why: str(s.why),
     alert: alertForPage(s.alert),
+    spend: spendForPage(s.spend),
   };
+}
+
+/* The model provider's spend for the /status box's Monthly spend row: { name, used, limit, unlimited,
+   remainingPercent, resetsAt (epoch milliseconds, 0 for none), reached }, the amounts as the engine writes them; null
+   for none. */
+function spendForPage(p) {
+  if (!p || typeof p !== 'object' || !str(p.used, 40)) return null;
+  const unlimited = p.unlimited === true;
+  if (!unlimited && !str(p.limit, 40)) return null;
+  const left = Number.isFinite(p.remainingPercent) ? Math.max(0, Math.min(100, Math.round(p.remainingPercent))) : 0;
+  return { name: str(p.name, 200), used: str(p.used, 40), limit: unlimited ? '' : str(p.limit, 40), unlimited, remainingPercent: left,
+    resetsAt: Number.isFinite(p.resetsAt) && p.resetsAt > 0 ? p.resetsAt : 0, reached: p.reached === true };
 }
 
 /* The limit Codex warns of, for the /status box's Alert: { remainingPercent, window }, or null. */
@@ -332,6 +347,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   const reauth = createCodexMcpReauth({ conversation, engine, post: say, vscode, log });
   /* The banner over the message box while Codex's Windows sandbox is not set up (src/host/codex-winsandbox.js). */
   const winSandbox = createCodexWinSandbox({ conversation, engine, post: say, log });
+  /* The banner over the message box of the model provider's spend near or at its limit (src/host/codex-spend.js). */
+  const spendBanner = createCodexSpend({ conversation, engine, post: say, log });
   /* The conversation's sub-agents for the "@" menu and the background agents panel (src/host/codex-agents.js), and
      Review hooks (src/host/codex-hooks.js). */
   const agents = createCodexAgents({ conversation, engine, post: say, log });
@@ -776,12 +793,13 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (undo && undo.onMessage(msg)) return true;
       if (reauth.onMessage(msg)) return true;
       if (winSandbox.onMessage(msg)) return true;
+      if (spendBanner.onMessage(msg)) return true;
       if (agents.onMessage(msg)) return true;
       if (hookReview.onMessage(msg)) return true;
       const seq = Number(msg.seq) || 0;
       /* The page has loaded: what the sign-in and the model offer is read, and sent to it. */
       if (msg.type === 'codexReady') {
-        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready(); reauth.ready(); winSandbox.ready(); readUpsell(); agents.ready(); hookReview.ready();
+        follow(); readOffers(); upgradeOf = undefined; readUpgrade(); chrome.ready(); reauth.ready(); winSandbox.ready(); spendBanner.ready(); readUpsell(); agents.ready(); hookReview.ready();
         say({ type: 'codexNudge', off: nudgeOff() });
         say({ type: 'codexBuffering', retry: typeof conversation.retrySafetyBuffered === 'function', off: bufferingOff() });
         readDenials();
@@ -852,6 +870,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }
       reauth.dispose();
       winSandbox.dispose();
+      spendBanner.dispose();
       agents.dispose();
       hookReview.dispose();
       chrome.dispose();
@@ -874,6 +893,6 @@ function mentionsOf(list) {
   return out;
 }
 
-module.exports = { createCodexComposer, skillsForPage, pluginsForPage, appsForPage, iconData, statusForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
+module.exports = { createCodexComposer, skillsForPage, pluginsForPage, appsForPage, iconData, statusForPage, spendForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
   speedsForPage, upgradeForPage, denialsForPage, upsellForPage, upsellFor, upsellDismissal, alertForPage, takesModelRows, FEEDBACK_KINDS, SEND, STATUS, FEEDBACK, PERSISTENT, APPROVE,
   MEMORIES, REASONING, NUDGE_OFF_KEY, UPGRADE_KEY, BUFFERING_OFF_KEY, RETRY_WORDS, APPROVED, NOT_APPROVED, MAX_ICON_BYTES };
