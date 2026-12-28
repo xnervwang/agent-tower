@@ -291,6 +291,8 @@ function createScheduler(deps = {}) {
   /* Whether the tasks that start a new conversation run as well, and those that run a command. */
   let newOn = false;
   let cmdOn = false;
+  /* Whether a pass has read the switches once. */
+  let passed = false;
   /* Why nothing runs though the switch is on, or ''. */
   let blockedWhy = '';
   let holding = false;
@@ -608,10 +610,15 @@ function createScheduler(deps = {}) {
   async function pass() {
     const sw = store.enabled();
     try { blockedWhy = typeof deps.blocked === 'function' ? String(deps.blocked() || '') : ''; } catch (_) { blockedWhy = ''; }
+    const switchWas = `${on} ${newOn} ${cmdOn}`;
     on = sw.enabled && sw.runInBackground && !blockedWhy;
     newOn = on && sw.newConversations === true;
     const cmdWas = cmdOn;
     cmdOn = on && sw.commands === true;
+    /* What the windows show of every task follows the switches (schedules.list on, newConversations, commands): a change
+       of one is told as a change of all, after the first pass. */
+    if (passed && switchWas !== `${on} ${newOn} ${cmdOn}`) emit('');
+    passed = true;
     /* Turned off, or Agent Tower uninstalled, the commands under way stop. */
     if (cmdWas && !cmdOn) stopCommands(String(blockedWhy).startsWith('uninstalled') ? 'uninstall' : 'switch-off');
     const days = Number(sw.removeOneTimeAfterDays);

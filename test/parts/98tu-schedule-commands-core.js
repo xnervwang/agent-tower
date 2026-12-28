@@ -65,10 +65,11 @@ module.exports = async ({ eq, tmp }) => {
     const cmds = opts.cmds || fakeCommands();
     const dispatched = [];
     const held = [];
+    const emitted = [];
     const sched = createScheduler({ store, now: clock.now, timers: clock.timers, machine: 'test-machine', machineLabel: 'test', pid: 4242, alive: () => true, platform: opts.platform || 'linux',
-      targetGone: async () => false, log: () => {}, onHold: (h) => held.push(h), commands: cmds,
+      targetGone: async () => false, log: () => {}, onHold: (h) => held.push(h), commands: cmds, emit: (id) => emitted.push(id),
       dispatch: async (task) => { dispatched.push(task.id); return { outcome: 'done', reason: 'ok' }; }, limits: opts.limits });
-    return { clock, base, store, sched, cmds, dispatched, held, sw };
+    return { clock, base, store, sched, cmds, dispatched, held, sw, emitted };
   }
   const every = (m) => ({ type: 'every', minutes: m });
   const cmd = (over = {}) => Object.assign({ kind: 'command', name: 'Check', command: { line: './check.sh --since 1d', cwd: '/work/project', timeoutMinutes: 30 }, schedule: every(10), tz: 'UTC' }, over);
@@ -117,8 +118,13 @@ module.exports = async ({ eq, tmp }) => {
     eq([m.sched.list({}).commands, m.sched.runNow({ id }).refused.split(':')[0]], [false, 'commands-off'], 'while command tasks are off, the list says so and Run now is refused');
     await m.clock.advance(11 * MIN);
     eq([m.cmds.runs.length, records(m, id).length], [0, 0], 'and none runs');
+    const told = m.emitted.length;
     m.sw(true);
     await m.sched.tick();
+    eq([m.emitted.slice(told).includes(''), m.sched.list({}).commands], [true, true], 'the pass that reads the switch turned on tells the windows of every task, and the list says so');
+    const quiet = m.emitted.length;
+    await m.sched.tick();
+    eq(m.emitted.slice(quiet).includes(''), false, 'a pass with the switches as they were tells nothing of them');
     await m.clock.advance(10 * MIN);
     eq(m.cmds.runs.length, 1, 'turned on, it runs');
     m.sw(false);

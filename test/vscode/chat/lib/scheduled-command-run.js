@@ -139,11 +139,13 @@ async function run(t) {
     const narrowAt = await k.panelWidth(260);
     await k.toastsAway();
     await k.away();
-    const narrow = narrowAt ? await k.look(f) : ['the panel could not be made narrow'];
-    check(narrow.length === 0, `${NAME}: in a view about 260 pixels wide (${narrowAt}) nothing is cut off, overlaps or reaches past its edge`, narrow);
+    /* A name may be cut short there, as scheduled-run.js allows: its number stays whole. */
+    const narrow = narrowAt ? (await k.look(f)).filter((x) => !x.startsWith('li.task .name ')) : ['the panel could not be made narrow'];
+    check(narrow.length === 0, `${NAME}: in a view about 260 pixels wide (${narrowAt}) nothing but a long name is cut off, overlaps or reaches past its edge`, narrow);
+    await k.toastsAway();
     await shot('scheduled-command-run-02-narrow', { on: w.page, features: FEATURES, part: PANEL,
-      expect: 'The Scheduled tasks view about 260 pixels wide at the right of the editor: the two command tasks, each command cut short with an ellipsis on one line, the results and the open run wrapped '
-        + 'inside the view. Nothing reaches past the edge or overlaps.' });
+      expect: 'The Scheduled tasks view about 260 pixels wide at the right of the editor: the two command tasks, their numbers whole and a name cut short with an ellipsis where it does not fit, each '
+        + 'command cut short with an ellipsis on one line, the results and the open run wrapped inside the view. Nothing reaches past the edge or overlaps.' });
     await k.panelBottom();
 
     // C6. Show All Runs.
@@ -167,7 +169,8 @@ async function run(t) {
     const offFile = await until(() => { const e = store.enabled(); return e && e.commands === false ? e : null; }, 15000, 500);
     check(!!offFile, `${NAME}: turned off, agentTower.chat.scheduledCommands goes to enabled.json as commands false`, store.enabled());
     f = (await k.view()) || f;
-    const ro = await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && x.ro === 'It runs a command, which runs only while agentTower.chat.scheduledCommands is on'; }, 30000);
+    /* The host reads the switch at its next pass, at most 30 s on, and tells the windows then. */
+    const ro = await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && x.ro === 'It runs a command, which runs only while agentTower.chat.scheduledCommands is on'; }, 75000);
     const roRow = ro ? await k.hovered(f, task.id) : null;
     check(!!roRow && roRow.acts.filter((b) => !b.disabled).map((b) => b.act).sort().join() === 'history,remove',
       `${NAME}: its rows say they run only while the setting is on, and only Show All Runs and Delete can be used`, roRow || k.row(await k.read(f), task.id));
@@ -178,8 +181,8 @@ async function run(t) {
     await w.call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
     await k.setting('agentTower.chat.scheduledCommands', true);
     f = (await k.view()) || f;
-    const back = await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && !x.ro; }, 30000);
-    check(!!back && (store.enabled() || {}).commands === true, `${NAME}: turned on again, the tasks can be used again`, back ? k.row(back, task.id) : store.enabled());
+    const back = await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && !x.ro && x.acts.find((b) => b.act === 'run') && !x.acts.find((b) => b.act === 'run').disabled; }, 75000);
+    check(!!back && (store.enabled() || {}).commands === true, `${NAME}: turned on again, the tasks can be used again`, { row: k.row(await k.read(f), task.id), enabled: store.enabled() });
     await sleep(200);
   } finally {
     if (w) await w.close().catch(() => {});
