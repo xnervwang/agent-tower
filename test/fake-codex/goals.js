@@ -12,6 +12,13 @@
  *
  *   FAKE_CODEX_GOAL_HELD   a thread whose goal is not changed, with the error Codex gives when another process holds it
  *   FAKE_CODEX_NO_GOALS    when set, thread/goal/* gets the answer of a Codex that has no goals
+ *   FAKE_CODEX_NO_THREAD_FEATURES   when set, experimentalFeature/list for a thread is left to the others, as for a
+ *                          Codex that does not answer it
+ *
+ * experimentalFeature/list with a threadId answers for that thread, as Codex computes it from the thread's config: goals
+ * is off when its thread/start asked for features.goals false (the dotted key, or goals in a features table), on
+ * otherwise. Without a threadId it is left to the others. thread/goal/* answers the same whatever the thread's goals
+ * feature, as Codex's app-server checks only its own configuration there.
  *
  * A turn whose message is "goal <status>" is one in which the model sets the conversation's goal to that status and
  * spends 100 tokens on it, which Codex reports with thread/goal/updated carrying the turn's id. One whose message is
@@ -39,6 +46,12 @@ const seconds = () => Math.floor(Date.now() / 1000);
 
 function handle(method, params, fake) {
   const id = String((params && params.threadId) || '');
+  if (method === 'experimentalFeature/list' && id && !process.env.FAKE_CODEX_NO_THREAD_FEATURES) {
+    const c = typeof fake.startConfigOf === 'function' ? fake.startConfigOf(id) : null;
+    const off = !!c && (c['features.goals'] === false || !!(c.features && typeof c.features === 'object' && c.features.goals === false));
+    fake.reply({ data: [{ name: 'goals', stage: 'stable', displayName: null, description: null, announcement: null, enabled: !off, defaultEnabled: true }], nextCursor: null });
+    return true;
+  }
   if (method.startsWith('thread/goal/') && process.env.FAKE_CODEX_NO_GOALS) {
     fake.fail(`Invalid request: unknown variant \`${method}\`, expected one of \`initialize\`, \`thread/start\``);
     return true;

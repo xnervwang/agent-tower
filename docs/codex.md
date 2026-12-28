@@ -337,6 +337,8 @@ To give a conversation a goal, type `/goal <objective>` in the conversation. You
 
 Send `/goal` alone, choose it from the `/` menu, or choose **Goal** from the **+** menu under the message box to enter goal mode. The box asks you to describe your goal, and your next message sets it. While Codex offers a model with `Persistent`, all three choices work like `/persistent` instead (see [Choose a model and effort](#choose-a-model-and-effort)). You still enter goal mode on the sidebar's new conversation page or on a model with Cyber or Daybreak in its name that does not offer `Persistent`.
 
+While Codex offers a model with `Persistent`, a new conversation starts with Codex's goal tools off, as Codex does, unless you start it with a goal or on such a Cyber or Daybreak model. In a conversation started that way, `/goal <objective>` sets no goal and says `Use /goal to enable persistent mode, then send your task.`
+
 ![The Edit goal box open over a Codex conversation, with the goal bar, Pursuing goal and the time spent, below it.](../images/shots/codex-goal.png)
 
 The goal bar shows the objective, its status and the time spent on it. For a goal with a token budget, a bar that says `Pursuing goal` or `Goal limited` shows how much of the budget Codex has used instead of the time spent.

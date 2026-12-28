@@ -2911,7 +2911,7 @@ function start(context, log, gate, channel, core) {
      the window starts on its own or for the session list; only such a conversation can be made temporary here
      (takeTemporary). */
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
-    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false, background = false, unshown = false } = {}) {
+    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false, background = false, unshown = false, goal = false } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar, or a
        supervisor named: that conversation's alone. Otherwise the router gives it the model and effort of the agent's
@@ -2966,6 +2966,9 @@ function start(context, log, gate, channel, core) {
     /* What started it, which Codex records with the thread (thread/start threadSource), such as implement_todo for
        Implement with Codex; the other engines ignore it. */
     if (threadSource) opts.threadSource = String(threadSource);
+    /* `goal`: one started for a goal, whose thread keeps Codex's goal tools, which a new one has off while Persistent mode
+       stands for Goal (the engine's createSession). */
+    if (goal === true && engine === 'codex') opts.goal = true;
     /* The channel its caller picked, such as the one picked on the page of the sidebar's conversation that waited for
        this one's first message (startFromStandby). */
     if (channel) opts.channel = String(channel);

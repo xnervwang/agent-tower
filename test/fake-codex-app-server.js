@@ -31,8 +31,9 @@
  * earlier app-server and sent no message.
  * FAKE_CODEX_EXTRA names modules, separated by the path delimiter, that answer more methods before these do (one for
  * each part of the engine that needs them, under test/fake-codex/): each exports handle(method, params, fake) and
- * returns true when it answered. `fake` is { reply, fail, send, threads, thread, uuid, ask, asking }, asking(cwd) the
- * settings thread/start reports for a thread in folder `cwd`.
+ * returns true when it answered. `fake` is { reply, fail, send, threads, thread, uuid, ask, asking, startConfigOf },
+ * asking(cwd) the settings thread/start reports for a thread in folder `cwd`, startConfigOf(id) the `config` thread/start
+ * of thread `id` asked for (null without one, or for a thread this app-server did not start).
  * FAKE_CODEX_KEEP names a file where it keeps what Codex keeps in a conversation's rollout: each thread that has had a
  * turn, with its turns, each with the message that started it, the items it completed and how it ended, and the count
  * its ids go on from. An app-server started later with the same file, as after a window's reload, reads them back:
@@ -61,6 +62,9 @@ let nextServerId = 1000;
 const waitingAnswers = new Map();
 const running = new Map();
 const threads = new Map();
+/* The `config` of each thread/start, by the id of the thread it started (startConfigOf). */
+const startConfigs = new Map();
+const startConfigOf = (id) => startConfigs.get(String(id || '')) || null;
 let seq = 0;
 
 const send = (m) => { process.stdout.write(`${JSON.stringify(m)}\n`); keep(m); };
@@ -178,7 +182,7 @@ function handle(msg) {
   const fail = (message) => send({ id, error: { code: -32600, message } });
   note(method, params);
   if (keepFile && method === 'turn/start') said.set(params.threadId, (params.input || []).filter((c) => c && c.type === 'text').map((c) => c.text).join('\n'));
-  for (const x of extras) if (x.handle(method, params, { reply, fail, send, threads, thread, uuid, ask, asking })) return undefined;
+  for (const x of extras) if (x.handle(method, params, { reply, fail, send, threads, thread, uuid, ask, asking, startConfigOf })) return undefined;
   switch (method) {
     case 'initialize': return reply({ userAgent: 'fake/0.0.1', codexHome: process.env.CODEX_HOME || '/nowhere', platformFamily: 'unix', platformOs: 'linux' });
     case 'model/list': return reply({ data: [
@@ -191,6 +195,7 @@ function handle(msg) {
     case 'thread/start': {
       const t = thread(uuid(), params.cwd || '/w');
       threads.set(t.id, t);
+      if (params.config && typeof params.config === 'object') startConfigs.set(t.id, params.config);
       const answer = () => reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...asking(t.cwd) });
       const ms = Number(process.env.FAKE_CODEX_START_MS) || 0;
       if (ms > 0) { setTimeout(answer, ms); return undefined; }
