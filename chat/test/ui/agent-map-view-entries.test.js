@@ -149,6 +149,16 @@ test('the column stands over the picture\'s right end where the conversation\'s 
   assert.doesNotMatch(col, /padding|width:/, 'as wide as its buttons, nothing that would take it off the rail\'s place');
   assert.match(rule(VIEW_CSS, '#mapView.mv-side-right :is(.mv-canvas, .mv-tables)') || '', /scrollbar-gutter: stable;/,
     'the canvas and the tables keep their scroll bar\'s room down the view\'s edge, as the log does, whether or not it shows');
+  /* Their bar is as wide as the log's, so that the column, as far from the edge as the log's bar is wide (--sb), stands
+     right at its left. */
+  const LOG_CSS = bare(read('media', 'chat-log.css'));
+  const logBar = /width: (\d+px);/.exec(rule(LOG_CSS, '#log::-webkit-scrollbar') || '');
+  assert.ok(logBar, 'the log draws its own bar');
+  assert.match(rule(VIEW_CSS, '#mapView :is(.mv-canvas, .mv-tables)') || '', /scrollbar-color: auto;/, 'the page\'s standard scrollbar-color does not draw the browser\'s bar over theirs');
+  assert.match(rule(VIEW_CSS, '#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar') || '', new RegExp(`width: ${logBar[1]};\\n\\s*height: ${logBar[1]};`),
+    `the canvas's and the tables' bar is the log's ${logBar[1]}`);
+  assert.equal(rule(VIEW_CSS, '#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-button'), rule(LOG_CSS, '#log::-webkit-scrollbar-button'), 'with no arrows, as the log\'s');
+  assert.equal(rule(VIEW_CSS, '#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-thumb'), rule(LOG_CSS, '#log::-webkit-scrollbar-thumb'), 'and its slider');
   assert.match(rule(VIEW_CSS, '#mapView.mv-side-right .mv-canvas') || '', new RegExp(`padding-right: ${MV.SIDE_ROOM}px;`), `the canvas keeps SIDE_ROOM (${MV.SIDE_ROOM}px) at its right for the column`);
   assert.match(rule(VIEW_CSS, '#mapView.mv-side-right .mv-tables') || '', new RegExp(`padding-right: calc\\(12px \\+ ${MV.SIDE_ROOM}px\\);`), 'and the tables, past their own 12px');
   assert.match(rule(VIEW_CSS, '#mapView.mv-side-right :is(.mv-asks, .mv-note, .mv-legend)') || '', new RegExp(`margin-right: calc\\(var\\(--sb, 0px\\) \\+ ${MV.SIDE_ROOM}px\\);`),
@@ -161,15 +171,17 @@ test('the column stands over the picture\'s right end where the conversation\'s 
   assert.match(rule(VIEW_CSS, '#mapView .mv-head') || '', /flex-wrap: wrap;/, 'the bar takes them onto a line of their own where they do not fit');
 });
 
-test('the column\'s middle is the rail\'s, read on the rail from the view\'s top, and none is set where the page has no rail or the buttons are up in the bar', () => {
+test('the column\'s middle is the rail\'s, read on the rail from the view\'s top, kept 4px clear of the bar at the top and of the view\'s foot, halfway down the room under that bar where the page shows no rail, and none is set where the buttons are up in the bar', () => {
   const root = fakeRoot();
   const box = (top, height) => ({ top, height, bottom: top + height, left: 0, right: 0, width: 0 });
-  let railShown = true;
-  const rail = { getClientRects: () => (railShown ? [1] : []), getBoundingClientRect: () => box(300, 166) };
+  let railShown = true, railTop = 300, railBy = false;
+  const rail = { getClientRects: () => (railShown ? [1] : []), getBoundingClientRect: () => box(railTop, 166), classList: { contains: (c) => c === 'rail-by' && railBy } };
   root.document.getElementById = (id) => (id === 'rail' ? rail : null);
-  root.El.prototype.getBoundingClientRect = function () { return box(40, 600); };
+  /* The view from 40 to 640, its bar at the top 30px high, the column 140px high. */
+  root.El.prototype.getBoundingClientRect = function () { return this.classList.contains('mv-head') ? box(40, 30) : this.classList.contains('mv-side') ? box(0, 140) : box(40, 600); };
   const props = (el) => { el.style.setProperty = (k, v) => { el.style[k] = v; }; el.style.getPropertyValue = (k) => el.style[k] || ''; el.style.removeProperty = (k) => { delete el.style[k]; }; };
   const MV = loadView(root);
+  assert.equal(MV.SIDE_EDGE, 4);
   const middle = new root.El('div');
   const view = MV.create({ middle, pick() {}, answer() {}, back() {}, graph() {} });
   const el = middle.children[0];
@@ -177,18 +189,22 @@ test('the column\'s middle is the rail\'s, read on the rail from the view\'s top
   const side = [...head.children, ...body.children].find((n) => /\bmv-side\b/.test(n.className));
   props(side);
   el.width = MV.SIDE_MIN;
-  view.show(true);
-  assert.equal(side.style['--mv-side-mid'], '343px', 'the rail\'s middle, 300 + 166 / 2, from the view\'s top at 40');
+  const at = () => { view.show(false); view.show(true); return side.style['--mv-side-mid']; };
+  assert.equal(at(), '343px', 'the rail\'s middle, 300 + 166 / 2, from the view\'s top at 40');
   assert.match(el.className, /\bmv-side-right\b/, 'the view keeps the column\'s room');
-  view.show(false);
+  railTop = 50;
+  assert.equal(at(), '104px', 'a rail higher than the column can stand: 4px under the bar, 30 + 4 + 140 / 2');
+  railTop = 600;
+  assert.equal(at(), '526px', 'a rail lower than the column can stand: 4px over the view\'s foot, 600 - 4 - 140 / 2');
+  railTop = 300;
+  railBy = true;
+  assert.equal(at(), '315px', 'a rail hidden for want of room over a request: halfway down the room under the bar, (30 + 600) / 2');
+  railBy = false;
   railShown = false;
-  view.show(true);
-  assert.equal(side.style['--mv-side-mid'], undefined, 'a page with no rail: halfway down the view');
-  view.show(false);
+  assert.equal(at(), '315px', 'a page with no rail: halfway down the room under the bar');
   railShown = true;
   el.width = MV.SIDE_MIN - 1;
-  view.show(true);
-  assert.equal(side.style['--mv-side-mid'], undefined, 'up in the bar: no middle of its own');
+  assert.equal(at(), undefined, 'up in the bar: no middle of its own');
   assert.doesNotMatch(el.className, /\bmv-side-right\b/, 'and the canvas has the view\'s whole width');
 });
 

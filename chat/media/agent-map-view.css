@@ -91,8 +91,9 @@ body.map-view #middle {
    (palette.css --at-page-mark) and an edge as the view's cards have, lit under the pointer as a toolbar's button is.
    The column stands where the conversation's rail stands, so that the page's buttons at its right edge do not move as
    the page turns to the view and back: at the left of the scroll bar (--sb, the log's), its middle at the rail's
-   (--mv-side-mid, which agent-map-view.js measures on the rail, hidden but laid out while the view shows), or halfway
-   down the view on a page that draws no rail. The canvas and the tables run to the view's right edge, so that their
+   (--mv-side-mid, which agent-map-view.js measures on the rail, hidden but laid out while the view shows, and keeps
+   4px clear of the bar at the top and of the view's foot), or halfway down the room under that bar on a page that
+   shows no rail. The canvas and the tables run to the view's right edge, so that their
    scroll bar is at the page's edge as the log's is, and keep the column's room at their right (agent-map-view.js
    SIDE_ROOM) inside it, so that nothing of the picture is under a button; the line of the requests, the line saying the
    window gives no links and the legend stop short of the column. The body is no box of its own: the canvas and the
@@ -118,6 +119,28 @@ body.map-view #middle {
 }
 #mapView.mv-side-right :is(.mv-canvas, .mv-tables) {
   scrollbar-gutter: stable;
+}
+/* The scroll bars of the canvas and the tables are the log's (chat-log.css #log): 10px, no arrows, the slider's
+   colours, so that the one down the view's right edge is as wide as the log's and the column, at --sb from that edge,
+   stands right at its left. VS Code's standard scrollbar-color on the page would draw the browser's own bar instead. */
+#mapView :is(.mv-canvas, .mv-tables) {
+  scrollbar-color: auto;
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-button {
+  display: none;
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-thumb {
+  background: var(--vscode-scrollbarSlider-background);
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-thumb:hover {
+  background: var(--vscode-scrollbarSlider-hoverBackground);
+}
+#mapView :is(.mv-canvas, .mv-tables)::-webkit-scrollbar-corner {
+  background: transparent;
 }
 #mapView.mv-side-right .mv-canvas {
   padding-right: 44px;

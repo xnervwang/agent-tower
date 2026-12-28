@@ -58,6 +58,7 @@ const { widthTo } = require('./editor-room');
 const { ownTabsClosed } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
+const AUX = '#workbench\\.parts\\.auxiliarybar';
 const DG_TAB = 'Conversation dependencies';
 /* The pill under the message box, the way into the view. */
 const PILL = '#background > summary';
@@ -261,10 +262,11 @@ function readSide() {
     return { box, gutter, room };
   };
   /* The conversation's rail, hidden but laid out while the view shows (agent-map-view.css), or null on a page that
-     draws none. */
+     draws none or hides it for want of room over an open request (rail-over.js rail-by). */
   const railEl = document.getElementById('rail');
-  const rail = railEl && !railEl.hidden && railEl.getClientRects().length ? railEl.getBoundingClientRect() : null;
+  const rail = railEl && !railEl.hidden && railEl.getClientRects().length && !railEl.classList.contains('rail-by') ? railEl.getBoundingClientRect() : null;
   return {
+    log: R(document.getElementById('log')),
     scroller: scrollerOf(view.querySelector('.mv-canvas')) || scrollerOf(view.querySelector('.mv-tables')),
     rail: rail ? { left: rail.left, right: rail.right, top: rail.top, bottom: rail.bottom, mid: rail.top + rail.height / 2 } : null,
     /* A Claude Code or OpenCode page draws a button's tip itself while the pointer or a click holds it, its title
@@ -305,12 +307,25 @@ const alignRow = (label, at, s) => {
    one of the switch's two cells pressed, Back to conversation, the switch's frame and Dependencies one gap apart. In a
    view SIDE_MIN wide or wider, a column of 32px buttons where the conversation's rail stands: the canvas or the
    tables running to the view's right edge, where their scroll bar is, as the log's is; the column at that scroll bar's
-   left, ending where the rail ends, its middle at the rail's (halfway down the view under the bar at the top on a page
-   with no rail), clear of that bar, the switch's cells one over the other in a frame as wide as a button; narrower,
+   left, ending where the rail ends where the view reaches the log's right edge, its middle at the rail's kept 4px clear
+   of the bar at the top and of the view's foot (halfway down the view under that bar on a page showing no rail), clear
+   of that bar, the switch's cells one over the other in a frame as wide as a button; narrower,
    26px buttons at the right end of that bar, clear of its title and Show ended, the cells side by side in a frame as
    high as one, and the canvas or the tables still running to the view's right edge. Clear, either way, of the room the
    canvas keeps for the picture, every card and line, the line of the requests, the legend, the message box's bar and
    the details beside the picture. */
+/* Whether the view of reading `s` (readSide) ends at the log's right edge, where the rail stands. */
+const reachesLog = (s) => !!s.log && Math.abs(s.view.right - s.log.right) <= 1;
+/* Where the column's middle should be in the view of reading `s`: the rail's, kept SIDE_EDGE clear of the bar at the
+   top and of the view's foot; halfway down the room under that bar on a page showing no rail, or where that room is too
+   low for the column and those edges. */
+function middleWanted(s) {
+  const centre = (s.head.bottom + s.view.bottom) / 2;
+  if (!s.rail) return centre;
+  const half = s.side.height / 2;
+  const lo = s.head.bottom + MV.SIDE_EDGE + half, hi = s.view.bottom - MV.SIDE_EDGE - half;
+  return lo > hi ? centre : Math.min(Math.max(s.rail.mid, lo), hi);
+}
 function sideFaults(s, r) {
   if (!s || !s.side || !s.view) return ['the view has no column of buttons'];
   const out = [];
@@ -339,11 +354,12 @@ function sideFaults(s, r) {
   } else {
     const barLeft = sc ? sc.box.right - sc.gutter : s.view.right;
     if (Math.abs(s.side.right - barLeft) > 1) out.push(`the column ends at ${s.side.right}, not at the left of the scroll bar, ${barLeft}`);
-    if (s.rail && Math.abs(s.side.right - s.rail.right) > 1) out.push(`the column ends at ${s.side.right}, not where the conversation's rail ends, ${s.rail.right}`);
+    /* Where the view reaches the log's right edge, as the rail does: beside the details of an item it ends at the pane. */
+    if (s.rail && reachesLog(s) && Math.abs(s.side.right - s.rail.right) > 1) out.push(`the column ends at ${s.side.right}, not where the conversation's rail ends, ${s.rail.right}`);
     if (shown.length && s.head) {
       const mid = (Math.min(...shown.map((b) => b.box.top)) + Math.max(...shown.map((b) => b.box.bottom))) / 2;
-      const room = s.rail ? s.rail.mid : (s.head.bottom + s.view.bottom) / 2;
-      if (Math.abs(mid - room) > 1) out.push(`the buttons' middle is at ${mid}, not ${s.rail ? 'the rail\'s' : 'halfway down the view under its bar'}, ${room}`);
+      const want = middleWanted(s);
+      if (Math.abs(mid - want) > 1) out.push(`the buttons' middle is at ${mid}, not ${s.rail ? 'the rail\'s, kept 4px clear of the bar at the top and of the view\'s foot' : 'halfway down the view under its bar'}, ${want}`);
     }
   }
   /* Back to conversation, the switch's frame and Dependencies (where it shows), in their order down the column or
@@ -458,7 +474,7 @@ async function onePage(t, p, theme) {
   const spotOf = (s) => {
     if (!s || !s.view) return null;
     const top = s.view.top;
-    return { up: s.up, view: s.view.height, centre: s.rail && !s.up ? s.rail.mid - top : s.head ? (s.head.bottom + s.view.bottom) / 2 - top : NaN,
+    return { up: s.up, view: s.view.height, centre: !s.up && s.head && s.side ? middleWanted(s) - top : s.head ? (s.head.bottom + s.view.bottom) / 2 - top : NaN,
       buttons: s.buttons.filter((b) => b.box).map((b) => ({ kind: b.kind, left: b.box.left, top: b.box.top - top, width: b.box.width, height: b.box.height })) };
   };
   /* How spot `b` stands off spot `a`, as sentences: other buttons shown, or one moved or resized by more than 1 px. With
@@ -516,6 +532,19 @@ async function onePage(t, p, theme) {
     if (at.found && at.shown && at.reachable) await fr.click(sel, { timeout: 5000 }).catch(() => fr.evaluate((s) => document.querySelector(s).click(), sel).catch(() => {}));
     else await fr.evaluate((s) => { const b = document.querySelector(s); if (b) b.click(); }, sel).catch(() => {});
   };
+  /* The column where the rail was, as the page turned to the view: its middle and its right edge those of the rail
+     `before` (readRail, read just before the turn) within 1 px, and the scroll bar at the page's edge in both, the column
+     and the rail at its left; `sided` is the view's reading (readSide) once it shows. */
+  const turnCheck = (before, sided, at) => {
+    if (!sided || sided.up) return;
+    const shownNow = sided.buttons.filter((b) => b.box);
+    const midNow = shownNow.length ? (Math.min(...shownNow.map((b) => b.box.top)) + Math.max(...shownNow.map((b) => b.box.bottom))) / 2 : NaN;
+    const turned = { rail: before, column: { mid: midNow, right: sided.side.right }, scroll: sided.scroller && { right: sided.scroller.box.right, gutter: sided.scroller.gutter } };
+    ALIGN.push({ page: label, at, ...turned });
+    check(!!before && before.drawn && Math.abs(midNow - before.mid) <= 1 && Math.abs(sided.side.right - before.right) <= 1
+      && !!before.log && Math.abs(before.right - (before.log.right - before.log.gutter)) <= 1,
+      `agent map view, ${label}, ${at}: the view's column of buttons has its middle and its right edge where the conversation's rail had them, within 1 px, at the left of the scroll bar as the rail is`, turned);
+  };
   const clean = (r, at) => {
     const bad = faults(r);
     check(r.things.length >= 10 && r.lines.length >= 6 && !bad.length, `agent map view, ${label}, ${at}: every card's words inside it, nothing overlapping, the cards of each column in line, no line over a card`,
@@ -547,17 +576,9 @@ async function onePage(t, p, theme) {
       `agent map view, ${label}: the picture has its sections and a legend of the lines on it`, { heads: on.heads, legend: on.legend });
     clean(on, 'dark');
     const sided = await sideCheck('dark');
-    /* The column where the rail was, as the page turned to the view: its middle and its right edge within 1 px, and the
-       scroll bar at the page's edge in both, the column and the rail at its left. */
-    if (sided && !sided.up) {
-      const shownNow = sided.buttons.filter((b) => b.box);
-      const midNow = shownNow.length ? (Math.min(...shownNow.map((b) => b.box.top)) + Math.max(...shownNow.map((b) => b.box.bottom))) / 2 : NaN;
-      const turned = { rail: railBefore, column: { mid: midNow, right: sided.side.right }, scroll: sided.scroller && { right: sided.scroller.box.right, gutter: sided.scroller.gutter } };
-      ALIGN.push({ page: label, at: 'turning from the conversation to the view', ...turned });
-      check(!!railBefore && railBefore.drawn && Math.abs(midNow - railBefore.mid) <= 1 && Math.abs(sided.side.right - railBefore.right) <= 1
-        && !!railBefore.log && Math.abs(railBefore.right - (railBefore.log.right - railBefore.log.gutter)) <= 1,
-        `agent map view, ${label}: turned to from the conversation, the view's column of buttons has its middle and its right edge where the conversation's rail had them, within 1 px, at the left of the scroll bar as the rail is`, turned);
-    }
+    /* A Codex page is given its request while the view shows, which puts it in the message box's place and moves the
+       rail with it: the page it turned from is not the one the view covers, and the turn is read on its second entry. */
+    if (engine !== 'codex') turnCheck(railBefore, sided, 'turning from the conversation to the view');
     const wide = await steady('at the page\'s width');
     const named = (kind) => (sided && sided.buttons.find((b) => b.kind === kind)) || {};
     check(named('mv-back').name === 'Back to conversation' && named('mv-back').tip === 'Back to conversation'
@@ -587,8 +608,11 @@ async function onePage(t, p, theme) {
     check(!!released && framed(released.pill), `agent map view, ${label}: not pressed, the pill under the box is framed as a button, its fill or its edge not transparent`, released && released.pill);
 
     // The pill: the view; Back to conversation: the conversation. The pill, then Esc out of the box: the conversation.
+    await page.mouse.move(2, 2);
+    const railAgain = await f.evaluate(readRail).catch(() => null);
     await press(f, PILL, `${label}: the pill`);
     check(!!(await when((r) => r.on && r.view)), `agent map view, ${label}: the pill under the box shows the view`, await read());
+    turnCheck(railAgain, await sideCheck('entered by the pill again'), 'turning from the conversation to the view again');
     const pilled = await spotNow();
     const byPill = apart(wide, pilled, null, true);
     check(!byPill.length, `agent map view, ${label}: entered by the pill again, the column's buttons stand where they stood the first time in the room under the bar, within 1 px`,
@@ -863,9 +887,19 @@ async function sideBarCells(t) {
   await engineTo('claude');
   const opened = await call('await vscode.commands.executeCommand("agentTower.chat.openSidebar"); return true;').catch(() => false);
   if (!check(!!opened, 'agent map view: a Claude Code page opens in the secondary side bar')) return;
+  /* The Claude Code page whose frame stands in the secondary side bar's part. */
   const inBar = () => until(async () => {
+    const area = await page.locator(AUX).first().boundingBox().catch(() => null);
+    if (!area) return null;
     for (const fr of page.frames()) {
-      try { if (await fr.evaluate(() => document.body.dataset.ground === 'side-bar' && document.body.dataset.agent === 'Claude Code' && !!document.getElementById('input'))) return fr; } catch (_) { /* not ready */ }
+      try {
+        if (!(await fr.$('#input')) || (await fr.evaluate(() => document.body.dataset.agent || '')) !== 'Claude Code') continue;
+        let top = fr;
+        while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+        const el = top.parentFrame() ? await top.frameElement() : null;
+        const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+        if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width) return fr;
+      } catch (_) { /* not ready */ }
     }
     return null;
   }, 30000, 300);

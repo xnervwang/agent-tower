@@ -22,7 +22,8 @@
  *
  * The view's own buttons are a column over the right end of the picture, where the conversation's rail stands: at the
  * left of the scroll bar, which runs down the view's right edge as the log's does, its middle at the rail's (railMiddle,
- * the rail hidden but laid out while the view shows): Back to
+ * the rail hidden but laid out while the view shows) as far as SIDE_EDGE clear of the bar at the top and of the view's
+ * foot leaves it (sideMiddle): Back to
  * conversation, which calls back(); the switch between the picture and the tables, two cells in one frame, the picture's over the tables', the
  * one showing pressed in the colour the pill under the message box has while the view shows, which calls mode(m) with 'graph' or 'table' as it changes; and
  * Dependencies, which calls graph() and opens the dependency graph on this conversation. The canvas keeps the
@@ -55,6 +56,10 @@
      narrowest view that has the column there: the picture's two columns made smaller to MIN_SCALE take about 405px. */
   const SIDE_ROOM = 44;
   const SIDE_MIN = 480;
+  /* What the column keeps clear of the bar at the top and of the view's foot, as the rail keeps 4px clear of the log's
+     top: in a view too short for it to stand at the rail's middle (a request in the message box's place makes the bar
+     under the view tall), it stands as near to it as that leaves. */
+  const SIDE_EDGE = 4;
   /* The room kept for the canvas's scroll bar down its side, which a picture taller than the view brings. */
   const SCROLL_ROOM = 10;
   /* The widest picture that fits a canvas `clientWidth` wide made smaller down to MIN_SCALE, with room for that scroll
@@ -615,9 +620,11 @@
           resized();
         });
       });
-      /* The view's own width too: the canvas is out of sight while the tables show, and its size then tells nothing. */
+      /* The view's own width too: the canvas is out of sight while the tables show, and its size then tells nothing. The
+         column's height, which Dependencies shown or hidden changes, sets how near the bar at the top it may stand. */
       sizes.observe(canvas);
       sizes.observe(view);
+      sizes.observe(side);
     }
     /* The rail moves without the view changing size too, as an open request lifts it (rail-over.js sets its style): the
        column follows it. */
@@ -627,13 +634,29 @@
     }
     /* The column's middle last given it (--mv-side-mid), '' for none. */
     let sideMid = '';
-    /* The middle of the conversation's rail (#rail) from the view's top, or null on a page that draws no rail: the
-       rail is hidden while the view shows (agent-map-view.css) but keeps its place. */
-    function railMiddle() {
+    /* The middle of the conversation's rail (#rail) from the top of the view's box `v`, or null on a page that draws no
+       rail or hides it for want of room over an open request (rail-over.js rail-by): the rail is hidden while the view
+       shows (agent-map-view.css) but keeps its place. */
+    function railMiddle(v) {
       const rail = doc && typeof doc.getElementById === 'function' ? doc.getElementById('rail') : null;
       if (!rail || typeof rail.getClientRects !== 'function' || !rail.getClientRects().length) return null;
-      const r = rail.getBoundingClientRect(), v = view.getBoundingClientRect();
+      if (rail.classList && rail.classList.contains('rail-by')) return null;
+      const r = rail.getBoundingClientRect();
       return r.height > 0 ? r.top + r.height / 2 - v.top : null;
+    }
+    /* The column's middle from the view's top: the rail's, kept SIDE_EDGE clear of the bar at the top and of the view's
+       foot; halfway down the room under that bar on a page with no rail shown, or where the room is too low for the
+       column and those edges. Null where the view is not laid out. */
+    function sideMiddle() {
+      if (typeof view.getBoundingClientRect !== 'function') return null;
+      const v = view.getBoundingClientRect();
+      if (!(v.height > 0)) return null;
+      const under = headEl.getBoundingClientRect().bottom - v.top;
+      const half = side.getBoundingClientRect().height / 2;
+      const centre = (under + v.height) / 2;
+      const mid = railMiddle(v);
+      const lo = under + SIDE_EDGE + half, hi = v.height - SIDE_EDGE - half;
+      return mid === null || lo > hi ? centre : Math.min(Math.max(mid, lo), hi);
     }
     /* The view's buttons over the canvas's right end, where the rail stands, in a view SIDE_MIN wide or wider; else at
        the right end of the bar at the top. */
@@ -643,7 +666,7 @@
       if (side.parentNode !== into) into.append(side);
       side.classList.toggle('mv-side-up', up);
       if (view.classList) view.classList.toggle('mv-side-right', !up);
-      const mid = up ? null : railMiddle();
+      const mid = up ? null : sideMiddle();
       const at = mid === null ? '' : `${Math.round(mid * 10) / 10}px`;
       if (at === sideMid || !side.style || typeof side.style.setProperty !== 'function') return;
       sideMid = at;
@@ -700,5 +723,5 @@
     };
   }
 
-  return { create, WORDS, PAINT_MS, HOVER_MS, LIT_CHECK_MS, MIN_SCALE, SCROLL_ROOM, SIDE_ROOM, SIDE_MIN, widthFor };
+  return { create, WORDS, PAINT_MS, HOVER_MS, LIT_CHECK_MS, MIN_SCALE, SCROLL_ROOM, SIDE_ROOM, SIDE_MIN, SIDE_EDGE, widthFor };
 }));
