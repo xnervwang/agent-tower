@@ -276,6 +276,10 @@
       en: ['Set Chat: Transcript Width to full to fill the tab or panel.'],
       zh: ['把 Chat: Transcript Width 设成 full，对话记录占满整个标签页或面板。'],
       'zh-tw': ['把 Chat: Transcript Width 設成 full，對話記錄佔滿整個分頁或面板。'] }),
+    tip('model-delete', 'scheduled-tasks-models.md#when-the-model-deletes-a-task', ['scheduledTasks'], {
+      en: ['The model deletes its own tasks; yours await your Delete or Keep.'],
+      zh: ['模型能直接删它建的定时任务；删你建的先暂停，问你 Delete 或 Keep。'],
+      'zh-tw': ['模型能直接刪它建的排程任務；刪你建的先暫停，問你 Delete 或 Keep。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
