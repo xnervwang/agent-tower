@@ -25,7 +25,7 @@ class Emitter {
   fire(v) { for (const fn of [...this.fns]) fn(v); }
   dispose() { this.fns.clear(); }
 }
-const Uri = { joinPath: (u, ...p) => ({ fsPath: path.join(u.fsPath, ...p), scheme: 'file' }), parse: (s) => s };
+const Uri = { joinPath: (u, ...p) => ({ fsPath: path.join(u.fsPath, ...p), scheme: 'file' }), parse: (s) => s, file: (p) => ({ fsPath: p, scheme: 'file' }) };
 const CHAT = path.join(__dirname, '..', '..');
 
 /* A sidebar whose view is built at once, on the home page; `info` what home() answers (null for another agent's). */

@@ -51,8 +51,10 @@ const NEW = {
   antigravity: 'agentTower.chat.newAntigravityConversation',
   opencode: 'agentTower.chat.newOpenCodeConversation',
 };
-/* A path no test machine has. */
+/* A path no test machine has, and the path as a page's note names it: VS Code's path of the file on this machine
+   (Uri.fsPath), whose drive letter on Windows is lower case. */
 const MISSING = process.platform === 'win32' ? 'C:\\Users\\drag-probe-nobody\\Desktop\\report.txt' : '/Users/drag-probe-nobody/Desktop/report.txt';
+const MISSING_SHOWN = process.platform === 'win32' ? MISSING.charAt(0).toLowerCase() + MISSING.slice(1) : MISSING;
 /* A 1-pixel PNG. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
 const b64 = (s) => Buffer.from(s).toString('base64');
@@ -366,7 +368,7 @@ async function checks(t) {
   /* Every note a page shows of what it left out: its note over the box, its banner and a Codex page's notices. */
   const notes = (r) => (r ? [r.note, r.banner, ...(r.toasts || [])].filter(Boolean).join(' | ') : '');
   const said = (r) => (r ? (r.live || []).join(' | ') : '');
-  const gone = `This path is not on this machine, so it was not added: ${MISSING}.`;
+  const gone = `This path is not on this machine, so it was not added: ${MISSING_SHOWN}.`;
   const made = [];
   /* The checks every page has: `where` names it, `agent` the agent its notice names. */
   const common = async (f, where, agent, { box = 'box' } = {}) => {
@@ -417,7 +419,7 @@ async function checks(t) {
         await drag(f, 'drop-mixed');
         await until(async () => { const r = await after(f); return r && notes(r).includes(gone) ? r : null; }, 10000, 200);
         await shot('dragdrop-01-left-out', { part: EDITOR, features: ['drop-left-out'],
-          expect: `A new Claude Code conversation in an editor tab: the box holds "@notes.txt", and over it the page's note "This path is not on this machine, so it was not added: ${MISSING}."` });
+          expect: `A new Claude Code conversation in an editor tab: the box holds "@notes.txt", and over it the page's note "This path is not on this machine, so it was not added: ${MISSING_SHOWN}."` });
       }
     }
 

@@ -1098,7 +1098,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
      note that names those left out and `more`, how many past MAX_PICKED were not looked at. */
   function takeRefs(w, chosen, more = 0) {
     const folders = ((vscode.workspace && vscode.workspace.workspaceFolders) || []).filter((f) => f && f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath);
-    const { refs, note } = mentions.refsOfFiles(chosen, { folders, more, max: MAX_PICKED });
+    /* Each path as VS Code names the file on this machine (Uri.fsPath: on Windows with back slashes and a lower-case
+       drive letter), as a conversation's page hands its drop to refsOfFiles (chat/index.js addFiles). */
+    const { refs, note } = mentions.refsOfFiles(chosen.map((p) => vscode.Uri.file(p).fsPath), { folders, more, max: MAX_PICKED });
     const sent = refs.map((r) => ({ path: r.path, name: r.name, rel: r.rel, token: r.token }));
     if (view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homeRefs', refs: sent, note })).catch(() => {});
   }
