@@ -20,7 +20,8 @@
   /* The dot of a failed or refused call, in the theme's colour for a failed test, and the frame of a call's box. */
   --fail: var(--vscode-testing-iconFailed, var(--vscode-errorForeground));
   --box-edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
-  /* The message box and an open request grow with the panel up to this width; the pages set their own further down. */
+  /* The message box and an open request grow with the panel up to this width; the pages set their own further down.
+     The message box and its requests take --box-dock where the page sets it, which it does only at full (chat.js). */
   --dock: 960px;
   /* How far the log and the message box keep from the page's sides, as the Claude Code panel's new look keeps its chat
      (its transcript's margin and its message box's place). */

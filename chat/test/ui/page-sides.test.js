@@ -41,7 +41,7 @@ test('what lines up with the column follows it', () => {
 });
 
 test('an open request is as wide as the message box: the log\'s right padding less its left, and the scrollbar, past the log', () => {
-  assert.match(CSS, /\nbody \{\n {2}--dock: 1280px;\n {2}--ask-w: min\(var\(--dock\), calc\(100% \+ 35px - var\(--page-side\) \+ var\(--sb, 0px\)\)\);/);
+  assert.match(CSS, /\nbody \{\n {2}--dock: 1280px;\n {2}--ask-w: min\(var\(--box-dock, var\(--dock\)\), calc\(100% \+ 35px - var\(--page-side\) \+ var\(--sb, 0px\)\)\);/);
   assert.match(CSS, /\n\.permission:not\(\.settled\), \.question:not\(\.settled\) \{[^}]*\n {2}margin: auto calc\(var\(--page-side\) - 35px - var\(--sb, 0px\)\) 0 0;/);
 });
 

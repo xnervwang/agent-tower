@@ -1663,7 +1663,7 @@ body.vscode-high-contrast .exit-code {
   box-sizing: border-box;
   align-self: center;
   width: 100%;
-  max-width: var(--dock);
+  max-width: var(--box-dock, var(--dock));
   margin: auto calc(var(--page-side) - 35px - var(--sb, 0px)) 0 0;
   padding: 8px;
   border: 1px solid var(--vscode-focusBorder);

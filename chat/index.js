@@ -1166,8 +1166,8 @@ function start(context, log, gate, channel, core) {
     },
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
     /* How wide messages and the message box can get, in pixels (agentTower.chat.transcriptWidth), as Claude Code's
-       panel takes claudeCode.transcriptWidth. */
-    width: () => ({ narrow: 768, medium: 960 })[vscode.workspace.getConfiguration(brand.prefix).get('transcriptWidth', 'wide')] || 1280,
+       panel takes claudeCode.transcriptWidth: full is 100000, which no panel or tab reaches. */
+    width: () => ({ narrow: 768, medium: 960, full: 100000 })[vscode.workspace.getConfiguration(brand.prefix).get('transcriptWidth', 'wide')] || 1280,
     setFocus: (on, id, from) => {
       if (!viewRecord.setFocus(id, on === true)) return false;
       showElsewhere(id, from);
