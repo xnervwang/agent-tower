@@ -62,6 +62,8 @@ function readModels() {
   const effort = menu.querySelector('.model-effort-box'), switches = menu.querySelector('.model-switch-box');
   const newDefault = menu.querySelector('.model-new-default');
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  /* The room a part under the list takes in the popup: its height and its margins. */
+  const room = (e) => { const c = getComputedStyle(e); return box(e).height + (parseFloat(c.marginTop) || 0) + (parseFloat(c.marginBottom) || 0); };
   const title = list.querySelector('.model-menu-title');
   const tcs = title ? getComputedStyle(title) : null;
   const line = shown(effort) ? getComputedStyle(effort, '::before') : null;
@@ -86,8 +88,8 @@ function readModels() {
     title: tcs ? { size: tcs.fontSize, weight: tcs.fontWeight, bottom: title.getBoundingClientRect().bottom } : null,
     line: line ? { content: line.content, left: line.left, right: line.right, height: line.height, top: line.top, edge: getComputedStyle(effort).borderTopWidth } : null,
     list: box(list), scrolls: list.scrollHeight > list.clientHeight + 1, first: list.firstElementChild ? list.firstElementChild.className : '',
-    rows, effort: shown(effort) ? box(effort).height : 0, switches: shown(switches) ? box(switches).height : 0,
-    newDefault: shown(newDefault) ? box(newDefault).height : 0,
+    rows, effort: shown(effort) ? room(effort) : 0, switches: shown(switches) ? room(switches) : 0,
+    newDefault: shown(newDefault) ? room(newDefault) : 0,
     switchNames: shown(switches) ? [...switches.querySelectorAll('.model-switch-name')].map((n) => n.textContent.trim()) : [] };
 }
 
