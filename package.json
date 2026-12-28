@@ -819,7 +819,7 @@
         {
           "id": "agentTowerScheduledTasks",
           "title": "%agentTower.scheduledTasks.name%",
-          "icon": "$(calendar)"
+          "icon": "images/scheduled-tasks.svg"
         }
       ],
       "secondarySidebar": [
