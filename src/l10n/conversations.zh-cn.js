@@ -62,6 +62,7 @@ module.exports = {
       ? '没发：开着这个对话的 VS Code 窗口都没有接收。已复制到剪贴板。'
       : `没发${reason ? '：' + reason : ''}。已复制到剪贴板。`,
     uncertain: `${time} 已交出，但不知道对方收到没有。再发之前先去对话里看看；回答留在这里。`,
+    withdrawn: '没发出，也没复制到剪贴板：还没有窗口接收，这一行就不再问这个了。',
   }[kind] || '没发：没能交出去。已复制到剪贴板。'),
   answerMessage: (row, question, answer) => `第 ${row} 行的问题「${question}」，我的回答：\n${answer}`,
   answerLog: '你的回答',

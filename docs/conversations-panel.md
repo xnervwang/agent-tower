@@ -93,6 +93,7 @@ For a stopped conversation, the status reads `Opening the conversation. The answ
 | `Put in the conversation's input box at 14:05, not sent. Press Enter there to send it.` | Your answer waits in the conversation's message box; send it from there |
 | `Not sent: no VS Code window with this conversation open took it. Copied to the clipboard.` | No window took the answer within 15 seconds; your answer is on the clipboard |
 | `Not sent: <reason>. Copied to the clipboard.` | `<reason>` varies; for a stopped conversation that couldn't open, see the reasons below |
+| `Not sent, and not copied to the clipboard: the row stopped asking this before any window took it.` | The row stopped asking the question before a window accepted your answer, so Agent Tower took the answer back. It stays in the box |
 | `Handed over at 14:05, and whether it arrived is not known. Look in the conversation before sending it again; the answer is kept here.` | A window took it, and no outcome came back. It may still arrive, so it is not copied, and it stays in the box |
 | `Not sent: it could not be handed over. Copied to the clipboard.` | Agent Tower could not pass the answer on to any window; your answer is on the clipboard |
 

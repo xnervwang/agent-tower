@@ -427,7 +427,7 @@ A conversation asks to be renamed through the work plan plugin (`shared/plugin/`
 | --- | --- | --- |
 | `submitted` | The conversation has it as a message | Clears the draft |
 | `drafted` | It is in the conversation's input box, not sent; `reason` can say why | Keeps the draft; says to press Enter there |
-| `notReceived` | It did not get there; `reason` says why | Keeps the draft; copies the answer to the clipboard |
+| `notReceived` | It did not get there; `reason` says why | Keeps the draft; copies the answer to the clipboard, except one the sending window took back because its row stopped asking before any window took it |
 | `uncertain` | Handed over with no outcome within 20 seconds of being taken, or the source cannot tell | Keeps the draft; says to look before sending again; no clipboard copy |
 
 - `submitted` clears the draft only while the Answer view's box still holds the text that was sent; anything typed while the answer was on its way is kept.

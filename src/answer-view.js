@@ -376,6 +376,9 @@ class AnswerView {
    * not shown.
    */
   setState(key, state, ticket) {
+    /* One that failed and was not put on the clipboard is withdrawn: the window took it back because its row stopped
+       asking before any window took it (src/views.js finish), and the status line says that, not "copied". */
+    if (['notReceived', 'error'].includes(state.kind) && state.copied === false) state = Object.assign({}, state, { kind: 'withdrawn' });
     /* The record follows the answer's outcome also once the row asks something else: other windows may still show
        what it asked. One that failed before it got a ticket is recorded as it is. */
     if (ticket !== undefined) this.mark(ticket, state);

@@ -74,6 +74,8 @@ const TEXT = {
         : `Not sent${reason ? ': ' + reason : ''}. Copied to the clipboard.`,
       uncertain: `Handed over at ${time}, and whether it arrived is not known. Look in the conversation before sending it again; `
         + 'the answer is kept here.',
+      /* Taken back, and not copied, because its row stopped asking before any window took it. */
+      withdrawn: 'Not sent, and not copied to the clipboard: the row stopped asking this before any window took it.',
     }[kind] || 'Not sent: it could not be handed over. Copied to the clipboard.'),
     answerMessage: (row, question, answer) => `My answer to row ${row} ("${question}"):\n${answer}`,
     /* The list of the answers sent to the question (src/answer-log.js): its heading, and above each answer when it was
