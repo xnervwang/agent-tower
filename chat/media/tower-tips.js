@@ -296,6 +296,10 @@
       en: ['Codex\'s /status shows your provider\'s monthly spend.'],
       zh: ['Codex 的 /status 显示服务商报的本月花费。'],
       'zh-tw': ['Codex 的 /status 顯示服務商回報的本月花費。'] }),
+    tip('scheduled-command', 'scheduled-tasks-commands.md#make-a-command-task', ['scheduledTasks', 'scheduledCommands'], {
+      en: ['A scheduled task can run a command: pick Run a command.'],
+      zh: ['定时任务也能到点跑一个命令：在表单里选 Run a command。'],
+      'zh-tw': ['排程任務也能定時執行一個命令：在表單裡選 Run a command。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
