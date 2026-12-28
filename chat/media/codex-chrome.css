@@ -567,11 +567,11 @@ body[data-look="codex"] #dock > #queued {
 body[data-look="codex"] #log > .permission:not(.settled), body[data-look="codex"] #log > .question:not(.settled) {
   margin-top: 2px;
 }
-/* While its card takes the message box's place (the bar marked, codex-chrome.js approvalCovers), the request stands at
+/* While its card takes the message box's place (the bar and the log marked, chat.js coverBox), the request stands at
    the foot of the log, right over Work locally, as on Codex's own page, also in a conversation too short to fill the
    log: an empty box put among the log's requests (order 1, chat-log.css) and before them takes the room left over
    above the card, which keeps its 2px over the last row. With no room left over it takes none. */
-body[data-look="codex"]:has(> #bottom[data-cx-approval]) #log::before {
+body[data-look="codex"] #log[data-cx-approval]::before {
   content: '';
   order: 1;
   flex: none;
