@@ -47,11 +47,13 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const SIDE_PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
 const AGENTS = ['claude', 'codex', 'antigravity', 'opencode'];
 const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity' };
+/* What opens a new conversation of each agent in an editor tab, written out whole for each, as the window test's
+   feature check finds the commands a step runs (test/parts/77-ui-features.js). */
 const NEW = {
-  claude: 'agentTower.chat.newClaudeConversation',
-  codex: 'agentTower.chat.newCodexConversation',
-  antigravity: 'agentTower.chat.newAntigravityConversation',
-  opencode: 'agentTower.chat.newOpenCodeConversation',
+  claude: 'return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");',
+  codex: 'return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");',
+  antigravity: 'return vscode.commands.executeCommand("agentTower.chat.newAntigravityConversation");',
+  opencode: 'return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");',
 };
 /* A path no test machine has, and the path as a page's note names it: VS Code's path of the file on this machine
    (Uri.fsPath), whose drive letter on Windows is lower case. */
@@ -270,7 +272,7 @@ async function run(t) {
     // DD1. A new conversation of each agent in an editor tab.
     for (const agent of AGENTS) {
       const known = ((await tabs()) || []).map((x) => x.id);
-      await call(`return vscode.commands.executeCommand("${NEW[agent]}");`).catch(() => {});
+      await call(NEW[agent]).catch(() => {});
       const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
       if (!check(!!id, `drag probe: New ${NAMES[agent]} Conversation opens a page`, await tabs())) continue;
       made.push(id);
@@ -411,7 +413,7 @@ async function checks(t) {
     // DC1. A new conversation of each agent in an editor tab.
     for (const agent of AGENTS) {
       const known = ((await tabs()) || []).map((x) => x.id);
-      await call(`return vscode.commands.executeCommand("${NEW[agent]}");`).catch(() => {});
+      await call(NEW[agent]).catch(() => {});
       const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
       if (!check(!!id, `drag checks: New ${NAMES[agent]} Conversation opens a page`, await tabs())) continue;
       made.push(id);
