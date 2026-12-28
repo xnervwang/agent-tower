@@ -134,7 +134,11 @@ module.exports = async ({ eq, root }) => {
   await tab.send({ type: 'preview', draft: d({ preset: 'hourly', minute: '7' }) });
   eq(/<li>Sat, Dec 19, 12:07 PST<\/li>/.test(tab.said[tab.said.length - 1].html), true, 'a changed field gets the next times back');
   await tab.send({ type: 'save', draft: d({ name: '' }) });
-  eq([tab.said[tab.said.length - 1], calls.length], [{ type: 'error', text: 'Give the task a name.' }, 0], 'Create with a field missing says what, and sends nothing');
+  eq([tab.said[tab.said.length - 1], calls.length], [{ type: 'error', text: 'Give the task a name.', fault: true }, 0], 'Create with a field missing says what, and sends nothing');
+  await tab.send({ type: 'preview', draft: d({ name: '' }) });
+  const still = tab.said[tab.said.length - 1].fault;
+  await tab.send({ type: 'preview', draft: d({}) });
+  eq([still, tab.said[tab.said.length - 1].fault], ['Give the task a name.', ''], 'each changed field gets back what the fields lack still, nothing once the name is there');
   answer = { refused: 'untrusted' };
   await tab.send({ type: 'save', draft: d({}) });
   eq([tab.said[tab.said.length - 1], tab.disposed], [{ type: 'error', text: 'Not saved: its folder is not trusted.' }, false], 'a task the scheduler refuses stays in the form with why');
@@ -198,5 +202,20 @@ module.exports = async ({ eq, root }) => {
     on['w:message']({ data: { type: 'preview', html: '<ol></ol>' } });
     on.cancel();
     eq([nodes.preview.innerHTML, sent[sent.length - 1]], ['<ol></ol>', { type: 'cancel' }], 'the next times are drawn as they come, and Cancel goes to the extension');
+    on['w:message']({ data: { type: 'error', text: 'Give the task a name.', fault: true } });
+    on['w:message']({ data: { type: 'preview', html: '<ol></ol>', fault: 'Give the task a name.' } });
+    const kept = nodes.error.textContent;
+    on['w:message']({ data: { type: 'preview', html: '<ol></ol>', fault: '' } });
+    eq([kept, nodes.error.textContent], ['Give the task a name.', ''], 'what the fields lack is said until a change gives them all they need');
+    on['w:message']({ data: { type: 'error', text: 'Not saved: its folder is not trusted.' } });
+    on['w:message']({ data: { type: 'preview', html: '<ol></ol>', fault: '' } });
+    eq(nodes.error.textContent, 'Not saved: its folder is not trusted.', 'a refusal stays until Create is pressed again');
+  }
+  {
+    /* Each checkbox's label lays its box and its words in a row 8px apart: its rule says more than the one that makes a
+       field's label a block over its field, which would put the box on the words' baseline, against them. */
+    const html = F.formShell('', 'n0nce', 'vscode-resource:');
+    eq([/\.field>label\{display:block;/.test(html), /\.field>label\.check\{display:flex;align-items:center;gap:8px;/.test(html)], [true, true],
+      "a checkbox's label is a row of its own, over the block of a field's label");
   }
 };

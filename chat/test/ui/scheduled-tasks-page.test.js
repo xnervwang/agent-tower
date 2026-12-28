@@ -175,9 +175,43 @@ test('a card over the message box for each task that waits for approval, answere
   assert.deepEqual([card(), part.on()], [null, false], 'with the setting off there is no card and no section');
 });
 
+test("the card names the permission mode the task keeps as the page's mode menu does, and names it again as the menu changes", () => {
+  const ask = (mode, permission) => ({ id: 'a7a7a7a7a7a7', revision: 1, name: 'From the model', prompt: 'Look', made: 'made', by: { title: '', self: true },
+    schedule: 'Every day at 09:00', zone: 'UTC', next: ['Mon, Dec 21, 09:00 UTC'], local: [], localZone: '', target: 'Here', catchUp: true, whenClosed: false, expires: '',
+    permission, mode });
+  const shown = (menu, a) => {
+    const dock = el('div', 'dock');
+    const form = el('form', 'form');
+    dock.append(form);
+    const part = ST.create({ api: { postMessage() {} }, el, dock, form, joined: [], modeName: (v) => menu[v] || '' });
+    part.onMessage({ type: 'scheduling', on: true, asks: [a] });
+    const value = () => dock.find(has('task-ask-wrap')).all(has('task-ask-fact')).map((f) => [f.find(has('task-ask-key')).textContent, f.find(has('task-ask-val')).textContent])
+      .find(([k]) => k === 'Permission mode')[1];
+    return { part, value };
+  };
+  assert.equal(shown({ default: 'Manual' }, ask({ value: 'default', skip: false }, 'default')).value(), 'Manual', 'by the name the menu gives the mode');
+  assert.equal(shown({ default: 'Default' }, ask({ value: 'default', skip: true }, 'mode=default skip=1')).value(), 'Default, agy started with --dangerously-skip-permissions',
+    "with agy's flag that runs every tool unasked in any mode");
+  assert.equal(shown({}, ask({ value: '', skip: false }, 'asks')).value(), 'asks', 'the kept words where they stand for no one mode');
+  const menu = {};
+  const late = shown(menu, ask({ value: 'ask', skip: false }, 'approval=on-request sandbox=workspaceWrite reviewer=user'));
+  const before = late.value();
+  menu.ask = 'Ask for approval';
+  late.part.rename();
+  assert.deepEqual([before, late.value()], ['approval=on-request sandbox=workspaceWrite reviewer=user', 'Ask for approval'], 'the menu come after the card, the card names it then');
+});
+
 test('chat.js makes it on every page and draws the section in the agent map, with the entry while the setting is on', () => {
-  assert.match(PAGE, /const ST = window\.ScheduledTasks \? window\.ScheduledTasks\.create\(\{ api, el, dock, form, joined: window\.TokenAsk \? window\.TokenAsk\.JOINED : \[\] \}\) : null;/,
+  assert.match(PAGE, /const ST = window\.ScheduledTasks \? window\.ScheduledTasks\.create\(\{ api, el, dock, form, joined: window\.TokenAsk \? window\.TokenAsk\.JOINED : \[\], modeName \}\) : null;/,
     'on every page, whatever its agent');
+  const named = PAGE.slice(PAGE.indexOf('  const modeName = (value) => {'), PAGE.indexOf('\n  };\n', PAGE.indexOf('  const modeName = (value) => {')));
+  assert.match(named, /if \(AGENT === 'Claude Code'\) \{ const m = C\.claudeModes\(\[\{ value \}\]\)\[0\]; return \(m && m\.name\) \|\| ''; \}/, "Claude Code's modes in the panel's words");
+  assert.match(named, /if \(value === 'unasked'\) return C\.permissionModes\(null, false, true\)\.entries\[0\]\.name;/, "OpenCode's prompts off as its menu's Bypass permissions");
+  assert.doesNotMatch(named, /perm\.shown/, 'whatever the page draws its mode pill as, which every page of an agent the conversation host runs may');
+  assert.match(named, /Array\.from\(optionSels\.mode\.options\)\.find\(\(x\) => x\.value === value\)/, "another agent's as its mode menu lists them");
+  assert.match(PAGE, /paintTurnControls\(\);\n\s+\/\* A scheduled task's card names its permission mode as the mode menu does now\. \*\/\n\s+if \(ST\) ST\.rename\(\);\n  \}/,
+    'each change of the options names it again');
+  assert.equal(C.permissionModes(null, false, true).entries[0].name, 'Bypass permissions');
   assert.match(PAGE, /if \(ST && ST\.handles\(m\.type\)\) \{ ST\.onMessage\(m\); if \(agentMap \|\| soloOpen\) drawMap\(\); return; \}/, 'its messages, and the map drawn again');
   const dialog = PAGE.slice(PAGE.indexOf('  function mapDialog(m) {'), PAGE.indexOf('  function shownMap(m) {'));
   assert.match(dialog, /if \(m\.goal && typeof m\.goal === 'object'\) body\.append\(mapSection\('map-goal', 'Goal', 1, GOAL_NOTE, \[goalItem\(m\.goal\)\]\)\);\n\s+const timed = listOf\(m\.schedules\);\n\s+if \(ST && \(timed\.length \|\| ST\.on\(\)\)\) body\.append\(scheduleSection\(timed\)\);/,

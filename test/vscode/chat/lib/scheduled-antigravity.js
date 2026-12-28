@@ -28,6 +28,8 @@
  *   nothing; the run is skipped, permission-widened, and the task paused for it (src/agent-host/schedule-dispatch.js
  *   permissionWhy, src/schedules/scheduler.js PAUSE_AT_ONCE), which its row says. Resume takes the mode the conversation
  *   is in now as the task's (src/agent-host/schedules.js resumed), and Run now then runs it in that mode.
+ * - A task the conversation's agent made, which the step puts in the host's files with agy's Default mode kept: the card
+ *   over the message box names that mode as the page's mode menu does, by agy's own name for it ("Default").
  * - New Scheduled Task's Start a new conversation offers Antigravity among its agents, and chosen, Run while VS Code is
  *   closed is off and greyed, with why: the host cannot start an Antigravity conversation with no window
  *   (startsWithoutWindow). Create makes a task that starts a new Antigravity conversation in this window's folder, kept as
@@ -63,6 +65,18 @@ function closedBox() {
   const b = document.querySelector('input[name=whenClosed]');
   const why = document.getElementById('closed-why');
   return b ? { checked: b.checked, disabled: b.disabled, why: why && !why.hidden ? why.textContent.trim() : '' } : null;
+}
+
+/* A task the conversation's agent made, waiting for approval, which the step puts in the host's files. */
+const ASKED = 'b4b4b4b4b4b4';
+
+/* In a chat page: what the card over the message box of a task waiting for approval says for its permission mode, or
+   null while there is no such card. */
+function cardMode() {
+  const card = document.querySelector('#dock > .task-ask-wrap');
+  if (!card) return null;
+  const f = [...card.querySelectorAll('.task-ask-fact')].find((x) => (x.querySelector('.task-ask-key') || {}).textContent === 'Permission mode');
+  return f ? f.querySelector('.task-ask-val').textContent : '';
 }
 
 /* In a chat page: whether `reply` comes after the folded line `label` in the log's words. */
@@ -212,6 +226,21 @@ async function run(t) {
         return until(() => { const r = store.runs(task.id); return r.length > runs3 && r[r.length - 1].outcome !== 'dispatched' ? r[r.length - 1] : null; }, 90000, 500);
       })() : null;
       check(!!ok && ok.outcome === 'done' && ok.summary === 'in mode accept-edits', `${NAME}: and Run now then runs it, in that mode`, ok || store.runs(task.id));
+
+      // G3b. A task the conversation's agent made: its card names the permission mode it keeps as agy's mode menu does.
+      const { machineId, machineLabel } = require(path.join(ROOT, 'src', 'schedules', 'machine.js'));
+      const at = Date.now();
+      store.put({ id: ASKED, revision: 1, name: 'Agy asked', machine: machineId(), machineLabel: machineLabel(),
+        target: { kind: 'conversation', key: `antigravity:${c.id}`, engine: 'antigravity', sessionId: c.id, cwd: folder, title }, prompt: PROMPT,
+        schedule: { type: 'cron', cron: '0 7 * * *' }, tz: 'UTC', catchUp: true, whenClosed: false, expiresAt: at + 7 * 86400e3, maxRunMinutes: 120,
+        permission: { recorded: 'mode=default skip=0' }, createdBy: { kind: 'model', key: `antigravity:${c.id}` }, approval: { state: 'pending', revision: 1, at: 0 },
+        trust: { trusted: true, realPath: folder, at }, createdAt: at, updatedAt: at },
+      { status: 'pending', pausedReason: 'approval-needed', nextDueAt: 0, offsetMs: 0, lastRun: null, failures: { class: null, count: 0 } });
+      v = (await k.again()) || v;
+      const named = await until(() => pf.evaluate(cardMode).catch(() => null), 45000);
+      check(named === 'Default', `${NAME}: the card of a task its agent made names the permission mode it keeps as agy's mode menu names it`, named);
+      store.drop(ASKED);
+      v = (await k.again()) || v;
     }
 
     // G4. A new Antigravity conversation each time.

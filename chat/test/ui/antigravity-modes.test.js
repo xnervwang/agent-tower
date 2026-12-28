@@ -40,7 +40,7 @@ function applied(agent, permShown) {
     option: (value, name) => ({ value, name, title: '' }), SP: null, X: null, MPK: null, CX: null,
     C: { permissionModes: () => ({ entries: [{ value: 'build', name: 'Ask' }], value: 'build' }), AUTO: 'build:auto', claudeModes: (v) => v },
     paintModelBtn() {}, modelWaits() {}, paintRing() {}, modelMenu: { hidden: true }, renderModelMenu() {}, paintModePill() {}, modeMenu: { hidden: true },
-    renderModeMenu() {}, paintTurnControls() {} };
+    renderModeMenu() {}, paintTurnControls() {}, ST: null };
   vm.createContext(ctx);
   vm.runInContext(`${slice('  function applyMode() {', "  /* ---------- the mode pill's menu ---------- */").replace('let modePolicy = null;', 'var modePolicy = null;')}\nthis.applyOptions = applyOptions;`, ctx);
   ctx.applyOptions(OPTIONS);

@@ -21,16 +21,18 @@
  *   task by its number and its name (Approve the scheduled task #3 "Morning triage"?), who made the
  *   task, its whole prompt, and what it will do: its schedule with the next three times in its zone and yours, the
  *   conversation, whether a missed time is caught up, whether it runs while VS Code is closed, when it expires and the
- *   permission mode recorded for it. Approve and Reject post 'taskAnswer' { id, revision, answer } for the revision the
- *   card shows and wait for 'taskAnswered' { id, ok }; the card goes once the task no longer waits. The card is no part
+ *   permission mode recorded for it, as the page's mode menu names that mode (the recorded words where it names none).
+ *   Approve and Reject post 'taskAnswer' { id, revision, answer } for the revision the card shows and wait for
+ *   'taskAnswered' { id, ok }; the card goes once the task no longer waits. The card is no part
  *   of the conversation: it goes in the dock over the message box, over the parts joined to the box's top as the token
  *   mode's ask does (token-ask.js JOINED), and steps aside while a request of the conversation waits (dock-yields,
  *   dock-yield.css).
  *
  * The host posts 'scheduling' { on, asks }: `on` whether the map shows the section (agentTower.chat.scheduledTasks),
  * `asks` the cards (src/scheduled-tasks/page.js says what each holds). chat.js loads this file as window.ScheduledTasks
- * after token-ask.js and makes one with create({ api, el, dock, form, joined }); its map draws mapItems(list, { el,
- * metaParts, acting }) and newButton({ el }), and a task's row in the agent map view's tables actButtons(task, { el,
+ * after token-ask.js and makes one with create({ api, el, dock, form, joined, modeName }), and calls its rename() as
+ * the page's mode menu changes; its map draws mapItems(list, { el, metaParts, acting }) and newButton({ el }), and a
+ * task's row in the agent map view's tables actButtons(task, { el,
  * acting, only }), the card's buttons `only` names. The tests require it.
  */
 (function (root, factory) {
@@ -142,7 +144,16 @@
     return { id: a.id, revision: a.revision, number: numberOf(a.number), name: words(a.name, 200) || 'Untitled task', prompt: words(a.prompt, 20000), made: a.made === 'changed' ? 'changed' : 'made',
       by: { title: words(by.title, 200), self: by.self === true }, schedule: words(a.schedule, 200), zone: words(a.zone, 100), next: strings(a.next, 3),
       local: strings(a.local, 3), localZone: words(a.localZone, 100), target: words(a.target, 200), catchUp: a.catchUp === true, whenClosed: a.whenClosed === true,
-      expires: words(a.expires, 100), permission: words(a.permission, 100) };
+      expires: words(a.expires, 100), permission: words(a.permission, 100),
+      mode: { value: words(a.mode && a.mode.value, 100), skip: !!a.mode && a.mode.skip === true } };
+  }
+  /* The permission mode a task keeps, as `name(value)` (the page's mode menu, chat.js) names the mode option value it
+     stands for, with agy's --dangerously-skip-permissions after it; the kept words where the menu names none. */
+  function modeText(a, name) {
+    let named = '';
+    if (a.mode.value && typeof name === 'function') { try { named = words(name(a.mode.value), 100); } catch (_) { named = ''; } }
+    if (!named) return a.permission;
+    return a.mode.skip ? `${named}, agy started with --dangerously-skip-permissions` : named;
   }
   /* Who made or changed the task, and what waits for the answer. */
   function madeBy(a) {
@@ -150,7 +161,8 @@
     return a.made === 'changed' ? `${who} changed it. This version runs only once you approve it.` : `${who} made it. It runs only once you approve it.`;
   }
 
-  /* deps: { api, el(tag, cls, text), dock, form, joined (the classes of the parts joined to the top of the box) } */
+  /* deps: { api, el(tag, cls, text), dock, form, joined (the classes of the parts joined to the top of the box),
+     modeName(value) (the name the page's mode menu gives mode option value `value`, '' for none) } */
   function create(deps) {
     const { api, el } = deps;
     const joinedTo = Array.isArray(deps.joined) ? deps.joined : [];
@@ -178,6 +190,7 @@
         if (typeof value === 'string') v.textContent = value; else v.append(...value);
         f.append(el('span', 'task-ask-key', key), v);
         facts.append(f);
+        return v;
       };
       const times = (list) => {
         const ol = el('ol', 'task-ask-times');
@@ -191,7 +204,8 @@
       fact('Catch up', a.catchUp ? 'A time missed in the last 7 days runs once when it can' : 'A missed time is not run');
       fact('VS Code closed', a.whenClosed ? 'Runs also while no VS Code window is open' : 'Runs only while VS Code is open');
       fact('Expires', a.expires || 'Never');
-      if (a.permission) fact('Permission mode', a.permission);
+      /* Kept for rename(), which names it again as the page's mode menu changes. */
+      if (a.permission) { card.mode = fact('Permission mode', modeText(a, deps.modeName)); card.ask = a; }
       const acts = el('div', 'task-ask-acts');
       card.approve = el('button', 'primary task-ask-approve', 'Approve');
       card.reject = el('button', 'secondary task-ask-reject', 'Reject');
@@ -243,6 +257,12 @@
       },
       on: () => on,
       shown: () => cards.size > 0,
+      /* The page's mode menu changed: each card names its permission mode as the menu does now. */
+      rename() {
+        for (const c of cards.values()) {
+          if (c.mode && c.ask) c.mode.textContent = modeText(c.ask, deps.modeName);
+        }
+      },
     };
   }
 

@@ -100,6 +100,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const lineMsg = fs.readFileSync(path.join(root, 'chat', 'media', 'line-msg.js'), 'utf8');
     /* The session list's page, for a step that reads it: its classes are written as el('div', 'sl-a sl-b'). */
     const slPage = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+    /* The card a chat page draws over its message box for a task waiting for approval, in the chat page's #dock. */
+    const askCard = fs.readFileSync(path.join(root, 'chat', 'media', 'scheduled-tasks.js'), 'utf8');
     const drawn = (text, c) => text.includes(`'${c}`) || text.includes(` ${c}`);
 
     /* The steps that use the kit; scheduled-map.js reads the chat page's Agent map and approval card, which neither page
@@ -117,14 +119,14 @@ module.exports = async ({ eq, tmp, root }) => {
       const bare = sel.replace(/\$\{[^}]*\}/g, '');
       for (const m of bare.matchAll(/\.([A-Za-z][\w-]*)/g)) {
         const c = m[1];
-        if (c.startsWith('line-') ? !drawn(lineMsg, c) : c.startsWith('sl-') ? !drawn(slPage, c) : !classes.has(c)) missing.push(`${sel}: .${c}`);
+        if (c.startsWith('line-') ? !drawn(lineMsg, c) : c.startsWith('sl-') ? !drawn(slPage, c) : c.startsWith('task-ask') ? !drawn(askCard, c) : !classes.has(c)) missing.push(`${sel}: .${c}`);
       }
-      for (const m of bare.matchAll(/#([A-Za-z][\w-]*)/g)) if (!['log'].includes(m[1]) && !html.includes(`id="${m[1]}"`)) missing.push(`${sel}: #${m[1]}`);
+      for (const m of bare.matchAll(/#([A-Za-z][\w-]*)/g)) if (!['log', 'dock'].includes(m[1]) && !html.includes(`id="${m[1]}"`)) missing.push(`${sel}: #${m[1]}`);
       for (const m of bare.matchAll(/\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]/g)) {
         if (!(m[2] ? html.includes(`${m[1]}="${m[2]}"`) : html.includes(`${m[1]}="`))) missing.push(`${sel}: [${m[1]}${m[2] ? `=${m[2]}` : ''}]`);
       }
     }
-    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the history tab\'s, the folded line and the session list\'s page is one that they draw');
+    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the history tab\'s, the folded line, the approval card and the session list\'s page is one that they draw');
     eq(selectors.size > 30, true, `and the steps look for many of them (${selectors.size} selectors read)`);
 
     /* scheduled-new's picture of the form: the form brought back to its heading after the last fill, with fields the
