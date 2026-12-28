@@ -99,6 +99,12 @@ const KEPT = 5000;
    first. The conversation host's engine serves every window on the machine. */
 const SCREENS_KEPT = 8;
 const ON_SCREEN_MAX = 200;
+/* What a goal made active on a thread whose goal tools are off is refused with, in the words of Codex's terminal
+   interface (0.178, thread_goal_actions.rs goal_tools_disabled): while Persistent mode stands for Goal, and otherwise. */
+const GOAL_TOOLS_OFF = Object.freeze({ persistent: 'Use /goal to enable persistent mode, then send your task.',
+  other: 'Goal tools are disabled in this chat. Use /new to start a chat with goals.' });
+/* Pages of a thread's experimentalFeature/list read at most for its goals feature. */
+const FEATURE_PAGES = 5;
 /* How an app-server without goals answers thread/goal/*: Codex's own, and the stand-in's for any method it lacks. */
 const NO_GOALS = /unknown variant `thread\/goal\/|unknown method thread\/goal\/|method not found/i;
 const NOT_FOUND = /thread not found/i;
@@ -307,7 +313,33 @@ function create(api) {
       (e) => log(`clearing the achieved goal of ${id}: ${messageOf(e)}`));
   }
 
+  /* Whether thread `id` on app-server `s` has Codex's goal tools off, as experimentalFeature/list says for that thread
+     (from its start config, as a new thread has them while Persistent mode stands for Goal, index.js createSession, or
+     from its folder's config.toml); false where Codex does not say, as one without that request. */
+  async function goalToolsOff(s, id) {
+    let cursor = null;
+    for (let page = 0; page < FEATURE_PAGES; page++) {
+      let r;
+      try { r = await s.request('experimentalFeature/list', { threadId: id, ...(cursor ? { cursor } : {}) }); } catch (_) { return false; }
+      const f = (r && Array.isArray(r.data) ? r.data : []).find((x) => x && x.name === 'goals');
+      if (f) return f.enabled === false;
+      cursor = r && r.nextCursor;
+      if (!cursor) return false;
+    }
+    return false;
+  }
+
   async function setGoal(id, wish = {}, done = 'changed', how = {}) {
+    /* A goal made active on a thread whose goal tools are off is refused, as Codex's terminal interface refuses it: Codex
+       would keep it without working toward it. Pausing one is not. */
+    if ((wish.status === undefined || wish.status === 'active') && how.origin !== 'automatic') {
+      const s = how.via || await serverFor(String(id));
+      if (s && !noGoals.has(s) && typeof s.request === 'function' && await goalToolsOff(s, String(id))) {
+        const offers = (api.features || []).find((f) => f && typeof f.persistentGoal === 'function');
+        const persistent = !!offers && await offers.persistentGoal({ sessionId: String(id) }).catch(() => false);
+        throw new EngineError('unsupported', persistent ? GOAL_TOOLS_OFF.persistent : GOAL_TOOLS_OFF.other);
+      }
+    }
     const params = {};
     if (wish.objective !== undefined) params.objective = String(wish.objective);
     if (wish.status !== undefined) {

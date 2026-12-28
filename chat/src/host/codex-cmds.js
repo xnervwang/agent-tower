@@ -360,7 +360,9 @@ function createCodexCmds(deps) {
     const calledAs = typeof name === 'string' ? name.trim() : '';
     const place = where === 'tab' ? { where: 'tab', ...(Number.isInteger(viewColumn) && viewColumn > 0 ? { viewColumn } : {}) } : { where: 'sidebar' };
     const id = await deps.newConversationId({ engine, ...place, ...(folder ? { folder } : {}), ...asked, ...(source ? { threadSource: source } : {}),
-      ...(typeof channel === 'string' && channel ? { channel } : {}), ...(calledAs ? { title: calledAs } : {}), ...(typeof replaces === 'string' && replaces ? { replaces } : {}) });
+      ...(typeof channel === 'string' && channel ? { channel } : {}), ...(calledAs ? { title: calledAs } : {}), ...(typeof replaces === 'string' && replaces ? { replaces } : {}),
+      /* Started for a goal, it keeps Codex's goal tools (the engine's createSession opts.goal). */
+      ...(goal === true && String(text || '').trim() ? { goal: true } : {}) });
     if (!id) return '';
     const words = String(text || '');
     const paths = (Array.isArray(files) ? files : []).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);

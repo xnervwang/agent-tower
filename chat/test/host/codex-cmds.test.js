@@ -319,7 +319,7 @@ test('Implement with Codex in a workspace of several folders starts in the folde
   assert.equal(await none, false);
   assert.deepEqual(logged.filter((l) => /no project root found/.test(l)), ['Implement with Codex: no project root found for /elsewhere/notes.py'], 'the output channel says why');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(index, /async function newConversationId\(\{ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',\s+threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false, background = false, unshown = false \} = \{\}\) \{/);
+  assert.match(index, /async function newConversationId\(\{ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',\s+threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false, background = false, unshown = false, goal = false \} = \{\}\) \{/);
   assert.match(index, /if \(threadSource\) opts\.threadSource = String\(threadSource\);/, 'a threadSource asked for goes to the engine with the new conversation');
   assert.match(index, /backend\.createSession\(inFolder \|\| newFolder\(engine, vscode\.workspace\.workspaceFolders, os\.homedir\(\)\), opts\)/, 'index.js starts the conversation there');
   c.dispose();
@@ -707,4 +707,26 @@ test('index.js wires the part in: a Codex page\'s messages, the sidebar\'s home 
   assert.match(index, /const renamedSettings = takeRenamedSettings\(\{ vscode, state: context\.globalState, workspaceState: context\.workspaceState, log, tell \}\);/);
   assert.match(index, /try \{ codexCmds\.lookAgain\(\); \} catch \(_\) \{ \/\* not made yet \*\/ \}/, 'after OpenCode is downloaded the link looks for it again');
   assert.match(index, /missingNoted: \(engine\) => \(engine === 'codex' \? codexUsed \|\| codexCmds\.codexWanted\(\)/);
+});
+
+test('a Codex conversation started for a goal is started as one, so that the engine leaves its goal tools on', async () => {
+  const { c, made, openNow } = make({ engines: {} });
+  const goal = c.startInSidebar({ engine: 'codex', text: 'Ship the parser', goal: true });
+  await settle(20);
+  assert.equal(made[0].goal, true, 'the goal goes with the conversation it starts');
+  openNow('new-1');
+  await goal;
+  const plain = c.startInSidebar({ engine: 'codex', text: 'Ship the parser' });
+  await settle(20);
+  assert.equal('goal' in made[1], false, 'a message that is not a goal starts it as it is');
+  openNow('new-2');
+  await plain;
+  const empty = c.startInSidebar({ engine: 'codex', text: '  ', goal: true });
+  await settle(20);
+  assert.equal('goal' in made[2], false, 'goal mode with no words sets no goal');
+  openNow('new-3');
+  await empty;
+  const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
+  assert.match(index, /if \(goal === true && engine === 'codex'\) opts\.goal = true;/, 'index.js hands it to the engine with the new conversation');
+  c.dispose();
 });

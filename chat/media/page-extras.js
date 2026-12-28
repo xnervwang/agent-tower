@@ -88,6 +88,22 @@
     return own ? null : { name: m[1], text: (m[2] || '').trim() };
   }
 
+  /* The host's Goal row of `page` (the 'commands' message's list) while it stands for Persistent mode, as Codex's
+     composer has its Goal command take Persistent mode's action (src/host/codex-composer.js goalCommand), else null. */
+  const persistentGoalRow = (page) => (Array.isArray(page) ? page : []).find((c) => c && c.name === 'goal' && c.persistent === true) || null;
+  /* What /goal with no words does on a Codex page, picked from the menu or typed in full: 'persistent' while the Goal
+     row stands for Persistent mode, which it then turns on as /persistent does, the message sent next going as it is;
+     else 'goal', goal mode, where the conversation takes goals (`goals`), the message sent next being the goal; else ''. */
+  function bareGoal(page, goals) {
+    if (persistentGoalRow(page)) return 'persistent';
+    return goals === true ? 'goal' : '';
+  }
+  /* The words of the "+" menu's Goal while the Goal row stands for Persistent mode, which are that row's; '' otherwise. */
+  function goalWords(page) {
+    const row = persistentGoalRow(page);
+    return row ? String(row.description || '') : '';
+  }
+
   /* The mode's tooltip `base` with the approval policy and sandbox the next turn runs with ({ approval, sandbox } from
      the 'options' message). */
   function modeTitle(base, policy) {
@@ -149,6 +165,6 @@
     return { head: `${s.slice(0, at)}\u00a0\u00b7 `, more: s.slice(at + NOTE_MORE.length, end), rest: s.slice(end) };
   }
 
-  return { codeWrapTitle, codeLangName, panelKnows, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle, runsWhenPicked, sentCommandName,
+  return { codeWrapTitle, codeLangName, panelKnows, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, bareGoal, goalWords, modeTitle, runsWhenPicked, sentCommandName,
     noteTime, noteMoreParts };
 }));

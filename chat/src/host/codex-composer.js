@@ -17,7 +17,11 @@
  *   speeds       with a sign-in that has them, a slash command for each speed the model offers (Fast, Ultrafast:
  *                serviceTiers), which turns it on, or off again when it is on, and the Speed rows of the model popup
  *   /persistent  Persistent mode, while a model Codex offers takes the "persistent" effort (persistentModels): the
- *                conversation's own model when it does, else the list of those that do, from which the page picks one
+ *                conversation's own model when it does, else the list of those that do, from which the page picks one.
+ *                Meanwhile the page's Goal row stands for it (goalCommand), as Codex's composer has its Goal command
+ *                take Persistent mode's action then, worded "Now uses Persistent mode for long-running tasks": /goal
+ *                with no words puts Persistent mode on, and the message sent next is the task. Not where the
+ *                conversation is on a Cyber or Daybreak model that does not take the effort, where Codex keeps Goal.
  *   the banners  of a model Codex is retiring, when its replacement is one the account can use (modelUpgrade), read
  *                again each time the conversation's model changes, its × and Switch now kept for every conversation in
  *                the extension's global state; and of the account's usage, as Codex's backend words it (rateLimitUpsell)
@@ -82,6 +86,11 @@ const TAKEN = new Set(['new', 'history', 'rename', 'fork', 'archive', 'goal', 'm
 const STATUS = Object.freeze({ name: 'status', description: 'Show chat ID, context usage, and rate limits', icon: 'pulse' });
 const FEEDBACK = Object.freeze({ name: 'feedback', description: 'Send feedback about this chat', icon: 'feedback' });
 const PERSISTENT = Object.freeze({ name: 'persistent', description: 'Keep working on long-running tasks', icon: 'sync' });
+/* The Goal row's words while Persistent mode stands for it, as Codex's composer words its Goal command then. */
+const PERSISTENT_GOAL = 'Now uses Persistent mode for long-running tasks';
+/* A model Codex's composer keeps Goal for while the conversation is on it and it does not take the persistent effort: a
+   Cyber or Daybreak one, by its name. */
+const keepsGoal = (model) => /cyber|daybreak/i.test(String(model || ''));
 /* /approve, as Codex's composer offers it in Approve for me mode while the conversation has an action automatic review
    denied. */
 const APPROVE = Object.freeze({ name: 'approve', description: 'Approve a recent auto-review denial', icon: 'shield' });
@@ -330,7 +339,7 @@ function feedbackOf(msg, kinds = FEEDBACK_KINDS) {
  * `memo` (the extension's global state) keeps the user's Keep manual approvals for every conversation; `onModel(model)`
  * hears the model Persistent mode put the conversation on, as Codex names it, for the tab's model pill; `prompts()`
  * gives the messages typed in Codex conversations for Up on the page (src/host/codex-chrome.js).
- * Returns { pageCommands(), runs(name), run(name), onMessage(msg), dispose() }.
+ * Returns { pageCommands(), goalCommand(), runs(name), run(name), onMessage(msg), dispose() }.
  */
 function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {}, memo = null, undo = null,
   onModel = () => {}, prompts = null } = {}) {
@@ -389,18 +398,25 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
      and Codex's memories feature, which /memories goes with. */
   let speeds = null;
   let persistent = [];
+  /* The model the conversation is on now, as Codex names it; '' when it names none. */
+  const ownModel = () => {
+    try { return String((conversation && typeof conversation.getModel === 'function' && conversation.getModel()) || '').replace(/^codex\//, ''); } catch (_) { return ''; }
+  };
   /* Whether `m`, one of Persistent mode's models, is the conversation's own: by the model the conversation is on now,
      which a change of model sets before Persistent mode is read again for it, so that /persistent typed meanwhile goes
      by the new model; by the engine's mark of that read when the conversation names no model. */
   const ownPersistent = (m) => {
-    let own = '';
-    try { own = String((conversation && typeof conversation.getModel === 'function' && conversation.getModel()) || '').replace(/^codex\//, ''); } catch (_) { own = ''; }
+    const own = ownModel();
     return own ? m.model === own || m.id === own : !!m.current;
   };
+  /* Whether the Goal row stands for Persistent mode: while /persistent is offered, unless the conversation is on a model
+     Codex keeps Goal for (keepsGoal) that does not take the effort itself. */
+  const persistentGoal = () => persistent.length > 0 && typeof conversation.usePersistent === 'function'
+    && (persistent.some(ownPersistent) || !keepsGoal(ownModel()));
   let memories = null;
   let reading = null;
   let again = false;
-  const commandsKey = () => JSON.stringify([speedCommands(speeds), persistent.length > 0, !!(memories && memories.featureEnabled === true), approvable(), modelRows()]);
+  const commandsKey = () => JSON.stringify([speedCommands(speeds), persistent.length > 0, persistentGoal(), !!(memories && memories.featureEnabled === true), approvable(), modelRows()]);
   /* Tells the page its commands changed when what they are made of has. */
   let shownKey = null;
   const tellCommands = () => {
@@ -773,6 +789,9 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
       if (modelRows()) list.push({ ...REASONING });
       return list;
     },
+    /* What the page's Goal row takes while it stands for Persistent mode: Codex's words for it, and `persistent`, by
+       which the page runs /persistent for /goal with no words; {} otherwise. */
+    goalCommand: () => (persistentGoal() ? { description: PERSISTENT_GOAL, persistent: true } : {}),
     /* Reasoning's list is the page's: the host has nothing to run for it. */
     runs: (name) => name === STATUS.name || name === FEEDBACK.name || name === PERSISTENT.name || name === APPROVE.name || name === MEMORIES.name
       || name === REASONING.name || speedCommands(speeds).some((c) => c.name === name),
@@ -895,4 +914,4 @@ function mentionsOf(list) {
 
 module.exports = { createCodexComposer, skillsForPage, pluginsForPage, appsForPage, iconData, statusForPage, spendForPage, feedbackOf, skillTitle, mentionsOf, speedCommands,
   speedsForPage, upgradeForPage, denialsForPage, upsellForPage, upsellFor, upsellDismissal, alertForPage, takesModelRows, FEEDBACK_KINDS, SEND, STATUS, FEEDBACK, PERSISTENT, APPROVE,
-  MEMORIES, REASONING, NUDGE_OFF_KEY, UPGRADE_KEY, BUFFERING_OFF_KEY, RETRY_WORDS, APPROVED, NOT_APPROVED, MAX_ICON_BYTES };
+  MEMORIES, REASONING, NUDGE_OFF_KEY, UPGRADE_KEY, BUFFERING_OFF_KEY, RETRY_WORDS, APPROVED, NOT_APPROVED, MAX_ICON_BYTES, PERSISTENT_GOAL };

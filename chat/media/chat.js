@@ -4528,9 +4528,12 @@
     images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
     openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } },
-    adds: () => ({ files: caps.files === true, goal: caps.goal === true, plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions),
+    /* Goal is offered, in the Goal row's words, also while it stands for Persistent mode (bareGoal), as Codex's command
+       is on both its "/" and its "@" menus. */
+    adds: () => ({ files: caps.files === true, goal: caps.goal === true || X.bareGoal(hostCommands, false) === 'persistent', goalWords: X.goalWords(hostCommands),
+      plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions),
       sketch: !!SK && sketchOffered() && window.ChatSketch.plusRow() }),
-    pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(), openSketch: () => { if (SK) SK.open(); },
+    pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => bareGoal(), togglePlan: () => planBtn.click(), openSketch: () => { if (SK) SK.open(); },
     /* The ids of the models the model list has, for a banner's button that switches to one; none while the page is
        still being set up, before the list exists. */
     models: () => { try { return models.list.map((x) => x && x.id).filter(Boolean); } catch (_) { return []; } },
@@ -8864,6 +8867,16 @@
     if (goalChip) goalChip.hidden = !goalMode;
     placeholder();
     if (goalMode) input.focus();
+  }
+  /* /goal with no words, picked from the "/" menu, typed in full or picked from "+" as Goal: while the host's Goal row
+     stands for Persistent mode (page-extras.js bareGoal), Persistent mode goes on as /persistent puts it on, and the box
+     leaves goal mode, as Codex's composer does, so the message sent next goes as it is; else the box goes into goal
+     mode, and the message sent next is the goal. */
+  function bareGoal() {
+    const how = X.bareGoal(hostCommands, caps.goal === true);
+    if (how === 'persistent') { setGoalMode(false); api.postMessage({ type: 'pageCommand', name: 'persistent' }); }
+    else if (how === 'goal') setGoalMode(true);
+    return how;
   }
   /* The hook runs a turn ended with (its figures item's hookRuns), [] for a turn without them. */
   function turnHookRuns(turn) {
@@ -19158,6 +19171,7 @@
     /* One the host gives `unlisted` stays out of the menu and runs typed in full (composer.js slashItems, bareOver). */
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon, ...(c.filterOnly === true ? { filterOnly: true } : {}),
       ...(c.over === true ? { over: true } : {}), ...(c.args === true ? { args: true } : {}), ...(c.slashOnly === true ? { slashOnly: true } : {}),
+      ...(c.persistent === true ? { persistent: true } : {}),
       ...(c.unlisted === true ? { unlisted: true } : {}),
       run: () => api.postMessage({ type: 'pageCommand', name: c.name }) }));
     const own = (c) => { const i = list.findIndex((x) => x.name === c.name); if (i >= 0) list.splice(i, 1); list.push(c); };
@@ -19688,6 +19702,13 @@
     /* The box without the command typed: the words before the slash and after it, as Claude Code's panel and Codex's
        composer leave it when the row picked runs. */
     const unslashed = () => input.value.slice(0, menu.token.start) + input.value.slice(menu.token.end).replace(/^ /, '');
+    /* While the Goal row stands for Persistent mode, /goal puts it on, as Codex's composer does (bareGoal). */
+    if (menu.kind === 'slash' && it.page && it.name === 'goal' && it.persistent === true) {
+      putBox(unslashed());
+      closeMenu();
+      bareGoal();
+      return;
+    }
     /* /goal in a Codex conversation turns the box into goal mode, as Codex's own page does: the next message is the goal. */
     if (menu.kind === 'slash' && it.page && it.name === 'goal' && caps.goal) {
       putBox(unslashed());
@@ -20029,6 +20050,16 @@
     if (CH && typeof CH.disarmStop === 'function') CH.disarmStop();
     /* In goal mode, or as /goal <objective> in a Codex conversation, the words are the conversation's goal. */
     const typedGoal = X.typedPageCommand(text, hostCommands, commands);
+    /* /goal typed in full with nothing after it goes as when it is picked from the menu (bareGoal), and the box is
+       emptied. */
+    if (typedGoal && typedGoal.name === 'goal' && !typedGoal.text && X.bareGoal(hostCommands, caps.goal === true)) {
+      input.value = '';
+      closeMenu();
+      bareGoal();
+      saveDraft();
+      paintSend();
+      return;
+    }
     if ((goalMode || (typedGoal && typedGoal.name === 'goal')) && caps.goal) {
       const objective = goalMode && !(typedGoal && typedGoal.name === 'goal') ? text.trim() : typedGoal.text.trim();
       if (!objective) return;

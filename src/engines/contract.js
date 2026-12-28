@@ -166,12 +166,14 @@
  *                              Codex makes or removes the conversation's lock file, and when what one not open here left
  *                              running changes; its fn({}) when Codex's records, its goals or session_index.jsonl
  *                              change, which it looks at every few seconds.
- *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary?, folders? },
+ *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary?, folders?, goal? },
  *                              `model` without the engine's prefix and `channel` a name from ctx.channels(). The program
  *                              may start only when the first message is sent. `folders`, the window's, are where
  *                              Antigravity's conversation works besides `cwd` (agy's additionalDirectories); the others
- *                              ignore them. `temporary` true starts a temporary
- *                              conversation (docs/protocol.md, Temporary conversations): Codex notes it with the
+ *                              ignore them. `goal` true, for a conversation started for a goal, keeps Codex's goal
+ *                              tools on in its thread, which a new one has off while Persistent mode stands for Goal
+ *                              (src/engines/codex/model-offers.js); the other engines ignore it. `temporary` true starts
+ *                              a temporary conversation (docs/protocol.md, Temporary conversations): Codex notes it with the
  *                              conversations sent no message, so that their `notKept` error says so; the other engines
  *                              ignore it. Codex's given no folder ('' or '/', as the window has none open) is a
  *                              conversation for which no thread is started and whose every message is refused, as
