@@ -10,7 +10,7 @@
      through a row's dots too; a dot drawn as a ring keeps its edge, which forced colours draw in the text colour;
    - a question's checked box and picked option in the text colour, and its main button framed in it;
    - the context ring's share in the text colour on a track in the disabled colour;
-   - an icon cut out of a fill in the text colour;
+   - an icon cut out of a fill in the button text colour on a button, the text colour elsewhere;
    - a switch outside a Claude Code or OpenCode page as claude-look.css draws the panel's;
    - the line between the model menu's sections, the model in use's check and a row's caret in the text colour;
    - an agent's logo with a file for each theme as the one for the forced ground.
@@ -76,11 +76,15 @@
     stroke: CanvasText !important;
   }
 
-  /* Icons cut out of a fill, in the text colour: Undo's and its spinner on a Codex page's card of changes, the changes
-     mark beside them, and Review changes in an OpenCode page's header. */
+  /* Icons cut out of a fill: on a button in the button text colour, as the composer's marks (claude-footer-marks.css)
+     and the panel's own icon buttons are, which are Undo's and its spinner on a Codex page's card of changes and Review
+     changes in an OpenCode page's header; the changes mark beside Undo, not a button, in the text colour. */
   body.cx-tl #log .changes-card .changes-undo .codicon::before,
-  body.cx-tl #log .changes-card .changes-icon .codicon-diff::before,
   #pageHead.cc-head .cl-review > .cl-review-mark {
+    forced-color-adjust: none;
+    background-color: ButtonText !important;
+  }
+  body.cx-tl #log .changes-card .changes-icon .codicon-diff::before {
     forced-color-adjust: none;
     background-color: CanvasText !important;
   }
