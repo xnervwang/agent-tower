@@ -22,8 +22,8 @@
  *   send(key, text)      optional: as src/supervisors/relay.js takes it, for a lead's own message; notices go through deliver()
  *   deliver(key, text), rename(key, title, by), close(key, confirmed), resume(key, text, opts), open(asker, folder, text, opts),
  *   setModel(key, args), draft(key, row, text, from, asker), archive(asker, keys), confirm(sourceId, sessionId, kind, text, details)
- *                        as src/supervisors/relay.js takes them; archive() is not given a conversation that is working,
- *                        waiting for the user or running background work
+ *                        as src/supervisors/relay.js takes them; archive() is not given a conversation archived already,
+ *                        nor one that is working, waiting for the user or running background work
  *   lastTyped(key), latestOf(key, before), typedAt(key, at), knows(key, at)
  *                        optional, as relay.js takes them
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
@@ -62,6 +62,8 @@ const MAX_TITLE = 200;
 const TITLE_HITS = 20;
 /* Why a conversation in each of these states is not archived. */
 const BUSY_NOW = Object.freeze({ working: 'it is working', waiting: 'it is waiting for the user', background: 'it is running background work' });
+/* What an archive request answers for a conversation that is archived already. */
+const ALREADY_ARCHIVED = 'it is in Archived sessions already';
 
 function create(deps) {
   const now = () => (deps.now ? deps.now() : Date.now());
@@ -340,14 +342,17 @@ function create(deps) {
       targetLine: moved.length ? `${who(to)} ${out.supervisor ? '' : 'is a supervisor now and '}leads ${moved.length === 1 ? 'it' : 'them'}; Agent Tower sent it one notice that lists ${moved.length === 1 ? 'it' : 'them'}.${made}` : '' };
   };
 
-  /* A conversation at work, waiting for the user or running background work is not archived, each with its reason; the
-     others go to deps.archive. */
+  /* A conversation archived already (its row's `archived`) is answered as archived, saying so, whatever it is doing:
+     opening it, running it or writing in it leaves it in Archived. Of the others, one at work, waiting for the user or
+     running background work is not archived, with its reason; the rest go to deps.archive. */
   const archiveIdle = async (asker, list2) => {
     refresh();
-    const busy = new Map(list2.filter((k) => BUSY_NOW[(byKey.get(k) || {}).activity]).map((k) => [k, BUSY_NOW[byKey.get(k).activity]]));
-    const rest = list2.filter((k) => !busy.has(k));
+    const already = new Set(list2.filter((k) => (byKey.get(k) || {}).archived === true));
+    const busy = new Map(list2.filter((k) => !already.has(k) && BUSY_NOW[(byKey.get(k) || {}).activity]).map((k) => [k, BUSY_NOW[byKey.get(k).activity]]));
+    const rest = list2.filter((k) => !already.has(k) && !busy.has(k));
     const got = rest.length ? await deps.archive(asker, rest) : [];
     const rows = (Array.isArray(got) ? got : got && Array.isArray(got.results) ? got.results : []).slice();
+    for (const k of already) rows.push({ sessionId: k, outcome: 'archived', reason: ALREADY_ARCHIVED });
     for (const [k, why] of busy) rows.push({ sessionId: k, outcome: 'refused', reason: `${why}; archive it once it has stopped` });
     const at = (r) => { const i = list2.indexOf(r.sessionId); return i < 0 ? list2.length : i; };
     return rows.sort((a, b) => at(a) - at(b));

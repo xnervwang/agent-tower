@@ -777,7 +777,8 @@ function archive(args) {
       for (const e of each) {
         const sid = str(or(get(e, 'sessionId'), ''));
         const who = truthy(get(e, 'title')) ? fmt('"%s" (%s)', get(e, 'title'), sid) : sid;
-        if (get(e, 'outcome') === 'archived') print(fmt('Archived: %s.', who));
+        /* An archived one comes with a reason when there was nothing to do, as for one archived already. */
+        if (get(e, 'outcome') === 'archived') print(truthy(get(e, 'reason')) ? fmt('Archived: %s: %s', who, end(get(e, 'reason'))) : fmt('Archived: %s.', who));
         else print(fmt('Not archived: %s: %s', who, end(or(get(e, 'reason'), get(e, 'outcome'), 'no reason given'))));
       }
       return each.every((e) => get(e, 'outcome') === 'archived') && each.length === refused.length ? 0 : 1;
