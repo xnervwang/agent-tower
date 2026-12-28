@@ -280,6 +280,10 @@
       en: ['Get system notifications while you work in another app.'],
       zh: ['打开系统通知，人不在 VS Code 里时也能知道对话在等你。'],
       'zh-tw': ['開啟系統通知，人不在 VS Code 裡時也能知道對話在等你。'] }),
+    tip('model-delete', 'scheduled-tasks-models.md#when-the-model-deletes-a-task', ['scheduledTasks'], {
+      en: ['The model deletes its own tasks; yours await your Delete or Keep.'],
+      zh: ['模型能直接删它建的定时任务；删你建的先暂停，问你 Delete 或 Keep。'],
+      'zh-tw': ['模型能直接刪它建的排程任務；刪你建的先暫停，問你 Delete 或 Keep。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
