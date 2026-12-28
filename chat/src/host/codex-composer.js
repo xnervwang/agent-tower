@@ -22,6 +22,8 @@
  *                take Persistent mode's action then, worded "Now uses Persistent mode for long-running tasks": /goal
  *                with no words puts Persistent mode on, and the message sent next is the task. Not where the
  *                conversation is on a Cyber or Daybreak model that does not take the effort, where Codex keeps Goal.
+ *                The rule is the engine's (src/engines/codex/model-offers.js standsForGoal), by which a new thread
+ *                starts with Codex's goal tools off, so that the page and the thread never disagree.
  *   the banners  of a model Codex is retiring, when its replacement is one the account can use (modelUpgrade), read
  *                again each time the conversation's model changes, its × and Switch now kept for every conversation in
  *                the extension's global state; and of the account's usage, as Codex's backend words it (rateLimitUpsell)
@@ -69,6 +71,7 @@ const { createCodexWinSandbox } = require('./codex-winsandbox');
 const { createCodexSpend } = require('./codex-spend');
 const { createCodexAgents } = require('./codex-agents');
 const { createCodexHooks } = require('./codex-hooks');
+const { standsForGoal } = require('../../../src/engines/codex/model-offers');
 
 const MAX_SKILLS = 500;
 const MAX_PLUGINS = 100;
@@ -88,9 +91,6 @@ const FEEDBACK = Object.freeze({ name: 'feedback', description: 'Send feedback a
 const PERSISTENT = Object.freeze({ name: 'persistent', description: 'Keep working on long-running tasks', icon: 'sync' });
 /* The Goal row's words while Persistent mode stands for it, as Codex's composer words its Goal command then. */
 const PERSISTENT_GOAL = 'Now uses Persistent mode for long-running tasks';
-/* A model Codex's composer keeps Goal for while the conversation is on it and it does not take the persistent effort: a
-   Cyber or Daybreak one, by its name. */
-const keepsGoal = (model) => /cyber|daybreak/i.test(String(model || ''));
 /* /approve, as Codex's composer offers it in Approve for me mode while the conversation has an action automatic review
    denied. */
 const APPROVE = Object.freeze({ name: 'approve', description: 'Approve a recent auto-review denial', icon: 'shield' });
@@ -409,10 +409,11 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     const own = ownModel();
     return own ? m.model === own || m.id === own : !!m.current;
   };
-  /* Whether the Goal row stands for Persistent mode: while /persistent is offered, unless the conversation is on a model
-     Codex keeps Goal for (keepsGoal) that does not take the effort itself. */
-  const persistentGoal = () => persistent.length > 0 && typeof conversation.usePersistent === 'function'
-    && (persistent.some(ownPersistent) || !keepsGoal(ownModel()));
+  /* Whether the Goal row stands for Persistent mode: while /persistent is offered, by the engine's rule (standsForGoal),
+     the one by which a new thread starts with Codex's goal tools off, each model of Persistent mode marked `current`
+     as ownPersistent() takes it. */
+  const persistentGoal = () => typeof conversation.usePersistent === 'function'
+    && standsForGoal(persistent.map((m) => ({ ...m, current: ownPersistent(m) })), ownModel());
   let memories = null;
   let reading = null;
   let again = false;

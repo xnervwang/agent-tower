@@ -68,6 +68,20 @@ test('on a Cyber or Daybreak model that does not take the persistent effort, Goa
   assert.deepEqual(takes.part.goalCommand(), { description: X.PERSISTENT_GOAL, persistent: true }, 'a Cyber model that takes the effort itself');
 });
 
+test('the Goal row follows the engine\'s rule for a new thread\'s goal tools (standsForGoal), with no copy of its own', async () => {
+  const { standsForGoal } = require('../../../src/engines/codex/model-offers');
+  const CYBER = { ...LONG, id: 'gpt-cyber-long', model: 'gpt-cyber-long' };
+  for (const [model, models] of [['gpt-test', [LONG]], ['gpt-5.5-cyber', [LONG]], ['codex-daybreak-1', [LONG]], ['gpt-cyber-long', [CYBER]], ['gpt-long', [LONG]]]) {
+    const h = make({ model, models });
+    h.part.onMessage({ type: 'codexReady' });
+    await settle();
+    assert.equal(h.part.goalCommand().persistent === true, standsForGoal(models, model), model);
+  }
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'host', 'codex-composer.js'), 'utf8');
+  assert.ok(!/cyber\|daybreak/i.test(source), 'the host names no Cyber or Daybreak models of its own');
+  assert.match(source, /standsForGoal\(/);
+});
+
 test('the page hears its commands again when the Goal row changes with the conversation\'s model', async () => {
   const h = make();
   h.part.onMessage({ type: 'codexReady' });
