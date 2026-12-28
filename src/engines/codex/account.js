@@ -363,10 +363,12 @@ function alertOf(snap) {
  * milliseconds, 0 when Codex gives none. `alert` is { severity, usedPercent, remainingPercent, windowMins, window,
  * resetsAt } of the limit Codex's box warns about, or null. `why` says why there are no limits ('' when there are).
  * `spend` is the model provider's spend for the conversation (providerSpendOf()), or null: Codex's /status shows it in
- * place of the rate limits, so with it there are no limits and no alert.
+ * place of the rate limits, so with it there are no limits and no alert. `providerUsage` says the conversation's usage
+ * is its model provider's (usesProviderUsage()): without a spend Codex's /status then has no limits either, as the
+ * channel's are another account's, and says the rate limit is unavailable.
  */
-function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel = '', model = '', spend = null } = {}) {
-  const st = spend ? { ...(state || {}), limits: null, byId: null } : state || {};
+function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel = '', model = '', spend = null, providerUsage = false } = {}) {
+  const st = spend || providerUsage ? { ...(state || {}), limits: null, byId: null } : state || {};
   const main = st.limits || {};
   const mainId = main.limitId || 'codex';
   /* Codex's choice of limits: the main one, and the one whose name is the model's, or the one in use. */
@@ -405,6 +407,7 @@ function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel
   }
   const a = st.account;
   const why = limits.length || spend ? ''
+    : providerUsage && st.read ? 'The model provider reported no usage for this conversation'
     : !st.read ? (st.failed ? `Codex could not be asked: ${String(st.failed).slice(0, 200)}` : 'Codex has not been read yet')
       : !a || a.type !== 'chatgpt' ? 'Codex reads rate limits only for a ChatGPT sign-in' : 'Codex reported no rate limits';
   return { sessionId, threadIds: (Array.isArray(threadIds) ? threadIds : []).filter((t) => t && t !== sessionId), channel, context, limits, alert,
@@ -805,7 +808,7 @@ function create(api) {
        * there is no conversation (the home page's); a conversation's own model is used otherwise. A conversation that
        * waits for its first message (its standsBy()) has no thread, so Codex is not asked for its sub-agents; the rate
        * limits are still its channel's. Where its usage is its model provider's, the provider's spend (spendOf()), read
-       * anew as well, takes the place of the rate limits.
+       * anew as well, takes the place of the rate limits; without one there are no limits, as on Codex's /status.
        */
       async statusInfo(sessionId = '', o = {}) {
         const id = typeof sessionId === 'string' ? sessionId : '';
@@ -818,8 +821,10 @@ function create(api) {
         let threadIds = [];
         if (c && !waits && typeof api.subAgentsOf === 'function') { try { threadIds = await api.subAgentsOf(c._server, id); } catch (_) { threadIds = []; } }
         const spend = await spendOf(id, { fresh: true }).catch(() => null);
+        const own = c && !waits && typeof c._modelProvider === 'string' ? c._modelProvider : '';
+        const providerUsage = usesProviderUsage(own, st.usageConfig);
         const model = c ? convInfo(c).model : String((o && typeof o.model === 'string' && o.model) || '').replace(/^codex\//, '');
-        return statusOf({ state: st, sessionId: id, threadIds, usage: (id && tokens.get(id)) || null, channel: channelNames().length > 1 ? name : '', model, spend });
+        return statusOf({ state: st, sessionId: id, threadIds, usage: (id && tokens.get(id)) || null, channel: channelNames().length > 1 ? name : '', model, spend, providerUsage });
       },
       /* For the banner over the message box: a Promise of { channel, spend }, the provider's spend for the conversation
          `o` names (a conversation's id, or { sessionId?, fresh?, channelFresh? }) as spendOf() reads it: `fresh` reads

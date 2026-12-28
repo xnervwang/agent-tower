@@ -135,6 +135,9 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([spendStatus.limits, spendStatus.alert, spendStatus.why, spendStatus.spend && spendStatus.spend.used, spendStatus.spend && spendStatus.spend.remainingPercent],
       [[], null, '', '$4.40', 12], '/status shows a provider\'s spend in place of the rate limits and their alert, as Codex\'s /status does');
     eq(account.statusOf({ state: { read: true, account: { type: 'chatgpt' }, limits: main } }).spend, null, 'and without one has none');
+    const noSpend = account.statusOf({ state: { read: true, account: { type: 'chatgpt' }, limits: main }, providerUsage: true });
+    eq([noSpend.limits, noSpend.alert, noSpend.spend, !!noSpend.why], [[], null, null, true],
+      'a conversation whose usage is its provider\'s, with no spend read, has no rate limits in /status, as the channel\'s are another account\'s, and says why');
     const withConv = view({ account: { type: 'apiKey' } }, { channel: 'Work', conv: { title: 'Fix it', model: 'gpt-x', effort: 'high' },
       usage: { total: { inputTokens: 21526, outputTokens: 4, cachedInputTokens: 0, cacheWriteInputTokens: 21524, reasoningOutputTokens: 0, totalTokens: 21530 },
         last: { inputTokens: 21526 }, window: 828400 } });
@@ -325,7 +328,7 @@ module.exports = async ({ eq, tmp, root }) => {
       usage: { error: 'codex account authentication required to read token usage' } };
     const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
       env: { FAKE_CODEX_EXTRA: [extra, path.join(root, 'test', 'fake-codex', 'status.js')].join(path.delimiter), FAKE_CODEX_LOG: log, FAKE_CODEX_ACCOUNT_STATE: JSON.stringify(state),
-        FAKE_CODEX_PROVIDER: 'gateway', FAKE_CODEX_PROVIDER_NAME: 'Acme gateway' } }], env: process.env, now: () => clock });
+        FAKE_CODEX_PROVIDER: 'gateway', FAKE_CODEX_PROVIDER_NAME: 'Acme gateway', FAKE_CODEX_THREAD_PROVIDER: 'gateway' } }], env: process.env, now: () => clock });
     const threadReads = () => readJsonLines(log).filter((r) => r.method === 'account/rateLimits/read' && r.params && r.params.threadId);
     try {
       const changed = next(engine);
@@ -351,6 +354,31 @@ module.exports = async ({ eq, tmp, root }) => {
       await c._server.request('fake/account', { threadRateLimits: { error: 'usage is unavailable for model provider `test`' } });
       const fresh = typeof engine.providerSpend === 'function' ? await engine.providerSpend({ sessionId: c.id, fresh: true }) : {};
       eq([fresh.spend, threadReads().length], [null, 3], 'read anew when asked, and a thread whose provider reports no usage has no spend');
+      c.dispose();
+    } finally { await engine.dispose(); }
+  }
+
+  /* ── a conversation on a provider that reports no spend: /status says the rate limit is unavailable, as Codex's
+     /status does, and shows none of the ChatGPT account's limits ── */
+  {
+    const page = require(path.join(root, 'chat', 'media', 'codex-composer.js'));
+    const host = require(path.join(root, 'chat', 'src', 'host', 'codex-composer.js'));
+    const log = path.join(tmp('codex-account-no-spend'), 'log.jsonl');
+    const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
+      env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_CODEX_THREAD_PROVIDER: 'gateway',
+        FAKE_CODEX_ACCOUNT_STATE: JSON.stringify({ ...chatgpt, threadRateLimits: { error: 'usage is unavailable for model provider `gateway`' } }) } }],
+    env: process.env, now: () => T0 });
+    try {
+      const changed = next(engine);
+      engine.accountInfo('');
+      await changed;
+      const c = await engine.createSession('/w');
+      const st = await engine.statusInfo(c.id);
+      const rows = page.statusRows(host.statusForPage(st), T0).filter((r) => r.label && r.label !== 'Session/Chat:' && r.label !== 'Context:').map((r) => `${r.label} ${r.value}`);
+      eq([c._modelProvider, st.limits.map((l) => l.label), st.alert, st.spend, rows], ['gateway', [], null, null, ['Rate limit: Unavailable']],
+        'in a conversation on a provider other than openai that reports no spend, /status has Codex\'s Rate limit: Unavailable and none of the ChatGPT account\'s windows');
+      const home = await engine.statusInfo('');
+      eq(home.limits.map((l) => l.label), ['5 hour limit', 'Weekly limit'], 'while /status with no conversation still has the account\'s windows');
       c.dispose();
     } finally { await engine.dispose(); }
   }
@@ -396,7 +424,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const gatewayEngine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
       env: { FAKE_CODEX_EXTRA: [extra, path.join(root, 'test', 'fake-codex', 'status.js')].join(path.delimiter), FAKE_CODEX_LOG: logB,
         FAKE_CODEX_ACCOUNT_STATE: JSON.stringify({ account: { account: null, requiresOpenaiAuth: false }, rateLimits: gateway('3.35', 33), threadRateLimits: gateway('3.60', 28),
-          usage: { error: 'codex account authentication required to read token usage' } }), FAKE_CODEX_PROVIDER: 'gateway', FAKE_CODEX_PROVIDER_NAME: 'Acme gateway' } }],
+          usage: { error: 'codex account authentication required to read token usage' } }), FAKE_CODEX_PROVIDER: 'gateway', FAKE_CODEX_PROVIDER_NAME: 'Acme gateway', FAKE_CODEX_THREAD_PROVIDER: 'gateway' } }],
     env: process.env, now: () => T0 });
     let partB = null;
     try {

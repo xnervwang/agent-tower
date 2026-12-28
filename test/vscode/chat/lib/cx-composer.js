@@ -118,11 +118,12 @@ function requests() {
 }
 /* Codex for the window is the stand-in, from now until leave(): its conversations in Codex's Read only mode, or in the
    mode `mode` names (FAKE_CODEX_MODE), such as auto, Codex's default. In auto, Codex's panel counts approvals toward
-   its suggestion of Approve for me. */
-async function standIn(t, { mode = '' } = {}) {
+   its suggestion of Approve for me. Its conversations run on the openai model provider, as a ChatGPT sign-in's do, or
+   on the one `provider` names (FAKE_CODEX_THREAD_PROVIDER), such as a gateway that reports its own spend. */
+async function standIn(t, { mode = '', provider = '' } = {}) {
   const s = standDir();
   const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter), APPROVALS_GO: s.go,
-    ...(mode ? { FAKE_CODEX_MODE: mode } : {}) } };
+    ...(mode ? { FAKE_CODEX_MODE: mode } : {}), ...(provider ? { FAKE_CODEX_THREAD_PROVIDER: provider } : {}) } };
   await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global); return true;', [channel]);
 }
 /* Closes the tab of the new conversation `id`, by the id it is named by, and of the conversation its page `frame` now
@@ -893,7 +894,8 @@ async function pageStep(t) {
 
 async function turn(t) {
   const { page, ext, check, shot, until, sleep, frameWith } = t;
-  await standIn(t, { mode: 'auto' });
+  /* Its conversation runs on a gateway, whose spend the stand-in reports once setSpend() gives one. */
+  await standIn(t, { mode: 'auto', provider: 'window-gateway' });
   /* Choosing Keep manual approvals below is remembered for every Codex conversation in this VS Code; the step sets it
      back as it found it, so that a later step (cx-frame) still sees Codex's suggestion of Approve for me. */
   const keptManual = typeof ext === 'function' ? await ext('return api.test.keepManualApprovals();').catch(() => null) : null;

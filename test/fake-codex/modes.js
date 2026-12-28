@@ -31,6 +31,8 @@
  *                                 stand-in's own turn
  */
 const fs = require('fs');
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 
 const DEFAULT_WINDOW = 500000;
 const MAX_WINDOW = 872000;
@@ -74,7 +76,7 @@ function handle(method, params, fake) {
     const s = read();
     of(s, t.id).settings = keptOf(params);
     write(s);
-    fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...policyOf(params) });
+    fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium', ...policyOf(params) });
     return true;
   }
   if (method === 'config/read' && process.env.FAKE_MODES_CONFIG) { fake.reply({ config: JSON.parse(process.env.FAKE_MODES_CONFIG) }); return true; }
@@ -100,7 +102,7 @@ function handle(method, params, fake) {
     loaded.set(t.id, windowOf(params.config));
     const given = params.permissions || params.sandbox || params.approvalPolicy;
     fake.send({ method: 'thread/tokenUsage/updated', params: { threadId: t.id, turnId: (kept.turns[kept.turns.length - 1] || {}).id || 't0', tokenUsage: usage(250, kept.last || LAST_WINDOW) } });
-    fake.reply({ thread: t, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'high', ...(given || !kept.settings ? policyOf(params) : kept.settings),
+    fake.reply({ thread: t, model: 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'high', ...(given || !kept.settings ? policyOf(params) : kept.settings),
       collaborationMode: kept.collaborationMode || DEFAULT_MODE });
     return true;
   }
@@ -115,7 +117,7 @@ function handle(method, params, fake) {
     of(s, t.id).turns = from.slice(0, cut);
     of(s, t.id).settings = keptOf(params);
     write(s);
-    fake.reply({ thread: { ...t, turns: [] }, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...policyOf(params) });
+    fake.reply({ thread: { ...t, turns: [] }, model: 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium', ...policyOf(params) });
     return true;
   }
   if (method === 'thread/revert') {
