@@ -25,7 +25,9 @@
  *   Determinism   the same arguments and seed give the same files
  *   Window tests  manifest.json is what test/vscode/lib/corpus.js reads (format, home, folders, counts, the shapes the
  *                 window steps name, listed), and a copy that its install() makes in another home lists the same
- *                 Claude Code conversations, with the window's folders still trusted and the list state still found
+ *                 Claude Code conversations, with the window's folders still trusted and the list state still found;
+ *                 on Windows (a made-up file system) the record trusts each window folder under every key Claude
+ *                 Code's program reads trust by, the drive letter in either case
  *
  * Each step that waits, on a child process or on a promise, has a time limit, and one that does not finish by then
  * fails the part with a FAIL line naming that step; nothing after it runs. The whole part takes about 2.5 s on GitHub's
@@ -321,6 +323,30 @@ async function corpus({ eq, ok, note, tmp, root }) {
     eq(t && [t.trusted, t.file], [true, path.join(copy, '.claude.json')], 'Claude Code\'s record in the copy trusts the window\'s folder');
     eq(fs.existsSync(path.join(copy, m.lists.written.towerStores[0].file)) && JSON.parse(fs.readFileSync(path.join(copy, '.claude', 'settings.json'), 'utf8')).cleanupPeriodDays >= 3650, true,
       'the copy has the list state of the window\'s folder under the same name, and Claude Code\'s settings keep its transcripts');
+  }
+
+  /* ---------- Claude Code's trust of the window's folders on Windows ---------- */
+  {
+    /* A Windows folder in a file system made up here: its real path has an upper-case drive letter, VS Code gives it
+       with a lower-case one, and Claude Code's program reads trust under the path it was started in, the drive letter's
+       case included. The record the generator writes names the folder under both, as the folder's trust keys do. */
+    const { trustRecord } = require(gen);
+    const real = 'C:\\w\\work-corpus\\alpha';
+    const known = new Set(['C:\\', 'C:\\w', 'C:\\w\\work-corpus', real].map((p) => p.toLowerCase()));
+    const missing = (p) => Object.assign(new Error(`ENOENT: no such file or directory, '${p}'`), { code: 'ENOENT' });
+    const started = (p) => { const s = path.win32.resolve(p); if (!known.has(s.toLowerCase())) throw missing(p); return s; };
+    const fsx = {
+      started,
+      native: (p) => { const s = started(p); return [...known].includes(s.toLowerCase()) ? `C${s.slice(1)}` : s; },
+      stat: (p) => { if (!known.has(path.win32.resolve(p).toLowerCase())) throw missing(p); return { isFile: () => false }; },
+      read: (p) => { throw missing(p); },
+    };
+    const o = { env: { HOME: 'C:\\Users\\u' }, platform: 'win32', fsx };
+    const trust = require(path.join(root, 'src', 'engines', 'claude', 'trust.js'));
+    const asGiven = 'c:\\w\\work-corpus\\alpha';
+    eq(Object.keys(trustRecord([asGiven], o)).sort(), ['C:/w/work-corpus/alpha', 'c:/w/work-corpus/alpha'],
+      'on Windows the generator records the window\'s folder under its real path and under the path VS Code gives, the drive letter in either case, which is where Claude Code\'s panel starts its program');
+    eq(Object.keys(trustRecord([asGiven], o)).sort(), [...trust.folderTrust(asGiven, o).keys].sort(), 'those are the keys Agent Tower reads and writes the folder\'s trust under');
   }
 
   /* ---------- list state ---------- */
