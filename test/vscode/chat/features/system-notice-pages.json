@@ -1,0 +1,11 @@
+{
+  "id": "system-notice-pages",
+  "what": "Every chat page, Claude Code's, Codex's, Antigravity's and OpenCode's, says its Notification.permission to the core, which lists it as a page that can put up the notifications of the operating system (agentTower.systemNotifications), and puts one up with the title and words the core sends",
+  "steps": [
+    "system-notice-pages"
+  ],
+  "looks": [],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

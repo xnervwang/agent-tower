@@ -1671,6 +1671,13 @@ function start(context, log, gate, channel, core) {
     /* Every chat page asks over its message box which features may add to the agent's context, once the first message
        sent from any chat page of the window puts the ask up (src/host/token-ask.js, src/token-choice.js pageAsk). */
     panel.onDidDispose(require('./src/host/token-ask').page(core && core.tokenAsk, { post: (m) => chat.post(m), webview: panel.webview, raises: () => tokenAskOn }));
+    /* Every chat page, of any agent, in a tab or the side bar, is one that can put up the core's notifications of the
+       operating system while no VS Code window has the focus (src/system-notices.js); VS Code keeps a hidden one
+       alive (src/host/trust-gate.js). */
+    if (core && core.systemNotices && typeof core.systemNotices.link === 'function') {
+      panel.onDidDispose(core.systemNotices.link({ post: (m) => chat.post(m), webview: panel.webview,
+        from: `${panel.inSidebar === true ? 'the side bar' : 'a tab'} of ${conv.engine || 'a'} chat` }));
+    }
     /* Every chat page shows the scheduled tasks that send their prompt to its conversation: whether its agent map has
        their section, and a card over the message box for each a model made or changed (src/host/scheduled-page.js). */
     panel.onDidDispose(scheduledPage.page(core && core.scheduledTasks, { key: taskKey, post: (m) => chat.post(m), webview: panel.webview }));

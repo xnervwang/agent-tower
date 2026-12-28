@@ -1,0 +1,13 @@
+{
+  "id": "system-notifications",
+  "what": "agentTower.systemNotifications: while no VS Code window has the focus, a page of the window puts up a notification of the operating system for a conversation that starts to wait, with its title and Claude Code's words for the agent; a click brings the conversation to the front; it is taken down once a window has the focus, which then shows its own notification as before; none with the page's permission anything but granted or with the setting off",
+  "steps": [
+    "notify-system"
+  ],
+  "looks": [],
+  "settings": [
+    "agentTower.systemNotifications"
+  ],
+  "commands": [],
+  "views": []
+}

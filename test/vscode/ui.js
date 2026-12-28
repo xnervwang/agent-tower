@@ -630,8 +630,10 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
   /* The steps of this run show the stand-ins' conversations only: the chat pages' own sources would add theirs, and take
      the ids of the stand-ins of Claude Code, Codex and OpenCode. With AGENT_TOWER_CHAT_TEST_SOURCES_OFF the chat pages
      register none of them when they start, here and after every reload, so that the stand-in of Codex Plus, which
-     registers as it activates, never finds the id taken. */
-  await open('main', [SOURCE], { env: { ...env, AGENT_TOWER_CHAT_TEST_SOURCES_OFF: '1' } });
+     registers as it activates, never finds the id taken. With AGENT_TOWER_TEST_FOCUS a step can have the window report
+     no focus, or the focus, whatever the display gives it (src/views.js windowFocused); until one does, it reports
+     what VS Code says. */
+  await open('main', [SOURCE], { env: { ...env, AGENT_TOWER_CHAT_TEST_SOURCES_OFF: '1', AGENT_TOWER_TEST_FOCUS: '1' } });
   appRoot = used.appRoot = await call('return vscode.env.appRoot;');
   quietChat = true;
   await chatSources('dispose');

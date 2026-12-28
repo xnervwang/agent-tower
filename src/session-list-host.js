@@ -130,7 +130,7 @@ function startSessionList(host, opts = {}) {
       else say(`session list: the count view could not be made: ${(e && e.message) || e}`);
     }
   }
-  const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say, counter,
+  const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say, counter, notices: host.systemNotices || null,
     missed: () => { startHere().catch((e) => say(`session list: New Session: ${(e && e.message) || e}`)); } });
   keep(vscode.window.registerWebviewViewProvider(VIEW_ID, view));
   keep({ dispose: () => view.dispose() });

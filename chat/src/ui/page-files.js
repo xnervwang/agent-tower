@@ -602,6 +602,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'send-blocked.js'],
   ['media', 'side-question.js'],
   ['media', 'token-ask.js'],
+  /* The notifications of the operating system the core has a page put up (window.SystemNotices), which the
+     Conversations list loads too, before chat.js, which starts it. */
+  ['media', 'system-notices.js'],
   /* The scheduled tasks of the conversation in the agent map and over the message box, after token-ask.js, whose parts
      joined to the box it reads, and before chat.js, which makes it (window.ScheduledTasks). */
   ['media', 'scheduled-tasks.js'],

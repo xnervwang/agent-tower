@@ -20,12 +20,16 @@
 const fs = require('fs');
 const crypto = require('crypto');
 const { pageUri } = require('./page-mark');
+const systemNotices = require('./system-notices');
 
 /* The page, its style, and the drawing of one row (src/page/session-row.js), which the chat pages' history list shares. */
 const PAGE_FILES = ['session-list-page.js', 'session-list-page.css', 'session-row.js', 'session-row.css'];
 /* Each agent's colours, which the chat pages' sheets take too, from the chat pages' folder: the page's style takes
    Claude's orange from it. */
 const PALETTE = ['chat', 'media', 'palette.css'];
+/* The page's side of the notifications of the operating system, which the chat pages load too (src/system-notices.js),
+   from the same folder. */
+const NOTICES = ['chat', 'media', 'system-notices.js'];
 const MAX_LOGO_BYTES = 256 * 1024;
 const BOOT = crypto.randomBytes(8).toString('hex');
 
@@ -49,8 +53,10 @@ function logoUri(file) {
 class SessionListView {
   /* `list` is src/session-list.js's; `missed()` is called when the page answers New Session with no model to start it
      from. */
-  constructor(vscode, { list, extensionUri, say = () => {}, missed = () => {}, counter = null }) {
+  /* `notices` is src/system-notices.js's registry, which the page joins while it is in view, or null. */
+  constructor(vscode, { list, extensionUri, say = () => {}, missed = () => {}, counter = null, notices = null }) {
     this.vscode = vscode;
+    this.notices = notices;
     /* A tree view of the list's container that is never shown (package.json agentTower.sessionsCount): VS Code makes a
        webview view only once it is shown, so until the list's view is made, as after a reload with the side bar closed,
        the activity bar's count of conversations that need you is on this one; a tree view's badge reaches the bar
@@ -82,15 +88,24 @@ class SessionListView {
     const dir = vscode.Uri.joinPath(this.extensionUri, 'src', 'page');
     const [js, css, rowJs, rowCss] = PAGE_FILES.map((f) => pageUri(view.webview, vscode.Uri.joinPath(dir, f)));
     const palette = vscode.Uri.joinPath(this.extensionUri, ...PALETTE);
+    const notices = vscode.Uri.joinPath(this.extensionUri, ...NOTICES);
     /* html before options: setting options reloads the current page, which before any html is an empty one without a
        content security policy, and VS Code reports that. */
-    view.webview.html = pageHtml({ palette: String(pageUri(view.webview, palette)), js: String(js), css: String(css), rowJs: String(rowJs), rowCss: String(rowCss), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
+    view.webview.html = pageHtml({ palette: String(pageUri(view.webview, palette)), js: String(js), css: String(css), rowJs: String(rowJs), rowCss: String(rowCss),
+      noticesJs: String(pageUri(view.webview, notices)), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
     view.webview.options = { enableScripts: true, localResourceRoots: [dir, vscode.Uri.joinPath(this.extensionUri, ...PALETTE.slice(0, -1))] };
     const subs = [
       view.webview.onDidReceiveMessage((msg) => { this.receive(msg || {}).catch((e) => this.say(`session list: ${(e && e.message) || e}`)); }),
       /* Hidden, the page shows no rows: the page says again which it shows once it is back. */
       view.onDidChangeVisibility(() => { if (view.visible) { this.posted = ''; this.post(); this.list.schedule(); } else this.inView([]); }),
     ];
+    /* In view, the page can put up the notifications of the operating system; hidden, it is not there to (VS Code keeps
+       no hidden page of this view), and it says its permission again once it is back. */
+    if (this.notices) {
+      const stop = systemNotices.link(this.notices, { post: (m) => Promise.resolve(view.webview.postMessage(m)).catch(() => {}), webview: view.webview,
+        alive: () => !!view.visible, from: 'the Conversations list' });
+      subs.push({ dispose: stop });
+    }
     view.onDidDispose(() => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } if (this.view === view) { this.view = null; this.ready = false; this.inView([]); this.post(); } });
     this.list.schedule();
   }
@@ -209,7 +224,7 @@ class SessionListView {
   dispose() { try { this.sub.dispose(); } catch (_) { /* gone */ } }
 }
 
-function pageHtml({ palette = '', js, css, rowJs, rowCss, csp, nonce, boot = '' }) {
+function pageHtml({ palette = '', js, css, rowJs, rowCss, noticesJs = '', csp, nonce, boot = '' }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -222,9 +237,9 @@ ${palette ? `<link rel="stylesheet" href="${palette}">\n` : ''}<link rel="styles
 <body>
 <div id="root" class="sl-root" tabindex="0" data-boot="${boot}" data-vscode-context='{"preventDefaultContextMenuItems":true}'></div>
 <script nonce="${nonce}" src="${rowJs}"></script>
-<script nonce="${nonce}" src="${js}"></script>
+${noticesJs ? `<script nonce="${nonce}" src="${noticesJs}"></script>\n` : ''}<script nonce="${nonce}" src="${js}"></script>
 </body>
 </html>`;
 }
 
-module.exports = { SessionListView, pageHtml, logoUri, PAGE_FILES, PALETTE, MAX_LOGO_BYTES, BOOT };
+module.exports = { SessionListView, pageHtml, logoUri, PAGE_FILES, PALETTE, NOTICES, MAX_LOGO_BYTES, BOOT };

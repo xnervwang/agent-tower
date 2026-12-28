@@ -1955,6 +1955,12 @@
           "default": true,
           "markdownDescription": "Notify about conversations waiting for your permission or answer (a red dot). Needs `#agentTower.notifications.enabled#`."
         },
+        "agentTower.systemNotifications": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "While no VS Code window has the focus, get a notification from your operating system when a conversation is done or needs your answer. Follows `#agentTower.notifications.enabled#`, `#agentTower.notifications.waiting#` and `#agentTower.notifications.finished#`."
+        },
         "agentTower.webviewRequestLimit": {
           "type": "string",
           "scope": "application",
