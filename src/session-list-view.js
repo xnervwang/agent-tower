@@ -184,12 +184,20 @@ class SessionListView {
         const w = typeof list.accountWaiting === 'function' ? await list.accountWaiting(sourceId, i) : undefined;
         if (w && typeof w === 'object' && w.usageDialog) this.tell({ type: 'usageDialog', view: w.usageDialog, seq, waiting: true });
         const r = await list.accountLink(sourceId, i);
-        if (r && typeof r === 'object' && r.usageDialog) this.tell({ type: 'usageDialog', view: r.usageDialog, seq });
-        else if (w && w.usageDialog) this.tell({ type: 'usageDialog', seq, close: true });
+        if (r && typeof r === 'object' && r.usageDialog) {
+          /* The link this dialog was opened by, for its Open session to fix. */
+          if (seq === this.usageSeq) this.usageOpened = { seq, link: r.link };
+          this.tell({ type: 'usageDialog', view: r.usageDialog, seq });
+        } else if (w && w.usageDialog) this.tell({ type: 'usageDialog', seq, close: true });
         return r;
       }
-      /* Open session to fix in the dialog drawn in place: the link's own command (session-list.js accountOpen). */
-      case 'accountOpen': return typeof list.accountOpen === 'function' ? list.accountOpen(str(msg.sourceId), Number.isInteger(msg.i) ? msg.i : -1) : undefined;
+      /* Open session to fix in the dialog drawn in place, `seq` the View details it was opened by: the link kept for that
+         dialog when it is the last one opened (session-list.js accountOpen); nothing for any other. */
+      case 'accountOpen': {
+        const o = this.usageOpened;
+        if (!o || msg.seq !== o.seq || o.seq !== this.usageSeq || typeof list.accountOpen !== 'function') return undefined;
+        return list.accountOpen(o.link);
+      }
       case 'noticeAction': return list.noticeAction(str(msg.sourceId), Number.isInteger(msg.i) ? msg.i : -1);
       /* Keep, Delete Now or Open on the line of a temporary conversation counting down. */
       case 'tempAction': return ['keep', 'deleteNow', 'open'].includes(msg.act) ? list.tempAction(str(msg.key), msg.act) : undefined;

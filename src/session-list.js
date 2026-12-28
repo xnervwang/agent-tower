@@ -2382,19 +2382,25 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (!inPlace) { run(); return undefined; }
     return Promise.resolve(vscode.commands.executeCommand(inPlace, ...args)).then((r) => {
       const view = r && typeof r === 'object' && r.view && typeof r.view === 'object' ? r.view : null;
-      if (view) return { usageDialog: view };
+      /* `link`: the link the dialog was opened by, which its Open session to fix runs (accountOpen). */
+      if (view) return { usageDialog: view, link: { command, args } };
       run();
       return undefined;
     }, (err) => { failed(err); run(); return undefined; });
   }
 
-  /* The link's own command, with what it names: Open session to fix in the dialog drawn in place runs it, which opens the
-     Account and usage of the conversation's chat page, whose Fix sends the fix there, as Claude Code's session list
-     opens the session's own dialog. */
-  function accountOpen(sourceId, i) {
-    const l = linkOf(sourceId, i);
-    if (!l) return undefined;
-    return Promise.resolve(vscode.commands.executeCommand(l.command, ...l.args)).catch((err) => say(`session list: ${l.command}: ${(err && err.message) || err}`));
+  /* Open session to fix in the dialog drawn in place: `link`, the link the dialog was opened by (accountLink), not the
+     one at its place in the list now, which may be Log out or another conversation's. It opens the Account and usage
+     of that conversation's chat page, whose Fix sends the fix there, as Claude Code's session list opens the session's
+     own dialog; a link whose dialog is not drawn in place runs nothing. */
+  function accountOpen(link) {
+    const command = link && typeof link.command === 'string' ? link.command : '';
+    if (!IN_PLACE[command]) return undefined;
+    const args = Array.isArray(link.args) ? link.args : [];
+    return Promise.resolve(vscode.commands.executeCommand(command, ...args)).then((r) => {
+      if (r === false) tell('That conversation could not be opened to show its Account and usage.');
+      return r;
+    }, (err) => say(`session list: ${command}: ${(err && err.message) || err}`));
   }
 
   /* ── refreshing ── */
