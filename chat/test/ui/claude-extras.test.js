@@ -248,7 +248,8 @@ test('the changes button counts as Claude Code\'s panel does, and its tooltip sa
   assert.equal(X.changesButton(null), null);
   const b = X.changesButton({ count: 2, added: 20, removed: 1 });
   assert.deepEqual({ ...b }, { files: '', added: '+20', removed: '−1', label: 'Review changes: 2 files, 20 lines added, 1 line removed',
-    title: 'Review changes: 2 files, 20 lines added, 1 line removed. Leaves out files changed only by shell commands, and may miss others.' });
+    title: 'Review changes: 2 files, 20 lines added, 1 line removed. May miss some files, mainly those changed by shell commands, and may include changes made outside this session.',
+    description: 'May miss some files, mainly those changed by shell commands, and may include changes made outside this session.' });
   assert.deepEqual([X.changesButton({ count: 1, added: 1234, removed: 0 }).added, X.changesButton({ count: 1, added: 12345, removed: 0 }).added], ['+1.2k', '+12k']);
   assert.equal(X.changesButton({ count: 1, added: 0, removed: 0 }).files, '1 file', 'a file whose lines did not move shows how many files');
 });
@@ -262,6 +263,8 @@ test('the button sits after the spacer, shows +N and −M, and opens the changes
   assert.equal(btn.hidden, false);
   assert.deepEqual([texts(btn, 'n-add')[0], texts(btn, 'n-del')[0]], ['+3', '−2']);
   assert.match(btn.title, /^Review changes: 3 files, 3 lines added, 2 lines removed\./);
+  assert.equal(btn.getAttribute('aria-description'), 'May miss some files, mainly those changed by shell commands, and may include changes made outside this session.',
+    'what the counts may leave out is the button\'s description, as the panel gives it');
   btn.fire('click');
   assert.deepEqual(p.posted.filter((m) => m.type === 'claudeReview'), [{ type: 'claudeReview' }]);
   p.cl.onMessage({ type: 'claudeChanges', count: 0, added: 0, removed: 0 });
