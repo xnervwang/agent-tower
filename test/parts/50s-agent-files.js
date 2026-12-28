@@ -24,7 +24,7 @@
  * and goes to the trash, or with none in the window (VS Code's file service refusing useTrash) to Agent Tower's, and
  * with neither deletes nothing; Reveal in Folder, not in a remote window; Copy Path; Refresh and the view being shown
  * read the folders again; Restricted Mode changes nothing. And the manifest: the activity bar container with the
- * library codicon, its view, the commands and their menus.
+ * book icon (images/agent-files.svg), its view, the commands and their menus.
  */
 const fs = require('fs');
 const path = require('path');
@@ -384,8 +384,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const c = pkg.contributes;
   const box = c.viewsContainers.activitybar.find((x) => x.id === 'agentTowerAgentFiles');
-  eq([box && box.icon, (c.views.agentTowerAgentFiles || []).map((x) => [x.id, x.when, x.name === box.title])], ['$(library)', [[V.VIEW_ID, '!agentTower.alone', true]]],
-    'the activity bar has a container of its own with the library codicon, holding the view alone, titled as the container so the side bar names it once');
+  eq([box && box.icon, (c.views.agentTowerAgentFiles || []).map((x) => [x.id, x.when, x.name === box.title])], ['images/agent-files.svg', [[V.VIEW_ID, '!agentTower.alone', true]]],
+    'the activity bar has a container of its own with its book icon, images/agent-files.svg, holding the view alone, titled as the container so the side bar names it once');
   const declared = new Set(c.commands.map((x) => x.command));
   eq(Object.values(V.COMMANDS).filter((id) => !declared.has(id)), [], 'every command of the view is declared');
   const title = c.menus['view/title'].filter((m) => m.when === `view == ${V.VIEW_ID}`).map((m) => [m.command, m.group]);

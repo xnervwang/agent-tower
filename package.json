@@ -796,7 +796,7 @@
         {
           "id": "agentTowerAgentFiles",
           "title": "Agent Tower - Agent Files",
-          "icon": "$(library)"
+          "icon": "images/agent-files.svg"
         },
         {
           "id": "agentTowerChat",
