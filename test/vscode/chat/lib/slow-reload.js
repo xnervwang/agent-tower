@@ -137,7 +137,9 @@ async function run(t) {
         const has = m ? lines.filter((l) => HAS_IT(m[1]).test(l)).length : 0;
         return m && has ? { op: m[1], reaching: lines.filter((l) => REACHING.test(l)).length, has } : null;
       }, 60000);
-      const left = await look(f);
+      /* The box lets the message go once the page has the panel's word that it was taken (sendTaken), which comes some
+         time after the host has it: read the box once it is empty, or after 10 s as it is then. */
+      const left = (await until(async () => { const l = await look(f); return l && l.box === '' ? l : null; }, 10000, 200)) || await look(f);
       check(dropped && !!kept && kept.has === 1 && left.box === '' && !/sent/.test(left.note || ''),
         'a message typed into a page whose conversation this window let go of is kept by the window until the conversation host has it: the box lets it go and the page shows no notice that it was not sent',
         { dropped, kept, page: left, log: sends().slice(-8) });
