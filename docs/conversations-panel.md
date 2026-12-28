@@ -77,9 +77,9 @@ You can switch questions and come back to what you typed. While the window stays
 
 The box clears once the conversation has your answer as a message, unless you've changed the text since sending it. If your answer was only put in the conversation's input box, it stays in the **Answer** box too.
 
-Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` on the [status line](#what-the-status-line-says). If the list is visible, it stays on screen and you see the same message above the `Your answers` heading. If no answers are listed, you see the message under the `Row N` line.
+Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` on the [status line](#what-the-status-line-says). If the list is visible, it stays on screen with the same message above the `Your answers` heading; the message appears under the `Row N` line when no answers are listed.
 
-If the row asks the same question again later, **Answer** treats it as a new one: the status line no longer says what happened to your last answer. As with a different question, the list starts empty and shows answers sent since the row asked it this time. If the question repeats while an answer is still on its way, that answer stays in the list.
+If the row asks the same question again later, **Answer** treats it as a new one: the status line no longer says what happened to your last answer. As with a different question, the list starts empty and shows answers sent after the row asks again. An answer already on its way at that point stays in the list.
 
 ### What the status line says
 
@@ -98,7 +98,7 @@ For a stopped conversation, the status reads `Opening the conversation. The answ
 
 ### Your answers
 
-You see `Your answers` below `Row details` and above the answer box when there's at least one answer to this question. The oldest answer is at the top and the newest at the bottom. After about six lines, you can scroll the list without moving the answer box; in a short panel, the list scrolls after fewer lines because it takes up at most 30% of the view's height.
+When the question has at least one answer, you see `Your answers` between `Row details` and the answer box. The oldest answer is at the top and the newest at the bottom. After about six lines, you can scroll the list without moving the answer box. The list takes up at most 30% of the view's height, so fewer lines fit in a short panel before you need to scroll.
 
 The line above each answer's text shows the time and what happened to the answer. Times are in your time zone, as on the status line.
 
@@ -181,7 +181,7 @@ If the conversation leaves the list, its last brief stays open with the message 
 
 ## Restricted Mode
 
-In an untrusted workspace, you can read questions in **Answer**, but you can't send answers. You'll see `Restricted Mode: this window does not send answers. Trust the workspace to send one.` The box and **Send** are disabled. Suggestions from a supervisor don't appear in the box. **Answer** doesn't read the answers other windows sent in this mode, so `Your answers` shows only answers sent from this window.
+In an untrusted workspace, you can read questions in **Answer**, but you can't send answers. You'll see `Restricted Mode: this window does not send answers. Trust the workspace to send one.` The box shows no suggestions from a supervisor and is disabled along with **Send**. **Answer** doesn't read the answers other windows sent in this mode, so `Your answers` shows only answers sent from this window.
 
 Once you trust the workspace, you can use **Answer** without reloading the window. See [Restricted Mode](known-limits.md#restricted-mode).
 
@@ -195,7 +195,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation. In Simplified Chinese, the **Resources** view is named **资源** and its buttons' tooltips are in Chinese, but its items and messages stay in English.
 
-A conversation added by another extension has a brief, and takes a supervisor's suggested answers, only if that extension supports them. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
+A conversation added by another extension can have a brief and receive suggested answers from a supervisor. You get each feature only if that extension supports it. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 
 Agent Tower keeps one file per answer in `~/.agent-work-plan/answer-log`, in your home folder on the machine where it runs. Each file identifies the conversation, row and question and records your answer's text, when you sent it and what happened to it. On macOS and Linux, only your user account can read the folder. Nothing from these files is sent anywhere else. A Remote-SSH window keeps the files on the remote machine and shares the list only with [windows connected to that machine](known-limits.md#vs-code-windows-on-one-machine). For each of the 200 questions you answered most recently, Agent Tower keeps the latest 100 answers. Each answer stays for up to 30 days. When no row asks a question anymore, Agent Tower removes that question's answers a day after you sent the last one.
 
