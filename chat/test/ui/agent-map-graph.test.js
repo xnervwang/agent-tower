@@ -549,3 +549,9 @@ test('a conversation whose changes overlap others has an overlap badge last on i
   const zme = zh.cards.find((c) => zh.nodes[c.id].kind === 'me');
   assert.match(last(zme).tip, /^\u6539\u52a8\u548c\u53e6\u5916 2 \u4e2a\u5bf9\u8bdd\u91cd\u53e0\n/);
 });
+
+test("an Agent Tower scheduled task's card is titled with its number before its name", () => {
+  const schedules = [{ key: 'schedule:1', kind: 'schedule', name: 'Nightly', number: 3 }, { key: 'schedule:2', kind: 'schedule', name: 'Old one' }];
+  const r = G.build({ map: { schedules }, links: { rows: [] }, me: {} });
+  assert.deepStrictEqual(byKind(r, 'timer').map((c) => c.title), ['#3 Nightly', 'Old one']);
+});

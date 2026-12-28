@@ -36,7 +36,7 @@
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, openDependencyGraph, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title },
- *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
+ *               dropFiles { paths }, dropHint, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
  *               openPasted { text }, viewsKept { views }, slowKey { kind, ms, rows }, keyTimes { id, on, slowMs, total, size,
  *               count, median, p95, slow, slowest }, focusFoldToggled { event, expanded, tool_call_count, hidden_step_count,
@@ -4638,7 +4638,17 @@
   const TA = window.TokenAsk ? window.TokenAsk.create({ api, el, icon, dock, form }) : null;
   /* Agent Tower's scheduled tasks that send their prompt to this conversation, on every page: whether the agent map
      shows their section, and a card over the message box for each a model made or changed (scheduled-tasks.js). */
-  const ST = window.ScheduledTasks ? window.ScheduledTasks.create({ api, el, dock, form, joined: window.TokenAsk ? window.TokenAsk.JOINED : [] }) : null;
+  /* The name this page's mode menu gives mode option value `value`, for the permission mode a scheduled task keeps
+     (src/schedules/permission.js optionOf), '' for none: Claude Code's in the panel's words; 'unasked', which only an
+     OpenCode task's gives, for OpenCode's prompts off, as the menu's Bypass permissions, which it lists only while they
+     are off; another agent's as its menu lists them. */
+  const modeName = (value) => {
+    if (AGENT === 'Claude Code') { const m = C.claudeModes([{ value }])[0]; return (m && m.name) || ''; }
+    if (value === 'unasked') return C.permissionModes(null, false, true).entries[0].name;
+    const o = optionSels.mode && optionSels.mode.options ? Array.from(optionSels.mode.options).find((x) => x.value === value) : null;
+    return o ? o.textContent : '';
+  };
+  const ST = window.ScheduledTasks ? window.ScheduledTasks.create({ api, el, dock, form, joined: window.TokenAsk ? window.TokenAsk.JOINED : [], modeName }) : null;
   /* That card, and the other cards over the message box that ask about a setting, out of the page while a request waits
      on it (media/dock-yield.js). A request coming or going places the box over the context ring again (asksChanged,
      set where the box is made). */
@@ -15846,6 +15856,8 @@
     if (began) MST.paint(entry.outPre, began, monitorLinks(entry));
   }
   bgEl.addEventListener('toggle', () => {
+    /* The rail goes under the map's shade while the map is open (claude-menu-look.css). */
+    if (rail) rail.toggleAttribute('data-under-shade', bgEl.open);
     if (!bgEl.open) {
       if (soloOpen) { soloOpen = false; drawMap(); }
       setMapTicker();
@@ -16671,13 +16683,15 @@
   /* On a Codex page a request waiting with its card shown takes the message box's place, as on Codex's own page: an
      approval with its card open (codex-chrome.js approvalCovers), a question's card over the box until it goes from
      there (questionCovers, dockAsk), and Implement this plan?. The bar is marked while one does, and codex-chrome.css takes the box out of the page with
-     what it holds kept, until the request is answered, here or elsewhere, or its card is folded or put away. The
+     what it holds kept, until the request is answered, here or elsewhere, or its card is folded or put away. The log
+     carries the same mark, so that the sheet can stand the request at the log's foot without a :has() on the body. The
      context ring leaves the page with the box, and the box opened over the ring closes in the same frame, since the
      pointer that opened it is no longer on the ring. */
   function coverBox() {
     const CHR = window.CodexChrome;
     const on = CHR.approvalCovers(openPermission()) || CHR.questionCovers(dockedCard()) || !implementBox.hidden;
     if (on !== bottom.hasAttribute(CHR.APPROVAL_COVERS)) bottom.toggleAttribute(CHR.APPROVAL_COVERS, on);
+    if (on !== log.hasAttribute(CHR.APPROVAL_COVERS)) log.toggleAttribute(CHR.APPROVAL_COVERS, on);
     if (on && !ctxBox.hidden) closeCtxBox();
   }
 
@@ -18006,6 +18020,8 @@
     paintModePill();
     if (!modeMenu.hidden) renderModeMenu();
     paintTurnControls();
+    /* A scheduled task's card names its permission mode as the mode menu does now. */
+    if (ST) ST.rename();
   }
 
   /* ---------- the mode pill's menu ---------- */
@@ -18615,7 +18631,8 @@
      counts these too. An image left out says why in `more`, the sentences of the files being added, or on its own.
      A sketch (media/sketch.js) comes with `opts`: `sketch`, what its editor keeps, goes with the image, a sketch opened
      again from its card takes the place of image `replace` there, keeping its id and not counting against the limit,
-     and `added()` is called once the image is in. */
+     and `added()` is called once the image is in. `settled(ok)`, when given, is called once the image is in (true) or
+     left out (false). */
   let imagesReading = 0;
   /* The bytes of the images going with the message and of those being read, which the limit of the message as a whole
      counts (caps.attachBytes), but for image `except`, the one a sketch takes the place of. */
@@ -18627,7 +18644,8 @@
      together (C.documentFits). */
   const messageRoom = () => ({ images: imageBytes(), max: caps.attachBytes });
   function addImageFile(file, more, opts = {}) {
-    const say = (s) => { if (Array.isArray(more)) more.push(s); else leftOutLater(s); };
+    const settled = opts && typeof opts.settled === 'function' ? opts.settled : () => {};
+    const say = (s) => { if (Array.isArray(more)) more.push(s); else leftOutLater(s); settled(false); };
     const swap = opts && opts.replace != null && images.some((i) => i.id === opts.replace);
     if (!caps.images) { say('This agent does not accept images.'); return; }
     if (!swap && images.length + imagesReading >= MAX_IMAGES) { say(`A message can have at most ${MAX_IMAGES} images.`); return; }
@@ -18640,18 +18658,19 @@
     if (!swap) imagesReading++;
     imagesReadingBytes.push(file.size);
     const read = () => { imagesReadingBytes.splice(imagesReadingBytes.indexOf(file.size), 1); };
-    reader.onerror = () => { if (!swap) imagesReading--; read(); leftOutLater(`${file.name || 'That file'} could not be read as an image.`); };
+    reader.onerror = () => { if (!swap) imagesReading--; read(); leftOutLater(`${file.name || 'That file'} could not be read as an image.`); settled(false); };
     reader.onload = () => {
       if (!swap) imagesReading--;
       read();
       const img = C.imageOfDataUrl(reader.result);
-      if (!img) { leftOutLater(`${file.name || 'That file'} could not be read as an image.`); return; }
+      if (!img) { leftOutLater(`${file.name || 'That file'} could not be read as an image.`); settled(false); return; }
       const at = swap ? images.findIndex((i) => i.id === opts.replace) : -1;
       const item = { id: at >= 0 ? images[at].id : ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result,
         ...(opts && opts.sketch ? { sketch: opts.sketch } : {}) };
       if (at >= 0) images[at] = item; else images.push(item);
       renderAttachments();
       if (opts && typeof opts.added === 'function') opts.added();
+      settled(true);
     };
     reader.readAsDataURL(file);
   }
@@ -18664,31 +18683,33 @@
   /* Whether a Codex page's box already holds the file `name` with base64 `data`, as a copy dropped or pasted before or
      as the file a card names (CM.sameAsCard). */
   const heldAlready = (name, data) => (documents.some((d) => d.name === name && d.data === data) ? Promise.resolve(true) : CM.sameAsCard(name, data));
-  /* Reads `file` into a card. */
-  function addDocument(file, kind, refused) {
+  /* Reads `file` into a card; `settled(ok)`, when given, is called once it is in or already there (true) or left out
+     (false). */
+  function addDocument(file, kind, refused, settled = () => {}) {
     const name = String(file.name || 'Document').slice(0, 200);
-    if (!file.size) { refused.empty.push(name); return; }
+    if (!file.size) { refused.empty.push(name); settled(false); return; }
     const over = C.documentFits(file.size, heldDocuments(), messageRoom());
-    if (over) { refused[over].push(name); return; }
+    if (over) { refused[over].push(name); settled(false); return; }
     const reader = new FileReader();
     documentsReading.push(file.size);
     const done = () => { documentsReading.splice(documentsReading.indexOf(file.size), 1); };
-    reader.onerror = () => { done(); leftOutLater(`Couldn’t attach ${name}. It could not be read.`); };
+    reader.onerror = () => { done(); leftOutLater(`Couldn’t attach ${name}. It could not be read.`); settled(false); };
     reader.onload = () => {
       const at = String(reader.result || '').indexOf(',');
       const data = at >= 0 ? String(reader.result).slice(at + 1) : '';
-      if (!data) { done(); leftOutLater(`Couldn’t attach ${name}. It could not be read.`); return; }
+      if (!data) { done(); leftOutLater(`Couldn’t attach ${name}. It could not be read.`); settled(false); return; }
       const keep = () => {
         const mediaType = kind === 'pdf' ? 'application/pdf' : kind === 'file' ? 'application/octet-stream' : 'text/plain';
         documents.push({ id: ++attSeq, kind, name, mediaType, data, size: file.size });
         renderAttachments();
       };
-      if (!CM) { done(); keep(); return; }
+      if (!CM) { done(); keep(); settled(true); return; }
       /* Its size counts among those being read until it is in the box or found to be there already. The box is checked
          again when the answer comes, since the same file dropped twice at once gets two answers. */
       heldAlready(name, data).then((held) => {
         done();
         if (!held && !documents.some((d) => d.name === name && d.data === data)) keep();
+        settled(true);
       });
     };
     reader.readAsDataURL(file);
@@ -18697,9 +18718,17 @@
      an image, a PDF or a text file as a card where the agent takes them, and a file of another type whose start reads
      as text as a text file. Any other file goes as it is only where the agent takes files of every type (`anyFile`: a
      Codex page, which takes every file "+" takes). The rest is named in the banner with those that are empty or too
-     large. */
-  async function addFiles(list) {
+     large. Files dropped (`dropped`) are named to a screen reader once those that went in are read, as Claude Code's
+     panel names them (C.attachedWords). */
+  async function addFiles(list, { dropped = false } = {}) {
     const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], overMessage: [], more: [] };
+    const reads = [];
+    /* The settled() of a file of `name` being read, which marks it in when it goes in. */
+    const read = (name) => {
+      let settled = () => {};
+      reads.push(new Promise((resolve) => { settled = (ok) => resolve(ok ? name : ''); }));
+      return settled;
+    };
     for (const file of Array.from(list || [])) {
       if (!file) continue;
       let kind = C.attachKind(file.type, file.name);
@@ -18708,14 +18737,16 @@
         try { start = new Uint8Array(await file.slice(0, C.SNIFF_BYTES).arrayBuffer()); } catch (_) { start = null; }
         if (start && C.readsAsText(start)) kind = 'text';
       }
+      const name = String(file.name || '');
       if (kind === 'image' && caps.images) {
         if (!file.size) refused.empty.push(String(file.name || 'image'));
-        else addImageFile(file, leftOutEl ? refused.more : undefined);
-      } else if ((kind === 'pdf' && caps.pdf) || (kind === 'text' && caps.text)) addDocument(file, kind, refused);
-      else if (caps.anyFile) addDocument(file, 'file', refused);
+        else addImageFile(file, leftOutEl ? refused.more : undefined, { settled: read(name || 'image') });
+      } else if ((kind === 'pdf' && caps.pdf) || (kind === 'text' && caps.text)) addDocument(file, kind, refused, read(name || 'Document'));
+      else if (caps.anyFile) addDocument(file, 'file', refused, read(name || 'Document'));
       else refused.unsupported.push(String(file.name || 'a file'));
     }
     showLeftOut(C.attachRefusal(refused, takes()));
+    if (dropped && reads.length) Promise.all(reads).then((names) => { const words = C.attachedWords(names); if (words) sayToReader(words); });
   }
 
   /* On a Codex page, when a card now names a file the box already holds a copy of (dropped or pasted before), the copy
@@ -18977,17 +19008,27 @@
      Explorer or an editor tab) as @ references, which the extension makes, and image files from the system as attachments.
      VS Code hands a drag to a page in an editor tab only while Shift is held and keeps it until then, so #dropCover
      shows only while Shift is held. The cover never takes the pointer. It hides when the drag leaves the window, ends
-     or is dropped, and at the pointer's next move after a cancelled drag. */
+     or is dropped, and at the pointer's next move after a cancelled drag. A drag of files VS Code takes from the page
+     because Shift is not held (C.shiftHint) has the extension say to hold Shift ('dropHint'), as the Claude Code panel
+     says it in the side bar; here in an editor tab too. */
   const takesDrag = (dt) => {
     const k = P.dragKinds(dt && dt.types);
     return (k.files && (caps.images || caps.pdf || caps.text || caps.anyFile)) || (k.resources && caps.files);
   };
   const setCover = (on) => { if (dropCover.hidden === on) dropCover.hidden = !on; };
-  const dragMoves = (e) => { if (takesDrag(e.dataTransfer)) setCover(e.shiftKey === true); };
+  const shiftHint = C.shiftHint();
+  const dragMoves = (e) => {
+    const k = P.dragKinds(e.dataTransfer && e.dataTransfer.types);
+    shiftHint.moved({ type: e.type, shiftKey: e.shiftKey === true, relatedTarget: e.relatedTarget, files: k.files || k.resources });
+    if (takesDrag(e.dataTransfer)) setCover(e.shiftKey === true);
+  };
   document.addEventListener('dragenter', dragMoves, true);
   document.addEventListener('dragover', dragMoves, true);
-  document.addEventListener('dragleave', (e) => { if (e.relatedTarget === null) setCover(false); }, true);
-  for (const type of ['drop', 'dragend', 'mousemove']) document.addEventListener(type, () => setCover(false), true);
+  document.addEventListener('dragleave', (e) => {
+    if (e.relatedTarget === null) setCover(false);
+    if (shiftHint.left({ relatedTarget: e.relatedTarget })) api.postMessage({ type: 'dropHint' });
+  }, true);
+  for (const type of ['drop', 'dragend', 'mousemove']) document.addEventListener(type, () => { setCover(false); shiftHint.ended(); }, true);
   document.addEventListener('dragover', (e) => {
     if (takesDrag(e.dataTransfer)) e.preventDefault();
   });
@@ -19006,7 +19047,7 @@
     const files = [...(dt.files || [])];
     if (!files.length) return;
     e.preventDefault();
-    addFiles(files);
+    addFiles(files, { dropped: true });
     input.focus();
   });
 

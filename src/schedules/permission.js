@@ -46,6 +46,14 @@
  *                                        mode that names no steps is false: a
  *                                        run reads the mode its conversation is in, and pauses the task when that runs
  *                                        every tool unasked unconfirmed
+ *   optionOf(engine, mode)               { value, skip }: the value of the conversation's mode option that kept mode
+ *                                        `mode` stands for, which its page's mode menu names: Claude Code's mode itself;
+ *                                        the mode of Codex's composer whose approval settings are the kept ones
+ *                                        (MODE_SETTINGS); agy's mode, `skip` true when agy starts with
+ *                                        --dangerously-skip-permissions; for OpenCode 'unasked', its prompts off, which
+ *                                        its page's menu shows as one entry of its own (chat/media/composer.js
+ *                                        permissionModes). `value` is '' where the words stand for no one mode: OpenCode's
+ *                                        asks is any of the modes its page offers then, and Codex settings no mode has
  *
  * No editor API here.
  */
@@ -151,4 +159,28 @@ function startsUnasked(engine, mode, opts = {}) {
   return false;
 }
 
-module.exports = { read, rankOf, wider, startsUnasked, skipsPermissions, READERS, CLAUDE, CODEX_APPROVAL, CODEX_SANDBOX, OPENCODE, ANTIGRAVITY };
+function optionOf(engine, mode) {
+  const m = String(mode || '');
+  const none = { value: '', skip: false };
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  if (engine === 'claude') return has(CLAUDE, m) ? { value: m, skip: false } : none;
+  if (engine === 'opencode') return m === 'unasked' ? { value: m, skip: false } : none;
+  if (engine === 'antigravity') {
+    const f = /^mode=(\S+) skip=([01])$/.exec(m);
+    return f && has(ANTIGRAVITY, f[1]) ? { value: f[1], skip: f[2] === '1' } : none;
+  }
+  if (engine === 'codex') {
+    const f = /^approval=(\S+) sandbox=(\S+) reviewer=(\S+)$/.exec(m);
+    if (!f) return none;
+    let settings = {};
+    try { settings = require('../engines/codex/conversation').MODE_SETTINGS || {}; } catch (_) { settings = {}; }
+    const id = Object.keys(settings).find((k) => {
+      const s = settings[k];
+      return s.approvalPolicy === f[1] && CODEX_PROFILE[s.permissions] === f[2] && (s.approvalsReviewer || 'user') === f[3];
+    });
+    return id ? { value: id, skip: false } : none;
+  }
+  return none;
+}
+
+module.exports = { read, rankOf, wider, startsUnasked, skipsPermissions, optionOf, READERS, CLAUDE, CODEX_APPROVAL, CODEX_SANDBOX, OPENCODE, ANTIGRAVITY };

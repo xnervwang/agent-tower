@@ -14,7 +14,9 @@
  * The words a step sends from the page's message box itself (sendFromBox()): the page keeps them in its box until its
  * panel says it took the message, which a frame or two can show, the box taller for them and then short again. The
  * watch keeps the frames the box holds them for, and judge() leaves out what moves there in the box's part of the page
- * alone; what moves elsewhere then, and what moves in that part before or after, counts.
+ * alone; what moves elsewhere then, and what moves in that part before or after, counts. So too the log's scrollTop
+ * falling, at its end, by no more than its padding below the last row (the box's height) fell then; a fall past that,
+ * or with no such words in the box, is the log scrolled up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -132,7 +134,7 @@ function standInPage() {
     location: { protocol: 'vscode-webview:' },
     performance: { timeOrigin: 0, now: () => now },
     requestAnimationFrame: (fn) => { frames.push(fn); return frames.length; },
-    getComputedStyle: () => ({ visibility: 'visible', opacity: '1', overflowY: 'auto' }),
+    getComputedStyle: (e) => ({ visibility: 'visible', opacity: '1', overflowY: 'auto', paddingBottom: `${(e && e.pad) || 0}px` }),
     MutationObserver: class { observe() {} disconnect() {} },
     PerformanceObserver: class { constructor(cb) { this.cb = cb; } observe(o) { if (o.type === 'layout-shift') shifts = this.cb; } },
     Event: class { constructor(type) { this.type = type; } },
@@ -144,7 +146,7 @@ function standInPage() {
   const run = (fn, ...args) => JSON.parse(JSON.stringify(vm.runInContext(`(${fn})(${args.map((a) => JSON.stringify(a)).join(', ')})`, ctx)) ?? null);
   run(FW.watch, { log: '#log', maxMs: 600000 });
   return {
-    input, footer, rows, submitted: () => submitted, run,
+    input, footer, rows, log, submitted: () => submitted, run,
     frame(t) { now = t; for (const fn of frames.splice(0)) fn(t); },
     at(t) { now = t; },
     shift(t, v, nodes) { shifts({ getEntries: () => [{ startTime: t, value: v, hadRecentInput: false, sources: nodes.map((node) => ({ node, previousRect: { x: 0, y: 649, width: 289, height: 146 }, currentRect: { x: 0, y: 454, width: 289, height: 341 } })) }] }); },
@@ -182,6 +184,34 @@ test('the message box made taller by words the step sent, until the panel takes 
   assert.deepEqual(j.shiftsLeftOut, { unseen: 0, appearing: 0, ownBox: 2 });
   const mixed = FW.judge({ ...got, shifts: [...got.shifts, { t: 1060, v: 0.03, input: false, src: [{ n: 'div@i2', p: [0, 100, 289, 20], c: [0, 80, 289, 20] }, got.shifts[0].src[0]] }] }, 1000, 1400);
   assert.equal(mixed.cls, 0.034, 'a shift with a source outside the box\'s part counts though it comes while the box holds the words');
+});
+
+test('the log following its end down as the box lets go of the step\'s words has not scrolled up; a fall past the padding\'s, or with no such words, has', () => {
+  const p = standInPage();
+  /* The log's scrollTop, scrollHeight and padding below its last row (the box's height), its view 826 high. */
+  const at = (top, h, pad) => Object.assign(p.log, { scrollTop: top, scrollHeight: h, clientHeight: 826, pad });
+  at(0, 826, 105);
+  for (const t of [1000, 1016.7]) p.frame(t);
+  p.at(1020);
+  p.run(FW.sendFromBox, 'Flicker side card\nPlay: [{"type":"text","delta":"Listing the files first."}]');
+  /* As recorded on the side bar's card moment on macOS: the box taller for the script, the log following its end; then
+     the box short again once the panel took it, the log's end coming down 234 px, its scrollTop down to 0, and the
+     message's row put in in the same frame; the log at its end again in the next. */
+  at(161.3, 987, 339);
+  p.frame(1033.3);
+  p.take();
+  at(0, 956, 105);
+  p.frame(1050);
+  at(130, 956, 105);
+  p.frame(1066.7);
+  p.frame(1083.3);
+  const got = p.run(FW.take, 0);
+  assert.deepEqual(got.scroll.map((s) => [s.top, s.h, s.pb]), [[0, 826, 105], [161.3, 987, 339], [0, 956, 105], [130, 956, 105]], 'each reading has the padding below the last row');
+  assert.deepEqual(got.boxes.map((b) => [b.gone, b.to]), [[1050, 1066.7]]);
+  assert.deepEqual(FW.judge(got, 1000, 1200).back, [], 'the scrollTop fell by no more than the padding did, while the box held the step\'s words');
+  assert.equal(FW.judge({ ...got, boxes: [] }, 1000, 1200).back.length, 1, 'with no words of the step\'s in the box, the same fall counts');
+  const past = { ...got, scroll: got.scroll.map((s) => (s.t === 1050 ? { ...s, pb: 289 } : s)) };
+  assert.deepEqual(FW.judge(past, 1000, 1200).back.map((b) => [b.from, b.to, b.pb]), [[161.3, 0, [339, 289]]], 'a fall past what the padding lost counts');
 });
 
 test('words the panel takes before a frame shows them leave the box\'s stretch closed, and a later move of the box counts', () => {

@@ -89,7 +89,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     forms.open(null);
     const tab = panels[0];
     await tab.send({ type: 'save', draft: d({ engine: 'antigravity' }) });
-    eq([calls.length, tab.said[tab.said.length - 1], tab.disposed], [0, { type: 'error', text: 'Antigravity cannot start temporary conversations. Choose another agent, or Start a new conversation.' }, false],
+    eq([calls.length, tab.said[tab.said.length - 1], tab.disposed], [0, { type: 'error', text: 'Antigravity cannot start temporary conversations. Choose another agent, or Start a new conversation.', fault: true }, false],
       'a temporary task of Antigravity is not saved, and the form says why');
     await tab.send({ type: 'save', draft: d({ engine: 'claude' }) });
     eq([calls.length, calls[0] && calls[0].target.temporary, tab.disposed], [1, true, true], 'one of Claude Code is saved, temporary');

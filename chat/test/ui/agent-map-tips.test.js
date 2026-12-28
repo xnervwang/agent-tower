@@ -55,11 +55,11 @@ test('this conversation\'s card: its state and place, its engine, its rows under
 });
 
 test('another conversation\'s card: who and where it is, its state, rows doing and subagents, its latest line and when, and what it is to this conversation', () => {
-  assert.deepEqual(tipOf('Integration'), ['Integration', 'Codex · Agent Tower background', 'working · doing 2 · 1 subagents running', 'Latest, 14:25 (5m ago): Merged the half',
+  assert.deepEqual(tipOf('Integration'), ['Integration', 'Codex · Agent Tower background', 'working · doing 2 · 1 subagent running', 'Latest, 14:25 (5m ago): Merged the half',
     'Its rows that wait on this conversation:', '4. Take the map', '5. Pack the trial', 'Rows of this conversation that wait on it:', '3. Merge the page half',
     'It and this conversation wait on each other']);
   assert.deepEqual(tipOf('Plugin supervisor'), ['Plugin supervisor', 'Codex · Agent Tower background', 'doing 3', 'Leads this conversation', '3 messages from it, last 14:15']);
-  assert.deepEqual(tipOf('Managed one').slice(-2), ['This conversation supervises it', '1 of its rows wait on your answer']);
+  assert.deepEqual(tipOf('Managed one').slice(-2), ['This conversation supervises it', '1 of its rows waits on your answer']);
   /* The picture is as it was: a badge only on the conversations it supervises, whose rows the links count. */
   assert.deepEqual([item('Plugin supervisor').badges, item('Managed one').badges.map((b) => b.text)], [[], ['waits on you 1']]);
 });

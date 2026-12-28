@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The form that makes or changes a scheduled task, a tab in the editor area: New Scheduled Task, or Edit "<name>" for a
- * task of the view. It is a tab rather than a run of input boxes because a prompt runs to several lines and the user
- * should see, while choosing the times, when the task will run next; and it keeps what was typed while the user looks
- * at another tab.
+ * The form that makes or changes a scheduled task, a tab in the editor area: New Scheduled Task, or Edit #<number>
+ * "<name>" for a task of the view (words.js labelOf; the name alone for one that holds no number). It is a tab rather
+ * than a run of input boxes because a prompt runs to several lines and the user should see, while choosing the times,
+ * when the task will run next; and it keeps what was typed while the user looks at another tab.
  *
  * Its fields: the name; the conversation it sends the prompt to, one of this machine's conversations of an agent the
  * background host runs, as the session list and the other windows' lists have them, by folder, this window's first;
@@ -346,7 +346,8 @@ function previewHtml(p) {
 
 const CHECK = 'M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14.5535 3.35831 14.5438 3.675 14.3428 3.86425L5.84277 11.8642C5.64597 12.0494 5.33756 12.0446 5.14648 11.8535L1.64648 8.35351C1.45121 8.15824 1.45121 7.84174 1.64648 7.64647C1.84174 7.45121 2.15825 7.45121 2.35351 7.64647L5.50976 10.8027L13.6572 3.13573Z';
 /* Drawn as VS Code's Settings editor draws its fields: a label over each, the input colours of the theme, a 1px focus
-   border; the checkboxes as the Supervisor panel draws them; a sub-field shows only for the choice of When it belongs to. */
+   border; the checkboxes as the Supervisor panel draws them, each in a row with its words, which its label's rule says
+   over the block a field's label is; a sub-field shows only for the choice of When it belongs to. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:12px 24px 24px;max-width:720px}
 h1{font-size:1.4em;font-weight:600;margin:4px 0 16px}
 .field{margin:0 0 14px}.field>label{display:block;font-weight:600;margin-bottom:4px}
@@ -366,7 +367,7 @@ form:not([data-preset=weekly]) .p-weekly-only{display:none}
 form:not([data-target=new]) .p-new,form[data-target=new] .p-conversation{display:none}
 form[data-temp=true] .p-kept,form:not([data-temp=true]) .p-temp{display:none}
 #folder,#engine,#model,#effort,#mode{width:100%}
-.check{display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:6px}.check+.hint,.hint.why{margin-left:26px}
+.field>label.check{display:flex;align-items:center;gap:8px;cursor:pointer;margin:6px 0 0}.check+.hint,.hint.why{margin-left:26px}
 input[type=checkbox]{appearance:none;box-sizing:border-box;position:relative;flex:0 0 auto;width:18px;height:18px;margin:0;border:1px solid var(--vscode-checkbox-border);border-radius:3px;
 background:var(--vscode-checkbox-background);color:var(--vscode-checkbox-foreground);cursor:pointer}
 input[type=checkbox]:checked::before{content:'';position:absolute;left:0;top:0;width:16px;height:16px;background:currentColor;clip-path:path('${CHECK}')}
@@ -452,9 +453,15 @@ form.addEventListener('change', changed);
 form.addEventListener('submit', (e) => { e.preventDefault(); if (busy) return; setBusy(true); vscode.postMessage({ type: 'save', draft: draftOf() }); });
 document.getElementById('cancel').addEventListener('click', () => vscode.postMessage({ type: 'cancel' }));
 document.getElementById('reopen').addEventListener('click', () => vscode.postMessage({ type: 'reopen' }));
+/* Whether the error shown says what the fields lack, which the next times that come back with each change say again,
+   so that it goes once they lack nothing. Another (a refusal, a conflict) stays until Create or Save is pressed. */
+let fault = false;
 window.addEventListener('message', (e) => {
   const m = e.data || {};
-  if (m.type === 'preview') document.getElementById('preview').innerHTML = m.html;
+  if (m.type === 'preview') {
+    document.getElementById('preview').innerHTML = m.html;
+    if (fault && typeof m.fault === 'string') { document.getElementById('error').textContent = m.fault; fault = !!m.fault; }
+  }
   else if (m.type === 'titles' && targetBox && m.titles && typeof m.titles === 'object') {
     for (const o of targetBox.options) if (typeof m.titles[o.value] === 'string') o.textContent = m.titles[o.value];
   }
@@ -465,6 +472,7 @@ window.addEventListener('message', (e) => {
     const el = document.getElementById('error');
     el.textContent = m.text;
     el.className = m.type === 'conflict' ? 'error notice' : 'error';
+    fault = m.type === 'error' && m.fault === true;
     document.getElementById('reopen').hidden = m.type !== 'conflict';
     setBusy(false);
   }
@@ -527,7 +535,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
       }
     } else if (!startsNew(start.target) && !list.some((c) => c.key === start.target)) start.target = '';
     const findChoice = (k) => list.find((c) => c.key === k) || (missing && missing.key === k ? missing : null);
-    const title = task ? `Edit "${String(task.name || 'Untitled task')}"` : 'New Scheduled Task';
+    const title = task ? `Edit ${require('./words').labelOf(task.name, item.number)}` : 'New Scheduled Task';
     const panel = vscode.window.createWebviewPanel(FORM, title, { viewColumn: vscode.ViewColumn ? vscode.ViewColumn.Active : 1, preserveFocus: false },
       { enableScripts: true, retainContextWhenHidden: true });
     const entry = { panel, task, revision: task ? Number(task.revision) || 0 : 0, list };
@@ -539,10 +547,15 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
         crypto.randomBytes(16).toString('hex'), panel.webview.cspSource);
     };
     const post = (m) => { try { panel.webview.postMessage(m); } catch (_) { /* closed */ } };
-    const save = async (d) => {
+    /* What the fields `d` lack for a task, '' for nothing (draftError), and the conversation they choose. */
+    const faultOf = (d) => {
       const choice = startsNew(d.target) ? null : findChoice(String(d.target || ''));
-      const why = draftError(d, { choice, now: now(), folders: places.map((f) => f.path).concat(startsNew(start.target) && start.folder ? [start.folder] : []), agents });
-      if (why) { post({ type: 'error', text: why }); return; }
+      return { choice, why: draftError(d, { choice, now: now(), folders: places.map((f) => f.path).concat(startsNew(start.target) && start.folder ? [start.folder] : []), agents }) };
+    };
+    const save = async (d) => {
+      const { choice, why } = faultOf(d);
+      /* `fault`: the page says it again as the fields change, and no more once they lack nothing. */
+      if (why) { post({ type: 'error', text: why, fault: true }); return; }
       const next = taskOf(d, choice);
       const patch = task ? patchOf(task, next) : null;
       if (task && !Object.keys(patch).length) { panel.dispose(); return; }
@@ -571,7 +584,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
         if (msg.type === 'ready') { if (!zone && zoneOk(msg.zone)) zone = msg.zone; return; }
         if (msg.type === 'cancel') { panel.dispose(); return; }
         const d = msg.draft && typeof msg.draft === 'object' ? draftFrom(msg.draft) : null;
-        if (msg.type === 'preview' && d) { post({ type: 'preview', html: previewHtml(previewOf(d, { now: now(), readerZone: zone })) }); return; }
+        if (msg.type === 'preview' && d) { post({ type: 'preview', html: previewHtml(previewOf(d, { now: now(), readerZone: zone })), fault: faultOf(d).why }); return; }
         if (msg.type === 'choices' && typeof msg.engine === 'string' && agents.some((a) => a.engine === msg.engine)) { post(Object.assign({ type: 'choices' }, choicesHtml(await newChoices(msg.engine)))); return; }
         if (msg.type === 'save' && d) { await save(d); return; }
         if (msg.type === 'reopen' && task) {

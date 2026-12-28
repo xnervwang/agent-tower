@@ -30,6 +30,8 @@ const KEPT = Object.freeze({
   'chat/media/agent-map-graph.js ENGINE_NAMES': "each agent's name by its engine or source id, which the agent map's hovers say of a card, in a page script the chat page loads and its tests load alone, neither of which loads the registry",
   'chat/media/plan-bar.js LEAD_COLOR': "the colour of a supervisor's label by its lead's source id, each palette.css's variable with its colour as the fallback: a copy of shared/page/plan-bar.js",
   'shared/page/plan-bar.js LEAD_COLOR': "the colour of a supervisor's label by its lead's source id, each palette.css's variable with its colour as the fallback, in a page script every package's pages load and none of which loads the registry",
+  'chat/media/plan-bar.js LEAD_DEEP': "the deeper colour of a supervisor's label by its lead's source id in a light theme, each palette.css's variable with its colour as the fallback: a copy of shared/page/plan-bar.js",
+  'shared/page/plan-bar.js LEAD_DEEP': "the deeper colour of a supervisor's label by its lead's source id in a light theme, each palette.css's variable with its colour as the fallback, as LEAD_COLOR beside it",
   'chat/src/host/known-commands.js ENGINES': 'the engines whose lists an earlier build kept in the global state in the earlier format: a record of what was written then, which a new engine has none of',
   'chat/src/host/logo.js LOGO_FILES': "each agent's logo files; the icons and colours are not in the registry yet",
   'chat/src/host/logo.js TAB_BLOCKS': "the block of Agent Tower's icon each agent's tab icon takes its colour from, or for Antigravity's the colour itself, and its letter; the icons and colours are not in the registry yet",

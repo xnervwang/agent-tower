@@ -64,7 +64,7 @@ const DOCK = (mode) => `body[data-agent="Claude Code"] #dock:has(> #composer #mo
 const BOX = (mode) => `body[data-look="panel"] #composer:has(#mode ${mode})`;
 const ACCEPT = ':is(option[value="acceptEdits"], option[value="build:auto"]):checked';
 const PLAN = 'option[value="plan"]:checked';
-const BYPASS = ':is(option[value="bypassPermissions"], option[value="build:bypass"]):checked';
+const BYPASS = 'option[value="bypassPermissions"]:checked';
 
 test("the line's edge takes its mode's colours: at rest the line's own at-rest colour, with the focus in the box its mode's", () => {
   const line = only(LINE, 'body[data-look="panel"] #dock > .trust-line');

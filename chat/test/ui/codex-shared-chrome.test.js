@@ -295,7 +295,8 @@ test("a new Codex conversation's empty page has Codex's wordmark, a line under i
   assert.match(codex, /^<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">/, 'the wordmark, its mark first');
   assert.match(codex, /d="M13\.795 23\.856/, "Codex's packed logo, as beside its conversations (src/host/logo.js logoFiles)");
   assert.match(codex, /<\/svg><span class="wordmark-name">Codex<\/span><\/div><p>Ask Codex about this project, or tell it what to change\.<\/p><div id="recent" hidden><\/div><\/div><div id="learn" hidden><\/div><template id="agentMarks">/);
-  const own = (html) => html.replace(/<div class="wordmark">[\s\S]*?<\/div><p>[^<]*<\/p>/, '');
+  /* Laid out as on the other pages; the marks the rows start with are its own (chat-panel.js ROW_MARK_SET). */
+  const own = (html) => html.replace(/<div class="wordmark">[\s\S]*?<\/div><p>[^<]*<\/p>/, '').replace(/<template id="agentMarks">[\s\S]*?<\/template>/, '<template id="agentMarks"></template>');
   assert.equal(own(codex), own(welcome('claude')), 'laid out as on the other pages');
   assert.doesNotMatch(CSS, /#welcome \{/, 'nothing hides it on a Codex page');
   const b = built('codex', { recent: async () => [{ id: 'c2', title: 'Earlier', agent: 'Codex', at: 1 }] });

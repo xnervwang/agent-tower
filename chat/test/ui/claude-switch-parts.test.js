@@ -16,7 +16,8 @@
  *   forced     with the system's forced colours: the track framed in CanvasText 1px inside its edge, the knob in
  *              CanvasText; on, the track in Highlight and the knob in HighlightText inside a ring of Highlight
  *
- * A Codex page's switches are left as they were. The rules that name a switch's parts are taken from the page's own
+ * A Codex page's switches are left as they were; with the system's colours forced they take the same system colours
+ * (media/forced-marks.css), as a knob in the text colour would otherwise be painted in the page's ground. The rules that name a switch's parts are taken from the page's own
  * sheets in the order the page loads them and stacked as the browser stacks them (importance, specificity, order), so
  * that what is asserted is the part's style on the page rather than the words of one rule.
  */
@@ -243,10 +244,18 @@ test("with the system's forced colours the track is framed in CanvasText and the
   }
 });
 
-test("a Codex page's switches are left as they were, with or without the forced colours", () => {
+test("a Codex page's switches are left as they were, and with the forced colours take the system colours", () => {
   for (const kind of ['dark', 'light', 'hc']) {
     const page = pageWith('Codex', kind);
-    for (const forced of [false, true]) {
+    for (const [where, { track, knob }] of page.all(false)) {
+      const t = styleOf(track, TRACK, { forced: true }), k = styleOf(knob, KNOB, { forced: true });
+      assert.deepEqual([t.outline, t['outline-offset'], k.background], ['1px solid CanvasText !important', '-1px !important', 'CanvasText !important'], `${kind}, ${where}, forced: off`);
+    }
+    for (const [where, { track, knob }] of page.all(true)) {
+      const t = styleOf(track, TRACK, { forced: true }), k = styleOf(knob, KNOB, { forced: true });
+      assert.deepEqual([t.background, k.background], ['Highlight !important', 'HighlightText !important'], `${kind}, ${where}, forced: on`);
+    }
+    for (const forced of [false]) {
       for (const [where, { track, knob }] of page.all(false)) {
         const t = styleOf(track, TRACK, { forced }), k = styleOf(knob, KNOB, { forced });
         assert.deepEqual([t.background, t['box-shadow'], t.outline], ['var(--vscode-input-border, var(--rule))', undefined, undefined], `${kind}, ${where}, forced ${forced}: off, the track`);

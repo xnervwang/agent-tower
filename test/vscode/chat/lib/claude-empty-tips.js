@@ -105,7 +105,7 @@ async function run(t) {
       check(k.left - s.right > NEAR && k.left - s.right <= c.chat, 'claude-empty-tips: the two caps are a little apart, clear of each other', { shift: s, tab: k, chat: c.chat });
     }
     await shot('claude-empty-tips-01-dark', { features: ['claude-empty-tips'], part: EDITOR,
-      expect: 'A new Claude Code chat tab in Dark Modern with no messages. Under the "Claude Code" wordmark with its orange starburst, a grey centred line "Press Shift Tab to switch modes", where Shift and Tab are each in a small box with a thin grey frame that is a little thicker at its foot, like two keys of a keyboard side by side. Not: "What to do first?", the words Shift and Tab without frames, a list of Recent sessions.' });
+      expect: 'A new Claude Code chat tab in Dark Modern with no messages. Under the "Claude Code" wordmark with its orange starburst, a grey centred line "Press Shift Tab to switch modes", where Shift and Tab are each in a small box with a thin grey frame that is a little thicker at its foot, like two keys of a keyboard side by side. Under the line there may be a "Recent sessions" heading over up to three rows of the folder\'s latest conversations from earlier steps, as the Claude Code panel\'s new look lists them. Not: "What to do first?", the words Shift and Tab without frames.' });
     await second.f.evaluate(readTip, { mode: 'first', key: KEY });
     await second.f.evaluate(readTip, { mode: 'back', key: KEY });
   } finally {

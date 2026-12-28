@@ -21,6 +21,7 @@
  */
 const common = require('./t3-replies-common');
 const { ROWS } = require('../helper/stand-in-turns/claude-row-dot');
+const LP = require('./log-place');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 /* How far two lengths may be apart and still be the same. */
@@ -101,7 +102,9 @@ async function run(t) {
 
       const hc = tag.startsWith('high-contrast');
       const opts = { features: ['claude-row-dot'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}. In the log, seven call rows, each with a small dot at its left on the line down the rows: "Bash ${ROWS.silent.description}" with "No output" at its right end and a filled green dot; "Bash ${ROWS.failed.description}" with a filled red dot; "Bash ${ROWS.declined.description}" with "Declined" in a small pill at its right end, "Bash ${ROWS.stopped.description}" with "Stopped" in the same pill, "Bash ${ROWS.cut.description}" with "Interrupted" in it, each of these three with a hollow ring for its dot, a thin ${hc ? 'dim' : 'grey'} circle the size of the other dots with the page showing through it; "Bash ${ROWS.interrupted.description}" with nothing at its right end and a filled red dot; "Bash ${ROWS.left.description}" with "Stopped" in the pill and a ring; then the reply "${ROWS.done}". Not: a filled red or grey dot on the declined, stopped, refused or left rows, a ring on the green or red rows, a word at the end of the "${ROWS.interrupted.description}" row, nor a ring bigger or smaller than the other dots or off their line.` };
+        expect: `A Claude Code conversation in ${name}, its log at its top: your message, then seven call rows, each with a small dot at its left on the line down the rows: "Bash ${ROWS.silent.description}" with "No output" at its right end and a filled green dot; "Bash ${ROWS.failed.description}" with a filled red dot; "Bash ${ROWS.declined.description}" with "Declined" in a small pill at its right end, "Bash ${ROWS.stopped.description}" with "Stopped" in the same pill, "Bash ${ROWS.cut.description}" with "Interrupted" in it, each of these three with a hollow ring for its dot, a thin ${hc ? 'dim' : 'grey'} circle the size of the other dots with the page showing through it; "Bash ${ROWS.interrupted.description}" with nothing at its right end and a filled red dot; "Bash ${ROWS.left.description}" with "Stopped" in the pill and a ring. The reply after them, "${ROWS.done}", can be below the view, the round jump-to-end button then over the message box. Not: a filled red or grey dot on the declined, stopped, refused or left rows, a ring on the green or red rows, a word at the end of the "${ROWS.interrupted.description}" row, nor a ring bigger or smaller than the other dots or off their line.` };
+      /* The seven rows from the log's top, wherever the step's reading moved it. */
+      await LP.logAt(c.f, 'top');
       if (tag === 'dark') await shot('claude-row-dot-01-dark', opts);
       else if (tag === 'light') await shot('claude-row-dot-02-light', opts);
       else if (tag === 'high-contrast') await shot('claude-row-dot-03-high-contrast', opts);

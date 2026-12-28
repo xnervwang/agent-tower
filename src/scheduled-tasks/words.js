@@ -41,6 +41,9 @@
  *                         asks the user about before a program may use it (src/schedules/protected-folder.js): that
  *                         macOS can ask then, naming the program the background process runs with, and that the run needs
  *                         Allow; '' for any other folder, and on other systems
+ *   labelOf(name, number) how a title or a message names a task: '#3 "Morning triage"', its number (schedules.list's
+ *                         `number`, the scheduler's) before its name in quotes; the name alone, in quotes, for a task
+ *                         that holds none; "Untitled task" for one with no name
  *
  * No editor API here.
  */
@@ -286,4 +289,9 @@ function removalText(at, now = Date.now(), lang = 'en') {
   return r.minutes(Math.ceil(left / MINUTE_MS));
 }
 
-module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, closedText, tempText, tempRunText, protectedText, frequencyOf, removalText, REASONS };
+function labelOf(name, number) {
+  const named = `"${String(name || '').trim() || 'Untitled task'}"`;
+  return Number.isSafeInteger(number) && number > 0 ? `#${number} ${named}` : named;
+}
+
+module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, closedText, tempText, tempRunText, protectedText, frequencyOf, removalText, labelOf, REASONS };

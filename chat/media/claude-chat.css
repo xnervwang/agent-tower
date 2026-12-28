@@ -387,7 +387,9 @@ body[data-look="panel"] #composer:has(#mode option[value="plan"]:checked) {
   --box-mode: var(--at-accent);
   --box-at-rest: color-mix(in srgb, var(--box-mode) 30%, var(--box-raised));
 }
-body[data-look="panel"] #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) {
+/* Claude Code's Bypass permissions alone: an OpenCode page's (build:bypass) is its build mode under OpenCode's own
+   permission rules, which a new OpenCode conversation starts in by default, and keeps the page's blue. */
+body[data-look="panel"] #composer:has(#mode option[value="bypassPermissions"]:checked) {
   --box-mode: oklch(from var(--box-error) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));
 }
 /* On a Claude Code page a button in the box with the keyboard focus takes the box's edge back to its edge at rest, as

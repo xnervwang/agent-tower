@@ -145,7 +145,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'a new task\'s form offers the agents the setting leaves on, the first of them chosen');
     await fresh.send({ type: 'choices', engine: 'codex' });
     await fresh.send({ type: 'save', draft: d({ engine: 'codex' }) });
-    eq([asked, made.length, fresh.said[fresh.said.length - 1]], [[], 0, { type: 'error', text: 'Choose the agent of the new conversation.' }],
+    eq([asked, made.length, fresh.said[fresh.said.length - 1]], [[], 0, { type: 'error', text: 'Choose the agent of the new conversation.', fault: true }],
       'an agent turned off gets no choices asked for and cannot be saved');
     forms.dispose();
     const kept = { id: 'aaaaaaaaaab6', revision: 3, name: 'Fresh start', tz: LA, schedule: { type: 'cron', cron: '3 9 * * 1-5' }, prompt: 'Look.', catchUp: true, whenClosed: true,
@@ -191,7 +191,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     forms.open(null);
     const fresh = panels[panels.length - 1];
     await fresh.send({ type: 'save', draft: d({ engine: 'antigravity' }) });
-    eq([optionsOf(fresh.webview.html), made.length, fresh.said[fresh.said.length - 1]], [['claude', 'codex', 'opencode'], 0, { type: 'error', text: 'Choose the agent of the new conversation.' }],
+    eq([optionsOf(fresh.webview.html), made.length, fresh.said[fresh.said.length - 1]], [['claude', 'codex', 'opencode'], 0, { type: 'error', text: 'Choose the agent of the new conversation.', fault: true }],
       'a new task\'s form leaves out an agent not installed, and a task of it cannot be saved');
     forms.dispose();
     const old = { id: 'aaaaaaaaaab8', revision: 2, name: 'Old start', tz: LA, schedule: { type: 'cron', cron: '3 9 * * 1-5' }, prompt: 'Look.', catchUp: true, whenClosed: false,

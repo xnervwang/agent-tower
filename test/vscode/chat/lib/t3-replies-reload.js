@@ -87,9 +87,10 @@ async function run(t) {
     check(!!alone && !alone.remark, 'the short line of an answer of its own is not a remark, though a call of its turn follows it', alone);
     common.drewCleanly(check, await c.state(), 'the turn in the host before the reload');
     await c.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; });
-    const timesOf = (rows) => rows.filter((r) => r.kind !== 'user').map((r) => `"${r.words}" ${r.time} ${r.elapsed}`).join('; ');
+    /* The times drawn: a call's row has none over it, as the Claude Code panel's new look draws it (chat-look.css). */
+    const timesOf = (rows) => rows.filter((r) => r.kind === 'reply').map((r) => `"${r.words}" ${r.time} ${r.elapsed}`).join('; ');
     await shot('t3-reload-before', { features: ['claude-reply-times', 'claude-message-recorded-time'], part: common.EDITOR,
-      expect: `A Claude Code chat tab: the message "[turn:t3-replies-reload]" at ${user ? user.time : '?'} (the time the stand-in recorded it, ${read ? Math.round((read.at - sentAt) / 1000) : '?'}s after the page sent it), then "${REMARK}" with a grey dot on the line down the left side like a call's, the call rows "Read" (README.md) and "Bash" (${BASH.description}) each with a green dot, the line "${ALONE}" with no dot, and the reply "${CLOSING}". Over each row its time and delay from the message's time: ${timesOf(before)}. No red error card.` });
+      expect: `A Claude Code chat tab: the message "[turn:t3-replies-reload]" at ${user ? user.time : '?'} (the time the stand-in recorded it, ${read ? Math.round((read.at - sentAt) / 1000) : '?'}s after the page sent it), then "${REMARK}" with a grey dot on the line down the left side like a call's, the call rows "Read" (README.md) and "Bash" (${BASH.description}) each with a green dot, the line "${ALONE}" with no dot, and the reply "${CLOSING}". Over each of the reply's words its time and delay from the message's time: ${timesOf(before)}; the Read and Bash rows start with their names, no line of times over them. No red error card.` });
 
     // L3. A reload: the page drawn again from the events the host kept.
     await reloaded();
@@ -110,7 +111,7 @@ async function run(t) {
     await c.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; });
     await shot('t3-reload-after', { features: ['claude-reply-times', 'claude-message-recorded-time'], part: common.EDITOR,
       unchanged: 'The rows of the conversation, and the time and delay over each, which must read the same as before the reload.',
-      expect: `The same chat tab after a window reload, the same rows in the same order: the message still at ${user ? user.time : '?'}, "${REMARK}" still with its grey dot on the line, "${ALONE}" still without one. Over each row the same time and delay as before: ${timesOf(after)}; none of the replies has the message's time with a delay of 0s. No red error card.` });
+      expect: `The same chat tab after a window reload, the same rows in the same order: the message still at ${user ? user.time : '?'}, "${REMARK}" still with its grey dot on the line, "${ALONE}" still without one. Over each of the reply's words the same time and delay as before: ${timesOf(after)}, and still no line of times over the Read and Bash rows; none of the replies has the message's time with a delay of 0s. No red error card.` });
   } finally {
     if (c) await c.close();
     await setting('agentTower.chat.runInBackground', false);

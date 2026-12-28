@@ -112,3 +112,13 @@ test('a switch\'s words show whole or not at all, its switch staying on the name
 test('a switch\'s words start 10px after its name, in the column of the other rows\' words', () => {
   assert.strictEqual(of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel.menu-switch:has(> .menu-desc)`)['column-gap'], '10px');
 });
+
+test('while the agent map is open the rail goes under the bar and its shade, by a mark the page sets, not a :has() on the body', () => {
+  assert.strictEqual(of(RULES, `${NOT_CODEX} #rail`)['z-index'], '21', 'over the bar otherwise');
+  assert.strictEqual(of(RULES, `${NOT_CODEX} #rail[data-under-shade]`)['z-index'], '6', 'under it while the map is open');
+  assert.doesNotMatch(CSS, /:has\(#background/, 'no rule asks the body whether the map is open');
+  const i = PAGE.indexOf("  bgEl.addEventListener('toggle', () => {");
+  assert.ok(i > 0, 'the map\'s toggle handler');
+  assert.match(PAGE.slice(i, PAGE.indexOf('\n  });\n', i)), /\n(?:\s*\/\*[^*]*\*\/\n)?\s*if \(rail\) rail\.toggleAttribute\('data-under-shade', bgEl\.open\);\n\s*if \(!bgEl\.open\) \{/,
+    'it marks the rail first, on opening and on closing');
+});

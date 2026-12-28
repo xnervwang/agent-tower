@@ -10,7 +10,10 @@
  * request leaves them (made by the model of a conversation of the window, pending, at revision 1), and has the view read
  * the list again.
  *
- * - Each waits for approval: Approve… and Reject under it, Run now and Pause greyed out.
+ * - The tasks carry no number, as a build before numbers writes them: the host numbers them 1 and 2, made at one time
+ *   and so by id, and each row shows its number before its name.
+ * - Each waits for approval: Approve… and Reject under it, Run now and Pause greyed out. The dialogs below name the
+ *   task by its number and its name (#1 "Review watch").
  * - Approve… shows a modal dialog with the whole of the task (its conversation, its times and zone, when it ends, who
  *   asked for it, its revision and its prompt); approved, the task is active, with its next run and its buttons live,
  *   and the host keeps the approval of that revision.
@@ -55,6 +58,13 @@ async function run(t) {
     const f = await k.again();
     const listed = f ? await k.until(f, (r) => !!k.row(r, yes) && !!k.row(r, no), 45000) : null;
     if (!check(!!listed, `${NAME}: the view lists both tasks the conversation's model asked for`, listed || (f && await k.read(f)))) return;
+    /* Written as a build before numbers writes them, at one time: the host numbers them 1 and 2, the lesser id first. */
+    const nums = await until(() => { const a = (store.task(yes) || {}).number, b = (store.task(no) || {}).number; return a && b ? { [yes]: a, [no]: b } : null; }, 30000, 500);
+    const want = [yes, no].sort();
+    check(!!nums && nums[want[0]] === 1 && nums[want[1]] === 2, `${NAME}: the host numbers the two tasks it found without a number 1 and 2, made at one time and so by id`, nums);
+    const numbered = nums ? await k.until(f, (r) => (k.row(r, yes) || {}).number === `#${nums[yes]}` && (k.row(r, no) || {}).number === `#${nums[no]}`, 30000) : null;
+    check(!!numbered, `${NAME}: and each row shows its number before its name`, numbered ? [k.row(numbered, yes), k.row(numbered, no)] : await k.read(f));
+    const label = (id, name) => `#${(nums || {})[id]} "${name}"`;
 
     // A1. Each waits for approval.
     const waiting = (x) => !!x && x.status === 'Waiting for your approval' && x.decide.map((b) => b.text).join() === 'Approve…,Reject'
@@ -66,16 +76,16 @@ async function run(t) {
     const rough = await k.look(f);
     check(rough.length === 0, `${NAME}: nothing of the two rows is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-approve-00-pending', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: under "ws" (this window) the tasks "Nightly sweep" and "Review watch", each with its conversation, "Waiting for your '
+      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: under "ws" (this window) the tasks "Nightly sweep" and "Review watch", each with its number (#1 or #2, lighter) before its name, its conversation, "Waiting for your '
         + 'approval" in yellow, and on the line under it Approve… (filled) and Reject side by side. Nothing cut off or overlapping.' });
 
     // A2. Approve.
     await k.act(f, yes, 'approve');
     const shown = await until(() => k.dialog(), 10000);
     const detail = shown ? shown.detail : '';
-    check(!!shown && shown.message === 'Approve the scheduled task "Review watch"?' && shown.buttons.includes('Approve') && detail.includes('When: cron "3 9 1 1 *", in UTC')
+    check(!!shown && shown.message === `Approve the scheduled task ${label(yes, 'Review watch')}?` && shown.buttons.includes('Approve') && detail.includes('When: cron "3 9 1 1 *", in UTC')
       && detail.includes('Asked for by: the model of the conversation it sends to') && detail.includes('Revision: 1') && detail.includes(PROMPT) && /Ends: \d{4}-\d\d-\d\d \d\d:\d\d UTC/.test(detail),
-    `${NAME}: Approve… shows the whole task in a modal dialog: its times and zone, when it ends, who asked for it, its revision and its prompt`, shown);
+    `${NAME}: Approve… shows the whole task in a modal dialog, named by its number and name: its times and zone, when it ends, who asked for it, its revision and its prompt`, shown);
     if (shown) await k.pressDialog('Approve');
     const approved = await k.until(f, (r) => { const x = k.row(r, yes); return !!x && !x.status && !x.decide.length && !!x.next && x.acts.every((b) => !b.disabled); }, 30000);
     const kept = store.task(yes) || {};
@@ -85,7 +95,7 @@ async function run(t) {
     // A3. Reject.
     await k.act(f, no, 'reject');
     const sure = await until(() => k.dialog(), 10000);
-    check(!!sure && sure.message === 'Reject the scheduled task "Nightly sweep"?' && sure.buttons.includes('Reject'), `${NAME}: Reject asks first`, sure);
+    check(!!sure && sure.message === `Reject the scheduled task ${label(no, 'Nightly sweep')}?` && sure.buttons.includes('Reject'), `${NAME}: Reject asks first, naming the task by its number and name`, sure);
     if (sure) await k.pressDialog('Reject');
     const rejected = await k.until(f, (r) => { const x = k.row(r, no); return !!x && x.status === 'Cancelled' && !x.decide.length; }, 30000);
     check(!!rejected && (store.task(no) || { approval: {} }).approval.state === 'rejected' && (store.state(no) || {}).status === 'cancelled',

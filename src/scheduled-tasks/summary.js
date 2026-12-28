@@ -11,7 +11,8 @@
  * last two, and only once for each such run or pause on this machine: the keys of what it told are kept in the
  * editor's global state, the latest TOLD_MAX of them.
  *
- *   summaryOf(list, told)   null, or { runs, unsuccessful, paused: [name], ids, keys }: `ids` the tasks it is about,
+ *   summaryOf(list, told)   null, or { runs, unsuccessful, paused: [label], ids, keys }: `paused` each such task as
+ *                           words.js labelOf names it (#3 "Morning triage"), `ids` the tasks it is about,
  *                           `keys` what it tells that `told` (a Set) does not have yet
  *   textOf(s)               its sentence
  *   remember(memo, keys)    adds `keys` to what is kept as told
@@ -57,7 +58,7 @@ function summaryOf(list, told = new Set()) {
     const st = item.state || {};
     if (words.statusOf(item.task, st).auto) {
       const k = `paused:${item.task.id}:${String(st.pausedReason || '')}`;
-      paused.push(String(item.task.name || '').trim() || 'Untitled task');
+      paused.push(words.labelOf(item.task.name, item.number));
       if (!told.has(k)) { keys.push(k); ids.add(item.task.id); }
     }
   }
@@ -69,7 +70,7 @@ function textOf(s) {
   if (s.runs > 0) {
     parts.push(`While you were away, scheduled tasks ran ${s.runs} time${s.runs === 1 ? '' : 's'}${s.unsuccessful ? ` and ${s.unsuccessful} did not succeed` : ''}.`);
   }
-  if (s.paused.length === 1) parts.push(`"${s.paused[0]}" paused itself.`);
+  if (s.paused.length === 1) parts.push(`${s.paused[0]} paused itself.`);
   else if (s.paused.length > 1) parts.push(`${s.paused.length} tasks paused themselves.`);
   return parts.join(' ');
 }

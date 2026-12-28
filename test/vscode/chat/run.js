@@ -948,8 +948,12 @@ async function main() {
      (lib/run-deadline.js stopLeft). */
   const stopLeft = () => deadline.stopLeft({ root, say: (line) => console.log(line) })
     .catch((e) => console.log(`  note  the processes left by this run were not looked for: ${(e && e.message) || e}`));
-  const drawn = await page.evaluate(() => ({ size: `${window.innerWidth} by ${window.innerHeight}`, version: (/Code\/([\d.]+)/.exec(navigator.userAgent) || [])[1] }))
+  const drawn = await page.evaluate(() => ({ size: `${window.innerWidth} by ${window.innerHeight}`, version: (/Code\/([\d.]+)/.exec(navigator.userAgent) || [])[1],
+    ratio: window.devicePixelRatio }))
     .catch(() => ({ size: 'of unknown size' }));
+  /* The window's pixels per CSS pixel before any step zooms it: a picture of a window zoomed in past it is taken whole
+     (lib/shot-place.js windowShot). */
+  const baseRatio = drawn.ratio > 0 ? drawn.ratio : 1;
   console.log(`  note  VS Code ${drawn.version || 'of unknown version'} on ${process.platform}-${process.arch}, its window ${drawn.size}`);
   RESULT.vscode = drawn.version || '';
   let previous = null;
@@ -972,7 +976,7 @@ async function main() {
     }
     if (NO_SHOTS) return;
     const full = path.join(shots, `${name}-full.png`);
-    await pg.screenshot({ path: full });
+    await shotPlace.windowShot(pg, full, baseRatio);
     let image = full;
     if (part) {
       const el = await pg.$(part);
@@ -1332,7 +1336,7 @@ async function main() {
       check(!!paged, 'with a chat page open, the window entry for Agent Tower gets a pageAt less than a minute old', { ownEntry, paged });
     }
     await shot('02-new-conversation', { features: ['new conversation', 'chat editor tab', 'send button dimmed while empty'],
-      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark with "OpenCode" beside it in large serif letters, and a one-line hint under them (or, once the folder has other conversations, "Recent sessions" and up to three rows, each a title and how long ago); at the bottom a rounded message box as wide as the page less a margin of about 16 pixels on each side, its placeholder "Ask OpenCode" and no line between the text and the row of buttons under it; in that row the model's name ${real ? '(the Grok model)' : 'Fake Small'} as plain words with no fill behind them and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
+      expect: `An editor tab is open with the chat page: no header repeating the conversation's title, which the tab shows; in the middle of the empty page the OpenCode mark with "OpenCode" beside it in large serif letters, and under them the hint on two lines of about the same length, "What to do first? Ask about this" over "codebase or we can start writing code.", centred in a column narrower than the page, as the Claude Code panel wraps it (or, once the folder has other conversations, "Recent sessions" and up to three rows, each a title and how long ago); at the bottom a rounded message box as wide as the page less a margin of about 16 pixels on each side, its placeholder "Ask OpenCode" and no line between the text and the row of buttons under it; in that row the model's name ${real ? '(the Grok model)' : 'Fake Small'} as plain words with no fill behind them and, at the right end, a square send button with an arrow, dimmed while the box is empty.`,
       part: '#workbench\\.parts\\.editor' });
 
     let sessionId = tab ? tab.uri.replace(/^agenttowerchat-session:\//, '') : '';
@@ -1528,7 +1532,7 @@ async function main() {
           && replyLine.replyLines.length > 0 && replyLine.replyLines.every((d) => !d.remark && d.line === 'none'),
           "the line down the reply's steps runs from 7px under the first one's dot to 7px over the last one's, not to the bottom of the last row, as in the Claude Code panel's new look, and none of its words are on it, the one line before a call included", replyLine);
         await shot('04-reply', { features: ['reply', 'reply figures'],
-          expect: 'Below your message\'s box a thinking row with a dot that reads "Thought for" and a number of seconds, kept though the page was reloaded while the request waited, the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then the read_file and edit_file rows, each with a dot, their two dots joined by a thin line that stops at the last one. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
+          expect: 'Below your message\'s box a thinking row with a dot that reads "Thought for" and a number of seconds, kept though the page was reloaded while the request waited, the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then the read_file and edit_file rows, each with a dot, their two dots joined by a thin line that stops at the last one. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change in one column, its box narrower than the 1200 pixels a change is drawn side by side from: the old line in red marked with a minus sign, the new one in green marked + under it, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
           part: '#workbench\\.parts\\.editor' });
 
         // 4z. Rename from the chat tab's menu: the tab, the page and the list show the new title.
@@ -2380,7 +2384,9 @@ async function main() {
                 }
                 if (status) {
                   await shot(`04b7-status-entry-${cls === 'vs' ? 'light' : theme === 'Default Dark+' ? 'dark-plus' : 'dark'}`, { features: ['status bar entry'],
-                    expect: `In ${words}, at the right of the status bar Agent Tower's entry "1 conversation needs you" with a speech-bubble icon, in the status bar's own colours like the entries beside it: no yellow or red block behind it, and readable.`,
+                    expect: `In ${words}, at the right of the status bar Agent Tower's entry "1 conversation needs you" with a speech-bubble icon, ${theme === 'Default Dark+'
+                      ? 'its icon and words in the bar\'s own white like the entries beside it, as the theme\'s blue would not read on the blue bar'
+                      : 'its icon and words in the theme\'s blue, while the entries beside it keep the bar\'s own colour'}: no yellow or red block behind it, and readable.`,
                     part: '#workbench\\.parts\\.statusbar' });
                 }
               }
@@ -2410,13 +2416,14 @@ async function main() {
                 'in the high contrast themes the context ring\'s arc is in OpenCode\'s blue and its track in the contrast border colour, the arc clear on the page', hcRings);
               const light = looks.find((l) => l.theme === 'Default Light Modern');
               check(!!light && light.colours.waitingVsDiscussing >= 10, 'in the light theme the waiting and the discussing bubbles have clearly different tints', light && light.colours);
-              /* The entry's words are Agent Tower's attention colour, the theme's chart blue by default, which does not read on
-                 a blue status bar such as Dark+'s; there it is read but not judged (a user changes the colour in
-                 workbench.colorCustomizations). */
+              /* The entry's words are Agent Tower's attention colour, the theme's chart blue by default, on the grey bars of
+                 Dark Modern and Light Modern; on a blue status bar such as Dark+'s, where the chart blue does not read, they
+                 keep the bar's own text colour (src/status-bar-ink.js). */
               const barsJudged = looks.filter((l) => l.entry && l.theme !== 'Default Dark+');
+              const blueBar = looks.find((l) => l.entry && l.theme === 'Default Dark+');
               check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background))
-                && barsJudged.length === 2 && barsJudged.every((l) => l.entry.contrast >= 4.5),
-                "Agent Tower's entry for a conversation that needs the user has no background of its own and is readable on dark and light status bars", looks.map((l) => [l.theme, l.entry]));
+                && barsJudged.length === 2 && barsJudged.every((l) => l.entry.contrast >= 4.5) && !!blueBar && blueBar.entry.contrast >= 3,
+                "Agent Tower's entry for a conversation that needs the user has no background of its own and is readable on dark and light status bars, Dark+'s blue one too", looks.map((l) => [l.theme, l.entry]));
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
               const narrow = await until(async () => { const p = await parts(); return p && p.compact === '1' ? p : null; }, 10000);
               check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 5 && narrow.ask === '2',

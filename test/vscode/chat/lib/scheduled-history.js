@@ -12,8 +12,9 @@
  * file each, and 120 older ones in the month files of September and October 2026.
  *
  * - The task's row has Show All Runs among the buttons that show while the pointer is over it, after Pause.
- * - It opens the tab Runs of "<name>": the task's name, Page 1 of 7, 320 runs, and the 50 newest runs, each as the
- *   view draws a run under a task's arrow. Nothing in it is cut off or overlaps.
+ * - It opens the tab Runs of #1 "<name>", the task being the first of the window's host: the task's number and name,
+ *   Page 1 of 7, 320 runs, and the 50 newest runs, each as the view draws a run under a task's arrow. Nothing in it is
+ *   cut off or overlaps.
  * - Next shows page 2, from the 51st newest; Last page 7, the 20 oldest, the last of them the first run; First page 1.
  * - On page 2, Run now's run, once it has ended, leaves the page as it was: page 2, the same runs. First then shows it
  *   at the top, of 321 runs.
@@ -30,7 +31,8 @@ const NAME = 'scheduled-history';
 const TASK = 'History check';
 const REPLY = 'The build is green.';
 const PROMPT = `Look at the build.\nPlay: ${JSON.stringify([{ type: 'text', delta: REPLY }])}`;
-const TAB = `Runs of "${TASK}"`;
+/* The tab's title for the task numbered `n`. */
+const tabOf = (n) => `Runs of #${n} "${TASK}"`;
 const HOUR = 3600e3;
 /* What looks rough in the tab (scheduled-kit.js problems()). */
 const LOOK = Object.freeze({
@@ -44,7 +46,9 @@ function readHistory() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const pager = document.querySelector('.hist .pager');
   return {
-    name: text(document.querySelector('.hist h1')), where: text(pager && pager.querySelector('.where')), count: text(pager && pager.querySelector('.count')),
+    /* The heading's name without the number before it, and the number. */
+    name: (() => { const h = document.querySelector('.hist h1'); if (!h) return ''; const c = h.cloneNode(true); const n = c.querySelector('.num'); if (n) n.remove(); return text(c); })(),
+    number: text(document.querySelector('.hist h1 .num')), where: text(pager && pager.querySelector('.where')), count: text(pager && pager.querySelector('.count')),
     buttons: pager ? [...pager.querySelectorAll('button')].map((b) => ({ to: b.dataset.page, text: text(b), disabled: b.disabled })) : [],
     bottom: !!document.querySelector('.hist .pager.bottom'), banner: text(document.querySelector('.hist .banner')), empty: text(document.querySelector('.hist .runs.none')),
     rows: [...document.querySelectorAll('.hist .runs li.run')].map((x) => ({ when: text(x.querySelector('.when')), what: text(x.querySelector('.what')), why: text(x.querySelector('.why')),
@@ -100,6 +104,9 @@ async function run(t) {
     if (!c) return;
     const task = await k.makeTask({ name: TASK, target: c.id, prompt: PROMPT, preset: 'daily', time: '06:00', tz: 'UTC', whenClosed: false });
     if (!task) return;
+    /* The first task of this window's host: number 1. */
+    const TAB = tabOf(task.number);
+    check(task.number === 1, `${NAME}: the task is number 1, the first this window's host made`, task.number);
     check(seed(prof.base, task.id) === 320, `${NAME}: the task is given 320 runs, 200 in record files and 120 in the month files of September and October 2026`);
     const f = await k.view();
     const listed = f ? await k.until(f, (r) => !!k.row(r, task.id), 30000) : null;
@@ -127,8 +134,8 @@ async function run(t) {
     const read = () => frame.evaluate(readHistory).catch(() => null);
     const wait = (test, ms = 20000) => until(async () => { const r = await read(); return r && test(r) ? r : null; }, ms, 250);
     const page1 = await wait((r) => r.where === 'Page 1 of 7' && r.rows.length === 50);
-    check(!!page1 && page1.name === TASK && page1.count === '320 runs' && page1.bottom && page1.buttons.slice(0, 4).map((b) => `${b.text}${b.disabled ? '-' : ''}`).join() === 'First-,Previous-,Next,Last',
-      `${NAME}: with the task's name, Page 1 of 7, 320 runs, First and Previous greyed, and the pager under the runs too`, page1 || await read());
+    check(!!page1 && page1.name === TASK && page1.number === `#${task.number}` && page1.count === '320 runs' && page1.bottom && page1.buttons.slice(0, 4).map((b) => `${b.text}${b.disabled ? '-' : ''}`).join() === 'First-,Previous-,Next,Last',
+      `${NAME}: with the task's number and name, Page 1 of 7, 320 runs, First and Previous greyed, and the pager under the runs too`, page1 || await read());
     check(!!page1 && page1.rows[0].summary === 'Run 320 of the history: the build is green and nothing waits for you.' && page1.rows[0].what === 'Done'
       && page1.rows.some((r) => r.what === 'Skipped' && r.why.startsWith('the conversation was busy')) && page1.rows.some((r) => r.what === 'Failed'),
     `${NAME}: newest first, each run with its time, result, reason and summary`, page1 && page1.rows.slice(0, 12));
@@ -136,7 +143,7 @@ async function run(t) {
     const rough = await frame.evaluate(problems, LOOK).catch((e) => [e.message]);
     check(rough.length === 0, `${NAME}: nothing of the first page is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-history-01-first', { on: w.page, features: ['scheduled-tasks', 'scheduled-history'], part: EDITOR,
-      expect: `An editor tab "${TAB}": the heading "${TASK}", "Every run of this task, newest first." in grey, then a row of buttons First and Previous (greyed), "Page 1 of 7 · 320 runs", Next and Last; `
+      expect: `An editor tab "${TAB}": the heading "#${task.number} ${TASK}", its number lighter and not bold, "Every run of this task, newest first." in grey, then a row of buttons First and Previous (greyed), "Page 1 of 7 · 320 runs", Next and Last; `
         + 'under it a list of runs behind a thin line on the left, each a date and time, "Done" in green, "Skipped" in yellow or "Failed" in red, a reason after the last two, and for a Done run a grey line '
         + '"Run <n> of the history: the build is green and nothing waits for you." under it. The list goes on past the bottom of the tab. Nothing cut off or overlapping.' });
 
@@ -207,11 +214,11 @@ async function run(t) {
     if (check(!!newRow, `${NAME}: the view lists the task that starts new conversations`, newRow)) {
       await k.act(g, nid, 'history');
       const other = await until(async () => {
-        for (const fr of w.page.frames()) { try { if (await fr.evaluate(() => (document.querySelector('.hist h1') || {}).textContent === 'New each time')) return fr; } catch (_) { /* detached */ } }
+        for (const fr of w.page.frames()) { try { if ((await fr.evaluate(readHistory)).name === 'New each time') return fr; } catch (_) { /* detached */ } }
         return null;
       }, 20000, 250);
       const shown = other ? await until(async () => { const r = await other.evaluate(readHistory).catch(() => null); return r && r.rows.length === 1 ? r : null; }, 20000) : null;
-      check(!!shown && shown.rows[0].open && shown.count === '1 run', `${NAME}: its tab shows its run with Open Conversation`, shown);
+      check(!!shown && shown.rows[0].open && shown.count === '1 run' && shown.number === '#2', `${NAME}: its tab, headed #2, the host having numbered the task it found without one, shows its run with Open Conversation`, shown);
       if (other) await other.click('a.open-run', { timeout: 5000 }).catch(() => other.evaluate(() => { const a = document.querySelector('a.open-run'); if (a) a.click(); }));
       const opened = await until(() => w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg && x.isActive);`, c.id).then((x) => x || null, () => null), 30000, 500);
       check(!!opened, `${NAME}: Open Conversation opens the conversation the run started`, await k.tabs());

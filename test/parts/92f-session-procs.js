@@ -102,7 +102,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const src = { protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['sessions', 'shows'], planDir: () => plan,
       listSessions: async () => ({ sessions: [conv(CC, { title: 'Parser', processes: 3, procs: [here, tmux, other] }),
         conv(CC2, { title: 'Lexer', processes: 2, procs: [Object.assign({}, here, { host: 999999 }), Object.assign({}, other, { startedAt: T0 })] }),
-        conv('c1a0d000-1111-4222-8333-444455556003', { title: 'Docs', procs: [tmux] }), conv('c1a0d000-1111-4222-8333-444455556004', { title: 'Old', processes: 2 })], cursor: null }),
+        conv('c1a0d000-1111-4222-8333-444455556003', { title: 'Docs', procs: [tmux] }), conv('c1a0d000-1111-4222-8333-444455556004', { title: 'Old', processes: 2 }),
+        conv('c1a0d000-1111-4222-8333-444455556005', { title: 'Held', processes: 2, procs: [{ pid: 4600, startedAt: T0, kind: 'terminal', label: 'terminal pts/30 in /w' },
+          { pid: 4700, startedAt: T0, kind: 'terminal', label: 'terminal pts/29 in /w' }],
+        elsewhere: [{ kind: 'terminal', label: 'terminal pts/30 in /w', detail: ['process 4600, started 09:12', 'command codex app-server'] },
+          { kind: 'terminal', label: 'terminal pts/29 in /w', detail: ['process 4700, started 09:12', 'command codex app-server'] },
+          { kind: 'terminal', label: 'tmux session "logs" in /w', detail: ['process 4800, started 09:20', 'command tail -f log'] }] })], cursor: null }),
       onDidChangeSessions: () => ({ dispose() {} }), sessionActions: { open: ['tab'], create: ['tab'], rename: true, delete: true },
       runSessionAction: async () => ({ results: [] }), shows: (x) => shownIds.has(x) };
     const entries = [{ id: 'claude-code', source: src }];
@@ -122,6 +127,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       `pid 4100, started ${stamp(T0)}, in Agent Tower, in the VS Code window "other-proj"`, `pid 4300, started ${stamp(T0)}, in the VS Code window "other-proj"`],
     'one this window does not show runs in Agent Tower in the window that shows it');
     eq([after('Docs'), after('Old')], [[], ['Open in 2 processes at once']], 'one process says nothing; a count without the processes says how many');
+    const held = hover('Held');
+    const at = held.findIndex((l) => /processes at once/.test(l));
+    eq([held.slice(held.indexOf('Open in terminal pts/30 in /w'), at), held.slice(at + 1)],
+      [['Open in terminal pts/30 in /w', 'Open in terminal pts/29 in /w', 'Open in tmux session "logs" in /w', '  process 4800, started 09:20', '  command tail -f log'],
+        [`pid 4600, started ${stamp(T0)}, in terminal pts/30 in /w`, `pid 4700, started ${stamp(T0)}, in terminal pts/29 in /w`]],
+      'a place whose process the lines of its processes name has its own line alone, its process, start and command said once there; another place keeps its lines');
     eq(list.row('claude-code', CC).procs.map((p) => p.where), ['Agent Tower, in this window', 'tmux session "work" in ~/p', 'the VS Code window "other-proj"'],
       'the row keeps where each process runs, for the Supervisor panel');
     list.dispose();

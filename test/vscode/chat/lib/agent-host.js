@@ -270,7 +270,11 @@ async function run(t) {
      conversation is once its process leaves with the tab (src/session-list.js closedAt). */
   const liveRows = await list.wait((r) => r.some((x) => x.id === id && x.section === 'closed') && r.some((x) => x.id === id && x.section !== 'closed' && x.stripe === 'closed'), 20000);
   check(!!liveRows, 'and though the host keeps it, idle, it is in Recently closed and its row is placed as closed',
-    (liveRows || await list.rows().catch(() => [])).filter((x) => x.id === id).map((x) => [x.section, x.stripe]));
+    liveRows ? liveRows.filter((x) => x.id === id).map((x) => [x.section, x.stripe]) : {
+      rows: (await list.rows().catch(() => [])).filter((x) => x.id === id).map((x) => [x.section, x.stripe]),
+      hover: await list.hoverOf(id),
+      backend: ((await ext('return api.test.sessions();').catch(() => null)) || []).filter((r) => r.id === id)
+        .map((r) => ({ status: r.status, open: r.open, live: r.live, elsewhere: r.elsewhere })) });
 
   // H4. Stop Background Conversations asks, then stops the host. The chat tabs of earlier steps opened in the host too
   //     when the window came back, so the count is the host's. Afterwards the window starts no other host by itself:

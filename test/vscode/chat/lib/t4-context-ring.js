@@ -16,6 +16,7 @@
  * closes it and puts the keyboard back in the message box; /context typed in the box opens the same dialog and sends
  * the program nothing.
  */
+const fs = require('fs');
 const path = require('path');
 const { openClaude, hoverRing, openDialog, closeDialog, EDITOR } = require('./t4-context');
 const { pointerAway } = require('./pointer-away');
@@ -26,7 +27,13 @@ const PROFILE = 't4-context-models';
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { check, shot } = t;
-  const conv = await openClaude(t, { CLAUDE_STAND_IN_PROFILE: PROFILE, T4_CONTEXT_LOG: path.join(t.root, 't4-context-ring-control.jsonl') }, 't4-context-ring');
+  /* The page asks for the program's account while a turn runs, as the panel reads it during the first turn it sees, so
+     the program holds back its answers (CLAUDE_STAND_IN_HOLD) until this file exists: the ring is read before the
+     account on every system, however soon the request goes out, and the box over it after. */
+  const accountGate = path.join(t.root, 't4-context-ring-account');
+  fs.rmSync(accountGate, { force: true });
+  const conv = await openClaude(t, { CLAUDE_STAND_IN_PROFILE: PROFILE, T4_CONTEXT_LOG: path.join(t.root, 't4-context-ring-control.jsonl'),
+    CLAUDE_STAND_IN_HOLD: `get_context_usage=${accountGate}` }, 't4-context-ring');
   if (!conv) return;
   try {
     const { f } = conv;
@@ -39,6 +46,7 @@ async function run(t) {
     check(/\bctx 13%/.test(named.last), "the figures under the reply give the same share, ctx 13%", named.last);
 
     // CR2. Hovered, the box over the ring: what is left until the program compacts, what a click does, and the count.
+    fs.writeFileSync(accountGate, 'go');
     const box = await hoverRing(t, f, (b) => b.remaining.some((l) => /until auto-compact/.test(l)));
     check(!!box && box.remaining[0] === '84% of context remaining until auto-compact.' && box.remaining[1] === 'Click to see what fills the context. You can compact from there.',
       'hovered, the box over the ring says 84% of context remaining until auto-compact. and Click to see what fills the context. You can compact from there.', box);

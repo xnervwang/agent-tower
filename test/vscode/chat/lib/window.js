@@ -25,6 +25,8 @@ const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const { assertIsolated } = require('../../../lib/real-home');
 const { proxyFlags } = require('../../lib/proxy-flags');
+const { holdFrames } = require('./shot-place');
+const xd = require('../../lib/xdisplay');
 
 const HELPER = path.join(__dirname, '..', 'helper');
 /* For the body of a call(): Agent Tower active, with the chat pages' test handle in `api` (its members in api.test).
@@ -72,9 +74,10 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
   const args = [profile.folder, ...FLAGS.filter((f) => !trust || f !== '--disable-workspace-trust'), `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`,
     `--extensionDevelopmentPath=${HELPER}`, '--remote-debugging-port=0', ...(scale !== 1 ? [`--force-device-scale-factor=${scale}`] : [])];
   const screen = size.split('x').map((n) => Math.round(Number(n) * scale)).join('x');
-  const [prog, argv] = process.platform === 'linux' && !env.DISPLAY
-    ? ['xvfb-run', ['-a', `--server-args=-screen 0 ${screen}x24`, exe, ...args]]
-    : [exe, args];
+  /* A screen of its own on a display number no X server answers on (../../lib/xdisplay.js): xvfb-run -a can take a
+     number an old server still answers on, whose screen is of another size. */
+  const own = process.platform === 'linux' && !env.DISPLAY ? xd.xvfbRun(screen, xd.freeDisplay()) : null;
+  const [prog, argv] = own ? [own[0], [...own[1], exe, ...args]] : [exe, args];
   const proc = spawn(prog, argv, { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], detached: !WINDOWS });
   const out = fs.createWriteStream(log);
   proc.stdout.pipe(out);
@@ -93,6 +96,9 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
   const page = await until(workbench, 60000);
   if (!page) throw new Error('no workbench page among the DevTools targets');
   await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+  /* Nothing a step does scrolls VS Code's holders of the webviews, in this page or any loaded after (shot-place.js
+     holdFrames). */
+  await holdFrames(page);
 
   const { call, callNext, hostUp } = channel(profile.control);
   const reload = async () => {
