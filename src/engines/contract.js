@@ -984,6 +984,10 @@
  *                    call's toolResult, which gives all of it; one that comes after the turn was stopped still adds
  *                    to a call that has no result. Codex's commands give it live; a replayed turn and the other
  *                    agents give none.
+ *   toolProgress     What a call's tool last said of the work it is doing, while the call runs: `message`, one line,
+ *                    in place of the one before. A page shows it on the call's row until the call's toolResult or its
+ *                    turn's end. Codex's MCP calls give it live, for a call whose server ran it as a task Codex waits
+ *                    on; a replayed turn and the other agents give none.
  *   toolResult       Claude Code's `outcome` says what the user's answer did to the call: 'declined' (denied),
  *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
@@ -1227,6 +1231,7 @@
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string },
  *     replyId?: string, besideWords?: boolean } |
  *   { type: 'toolOutput', id: string, delta: string, at: number, skipped?: number } |
+ *   { type: 'toolProgress', id: string, message: string, at: number } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string },
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
  *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string, cut?: true, beforeRun?: true } |

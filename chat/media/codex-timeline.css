@@ -2214,6 +2214,23 @@ body.cx-tl #log .forked-from .forked-link:hover {
   padding: 4px 10px;
   color: var(--muted);
 }
+/* An MCP call's progress on its row while it runs (codex-timeline.js paintMcpProgress): after a dot that ends the call's
+   words, as Codex's terminal writes "Calling warehouse.query · Scanning 12 of 30 partitions", in the row's quiet ink, on
+   one line in the room the call's words leave, cut short with an ellipsis. */
+.cx-mcp-progress {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--at-ink-quiet, var(--muted));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cx-mcp-progress::before {
+  content: '\00b7\00a0' / '';
+}
+.cx-mcp-progress[hidden] {
+  display: none;
+}
 /* An MCP call's result, as Codex's page shows it: each content block in its own box, the words headed plaintext, an
    image at most 192px high, the structured result as JSON, Tool returned no content in grey, a failure in a red box,
    and at its foot the button that shows the call's raw output, seen while the pointer or the focus is on the result. */
