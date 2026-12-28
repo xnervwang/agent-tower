@@ -467,7 +467,7 @@ form:not([data-preset=weekly]) .p-weekly-only{display:none}
 form:not([data-target=new]) .p-new,form[data-target=new] .p-conversation{display:none}
 form[data-temp=true] .p-kept,form:not([data-temp=true]) .p-temp{display:none}
 form[data-kind=command] .p-prompt,form[data-kind=command] .p-new,form:not([data-kind=command]) .p-command{display:none}
-.field>.label{display:block;font-weight:600;margin-bottom:4px}.kinds{display:flex;flex-wrap:wrap;gap:4px 18px}.kinds .check{margin:0}
+.field>.label{display:block;font-weight:600;margin-bottom:4px}.kinds{display:flex;flex-wrap:wrap;gap:4px 18px}.kinds label.check{display:inline-flex;align-items:center;gap:8px;cursor:pointer;margin:0}
 #cwd,#wake,.wide{width:100%}textarea.mono{width:100%}.sub-line{display:inline-flex;align-items:center;gap:6px}
 input[type=radio]{appearance:none;box-sizing:border-box;position:relative;flex:0 0 auto;width:18px;height:18px;margin:0;border:1px solid var(--vscode-checkbox-border);border-radius:50%;
 background:var(--vscode-checkbox-background);cursor:pointer}

@@ -455,7 +455,7 @@ a.target:hover{text-decoration:underline}span.target{color:inherit}
 .run.unseen .when::before{content:'';display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;vertical-align:.1em;background:var(--vscode-badge-background)}
 .run .summary{flex-basis:100%;opacity:.85;white-space:pre-wrap;overflow-wrap:anywhere}
 .run .summary.mono,.cmd .line{font-family:var(--vscode-editor-font-family);font-size:.95em}.run .note{flex-basis:100%;opacity:.75;font-style:italic}.took{opacity:.8;white-space:nowrap}
-.cmd{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%}.wakes{white-space:nowrap}.cmd .line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmd{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%}.wakes{white-space:nowrap;display:inline-flex;align-items:baseline;gap:0 6px}.cmd .line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cmd svg{flex:0 0 auto;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round;opacity:.8}
 .open-log{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-log:hover{text-decoration:underline}
 .open-run{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-run:hover{text-decoration:underline}
