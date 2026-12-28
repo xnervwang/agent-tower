@@ -830,6 +830,13 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       await asked;
       await until(() => seen.some((e) => e.type === 'turnEnd'));
       eq(textOf(redrawn ? nowOf(redrawn) : seen), 'approved: accept', 'Codex gets the answer and the turn ends approved');
+      /* On a busy machine the approval was once found settled after the kill and the message run again as a turn of
+         Codex's queue ("Done: ask approval", test/fake-codex/conv.js): what the window saw, the second host's log and
+         record, and what the stand-ins were asked, for the next time it fails. */
+      if (textOf(redrawn ? nowOf(redrawn) : seen) !== 'approved: accept') {
+        ok(`the window's last turn: ${shape(redrawn ? nowOf(redrawn) : seen)}`);
+        for (const line of evidence(c.id)) ok(line);
+      }
       eq(logged().filter((l) => l.answer === Number(perm.requestId)).length, 1, 'Codex was answered once');
       eq(agents(), program, 'the same app-server ran on, taken on by the second host, with no initialize sent again');
       /* test/fake-codex/adopt.js writes each initialize with the pid of the stand-in that got it, and any stand-in this
