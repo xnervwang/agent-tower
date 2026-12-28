@@ -37,9 +37,9 @@ async function run(t) {
     git('add', '-A');
     git('commit', '-q', '-m', 'notes');
   } catch (e) { check(false, `claude-bash-changes: a git repository is made in the workspace folder: ${e.message}`); return; }
-  await setting(INITIAL, 'bypassPermissions');
+  await setting('agentTower.chat.claude.initialPermissionMode', 'bypassPermissions');
   const conv = await openClaude(t, {}, 'claude-bash-changes');
-  if (!conv) { await setting(INITIAL, was); fs.rmSync(repo, { recursive: true, force: true }); return; }
+  if (!conv) { await setting('agentTower.chat.claude.initialPermissionMode', was); fs.rmSync(repo, { recursive: true, force: true }); return; }
   const { f } = conv;
   const changeTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => /^Changes: /.test(x.label)).map((x) => x.label);`);
   const closeChangeTabs = () => call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => /^Changes: /.test(x.label));
@@ -72,7 +72,7 @@ async function run(t) {
   } finally {
     await closeChangeTabs().catch(() => {});
     await conv.close();
-    await setting(INITIAL, was).catch(() => {});
+    await setting('agentTower.chat.claude.initialPermissionMode', was).catch(() => {});
     try { fs.rmSync(repo, { recursive: true, force: true }); } catch (_) { /* gone */ }
     await sleep(200);
   }

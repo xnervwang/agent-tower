@@ -187,11 +187,11 @@ When you choose **Export session** from the `/` menu, the export dialog opens. I
 
 ### Changed files
 
-In the header of your Claude Code conversation, `+N −M` shows how many lines were added and removed across the files the conversation changed. Agent Tower compares each file with its version before the conversation first changed it. The count includes files changed by `Edit`, `Write`, `MultiEdit` and `NotebookEdit`. Like Claude Code's panel, Agent Tower also counts changes from Bash commands run inside a git repository in **Auto** or **Bypass permissions** mode.
+In the header of your Claude Code conversation, `+N −M` counts the lines added and removed in the files it changed, compared with what each file contained before the conversation first changed it. The count includes files changed by `Edit`, `Write`, `MultiEdit` and `NotebookEdit`. Like Claude Code's panel, Agent Tower also counts changes from Bash commands run inside a git repository in **Auto** or **Bypass permissions** mode.
 
 Within that repository, Agent Tower counts new files the command creates as well as changes to tracked files, including deletions. It skips files ignored by the repository's `.gitignore` and files outside the repository. A rename counts as deleting the old name and creating the new one. A file changed only by commands doesn't count if it isn't text or if its earlier or current version is over 4 MB.
 
-Agent Tower skips commands run in **Manual**, **Accept edits**, **Plan** or **Don’t ask** mode and commands run outside any git repository. If you save, create, delete or rename a file in the editor while a command runs, the file doesn't count as that command's change. Neither does a file another conversation changes while the command runs. Agent Tower checks a background command once at the end of the turn that ran it; changes the command makes after that don't count.
+While a command runs, Agent Tower excludes a file from that command's changes if you save, create, delete or rename it in the editor. Agent Tower checks a background command once at the end of the turn that ran it; changes the command makes after that don't count.
 
 Click `+N −M` to open `Changes: <title>`, the multi-file diff named for your conversation. If a command made the first change to a file, the earlier side of the diff shows the contents from when that command started, including any uncommitted changes. When you [fork](#fork-and-rewind) the conversation, the copy's diff uses the same earlier versions.
 
