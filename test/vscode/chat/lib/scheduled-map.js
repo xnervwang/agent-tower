@@ -119,14 +119,14 @@ async function run(t) {
       target: { kind: 'conversation', key, engine: 'opencode', sessionId: c.id, cwd, title: 'Scheduled map' }, prompt: PROMPT,
       schedule: { type: 'cron', cron: '3 9 * * 1-5' }, tz: ZONE, catchUp: true, whenClosed: false, expiresAt: null, permission: { recorded: '' }, maxRunMinutes: 120,
       trust: { trusted: true, realPath: cwd, at: Date.now() }, createdAt: Date.now(), updatedAt: Date.now(), ...extra });
-    /* The user's task keeps the permission mode as the form keeps it, the one the conversation is in as the task is made
-       (src/agent-host/schedules.js): OpenCode's conversations run every tool without asking while
+    /* Both keep the permission mode as the form and a model's request keep it, the one the conversation is in as the task
+       is made (src/agent-host/schedules.js): OpenCode's conversations run every tool without asking while
        agentTower.chat.opencode.askPermissions is off, as it is by default. One kept with none is a task made while the
        mode could not be read, which a run holds back from a conversation that runs every tool without asking. */
     fs.writeFileSync(path.join(tasks, `${MINE}.json`), JSON.stringify(task(MINE, 'Weekday check', { createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at: Date.now() },
       permission: { recorded: 'unasked' } })), { mode: 0o600 });
     fs.writeFileSync(path.join(tasks, `${MODEL}.json`), JSON.stringify(task(MODEL, 'Model check', { createdBy: { kind: 'model', key }, approval: { state: 'pending', revision: 1, at: 0 },
-      expiresAt: Date.now() + 7 * 86400e3 })), { mode: 0o600 });
+      expiresAt: Date.now() + 7 * 86400e3, permission: { recorded: 'unasked' } })), { mode: 0o600 });
     await setting(SETTING, false);
     await sleep(300);
     await setting(SETTING, true);
@@ -195,11 +195,13 @@ async function run(t) {
       && card.facts.some(([k, v]) => k === 'When' && v === `Weekdays at 09:03 (${ZONE})`) && card.facts.some(([k, v]) => k === 'VS Code closed' && /only while VS Code is open/.test(v))
       && card.facts.some(([k]) => k === 'Expires') && card.beforeBox,
     "scheduled-map: a card over the message box shows the model's task whole, with Approve and Reject", asked || await now());
+    check(!!card && card.facts.some(([k, v]) => k === 'Permission mode' && v === 'Bypass permissions'),
+      "scheduled-map: the card names the permission mode the task keeps as the page's mode menu names it, OpenCode's prompts off as Bypass permissions", card && card.facts);
     check(!!card && !!card.mark && card.edge !== '', 'scheduled-map: the card is framed in the page\'s own colour', card ? { edge: card.edge, mark: card.mark } : null);
     await shot('scheduled-map-01-ask', { features: ['scheduled-map'], part: oc.EDITOR,
       expect: 'An OpenCode chat tab: over the message box a card framed in blue, "Approve the scheduled task "Model check"?" in bold, "This conversation\'s agent made it. It runs only '
-        + 'once you approve it.", the two-line prompt in a code well, then When, Next runs (three times, and three more in your time zone), Sends to, Catch up, VS Code closed and '
-        + 'Expires, each name beside its value, and Approve (filled blue) and Reject stacked across the card. Nothing is cut off or overlaps.' });
+        + 'once you approve it.", the two-line prompt in a code well, then When, Next runs (three times, and three more in your time zone), Sends to, Catch up, VS Code closed, '
+        + 'Expires and Permission mode "Bypass permissions", each name beside its value, and Approve (filled blue) and Reject stacked across the card. Nothing is cut off or overlaps.' });
     await c.f.evaluate(() => { const b = document.querySelector('#dock > .task-ask-wrap .task-ask-reject'); if (b) b.click(); });
     const rejected = await when((r) => !r.card);
     check(!!rejected, 'scheduled-map: Reject answers it, and the card goes', rejected || await now());
