@@ -131,6 +131,41 @@ test("an MCP call's raw output keeps the focus on its Close while it is open, as
   } finally { global.document = saved; }
 });
 
+test("an MCP call's progress is on its row after its words while it runs, the newest in place of the one before, and goes once its result comes or its turn ends", () => {
+  const prog = (id, message, at) => ({ type: 'toolProgress', id, message, at });
+  const one = (events) => tools(itemsOf([start, mcpCall('m1', {}), ...events]))[0];
+  const running = one([prog('m1', 'Queued', 3), prog('m1', 'Scanning 12 of 30 partitions', 4)]);
+  assert.deepEqual([running.state, running.progress], ['running', 'Scanning 12 of 30 partitions'], 'the call keeps the newest status');
+  assert.equal(one([prog('m1', 'Queued', 3), ok('m1', 5)]).progress || null, null, 'its result takes it away');
+  assert.equal(one([ok('m1', 5), prog('m1', 'Late', 6)]).progress || null, null, 'one after its result is not kept');
+  assert.equal(one([prog('m1', 'Working', 3), { type: 'turnEnd', turnId: 't', reason: 'aborted', at: 4 }]).progress || null, null,
+    'nor is one of a call its turn ended without a result');
+  assert.equal(one([prog('nobody', 'Working', 3)]).progress || null, null, 'one for a call the page does not have changes nothing');
+
+  const saved = global.document;
+  global.document = fakeDocument();
+  try {
+    const row = { el: el('div', 'tool'), head: el('div', 'tool-head'), name: el('span', 'tool-name', 'Notes'), summary: el('span', 'tool-summary', 'List pages'),
+      state: el('span', 'tool-state'), bodyBox: el('div', 'tool-body'), inBox: el('div', 'tool-in'), outBox: el('div', 'tool-out'), item: running };
+    row.head.append(row.name, row.summary, row.state);
+    row.bodyBox.append(row.inBox, row.outBox);
+    row.el.append(row.head, row.bodyBox);
+    global.document.body.append(row.el);
+    const pg = page([row]);
+    pg.paintTool(row, running);
+    const shown = () => findAll(row.head, /\bcx-mcp-progress\b/).filter((n) => !n.hidden);
+    assert.deepEqual(shown().map((n) => [n.textContent, n.title, n.nextElementSibling === row.state]), [['Scanning 12 of 30 partitions', 'Scanning 12 of 30 partitions', true]],
+      'on the row, after its words and before its state, with the whole status as its hover');
+    const next = one([prog('m1', 'Scanning 29 of 30 partitions', 5)]);
+    pg.paintTool(row, next);
+    assert.deepEqual(shown().map((n) => n.textContent), ['Scanning 29 of 30 partitions'], 'a newer one takes its place');
+    const done = tools(itemsOf([start, mcpCall('m1', {}), prog('m1', 'Scanning', 3), ok('m1', 5, { mcp: { content: [{ type: 'text', text: 'ok' }] } })]))[0];
+    pg.paintTool(row, done);
+    assert.deepEqual(shown(), [], 'and the row has none once the call is done');
+  } finally { global.document = saved; }
+  assert.match(CSS, /\.cx-mcp-progress \{[^}]*white-space: nowrap;[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;/, 'one line, cut short where the row has no room');
+});
+
 test("a file change's row with no lines says Contents deleted or No changes under it, and one with no diff to show Diff too large to preview, as Codex's page writes them", () => {
   assert.deepEqual(CT.DIFF_EMPTY, { tooLarge: 'Diff too large to preview', deleted: 'Contents deleted', none: 'No changes' });
   const saved = global.document;

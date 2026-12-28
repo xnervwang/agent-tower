@@ -91,7 +91,7 @@ const NOTIFICATIONS = Object.freeze({
   'item/commandExecution/terminalInteraction': { in: 'native.js', handled: 'left off the page on purpose: the input written to a running command' },
   'item/fileChange/outputDelta': { in: 'native.js', handled: 'left off the page on purpose: a delta of a file change, which comes whole once completed' },
   'item/fileChange/patchUpdated': { in: 'native.js', handled: 'left off the page on purpose: a file change in progress, which comes whole once completed' },
-  'item/mcpToolCall/progress': { in: 'native.js', handled: 'left off the page on purpose: progress of an MCP call, whose result comes once completed' },
+  'item/mcpToolCall/progress': { in: 'mapper.js', handled: 'a toolProgress event of the running MCP call\'s row, the newest status of the task Codex waits on, on one line, a repeat or one for a call with no row running in the turn giving none; the page shows it on the call\'s row after its words until the call\'s result comes or its turn ends, as Codex\'s terminal shows it; each is passed on as it comes, the page being sent the newest state once a frame at most; a replay gives none, Codex keeping no progress with the call' },
   'mcpServer/oauthLogin/completed': { in: 'mcp-reauth.js', handled: 'ends the prompt to reconnect an MCP server whose sign-in expired, or says that sign-in did not finish' },
   'mcpServer/startupStatus/updated': { in: 'native.js', handled: 'no row, as on Codex\'s page; the MCP lists read it (settings.js, items.js), and a server that wants a new sign-in is prompted for (mcp-reauth.js)' },
   'mcpServer/event/stream/notification': { ignored: 'events of an MCP server stream a client subscribed to, which this engine does not do' },

@@ -1550,6 +1550,9 @@ function endTurn(s, ev, at) {
     if (item && item.state === 'running' && !(left && left.status === 'running') && !(item.subagent && (!sub || sub.status === 'running'))) {
       s = replace(s, toolItemId, { state: 'aborted', doneAt: at });
     }
+    /* What a call's tool said of its work goes with its turn, which can end before the call's result comes, as
+       Codex's MCP calls of an interrupted turn do (case 'toolProgress'). */
+    if (item && item.progress) s = replace(s, toolItemId, { progress: null });
   }
   const stopped = ev.reason === 'aborted' || ev.reason === 'error';
   for (const otherId of turn.others || []) {
@@ -3046,6 +3049,18 @@ function reduce(s, ev, now) {
       return replace(s, itemId, { result: cut ? OUTPUT_CUT + tail : tail, liveCut: cut });
     }
 
+    case 'toolProgress': {
+      /* What a running call's tool last said of its work (Codex's MCP task status), in place of the one before, which
+         its row shows until its result comes or its turn ends (case 'toolResult', endTurn). */
+      if (typeof ev.message !== 'string' || !ev.message.trim() || (s.turn && s.turn.hidden && s.turn.hidden[ev.id])) return s;
+      const itemId = (s.turn && s.turn.tools[ev.id]) || (lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id) || {}).id;
+      const call = itemId ? s.items[indexOf(itemId)] : null;
+      if (!call || call.state !== 'running') return s;
+      const line = ev.message.replace(/\s+/g, ' ').trim();
+      const progress = line.length > MAX_SHOWN ? `${line.slice(0, MAX_SHOWN)}…` : line;
+      return call.progress === progress ? s : replace(s, itemId, { progress });
+    }
+
     case 'toolResult': {
       if (s.turn && s.turn.hidden && s.turn.hidden[ev.id]) return s;
       const call = s.turn && s.turn.tools[ev.id] ? s.items[indexOf(s.turn.tools[ev.id])] : lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
@@ -3055,6 +3070,8 @@ function reduce(s, ev, now) {
         state: ev.isError || ev.failed === true || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,
         ...(ev.failed === true && !ev.isError ? { failed: true } : {}),
+        /* What its tool said of its work while it ran goes once its result comes (case 'toolProgress'). */
+        ...(call && call.progress ? { progress: null } : {}),
       };
       /* The lines the edit changed, numbered as in the file, once its result gives them. */
       const numbered = patch.state !== 'error' ? changeOfPatch(ev.display, s.engine) : null;
