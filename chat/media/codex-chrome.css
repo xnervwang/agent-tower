@@ -1306,7 +1306,7 @@ body.cx-chrome #stop.cx-stop-armed::after {
    open request (--ask-w, chat.css) follow that padding. With the rail off the page keeps chat.css's 35px. */
 body[data-look="codex"] {
   --cx-rail-room: 44px;
-  --ask-w: min(var(--dock), calc(100% + var(--cx-rail-room) - var(--page-side) + var(--sb, 0px)));
+  --ask-w: min(var(--box-dock, var(--dock)), calc(100% + var(--cx-rail-room) - var(--page-side) + var(--sb, 0px)));
 }
 body[data-look="codex"][data-off~="conversationNavigation"] {
   --cx-rail-room: 35px;

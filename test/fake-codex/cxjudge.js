@@ -9,6 +9,8 @@
  * Persistent mode; a conversation, CODE_THREAD, whose earlier reply has a code block of two lines and one of one line;
  * and thread/settings/update answered, as Codex answers it.
  */
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 const efforts = (list) => list.map((reasoningEffort) => ({ reasoningEffort, description: '' }));
 const MODELS = [
   { id: 'gpt-test', model: 'gpt-test', displayName: 'GPT Test', isDefault: true, hidden: false, inputModalities: ['text'], defaultReasoningEffort: 'medium',
@@ -33,7 +35,7 @@ function handle(method, params, fake) {
     const t = fake.thread(CODE_THREAD, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
       items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: QUESTION, text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: REPLY }] }]);
     fake.threads.set(t.id, t);
-    fake.reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium',
+    fake.reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium',
       approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
     return true;
   }

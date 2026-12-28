@@ -121,6 +121,8 @@ const COPIED = Object.freeze([
   'chat/src/host/background-count.js',
   /* What engine-source.js requires for Claude Code's crossSessionInbound. */
   'chat/src/host/peer-inbound.js',
+  /* What engine-source.js requires for a conversation's messages, for the Answer view's list of answers. */
+  'chat/src/host/user-messages.js',
   /* What engine-source.js and module-api.js require for a rename's record of who set the title. */
   'chat/src/host/rename-record.js',
   'chat/src/host/title-record.js',

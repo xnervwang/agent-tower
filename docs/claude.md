@@ -187,11 +187,15 @@ When you choose **Export session** from the `/` menu, the export dialog opens. I
 
 ### Changed files
 
-Beside the message box buttons, `+N −M` counts the lines added and removed by the conversation's file tools (`Edit`, `Write`, `MultiEdit` and `NotebookEdit`). The count excludes changes made only by shell commands.
+In the header of your Claude Code conversation, `+N −M` counts the lines added and removed in the files it changed, compared with what each file contained before the conversation first changed it. The count includes files changed by `Edit`, `Write`, `MultiEdit` and `NotebookEdit`. Like Claude Code's panel, Agent Tower also counts changes from Bash commands run inside a git repository in **Auto** or **Bypass permissions** mode.
 
-Click `+N −M` to open a multi-file diff named `Changes: <title>`. The diff compares the current version of each file with the version just before the conversation first edited it.
+Within that repository, Agent Tower counts new files the command creates as well as changes to tracked files, including deletions. It skips files ignored by the repository's `.gitignore` and files outside the repository. A rename counts as deleting the old name and creating the new one. A file changed only by commands doesn't count if it isn't text or if its earlier or current version is over 4 MB.
 
-If the files change again, click **Show Latest Changes** in the title bar to reopen the diff.
+While a command runs, Agent Tower excludes a file from that command's changes if you save, create, delete or rename it in the editor. Agent Tower checks a background command once at the end of the turn that ran it; changes the command makes after that don't count.
+
+Click `+N −M` to open `Changes: <title>`, the multi-file diff named for your conversation. If a command made the first change to a file, the earlier side of the diff shows the contents from when that command started, including any uncommitted changes. When you [fork](#fork-and-rewind) the conversation, the copy's diff uses the same earlier versions.
+
+If any file in the diff changes again, click **Show Latest Changes** in the diff's title bar to reopen it with the current file versions.
 
 ![The changes of a Claude Code conversation in a multi-file diff](../images/shots/claude-session-changes.png)
 
@@ -228,6 +232,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/sandbox`, **Sandbox** in the `/` menu | Claude Code's Sandbox dialog: the sandbox's mode, fallback, excluded commands and restrictions. Pick the mode, allow or refuse the unsandboxed fallback, and exclude a command |
 | `/skills` | Claude Code's Skills dialog: each skill's source, size and state. Set a skill to On, Name only, User only or Off |
 | `/plugin` | Claude Code's Plugins dialog: the installed, built-in and available plugins and the marketplaces. Install a plugin for you, for everyone in this project or for you in this project only, turn it on or off, or uninstall it; add, refresh or remove a marketplace |
+| `/plugin install <plugin>@<marketplace>`, `/plugin install <plugin> --marketplace <source>` | Opens the Plugins dialog at that plugin's install step, where you choose whom to install it for. If the source isn't one of your marketplaces yet, the dialog asks you to trust it and adds it first. If the plugin can't be installed from there, a box says why, for example that the marketplace isn't added. `/plugin install <plugin>` searches for the plugin. `/plugins` and `/marketplace` work the same way |
 | Agent Tower's work plan plugin in `/plugin` | It can be turned off but not uninstalled, and its marketplace cannot be removed, as either would delete your [work plans](work-plan.md) |
 | **Reload plugins** | Shows when the running session cannot load the changed plugins, and offers to try again or to restart Claude |
 | A locked setting, or a change Claude Code refuses, in these dialogs | The dialog says why |
@@ -250,6 +255,8 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/tasks`, `/workflows` | A dialog over the page that lists the conversation and everything it started: [Background work](#background-work) |
 | **Sign in to Claude Code** over the message box | Claude Code found no sign-in: [Sign in](#sign-in) |
 | `Authenticating…` over the message box | Claude Code runs the `awsAuthRefresh` command from its settings to sign in to AWS. The box shows what the command prints while it runs; if the command fails, `Sign-in command failed: <error>` stays until Claude replies again. While it runs, Agent Tower stops counting the time `claude` has to start, for up to 10 minutes |
+| `Your sign-in expires within N days` on top of the message box | Your claude.ai sign-in expires within 3 days. Agent Tower reads the expiry from `claude auth status` when a conversation's page first opens in the window and again after you sign in or change accounts, and takes Claude Code's own report after a reply if it is later. The days are rounded up, so the last day reads `within 1 day`. **Sign in again** opens the [sign-in page](#the-sign-in-page). Select × to hide the warning for the rest of the day. It doesn't show when the prompt to sign in is turned off (`agentTower.chat.claude.disableLoginPrompt`) |
+| `Prompt caching is off…` on top of the message box | A variable turns prompt caching off, for every model (`DISABLE_PROMPT_CACHING`) or for some model families (such as `DISABLE_PROMPT_CACHING_OPUS`), so requests can be slower and cost more. Each time `claude` starts, Agent Tower checks the variables it gets: VS Code's environment, the channel's `env`, `claudeCode.environmentVariables` and the `env` of your user, project and local settings. The warning names the variables that are set and shows above the other banners. When `claude` restarts without them, it goes. Select × (**Don't show again**) to hide it on this computer for good. The warning for every model and the one for some models are hidden separately |
 | `You've used N% of your <limit>` on top of the message box | You're near or at a usage limit on your claude.ai plan. The banner shows when that usage window resets. **View usage** opens the Account and usage dialog, whose bars follow what Claude Code reports while it stays open. If your plan lets you buy more usage, **Get more usage** opens claude.ai after any credit offer Claude Code shows you. If your organization's admin sets your usage, you can ask them for more from the banner and see the status of your request there. During a short grace period at the limit it says `Usage limit reached · wrapping up`, with **Learn more**. Select × to hide the warning until the usage window, its state or its reset time changes. If you dismiss a 5-hour or weekly limit warning, it stays hidden in your other conversations until that window resets. Once a limit you hit resets while the conversation is quiet, the banner says `Your 5-hour limit has reset`. If a Fable limit warning arrives while you're using Fable and you then pick another model, the banner holds the warning back while that model is picked |
 | `Switched to <model>` on top of the message box | The model refused a message and Claude Code answered on a fallback model, which the conversation uses from then on. Claude Code withdraws the model's refused answer and leaves its own warning in the turn. Select **Why?** for an explanation of the switch. The banner disappears when you send your next message, pick a model or select × |
 | A notification from Claude Code | Claude Code reverted your choice in the model list to the previous model, turned off fast mode and saved `fastMode: false` in your user settings when you ran out of usage credits, or its hybrid connection changed |
@@ -653,6 +660,8 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | `/logout` where it is not available adds a line to the conversation | The line shows under the message box for 8 seconds |
 | **Review PR #<number>** comes from the Claude Code extension | Agent Tower asks `gh pr view` in the conversation's folder |
 | Whether Claude is told a long paste was pasted depends on a switch on Anthropic's side | Agent Tower always tells Claude Code it was pasted |
+| A path dropped from the **Explorer** or an editor tab goes into the message box even when it isn't on the machine where the extension runs | The page leaves that path out and its note names it: [Dragging files onto the page](chat.md#dragging-files-onto-the-page) |
+| A folder dropped from the **Explorer** goes in as `@<folder>` | It goes in as `@<folder>/`, the form **Add to Conversation** uses for a folder |
 
 ## Settings
 

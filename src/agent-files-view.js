@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The Agent Files view, alone in its activity bar container (agentTowerAgentFiles): the skills, rules, agents,
- * commands and prompts the agents read (src/agent-files.js scan()), in three groups: User, under the home folder; one
- * Workspace group for each folder of the window's workspace; and Plugins, by plugin. Each group lists its folders,
- * each named by its path (under the home folder from ~, in a workspace from the workspace folder) and described by the
- * agents that read it and, for a symbolic link, where it points; under a folder are its skills and files. An item's
- * hover gives its front matter's description and its path.
+ * The Agent Files view, in the Agent Tower side bar below the Work plan (container agentTower): the skills, rules,
+ * agents, commands and prompts the agents read (src/agent-files.js scan()), in three groups: User, under the home
+ * folder; one Workspace group for each folder of the window's workspace; and Plugins, by plugin. Each group lists its
+ * folders, each named by its path (under the home folder from ~, in a workspace from the workspace folder) and
+ * described by the agents that read it and, for a symbolic link, where it points; under a folder are its skills and
+ * files. An item's hover gives its front matter's description and its path.
  *
  * The view is read when it is shown and on Refresh, never watched: the first time VS Code asks for its rows, in place,
  * and after that each time it is shown again and on Refresh, redrawn only when what it read differs from what it drew.

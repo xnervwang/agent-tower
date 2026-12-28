@@ -93,9 +93,10 @@ const ICON_WORDS = { search: 'a magnifying glass', filter: 'a funnel', add: 'a p
 const SESSION_TITLE_WORDS = `${SESSION_TITLE_BUTTONS.length + 1} buttons at the right: ${SESSION_TITLE_BUTTONS.map((b) => `${b.label.replace(/^Agent Tower: /, '')} (${ICON_WORDS[b.icon] || `the ${b.icon} icon`})`).join(', ')} and more (three dots)`;
 
 /* How the aria-labels of the session list's and the Work plan's activity bar entries start; the session list's
-   container is titled Agent Tower - Conversations, and the Agent Files view's Agent Tower - Agent Files. VS Code puts
-   " - " and what a badge counts after an entry's title, as "Agent Tower - 1 still open in this conversation". */
-const SESSIONS_ENTRY = '^Agent Tower - Conversations', PLAN_ENTRY = '^Agent Tower(?! - Conversations| - Agent Files)';
+   container is titled Agent Tower - Conversations, and the Work plan's Agent Tower, which holds the Agent Files view
+   too. VS Code puts " - " and what a badge counts after an entry's title, as "Agent Tower - 1 still open in this
+   conversation". */
+const SESSIONS_ENTRY = '^Agent Tower - Conversations', PLAN_ENTRY = '^Agent Tower(?! - Conversations)';
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -231,7 +232,8 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     get convRows() { return convRows; }, get planRows() { return planRows; }, get convRow() { return convRow; },
     get pane() { return pane; }, get answerTitle() { return answerTitle; }, get rowLoc() { return rowLoc; },
     get showConversations() { return showConversations; }, get clickRow() { return clickRow; },
-    get showPlanView() { return showPlanView; }, get sideBarWidth() { return sideBarWidth; },
+    get showPlanView() { return showPlanView; }, get planButtonSel() { return planButtonSel; },
+    get planButton() { return planButton; }, get sideBarWidth() { return sideBarWidth; },
     get welcome() { return welcome; }, get entry() { return entry; }, get entryLoc() { return entryLoc; },
     get bell() { return bell; }, get anyHover() { return anyHover; }, get hoverText() { return hoverText; },
     get unhover() { return unhover; }, get toasts() { return toasts; }, get toastWith() { return toastWith; },
@@ -242,10 +244,10 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     get DOTS() { return DOTS; }, get dotsWrong() { return dotsWrong; }, get QPLANS() { return QPLANS; },
     get QCONVS() { return QCONVS; }, get answerFrame() { return answerFrame; },
     get answerSays() { return answerSays; }, get answerFits() { return answerFits; },
-    get fitsWide() { return fitsWide; }, get answerBox() { return answerBox; }, get answers() { return answers; },
-    get answer() { return answer; }, set answer(to) { answer = to; }, get SUGGESTION() { return SUGGESTION; },
-    get suggest() { return suggest; }, get hintOf() { return hintOf; }, get Q3() { return Q3; },
-    get writeBriefed() { return writeBriefed; }, get writeBarPlan() { return writeBarPlan; },
+    get fitsWide() { return fitsWide; }, get answerLog() { return answerLog; }, get answerBox() { return answerBox; },
+    get answers() { return answers; }, get answer() { return answer; }, set answer(to) { answer = to; },
+    get SUGGESTION() { return SUGGESTION; }, get suggest() { return suggest; }, get hintOf() { return hintOf; },
+    get Q3() { return Q3; }, get writeBriefed() { return writeBriefed; }, get writeBarPlan() { return writeBarPlan; },
     get barFrame() { return barFrame; }, get barColours() { return barColours; }, get over() { return over; },
     get rgbaOfCss() { return rgbaOfCss; }, get apart() { return apart; }, get greyish() { return greyish; },
     get lum() { return lum; }, get ratio() { return ratio; }, get hue() { return hue; },
@@ -460,6 +462,15 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     return row.click(opts);
   };
   const showPlanView = async () => { await exec('workbench.view.extension.agentTower'); await sleep(500); };
+  /* A button of the Work plan view's title bar, by its aria-label. The view shares the Agent Tower side bar with the
+     Agent Files view, so VS Code puts its buttons on the header of its own section and shows them while the pointer is
+     over the section; they are in the side bar's title only while the section is the one the side bar shows.
+     planButtonSel is where it is, drawn or not; planButton puts the pointer on the section's header first. */
+  const planButtonSel = (label) => ['.title-actions', '.pane-header .actions'].map((at) => `#workbench\\.parts\\.sidebar ${at} .action-label[aria-label="${label}"]`).join(', ');
+  const planButton = async (label) => {
+    await pane('agentTower.workPlan').locator('.pane-header').first().hover({ timeout: 5000 }).catch(() => {});
+    return page.locator(planButtonSel(label)).first();
+  };
   /* Drags the edge of the side bar until it is about `want` CSS pixels wide, or as close to that as the window allows. */
   const sideBarWidth = async (want) => {
     const edge = await page.evaluate(() => {
@@ -630,8 +641,10 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
   /* The steps of this run show the stand-ins' conversations only: the chat pages' own sources would add theirs, and take
      the ids of the stand-ins of Claude Code, Codex and OpenCode. With AGENT_TOWER_CHAT_TEST_SOURCES_OFF the chat pages
      register none of them when they start, here and after every reload, so that the stand-in of Codex Plus, which
-     registers as it activates, never finds the id taken. */
-  await open('main', [SOURCE], { env: { ...env, AGENT_TOWER_CHAT_TEST_SOURCES_OFF: '1' } });
+     registers as it activates, never finds the id taken. With AGENT_TOWER_TEST_FOCUS a step can have the window report
+     no focus, or the focus, whatever the display gives it (src/views.js windowFocused); until one does, it reports
+     what VS Code says. */
+  await open('main', [SOURCE], { env: { ...env, AGENT_TOWER_CHAT_TEST_SOURCES_OFF: '1', AGENT_TOWER_TEST_FOCUS: '1' } });
   appRoot = used.appRoot = await call('return vscode.env.appRoot;');
   quietChat = true;
   await chatSources('dispose');
@@ -715,6 +728,23 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
       tall: { page: document.documentElement.scrollHeight - document.documentElement.clientHeight, main: main && main.offsetParent ? main.scrollHeight - main.clientHeight : 0 } };
   });
   const fitsWide = (x) => !!x && x.scroll <= x.width && !x.out && x.status * 2 >= x.width;
+  /* The list of answers sent to the question in the Answer view's page: whether it shows, its heading and the line
+     above it, each answer's line of when and what became of it with its text, how far its items scroll (their height,
+     the height shown and one line's height, in CSS pixels), where the box's top is, and whether the list lies between
+     the question and the box. */
+  const answerLog = (f) => f.evaluate(() => {
+    const log = document.getElementById('log'), items = document.getElementById('logitems'), box = document.getElementById('text');
+    const q = document.getElementById('question');
+    const rect = (e) => e.getBoundingClientRect();
+    return { shown: !!log && log.offsetParent !== null, head: document.getElementById('loghead').textContent, gone: document.getElementById('loggone').textContent,
+      goneAbove: document.getElementById('gone').offsetParent !== null,
+      items: [...items.querySelectorAll('.sent')].map((s) => ({ when: s.querySelector('.sentwhen').textContent, text: s.querySelector('.senttext').textContent,
+        failed: s.querySelector('.sentwhen').classList.contains('failed') })),
+      scroll: { height: items.scrollHeight, shown: items.clientHeight, line: parseFloat(getComputedStyle(items).lineHeight) || 0, view: window.innerHeight,
+        edged: items.classList.contains('scrolls') && getComputedStyle(items).borderTopStyle !== 'none' },
+      goneFirst: document.getElementById('loggone').offsetParent !== null && rect(document.getElementById('loggone')).bottom <= rect(document.getElementById('loghead')).top + 0.5,
+      boxTop: Math.round(rect(box).top), between: log.offsetParent !== null && rect(q).bottom <= rect(log).top + 0.5 && rect(log).bottom <= rect(box).top + 0.5 };
+  });
   /* Where the Answer view's page sits in the window, in CSS pixels: the right edge of what the panel shows, the view's
      pane, the frame VS Code lays over it, the width the page is given, and the right edge of the box and the buttons. */
   const answerBox = async (f) => {

@@ -25,6 +25,8 @@
  */
 const fs = require('fs');
 const conv = require('./conv.js');
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 
 const stateFile = process.env.FAKE_CONV_STATE || '';
 const read = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return {}; } };
@@ -85,7 +87,7 @@ function handle(method, params, fake) {
     fake.reply({});
     const r = reported(t);
     const { sandbox, ...rest } = r;
-    fake.send({ method: 'thread/settings/updated', params: { threadId: id, threadSettings: { cwd: t.cwd || '/w', model: t.model, modelProvider: 'test', effort: t.effort,
+    fake.send({ method: 'thread/settings/updated', params: { threadId: id, threadSettings: { cwd: t.cwd || '/w', model: t.model, modelProvider: PROVIDER, effort: t.effort,
       ...rest, ...(sandbox ? { sandboxPolicy: sandbox } : {}) } } });
     return true;
   }

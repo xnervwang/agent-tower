@@ -37,6 +37,8 @@
  * client then has read turn/start's answer, and sent that request, before it reads that the turn has begun.
  */
 const fs = require('fs');
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 
 const stateFile = process.env.FAKE_CONV_STATE || '';
 const read = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return {}; } };
@@ -143,14 +145,14 @@ function handle(method, params, fake) {
       write(s);
       const t = threadOf(fake, tid, kept);
       fake.threads.set(tid, t);
-      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
+      fake.reply({ thread: t, model: kept.model, modelProvider: PROVIDER, reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
       return true;
     }
     case 'thread/resume': {
       const kept = of(read(), id);
       const t = threadOf(fake, id, kept);
       fake.threads.set(id, t);
-      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
+      fake.reply({ thread: t, model: kept.model, modelProvider: PROVIDER, reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
       return true;
     }
     case 'thread/read': {
@@ -183,7 +185,7 @@ function handle(method, params, fake) {
       write(s);
       const t = threadOf(fake, tid, kept);
       fake.threads.set(tid, t);
-      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
+      fake.reply({ thread: t, model: kept.model, modelProvider: PROVIDER, reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
       return true;
     }
     case 'thread/revert': {

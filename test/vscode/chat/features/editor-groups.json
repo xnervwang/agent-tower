@@ -1,9 +1,10 @@
 {
   "id": "editor-groups",
-  "what": "Chat tabs in a locked editor group of their own, or with the setting off in the main editor area, and no frame drawn black while chat tabs are switched or a new one opens",
+  "what": "Chat tabs in a locked editor group of their own, joining a group of chat tabs that also holds files, or with the setting off in the main editor area, and no frame drawn black while chat tabs are switched or a new one opens",
   "steps": [
     "split",
-    "tab-switch"
+    "tab-switch",
+    "chat-group-mixed"
   ],
   "looks": [
     "08-chat-group",

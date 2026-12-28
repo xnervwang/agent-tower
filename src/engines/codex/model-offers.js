@@ -15,6 +15,12 @@
  *                         models it lists without a disabledReason takes that effort. The backend's choice is not in the
  *                         app-server, so a ChatGPT sign-in has the default set, which has no persistent. The conversation
  *                         method usePersistent(model?) moves the conversation to such a model and puts it on that effort.
+ *                         Meanwhile Persistent mode stands for Goal (standsForGoal, as the page's Goal row does,
+ *                         chat/src/host/codex-composer.js goalCommand), and a new thread starts with Codex's goal tools
+ *                         off (persistentGoal, withoutGoalTools; index.js createSession), as Codex's composer starts a
+ *                         new chat then (openai.chatgpt 26.1218, the goals: false feature override of a new thread while
+ *                         a command replaces Goal) and its terminal interface a fresh thread (Codex 0.178, #67315,
+ *                         LaunchOverrides::disable_goals).
  *   modelUpgrade(o)       a model Codex's catalog is retiring or replacing (its upgradeInfo), when its replacement is a
  *                         model the account can use: the data of the composer's upgrade banner ("<model> is retiring",
  *                         "<model> retires on <date>", "<model> was retired") and of its Switch now, which the composer
@@ -38,6 +44,24 @@ const str = (v) => (typeof v === 'string' ? v : '');
 const effortsOf = (m) => (m && Array.isArray(m.supportedReasoningEfforts) ? m.supportedReasoningEfforts.map((e) => str(e && e.reasoningEffort)).filter(Boolean) : []);
 const takesPersistent = (m) => effortsOf(m).includes(PERSISTENT);
 const sameModel = (m, id) => !!(m && id && (m.model === id || m.id === id));
+
+/* Whether Persistent mode stands for Goal for a conversation on `model`, given `models`, persistentModels()' list (each
+   with `current` for the model asked about): while one takes the persistent effort, unless `model` is a Cyber or
+   Daybreak one, by its name, that does not take it itself, for which Codex's composer keeps Goal. */
+function standsForGoal(models, model) {
+  const list = Array.isArray(models) ? models : [];
+  if (!list.length) return false;
+  return list.some((m) => m && (m.current === true || sameModel(m, str(model)))) || !/cyber|daybreak/i.test(str(model));
+}
+
+/* The `config` of a thread/start with Codex's goal tools off: goals false in a features table the config already has,
+   so that its other keys stay, else the dotted key features.goals, as Codex's terminal interface puts it. */
+function withoutGoalTools(config) {
+  const c = config && typeof config === 'object' ? { ...config } : {};
+  if (c.features && typeof c.features === 'object' && !Array.isArray(c.features)) c.features = { ...c.features, goals: false };
+  else c['features.goals'] = false;
+  return c;
+}
 
 /*
  * The banner's data for model `id` from model/list's entries `list`, at `nowMs`: { model, modelName, replacement,
@@ -84,19 +108,34 @@ function create(api) {
   /* account/read's answer, or null when Codex could not say. */
   const accountOf = (s) => Promise.resolve(s.request('account/read', {})).catch(() => null);
 
+  /* { models: [{ id, model, displayName, current }] }: `current` for the model `o` names. */
+  async function persistentModels(o = {}) {
+    const { s, model } = await where(o);
+    /* Asked together, so that the model list is the one read shared by every part asking meanwhile. */
+    const [acct, all] = await Promise.all([accountOf(s), models(s)]);
+    const requiresAuth = !acct || acct.requiresOpenaiAuth !== false;
+    const chatgpt = !!(acct && acct.account && acct.account.type === 'chatgpt');
+    if (!requiresAuth || chatgpt) return { models: [] };
+    const list = all.filter((m) => !m.hidden && !m.disabledReason && takesPersistent(m));
+    return { models: list.map((m) => ({ id: str(m.id), model: str(m.model) || str(m.id), displayName: str(m.displayName) || str(m.model) || str(m.id), current: sameModel(m, model) })) };
+  }
+
   return {
-    engine: {
-      /* { models: [{ id, model, displayName, current }] }: `current` for the model `o` names. */
-      async persistentModels(o = {}) {
+    /* Whether Persistent mode stands for Goal (standsForGoal) for a conversation on `o.model`, of channel `o.channel`,
+       or for open conversation `o.sessionId` on its own model, as persistentModels() takes them; false where that cannot
+       be read. */
+    async persistentGoal(o = {}) {
+      try {
         const { s, model } = await where(o);
-        /* Asked together, so that the model list is the one read shared by every part asking meanwhile. */
-        const [acct, all] = await Promise.all([accountOf(s), models(s)]);
-        const requiresAuth = !acct || acct.requiresOpenaiAuth !== false;
-        const chatgpt = !!(acct && acct.account && acct.account.type === 'chatgpt');
-        if (!requiresAuth || chatgpt) return { models: [] };
-        const list = all.filter((m) => !m.hidden && !m.disabledReason && takesPersistent(m));
-        return { models: list.map((m) => ({ id: str(m.id), model: str(m.model) || str(m.id), displayName: str(m.displayName) || str(m.model) || str(m.id), current: sameModel(m, model) })) };
-      },
+        const want = str(model).replace(/^codex\//, '');
+        /* The account is read only where a model the catalog lists takes the persistent effort. */
+        if (!(await models(s)).some((m) => !m.hidden && !m.disabledReason && takesPersistent(m))) return false;
+        const r = await persistentModels({ ...o, model: want });
+        return standsForGoal(r && r.models, want);
+      } catch (_) { return false; }
+    },
+    engine: {
+      persistentModels,
       async modelUpgrade(o = {}) {
         const { s, model } = await where(o);
         if (!model) return null;
@@ -143,4 +182,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, upgradeOf, PERSISTENT };
+module.exports = { create, upgradeOf, standsForGoal, withoutGoalTools, PERSISTENT };

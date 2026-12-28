@@ -3,7 +3,7 @@
 // All rights reserved.
 
 'use strict';
-/* The Agent Files view in its own activity bar container, in a window of its own on a home made with a few agents'
+/* The Agent Files view, a section of the Agent Tower side bar below the Work plan, in a window of its own on a home made with a few agents'
    skills, rules and a plugin (lib/agent-files.js). */
 module.exports = {
   order: 6977,

@@ -19,6 +19,8 @@
  */
 const fs = require('fs');
 const path = require('path');
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 
 const ASKING = Object.freeze({ approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
 let made = 0;
@@ -47,7 +49,7 @@ function handle(method, params, fake) {
       const t = fake.thread(tid, params.cwd || '/w');
       fake.threads.set(tid, t);
       hold(tid);
-      fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...ASKING });
+      fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'medium', ...ASKING });
       return true;
     }
     case 'thread/resume': {

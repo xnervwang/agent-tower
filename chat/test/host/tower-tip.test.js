@@ -51,19 +51,20 @@ test('the tips of a feature that is off are left out', () => {
   const skipOf = (o) => tip.skipOf(fakeVscode(o));
   assert.deepEqual(skipOf({}), [], 'all on by default');
   assert.deepEqual(skipOf({ set: { 'agentTower.tokenMode': 'interface' } }), ['supervisor', 'answer', 'relay', 'resources', 'to-decide', 'steer-plan', 'brief', 'messages', 'dependencies', 'handed-rows', 'editor-graph',
-    'resources-view', 'map-dependencies', 'stalled-turn', 'delete-branch', 'supervisor-open', 'same-files', 'failed-turn', 'overlap-mark', 'supervisor-no-window', 'archive-rows'],
+    'resources-view', 'map-dependencies', 'stalled-turn', 'delete-branch', 'supervisor-open', 'same-files', 'failed-turn', 'overlap-mark', 'supervisor-no-window', 'archive-rows', 'answer-log'],
     'Interface features takes the work plan plugin out, and with it the supervisors, questions, briefs, messages, resources and the rows that wait on other conversations');
   assert.deepEqual(skipOf({ set: { 'agentTower.tokenMode': 'essential' } }), ['resources', 'brief', 'resources-view', 'delete-branch'], 'Essential features has no briefs and no resources');
   assert.deepEqual(skipOf({ set: { 'agentTower.tokenMode': 'custom', 'agentTower.chat.resources': false } }), ['resources', 'resources-view', 'delete-branch']);
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.resources': false } }), [], 'outside Custom the mode decides');
-  assert.deepEqual(skipOf({ set: { 'agentTower.conversationsView': false } }), ['answer', 'brief', 'resources-view']);
+  assert.deepEqual(skipOf({ set: { 'agentTower.conversationsView': false } }), ['answer', 'brief', 'resources-view', 'answer-log']);
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.planBar': false } }), ['to-decide', 'handed-rows']);
-  assert.deepEqual(skipOf({ set: { 'agentTower.chat.runInBackground': false } }), ['scheduled', 'background', 'all-runs', 'temporary-runs', 'run-closed', 'scheduled-filter', 'scheduled-number']);
+  assert.deepEqual(skipOf({ set: { 'agentTower.chat.runInBackground': false } }), ['scheduled', 'background', 'all-runs', 'temporary-runs', 'run-closed', 'scheduled-filter', 'scheduled-number', 'model-delete']);
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.scheduledNewConversations': false } }), ['temporary-runs'], 'no new conversations for scheduled tasks, so no temporary ones');
   assert.deepEqual(skipOf({ set: { 'agentTower.sessions.newConversationAgents': { claude: true, codex: true, antigravity: false, opencode: true } } }), ['antigravity'],
     'Antigravity turned off for new conversations');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'off' } }), ['editor-graph'], 'no buttons in the editors\' title bar');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'sidebar' } }), [], 'the buttons are there with the sidebar setting too');
+  assert.deepEqual(skipOf({ set: { 'agentTower.notifications.enabled': false } }), ['system-notifications'], 'no notifications at all, so none from the operating system either');
   assert.deepEqual(skipOf({ set: { 'agentTower.sessions.newConversationAgents': { claude: false } } }), [], 'another agent turned off leaves the Antigravity tip in');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.reopenClosedSessionShortcut': false, 'agentTower.chat.conversationNavigation': false, 'agentTower.chat.replyImages': false } }),
     ['reopen', 'navigate', 'images']);
@@ -71,7 +72,7 @@ test('the tips of a feature that is off are left out', () => {
 
 test('the tip of scheduled tasks is left out while they are off', () => {
   assert.ok(!tip.skipOf(fakeVscode()).includes('scheduled'), 'on by default');
-  assert.deepEqual(tip.skipOf(fakeVscode({ user: { 'agentTower.chat.scheduledTasks': false } })), ['scheduled', 'all-runs', 'temporary-runs', 'run-closed', 'scheduled-filter', 'scheduled-number'], 'turned off');
+  assert.deepEqual(tip.skipOf(fakeVscode({ user: { 'agentTower.chat.scheduledTasks': false } })), ['scheduled', 'all-runs', 'temporary-runs', 'run-closed', 'scheduled-filter', 'scheduled-number', 'model-delete'], 'turned off');
   assert.ok(!tip.skipOf(fakeVscode({ user: { 'agentTower.chat.scheduledTasks': true } })).includes('scheduled'));
 });
 

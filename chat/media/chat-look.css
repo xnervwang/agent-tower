@@ -246,10 +246,15 @@ body .tool-head .tool-act.tool-bg:hover {
    replies start at the message box's left edge and run on to the log's right padding, which the rail and the scrollbar
    keep, so a narrower page fills the panel. An open request is exactly as wide as the message box and over it: its left
    edge is the log's, and its right margin gives back what it takes of the log's right padding, so it scrolls no wider
-   than the log. A Codex page is laid out the same: these widths are the three agents' pages', not Codex's own. */
+   than the log. A Codex page is laid out the same: these widths are the three agents' pages', not Codex's own. With the
+   transcript width at full the log runs the page's width and the message box keeps 680px, centred (--box-dock,
+   chat.js), as the Claude Code panel lays out its message box and its requests then: an open request keeps the
+   message box's width and stands over it, --ask-l in from the log's left edge, which is 0 while the message box is as
+   wide as the column. */
 body {
   --dock: 1280px;
-  --ask-w: min(var(--dock), calc(100% + 35px - var(--page-side) + var(--sb, 0px)));
+  --ask-w: min(var(--box-dock, var(--dock)), calc(100% + 35px - var(--page-side) + var(--sb, 0px)));
+  --ask-l: max(0px, calc((100vw - var(--box-dock, var(--dock))) / 2 - max(var(--chat-edge, var(--page-side)), calc((100vw - var(--dock)) / 2))));
 }
 body #log {
   padding-left: max(var(--page-side), calc((100% - var(--dock)) / 2));
@@ -259,7 +264,8 @@ body .question:not(.settled) {
   align-self: flex-start;
   width: var(--ask-w);
   max-width: none;
-  margin-right: calc(100% - var(--ask-w));
+  margin-left: var(--ask-l);
+  margin-right: calc(100% - var(--ask-w) - var(--ask-l));
 }
 body #pinned {
   left: max(var(--page-side), calc((100% - var(--dock)) / 2));

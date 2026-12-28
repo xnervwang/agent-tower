@@ -2666,6 +2666,7 @@ function createConversation(opts) {
     if (method === 'thread/settings/updated') {
       const t = p.threadSettings && typeof p.threadSettings === 'object' ? p.threadSettings : {};
       if (typeof t.cwd === 'string' && t.cwd && t.cwd !== thread.cwd) { thread.cwd = t.cwd; loadPicks(); }
+      if (typeof t.modelProvider === 'string' && t.modelProvider) thread.modelProvider = t.modelProvider;
       const m = typeof t.model === 'string' && !held.has('model') ? modelIdOf(t.model) : model;
       const e = typeof t.effort === 'string' && !held.has('effort') ? t.effort : effort;
       let changed = m !== model || e !== effort;
@@ -3494,6 +3495,9 @@ function createConversation(opts) {
     /* The folder the conversation goes on in once its own is gone (src/engines/codex/missing-cwd.js). */
     _noteCwd: (v) => { if (v) thread.cwd = String(v); },
     get _server() { return server; },
+    /* The model provider the thread runs on, as Codex last named it ('' when it has not), for the account's part, which
+       reads a provider's own usage for it (account.js). */
+    get _modelProvider() { return String((thread && thread.modelProvider) || ''); },
     _onServerRequest: onServerRequest,
     /* The title of `threadId` when it is a sub-agent this conversation started, else undefined. */
     _childTitle: (threadId) => children.get(String(threadId || '')),

@@ -25,6 +25,8 @@
  *   config/read                      the JSON of FAKE_CODEX_CONFIG as the config, when it is set
  *   thread/read                      with the rollout path FAKE_CODEX_ROLLOUT, when it is set
  */
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 const CHILD = '01a2cccc-0000-7000-8000-0000000000c1';
 const EPHEMERAL = '01a2eeee-0000-7000-8000-0000000000e9';
 const UNARCHIVED = '01a2aaaa-0000-7000-8000-0000000000a1';
@@ -67,7 +69,7 @@ async function run(threadId, turnId, text, fake) {
       requestedSchema: { type: 'object', properties: {} }, _meta: { codex_approval_kind: 'mcp_tool_call', tool_name: 'search' } });
     reply(`The tool call was ${r && r.action}.`);
   } else if (text === 'settings-elsewhere') {
-    fake.send({ method: 'thread/settings/updated', params: { threadId, threadSettings: { model: 'gpt-mini', effort: 'low', modelProvider: 'test' } } });
+    fake.send({ method: 'thread/settings/updated', params: { threadId, threadSettings: { model: 'gpt-mini', effort: 'low', modelProvider: PROVIDER } } });
     reply('Settings changed elsewhere.');
   } else if (text === 'unarchived') {
     fake.send({ method: 'thread/unarchived', params: { threadId: UNARCHIVED } });
@@ -93,7 +95,7 @@ function handle(method, params, fake) {
       if (process.env.FAKE_CODEX_SETTINGS_REFUSE === '1') fake.fail('thread/settings/update failed: the thread is busy');
       else fake.reply({});
       if (then) {
-        fake.send({ method: 'thread/settings/updated', params: { threadId: params.threadId, threadSettings: { modelProvider: 'test', ...then } } });
+        fake.send({ method: 'thread/settings/updated', params: { threadId: params.threadId, threadSettings: { modelProvider: PROVIDER, ...then } } });
         fake.send({ method: 'thread/name/updated', params: { threadId: params.threadId, threadName: THEN_READ } });
       }
     });

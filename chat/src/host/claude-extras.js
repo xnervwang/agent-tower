@@ -13,6 +13,17 @@
  *     "Changes: <title>". Its title bar's Show Latest Changes (the refreshSessionChanges command) counts them again, and
  *     Review Session Changes opens them for the conversation in front;
  *   - the prompt cache's record ('claudeCache'), from which the page tells how long the cache stays warm;
+ *   - that a variable turns prompt caching off for the conversation's program ('claudeCachingOff' { tag, text, closed }, the
+ *     engine's promptCachingOff event and field; tag '' once it no longer holds), for the warning over the message box,
+ *     with `closed` the tags whose warning Don't show again closed on this computer (claude-notice-kept.js), which the
+ *     page's close of one keeps ('claudeCachingOffClosed' { tag });
+ *   - when the program's sign-in expires ('claudeSignInExpiry' { at, signIn, promptOff }), with how it signs in and
+ *     whether the prompt to sign in is turned off, for the warning over the message box in its last 3 days, whose Sign
+ *     in again ('claudeSignInAgain') shows the sign-in page as Switch account does. `at` is the later of the
+ *     loginExpiresAt of `claude auth status --json` (the engine's signInStatus(), read as the page opens, which the
+ *     engine keeps for the window, and read again once a sign-in from the page ends or the account the engine names
+ *     changes) and a result's credential_expires_at (the engine's signInExpiry event and signInExpiresAt field), as
+ *     Claude Code's panel takes it; `signIn` is 'claudeAi' where that command says claude.ai;
  *   - a new program for the conversation, once the page is up ('claudeProgram', when the engine's programRun() has
  *     changed), on which the page forgets what the program before needed to take plugin changes up;
  *   - the slash commands Claude Code's panel runs itself (COMMANDS), by their names and its aliases:
@@ -28,6 +39,11 @@
  *     first, then the marketplaces' other plugins, which take Claude Code a while to list. /model, /effort,
  *     /output-style and /context stand in for the program's only typed alone, /output-style offered whether or not the
  *     program lists an /output-style, /tags only while the program lists it;
+ *     /plugin install <plugin>@<marketplace> and /plugin install <plugin> --marketplace <source> (and with /plugins or
+ *     /marketplace, `install` or `i`) open the Plugins dialog at that plugin's install step ('claudeOpenDialog'
+ *     { kind: 'plugins', install: { pluginName, marketplaceName?, marketplaceSource? } }), /plugin install <plugin> at the
+ *     plugin's name in the search, and /plugin with other words goes to the program, as Claude Code's panel reads them
+ *     (pluginInstallOf());
  *     /sandbox exclude <pattern> adds the pattern to the sandbox's excluded commands, and /plan [open|<description>]
  *     turns plan mode on, sends the description or shows the plan (the program runs neither in a chat page);
  *   - the dialogs' changes ('claudeOp' { seq, kind, ... }, answered with 'claudeOpDone' { seq, kind, ok, data, error }):
@@ -165,7 +181,7 @@ const COMMANDS = Object.freeze([
   { name: 'skills', kind: 'skills', call: 'skillsInfo', description: 'List available skills', icon: 'library' },
   { name: 'memory', kind: 'memory', call: 'memoryInfo', description: 'View and manage what Claude remembers about this project', icon: 'book' },
   { name: 'instructions', kind: 'memory', call: 'memoryInfo', page: 'instructions', description: 'Edit CLAUDE.md files', icon: 'note' },
-  { name: 'plugin', aliases: ['plugins', 'marketplace'], kind: 'plugins', call: '', description: 'List installed plugins and marketplaces', icon: 'extensions' },
+  { name: 'plugin', aliases: ['plugins', 'marketplace'], kind: 'plugins', call: '', words: true, description: 'List installed plugins and marketplaces', icon: 'extensions' },
   { name: 'rewind', aliases: ['checkpoint', 'undo'], kind: 'rewind', call: '', description: 'Go back to before one of your messages', icon: 'discard' },
   /* Offered even when the program lists no /output-style: Claude Code's panel always offers Output styles. */
   { name: 'output-style', kind: 'outputStyle', call: 'outputStyles', bare: true, description: 'Change response formatting style', icon: 'symbol-color' },
@@ -184,6 +200,16 @@ const COMMANDS = Object.freeze([
   { name: 'login', kind: 'login', call: '', account: true, bare: true, description: 'Sign in to Claude with another account', icon: 'account' },
   { name: 'logout', kind: 'logout', call: '', account: true, bare: true, description: 'Sign out of Claude on this computer', icon: 'sign-out' },
 ]);
+/* The words after /plugin that ask to install a plugin, as Claude Code's panel reads them: `install` or `i`, the
+   plugin's name (an npm-like @scope/name, or a name without a slash, a backslash or an @ that does not start with -),
+   then its marketplace's name after an @, or --marketplace and the marketplace's source. */
+const PLUGIN_INSTALL = /^(?:install|i)\s+(@[^\s@]+|[^\s@/\\-][^\s@/\\]*)(?:@([^\s@]+)|\s+--marketplace(?:=|\s+)([^\s-]\S*))?$/i;
+/* The install that `words` ask for: { pluginName, marketplaceName?, marketplaceSource? }, or null for other words. */
+function pluginInstallOf(words) {
+  const m = PLUGIN_INSTALL.exec(String(words || '').trim());
+  if (!m) return null;
+  return { pluginName: m[1], ...(m[2] !== undefined ? { marketplaceName: m[2] } : {}), ...(m[3] !== undefined ? { marketplaceSource: m[3] } : {}) };
+}
 /* The dialogs whose data the page asks for ('claudeDialog'). */
 const FILLED = Object.freeze(['status', 'sandbox', 'skills', 'plugins', 'hooks', 'permissions', 'memory', 'tags', 'outputStyle', 'feedback', 'usage']);
 /* The command that signs in to Claude Code in a terminal (src/host/sign-in.js), which the conversation's sign-in page
@@ -199,6 +225,8 @@ const { officialEnv, SECTION: OFFICIAL_ENV_SECTION, KEY: OFFICIAL_ENV_KEY } = re
 const modeLineKept = require('./claude-mode-line-kept');
 /* The usage warnings closed on this computer, for each account. */
 const limitKept = require('./claude-limit-kept');
+/* The warnings closed for good on this computer: that prompt caching is off. */
+const noticeKept = require('./claude-notice-kept');
 /* What Claude Code's panel says of /login or /logout typed where it offers neither, after the command's name. */
 const UNAVAILABLE = "isn't available in this environment.";
 /* The ways of signing in the sign-in page asks that command for by name: Anthropic Console's, which is not the default. */
@@ -398,13 +426,14 @@ async function showFolder(vscode, folder, { execFile = childProcess.execFile, pl
  * env           for checks: the environment the extension runs in
  * modeLineFile  for checks: the file the closed auto mode lines are kept in (claude-mode-line-kept.js fileOf())
  * limitFile     for checks: the file the closed usage warnings are kept in (claude-limit-kept.js fileOf())
+ * noticeFile    for checks: the file the warnings closed for good are kept in (claude-notice-kept.js fileOf())
  * Returns { pageCommands(), runs(name), run(name, text), onEvent(ev), onMessage(msg), review(), signInUp(), dispose() },
  * or null for a conversation whose engine gives none of this; signInUp() is whether the page shows its sign-in page over
  * the conversation now.
  */
 function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {}, send = null, passesWords = false,
   addMcpServer = null, onCommands = null, onSignIn = null, execFile = childProcess.execFile, env = process.env, modeLineFile = modeLineKept.fileOf(),
-  limitFile = limitKept.fileOf() }) {
+  limitFile = limitKept.fileOf(), noticeFile = noticeKept.fileOf() }) {
   const conv = conversation;
   if (!conv || typeof conv.readSessionChanges !== 'function') return null;
   const has = (name) => typeof conv[name] === 'function';
@@ -461,14 +490,71 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (has('alwaysDeliver')) { const a = read('alwaysDeliver'); say({ type: 'claudeAlwaysDeliver', ...(a && typeof a === 'object' ? a : { scope: '' }) }); }
   }
 
+  /* The warning that prompt caching is off as the program said it (`off`, { tag, text }, or none), with the tags closed
+     for good here. */
+  const cachingOffSays = (off) => {
+    let closed = [];
+    try { closed = noticeKept.closedTags(noticeFile); } catch (_) { closed = []; }
+    return { type: 'claudeCachingOff', tag: off && typeof off.tag === 'string' ? off.tag : '', text: off && typeof off.text === 'string' ? off.text : '', closed };
+  };
+  /* When the sign-in expires: what `claude auth status --json` last said (null before it answers, and where it does
+     not), the time the last result gave ('' for none), and whether the page was told of one. */
+  let signInStatusNow = null;
+  let resultExpiresAt = '';
+  let expiryTold = false;
+  /* The later of two times, as the program gives them; '' for neither. */
+  const laterOf = (a, b) => {
+    const ms = [a, b].filter((x) => typeof x === 'string' && x).map((x) => ({ x, t: Date.parse(x) })).filter((v) => Number.isFinite(v.t));
+    return ms.length ? ms.reduce((p, q) => (q.t > p.t ? q : p)).x : '';
+  };
+  /* When the sign-in expires, with how the program signs in (what `claude auth status` says, else the engine) and
+     whether the prompt to sign in is turned off. */
+  const expirySays = (at) => {
+    const st = signInStatusNow;
+    const signIn = st ? (st.loggedIn && st.authMethod === 'claude.ai' ? 'claudeAi' : st.authMethod || 'none') : signInMethod() || '';
+    return { type: 'claudeSignInExpiry', at: typeof at === 'string' ? at : '', signIn, promptOff: loginPromptOff(vscode) === true };
+  };
+  /* Tells the page when the sign-in expires now, once there is a time or the page was told of one before. */
+  function postExpiry() {
+    const at = laterOf(signInStatusNow && signInStatusNow.loginExpiresAt, resultExpiresAt);
+    if (!at && !expiryTold) return;
+    expiryTold = !!at;
+    say(expirySays(at));
+  }
+  /* Reads `claude auth status --json` for this conversation's channel and folder: the engine's read for the window, or
+     a new one (`again`). A command that fails or takes too long says nothing. */
+  function readSignInStatus(again) {
+    const e = eng();
+    if (!e || typeof e.signInStatus !== 'function') { postExpiry(); return; }
+    Promise.resolve().then(() => e.signInStatus({ channel: channelNow() || '', cwd: typeof conv.cwd === 'string' ? conv.cwd : '', ...(again ? { again: true } : {}) }))
+      .then((st) => { if (disposed) return; signInStatusNow = st && typeof st === 'object' ? st : null; postExpiry(); }, () => { if (!disposed) postExpiry(); });
+  }
+  /* The account the engine names for this conversation: when it changes (a sign-in elsewhere, another account, a
+     sign-out), `claude auth status` is read again. */
+  let accountSeen = null;
+  const accountNamed = () => {
+    const info = accountNow();
+    const d = info && info.details && typeof info.details === 'object' ? info.details : {};
+    const a = d.account && typeof d.account === 'object' ? d.account : {};
+    return `${signInMethod() || ''}|${typeof a.email === 'string' ? a.email : ''}`;
+  };
   function ready() {
     say({ type: 'claudeChanges', ...totals(read('sessionChanges')) });
     say({ type: 'claudeCache', record: read('promptCache'), opened: true });
+    /* Prompt caching turned off, as the program that runs said it before the page opened. */
+    const off = read('promptCachingOff');
+    if (off && typeof off === 'object' && off.tag) say(cachingOffSays(off));
     /* A sign-in command running, or failed, as the page opens. */
     const auth = read('authStatus');
     if (auth && typeof auth === 'object' && auth.state) say({ type: 'claudeAuth', status: plainOf(auth, RESULT_MAX) });
     pageUp = true;
     lastRun = has('programRun') ? read('programRun') : null;
+    /* When the sign-in expires: as a result said it before the page opened, and as `claude auth status` says it. */
+    const expires = read('signInExpiresAt');
+    resultExpiresAt = typeof expires === 'string' ? expires : '';
+    expiryTold = false;
+    accountSeen = accountNamed();
+    readSignInStatus(false);
     postAuto(true);
     tellDialogs();
     postHeld();
@@ -673,7 +759,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       case 'pluginOptions': return need('pluginOptions').pluginOptions({ id, ...where });
       case 'pluginOptionsSave': return need('savePluginOptions').savePluginOptions({ id, values: plainOf(m.values, RESULT_MAX) || {}, ...where });
       case 'pluginReload': return need('reloadPlugins').reloadPlugins();
-      case 'marketAdd': return need('addMarketplace').addMarketplace({ source: str(m.source, 2000), ...where });
+      case 'marketAdd': return need('addMarketplace').addMarketplace({ source: str(m.source, 2000), ...(m.fromLink === true ? { fromLink: true } : {}), ...where });
       case 'marketRemove': return need('removeMarketplace').removeMarketplace({ name: str(m.name, 200), ...where });
       case 'marketRefresh': return need('refreshMarketplace').refreshMarketplace({ name: str(m.name, 200), ...where });
       case 'mcpStatus': {
@@ -1019,9 +1105,15 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (signInAsked && !signInMissing()) signInAsked = false;
     paintSignIn();
     say({ type: 'claudeSignInState', state: 'idle' });
+    /* The sign-in may expire at another time now. */
+    if (pageUp) readSignInStatus(true);
   }
   function accountRead() {
     paintSignIn();
+    if (pageUp && accountSeen !== null) {
+      const now = accountNamed();
+      if (now !== accountSeen) { accountSeen = now; readSignInStatus(true); }
+    }
     if (signingIn && !(signInTerminals && signInTerminals.length)) signInEnded();
   }
   const terminalsNow = () => (vscode.window && Array.isArray(vscode.window.terminals) ? vscode.window.terminals.slice() : []);
@@ -1313,6 +1405,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         return true;
       }
       if (c.kind === 'sandbox' && words) return sandboxWords(words);
+      /* /plugin install …: the Plugins dialog at that plugin; other words go to the program. */
+      if (c.kind === 'plugins' && words) {
+        const install = pluginInstallOf(words);
+        if (!install) return passOn(`/${name} ${words}`);
+        say({ type: 'claudeOpenDialog', kind: 'plugins', install });
+        return true;
+      }
       /* /feedback [report] and Report a problem open the feedback box with the words typed after it, and its words and
          button; while the program refuses reports, or has said nothing of what it does with one, they say so in a
          notification, as Claude Code's panel does. Before the program has answered at all the box opens, as the panel's
@@ -1347,6 +1446,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         const { type, ...record } = ev;
         say({ type: 'claudeCache', record });
       }
+      /* The program says prompt caching is off, or a new program no longer does: the warning over the message box. */
+      else if (ev.type === 'promptCachingOff') say(cachingOffSays(ev));
+      /* A result says when the sign-in expires: the warning in its last 3 days. */
+      else if (ev.type === 'signInExpiry') { resultExpiresAt = typeof ev.at === 'string' ? ev.at : ''; postExpiry(); }
       else if (ev.type === 'heldMessage') {
         const { type, ...held } = ev;
         say({ type: 'claudeHeld', held });
@@ -1456,6 +1559,15 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       /* The user took the usage banner's offer to ask the organization's admin for more usage. */
       if (msg.type === 'claudeLimitAsk') {
         if (has('requestAdminLimitIncrease')) Promise.resolve().then(() => conv.requestAdminLimitIncrease()).catch((e) => log(`asking the admin for more usage failed: ${messageOf(e)}`));
+        return true;
+      }
+      /* Sign in again on the warning that the sign-in expires: the sign-in page, as Switch account shows it. */
+      if (msg.type === 'claudeSignInAgain') { switchAccount(); return true; }
+      /* The page's Don't show again on the warning that prompt caching is off: kept closed on this computer. */
+      if (msg.type === 'claudeCachingOffClosed') {
+        if (noticeKept.TAGS.includes(msg.tag)) {
+          try { noticeKept.close(msg.tag, noticeFile); } catch (e) { log(`the closed prompt caching warning could not be kept: ${messageOf(e)}`); }
+        }
         return true;
       }
       /* The page closed one of its auto mode lines: kept closed for this user, for the pages that open later. */
@@ -1599,4 +1711,4 @@ async function mcpText(conv, { title = '', now = Date.now() } = {}) {
   return [head, '', ...(rows.length ? rows : ['  (none)']), '', 'Add a server with `claude mcp add` in a terminal, or in the project\'s .mcp.json.'].join('\n');
 }
 
-module.exports = { createClaudeExtras, notify, CLOUD_SIGN_INS, mcpText, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, styleNameProblem, styleFile, showFolder, fileManagerCommand, userSettingsFile, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };
+module.exports = { createClaudeExtras, pluginInstallOf, notify, CLOUD_SIGN_INS, mcpText, announceDialogs, refreshTab, reviewActive, changesTitle, skippedLine, styleNameProblem, styleFile, showFolder, fileManagerCommand, userSettingsFile, CHANGES_SCHEME, CHANGES_LIST_SCHEME, CHANGES_TABS_KEY, OLD_TABS_KEY, DIALOG_KINDS, COMMANDS };

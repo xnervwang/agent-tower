@@ -62,6 +62,7 @@ const FEATURES = require('./features');
 const { usageLimitText } = require('./usage-limit');
 const { UNSENT_NAME } = require('./first-title');
 const { catalog, shown: catalogShown } = require('./model-catalog');
+const { withoutGoalTools } = require('./model-offers');
 const brand = require('../../../chat/src/brand');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
@@ -1933,7 +1934,8 @@ function createEngine(ctx = {}) {
        opts.standby, for a page that waits for its first message, no thread is started (standby()), and the session
        list is not told of it; with opts.reopens as well, for a page VS Code brings back after a restart as it does a
        tab, it is kept with the ones sent no message, and session() makes it again as it was, with no thread. One
-       started in place of such a one, opts.replaces naming it, takes its record away. */
+       started in place of such a one, opts.replaces naming it, takes its record away. With opts.goal, for one started
+       for a goal, its thread keeps Codex's goal tools, which a new thread has off while Persistent mode stands for Goal. */
     async createSession(folder, opts = {}) {
       const cwd = String(folder || '');
       const channel = pick(opts.channel);
@@ -1970,7 +1972,8 @@ function createEngine(ctx = {}) {
          the default is asked for. */
       const model = opts.model ? String(opts.model).replace(/^codex\//, '') : choice.replaced ? choice.model : '';
       const def = modelsHere(s).find((m) => m && m.isDefault);
-      const config = await openConfig(s, model || (here && here.model) || (def ? String(def.model || def.id || '') : ''));
+      const runsOn = model || (here && here.model) || (def ? String(def.model || def.id || '') : '');
+      const config = await openConfig(s, runsOn);
       const approval = startUnder(await startSettings(s, cwd), picks, model || choice.model);
       /* The memory switches of the new conversation, as Codex's panel gives those of its composer with thread/start:
          opts.memories, else the ones picked last for a new conversation; none given, Codex takes config.toml's. */
@@ -1978,7 +1981,13 @@ function createEngine(ctx = {}) {
       const memories = { ...memoriesOfConfig(await folderConfig(s, cwd)), ...(picked || {}) };
       const memoryConfig = picked ? { 'memories.generate_memories': memories.generateMemories !== false, 'memories.use_memories': memories.useMemories !== false } : null;
       const withMemories = memoryConfig ? { ...(config || {}), ...memoryConfig } : config;
-      const startConfig = keptEffort ? { ...(withMemories || {}), model_reasoning_effort: keptEffort } : withMemories;
+      const withEffort = keptEffort ? { ...(withMemories || {}), model_reasoning_effort: keptEffort } : withMemories;
+      /* While Persistent mode stands for Goal (model-offers.js), the thread starts with Codex's goal tools off, as
+         Codex's composer starts a new chat then and its terminal interface a fresh thread; not one started for a goal
+         (opts.goal), which needs them. Threads opened again and forked keep what they have. */
+      const offers = features.find((f) => f && typeof f.persistentGoal === 'function');
+      const goalsOff = opts.goal !== true && !!offers && await offers.persistentGoal({ channel: channel.name, model: runsOn });
+      const startConfig = goalsOff ? withoutGoalTools(withEffort) : withEffort;
       const r = await s.request('thread/start', { cwd, ...(model ? { model } : {}), ...(startConfig ? { config: startConfig } : {}), ...(approval || {}),
         ...(opts.threadSource ? { threadSource: String(opts.threadSource) } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);

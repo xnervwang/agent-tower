@@ -12,6 +12,8 @@
  * thread/list gives those threads in the folders they were first recorded in, as Codex's list keeps them after a move:
  * those of FAKE_CODEX_CWDS, or with a JSON { threadId: folder } those it names.
  */
+/* The model provider the stand-in reports for a conversation (thread-provider.js). */
+const PROVIDER = require('./thread-provider');
 const ASKING = Object.freeze({ approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
 const cwds = JSON.parse(process.env.FAKE_CODEX_CWDS || '{}');
 const TURNS = [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
@@ -31,7 +33,7 @@ function handle(method, params, fake) {
     if (params.cwd) cwds[id] = params.cwd;
     const t = { ...fake.thread(id, cwds[id]), turns: params.excludeTurns ? [] : TURNS };
     fake.threads.set(id, { ...t, turns: TURNS });
-    fake.reply({ thread: t, cwd: cwds[id], model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'high', ...ASKING });
+    fake.reply({ thread: t, cwd: cwds[id], model: 'gpt-test', modelProvider: PROVIDER, reasoningEffort: 'high', ...ASKING });
     return true;
   }
   if (method === 'thread/read') {

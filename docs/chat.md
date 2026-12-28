@@ -79,7 +79,14 @@ If Agent Tower has no record of a Claude Code conversation, such as one you ran 
 
 ### Where a new chat tab opens
 
-With `agentTower.chat.lockEditorGroups` on (the default), Agent Tower opens a new chat tab in an editor group that holds only chat tabs. Its next choice is an empty group. If neither is available, Agent Tower creates a group beside the active one. Agent Tower locks the group so that files you open go to other groups. With the setting off, it uses a group that already has chat tabs or falls back to the first group, without creating or locking a group.
+With `agentTower.chat.lockEditorGroups` on (the default), Agent Tower chooses a group for your new chat tab in this order:
+
+1. A group with only chat tabs (active group first).
+2. A group with chat tabs alongside other tabs, such as files, images, diffs, or previews (active group first).
+3. Your window's only group, if it's empty.
+4. A new group beside the active one.
+
+Unless the chosen group also holds other kinds of tabs, Agent Tower locks it so files you open go to other groups. With the setting off, it opens your tab alongside existing chat tabs or in the first group if there are none, without creating or locking a group.
 
 Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in your active editor group when you pick them from the **Conversations** sidebar or the list of conversations shown by **Session History**. The history button in the **Agent Tower Chat** view's title bar opens the same list. If a group already has chat tabs, the conversation opens there instead. This setting is off by default. If the conversation already has a chat tab, that tab comes to the front regardless of either setting.
 
@@ -266,9 +273,9 @@ In an editor tab or the side bar's **Agent Tower Chat** view, hold Shift while y
 
 You can drag files onto the page from Finder, File Explorer, the desktop or a web browser. If you aren't holding Shift and VS Code takes the drag, Agent Tower shows a VS Code notification at most once every five seconds. In a Claude Code conversation it says `Hold Shift while dragging to drop files into Claude Code`. For Codex, OpenCode or Antigravity, it uses that agent's name. A drag from VS Code's **Explorer** doesn't reach the page without Shift, so you don't get the notification.
 
-As in Claude Code's panel, the message box shows `@` references for files and folders you drop from VS Code's **Explorer** or an editor tab. On a Codex page, these references and the files you add with **+** both appear as squares. With any agent, you can add up to 20 files and folders in a single drop. If you include more, a note tells you how many were left out.
+As in Claude Code's panel, the message box shows `@` references for files and folders you drop from VS Code's **Explorer** or an editor tab. A folder from the **Explorer** appears as `@<folder>/` in Agent Tower's Claude Code, OpenCode and Antigravity conversations. Claude Code's **Add to Conversation** uses the same form, but its panel omits the slash for dropped folders (`@<folder>`). `@` references and files you add with **+** both appear as squares on a Codex page. You can add up to 20 files and folders per drop with any agent. If you include more, a note tells you how many were left out.
 
-The page also skips a path if it's unreadable or isn't on the machine where the extension runs. In a Remote-SSH window, you can't add a file on your own computer by dragging its editor tab. The note names each skipped path even when the page adds other files from the same drop. You see the note above the message box in Claude Code, OpenCode and Antigravity, or in the page's notices in Codex.
+Agent Tower skips a dropped path if it's unreadable or isn't on the machine where the extension runs. If none of the paths you drop are on that machine, Agent Tower adds nothing; the note shows a single missing path in full or, for several missing paths, gives the total, lists up to three and ends with `and K more` if there are more than three. In a Remote-SSH window, dragging the editor tab of a file on your own computer gives you this note: `This path is not on this machine, so it was not added: <path>.` You see the same note if you drag the tab of a deleted file. Claude Code's panel puts the missing path into the message box even though the agent can't read it. If only some of the paths you drop are on the machine, Agent Tower adds the ones it can read, and the note lists up to three skipped paths with a count of any others. You see the note above the message box in Claude Code, OpenCode and Antigravity conversations, or in the page's notices in Codex.
 
 After files you drop from your computer are attached, your screen reader says `Attached` and their names, the same announcement Claude Code's panel makes.
 
@@ -724,7 +731,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.showFixActions` | `true` | Shows **Fix with Agent Tower** among the quick fixes on an error or a warning, and on a failed test |
 | `agentTower.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](supervisor.md) sends for you, show before the rest folds behind **Show more**. A folded message hides its blank lines until it is opened |
 | `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply. In Claude Code and OpenCode, a reply or tool call you jump to, such as a bookmarked reply, appears below the pinned message. As in Claude Code, the message stays unpinned if there isn't room to show it and much of its reply. This can happen in a short window or above a tall message box |
-| `agentTower.chat.transcriptWidth` | `wide` | How wide messages and the message box can get: up to 768 pixels with `narrow`, 960 with `medium`, 1280 with `wide` |
+| `agentTower.chat.transcriptWidth` | `wide` | How wide messages and the message box can get: up to 768 pixels with `narrow`, 960 with `medium`, 1280 with `wide`. With `full`, messages fill the panel or tab and the message box is up to 680 pixels wide, centred |
 | `agentTower.chat.focusView` | `false` | Focus view for a new conversation: your messages and every reply, with one line in place of each run of tool calls. Each conversation keeps its own; the **Focus** button and Ctrl+Alt+F switch the one in front |
 | `agentTower.chat.userMessageColor` | empty | The text colour of your own messages, as a CSS colour such as `#4fc1ff` or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's colour |
 | `agentTower.chat.preferredLocation` | `panel` | Where **Open** shows the chat: `panel`, a chat tab, or `sidebar`, the [chat sidebar](#open-a-conversation-in-the-sidebar). The **New ... Conversation** commands set it to `panel`; **Open the Chat Sidebar** sets it to `sidebar` |
@@ -745,7 +752,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
 | `agentTower.chat.detachedCommands` | `true` | Lists the commands a conversation left running detached in its Agent map and counts them on the background pill |
-| `agentTower.chat.lockEditorGroups` | `true` | Opens a new chat tab in an editor group of its own and locks that group: [Open a conversation](#open-a-conversation) |
+| `agentTower.chat.lockEditorGroups` | `true` | Opens a new chat tab in a group of chat tabs and locks that group unless it holds other tabs too: [Where a new chat tab opens](#where-a-new-chat-tab-opens) |
 | `agentTower.chat.openSessionsInActiveGroup` | `false` | Opens a conversation you pick in a list in the editor group you are in: [Open a conversation](#open-a-conversation) |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | Scrolls the page to its end when you send a message; otherwise the page stays where you are reading |
 | `agentTower.chat.typingDelay` | `true` | Times each key you type into the message box, from the key going down to the end of the frame that shows it, for **Show Typing Delay** and the log. The page keeps the latest 300 times in memory and writes none of them to disk. Off, no key is timed |

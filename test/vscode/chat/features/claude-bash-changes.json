@@ -1,0 +1,18 @@
+{
+  "id": "claude-bash-changes",
+  "what": "The files a shell command changes among a Claude Code conversation's changes, as Claude Code's panel counts them from 2.1.348: in auto or bypass permissions mode, a Bash call that changes a file in a git repository is counted by Review changes (+N and -M, named after the files and lines) and its file is in the multi-file diff titled \"Changes: <title>\", as it was before the command on the left and as it is now on the right",
+  "steps": [
+    "claude-bash-changes"
+  ],
+  "looks": [
+    "claude-bash-changes-01-counted",
+    "claude-bash-changes-02-diff"
+  ],
+  "settings": [
+    "agentTower.chat.claude.initialPermissionMode"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

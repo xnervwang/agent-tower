@@ -312,7 +312,8 @@
     const sectionOf = (x) => (x.a ? x.a.section : CODEX_SECTION);
     const item = (x) => {
       if (!x.a) {
-        const shown = x.c.name === 'goal' ? goalTitle(words) : null;
+        /* Not the Goal row that stands for Persistent mode, which Codex's composer titles Goal whatever the words. */
+        const shown = x.c.name === 'goal' && x.c.persistent !== true ? goalTitle(words) : null;
         return { ...x.c, page: x.page, section: CODEX_SECTION, ...(shown ? { displayTitle: shown } : {}) };
       }
       const note = Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name].note : x.a.note;

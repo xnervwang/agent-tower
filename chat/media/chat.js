@@ -4528,9 +4528,12 @@
     images: () => caps.images, attachImages: () => attachFile.click(), entries: () => ordered, hasCommand: (name) => hostCommands.some((c) => c.name === name),
     openMenu: (m) => { menu = m; renderMenu(); }, busy: () => !!head && head.status !== 'idle', now: () => hostNow(), secs: seconds,
     refresh: (kind) => { if (menu && menu.kind === kind) { if (kind === 'plus') openPlus(); else updateMenu(); } },
-    adds: () => ({ files: caps.files === true, goal: caps.goal === true, plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions),
+    /* Goal is offered, in the Goal row's words, also while it stands for Persistent mode (bareGoal), as Codex's command
+       is on both its "/" and its "@" menus. */
+    adds: () => ({ files: caps.files === true, goal: caps.goal === true || X.bareGoal(hostCommands, false) === 'persistent', goalWords: X.goalWords(hostCommands),
+      plan: !!T.planToggleValue(lastOptions), planOn: T.planOn(lastOptions),
       sketch: !!SK && sketchOffered() && window.ChatSketch.plusRow() }),
-    pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => setGoalMode(true), togglePlan: () => planBtn.click(), openSketch: () => { if (SK) SK.open(); },
+    pickFiles: () => { if (CH) CH.pickFiles(); }, setGoal: () => bareGoal(), togglePlan: () => planBtn.click(), openSketch: () => { if (SK) SK.open(); },
     /* The ids of the models the model list has, for a banner's button that switches to one; none while the page is
        still being set up, before the list exists. */
     models: () => { try { return models.list.map((x) => x && x.id).filter(Boolean); } catch (_) { return []; } },
@@ -4603,6 +4606,10 @@
     openUsage: () => { if (CL && typeof CL.openUsage === 'function') CL.openUsage(); },
     /* A usage warning closed, kept closed for the account's other conversations; the offer to ask the admin taken. */
     closeWarning: (key) => api.postMessage({ type: 'claudeLimitClosed', key }), askAdmin: () => api.postMessage({ type: 'claudeLimitAsk' }),
+    /* The warning that prompt caching is off closed for good, kept on this computer by its tag. */
+    closeNotice: (tag) => api.postMessage({ type: 'claudeCachingOffClosed', tag }),
+    /* Sign in again on the warning that the sign-in expires. */
+    signInAgain: () => api.postMessage({ type: 'claudeSignInAgain' }),
     busy: () => !!head && head.status !== 'idle', family: () => pickedFamily(),
     quiet: () => (!head || (head.status === 'idle' && !(Array.isArray(head.queued) && head.queued.length))) && !openPermission() && !(menu && menu.items && menu.items.length) }) : null;
   /* The family of the model picked on a Claude Code page ('fable', 'opus'...), as the Claude Code panel tells it from
@@ -4636,6 +4643,9 @@
   /* Every chat page's card over the message box asking which features may add to the agent's context, put up by the
      first message sent from any chat page of the window (media/token-ask.js). */
   const TA = window.TokenAsk ? window.TokenAsk.create({ api, el, icon, dock, form }) : null;
+  /* Every chat page can put up the notifications of the operating system that Agent Tower's core sends while no VS Code
+     window has the focus (media/system-notices.js). */
+  if (window.SystemNotices) window.SystemNotices.follow({ post: (m) => api.postMessage(m), listen: (fn) => window.addEventListener('message', (e) => fn(e.data)), root: window });
   /* Agent Tower's scheduled tasks that send their prompt to this conversation, on every page: whether the agent map
      shows their section, and a card over the message box for each a model made or changed (scheduled-tasks.js). */
   /* The name this page's mode menu gives mode option value `value`, for the permission mode a scheduled task keeps
@@ -8864,6 +8874,16 @@
     if (goalChip) goalChip.hidden = !goalMode;
     placeholder();
     if (goalMode) input.focus();
+  }
+  /* /goal with no words, picked from the "/" menu, typed in full or picked from "+" as Goal: while the host's Goal row
+     stands for Persistent mode (page-extras.js bareGoal), Persistent mode goes on as /persistent puts it on, and the box
+     leaves goal mode, as Codex's composer does, so the message sent next goes as it is; else the box goes into goal
+     mode, and the message sent next is the goal. */
+  function bareGoal() {
+    const how = X.bareGoal(hostCommands, caps.goal === true);
+    if (how === 'persistent') { setGoalMode(false); api.postMessage({ type: 'pageCommand', name: 'persistent' }); }
+    else if (how === 'goal') setGoalMode(true);
+    return how;
   }
   /* The hook runs a turn ended with (its figures item's hookRuns), [] for a turn without them. */
   function turnHookRuns(turn) {
@@ -19158,6 +19178,7 @@
     /* One the host gives `unlisted` stays out of the menu and runs typed in full (composer.js slashItems, bareOver). */
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon, ...(c.filterOnly === true ? { filterOnly: true } : {}),
       ...(c.over === true ? { over: true } : {}), ...(c.args === true ? { args: true } : {}), ...(c.slashOnly === true ? { slashOnly: true } : {}),
+      ...(c.persistent === true ? { persistent: true } : {}),
       ...(c.unlisted === true ? { unlisted: true } : {}),
       run: () => api.postMessage({ type: 'pageCommand', name: c.name }) }));
     const own = (c) => { const i = list.findIndex((x) => x.name === c.name); if (i >= 0) list.splice(i, 1); list.push(c); };
@@ -19688,6 +19709,13 @@
     /* The box without the command typed: the words before the slash and after it, as Claude Code's panel and Codex's
        composer leave it when the row picked runs. */
     const unslashed = () => input.value.slice(0, menu.token.start) + input.value.slice(menu.token.end).replace(/^ /, '');
+    /* While the Goal row stands for Persistent mode, /goal puts it on, as Codex's composer does (bareGoal). */
+    if (menu.kind === 'slash' && it.page && it.name === 'goal' && it.persistent === true) {
+      putBox(unslashed());
+      closeMenu();
+      bareGoal();
+      return;
+    }
     /* /goal in a Codex conversation turns the box into goal mode, as Codex's own page does: the next message is the goal. */
     if (menu.kind === 'slash' && it.page && it.name === 'goal' && caps.goal) {
       putBox(unslashed());
@@ -20029,6 +20057,16 @@
     if (CH && typeof CH.disarmStop === 'function') CH.disarmStop();
     /* In goal mode, or as /goal <objective> in a Codex conversation, the words are the conversation's goal. */
     const typedGoal = X.typedPageCommand(text, hostCommands, commands);
+    /* /goal typed in full with nothing after it goes as when it is picked from the menu (bareGoal), and the box is
+       emptied. */
+    if (typedGoal && typedGoal.name === 'goal' && !typedGoal.text && X.bareGoal(hostCommands, caps.goal === true)) {
+      input.value = '';
+      closeMenu();
+      bareGoal();
+      saveDraft();
+      paintSend();
+      return;
+    }
     if ((goalMode || (typedGoal && typedGoal.name === 'goal')) && caps.goal) {
       const objective = goalMode && !(typedGoal && typedGoal.name === 'goal') ? text.trim() : typedGoal.text.trim();
       if (!objective) return;
@@ -21740,8 +21778,14 @@
       if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
     } else if (m.type === 'width') {
       /* How wide messages and the message box can get (agentTower.chat.transcriptWidth): the column every page lays out
-         its log, its pinned message, its requests and its message box in (chat.css --dock). */
-      if ([768, 960, 1280].includes(m.px)) document.body.style.setProperty('--dock', `${m.px}px`);
+         its log, its pinned message, its requests and its message box in (chat.css --dock). Once the column is wider
+         than 1280px (full, 100000) the message box and its requests keep 680px (chat.css --box-dock), as the Claude
+         Code panel caps its message box then; at any other width they are as wide as the column. */
+      if ([768, 960, 1280, 100000].includes(m.px)) {
+        document.body.style.setProperty('--dock', `${m.px}px`);
+        if (m.px > 1280) document.body.style.setProperty('--box-dock', '680px');
+        else document.body.style.removeProperty('--box-dock');
+      }
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
       const color = P.ownColor(m.color);

@@ -259,9 +259,9 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const h = hostOf({ conv: { permissionRulesInfo: async () => ({}) }, program: ['model', 'effort', 'context'] });
     const cmds = h.x.pageCommands();
     eq(cmds.map((c) => [c.name, c.aliases || [], !!c.bare, !!c.args]), [
-      ['permissions', ['allowed-tools'], false, false], ['plugin', ['plugins', 'marketplace'], false, false], ['rewind', ['checkpoint', 'undo'], false, false],
+      ['permissions', ['allowed-tools'], false, false], ['plugin', ['plugins', 'marketplace'], false, true], ['rewind', ['checkpoint', 'undo'], false, false],
       ['tasks', ['bashes'], false, false], ['model', [], true, false], ['effort', [], true, false], ['context', [], true, false], ['terminal', [], false, false],
-    ], 'the commands carry the panel\'s aliases; /model, /effort and /context stand in for the program\'s, typed alone');
+    ], 'the commands carry the panel\'s aliases; /model, /effort and /context stand in for the program\'s, typed alone; /plugin takes the words after it (/plugin install)');
     eq(cmds.every((c) => c.over === true), true, 'each stands in for the program\'s command of its name');
     eq(cmds.find((c) => c.name === 'tasks').description, "View and manage this session's background work", '/tasks in the panel\'s words');
     eq(['checkpoint', 'undo', 'allowed-tools', 'plugins', 'marketplace', 'bashes', 'rewind', 'nope'].map((n) => h.x.runs(n)), [true, true, true, true, true, true, true, false],

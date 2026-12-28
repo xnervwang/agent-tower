@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.19.3",
+  "version": "2.20.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -794,11 +794,6 @@
           "icon": "images/sidebar.svg"
         },
         {
-          "id": "agentTowerAgentFiles",
-          "title": "Agent Tower - Agent Files",
-          "icon": "images/agent-files.svg"
-        },
-        {
           "id": "agentTowerChat",
           "title": "Agent Tower Chat",
           "icon": "images/sidebar.svg",
@@ -837,6 +832,14 @@
           "id": "agentTower.workPlan",
           "name": "Work plan",
           "when": "!agentTower.alone && config.agentTower.workPlanView"
+        },
+        {
+          "id": "agentTower.agentFiles",
+          "name": "Agent Files",
+          "contextualTitle": "Agent Files",
+          "icon": "images/agent-files.svg",
+          "visibility": "collapsed",
+          "when": "!agentTower.alone"
         }
       ],
       "agentTowerPanel": [
@@ -884,13 +887,6 @@
           "id": "agentTower.sessionsCount",
           "name": "Agent Tower - Conversations",
           "when": "false"
-        }
-      ],
-      "agentTowerAgentFiles": [
-        {
-          "id": "agentTower.agentFiles",
-          "name": "Agent Tower - Agent Files",
-          "when": "!agentTower.alone"
         }
       ],
       "agentTowerChat": [
@@ -1955,6 +1951,12 @@
           "default": true,
           "markdownDescription": "Notify about conversations waiting for your permission or answer (a red dot). Needs `#agentTower.notifications.enabled#`."
         },
+        "agentTower.systemNotifications": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "While no VS Code window has the focus, get a notification from your operating system when a conversation is done or needs your answer. Follows `#agentTower.notifications.enabled#`, `#agentTower.notifications.waiting#` and `#agentTower.notifications.finished#`."
+        },
         "agentTower.webviewRequestLimit": {
           "type": "string",
           "scope": "application",
@@ -2663,7 +2665,7 @@
         "agentTower.chat.lockEditorGroups": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Open a new chat tab in an editor group of its own: one that holds only chat tabs, else an empty one, else a new group beside the one you are in, which is then locked so that files open in the others. Off, a chat tab opens in a group that has chat tabs, else in the first group, and no group is locked."
+          "markdownDescription": "Open a new chat tab in a group that holds only chat tabs, else in one that holds chat tabs among other tabs, else in the window's only group when it is empty, else in a new group beside the one you are in. The group is then locked so that files open in the others, unless it holds other tabs too. Off, a chat tab opens in a group that has chat tabs, else in the first group, and no group is locked."
         },
         "agentTower.chat.openSessionsInActiveGroup": {
           "type": "boolean",
@@ -2808,12 +2810,14 @@
           "enum": [
             "narrow",
             "medium",
-            "wide"
+            "wide",
+            "full"
           ],
           "enumDescriptions": [
             "Up to 768 pixels.",
             "Up to 960 pixels.",
-            "Up to 1280 pixels."
+            "Up to 1280 pixels, with diffs side by side when there is room.",
+            "As wide as the panel or tab, with diffs side by side when there is room. The message box gets up to 680 pixels."
           ],
           "default": "wide",
           "scope": "application",
