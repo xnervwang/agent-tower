@@ -8,7 +8,8 @@
  * of the migration to Agent Tower has them. Claude Code Plus named them claudeCodePlus.*, and before that
  * claudeCodeWorkPlan.* and claudeCodeExtras.* (PREFIXES, the first found winning), so each is looked for under all
  * three; two of them only the older prefixes had (OLD_ONLY). A setting whose name is alike but whose effect is not, such
- * as show.contextMeter or hideBackgroundSessions, is not carried over.
+ * as show.contextMeter or hideBackgroundSessions, is not carried over; nor are rememberModelPerConversation and
+ * rememberEffortPerConversation, as every existing conversation keeps its own model and effort here.
  *
  * Only the user's settings are read and written: most of these are application settings, which a workspace cannot
  * hold. A value is carried over when the user has not set Agent Tower's setting and the value fits that setting's type,
@@ -104,8 +105,6 @@ const TAKEN = Object.freeze({
   'show.conversationLinks': 'agentTower.chat.conversationLinks',
   'show.planBar': 'agentTower.chat.planBar',
   reopenDroppedTabs: 'agentTower.chat.reopenDroppedTabs',
-  rememberModelPerConversation: 'agentTower.chat.rememberModelPerConversation',
-  rememberEffortPerConversation: 'agentTower.chat.rememberEffortPerConversation',
   sessionPinsMarginDays: 'agentTower.sessions.claudeCleanupMarginDays',
   workPlan: 'agentTower.chat.workPlan',
   conversationBrief: 'agentTower.chat.conversationBrief',

@@ -20,8 +20,7 @@
  * list, the refusal names the models it does. A Claude Code or Codex conversation's answer and refusal name its models
  * as that agent does, without the engine's prefix (codex/<model> is <model>), as its model file does. Each change
  * writes the model file with `change` (src/host/model-file.js), tells the user in the window that shows the
- * conversation, and writes a line to the output channel. A Claude Code conversation's model or effort is not changed
- * while the setting that keeps such a pick to its conversation is off (rememberRefusal).
+ * conversation, and writes a line to the output channel.
  *
  * No editor API here.
  */
@@ -66,22 +65,6 @@ const asNamed = (engine, model) => {
   return engine && engine !== 'opencode' && v.startsWith(`${engine}/`) ? v.slice(engine.length + 1) : v;
 };
 
-/* Why a supervisor may not change a Claude Code conversation's model or effort while `remember` ({ model, effort }, the
-   settings rememberModelPerConversation and rememberEffortPerConversation under `section`) keeps no pick for the
-   conversation; '' when it may. With either setting off, the conversation keeps no such pick, and a supervisor's
-   change is not saved as Claude Code's own default either, as a pick in a chat page is: it would last only until the
-   conversation's program starts again (src/engines/claude/index.js setModel, setOption and setRemember). */
-function rememberRefusal(remember, { model = '', effort = '' } = {}, section = 'agentTower.chat') {
-  const r = remember && typeof remember === 'object' ? remember : {};
-  if (model && r.model === false) {
-    return `${section}.rememberModelPerConversation is off in this window, so a model chosen for one conversation would not be kept for it`;
-  }
-  if (effort && r.effort === false) {
-    return `this window cannot keep an effort level to one conversation: ${section}.rememberEffortPerConversation is off`;
-  }
-  return '';
-}
-
 /* The models a refusal names: the first MAX_LISTED, and how many more there are. A listing longer than LIST_ROOM ends
    at the last whole model that fits, and the rest are counted. */
 const listing = (models, agent = 'OpenCode', engine = 'opencode') => {
@@ -116,10 +99,6 @@ const notOffered = (engine, model, list) => {
  *   notify(text)       optional: shows the notice in this window
  *   changed(id, model) optional: the chat tabs showing conversation `id` show `model` (a ModelInfo, or null for an
  *                      effort alone) and its options now
- *   remember()         optional: { model, effort }, this window's rememberModelPerConversation and
- *                      rememberEffortPerConversation under `section`; a Claude Code conversation's change is refused
- *                      while the one it needs is off (rememberRefusal)
- *   section            optional: the settings section, agentTower.chat by default
  *   inHost(id), openUnshown(id), letGo(id)  optional: whether the conversation host has the conversation open with no
  *                      window showing it; Promise of opening it here with no page (src/host/session-manager.js
  *                      openUnshown), resolving { ok }; and letting go of it here again once the change is made
@@ -175,12 +154,6 @@ function createSetModel(deps) {
     if (!model && !effort) return answer('refused', 'name a model, an effort or both', none, none);
     if (engine === 'codex' && typeof deps.planOn === 'function' && deps.planOn() === false) {
       return answer('refused', `${brand.displayName} keeps no model file here, as the work plan is off`, none, none);
-    }
-    if (engine === 'claude' && deps.remember) {
-      let r = null;
-      try { r = deps.remember(); } catch (_) { r = null; }
-      const why = rememberRefusal(r, { model, effort }, deps.section);
-      if (why) return answer('refused', why, none, none);
     }
     let list = [];
     try { list = await deps.models(); } catch (e) { return answer('failed', `listing the models failed: ${(e && e.message) || e}`, none, none); }
@@ -295,4 +268,4 @@ function sourceAnswer(r) {
     model: t(o.model), effort: t(o.effort), label: t(o.label), from: { model: t(from.model), effort: t(from.effort) } };
 }
 
-module.exports = { createSetModel, noticeText, languageOf, rememberRefusal, notOffered, sourceAnswer, MAX_REASON };
+module.exports = { createSetModel, noticeText, languageOf, notOffered, sourceAnswer, MAX_REASON };

@@ -7,7 +7,7 @@
  * The Claude Code engine's list rows and deletion (src/engines/claude/index.js, sessions.js, processes.js): a deletion
  * that removes the transcript in every project folder, the status of a turn another process runs or of its wait for the
  * user, the Git branch and the Claude Code worktree of a row, what a conversation no program here runs left running
- * (leftRunning), and the model and effort that are neither kept nor taken while they are not kept per conversation.
+ * (leftRunning), and the model and effort each conversation keeps.
  * Against the stand-in program of 96b-engine-claude.js and stand-in readings of /proc, with made-up ids, in Claude Code
  * folders of the check's own.
  */
@@ -232,20 +232,14 @@ module.exports = async ({ eq, tmp, wait, root }) => {
         'on Windows a terminal is named by its ancestors once their names are known, and kept for the process from then on');
     }
 
-    /* ---------- the model and effort while they are not kept per conversation ---------- */
+    /* ---------- the model and effort each conversation keeps ---------- */
     {
       const { config, cwd, pdir, engine, storageDir } = setup('remember');
       const choicesOf = (id) => { try { return JSON.parse(fs.readFileSync(path.join(storageDir, C.FILE), 'utf8'))[id] || {}; } catch (_) { return {}; } };
-      await engine.setRemember({ model: false, effort: false });
       const c = await engine.createSession(cwd, {});
       await withTimeout(c.send('hi'), 20000, 'the first message');
-      eq([choicesOf(c.id).model, choicesOf(c.id).effort], [undefined, undefined], 'the model and effort the program first applies are not kept while they are not kept per conversation');
-      await engine.setRemember({ model: true, effort: false });
-      const c2 = await engine.createSession(cwd, {});
-      await withTimeout(c2.send('hi'), 20000, 'the first message');
-      eq([choicesOf(c2.id).model, choicesOf(c2.id).effort], ['claude-fake-1', undefined], 'each is kept or not on its own');
+      eq(choicesOf(c.id).model, 'claude-fake-1', 'the model the program first applies is kept for the conversation');
       c.dispose();
-      c2.dispose();
       /* A conversation with a model and effort kept for it before. */
       const id = ID(60);
       write(pdir, id, '2026-12-05T10:00:00.000Z', cwd);
@@ -260,13 +254,12 @@ module.exports = async ({ eq, tmp, wait, root }) => {
         await withTimeout(gone, 20000, 'the program\'s exit');
         return [a.includes('--model') ? a[a.indexOf('--model') + 1] : '', a.includes('--effort') ? a[a.indexOf('--effort') + 1] : ''];
       };
-      await engine.setRemember({ model: false, effort: false });
-      eq(await argsOf(engine), ['', ''], 'while they are not kept per conversation, the ones kept for it before are not passed when it starts');
+      eq(await argsOf(engine), ['claude-fake-2', 'high'], 'the ones kept for it are passed when it starts again');
       const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
       for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
       const again = createEngine({ env, storageDir, channels: () => [chan], log: () => {} });
       engines.push(again);
-      eq(await argsOf(again), ['claude-fake-2', 'high'], 'and once they are, those are passed again');
+      eq(await argsOf(again), ['claude-fake-2', 'high'], 'and by an engine started later, as after a reload or in the background process');
     }
   } finally {
     for (const e of engines) { try { await e.dispose(); } catch (_) { /* gone */ } }

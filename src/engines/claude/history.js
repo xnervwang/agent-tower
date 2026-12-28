@@ -123,7 +123,7 @@ const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
   promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, thoughtMarkOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf,
-  rowEndOf, ranOutcome } = require('./mapper');
+  rowEndOf, ranOutcome, skillFileOf } = require('./mapper');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
@@ -1219,6 +1219,13 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     }
     if (r.type !== 'user' && r.type !== 'assistant') continue;
     if (r.isSidechain === true) continue;
+    /* The record the program adds after a Skill call's result, which gives the folder of the skill it loaded and names
+       the call (sourceToolUseID): the call's SKILL.md, as it came while the program ran (mapper.js skillFileOf). */
+    if (r.type === 'user' && r.isMeta === true && typeof r.sourceToolUseID === 'string' && tools.get(r.sourceToolUseID) === 'Skill') {
+      const file = open ? skillFileOf(contentOf(r)) : '';
+      if (file) out.push({ type: 'toolSkill', id: r.sourceToolUseID, file, at });
+      continue;
+    }
     /* A command the program ran for the chat page outside a message (the model a set_model request switched to) is
        kept as if it had been typed, then its output: the output is the command's line, between turns, as it came while
        the program ran (mapper.js), with the command and its arguments that record names. */

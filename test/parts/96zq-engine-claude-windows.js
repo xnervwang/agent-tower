@@ -18,7 +18,9 @@ const path = require('path');
  * every name it gives (init, get_settings' applied, the transcript), the settings' own name in get_settings' effective.
  * get_usage names the models the session used, those of FAKE_USED and the one a turn here ran, each with a window of
  * FAKE_WINDOW. A message is answered with one reply, written to the transcript FAKE_TRANSCRIPT as Claude Code writes it.
- * Its model list is Default and the entries of FAKE_MODELS (JSON), none with a window, as Claude Code's list has none.
+ * Its model list is Default and the entries of FAKE_MODELS (JSON), none with a window, as Claude Code's list has none;
+ * Default resolves to the model it runs with no --model, as Claude Code's Default names its own default whatever model
+ * it was started on.
  */
 function windowsProgram() {
   const fs = require('fs');
@@ -45,7 +47,7 @@ function windowsProgram() {
     const req = m.request || {};
     const ok = (response) => out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
     if (req.subtype === 'initialize') {
-      ok({ commands: [], models: [{ value: 'default', resolvedModel: model, displayName: 'Default', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] }, ...listed],
+      ok({ commands: [], models: [{ value: 'default', resolvedModel: (settings || 'claude-fake-1').replace(/\[1m\]$/i, ''), displayName: 'Default', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] }, ...listed],
         current_permission_mode: 'default', account: { apiProvider: 'bedrock' }, claude_code_version: '2.1.346', pid: process.pid });
     } else if (req.subtype === 'get_settings') {
       ok({ effective: settings ? { model: settings } : {}, sources: [], applied: { model, effort: 'medium' } });

@@ -1727,6 +1727,55 @@
     } else usage = d && Number(d.at) > 0 ? { kind: 'none', text: USAGE_NONE } : { kind: 'notYet', text: USAGE_NOT_YET };
     return { account, usage, manage: claudeAi };
   }
+  /* What's contributing to your limits usage?, the part of the dialog under Usage, in the panel's words. */
+  const INSIGHT_TITLE = 'What\u2019s contributing to your limits usage?';
+  const INSIGHT_NOTE = 'Approximate \u00b7 sessions on this machine only';
+  const INSIGHT_PERIODS = Object.freeze([['day', 'Day', 'Last 24h \u00b7 shares overlap'], ['week', 'Week', 'Last 7d \u00b7 shares overlap']]);
+  /* The least share a kind of use the program counts needs for its advice to show. */
+  const INSIGHT_LEAST = 10;
+  const INSIGHT_EMPTY = `Nothing over ${INSIGHT_LEAST}% in this period. Try the other period.`;
+  const INSIGHT_USES = 'Skills, subagents, plugins, and MCP servers';
+  const INSIGHT_SHARE = '% of usage';
+  /* How many of the skills, subagents, plugins and MCP servers show before Show N more, once there are more than one
+     over that. */
+  const INSIGHT_SHOWN = 5;
+  /* The advice for each kind of use the program counts, and the few words some of them have under them. */
+  const INSIGHT_ADVICE = Object.freeze({ cache_miss: 'Compact before you step away', long_context: 'Start fresh when you switch tasks',
+    subagent_heavy: 'Check which models your subagents use', high_parallel: 'Run fewer sessions at once', cron: 'Review sessions active over many hours',
+    max_effort: 'Save max effort for hard tasks', workflow: 'Save workflows for big tasks', always_on_context: 'See what fills your context',
+    large_tool_results: 'Ask for narrower reads and searches' });
+  const INSIGHT_DETAILS = Object.freeze({ subagent_heavy: 'share covers whole sessions, not only subagents', cron: 'whole sessions with requests in 8 or more separate hours' });
+  /*
+   * What's contributing to your limits usage?, as the panel's new look lists it under Usage, from the engine's
+   * `details.behaviors` (src/engines/claude/account.js behaviorsOf): { day, week }, each { advice: [{ key, title, detail,
+   * pct }], uses: [{ kind, name, pct }] }. `advice` is the program's own where it gives it, else one for each kind of
+   * use the program counts at INSIGHT_LEAST percent or more, worded as the panel words it (INSIGHT_ADVICE, one with no
+   * words of the panel's left out); `uses` the skills (named /<name>), subagents, plugins and MCP servers, each with its
+   * kind, the largest share first. Each share is a whole percent. null when neither window has any of them, and the
+   * panel shows no such part then.
+   */
+  function insightsView(b) {
+    if (!b || typeof b !== 'object') return null;
+    const pct = (v) => Math.round(Math.max(0, Math.min(100, Number(v))));
+    const ok = (x) => x && Number.isFinite(Number(x.pct));
+    const windowOf = (w) => {
+      const o = w && typeof w === 'object' ? w : {};
+      const given = Array.isArray(o.recommendations) ? o.recommendations.filter(ok)
+        : (Array.isArray(o.behaviors) ? o.behaviors : []).filter((x) => ok(x) && Number(x.pct) >= INSIGHT_LEAST)
+          .map((x) => ({ key: x.key, title: INSIGHT_ADVICE[x.key] || '', detail: INSIGHT_DETAILS[x.key] || '', pct: x.pct }));
+      const advice = given.filter((x) => typeof x.title === 'string' && x.title)
+        .map((x) => ({ key: String(x.key || ''), title: x.title, detail: typeof x.detail === 'string' ? x.detail : '', pct: pct(x.pct) }));
+      const uses = [['Skill', o.skills, '/'], ['Subagent', o.agents, ''], ['Plugin', o.plugins, ''], ['MCP', o.mcp_servers, '']]
+        .flatMap(([kind, list, mark]) => (Array.isArray(list) ? list : []).filter((x) => ok(x) && typeof x.name === 'string' && x.name)
+          .map((x) => ({ kind, name: `${mark}${x.name}`, share: Number(x.pct) })))
+        .sort((a, c) => c.share - a.share).map(({ kind, name, share }) => ({ kind, name, pct: pct(share) }));
+      return { advice, uses };
+    };
+    const day = windowOf(b.day);
+    const week = windowOf(b.week);
+    const any = (w) => w.advice.length > 0 || w.uses.length > 0;
+    return any(day) || any(week) ? { day, week } : null;
+  }
   /*
    * What the dialog shows while the program's get_usage answer is awaited, as the panel's new look draws it over its
    * session list: the account, then the 5-hour and weekly windows the usage meter holds (the engine's `details.known`,
@@ -2558,7 +2607,90 @@
         const a = webLink(el('a', 'cl-link', 'Manage usage on claude.ai'), MANAGE_USAGE);
         use.append(a);
       }
-      return waiting && !v.account.length ? [use] : [acct, use];
+      /* What's contributing to your limits usage? once the answer has come, as the panel shows it then. */
+      const insights = waiting ? null : insightsView(d && d.behaviors);
+      return waiting && !v.account.length ? [use] : [acct, use, ...(insights ? [drawInsights(insights)] : [])];
+    }
+    /* The period What's contributing to your limits usage? shows, kept while the page is open, as the panel keeps it while
+       its dialog stays open. */
+    let insightPeriod = 'day';
+    /* Whether the list of skills, subagents, plugins and MCP servers shows every one of them (Show N more). */
+    let insightAll = false;
+    /*
+     * What's contributing to your limits usage? (insightsView `v`) as the panel's new look draws it: its heading, that it
+     * is approximate, Day and Week with the period's span beside them, then for the period picked its advice, each after
+     * its share, and the skills, subagents, plugins and MCP servers by their share, each after its share with its kind
+     * after its name: the first INSIGHT_SHOWN, then Show N more, when there are more than one over that; or that nothing
+     * is over the least share in this period. The list's heading is for a screen reader alone, as the panel has it.
+     */
+    function drawInsights(v) {
+      const part = section(INSIGHT_TITLE);
+      part.classList.add('cl-insights');
+      const body = el('div', 'cl-insights-body');
+      const group = el('div', 'cl-insights-period');
+      const pick = el('div', 'cl-insights-pick');
+      pick.setAttribute('role', 'group');
+      pick.setAttribute('aria-label', 'Usage window');
+      const span = el('span', 'cl-help cl-insights-span');
+      const paint = () => {
+        const w = v[insightPeriod] || { advice: [], uses: [] };
+        for (const b of pick.children) b.setAttribute('aria-pressed', String(b.dataset.period === insightPeriod));
+        span.textContent = (INSIGHT_PERIODS.find(([k]) => k === insightPeriod) || INSIGHT_PERIODS[0])[2];
+        const out = [];
+        if (!w.advice.length && !w.uses.length) out.push(el('p', 'cl-help cl-insights-empty', INSIGHT_EMPTY));
+        for (const a of w.advice) {
+          const row = el('div', 'cl-insight-row cl-insight-advice');
+          const words = el('span', 'cl-insight-title', a.title);
+          words.setAttribute('role', 'term');
+          if (a.detail) words.append(el('span', 'cl-help cl-insight-detail', a.detail));
+          const pct = el('span', 'cl-insight-pct', `${a.pct}%`);
+          pct.setAttribute('role', 'definition');
+          row.append(words, pct);
+          out.push(row);
+        }
+        if (w.uses.length) {
+          const list = el('div', 'cl-insight-uses');
+          const heading = el('span', 'cl-section-title cl-spoken', INSIGHT_USES);
+          heading.setAttribute('role', 'heading');
+          heading.setAttribute('aria-level', '5');
+          const folds = w.uses.length > INSIGHT_SHOWN + 1;
+          list.append(heading, el('span', 'cl-help cl-insight-share', INSIGHT_SHARE));
+          for (const u of folds && !insightAll ? w.uses.slice(0, INSIGHT_SHOWN) : w.uses) {
+            const row = el('div', 'cl-insight-row cl-insight-use');
+            const name = el('div', 'cl-insight-name');
+            const n = el('span', 'cl-insight-term', u.name);
+            n.setAttribute('role', 'term');
+            n.title = u.name;
+            const kind = el('span', 'cl-help cl-insight-kind', u.kind);
+            kind.setAttribute('role', 'definition');
+            name.append(n, kind);
+            const pct = el('span', 'cl-insight-pct', `${u.pct}%`);
+            pct.setAttribute('role', 'definition');
+            row.append(name, pct);
+            list.append(row);
+          }
+          if (folds) {
+            const more = el('button', 'cl-insight-more', insightAll ? 'Show less' : `Show ${w.uses.length - INSIGHT_SHOWN} more`);
+            more.type = 'button';
+            more.setAttribute('aria-expanded', String(insightAll));
+            more.addEventListener('click', () => { insightAll = !insightAll; paint(); const b = body.querySelector('.cl-insight-more'); if (b) b.focus(); });
+            list.append(more);
+          }
+          out.push(list);
+        }
+        body.replaceChildren(...out);
+      };
+      for (const [key, label] of INSIGHT_PERIODS) {
+        const b = el('button', 'cl-insights-choice', label);
+        b.type = 'button';
+        b.dataset.period = key;
+        b.addEventListener('click', () => { if (insightPeriod !== key) { insightPeriod = key; insightAll = false; paint(); } });
+        pick.append(b);
+      }
+      group.append(pick, span);
+      part.append(el('p', 'cl-help cl-insights-note', INSIGHT_NOTE), group, body);
+      paint();
+      return part;
     }
     /* The usage credits row (usageView's `credits`) as the panel's new look draws it under the bars: its name and share
        over a bar graded the same way as the plan's bars, or its name and, in place of a bar, its text ("Unlimited",
@@ -5434,6 +5566,6 @@
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
     tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, styleRows, styleStep, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
-    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, timeLeft, usageView, waitingUsageView, USAGE_NONE, USAGE_NOT_YET, USAGE_LOADING,
+    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, timeLeft, usageView, waitingUsageView, insightsView, INSIGHT_SHOWN, USAGE_NONE, USAGE_NOT_YET, USAGE_LOADING,
     MANAGE_USAGE, LOADING_LINE, settleDialogs, create };
 }));

@@ -789,6 +789,9 @@ function connectHost(options = {}) {
       get lastUserAt() { return Number(p.snap.lastUserAt) || 0; },
       get lastReplyAt() { return Number(p.snap.lastReplyAt) || 0; },
       get lastActiveAt() { return Number(p.snap.lastActiveAt) || 0; },
+      /* What its page says about the model and effort it started or opened with, as the host's snapshot has it. */
+      get startNotes() { return Array.isArray(p.snap.startNotes) ? p.snap.startNotes.slice() : undefined; },
+      get openNotes() { return Array.isArray(p.snap.openNotes) ? p.snap.openNotes.slice() : undefined; },
       /* send() takes { op, before } and keeps the message until a host confirms it has it (`received`; unsent()). */
       get keepsSends() { return true; },
       on(fn) {

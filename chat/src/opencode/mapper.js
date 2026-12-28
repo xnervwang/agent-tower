@@ -208,6 +208,26 @@ const KIND_TOOL = Object.freeze({ execute: 'bash', edit: 'edit', delete: 'delete
 const SHELL_TOOLS = new Set(['bash', 'shell']);
 const isShell = (t) => SHELL_TOOLS.has(t.name) || t.kind === 'execute';
 
+/*
+ * The skill OpenCode's skill tool loaded in call `t`, from its result's metadata `meta` and words `text`: { name, file },
+ * `file` the skill's SKILL.md ('' when not known). The metadata names the skill and the folder of its SKILL.md (`dir`,
+ * `directory` in OpenCode's newer tool), and the words end with that folder after "Base directory for this skill: ". A
+ * call is the skill tool's by its name, or, where a replay names it by its title, by metadata that names a skill and a
+ * folder. null for any other call.
+ */
+const SKILL_BASE = /^Base directory for this skill: (.+)$/m;
+function skillOf(t, meta, text) {
+  const m = meta && typeof meta === 'object' ? meta : {};
+  const dirOf = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
+  const said = SKILL_BASE.exec(String(text || ''));
+  const dir = dirOf(m.dir) || dirOf(m.directory) || (said ? dirOf(said[1].replace(/^file:\/\//, '')) : '');
+  const input = t.input && typeof t.input === 'object' ? t.input : {};
+  const name = [m.name, input.name, input.id].find((v) => typeof v === 'string' && v.trim());
+  if (!name || (t.name !== 'skill' && !(dirOf(m.name) && (dirOf(m.dir) || dirOf(m.directory))))) return null;
+  const folder = dir.replace(/[\\/]+$/, '');
+  return { name: name.trim(), file: folder ? `${folder}${folder.includes('\\') && !folder.includes('/') ? '\\' : '/'}SKILL.md` : '' };
+}
+
 function toolNameOf(tc) {
   if (tc && typeof tc.name === 'string' && tc.name) return tc.name;
   const title = tc && typeof tc.title === 'string' ? tc.title : '';
@@ -643,6 +663,8 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
       /* Its write says in the same metadata whether the file was there before (`exists`): one that was not is a file
          the call created, which Focus view's row says as the Claude Code panel's does (media/focus-view.js). */
       if (meta && meta.exists === false && t.name === 'write') display.created = true;
+      const skill = skillOf(t, meta, text);
+      if (skill) display.skill = skill;
       out.push({ type: 'toolResult', id, content: text, isError: exit !== null && exit !== 0, display, at: now() });
       t.input = keptInput(t.input);
     } else if (status === 'failed') {
@@ -860,7 +882,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
 }
 
 module.exports = {
-  createMapper, permissionRequest, toolNameOf, modelsFromConfig, toProviderError, streamLost, notInstalledOf, normalizeTitle, contentText, retryEvent, retryReason, pathOfUri,
+  createMapper, permissionRequest, toolNameOf, skillOf, modelsFromConfig, toProviderError, streamLost, notInstalledOf, normalizeTitle, contentText, retryEvent, retryReason, pathOfUri,
   questionSchema, questionContent, settledQuestion, imageAttachment, STOP, RETRY_META, QUESTION_DISMISSED: DISMISSED,
   DECLINED_ERRORS, outcomeOfError,
 };

@@ -95,10 +95,9 @@ test('the older prefixes in their order, the two only they had, and a value Agen
   assert.deepEqual(done.map(([from, to, v]) => [from, to, v]), [
     ['claudeCodePlus.supervisorBadgeLanguage', 'agentTower.chat.supervisorBadgeLanguage', 'chinese'],
     ['claudeCodeWorkPlan.show.chime', 'agentTower.chat.chime', false],
-    ['claudeCodePlus.rememberEffortPerConversation', 'agentTower.chat.rememberEffortPerConversation', false],
     ['claudeCodeExtras.conversations', 'agentTower.conversationsView', false],
     ['claudeCodeWorkPlan.webviewRequestLimit', 'agentTower.webviewRequestLimit', 'leave'],
-  ], 'claudeCodeWorkPlan before claudeCodeExtras; claudeCodePlus.conversations is not one of them');
+  ], 'claudeCodeWorkPlan before claudeCodeExtras; claudeCodePlus.conversations and claudeCodePlus.rememberEffortPerConversation are not among them');
   assert.ok(lines.some((l) => l.startsWith('not carried over: claudeCodePlus.foldedMessageLines is 60')), 'out of range');
   assert.ok(lines.some((l) => l.startsWith('not carried over: claudeCodePlus.workPlanOfferMinToolCalls is 2.5')), 'not an integer');
   assert.deepEqual([fits(3, { type: 'integer', minimum: 2 }), fits('x', { type: 'string', enum: ['y'] }), fits(true, null)], [true, false, false]);

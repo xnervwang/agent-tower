@@ -201,6 +201,19 @@ function userText(content) {
   return content.filter((p) => p && p.type === 'text' && !IDE_BLOCK.test(String(p.text || ''))).map((p) => String(p.text || '')).join('\n');
 }
 
+/* The words the program's message after a Skill call's result starts with, before the folder of the skill it loaded. */
+const SKILL_BASE = 'Base directory for this skill: ';
+/* The SKILL.md of the skill such a message (`content`) gives the folder of, the folder's own separator before the file's
+   name; '' for any other message, and for a folder the message gives as none. */
+function skillFileOf(content) {
+  const first = Array.isArray(content) ? content.find((p) => p && p.type === 'text') : null;
+  const text = typeof content === 'string' ? content : first ? String(first.text || '') : '';
+  if (!text.startsWith(SKILL_BASE)) return '';
+  const dir = text.slice(SKILL_BASE.length).split('\n')[0].trim().replace(/[\\/]+$/, '');
+  if (!dir || dir === 'none' || dir.startsWith('none ')) return '';
+  return `${dir}${dir.includes('\\') && !dir.includes('/') ? '\\' : '/'}SKILL.md`;
+}
+
 /* An <ide_selection> block `text` without its tags, as Claude Code's panel shows the text that was sent for a
    selection. */
 const selectionSaid = (text) => String(text || '').replace(/^\s*<ide_selection>/, '').replace(/<\/ide_selection>\s*$/, '').trim();
@@ -1426,6 +1439,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
+  /* The conversation's own Skill calls whose result came and whose skill's folder has not, oldest first, at most
+     SKILLS_AWAITED. */
+  const skillsAwaited = [];
+  const SKILLS_AWAITED = 20;
   /* `runs`: for each refused call the conversation itself made, whether it ran; and the calls of each reply
      (call-end.js createCallRuns()). `ranSent`: for each such call whose result was already sent, the outcome its own
      result gave (`base`, resultOutcome()) and the outcome that was sent; when another call of its reply changes how it
@@ -1834,6 +1851,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     }
     if (!Array.isArray(content)) return;
     const results = content.filter((b) => b && b.type === 'tool_result');
+    /* The message the program adds after a Skill call's result, which gives the folder of the skill it loaded
+       (skillFileOf): a toolSkill with its SKILL.md for the conversation's own call it follows, the one it names
+       (sourceToolUseID, as its transcript record does) or else the earliest whose result came without one. */
+    const skillFile = !results.length && !msg.parent_tool_use_id ? skillFileOf(content) : '';
+    if (skillFile) {
+      const named = typeof msg.sourceToolUseID === 'string' && skillsAwaited.includes(msg.sourceToolUseID) ? msg.sourceToolUseID : skillsAwaited[0];
+      if (named) { skillsAwaited.splice(skillsAwaited.indexOf(named), 1); out.push({ type: 'toolSkill', id: named, file: skillFile, at }); }
+      return;
+    }
     if (results.length) noteWired(msg, { toolIds: results.map((b) => String(b.tool_use_id || '')).filter(Boolean) });
     /* tool_use_result is the program's own account of the call, given for a message that answers one call. */
     const meta = results.length === 1 && msg.tool_use_result && typeof msg.tool_use_result === 'object' ? msg.tool_use_result : null;
@@ -1848,6 +1874,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const id = String(b.tool_use_id || '');
       const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
       Object.assign(ev, inBlocksOf(toolNames.get(id) || '', b.content));
+      if (!msg.parent_tool_use_id && !ev.isError && toolNames.get(id) === 'Skill') {
+        skillsAwaited.push(id);
+        if (skillsAwaited.length > SKILLS_AWAITED) skillsAwaited.shift();
+      }
       const entry = unansweredEntry(resultMetaOf(msg.tool_result_meta, id), msg);
       if (!msg.parent_tool_use_id) {
         const base = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '', entry });
@@ -2378,4 +2408,4 @@ function commandsOf(list) {
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
   thoughtOf, thoughtMarkOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason,
-  rowEndOf, unansweredEntry, ranOutcome };
+  rowEndOf, unansweredEntry, ranOutcome, skillFileOf, SKILL_BASE };

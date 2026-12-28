@@ -131,8 +131,6 @@ On first startup, Agent Tower copies the settings you changed in Claude Code Plu
 | `foldedMessageLines` | `agentTower.chat.foldedMessageLines` |
 | `supervisorBadgeLanguage` | `agentTower.chat.supervisorBadgeLanguage` |
 | `reopenDroppedTabs` | `agentTower.chat.reopenDroppedTabs` |
-| `rememberModelPerConversation` | `agentTower.chat.rememberModelPerConversation` |
-| `rememberEffortPerConversation` | `agentTower.chat.rememberEffortPerConversation` |
 | `sessionPinsMarginDays` | `agentTower.sessions.claudeCleanupMarginDays` |
 | `workPlan` | `agentTower.chat.workPlan` |
 | `conversationBrief` | `agentTower.chat.conversationBrief` |

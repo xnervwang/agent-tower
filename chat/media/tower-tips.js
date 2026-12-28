@@ -244,6 +244,10 @@
       en: ['Fix what new conversations start with from the model menu.'],
       zh: ['在模型菜单里把当前模型和思考强度定为新对话的默认。'],
       'zh-tw': ['在模型選單裡把目前的模型和思考強度設為新對話的預設。'] }),
+    tip('own-model', 'chat.md#model-and-effort-of-existing-conversations', [], {
+      en: ['Each conversation reopens on its own last model and effort.'],
+      zh: ['每个对话重新打开时，用的都是它自己上次的模型和思考强度。'],
+      'zh-tw': ['每個對話重新開啟時，用的都是它自己上次的模型和思考強度。'] }),
     tip('claude-effort-default', 'claude.md#per-conversation', [], {
       en: ['An effort below Max sets the Claude Code model\'s default.'],
       zh: ['在 Claude Code 选的思考强度（Max 除外）会成为该模型新对话的默认。'],
@@ -260,6 +264,10 @@
       en: ['The Work plan\'s archive button moves closed rows out now.'],
       zh: ['工作计划视图标题栏的归档按钮，马上把已关闭的行移出计划。'],
       'zh-tw': ['工作計畫檢視標題列的封存按鈕，立刻把已關閉的行移出計畫。'] }),
+    tip('skill-rows', 'chat.md#which-skills-a-turn-used', [], {
+      en: ['A turn\'s rows name each skill it loads; its reply lists them too.'],
+      zh: ['每一轮用到的 skill 写在它那一行上，回复下面的 Skills: 再列一遍。'],
+      'zh-tw': ['每一輪用到的 skill 寫在它那一列上，回覆下面的 Skills: 再列一遍。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

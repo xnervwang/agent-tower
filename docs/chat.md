@@ -55,7 +55,7 @@ For OpenCode, set `agentTower.chat.openCodeNewConversationModel` to `provider/mo
 
 A model or effort you pick on the agent's chat page counts as your last choice whether you use a tab or the sidebar, in any window. If you fix the model or effort in settings, a change you make to that value on a chat page applies only to that conversation. It doesn't replace your last choice or update the corresponding value in Claude Code's `settings.json` or Codex's `config.toml`. If the agent doesn't list your fixed model on this machine, a new conversation starts as if the model setting were empty. If the conversation's model doesn't offer your fixed effort, it starts as if the effort setting were empty. A grey line on the chat page tells you when either happens.
 
-These settings apply when you start a conversation from the **New** bar, the **Conversations** list, **+** in the Agent Tower Chat view or a **New ...** command. They also apply when a [supervisor](supervisor.md) runs `steward-relay --open`, whether `agentTower.chat.runInBackground` is on or off, and when a scheduled task starts a new conversation each run. A model or effort that a supervisor or scheduled task names applies only to that conversation and doesn't count as your last choice. A supervisor can also change a conversation's model without changing your settings.
+These settings apply when you start a conversation from the **New** bar, the **Conversations** list, **+** in the Agent Tower Chat view or a **New ...** command. They also apply when a [supervisor](supervisor.md) runs `steward-relay --open`, whether `agentTower.chat.runInBackground` is on or off, and when a scheduled task starts a new conversation each run. A model or effort that a supervisor or scheduled task names applies only to that conversation and doesn't count as your last choice. A supervisor can also change a conversation's model without changing your settings. An existing conversation keeps its own model and effort: [Model and effort of existing conversations](#model-and-effort-of-existing-conversations).
 
 To use the current conversation's model and effort for new conversations with the same agent, choose **Set as default for new conversations**, the last row in the chat page's model menu. Agent Tower writes each value to your workspace settings if they already set it, or to your user settings otherwise. If the model has no effort, Agent Tower clears the effort setting. A grey line on the page shows what new conversations with that agent start with.
 
@@ -68,6 +68,14 @@ When Agent Tower first starts after the update, it moves `agentTower.chat.model`
 Run **Open Conversation** to list conversations from all four agents in the window's first folder (the top folder in the **Explorer**) and its subfolders, most recently active first. If you have no folder open, the list includes all conversations. Pick one to open it in a chat tab.
 
 You can also open a Claude Code or Codex conversation from the **Conversations** sidebar. If the conversation isn't open in this window, right-click its row and choose **Open in Agent Tower Chat**.
+
+### Model and effort of existing conversations
+
+An existing conversation uses its last model and effort when you reopen it from the Conversations list, a tab or a notification. It keeps them when you reload the window and when Agent Tower's background process restarts or hands conversations over to a new extension version. The same choices apply when a supervisor resumes the conversation or sends it a message, when a scheduled task sends it a prompt, and on the next turn after a background job reports back. If a supervisor or scheduled task sets a model or effort, the conversation keeps that choice.
+
+Changing the model or effort in one conversation leaves other existing conversations alone. The settings `agentTower.chat.<agent>NewConversationModel` and `agentTower.chat.<agent>NewConversationEffort` do not change existing conversations either. Claude Code does not restore them on resume, so Agent Tower keeps one record per Claude Code conversation on this machine. All windows and the background process read the same record and use its choices when starting the conversation's `claude` program. Codex restores the model and effort from the conversation's rollout file when Agent Tower opens it. OpenCode keeps them in the session, and Antigravity's `agy` keeps them per conversation.
+
+If Agent Tower has no record of a Claude Code conversation, such as one you ran only in a terminal or in Claude Code's own panel, it uses the model from the last reply in the transcript. If there is no reply yet, it uses `agentTower.chat.claudeNewConversationModel`; if there is no saved effort, it uses `agentTower.chat.claudeNewConversationEffort`. An empty setting means Claude Code's own default applies, just as it does for a new conversation. A grey line on the chat page explains the fallback, for example: "No effort was kept for this conversation, so it opens at Claude Code's default effort for its model." The conversation keeps the model and effort it opens with.
 
 ### Where a new chat tab opens
 
@@ -463,9 +471,9 @@ On a Codex page, **Focus view** keeps each message Codex writes between tool cal
 
 #### What a folded line says
 
-While a call runs, the line says `Reading <file>`, `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. While Codex thinks between calls, the line shows the latest thinking title or `Working` if there is no title. When a call needs approval, the line says `Waiting for permission…`.
+While a call runs, the line says `Reading <file>` (`Reading <skill> skill` for a skill's `SKILL.md`), `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. While Codex thinks between calls, the line shows the latest thinking title or `Working` if there is no title. When a call needs approval, the line says `Waiting for permission…`.
 
-A single finished step shows its own details, such as `Read src/refunds.js` or `Edited csv.js`. For a single finished command, the line shows how long it ran, as in `Ran npm test in 3s` or `Ran npm test in 1m 15s`. For a run under a second, the line says `Ran npm test`. If the only step is a command still running in the background after the turn, the line says `Started background terminal with <command>`.
+A single finished step shows its own details, such as `Read src/refunds.js`, `Read Release Notes skill` or `Edited csv.js`. For a single finished command, the line shows how long it ran, as in `Ran npm test in 3s` or `Ran npm test in 1m 15s`. For a run under a second, the line says `Ran npm test`. If the only step is a command still running in the background after the turn, the line says `Started background terminal with <command>`.
 
 For several steps, the line lists tool calls, edits, reads, file searches, file listings, commands and web searches, in that order, as in `Edited 2 files, read 2 files, ran 3 commands, searched the web`. The line counts each file once for reads and once for edits, even if Codex reads or edits it twice. If none of the steps has a matching description, the line says `Worked`. No call or failure count follows the summary.
 
@@ -476,6 +484,19 @@ While a command is running, select **Run in background** under the line to move 
 On a Claude Code, Antigravity or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they're all open. New thinking rows follow your last Ctrl+O choice. If you change a row yourself, it keeps that state until you press Ctrl+O again. If you open the last thinking row while the model is still working, the thinking rows after it open too.
 
 Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows. When both the main agent and its subagents are visible, the filter shows **Agents** followed by the subagent count, as in `Agents · 2`.
+
+#### Which skills a turn used
+
+The row of the call that loads a skill names it:
+
+| Page | How the agent loads a skill | The row |
+| --- | --- | --- |
+| Claude Code | A call of its `Skill` tool | `Skill` and the skill's name |
+| Codex | A command that reads the skill's `SKILL.md` | `Read` and the skill's name in Codex's words, such as `Read Release Notes skill` |
+| OpenCode | A call of its `skill` tool | `skill` and the skill's name |
+| Antigravity | A read of the skill's `SKILL.md` in a folder Antigravity loads skills from | `Skill` and the skill's name; click the name to open the file |
+
+Under the turn's last reply, after **Copy** and **Bookmark**, `Skills:` lists each skill the turn read once, in the order it first read it, a Claude Code subagent's included; a turn that read none has no such line. Click a name to open that skill's `SKILL.md`; a name that isn't a link is one whose file the agent didn't give.
 
 #### Command output and diffs
 

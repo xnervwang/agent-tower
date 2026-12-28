@@ -199,7 +199,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
         c.dispose();
       }
 
-      /* A `/model` message, and picks that are not kept for the conversation. */
+      /* A `/model` message, and picks, each kept for the conversation and saved as Claude Code's own default. */
       {
         const c = await engine.createSession(cwd, {});
         await withTimeout(c.send('hi'), 20000, 'the first message');
@@ -209,14 +209,12 @@ module.exports = async ({ eq, tmp, wait, root }) => {
           'after a /model message the conversation uses that model, keeps it, and it is the default of the conversations started after it');
         await c.setOption('effort', '');
         eq((choices()[c.id] || {}).effort, '', 'the program\'s own effort, picked as such, is kept as that');
-        await engine.setRemember({ model: false, effort: false });
         await c.setModel('claude/claude-fake-1');
         await c.setOption('effort', 'high');
-        eq([settings().model, settings().effortLevel, (choices()[c.id] || {}).model, (choices()[c.id] || {}).effort], ['claude-fake-1', 'high', 'claude-fake-2', ''],
-          'with the model and effort not kept per conversation, a pick is Claude Code\'s own default and the conversation\'s choice stays');
+        eq([settings().model, settings().effortLevel, (choices()[c.id] || {}).model, (choices()[c.id] || {}).effort], ['claude-fake-1', 'high', 'claude-fake-1', 'high'],
+          'a pick is Claude Code\'s own default and the conversation\'s own choice');
         await c.setOption('effort', 'max');
-        eq(settings().effortLevel, 'high', 'Max is not made the default');
-        await engine.setRemember({ model: true, effort: true });
+        eq([settings().effortLevel, (choices()[c.id] || {}).effort], ['high', 'max'], 'Max is not made the default, and is the conversation\'s');
         c.dispose();
       }
 

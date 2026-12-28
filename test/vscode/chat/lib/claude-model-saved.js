@@ -9,17 +9,19 @@
  * the user settings until one is picked, as Claude Code does. The user settings file is a link to a file elsewhere that
  * only its owner can read and that names Haiku 5.5. The program lists Opus by the profile its Default resolves to, as
  * Claude Code does on Bedrock.
- * A pick is saved the way Claude Code's own panel saves a choice from its model menu, whatever the setting
- * agentTower.chat.rememberModelPerConversation says: it is written as the file's `model` (picking Default removes
- * `model`), the link, its permission bits and the file's other keys stay as they were, and the next new conversation
- * starts on it.
- *   on (the default): picking Sonnet also keeps it for the conversation (the engine keeps it there) and makes it
- *     the file's `model`; the next conversation is on Sonnet and its list checks Sonnet.
- *   off: nothing is kept for the conversation; Haiku picked is the file's `model`, then Default picked takes it out;
- *     the next conversation runs the model Default resolves to and its list checks Default, not the Opus row of that
- *     model.
- * The first in a dark theme, the second in a light one. Where the system makes no link (Windows without the right to),
- * the file is a plain one. The setting, the theme, the channel setting and the settings file are put back as they were.
+ * A pick is saved the way Claude Code's own panel saves a choice from its model menu, and kept for its conversation:
+ * it is written as the file's `model` (picking Default removes `model`), the link, its permission bits and the file's
+ * other keys stay as they were, and the next new conversation starts on it.
+ *   MS1: picking Sonnet keeps it for the conversation (the engine keeps it there) and makes it the file's `model`; the
+ *     next conversation is on Sonnet and its list checks Sonnet.
+ *   MS2: Haiku picked is kept and is the file's `model`, then Default picked takes it out and is kept as Default; the
+ *     next conversation runs the model Default resolves to and its list checks Default, not the Opus row of that model.
+ *   MS3: with the file naming Haiku again, as after another conversation's pick, each earlier conversation opens again
+ *     with its own: the one of MS1 on Sonnet, the one of MS2 on Default. A conversation Agent Tower kept nothing for
+ *     opens on its transcript's last reply's model, Sonnet, and its page says that no effort was kept for it; one with
+ *     no reply either opens on the file's Haiku, Claude Code's own default, and its page says both.
+ * The first two in a dark theme, the others in a light one. Where the system makes no link (Windows without the right
+ * to), the file is a plain one. The theme, the channel setting and the settings file are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -28,7 +30,6 @@ const { readModel } = require('./claude-default-label');
 const { pointerAway } = require('./pointer-away');
 
 const PROFILE = 'claude-model-saved';
-const KEY = 'agentTower.chat.rememberModelPerConversation';
 const DARK = 'Default Dark Modern';
 const LIGHT = 'Default Light Modern';
 const DEFAULT = 'claude/default';
@@ -38,6 +39,33 @@ const HAIKU = 'claude/us.anthropic.claude-haiku-5-5';
 const OPUS = 'claude/global.anthropic.claude-opus-5-5';
 const bare = (id) => id.replace(/^claude\//, '');
 const OWNER_ONLY = 0o600;
+
+/* Made-up ids of two conversations Agent Tower has kept nothing for (MS3). */
+const OWN_E = 'c0ffee00-5a1b-4c2d-8e3f-a1b2c3d4e5e1';
+const OWN_F = 'c0ffee00-5a1b-4c2d-8e3f-a1b2c3d4e5f2';
+/* What a page says as such a conversation opens (src/engines/start-choice.js openNoteText). */
+const NO_MODEL = "No model was kept for this conversation, so it opens on Claude Code's default model.";
+const NO_EFFORT = "No effort was kept for this conversation, so it opens at Claude Code's default effort for its model.";
+
+/* A transcript of conversation `id` in folder `cwd`, in the Claude Code project folder `dir`: a message, then a reply
+   on each model of `models`, as the program writes them. */
+function writeTranscript(dir, id, cwd, models) {
+  let parent = null, n = 0;
+  const at = Date.now() - 3600000;
+  const rec = (o) => {
+    const uuid = `00000000-9999-4999-8999-${String(++n).padStart(12, '0')}`;
+    const line = { parentUuid: parent, isSidechain: false, userType: 'external', entrypoint: 'sdk-cli', cwd, sessionId: id, version: '2.1.347', gitBranch: 'HEAD',
+      ...o, uuid, timestamp: new Date(at + n * 4000).toISOString() };
+    parent = uuid;
+    return JSON.stringify(line);
+  };
+  const lines = [rec({ type: 'user', message: { role: 'user', content: 'Before' }, permissionMode: 'default', promptSource: 'sdk' })];
+  for (const model of models) {
+    lines.push(rec({ type: 'assistant', message: { id: `own-${n}`, model, role: 'assistant', stop_reason: 'end_turn', type: 'message',
+      usage: { input_tokens: 10, output_tokens: 2 }, content: [{ type: 'text', text: 'Yes.' }] } }));
+  }
+  fs.writeFileSync(path.join(dir, `${id}.jsonl`), `${lines.join('\n')}\n`);
+}
 
 /* t: { page, call, check, shot, until, sleep, folder, root, user }, `user` the window's user data folder. */
 async function run(t) {
@@ -51,13 +79,8 @@ async function run(t) {
   const keptFor = (id) => {
     try { const k = JSON.parse(fs.readFileSync(path.join(engineDir, 'claude-choices.json'), 'utf8'))[id]; return k ? k.model : undefined; } catch (_) { return undefined; }
   };
-  const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
-  /* Once the window reads `key` as `value`, its listeners, the one that tells the Claude Code engine among them, have had
-     the change. */
-  const reads = (key, value) => until(async () => ((await call('return vscode.workspace.getConfiguration().get(arg);', key)) === value ? true : null), 10000, 100);
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
-  const rememberWas = await call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', KEY);
 
   /* The user settings' file, as it was, and the file elsewhere it is made a link to. */
   const configDir = await call('const path = require("path"), os = require("os"); return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");');
@@ -124,10 +147,7 @@ async function run(t) {
 
   let c = null;
   try {
-    // MS1. rememberModelPerConversation at its default, on: a pick is kept for the conversation and saved as the user
-    // settings' model.
-    await setting('agentTower.chat.rememberModelPerConversation', undefined);
-    check(!!await reads(KEY, true), 'agentTower.chat.rememberModelPerConversation is at its default, on', rememberWas);
+    // MS1. A pick is kept for the conversation and saved as the user settings' model.
     await theme(DARK);
     c = await open('model-saved-a');
     if (!c) return;
@@ -142,8 +162,9 @@ async function run(t) {
     await until(() => (saved().model === bare(SONNET) ? true : null), 15000, 200);
     const afterKept = saved();
     check(!!onSonnet && afterKept.model === bare(SONNET) && afterKept.othersKept && afterKept.link && afterKept.mode === '600',
-      `with rememberModelPerConversation on, Sonnet picked moves the conversation to Sonnet 5.5 and is saved as the user settings' model, us.anthropic.claude-sonnet-5-5, as Claude Code's panel saves a pick: the file's other keys kept and ${kind}`,
+      `Sonnet picked moves the conversation to Sonnet 5.5 and is saved as the user settings' model, us.anthropic.claude-sonnet-5-5, as Claude Code's panel saves a pick: the file's other keys kept and ${kind}`,
       { model: onSonnet, before: before.model, after: afterKept, moved: moved() });
+    const idA = c.id;
     await c.close();
     c = await open('model-saved-b');
     if (!c) return;
@@ -154,10 +175,7 @@ async function run(t) {
     await c.close();
     c = null;
 
-    // MS2. rememberModelPerConversation off: each pick is still saved as the user settings' model, but not for the
-    // conversation.
-    await setting('agentTower.chat.rememberModelPerConversation', false);
-    check(!!await reads(KEY, false), 'agentTower.chat.rememberModelPerConversation is turned off', null);
+    // MS2. Each pick is saved as the user settings' model and kept for the conversation, Default as Default.
     await theme(LIGHT);
     c = await open('model-saved-c');
     if (!c) return;
@@ -167,15 +185,18 @@ async function run(t) {
     const haiku = await pick(c, HAIKU, 'Haiku 5.5');
     await until(() => (saved().model === bare(HAIKU) ? true : null), 15000, 200);
     const afterHaiku = saved();
-    check(!!haiku && afterHaiku.model === bare(HAIKU) && afterHaiku.othersKept && afterHaiku.link && afterHaiku.mode === '600' && keptFor(c.id) === undefined,
-      `with rememberModelPerConversation off, picking Haiku saves us.anthropic.claude-haiku-5-5 as the user settings' model and keeps nothing for the conversation, with the file's other keys kept and ${kind}`,
+    const keptHaiku = await until(() => (keptFor(c.id) === bare(HAIKU) ? true : null), 15000, 200);
+    check(!!haiku && afterHaiku.model === bare(HAIKU) && afterHaiku.othersKept && afterHaiku.link && afterHaiku.mode === '600' && !!keptHaiku,
+      `picking Haiku saves us.anthropic.claude-haiku-5-5 as the user settings' model and keeps it for the conversation, with the file's other keys kept and ${kind}`,
       { model: haiku, file: afterHaiku, kept: keptFor(c.id) });
     await openMenu(c);
     const back = await pick(c, DEFAULT, 'Opus 5.5');
     await until(() => (saved().model === '' ? true : null), 15000, 200);
     const afterDefault = saved();
-    check(!!back && afterDefault.model === '' && !/"model"/.test(afterDefault.text) && afterDefault.othersKept && afterDefault.link && afterDefault.mode === '600',
-      `and Default picked takes model out of the user settings, the other keys kept and ${kind}`, { model: back, file: afterDefault });
+    const keptDefault = await until(() => (keptFor(c.id) === '' ? true : null), 15000, 200);
+    check(!!back && afterDefault.model === '' && !/"model"/.test(afterDefault.text) && afterDefault.othersKept && afterDefault.link && afterDefault.mode === '600' && !!keptDefault,
+      `and Default picked takes model out of the user settings, the other keys kept and ${kind}, and is kept for the conversation as Default`, { model: back, file: afterDefault, kept: keptFor(c.id) });
+    const idC = c.id;
     await c.close();
     c = await open('model-saved-d');
     if (!c) return;
@@ -184,9 +205,53 @@ async function run(t) {
     check(!!freshD && JSON.stringify(checked(listD)) === JSON.stringify([DEFAULT]),
       'the next new conversation runs the model Default resolves to, its button reading "Opus 5.5", and its list checks Default, not the Opus row of that model', { fresh: freshD, list: listD });
     await picture(c, 'saved', 'A Claude Code chat tab in a light theme with its model list open over the message box. The list\'s rows are Default, Opus 5.5, Sonnet 5.5 and Haiku 5.5 with the Effort row under them, and only the Default row has the check mark; the Opus 5.5 row, Sonnet and Haiku have none. The model button under the box reads "Opus 5.5" followed by "Medium" in quieter words, not "Haiku 5.5" and not "Default". No error line, no other menu.');
+
+    // MS3. Another conversation's pick saved since: each earlier conversation opens again with its own model, and one
+    // Agent Tower kept nothing for with its transcript's, its page saying what it had none of.
+    fs.writeFileSync(written, JSON.stringify({ ...others, model: bare(HAIKU) }, null, 2) + '\n');
+    const projects = path.join(configDir, 'projects', String(t.folder).replace(/[^a-zA-Z0-9]/g, '-'));
+    fs.mkdirSync(projects, { recursive: true });
+    writeTranscript(projects, OWN_E, t.folder, [bare(SONNET)]);
+    writeTranscript(projects, OWN_F, t.folder, []);
+    const again = async (id) => {
+      await call('await vscode.commands.executeCommand("agentTower.chat.openConversation", { id: arg }); return true;', id).catch(() => false);
+      const f = await until(async () => {
+        for (const fr of page.frames()) { try { if (await fr.evaluate((x) => !!document.getElementById('input') && document.body.dataset.conversation === x, id)) return fr; } catch (_) { /* not ready */ } }
+        return null;
+      }, 30000, 300);
+      return f ? { id, f } : null;
+    };
+    const shut = (id) => call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => false);
+    const said = (x) => x.f.evaluate(() => { const l = document.getElementById('log'); return l ? l.textContent.replace(/\s+/g, ' ') : ''; }).catch(() => '');
+    const a = await again(idA);
+    const onA = a ? await when(a, (r) => r.current === SONNET && r.name === 'Sonnet 5.5') : null;
+    check(!!onA, 'with the user settings naming Haiku since, the conversation Sonnet was picked in opens again on Sonnet 5.5', a ? await a.f.evaluate(readModel).catch(() => null) : 'no page');
+    await shut(idA);
+    const cc = await again(idC);
+    const onC = cc ? await when(cc, (r) => r.current === DEFAULT && r.name === 'Opus 5.5') : null;
+    const listC = onC ? await openMenu(cc) : null;
+    check(!!onC && JSON.stringify(checked(listC)) === JSON.stringify([DEFAULT]),
+      'and the one Default was picked in opens on what Default resolves to, its list checking Default, not on the settings\' Haiku', { model: cc ? await cc.f.evaluate(readModel).catch(() => null) : 'no page', list: listC });
+    if (listC) { await cc.f.press('#modelMenu', 'Escape').catch(() => {}); await when(cc, (r) => !r.open, 5000); }
+    await shut(idC);
+    const e = await again(OWN_E);
+    const onE = e ? await when(e, (r) => r.current === SONNET && r.name === 'Sonnet 5.5') : null;
+    const lineE = e ? await until(async () => { const w = await said(e); return w.includes(NO_EFFORT) && w.indexOf(NO_EFFORT) > w.lastIndexOf('Yes.') ? true : null; }, 15000, 300) : null;
+    check(!!onE && !!lineE, `a conversation Agent Tower kept nothing for opens on its transcript's last reply's model, Sonnet 5.5, not the settings' Haiku, and its page says "${NO_EFFORT}" after its history`,
+      { model: e ? await e.f.evaluate(readModel).catch(() => null) : 'no page', said: e ? (await said(e)).slice(-400) : '' });
+    if (e) {
+      await shot('claude-model-saved-03-own-light', { features: ['claude-model-saved'], part: common.EDITOR,
+        expect: `A Claude Code chat tab in a light theme with an earlier conversation: the message "Before" and the reply "Yes.", then a grey line "${NO_EFFORT}". The model button under the box reads "Sonnet 5.5", not "Haiku 5.5". No error line, no menu.` });
+    }
+    await shut(OWN_E);
+    const g = await again(OWN_F);
+    const onF = g ? await when(g, (r) => r.current === HAIKU && r.name === 'Haiku 5.5') : null;
+    const linesF = g ? await until(async () => { const w = await said(g); return w.includes(NO_MODEL) && w.includes(NO_EFFORT) ? true : null; }, 15000, 300) : null;
+    check(!!onF && !!linesF, `one with no reply either opens on the settings' Haiku 5.5, Claude Code's own default, and its page says "${NO_MODEL}" and "${NO_EFFORT}"`,
+      { model: g ? await g.f.evaluate(readModel).catch(() => null) : 'no page', said: g ? (await said(g)).slice(-400) : '' });
+    await shut(OWN_F);
   } finally {
     if (c) await c.close().catch(() => {});
-    await setting('agentTower.chat.rememberModelPerConversation', rememberWas === undefined ? undefined : rememberWas).catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     try {
       if (had && had.link) replace((s) => fs.symlinkSync(had.link, s));

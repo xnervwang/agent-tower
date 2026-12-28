@@ -2017,7 +2017,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     const e15 = engineOf();
     eq(typeof e15.keepSupervisorChoice === 'function' && await e15.keepSupervisorChoice(sid, { model: 'claude/default', effort: 'low' }), true, 'a supervisor\'s choice is kept for a conversation not open here');
     const r2 = await argsAfter(e15, 'and again');
-    eq([r2.model, r2.effort, r2.mode], ['', 'low', 'acceptEdits'], 'and used when it starts, the program\'s own model as no --model at all');
+    eq([r2.model, r2.effort, r2.mode], ['default', 'low', 'acceptEdits'],
+      'and used when it starts, the program\'s own model as its default alias, so that a model the user settings name since does not replace it');
     await e15.dispose();
   }
 

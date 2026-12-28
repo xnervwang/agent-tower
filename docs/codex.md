@@ -373,7 +373,7 @@ Leave `agentTower.chat.codex.reviewDelivery` at its default, `inline`, to have C
 
 ## Skills, plugins and AGENTS.md
 
-To use a skill in a message, type `$` in the message box and pick one of the skills Codex has enabled. Each skill shows its source: `Built-in`, `From a plugin`, `Project` or `Local file`. Your pick goes into the message as `$<name>`.
+To use a skill in a message, type `$` in the message box and pick one of the skills Codex has enabled. Each skill shows its source: `Built-in`, `From a plugin`, `Project` or `Local file`. Your pick goes into the message as `$<name>`. When Codex reads a skill's `SKILL.md`, its row says so by the skill, as in `Read Release Notes skill` ([Which skills a turn used](chat.md#which-skills-a-turn-used)).
 
 ![The $ list of skills, each with its description and where it comes from: the project, a local file or the Work plan plugin.](../images/shots/codex-skills.png)
 
