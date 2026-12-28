@@ -179,7 +179,7 @@ module.exports = async ({ eq, tmp, root }) => {
 
   /* ---------- the models' list ---------- */
   {
-    const { shownTask } = require(path.join(root, 'src', 'agent-host', 'schedule-requests.js'));
+    const { shownTask, listedTasks } = require(path.join(root, 'src', 'agent-host', 'schedule-requests.js'));
     const m = make();
     const key = target(1).key;
     const own = m.sched.create({ task: spec({ name: 'Mine' }) }).id;
@@ -189,6 +189,14 @@ module.exports = async ({ eq, tmp, root }) => {
     const H = require(path.join(root, 'shared', 'plugin', 'hooks', 'scheduling.js'));
     const text = H.describe(got, 'list');
     eq(text.split('\n')[1].startsWith(`- #1 Mine (id ${own}, revision 1); `), true, 'and its line starts with the number, before the name and the id');
+    const others = ['B', 'C', 'D'].map((n) => m.sched.create({ task: spec({ name: n }) }).id);
+    eq(m.sched.remove({ id: others[0] }), { deleted: true }, 'with number 2 deleted');
+    const again = m.sched.create({ task: spec({ name: 'E' }) }).id;
+    const order = listedTasks(m.sched.list({}).tasks, key).map((x) => [x.name, x.number]);
+    eq(order.slice(0, 4), [['Mine', 1], ['E', 2], ['C', 3], ['D', 4]], 'the models\' list goes in the order of the numbers, whatever the ids');
+    eq(listedTasks([{ task: { id: 'b', name: 'none' }, state: {}, number: 0 }, { task: { id: 'a', name: 'two' }, state: {}, number: 2 }], key).map((x) => x.name), ['two', 'none'],
+      'a task that holds no number comes after those that do');
+    void again;
     const plain = H.describe({ outcome: 'listed', tasks: [{ name: 'Old', id: 'abcdef012345', revision: 1, status: 'active', approval: 'approved', schedule: 'every 30 minutes', tz: 'UTC' }] }, 'list');
     eq(plain.split('\n')[1].startsWith('- Old (id abcdef012345, revision 1); '), true, 'a task of a host that gives no number is listed as before');
     for (const agent of ['claude', 'codex', 'opencode', 'antigravity']) {

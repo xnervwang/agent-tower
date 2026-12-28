@@ -140,6 +140,13 @@ function shownTask(item, caller) {
   };
 }
 
+/* The scheduler's list as the tools give it to conversation `caller`: in the order of the tasks' numbers, those that hold
+   none after them in the order the list had them. */
+function listedTasks(items, caller) {
+  const n = (x) => (x && Number.isSafeInteger(x.number) && x.number > 0 ? x.number : Number.MAX_SAFE_INTEGER);
+  return (Array.isArray(items) ? items : []).map((x, i) => [x, i]).sort((a, b) => n(a[0]) - n(b[0]) || a[1] - b[1]).map(([x]) => shownTask(x, caller));
+}
+
 /*
  * deps:
  *   dir                  the requests folder
@@ -174,7 +181,7 @@ function createScheduleRequests(deps) {
     if (op === 'list') {
       if (Object.keys(call).some((k) => k !== 'thread' && given(call, k))) return refused('unknown: list takes no parameters');
       const r = s.list({}, by);
-      return r.refused ? refused(r.refused) : { outcome: 'listed', tasks: (r.tasks || []).map((x) => shownTask(x, caller)) };
+      return r.refused ? refused(r.refused) : { outcome: 'listed', tasks: listedTasks(r.tasks, caller) };
     }
     if (op === 'delete') {
       if (Object.keys(call).some((k) => k !== 'thread' && k !== 'id' && given(call, k))) return refused('unknown: delete takes only id');
@@ -303,4 +310,4 @@ function createScheduleRequests(deps) {
   };
 }
 
-module.exports = { createScheduleRequests, fieldsOf, shownTask, scheduleText, FORMAT, OPS, PARAMS, MAX_AGE_MS, LEFT_MS, MAX_DAYS };
+module.exports = { createScheduleRequests, fieldsOf, shownTask, listedTasks, scheduleText, FORMAT, OPS, PARAMS, MAX_AGE_MS, LEFT_MS, MAX_DAYS };
