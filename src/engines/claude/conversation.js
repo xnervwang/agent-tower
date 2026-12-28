@@ -2057,24 +2057,30 @@ function createConversation(opts) {
     /* The editor's tools and any other MCP server of the engine's own (protocol.js serveMcp), which initialize names,
        with the hooks a server has (ide-tools.js: the problems an edit brings), which initialize gives the program and
        the program calls back with hook_callback. What a hook has for the page comes as an `other` event with the id
-       of the tool call it is about (`detail.toolId`): the program's output does not carry a hook's context. */
+       of the tool call it is about (`detail.toolId`): the program's output does not carry a hook's context. The hooks
+       of no server, opts.hooks() (extras.js: the snapshots that tell the files a command changed), go with them. */
     let hooks = null;
+    const sets = [];
     if (typeof opts.mcpServers === 'function') {
       try {
         const servers = opts.mcpServers() || {};
         proto.serveMcp(servers);
-        const hooked = Object.values(servers).map((s) => s && s.hooks).filter((h) => h && h.payload && typeof h.call === 'function');
-        if (hooked.length) {
-          hooks = {};
-          for (const h of hooked) for (const [event, list] of Object.entries(h.payload)) hooks[event] = (hooks[event] || []).concat(list);
-          proto.handle('hook_callback', (req, { signal }) => {
-            const h = hooked.find((x) => typeof x.owns !== 'function' || x.owns(req.callback_id));
-            const toolId = typeof req.tool_use_id === 'string' ? req.tool_use_id : '';
-            const found = (ev) => emit({ ...ev, type: 'other', id: `${ev.kind}:${toolId || req.callback_id}`, detail: { ...(ev.detail || {}), toolId }, at: now() });
-            return h ? h.call(req.callback_id, req.input || {}, { signal, found }) : { continue: true };
-          });
-        }
+        for (const s of Object.values(servers)) if (s && s.hooks) sets.push(s.hooks);
       } catch (_) { /* started without them */ }
+    }
+    if (typeof opts.hooks === 'function') {
+      try { sets.push(...(opts.hooks() || [])); } catch (_) { /* started without them */ }
+    }
+    const hooked = sets.filter((h) => h && h.payload && typeof h.call === 'function');
+    if (hooked.length) {
+      hooks = {};
+      for (const h of hooked) for (const [event, list] of Object.entries(h.payload)) hooks[event] = (hooks[event] || []).concat(list);
+      proto.handle('hook_callback', (req, { signal }) => {
+        const h = hooked.find((x) => typeof x.owns !== 'function' || x.owns(req.callback_id));
+        const toolId = typeof req.tool_use_id === 'string' ? req.tool_use_id : '';
+        const found = (ev) => emit({ ...ev, type: 'other', id: `${ev.kind}:${toolId || req.callback_id}`, detail: { ...(ev.detail || {}), toolId }, at: now() });
+        return h ? h.call(req.callback_id, req.input || {}, { signal, found }) : { continue: true };
+      });
     }
     return hooks;
   };

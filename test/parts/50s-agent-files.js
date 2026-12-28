@@ -23,8 +23,9 @@
  * from a folder's row and from the title bar's pick; Rename and Delete, which refuse a plugin's item; Delete asks first
  * and goes to the trash, or with none in the window (VS Code's file service refusing useTrash) to Agent Tower's, and
  * with neither deletes nothing; Reveal in Folder, not in a remote window; Copy Path; Refresh and the view being shown
- * read the folders again; Restricted Mode changes nothing. And the manifest: the activity bar container with the
- * book icon (images/agent-files.svg), its view, the commands and their menus.
+ * read the folders again; Restricted Mode changes nothing. And the manifest: the view in the Agent Tower side bar
+ * below the Work plan, collapsed at first, with the book icon (images/agent-files.svg) of its own, the commands and
+ * their menus.
  */
 const fs = require('fs');
 const path = require('path');
@@ -383,9 +384,15 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ── the manifest ── */
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const c = pkg.contributes;
-  const box = c.viewsContainers.activitybar.find((x) => x.id === 'agentTowerAgentFiles');
-  eq([box && box.icon, (c.views.agentTowerAgentFiles || []).map((x) => [x.id, x.when, x.name === box.title])], ['images/agent-files.svg', [[V.VIEW_ID, '!agentTower.alone', true]]],
-    'the activity bar has a container of its own with its book icon, images/agent-files.svg, holding the view alone, titled as the container so the side bar names it once');
+  /* VS Code titles a container that shows two views with the container's name and each view's section with its
+     name; the view's icon and contextualTitle are what a container made for it alone shows, when it is moved out on
+     its own. */
+  const holders = Object.keys(c.views).filter((k) => c.views[k].some((x) => x.id === V.VIEW_ID));
+  const viewEntry = (c.views.agentTower || []).find((x) => x.id === V.VIEW_ID) || {};
+  eq([holders, (c.views.agentTower || []).map((x) => x.id), [viewEntry.name, viewEntry.contextualTitle, viewEntry.icon, viewEntry.visibility, viewEntry.when],
+    [...c.viewsContainers.activitybar, ...c.viewsContainers.panel].some((x) => x.icon === 'images/agent-files.svg')],
+  [['agentTower'], ['agentTower.workPlan', V.VIEW_ID], ['Agent Files', 'Agent Files', 'images/agent-files.svg', 'collapsed', '!agentTower.alone'], false],
+  'the view is in the Agent Tower side bar below the Work plan, named Agent Files and collapsed at first, with no container of its own; its book icon, images/agent-files.svg, is the view\'s, for where it is moved on its own');
   const declared = new Set(c.commands.map((x) => x.command));
   eq(Object.values(V.COMMANDS).filter((id) => !declared.has(id)), [], 'every command of the view is declared');
   const title = c.menus['view/title'].filter((m) => m.when === `view == ${V.VIEW_ID}`).map((m) => [m.command, m.group]);

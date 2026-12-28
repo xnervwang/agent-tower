@@ -1166,8 +1166,8 @@ function start(context, log, gate, channel, core) {
     },
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
     /* How wide messages and the message box can get, in pixels (agentTower.chat.transcriptWidth), as Claude Code's
-       panel takes claudeCode.transcriptWidth. */
-    width: () => ({ narrow: 768, medium: 960 })[vscode.workspace.getConfiguration(brand.prefix).get('transcriptWidth', 'wide')] || 1280,
+       panel takes claudeCode.transcriptWidth: full is 100000, which no panel or tab reaches. */
+    width: () => ({ narrow: 768, medium: 960, full: 100000 })[vscode.workspace.getConfiguration(brand.prefix).get('transcriptWidth', 'wide')] || 1280,
     setFocus: (on, id, from) => {
       if (!viewRecord.setFocus(id, on === true)) return false;
       showElsewhere(id, from);
@@ -4958,6 +4958,9 @@ function start(context, log, gate, channel, core) {
   /* The Claude Code engine's editor tools: this window answers for the conversations its chat pages show. */
   subs.push(require('./src/host/claude-ide').answerEditorRequests({ vscode, engine: () => backend.engine('claude'),
     shows: (id) => [...chats].some((c) => c.conversation && c.conversation.id === id), log }));
+  /* The files this window's editor saves, creates, deletes and renames, which the Claude Code engine leaves out of the
+     files a conversation's command changed meanwhile. */
+  subs.push(require('./src/host/claude-editor-files').tellEditorFiles({ vscode, engine: () => backend.engine('claude'), log }));
   /* The Python environments of this window's folders, for the programs the Claude Code engine starts. */
   subs.push(require('./src/host/claude-python').reportPythonEnvironments({ vscode, engine: () => backend.engine('claude'), section: brand.prefix, log }));
   /* The chat pages draw auto mode's Continue / Stop card: the Claude Code engine is told so, for the programs it starts. */

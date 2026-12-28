@@ -16,7 +16,7 @@ For a new conversation or one with nothing recorded yet, the view says `No work 
 
 Conversations keep a plan in the **Essential features** and **All features** token modes. OpenCode conversations keep a plan only on OpenCode 2. **Interface features** unloads the work plan plugin, so conversations have no plan. In **Custom**, use `agentTower.chat.workPlan` to turn the plan on or off. See [token mode](token-costs.md#choose-a-token-mode).
 
-The badge on the **Agent Tower** icon counts the to do and discussing rows in the plan you're viewing. Hover over the badge to see `<N> still open in this conversation`. To hide the **Work plan** view, turn off `agentTower.workPlanView`. It's the only view under the **Agent Tower** icon.
+The badge on the **Agent Tower** icon counts the to do and discussing rows in the plan you're viewing. Hover over the badge to see `<N> still open in this conversation`. To hide the **Work plan** view, turn off `agentTower.workPlanView`; the **Agent Tower** icon then shows only the [**Agent Files**](agent-files.md) view.
 
 ## Rows and states
 

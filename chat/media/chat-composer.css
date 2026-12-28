@@ -76,7 +76,7 @@
 }
 #dock {
   position: relative;
-  max-width: var(--dock);
+  max-width: var(--box-dock, var(--dock));
   margin: 0 auto;
 }
 #queued:empty {

@@ -21743,8 +21743,14 @@
       if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
     } else if (m.type === 'width') {
       /* How wide messages and the message box can get (agentTower.chat.transcriptWidth): the column every page lays out
-         its log, its pinned message, its requests and its message box in (chat.css --dock). */
-      if ([768, 960, 1280].includes(m.px)) document.body.style.setProperty('--dock', `${m.px}px`);
+         its log, its pinned message, its requests and its message box in (chat.css --dock). Once the column is wider
+         than 1280px (full, 100000) the message box and its requests keep 680px (chat.css --box-dock), as the Claude
+         Code panel caps its message box then; at any other width they are as wide as the column. */
+      if ([768, 960, 1280, 100000].includes(m.px)) {
+        document.body.style.setProperty('--dock', `${m.px}px`);
+        if (m.px > 1280) document.body.style.setProperty('--box-dock', '680px');
+        else document.body.style.removeProperty('--box-dock');
+      }
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
       const color = P.ownColor(m.color);

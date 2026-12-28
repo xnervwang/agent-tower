@@ -120,7 +120,7 @@ body[data-look="panel"] .cl-cache.cold > .codicon-watch::before {
   box-sizing: border-box;
   align-self: center;
   width: 100%;
-  max-width: var(--dock);
+  max-width: var(--box-dock, var(--dock));
   margin-bottom: 8px;
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--vscode-focusBorder) 55%, var(--vscode-input-background));
@@ -174,7 +174,7 @@ body[data-look="panel"] .cl-cache.cold > .codicon-watch::before {
   align-self: center;
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--dock);
+  max-width: var(--box-dock, var(--dock));
   margin-bottom: 6px;
   color: var(--muted);
   line-height: 1.45;

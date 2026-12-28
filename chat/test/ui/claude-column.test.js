@@ -146,7 +146,7 @@ test('the column is set on the log, the pinned message and the find bar of a Cla
   assert.equal(decls(`${PAGE} #log`)['padding-right'], `max(0px, calc(${right} - var(--sb, 0px)))`, 'the scrollbar counted in the right margin');
   assert.deepEqual([decls(`${PAGE} #pinned`).left, decls(`${PAGE} #pinned`).right], [margin, right]);
   assert.deepEqual([decls(`${PAGE} #claudeFind`)['padding-left'], decls(`${PAGE} #claudeFind`)['padding-right']], [margin, right]);
-  assert.equal(page['--ask-w'], 'min(var(--dock), calc(100% + max(0px, var(--rail-room) - var(--chat-edge))))');
+  assert.equal(page['--ask-w'], 'min(var(--box-dock, var(--dock)), calc(100% + max(0px, var(--rail-room) - var(--chat-edge))))');
 });
 
 for (const W of Object.keys(PANEL).map(Number)) {

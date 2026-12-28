@@ -20,7 +20,7 @@
 body[data-look="panel"] {
   --chat-edge: 16px;
   --rail-room: calc(35px + var(--sb, 0px));
-  --ask-w: min(var(--dock), calc(100% + max(0px, var(--rail-room) - var(--chat-edge))));
+  --ask-w: min(var(--box-dock, var(--dock)), calc(100% + max(0px, var(--rail-room) - var(--chat-edge))));
 }
 /* The rail at the scrollbar's left, in the middle of the whole panel as chat.css places it, but never so low that it
    ends less than 4px above the topmost open request (--rail-ask-top, rail-over.js), so that it does not cover the

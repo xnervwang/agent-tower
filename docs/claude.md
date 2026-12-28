@@ -187,11 +187,15 @@ When you choose **Export session** from the `/` menu, the export dialog opens. I
 
 ### Changed files
 
-Beside the message box buttons, `+N −M` counts the lines added and removed by the conversation's file tools (`Edit`, `Write`, `MultiEdit` and `NotebookEdit`). The count excludes changes made only by shell commands.
+In the header of your Claude Code conversation, `+N −M` counts the lines added and removed in the files it changed, compared with what each file contained before the conversation first changed it. The count includes files changed by `Edit`, `Write`, `MultiEdit` and `NotebookEdit`. Like Claude Code's panel, Agent Tower also counts changes from Bash commands run inside a git repository in **Auto** or **Bypass permissions** mode.
 
-Click `+N −M` to open a multi-file diff named `Changes: <title>`. The diff compares the current version of each file with the version just before the conversation first edited it.
+Within that repository, Agent Tower counts new files the command creates as well as changes to tracked files, including deletions. It skips files ignored by the repository's `.gitignore` and files outside the repository. A rename counts as deleting the old name and creating the new one. A file changed only by commands doesn't count if it isn't text or if its earlier or current version is over 4 MB.
 
-If the files change again, click **Show Latest Changes** in the title bar to reopen the diff.
+While a command runs, Agent Tower excludes a file from that command's changes if you save, create, delete or rename it in the editor. Agent Tower checks a background command once at the end of the turn that ran it; changes the command makes after that don't count.
+
+Click `+N −M` to open `Changes: <title>`, the multi-file diff named for your conversation. If a command made the first change to a file, the earlier side of the diff shows the contents from when that command started, including any uncommitted changes. When you [fork](#fork-and-rewind) the conversation, the copy's diff uses the same earlier versions.
+
+If any file in the diff changes again, click **Show Latest Changes** in the diff's title bar to reopen it with the current file versions.
 
 ![The changes of a Claude Code conversation in a multi-file diff](../images/shots/claude-session-changes.png)
 
@@ -653,6 +657,8 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | `/logout` where it is not available adds a line to the conversation | The line shows under the message box for 8 seconds |
 | **Review PR #<number>** comes from the Claude Code extension | Agent Tower asks `gh pr view` in the conversation's folder |
 | Whether Claude is told a long paste was pasted depends on a switch on Anthropic's side | Agent Tower always tells Claude Code it was pasted |
+| A path dropped from the **Explorer** or an editor tab goes into the message box even when it isn't on the machine where the extension runs | The page leaves that path out and its note names it: [Dragging files onto the page](chat.md#dragging-files-onto-the-page) |
+| A folder dropped from the **Explorer** goes in as `@<folder>` | It goes in as `@<folder>/`, the form **Add to Conversation** uses for a folder |
 
 ## Settings
 

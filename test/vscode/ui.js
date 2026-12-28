@@ -93,9 +93,10 @@ const ICON_WORDS = { search: 'a magnifying glass', filter: 'a funnel', add: 'a p
 const SESSION_TITLE_WORDS = `${SESSION_TITLE_BUTTONS.length + 1} buttons at the right: ${SESSION_TITLE_BUTTONS.map((b) => `${b.label.replace(/^Agent Tower: /, '')} (${ICON_WORDS[b.icon] || `the ${b.icon} icon`})`).join(', ')} and more (three dots)`;
 
 /* How the aria-labels of the session list's and the Work plan's activity bar entries start; the session list's
-   container is titled Agent Tower - Conversations, and the Agent Files view's Agent Tower - Agent Files. VS Code puts
-   " - " and what a badge counts after an entry's title, as "Agent Tower - 1 still open in this conversation". */
-const SESSIONS_ENTRY = '^Agent Tower - Conversations', PLAN_ENTRY = '^Agent Tower(?! - Conversations| - Agent Files)';
+   container is titled Agent Tower - Conversations, and the Work plan's Agent Tower, which holds the Agent Files view
+   too. VS Code puts " - " and what a badge counts after an entry's title, as "Agent Tower - 1 still open in this
+   conversation". */
+const SESSIONS_ENTRY = '^Agent Tower - Conversations', PLAN_ENTRY = '^Agent Tower(?! - Conversations)';
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -231,7 +232,8 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     get convRows() { return convRows; }, get planRows() { return planRows; }, get convRow() { return convRow; },
     get pane() { return pane; }, get answerTitle() { return answerTitle; }, get rowLoc() { return rowLoc; },
     get showConversations() { return showConversations; }, get clickRow() { return clickRow; },
-    get showPlanView() { return showPlanView; }, get sideBarWidth() { return sideBarWidth; },
+    get showPlanView() { return showPlanView; }, get planButtonSel() { return planButtonSel; },
+    get planButton() { return planButton; }, get sideBarWidth() { return sideBarWidth; },
     get welcome() { return welcome; }, get entry() { return entry; }, get entryLoc() { return entryLoc; },
     get bell() { return bell; }, get anyHover() { return anyHover; }, get hoverText() { return hoverText; },
     get unhover() { return unhover; }, get toasts() { return toasts; }, get toastWith() { return toastWith; },
@@ -460,6 +462,15 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     return row.click(opts);
   };
   const showPlanView = async () => { await exec('workbench.view.extension.agentTower'); await sleep(500); };
+  /* A button of the Work plan view's title bar, by its aria-label. The view shares the Agent Tower side bar with the
+     Agent Files view, so VS Code puts its buttons on the header of its own section and shows them while the pointer is
+     over the section; they are in the side bar's title only while the section is the one the side bar shows.
+     planButtonSel is where it is, drawn or not; planButton puts the pointer on the section's header first. */
+  const planButtonSel = (label) => ['.title-actions', '.pane-header .actions'].map((at) => `#workbench\\.parts\\.sidebar ${at} .action-label[aria-label="${label}"]`).join(', ');
+  const planButton = async (label) => {
+    await pane('agentTower.workPlan').locator('.pane-header').first().hover({ timeout: 5000 }).catch(() => {});
+    return page.locator(planButtonSel(label)).first();
+  };
   /* Drags the edge of the side bar until it is about `want` CSS pixels wide, or as close to that as the window allows. */
   const sideBarWidth = async (want) => {
     const edge = await page.evaluate(() => {
