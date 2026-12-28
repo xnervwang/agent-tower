@@ -272,6 +272,10 @@
       en: ['Scheduled tasks are numbered: ask the model to stop #3.'],
       zh: ['每个定时任务都有编号，比如 #3，可以直接让模型停掉 #3。'],
       'zh-tw': ['每個排程任務都有編號，例如 #3，可以直接請模型停止 #3。'] }),
+    tip('full-width', 'chat.md#settings', [], {
+      en: ['Set Chat: Transcript Width to full to fill the tab or panel.'],
+      zh: ['把 Chat: Transcript Width 设成 full，对话记录占满整个标签页或面板。'],
+      'zh-tw': ['把 Chat: Transcript Width 設成 full，對話記錄佔滿整個分頁或面板。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
