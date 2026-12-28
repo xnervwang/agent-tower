@@ -111,18 +111,28 @@ function procStart(pid, platform = process.platform) {
 
 /* The latest `cap` bytes of what is added. */
 function byteRing(cap) {
-  let parts = [];
+  /* One buffer of `cap` bytes, made with the first piece, written round from `at`: a piece costs a copy of itself, however
+     many came before it, which a command that flushes a line at a time sends tens of thousands of. */
+  let ring = null;
+  let at = 0;
   let size = 0;
   return {
     add(buf) {
-      if (cap <= 0) return;
+      if (cap <= 0 || !buf.length) return;
+      if (!ring) ring = Buffer.allocUnsafe(cap);
       const b = buf.length > cap ? buf.subarray(buf.length - cap) : buf;
-      parts.push(Buffer.from(b));
-      size += b.length;
-      while (size - parts[0].length >= cap) { size -= parts[0].length; parts.shift(); }
+      const first = Math.min(b.length, cap - at);
+      b.copy(ring, at, 0, first);
+      if (first < b.length) b.copy(ring, 0, first);
+      at = (at + b.length) % cap;
+      size = Math.min(cap, size + b.length);
     },
-    bytes() { const all = Buffer.concat(parts); return all.length > cap ? all.subarray(all.length - cap) : all; },
-    get size() { return Math.min(size, cap); },
+    /* Until it is full, what it holds starts at 0 and ends at `at`. */
+    bytes() {
+      if (!ring || !size) return Buffer.alloc(0);
+      return size < cap ? Buffer.from(ring.subarray(0, size)) : Buffer.concat([ring.subarray(at), ring.subarray(0, at)]);
+    },
+    get size() { return size; },
   };
 }
 
