@@ -30,11 +30,11 @@
  *
  * Between the question and the box, the view lists the answers sent to this asking of the question, oldest first, each
  * with when it was sent and what became of it (src/answer-log.js): those the conversation's record has, read through
- * `history(q)` when the question is shown, when its conversation has been active since, when an answer from here has
- * its outcome and when the row stops asking, at most once in RECHECK_MS; and those this window sent, which it alone
- * knows did not get there. The list stays once the row stops asking, under a line that says so. A row that asks
- * something else, or the same words again later, is a new question, as for the status line, and starts with an empty
- * list but for an answer still on its way to those same words.
+ * `history(q)` when the question is shown, when its conversation has taken a message from the user since, when an
+ * answer from here has its outcome and when the row stops asking, at most once in RECHECK_MS; and those this window
+ * sent, which it alone knows did not get there. The list stays once the row stops asking, under a line that says so.
+ * A row that asks something else, or the same words again later, is a new question, as for the status line, and
+ * starts with an empty list but for an answer still on its way to those same words.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -207,8 +207,10 @@ class AnswerView {
     this.current = next;
     this.ask(next.key, next);
     if (!same) this.paint();
-    /* A conversation active since may have an answer from another window or a supervisor in its record. */
-    if (next.activeAt !== was.activeAt || !!was.gone) this.recheck();
+    /* A conversation that has taken a message from the user since may have an answer from another window in its
+       record. Its other activity does not count: the record of a conversation running a turn changes all the time,
+       and reading it can mean reading a file of a gigabyte. */
+    if (next.userAt !== was.userAt || !!was.gone) this.recheck();
   }
 
   /*

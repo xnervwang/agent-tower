@@ -70,7 +70,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* A view without the list gives none, so that each check below fails on its own. */
   const logOf = () => last().log || { items: [], head: undefined, gone: undefined };
   const listed = () => logOf().items.map((a) => [a.when, a.text, a.failed]);
-  const q = { sourceId: 'codex', sessionId: 'S', row: '1', rowTitle: 'Pick the branch', question: Q, since: 50000, running: true, activeAt: 1 };
+  const q = { sourceId: 'codex', sessionId: 'S', row: '1', rowTitle: 'Pick the branch', question: Q, since: 50000, running: true, userAt: 1 };
   v.show(q);
   const key = v.current.key;
   await settle();
@@ -111,7 +111,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     msg('Message from "Release supervisor" (codex:SUP), not from the user:\n' + answer('1', Q, 'The user says hotfix.'), 190000)];
   const readBefore = reads;
   clock += 1000;
-  v.revise((k) => Object.assign({}, q, { key: k, activeAt: 2 }));
+  v.revise((k) => Object.assign({}, q, { key: k, userAt: 2 }));
   await settle();
   eq([reads - readBefore, listed().slice(0, 4)], [0, [['t120 · Sent', 'From main.', false], ['t180 · Sent', 'And tag it.', false], ['t200 · In the conversation\'s input box, not sent', 'Into the box.', false],
     ['t210 · Not sent; copied to the clipboard', 'Not taken.', true]]], 'the record is not read again sooner than five seconds after the last read');
@@ -121,6 +121,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ['t190 · Sent, passed on by "Release supervisor"', 'The user says hotfix.', false]],
   'it is read once that time is up: an answer from another window is listed in its place, one sent here and recorded is listed once, and one a supervisor passed on says who did');
 
+  /* A conversation that only goes on working has nothing new for the list: its record is not read again. */
+  const quiet = reads;
+  clock += 10000;
+  v.revise((k) => Object.assign({}, q, { key: k, userAt: 2, running: false }));
+  advance(10000);
+  await settle();
+  eq(reads, quiet, 'with no new message from the user, the conversation\'s other activity does not read its record again');
+
   /* The row stops asking. */
   const before = listed();
   v.revise(() => null);
@@ -128,16 +136,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([logOf().gone, listed(), last().gone], [en.answerGone, before, en.answerGone], 'once the row stops asking, the list stays, headed by the line saying it no longer asks this');
 
   /* Asked again: a new question. */
-  v.revise((k) => Object.assign({}, q, { key: k, since: 900000, activeAt: 3 }));
+  v.revise((k) => Object.assign({}, q, { key: k, since: 900000, userAt: 3 }));
   advance(10000);
   await settle();
   eq([logOf().items, logOf().gone], [[], ''], 'the same words asked again later start with an empty list: the answers to the earlier asking are older than it');
   clock = 950000;
   const going = send('For the new asking.');
-  v.revise((k) => Object.assign({}, q, { key: k, since: 960000, activeAt: 3 }));
+  v.revise((k) => Object.assign({}, q, { key: k, since: 960000, userAt: 3 }));
   eq(listed(), [['t950 · Sending...', 'For the new asking.', false]], 'an answer on its way when the same words are asked again stays listed');
   v.setState(key, { kind: 'submitted' }, going);
-  v.revise((k) => Object.assign({}, q, { key: k, question: 'Squash first?', activeAt: 3 }));
+  v.revise((k) => Object.assign({}, q, { key: k, question: 'Squash first?', userAt: 3 }));
   eq(logOf().items, [], 'other words are another question, with an empty list');
 
   /* Restricted Mode reads nothing. */

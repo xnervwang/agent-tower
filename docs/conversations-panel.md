@@ -115,7 +115,7 @@ Answers listed from the conversation's record show as `Sent`. These include answ
 
 If an answer wasn't sent or is still in the conversation's input box, it's listed only in the window where you tried to send it. Once you send a waiting answer from that box, it shows as `Sent` in the other windows too. After you reload the window, **Answer** uses the record to list only the answers that reached the conversation.
 
-**Answer** checks the record when you open the question or when the conversation has been active since the last check. It also checks after you get a result for an answer you sent and when the row stops asking the question. It checks at most once every 5 seconds.
+**Answer** checks the record when you open the question or when the conversation has received a new message from you since the last check, including an answer you sent from another window. Other activity in the conversation doesn't trigger a check, so an answer passed on by a supervisor appears when the row stops asking or you reopen the question. It also checks after you get a result for an answer you sent and when the row stops asking the question. It checks at most once every 5 seconds.
 
 Claude Code, Codex and OpenCode conversations make their records available to **Answer**. An Antigravity conversation does so only while you have it open in this window.
 
