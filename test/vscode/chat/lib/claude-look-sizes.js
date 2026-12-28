@@ -13,8 +13,9 @@
  *   the model popup        each model's row one height, holding its name's line and its own line under it, each line
  *                          spaced evenly; the popup inside the room over the box and many rows high there; the list,
  *                          "Model" at its top no larger than the rows' words and in weight 500, then Default's name,
- *                          scrolling in what Effort and Ultracode under it leave, each holding its line, the line over
- *                          them stopping short of both sides alike; its left edge on the model button's, just over the
+ *                          scrolling in what Effort, Ultracode and Set as default for new conversations under it leave,
+ *                          each holding its line, the line over Effort stopping short of both sides alike; its left
+ *                          edge on the model button's, just over the
  *                          inside of the message box's edge, no wider than the box, floating over the conversation with
  *                          the bottom bar as high as before (lib/menu-float.js), with a shadow under it, "Model" and the
  *                          models' lines in the menu's quiet ink, the lit row on the faint fill with rounded corners, as
@@ -59,6 +60,7 @@ function readModels() {
       nameLine: name ? getComputedStyle(name).lineHeight : '', descLine: desc ? getComputedStyle(desc).lineHeight : '', nameTop: name ? box(name).top : 0 };
   });
   const effort = menu.querySelector('.model-effort-box'), switches = menu.querySelector('.model-switch-box');
+  const newDefault = menu.querySelector('.model-new-default');
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
   const title = list.querySelector('.model-menu-title');
   const tcs = title ? getComputedStyle(title) : null;
@@ -85,6 +87,7 @@ function readModels() {
     line: line ? { content: line.content, left: line.left, right: line.right, height: line.height, top: line.top, edge: getComputedStyle(effort).borderTopWidth } : null,
     list: box(list), scrolls: list.scrollHeight > list.clientHeight + 1, first: list.firstElementChild ? list.firstElementChild.className : '',
     rows, effort: shown(effort) ? box(effort).height : 0, switches: shown(switches) ? box(switches).height : 0,
+    newDefault: shown(newDefault) ? box(newDefault).height : 0,
     switchNames: shown(switches) ? [...switches.querySelectorAll('.model-switch-name')].map((n) => n.textContent.trim()) : [] };
 }
 
@@ -192,9 +195,11 @@ async function run(t) {
       check(!!m.line && parseFloat(m.line.left) > 0 && parseFloat(m.line.left) <= 2 * em && m.line.left === m.line.right
         && SP.near(parseFloat(m.line.height), 1, PX, 0.05) && m.line.top === '0px' && m.line.edge === '0px',
         'the line over Effort is a hairline set in alike at each end, with no line across the whole popup', m.line);
-      const under = m.effort + m.switches;
+      /* Under the list: Effort, Ultracode and, last, Set as default for new conversations. */
+      const under = m.effort + m.switches + m.newDefault;
       const tall = (h) => h >= em * 1.1 && h <= em * 4;
       check(tall(m.effort) && tall(m.switches), 'Effort and Ultracode under the list each hold their line, with no more than a few lines\' room', { effort: m.effort, switches: m.switches, em });
+      check(tall(m.newDefault), 'Set as default for new conversations, last in the popup, holds its line, with no more than a few lines\' room', { newDefault: m.newDefault, em });
       check(m.scrolls && Math.abs(m.list.height - (m.menu.height - 2 - under)) <= 1,
         `the list scrolls in the rest: ${Math.round(m.menu.height - 2 - under)}px`, { list: m.list, menu: m.menu, under });
       check(!!m.title && m.rows[0].nameTop >= m.title.bottom - tol(0.5) && m.rows[0].nameTop - m.title.bottom <= 2 * em, 'Default\'s name just under "Model", clear of it',
@@ -241,7 +246,7 @@ async function run(t) {
         'the list fades out at its foot while there is more under it, and at its top too once it is scrolled, not at its top before', { ...faded, middle: fm, top: ft });
     }
     await shot('claude-look-sizes-02-models', { features: ['claude-look-sizes'], part: EDITOR,
-      expect: 'The model popup open over the left end of the message box, taller than half the page: at its top the small grey word "Model" in a slightly heavier weight than the rows, then rows "Default" with "Use the default model (currently Stand-in 1)" under it in smaller grey type and a check mark at the right, "Stand-in 1" with "Stand-in model number 1" under it, and so on, the rows evenly spaced with clear room between a line and the next row\'s name; a scroll bar at the list\'s right, the list cut off part way down (more rows below). Under the list a thin line that stops short of the popup\'s left and right edges, then "Effort (Medium)" with a slider of five dots at the right, then "Ultracode" with a switch, off. To the right of the popup the conversation stays in view behind it, the turn\'s rows and reply where they reach that height, not covered by a band of the page\'s ground.' });
+      expect: 'The model popup open over the left end of the message box, taller than half the page: at its top the small grey word "Model" in a slightly heavier weight than the rows, then rows "Default" with "Use the default model (currently Stand-in 1)" under it in smaller grey type and a check mark at the right, "Stand-in 1" with "Stand-in model number 1" under it, and so on, the rows evenly spaced with clear room between a line and the next row\'s name; a scroll bar at the list\'s right, the list cut off part way down (more rows below). Under the list a thin line that stops short of the popup\'s left and right edges, then "Effort (Medium)" with a slider of five dots at the right, then "Ultracode" with a switch, off, and last, under a thin line, "Set as default for new conversations". To the right of the popup the conversation stays in view behind it, the turn\'s rows and reply where they reach that height, not covered by a band of the page\'s ground.' });
     await f.press('#modelMenu', 'Escape').catch(() => {});
     await until(async () => !(await f.evaluate(readModels)).open || null, 5000);
 
