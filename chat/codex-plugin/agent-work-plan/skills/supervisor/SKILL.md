@@ -226,14 +226,20 @@ conversations received the rule or are working by it. Pass the change on in a se
 By the table in "What counts as the user's own words", a conversation that hears about the change only from another
 conversation does not count it as the user's own words. It keeps working by the old rule.
 
-At the start of each turn, check the list and any notice for signs that a reload or restart stopped a conversation.
-Follow each sign on the first turn you see it, whether an alarm, a notice or the user started the turn. Use the same
-checks when the user asks you to check after a reload or restart, or after the computer slept.
+At the start of each turn, check the list and any notice for signs that an Agent Tower update, a reload or a restart
+stopped a conversation. Follow each sign on the first turn you see it, whether an alarm, a notice or the user started
+the turn. Use the same checks when the user asks you to check after a reload or restart, or after the computer slept.
 
 `agentTower.chat.runInBackground` is on by default. With it on, Agent Tower runs conversations in its background
-process. Their turns, background commands and waits continue when a window reloads, when VS Code quits or when the
-background process moves to a newer build of Agent Tower. A machine restart stops turns, background commands and waits
-for all conversations. It can stop your own conversation too.
+process. Their turns, background commands and waits continue when a window reloads or VS Code quits, as long as the
+background process keeps running the same build of Agent Tower. The most common stop comes after an Agent Tower update.
+The first window reload or VS Code restart after each update starts a background process for the new build. The new
+process tells the old one to stop every running turn and every command a conversation left running in the background,
+close every conversation and exit. Your own conversation stops too. Agent Tower treats the user's reload or restart as
+agreement to reopen the conversations and opens each one in the new process. If a new background process takes over from
+one running the same build, it takes on each running program and stops nothing. This can happen if the old process's
+lock goes stale. A machine restart stops turns, background commands and waits for all conversations. It can stop your
+own conversation too.
 
 With the setting off, conversations run in the window. Reloading or closing the window stops Codex, Antigravity and
 OpenCode turns. A Claude Code turn finishes unless it is waiting for the user's approval, an answer to a question or a
@@ -243,7 +249,11 @@ stop within two seconds of the window reloading or closing.
 In the list, the line "Changed since your previous turn" shows each change as `"<title>": <before> -> <after>`. For
 Claude Code, `not running` means no `claude` process is running the conversation. A change from `working`, `running a
 command` or `waiting for the user` to `not running` means the conversation stopped in the middle of its work. Several
-such changes in one list point to a reload or restart. The list does not say what stopped a conversation or when.
+such changes in one list point to an Agent Tower update, a reload or a restart. After an update, a Claude Code
+conversation shows `not running` until a message starts its `claude` process again. If a window has its tab open, the
+page starts `claude` when it loads and the conversation shows `idle`. If you see `working -> idle` after an update, read
+the conversation to tell whether the update cut the turn off or the turn ended normally (see "Reading a conversation").
+The list does not say what stopped a conversation or when.
 
 For Codex, OpenCode and Antigravity, the list never says `not running`. A stopped conversation shows as `idle` or `idle,
 or not open in any window`, just as it does after a turn ends normally. You need to read the conversation to tell which.
@@ -266,11 +276,11 @@ conversation on purpose with a row still in progress, and a message would start 
 Before you send, read the conversation once (see "Reading a conversation"). Check that its last turn was cut off and
 that no turn has started since. A message starts a conversation that is not running even if no tab is open.
 
-Tell the conversation what you know about the event, such as a window reload, a VS Code restart or a machine restart.
-Give the time if you know it. Say that the event stopped its turn and any background commands and waits it had running.
-Ask it to check what ended while it was stopped: read the output of work it left running and check which of the `claude
---bg` sessions it started are still running. Ask it to then restart the waits it still needs and carry on with its task.
-Mark these requests as your own as step 3 under "Each message from the user" directs.
+Tell the conversation what you know about the event, such as an Agent Tower update, a window reload, a VS Code restart
+or a machine restart. Give the time if you know it. Say that the event stopped its turn and any background commands and
+waits it had running. Ask it to check what ended while it was stopped: read the output of work it left running and check
+which of the `claude --bg` sessions it started are still running. Ask it to then restart the waits it still needs and
+carry on with its task. Mark these requests as your own as step 3 under "Each message from the user" directs.
 
 Tell the user in one line which conversations you resumed and how many you left out.
 
