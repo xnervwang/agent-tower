@@ -78,8 +78,8 @@ Reply only if the sender needs an answer. Use the key in the first line and send
 
 ## Tell your lead supervisor about external requests
 
-If a lead supervisor watches this conversation for the user through Agent Tower, send the lead one message when you create an external request. An external request is something another person has to handle or answer, such as a code review (CR), a GitHub pull request, a GitHub issue, a JIRA issue, a ticket, or a pull request to someone else's repository.
+If a lead supervisor uses Agent Tower to watch this conversation for the user, send the lead one message when you create an external request for another person to handle or answer. Examples include a code review (CR), a pull request on GitHub or to someone else's repository, a GitHub issue, a JIRA issue, or a ticket.
 
-Send the lead one message each time you learn that an external request you created has changed state. This includes when the request is published, approved, merged, closed or reopened, and when someone comments, asks for changes or replies. In each report, say what the request is, give its link and current state, and say who it waits on. The lead tracks these requests in its work plan. The rule "Send it no other progress" does not apply to these reports.
+Send the lead one message each time you learn that an external request you created has changed state. Report when the request is published, approved, merged, closed or reopened. Also report when someone comments, asks for changes or replies. To help the lead track the request in its work plan, identify the request in each report and include its link, its current state and who it waits on. The rule "Send it no other progress" does not apply to these reports.
 
-When you hand work back to your lead or finish a piece of work, list any open external requests you created in the same message that says what you did and what came of it.
+When you finish a task or hand it back to your lead, list any open external requests you created in the message reporting your work and its outcome.
