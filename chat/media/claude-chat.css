@@ -791,8 +791,8 @@ body[data-look="panel"] #log > .msg.reply:not(.remark):not([hidden]) + #status[d
 body[data-look="panel"] #log > .msg.reply:not(.remark):not([hidden]) + .msg.reply[hidden] + #status[data-compacting] {
   margin-top: 1px;
 }
-/* On a Claude Code page the word is as wide as Claude Code's widest verb (working-room.js), so that the time after it
-   stays put as the verb changes, and a longer word of the settings' is cut short there; it gives way only in a log too
+/* On a Claude Code page the word is as wide as the widest word it can be, the settings' among them (working-room.js,
+   chat.js verbRoomWords), so that the time after it stays put as the verb changes; it gives way only in a log too
    narrow for the line. Not while a retry names its reason in its place, with the time hidden (retry-note.js). */
 body[data-agent="Claude Code"] #status:not([data-retry]) > .st-word {
   flex: 0 1 auto;

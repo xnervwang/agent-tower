@@ -282,16 +282,28 @@
     const parts = [table];
     const hidden = model.count - model.first;
     const words = [hidden > 0 && counted(hidden, 'row'), model.restKeys > 0 && counted(model.restKeys, 'field')].filter(Boolean).join(', ');
-    if (words) {
-      const btn = make('button', 'rec-more', words);
+    /* A table that shows every row and field still offers Show more once one of its cells is cut to its two lines, as
+       the Claude Code panel does when any cell of its table is cut: measured as the table is laid out. */
+    const view = doc.defaultView;
+    const watch = !words && !!view && typeof view.ResizeObserver === 'function';
+    if (pre.recordsWatch) { pre.recordsWatch.disconnect(); pre.recordsWatch = null; }
+    if (words || watch) {
+      const shut = words || 'Show more';
+      const btn = make('button', 'rec-more', shut);
       btn.type = 'button';
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const open = !pre.hasAttribute('data-unfolded');
         pre.toggleAttribute('data-unfolded', open);
         for (const n of folds) n.hidden = !open;
-        btn.textContent = open ? 'Show less' : words;
+        btn.textContent = open ? 'Show less' : shut;
       });
+      if (watch) {
+        btn.hidden = true;
+        const cut = () => [...table.querySelectorAll('.rec-cell')].some((c) => c.scrollHeight > c.clientHeight + 2);
+        pre.recordsWatch = new view.ResizeObserver(() => { btn.hidden = !pre.hasAttribute('data-unfolded') && !cut(); });
+        pre.recordsWatch.observe(table);
+      }
       parts.push(btn);
     }
     if (model.others.length && typeof d.fields === 'function') {

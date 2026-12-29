@@ -876,6 +876,9 @@ body[data-look="panel"] .cl-cover > .cl-dialog-box > .cl-dialog-content:has(> .c
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+.cl-skill-desc[data-note="locked"] {
+  -webkit-line-clamp: unset;
+}
 .cl-skill-source, .cl-plugin-from {
   font-size: var(--small);
 }

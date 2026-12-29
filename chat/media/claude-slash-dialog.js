@@ -276,7 +276,14 @@
       /* The names in a column of one width where the list is wide, so that the descriptions line up whether or not a
          row has a state; the description under the name where it is narrow (claude-command-filter.css). A command uses
          the shorter menu description where the program gives one (menuDescription), as the panel does (wordsOf). */
-      words.append(el('span', 'cl-skill-name', name), el('span', 'cl-skill-desc', r.kind === 'command' ? wordsOf(r.command) : text(s.description)));
+      const desc = el('span', 'cl-skill-desc', r.kind === 'command' ? wordsOf(r.command) : text(s.description));
+      /* A skill's description, cut to two lines, has all its words on hover, and a locked skill's is not cut, as the
+         panel draws a skill's (claude-extras.css). */
+      if (r.kind !== 'command') {
+        desc.title = text(s.description);
+        if (v && v.locked) desc.dataset.note = 'locked';
+      }
+      words.append(el('span', 'cl-skill-name', name), desc);
       if (v) words.append(el('span', 'cl-skill-source', v.source));
       if (r.kind === 'command' && r.command.description) words.title = r.command.description;
       line.append(words);

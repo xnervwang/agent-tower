@@ -7114,8 +7114,8 @@
        output), the count's button says Show less (ClaudeOutLess.foot). */
     if (OF && shell) OF.foot(entry, !!entry.outAll && !tailed && !(entry.outLess && entry.outLess.isConnected));
   }
-  /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
-     each comment with its number, the words it is on, cut to 80 characters, and what it says. */
+  /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then the comments
+     (planFeedbackList). Only a page in the Claude Code panel's new look reads them back (fill: own). */
   /* On a Claude Code or OpenCode page, the comments as the Claude Code panel's new look reads them back: under
      "Comments (N)" in the quiet ink, each comment's number in a pill of the controls' fill before its words, the quote
      cut at 80 characters with the whole of it in the tooltip; more than four, or two or more running past 400
@@ -7168,21 +7168,7 @@
     entry.outShown = null;
     entry.outMore.hidden = true;
     entry.outOpen.hidden = true;
-    if (NEW_LOOK) {
-      entry.outPre.replaceChildren(...(parts.said ? [el('div', 'plan-reason', parts.said)] : []), ...planFeedbackList(entry, parts.comments));
-      return;
-    }
-    const list = el('div', 'plan-notes plan-feedback');
-    list.append(el('div', 'plan-notes-title', `Comments (${parts.comments.length})`), ...parts.comments.map((c, i) => {
-      const row = el('div', 'plan-note');
-      const body = el('div', 'plan-note-body');
-      const quote = [...c.quote];
-      if (quote.length) body.append(el('div', 'plan-note-quote', `“${quote.length > 80 ? `${quote.slice(0, 80).join('').trimEnd()}…` : c.quote}”`));
-      body.append(el('div', null, c.comment));
-      row.append(el('span', 'plan-note-n', PN.noteNumber(i)), body);
-      return row;
-    }));
-    entry.outPre.replaceChildren(...(parts.said ? [el('div', 'plan-reason', parts.said)] : []), list);
+    entry.outPre.replaceChildren(...(parts.said ? [el('div', 'plan-reason', parts.said)] : []), ...planFeedbackList(entry, parts.comments));
   }
   /* The editor's problems in a getDiagnostics call's OUT box, a row each: line and column, severity, message, source
      and code, after the file's path for a file other than the one asked about; the rows left out are counted. */
@@ -13837,8 +13823,10 @@
     if (subBtn.textContent !== label) subBtn.textContent = label;
     subBtn.classList.toggle('filtered', subView !== 'all');
     subBtn.classList.toggle('runs', C.subagentsRun(subViews));
-    subBtn.title = SUB_FILTER_NAME;
-    subBtn.setAttribute('aria-label', SUB_FILTER_NAME);
+    /* The pill shows the chosen subagent's title, cut where it is long: its hover and its name have all of it. */
+    const tip = one ? `${label}\n${SUB_FILTER_NAME}` : SUB_FILTER_NAME;
+    subBtn.title = tip;
+    subBtn.setAttribute('aria-label', tip);
     document.body.classList.toggle('hide-subagents', subView === 'main');
     document.body.classList.toggle('one-subagent', one);
     /* Every row is marked while a subagent's entry is chosen, and cleared once when the choice goes back. */
@@ -16284,7 +16272,9 @@
     if (m.figures) {
       const top = el('div', 'ctx-head');
       /* Named as the Context usage dialog names it (context-usage.js modelOf), before the account comes and after. */
-      top.append(el('span', 'ctx-model', CU ? CU.modelOf(head, models.list) : m.model), el('span', 'ctx-figures', m.figures));
+      const ctxModel = el('span', 'ctx-model', CU ? CU.modelOf(head, models.list) : m.model);
+      ctxModel.title = ctxModel.textContent;
+      top.append(ctxModel, el('span', 'ctx-figures', m.figures));
       out.push(top);
     }
     const asked = P.ctxAskLine(ctxAsk, !!(head && head.contextDetail));
@@ -17095,6 +17085,13 @@
   /* The working line's parts on a Claude Code or OpenCode page, made once so that the dots swell on undisturbed as the
      words change. */
   let workingParts = null;
+  /* The words the working line's word can be on a Claude Code page, as Claude Code's panel counts them for the room it
+     keeps for the word: its own verbs and those the settings add in 'append' mode, those alone in 'replace' mode, or the
+     words a host sends combined. */
+  function verbRoomWords() {
+    if (verbsOwn) return verbsOwn.mode === 'replace' ? verbsOwn.listed : [...CLAUDE_VERBS, ...verbsOwn.listed];
+    return verbs.some((v) => v !== 'Working') ? verbs : CLAUDE_VERBS;
+  }
   function paintWorking(lead, time, tail) {
     if (!workingParts) {
       const dots = el('span', 'st-dots');
@@ -17103,11 +17100,16 @@
       workingParts = { dots, word: el('span', 'st-word'), time: el('span', 'st-time'), tail: el('span', 'tool-clock') };
     }
     const w = workingParts;
-    if (w.dots.parentNode !== statusEl) {
-      statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);
-      /* On a Claude Code page the word keeps the room of Claude Code's widest verb, so that the time stays put as the
-         verb changes (media/working-room.js). */
-      if (AGENT === 'Claude Code' && window.WorkingRoom) window.WorkingRoom.keep(w.word, CLAUDE_VERBS.map((v) => `${v}…`));
+    if (w.dots.parentNode !== statusEl) statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);
+    /* On a Claude Code page the word keeps the room of the widest word it can be (verbRoomWords), so that the time stays
+       put as the verb changes (media/working-room.js), measured again when the settings' words change. */
+    if (AGENT === 'Claude Code' && window.WorkingRoom) {
+      const room = verbRoomWords();
+      const key = room.join('\n');
+      if (w.roomKey !== key) {
+        w.roomKey = key;
+        window.WorkingRoom.keep(w.word, room.map((v) => `${v}…`));
+      }
     }
     put(w.word, lead);
     put(w.time, time);
