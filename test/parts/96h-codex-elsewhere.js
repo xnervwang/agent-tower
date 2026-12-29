@@ -295,8 +295,10 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       unlessWindows('a listed conversation open in the terminal interface', () => eq(row && row.elsewhere,
         [{ kind: 'terminal', label: 'terminal pts/9 in ~/proj', detail: [`process ${FP(4801)}`, 'command /usr/bin/codex', 'in a terminal of VS Code'], running: false }],
         'a listed conversation open in the terminal interface carries where, for the row and its hover'));
+      /* Told after the change: the listing above may have told of the row already. */
+      const seen = events.length;
       locks(lockLine(1, FP(4501), L));
-      const told = await until(() => events.some((ev) => ev.sessionId === L && !ev.released));
+      const told = await until(() => events.slice(seen).some((ev) => ev.sessionId === L && !ev.released));
       const again = (await e.listSessions()).find((r) => r.id === L);
       eq([told, again && again.elsewhere], [true, undefined], 'when its holder changes the list is told, and a holder letting go puts no place on the row');
       locks();
@@ -315,8 +317,10 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
         [!!first, first && first.elsewhere, idle, row && row.elsewhere && row.elsewhere.map((p) => [p.kind, p.label])],
         [true, undefined, true, [['terminal', 'terminal pts/9 in ~/proj']]],
         'with no app-server running, a background listing marks a row the terminal interface has opened since the last listing'));
+      /* Told after it is closed: the listing that marked the row may have told of it already. */
+      const seen = events.length;
       locks();
-      const told = await until(() => events.some((ev) => ev.sessionId === L && !ev.released));
+      const told = await until(() => events.slice(seen).some((ev) => ev.sessionId === L && !ev.released));
       const again = (await e.listSessions({ background: true })).find((r) => r.id === L);
       eq([told, again && again.elsewhere, e.appServers().length], [true, undefined, 0],
         'and once it is closed there the list is told and the row loses its place, with no app-server started for it');
