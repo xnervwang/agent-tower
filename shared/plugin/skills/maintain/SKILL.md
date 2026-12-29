@@ -232,6 +232,7 @@ undo.
 | The user says to go ahead with it | Move that node to `todo` |
 | You are about to start on it | Move it to `doing`, before the work rather than after |
 {{table-waiting}}
+| A lead supervisor watches this conversation and you create an external request for someone else to handle or answer, learn that one you created has changed state, or have one still open when you finish or hand back work | Load the messages skill and follow "Tell your lead supervisor about external requests" |
 | You pick up a `waiting` row again | Move it to `doing` when you resume work |
 | The turn is ending and a row is still `doing` | Move it on: `done`, `waiting` with who it waits on, or keep it `doing` with a note saying what is still running for it |
 | The work is finished, or the user says it is | Move it to `done` and set `closed` |
