@@ -19,7 +19,9 @@
  * again loads them, as OpenCode loads the ones of its database. With FAKE_OPENCODE_DELETE set, it offers session/delete,
  * which removes the session and its subagents' from its list, as OpenCode's own does. With FAKE_OPENCODE_SUBAGENT set,
  * each turn of a session that is no subagent's starts one session for a subagent, which ACP does not name as one; `api
- * session.list` gives each kept session's parent (parentID), as OpenCode 2's /api session.list does.
+ * session.list` gives each kept session's parent (parentID), as OpenCode 2's /api session.list does. With
+ * FAKE_OPENCODE_MARK set as well as FAKE_OPENCODE_LOG, an `acp` that starts writes { start, mark } to the log first: its
+ * process id and that variable's value, by which a check tells which settings each program started with.
  */
 const fs = require('fs');
 
@@ -123,6 +125,10 @@ function onMessage(msg) {
     default:
       if (msg.id !== undefined) send({ id: msg.id, error: { code: -32601, message: `Method not found: ${msg.method}` } });
   }
+}
+
+if (process.env.FAKE_OPENCODE_LOG && process.env.FAKE_OPENCODE_MARK !== undefined) {
+  try { fs.appendFileSync(process.env.FAKE_OPENCODE_LOG, `${JSON.stringify({ start: process.pid, mark: process.env.FAKE_OPENCODE_MARK })}\n`); } catch (_) { /* not logged */ }
 }
 
 let buf = '';

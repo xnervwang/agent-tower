@@ -560,6 +560,9 @@ const SCRIPTS = Object.freeze([
   /* What a Claude Code page shows over its message box of the sign-in command, the usage windows and a fallback model,
      after claude-extras.js, whose resetText it reads. */
   ['media', 'claude-banners.js'],
+  /* The banner of an OpenCode or Antigravity page while its program waits to start again with new settings
+     (window.EngineRestart), before chat.js, which creates it. */
+  ['media', 'engine-restart.js'],
   ['media', 'claude-permission-mode.js'],
   /* The room kept for plan mode's words on a Claude Code page (claude-mode-pill.css --cl-plan-room). */
   ['media', 'claude-mode-hold.js'],

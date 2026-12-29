@@ -129,6 +129,10 @@
  *              loads and when the setting changes; open() opens the supervisor's conversation for 'openSupervisor'
  *              { sessionId, title } and resolves to 'nowhere' when nothing lists it; of() gives the keys of the
  *              conversation's supervisors, sent as 'supervisors' { keys } when the page loads and on onDidChange
+ *   engineRestart  { stateOf(engine), now(engine) } (src/host/engine-restart.js): the banner on top of the message box
+ *              while the conversation's agent waits to start its program again with new settings, sent to the page as
+ *              'engineRestart' { pending, text, action } by postEngineRestart() when it loads and when the state
+ *              changes; the banner's button ('engineRestartNow') calls now()
  *   readOnly   { text, retry }: the page shows a history only, of a conversation another program has open. It draws
  *              `text` in a banner above the log, with a Retry button when `retry` is set ('readOnly' { text, retry,
  *              busy }), and its message box sends nothing. setReadOnly({ text, retry, busy }) changes the banner;
@@ -1126,6 +1130,8 @@ class ChatPanel {
     this.readRange = typeof opts.readRange === 'function' ? opts.readRange : null;
     this.supervisor = opts.supervisor && typeof opts.supervisor.badge === 'function' ? opts.supervisor : null;
     this.foldLines = typeof opts.foldLines === 'function' ? opts.foldLines : null;
+    this.engineRestart = opts.engineRestart && typeof opts.engineRestart.stateOf === 'function' ? opts.engineRestart : null;
+    this.engineRestartSent = '';
     /* () => [{ id, text }]: the conversation's user messages as its engine has them, which Edit message looks up a
        message sent in this window in (rewind.js messageOf). */
     this.userMessages = typeof opts.userMessages === 'function' ? opts.userMessages : null;
@@ -2553,6 +2559,8 @@ ${files.scripts}
     this.linksKey = '';
     this.postLinks();
     this.postFold();
+    this.engineRestartSent = '';
+    this.postEngineRestart();
     if (this.models || this.modelsError) this.postModels();
     else this.loadModels();
     this.lookForDetached(0);
@@ -2598,6 +2606,18 @@ ${files.scripts}
     if (sent === this.supervisorsSent) return;
     this.supervisorsSent = sent;
     this.post({ type: 'supervisors', keys });
+  }
+
+  postEngineRestart() {
+    if (!this.ready || this.disposed || !this.engineRestart) return;
+    const engine = this.conversation && typeof this.conversation.engine === 'string' ? this.conversation.engine : '';
+    let st = null;
+    try { st = engine ? this.engineRestart.stateOf(engine) : null; } catch (_) { st = null; }
+    const m = { type: 'engineRestart', pending: !!(st && st.pending), text: String((st && st.text) || ''), action: String((st && st.action) || '') };
+    const sent = JSON.stringify(m);
+    if (sent === this.engineRestartSent) return;
+    this.engineRestartSent = sent;
+    this.post(m);
   }
 
   postSupervisorBadge() {
@@ -3967,6 +3987,15 @@ ${files.scripts}
         const sessionId = String(msg.sessionId || '').slice(0, 200);
         if (!this.links || !sourceId || !sessionId) break;
         Promise.resolve().then(() => this.links.open(sourceId, sessionId)).catch((err) => this.showError(err));
+        break;
+      }
+      case 'engineRestartNow': {
+        const engine = this.conversation && typeof this.conversation.engine === 'string' ? this.conversation.engine : '';
+        if (!engine || !this.engineRestart || typeof this.engineRestart.now !== 'function') break;
+        Promise.resolve().then(() => this.engineRestart.now(engine)).catch((err) => this.showError(err)).then(() => {
+          this.engineRestartSent = '';
+          this.postEngineRestart();
+        });
         break;
       }
       case 'openSupervisor': {

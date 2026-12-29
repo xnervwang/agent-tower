@@ -4612,6 +4612,9 @@
     signInAgain: () => api.postMessage({ type: 'claudeSignInAgain' }),
     busy: () => !!head && head.status !== 'idle', family: () => pickedFamily(),
     quiet: () => (!head || (head.status === 'idle' && !(Array.isArray(head.queued) && head.queued.length))) && !openPermission() && !(menu && menu.items && menu.items.length) }) : null;
+  /* The banner on top of the message box while the page's agent waits to start its program again with new settings
+     (engine-restart.js); the host sends it only for an OpenCode or Antigravity conversation. */
+  const ER = LOOK === 'panel' && window.EngineRestart ? window.EngineRestart.create({ el, icon, form, post: (m) => api.postMessage(m) }) : null;
   /* The family of the model picked on a Claude Code page ('fable', 'opus'...), as the Claude Code panel tells it from
      the session's model selection: of the model its row resolves to, else of its name; Default's with none picked. */
   function pickedFamily() {
@@ -21396,6 +21399,8 @@
       if (BN) BN.modelChanged();
     } else if (m.type === 'conversations') {
       applyConversations(m);
+    } else if (m.type === 'engineRestart') {
+      if (ER) ER.take(m);
     } else if (m.type === 'supervisorBadge') {
       supBadge = { mode: ['auto', 'chinese', 'english'].includes(m.mode) ? m.mode : 'auto', ui: typeof m.ui === 'string' ? m.ui : '' };
       paintSupervisors();
