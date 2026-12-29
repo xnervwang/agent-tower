@@ -13,7 +13,8 @@
  *
  * createEngineRestart({ engine(id), onChange(engineId), log }):
  *   stateOf(engineId)   { pending, text, action } for a page of that engine's conversation; pending false for an
- *                       engine with no such wait, and for one the window cannot reach yet
+ *                       engine with no such wait (Claude Code's and Codex's start each conversation's program again on
+ *                       their own), and for one the window cannot reach yet
  *   now(engineId)       the engine's restartNow(), which stops the turns running and starts the program again:
  *                       Promise of whether it did
  *   dispose()
@@ -21,8 +22,8 @@
  * postEngineRestart()).
  */
 const brand = require('../brand');
+const engineRegistry = require('../../../src/engines/registry');
 
-const ENGINES = Object.freeze({ opencode: 'OpenCode', antigravity: 'Antigravity' });
 const ACTION = 'Restart now';
 const textOf = (label) => `${brand.displayName} is waiting for work to finish before restarting ${label} with your changes. Restarting sooner stops work in progress across its chats.`;
 
@@ -38,11 +39,11 @@ function createEngineRestart({ engine, onChange = () => {}, log = () => {} } = {
     try {
       const d = e.onDidChangeRestart(() => { if (!disposed) onChange(id); });
       if (d && typeof d.dispose === 'function') subs.push(d);
-    } catch (err) { log(`following ${ENGINES[id]}'s restart: ${(err && err.message) || err}`); }
+    } catch (err) { log(`following ${engineRegistry.labelOf(id) || id}'s restart: ${(err && err.message) || err}`); }
   }
   return {
     stateOf(id) {
-      const label = ENGINES[id];
+      const label = engineRegistry.labelOf(id) || '';
       if (!label || disposed) return { pending: false, text: '', action: '' };
       const e = engineOf(id);
       follow(id, e);
@@ -51,9 +52,9 @@ function createEngineRestart({ engine, onChange = () => {}, log = () => {} } = {
       return { pending, text: pending ? textOf(label) : '', action: pending ? ACTION : '' };
     },
     async now(id) {
-      const e = ENGINES[id] ? engineOf(id) : null;
+      const e = engineRegistry.labelOf(id) ? engineOf(id) : null;
       if (!e || typeof e.restartNow !== 'function') return false;
-      log(`${ENGINES[id]}: Restart now`);
+      log(`${engineRegistry.labelOf(id)}: Restart now`);
       return (await e.restartNow()) === true;
     },
     dispose() {
@@ -63,4 +64,4 @@ function createEngineRestart({ engine, onChange = () => {}, log = () => {} } = {
   };
 }
 
-module.exports = { createEngineRestart, ENGINES, ACTION, textOf };
+module.exports = { createEngineRestart, ACTION, textOf };

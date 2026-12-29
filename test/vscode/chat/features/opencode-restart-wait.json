@@ -1,0 +1,15 @@
+{
+  "id": "opencode-restart-wait",
+  "what": "While OpenCode waits for a running turn to end before it starts again with changed settings, its pages show a banner with Restart now on top of the message box, again after the window reloads; the banner goes when the setting goes back, and Restart now ends the turn",
+  "steps": [
+    "opencode-restart-wait"
+  ],
+  "looks": [
+    "rw1-restart-wait"
+  ],
+  "settings": [
+    "agentTower.chat.opencode.environment"
+  ],
+  "commands": [],
+  "views": []
+}

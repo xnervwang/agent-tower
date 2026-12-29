@@ -13,8 +13,9 @@
  *   - settings changed back: no window hears it waits any more, and the same program goes on;
  *   - new settings again and the engine's restartNow() from a window: the turn is cut off and OpenCode starts again at
  *     once with those settings;
- *   - a window that connects with other OpenCode options than the host kept, as after the settings changed while no
- *     window was connected: OpenCode starts again with that window's.
+ *   - a window whose OpenCode options changed without its restart() reaching the host configures again: OpenCode starts
+ *     again with that window's options; a window that connects for the first time with other options does not change
+ *     them.
  *
  * Each stand-in writes the value of FAKE_OPENCODE_MARK, which the windows' settings give, as it starts. Each wait is a
  * bounded poll of a condition the host and the windows reach on their own.
@@ -58,12 +59,14 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
   /* A window whose settings give `value`; what its engine view says of the wait, as it hears it. */
   const windowWith = (value) => {
     let opts = options(value);
+    /* What has the window configure again on its connection, as a change of its settings does (remote.js reconfigure). */
+    let reconfigure = () => {};
     const w = remote.createBackend({ dirs: rd, version: 't', build: '', start, reconnectMs: 100, connectMs: 15000, env: { ...process.env, FAKE_OPENCODE_LOG: agentLog, FAKE_OPENCODE_SESSIONS: agentSessions },
-      engines: { opencode: { channels: () => [], storageDir: chatHome, opencode: () => opts } } });
+      engines: { opencode: { channels: () => [], storageDir: chatHome, opencode: () => opts, onDidChangeSettings: (fn) => { reconfigure = fn; return { dispose() {} }; } } } });
     const view = w.engine('opencode');
     const heard = [];
     view.onDidChangeRestart((st) => heard.push(st.pending));
-    return { w, view, heard, set: (v) => { opts = options(v); return opts; } };
+    return { w, view, heard, set: (v) => { opts = options(v); return opts; }, reconfigure: () => reconfigure() };
   };
   const pending = (x) => x.view.restartState().pending;
   const windows = [];
@@ -107,15 +110,20 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       [true, true, ['k1', 'k3'], true, false, false],
       'Restart now cuts the turn off and OpenCode starts again at once with the new settings, and no window hears it waits');
 
-    /* A window that connects with other options than the kept ones. */
+    /* A window that connects for the first time with other options leaves them; one whose options changed with no
+       restart() reaching the host has OpenCode start again with them once it configures again. */
     const second = agents();
-    const d = windowWith('k4');
+    const d = windowWith('k9');
     windows.push(d);
     await d.w.listSessions({ engines: ['opencode'] });
+    await wait(1500);
+    const kept = second.every(alive);
+    b.set('k4');
+    b.reconfigure();
     await until(() => second.every((pid) => !alive(pid)), 10000);
     const reply = await c.send('hello');
-    eq([second.every((pid) => !alive(pid)), reply && reply.reason, starts().map((s) => s.mark)], [true, 'endTurn', ['k1', 'k3', 'k4']],
-      'a window that connects with newer OpenCode options than the host kept has OpenCode start again with them');
+    eq([kept, second.every((pid) => !alive(pid)), reply && reply.reason, starts().map((s) => s.mark)], [true, true, 'endTurn', ['k1', 'k3', 'k4']],
+      'a window connecting for the first time with other OpenCode options leaves them; one whose options changed without its restart() reaching the host has OpenCode start again with them');
   } catch (e) {
     ok(`(the check stopped: ${(e && e.stack) || e})`);
     eq(true, false, 'the restart-wait check ran to its end');

@@ -46,7 +46,8 @@ test('the state of an OpenCode or Antigravity engine, its words, and a change to
   assert.deepEqual(told, ['opencode'], 'a change of the engine it read is told');
   assert.deepEqual(er.stateOf('opencode'), { pending: true, text: textOf('OpenCode'), action: ACTION });
   assert.deepEqual(er.stateOf('antigravity'), { pending: false, text: '', action: '' }, 'an engine the window cannot reach yet waits for nothing');
-  assert.deepEqual(er.stateOf('claude'), { pending: false, text: '', action: '' }, 'other engines get no banner');
+  assert.deepEqual(er.stateOf('claude'), { pending: false, text: '', action: '' }, 'an engine with no such wait gets no banner');
+  assert.deepEqual(er.stateOf('nobody'), { pending: false, text: '', action: '' }, 'nor an id no engine has');
   assert.equal(await er.now('opencode'), true);
   assert.equal(oc.restarted, 1);
   assert.equal(await er.now('codex'), false);

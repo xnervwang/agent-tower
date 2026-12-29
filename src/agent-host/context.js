@@ -180,9 +180,12 @@ function relink(link, target) {
  * The contexts the host's engines get. The first configure decides which engines load and their storage folders;
  * later ones replace the configuring window's channels, and the machine's when that window may set them, and an engine
  * hears of a change of either through onDidChangeChannels; Claude Code's and Codex's own settings (claudeSettings,
- * codexSettings) likewise, through onDidChangeSettings. The OpenCode options of a later configure replace the kept ones
- * when that window may set the machine's values and they differ from them in what OpenCode starts with (openCodeKey()):
- * takeOpenCode() then gives them once, for the host to restart OpenCode with, as a window's restart() asks. Each
+ * codexSettings) likewise, through onDidChangeSettings. The OpenCode options of a window's later configure replace the
+ * kept ones when they changed since that same window's configure before (its `previous` environment), they differ from
+ * the kept ones in what OpenCode starts with (openCodeKey()), and the window may set the machine's values: its settings
+ * changed while its restart() could not reach the host. takeOpenCode() then gives them once, for the host to restart
+ * OpenCode with, as a window's restart() asks. A window's first configure leaves them as they are, so that windows whose
+ * settings differ (two VS Code installations on one machine) do not restart OpenCode in turn as each connects. Each
  * window's launch of Claude Code goes to the log when it differs from the last one that window sent.
  *
  * deps: log; spawn (runners.js), given to the engines as ctx.spawn; d (dirs.js dirs()), for the agent link and each
@@ -281,12 +284,17 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
          that had none. */
       let w = null;
       const before = {};
+      /* The window's OpenCode options and what the same window sent the time before (null for its first configure). */
+      const oc = next.opencode && next.opencode.opencode;
+      let ocWas = null;
       if (p.env && env && !alone) {
         w = (previous && records.get(previous)) || null;
         for (const id of Object.keys(packed || {})) before[id] = { channels: channelsIn(w, id), settings: settingsIn(w, id) };
-        if (!w) { windows += 1; w = { key: `window-${windows}`, settings: {}, channels: {}, launch: '', left: null }; }
+        if (!w) { windows += 1; w = { key: `window-${windows}`, settings: {}, channels: {}, launch: '', left: null, openCode: null }; }
         for (const [id, key] of Object.entries(SETTINGS)) if (next[id]) w.settings[id] = next[id][key] || null;
         for (const id of Object.keys(LABELS)) if (next[id]) w.channels[id] = next[id].channels || [];
+        ocWas = w.openCode;
+        if (oc) w.openCode = openCodeKey(oc);
         records.set(env, w);
         if (next.claude) {
           const launch = launchOf(next.claude);
@@ -309,8 +317,7 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
         if (next.opencode) openCode = next.opencode.opencode || null;
       }
       const sets = maySet(setter, who);
-      const oc = next.opencode && next.opencode.opencode;
-      if (sets && w && oc && openCodeKey(oc) !== openCodeKey(openCode)) { openCode = oc; openCodeNew = true; }
+      if (sets && w && oc && ocWas !== null && ocWas !== w.openCode && w.openCode !== openCodeKey(openCode)) { openCode = oc; openCodeNew = true; }
       if (sets) { setter = who; if (w) w.left = null; } else if (w && w.left !== setter.build) {
         w.left = setter.build;
         log(`${named(who)} keeps its channels and settings for its own conversations: the machine's are those of build ${setter.build} (version ${setter.version || 'unknown'}), which it is not newer than`);
