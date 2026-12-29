@@ -20,9 +20,11 @@
  * onChange(engineId) is called when the state of that engine changed, for the pages to be told (chat-panel.js
  * postEngineRestart()).
  */
+const brand = require('../brand');
+
 const ENGINES = Object.freeze({ opencode: 'OpenCode', antigravity: 'Antigravity' });
 const ACTION = 'Restart now';
-const textOf = (label) => `${label} settings changed. ${label} restarts with them when the running turn ends.`;
+const textOf = (label) => `${brand.displayName} is waiting for work to finish before restarting ${label} with your changes. Restarting sooner stops work in progress across its chats.`;
 
 function createEngineRestart({ engine, onChange = () => {}, log = () => {} } = {}) {
   const heard = new WeakSet();

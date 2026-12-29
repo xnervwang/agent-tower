@@ -159,8 +159,9 @@ test('a restart asked with the settings OpenCode runs with waits for the turn wi
   assert.deepEqual(states, []);
 });
 
-test('restartNow() stops the running turn and starts OpenCode again at once with the new settings', async (t) => {
-  const { oc, agents, turn } = await running(t);
+test('restartNow() stops the running turn and starts OpenCode again at once with the new settings, the message queued behind it going there', async (t) => {
+  const { oc, agents, conv, turn } = await running(t);
+  const queued = conv.send('Then this');
   oc.restart({ env: { [KEY]: 'k2' } });
   assert.equal(oc.restartState().pending, true);
   assert.ok(oc.remoteCalls.includes('restartNow'), 'a window can ask for it');
@@ -170,6 +171,9 @@ test('restartNow() stops the running turn and starts OpenCode again at once with
   assert.equal(agents.length, 2, 'OpenCode is running again before any message');
   assert.equal(key(agents[1]), 'k2');
   assert.deepEqual(oc.restartState(), { pending: false });
+  assert.equal((await queued).reason, 'endTurn', 'the message queued behind the turn is sent after the restart');
+  const prompts = agents[1].got.filter((m) => m.method === 'session/prompt').map((m) => m.params.prompt.map((x) => x.text).join(''));
+  assert.deepEqual(prompts, ['Then this'], 'to the OpenCode started again');
   assert.equal(await oc.restartNow(), false, 'with nothing waiting it does nothing');
   assert.equal(agents.length, 2);
 });
