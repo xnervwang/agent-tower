@@ -11999,6 +11999,8 @@
   }
   const ASK_COUNTS = /^([\d,]+ lines?) will be removed and ([\d,]+ lines?) will be added/;
   const ASK_WARNING = /^(This file is|These files are) replaced or deleted/;
+  /* The line of an OpenCode rewind that lists the files without their lines (src/host/rewind.js fileLines). */
+  const ASK_FILES = /^[\d,]+ files? will go back to how (it was|they were) before this message:$/;
   /* With no file to put back, the Claude Code panel says what a rewind never undoes in a grey block with an info sign. */
   const ASK_INFO = /^Changes by commands and agents aren\u2019t undone\.$/;
   function askDetail(detail) {
@@ -12014,6 +12016,7 @@
       files = null;
       if (ASK_WARNING.test(line)) { blocks.push(el('div', 'ask-warn ask-code', line)); continue; }
       if (ASK_INFO.test(line)) { blocks.push(el('div', 'ask-info ask-code', line)); continue; }
+      if (ASK_FILES.test(line)) { blocks.push(el('p', 'ask-line ask-code', line)); continue; }
       const p = el('p', 'ask-line');
       const m = ASK_COUNTS.exec(line);
       if (m) {

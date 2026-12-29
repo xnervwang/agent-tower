@@ -12,12 +12,13 @@
  *
  * OpenCode's rewind (its session.revert) takes back the files and the conversation together, or with `files: false`
  * the conversation alone, as its own Revert and Revert (keep files) do: rewindModes() is ['both', 'conversation'] where
- * the module can rewind. A staging with the files puts them back at once, and only it lists them; so a staging of
- * 'both' stages with the files for the list, then again with files false, which puts back what the first put back,
- * and the files stay as they are while the user chooses. Committing 'both' stages with the files once more and then
- * commits; committing 'conversation' commits the staging with files false. A module with a rewindModes() of its own
- * (the window tests' stand-in, playing an engine with more choices) is taken at its word, and its rewindStage() gets
- * the mode.
+ * the module can rewind. A staging with the files puts them back at once, so a staging of 'both', for the user to
+ * choose from, stages nothing: it lists the files from what OpenCode recorded (the module's rewindFiles), without their
+ * lines (`counted: false`). Only the commit stages, with the files for 'both' and with files false for
+ * 'conversation', then commits; 'conversation' named when staging (Rewind session to here) is staged with files false
+ * at once. A module without rewindFiles takes back both together, its staging putting the files back at once. A
+ * module with a rewindModes() of its own (the window tests' stand-in, playing an engine with more choices) is taken at
+ * its word, and its rewindStage() gets the mode.
  *
  * detachedEndNotices() says whether a conversation is told that a command it left running detached ended, as the
  * window's settings give it (ctx.opencodeSettings(), agentTower.chat.opencode.detachedEndNotices as the token mode
@@ -61,19 +62,20 @@ function createEngine(ctx) {
       try { const s = typeof ctx.opencodeSettings === 'function' ? ctx.opencodeSettings() : null; return !!s && s.detachedEndNotices === true; } catch (_) { return false; }
     },
     session: typeof oc.session === 'function' ? (id, o) => oc.session(id, o) : (id, o) => oc.openSession(id, o),
-  }, typeof oc.rewindStage === 'function' && typeof oc.rewindModes !== 'function' ? rewinds(oc) : {});
+  }, typeof oc.rewindStage === 'function' && typeof oc.rewindModes !== 'function' ? (typeof oc.rewindFiles === 'function' ? rewinds(oc) : together(oc)) : {});
 }
 
 /* What OpenCode says where it keeps no snapshots of the folder, for the choice that is left. */
 const NO_SNAPSHOTS = 'This folder is not a git repository, so OpenCode keeps no snapshots of its files.';
+const canRewind = (oc) => typeof oc.canRewind !== 'function' || oc.canRewind() === true;
 
 /* The rewind calls of module `oc` (see the top of this file). */
 function rewinds(oc) {
-  /* By conversation, the staging the user is choosing from: { messageId, modes, refile }, `refile` true where
-     OpenCode's staging keeps the files and Code and conversation has to stage with them again. */
+  /* By conversation, the rewind the user is choosing: { messageId, modes, inOpenCode }, `inOpenCode` true once OpenCode
+     has a staging of it (Rewind session to here's, with files false), false while its files were only listed. */
   const staged = new Map();
   return {
-    rewindModes: () => (typeof oc.canRewind !== 'function' || oc.canRewind() === true ? ['both', 'conversation'] : []),
+    rewindModes: () => (canRewind(oc) ? ['both', 'conversation'] : []),
     rewindStage: async (id, messageId, opts) => {
       /* Without a mode it rewinds as OpenCode does; the code alone OpenCode cannot take back. */
       const mode = opts && opts.mode ? String(opts.mode) : 'both';
@@ -82,21 +84,15 @@ function rewinds(oc) {
       staged.delete(id);
       if (mode === 'conversation') {
         const kept = await oc.rewindStage(id, messageId, { files: false });
-        staged.set(id, { messageId, modes: ['conversation'], refile: false });
+        staged.set(id, { messageId, modes: ['conversation'], inOpenCode: true });
         return { messageId: (kept && kept.messageId) || messageId, tracked: false, files: [], conversationOnly: true };
       }
-      const listed = await oc.rewindStage(id, messageId);
+      const listed = await oc.rewindFiles(id, messageId);
       const files = listed && Array.isArray(listed.files) ? listed.files : [];
-      const putBack = !!listed && listed.tracked !== false && files.length > 0;
-      if (putBack) {
-        try { await oc.rewindStage(id, messageId, { files: false }); } catch (e) {
-          await Promise.resolve().then(() => oc.rewindClear(id)).catch(() => {});
-          throw e;
-        }
-      }
-      const modes = putBack ? ['both', 'conversation'] : ['conversation'];
-      staged.set(id, { messageId, modes, refile: putBack });
-      return { ...listed, restored: false, modes, ...(listed && listed.tracked === false ? { error: NO_SNAPSHOTS } : {}) };
+      const tracked = !listed || listed.tracked !== false;
+      const modes = tracked && files.length ? ['both', 'conversation'] : ['conversation'];
+      staged.set(id, { messageId, modes, inOpenCode: false });
+      return { messageId: (listed && listed.messageId) || messageId, tracked, counted: false, files, restored: false, modes, ...(tracked ? {} : { error: NO_SNAPSHOTS }) };
     },
     rewindCommit: async (id, opts) => {
       const s = staged.get(id);
@@ -104,7 +100,11 @@ function rewinds(oc) {
       const mode = opts && opts.mode ? String(opts.mode) : s.modes[0];
       if (!s.modes.includes(mode)) throw new EngineError('unsupported', mode === 'both' ? 'No edits can be undone from here.' : `This rewind was not staged for ${mode}.`);
       staged.delete(id);
-      if (!(mode === 'both' && s.refile)) { await oc.rewindCommit(id); return undefined; }
+      if (mode === 'conversation') {
+        if (!s.inOpenCode) await oc.rewindStage(id, s.messageId, { files: false });
+        await oc.rewindCommit(id);
+        return undefined;
+      }
       await oc.rewindStage(id, s.messageId);
       /* The files are back by now; a commit that fails puts them as they were again. */
       try { await oc.rewindCommit(id); } catch (e) {
@@ -113,9 +113,26 @@ function rewinds(oc) {
       }
       return undefined;
     },
+    /* A rewind whose files were only listed has nothing in OpenCode to clear. */
     rewindClear: async (id) => {
+      const s = staged.get(id);
       staged.delete(id);
-      await oc.rewindClear(id);
+      if (s && s.inOpenCode) await oc.rewindClear(id);
+    },
+  };
+}
+
+/* The rewind of a module that cannot list the files without staging them: both together, its staging putting the
+   files back at once (`restored`), which the page confirms or cancels. */
+function together(oc) {
+  return {
+    rewindModes: () => (canRewind(oc) ? ['both'] : []),
+    rewindStage: async (id, messageId, opts) => {
+      /* Without a mode it rewinds as OpenCode does; the other two such a module cannot do apart. */
+      const mode = opts && opts.mode ? String(opts.mode) : 'both';
+      if (mode !== 'both') throw new EngineError('unsupported', `OpenCode cannot rewind the ${mode === 'code' ? 'code' : 'conversation'} alone.`);
+      const staged = await oc.rewindStage(id, messageId);
+      return staged && typeof staged === 'object' ? { ...staged, restored: staged.tracked !== false } : staged;
     },
   };
 }

@@ -877,6 +877,9 @@ function createOpenCode(opts = {}) {
   }
 
   const putBack = (file, text) => { if (text === null) fs.rmSync(file, { force: true }); else fs.writeFileSync(file, text); };
+  /* Each rewind call a session has had, kept in it for the checks: 'files' (rewindFiles), 'stage' (with the files),
+     'keep' (with files false), 'clear' and 'commit'. */
+  const called = (s, call) => { (s.rewindCalls = s.rewindCalls || []).push(call); };
   /* The lines of a file's text, 0 for none: what putting it back adds, or what taking it away removes. */
   const lineCount = (text) => (text == null ? 0 : String(text).split('\n').filter((l, i, a) => l || i < a.length - 1).length);
 
@@ -1336,6 +1339,7 @@ function createOpenCode(opts = {}) {
       const order = s.events.filter((e) => e.type === 'userMessage' && e.messageId).map((e) => e.messageId);
       const at = order.indexOf(messageId);
       if (at < 0) throw new Error(`no message ${messageId} in ${id}`);
+      called(s, withFiles === false ? 'keep' : 'stage');
       if (s.staged) for (const [file, text] of Object.entries(s.staged.left || {})) putBack(file, text);
       if (withFiles === false) {
         s.staged = { messageId, left: {} };
@@ -1357,8 +1361,24 @@ function createOpenCode(opts = {}) {
       write(db);
       return { messageId, tracked: true, files };
     },
+    /* The files rewindStage would put back, listed as OpenCode's export gives them: each one the turns from
+       `messageId` onward wrote, once, without their lines; nothing is written. */
+    async rewindFiles(id, messageId) {
+      const { db, s } = session(id);
+      const order = s.events.filter((e) => e.type === 'userMessage' && e.messageId).map((e) => e.messageId);
+      const at = order.indexOf(messageId);
+      if (at < 0) throw new Error(`no message ${messageId} in ${id}`);
+      called(s, 'files');
+      write(db);
+      const later = new Set(order.slice(at));
+      const files = [];
+      for (const w of s.writes || []) if (later.has(w.msg) && !files.includes(w.file)) files.push(w.file);
+      return { messageId, tracked: true, files: files.map((f) => ({ file: path.relative(s.cwd, f) })) };
+    },
     async rewindClear(id) {
       const { db, s } = session(id);
+      called(s, 'clear');
+      write(db);
       if (!s.staged) return;
       for (const [file, text] of Object.entries(s.staged.left)) putBack(file, text);
       delete s.staged;
@@ -1368,6 +1388,7 @@ function createOpenCode(opts = {}) {
     async rewindCommit(id) {
       const { db, s } = session(id);
       if (!s.staged) throw new Error(`nothing staged for ${id}`);
+      called(s, 'commit');
       const at = s.events.findIndex((e) => e.type === 'userMessage' && e.messageId === s.staged.messageId);
       let from = at;
       for (let i = at; i >= 0; i--) if (s.events[i].type === 'turnStart') { from = i; break; }

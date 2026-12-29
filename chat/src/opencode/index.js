@@ -37,10 +37,10 @@
  * session/load, for the times the replay lacks (src/opencode/times.js); when it fails the replay is shown as it is.
  * Rewinding (2.x, experimental /api) stages the revert, which puts the files back at once and lists them, or with
  * `files: false` leaves them as they are; the caller then commits it, or clears it, which undoes what the staging put
- * back. A shell command the model moved to the background is reported as a `background` event while its process runs;
- * OpenCode says nothing over ACP when it ends, so
- * checkBackground() looks for the process when a turn starts or ends, when the chat page asks, and every QUIET_CHECK_MS
- * while the conversation counts as busy.
+ * back. The files it would put back are read from the export first (rewindFiles), changing nothing. A shell command
+ * the model moved to the background is reported as a `background` event while its process runs; OpenCode says nothing
+ * over ACP when it ends, so checkBackground() looks for the process when a turn starts or ends, when the chat page
+ * asks, and every QUIET_CHECK_MS while the conversation counts as busy.
  *
  * In the conversation host (src/agent-host/) OpenCode runs in a runner, which outlives the host. This module then keeps
  * a checkpoint with the runner (opts.spawn's child.checkpoint()) each time a turn starts or ends, a request is asked or
@@ -2757,6 +2757,32 @@ function createOpenCode(opts = {}) {
         patch: typeof f.patch === 'string' ? f.patch : '',
       }));
       return { messageId: String(d.messageID || messageId), tracked: typeof d.snapshot === 'string' && !!d.snapshot, files };
+    },
+    /*
+     * The files a staging of `id`'s rewind to before `messageId` with the files would put back, read from the export
+     * without changing anything: as OpenCode's revert plans them, each file the replies after the message changed in a
+     * step that has a snapshot to go back to, once, in the order they first changed it. Resolves { messageId, tracked,
+     * files: [{ file }] }, the files without their lines or what happens to each, which only a staging works out (and
+     * a file whose text is as it was by then is put back unchanged); `tracked` is false where replies came after the
+     * message and none of them has a snapshot. The export leaves out a reply that never finished.
+     */
+    async rewindFiles(id, messageId) {
+      const found = rewindable(id);
+      if (!/^msg_[0-9A-Za-z]{8,64}$/.test(String(messageId || ''))) throw new server.OpenCodeError('badRequest', 'That message cannot be rewound to: it has no OpenCode message id.');
+      const exported = await exportOf(found, id);
+      const messages = exported && Array.isArray(exported.messages) ? exported.messages : null;
+      if (!messages) throw new server.OpenCodeError('rewindFailed', 'OpenCode did not export the conversation, so its files cannot be listed.');
+      const at = messages.findIndex((m) => m && m.id === messageId);
+      if (at < 0) throw new server.OpenCodeError('rewindFailed', 'OpenCode\'s copy of the conversation does not have this message, so its files cannot be listed.');
+      const replies = messages.slice(at + 1).filter((m) => m && m.type === 'assistant');
+      const files = [];
+      for (const m of replies) {
+        const s = m.snapshot;
+        if (!s || typeof s.start !== 'string' || !s.start) continue;
+        for (const file of Array.isArray(s.files) ? s.files : []) if (typeof file === 'string' && !files.some((f) => f.file === file)) files.push({ file });
+      }
+      const tracked = !replies.length || replies.some((m) => m.snapshot && typeof m.snapshot.start === 'string' && !!m.snapshot.start);
+      return { messageId, tracked, files };
     },
     async rewindCommit(id) {
       await runSub(rewindable(id), ['api', 'session.revert.commit', '--param', `sessionID=${id}`], 'rewindFailed');

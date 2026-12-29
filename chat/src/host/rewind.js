@@ -110,7 +110,9 @@ function backupLines(staged) {
 
 /* The lines a staging that puts files back is described with, as Claude Code's panel writes them under its choices:
    the staging's own totals when it gives them (the lines of the files it changes), else the files' lines added up. A
-   file it lists but leaves as it is says why after its path. The files whose backup failed are said first. */
+   file it lists but leaves as it is says why after its path. The files whose backup failed are said first. A staging
+   that lists the files without their lines (`counted: false`, OpenCode's, staged only once the user picks) says how
+   many files go back. */
 function fileLines(staged, cwd) {
   const files = staged && Array.isArray(staged.files) ? staged.files : [];
   if (!files.length) return [...backupLines(staged), 'No edits can be undone from here.', 'Changes by commands and agents aren\u2019t undone.'];
@@ -118,7 +120,10 @@ function fileLines(staged, cwd) {
     : files.reduce((n, f) => n + (UNCHANGED.has(f.status) ? 0 : Number(f[per]) || 0), 0));
   const removed = total('deletions', 'deletions');
   const added = total('insertions', 'additions');
-  const lines = [...backupLines(staged), `${plural(removed, 'line')} will be removed and ${plural(added, 'line')} will be added across ${plural(files.length, 'file')}:`];
+  const head = staged.counted === false
+    ? `${plural(files.length, 'file')} will go back to how ${files.length === 1 ? 'it was' : 'they were'} before this message:`
+    : `${plural(removed, 'line')} will be removed and ${plural(added, 'line')} will be added across ${plural(files.length, 'file')}:`;
+  const lines = [...backupLines(staged), head];
   for (const f of files.slice(0, 20)) lines.push(`  ${shownPath(f.file, cwd)}${UNCHANGED.has(f.status) ? ` (${STATUS[f.status]})` : ''}`);
   if (files.length > 20) lines.push(`  and ${files.length - 20} more`);
   lines.push(`${files.length === 1 ? 'This file is' : 'These files are'} replaced or deleted, losing any later edits. Command and agent edits elsewhere stay.`);
