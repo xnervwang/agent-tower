@@ -1,0 +1,17 @@
+{
+  "id": "scheduled-fold",
+  "what": "Each folder's group in the Scheduled tasks view folds: its head, a button with the arrow before the folder's name, folds and opens it with a click, Enter or Space; folded, it says how many tasks the group has and how many things in it wait to be looked at; every group starts open, the one of the tasks with no folder too, and the window keeps its folds by folder across a reload. The rules are in test/parts/66d-scheduled-view-fold.js",
+  "steps": [
+    "scheduled-fold"
+  ],
+  "looks": [
+    "scheduled-fold-00-open",
+    "scheduled-fold-01-folded",
+    "scheduled-fold-02-narrow",
+    "scheduled-fold-03-light-narrow",
+    "scheduled-fold-04-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}
