@@ -14291,6 +14291,13 @@
     button: 'Switch now',
     title: 'Stop this process now and send these messages in a new one',
   });
+  /* The agent has answered Switch now or Open here anyway without doing it (chat-panel.js sendWaitSettled): the line,
+     whose button the press turned off and which is drawn again only once the wait changes, is drawn again now, its
+     button to be pressed again. sendWaitLine.answers counts these answers in the line's key (paintQueued). */
+  function sendWaitAnswered() {
+    sendWaitLine.answers = (sendWaitLine.answers || 0) + 1;
+    if (paintQueued.head) paintQueued(paintQueued.head);
+  }
   function sendWaitLine(w) {
     if (w.reason === 'elsewhere' && w.openHere === true) {
       const notice = el('div', 'send-wait send-wait-held');
@@ -14329,7 +14336,7 @@
     const held = (Array.isArray(h.held) ? h.held : []).map(fill);
     const queued = (h.queued || []).map(fill);
     const rows = [...heldRows({ ...h, held }), ...queued.map((q) => ({ key: queuedRowKey('queued', q, q.at ? stamp(q.at) : ''), said: true, draw: () => queuedBox(q) }))];
-    showQueue([...(h.sendWait && held.length ? [{ key: queuedRowKey('wait', h.sendWait), draw: () => sendWaitLine(h.sendWait) }] : []), ...rows]);
+    showQueue([...(h.sendWait && held.length ? [{ key: queuedRowKey('wait', h.sendWait, sendWaitLine.answers || 0), draw: () => sendWaitLine(h.sendWait) }] : []), ...rows]);
     queuedDrawing = null;
   }
   /* The key of a row of the queue: its kind, what it shows (`value`, a picture's data: URL counted by its length and
@@ -21593,6 +21600,8 @@
           showNote(many ? `These ${what} weren’t sent. Press Up in the empty message box to bring them back.` : `This ${what} wasn’t sent. Press Up in the empty message box to bring it back.`);
         }
       }
+    } else if (m.type === 'sendWaitSettled') {
+      sendWaitAnswered();
     } else if (m.type === 'heldSettled') {
       /* The agent has answered a held message's button: the message shows as it is now. */
       if (heldBusy.delete(String(m.id || '')) && head) paintQueued(head);

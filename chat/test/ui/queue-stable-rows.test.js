@@ -34,10 +34,18 @@ function constLine(name) {
   const m = new RegExp(`\\n  (?:const|let) ${name} = [^\\n]*\\n`).exec(PAGE);
   return m ? m[0] : '';
 }
+/* A const of chat.js written over several lines, to its closing `});`. */
+function constBlock(name) {
+  const at = PAGE.indexOf(`\n  const ${name} = `);
+  if (at < 0) throw new Error(`chat.js has no const ${name}`);
+  return PAGE.slice(at, PAGE.indexOf('\n  });\n', at) + 6);
+}
 
 /* The queue's parts on a Claude Code or an OpenCode page, with stand-ins for what lays the page out: the watch on the
-   folds' size records what it is given, and a fold shows Show more until it is opened. */
-function queuePage({ agent = 'Claude Code' } = {}) {
+   folds' size records what it is given, and a fold shows Show more until it is opened. With `wait`, the line over
+   held messages that wait (sendWaitLine) is the page's own, with what the page does as the agent answers its button
+   (sendWaitAnswered, where the page has it). */
+function queuePage({ agent = 'Claude Code', wait = false } = {}) {
   const doc = new Doc();
   const posted = [];
   const watched = { observe: [], unobserve: [] };
@@ -57,7 +65,7 @@ function queuePage({ agent = 'Claude Code' } = {}) {
     function drawAttImage() {}
     function openImage() {}
     function keepQueuedLast() {}
-    function sendWaitLine() { const d = document.createElement('div'); d.className = 'send-wait'; return d; }
+    ${wait ? `${constBlock('SEND_WAIT')}${cut('sendWaitAnswered', false)}${cut('sendWaitLine')}` : "function sendWaitLine() { const d = document.createElement('div'); d.className = 'send-wait'; return d; }"}
     const SENT_PICTURES_KEPT = 4;
     const SENT_PICTURES_FOR = 40;
     const sentPictures = [];
@@ -75,7 +83,7 @@ function queuePage({ agent = 'Claude Code' } = {}) {
     ${constLine('queuedShown')}${cut('queuedRowKey', false)}
     ${cut('foldButton')}${cut('showQueue')}${cut('queuedFold')}
     ${cut('heldRows')}${cut('heldButtons', false)}${cut('queuedBox')}${cut('paintQueued')}
-    return { paintQueued, queuedEl, queuedOpen };`;
+    return { paintQueued, queuedEl, queuedOpen, answered: typeof sendWaitAnswered === 'function' ? sendWaitAnswered : null };`;
   const page = new Function('document', 'P', 'C', 'api', 'AGENT', 'watched', 'folded', body)(doc, P, C, { postMessage: (m) => posted.push(m) }, agent, watched, folded);
   return { ...page, doc, posted, watched, folded };
 }
@@ -223,5 +231,30 @@ test("a message joining Codex's queue leaves the rows already there as they were
     page.paintAgentQueue({ paused: true, items: [{ id: 'q1', text: 'Then the docs.', mine: true }, { id: 'q2', text: 'And the tests.', mine: true }] });
     assert.strictEqual(page.queuedEl.children.find((r) => r.dataset.queue === 'q1'), row, `${look}: the line saying the queue waits comes over it`);
     assert.ok(page.queuedEl.children[0].classList.contains('queue-paused'));
+  }
+});
+
+test('Switch now and Open here anyway, turned off as they are pressed, can be pressed again once the agent answers without the wait changing', () => {
+  const waits = [
+    { w: { reason: 'stale', waitsFor: 'turn', canSwitch: true, where: '' }, sel: '.send-wait-switch', type: 'switchNow' },
+    { w: { reason: 'elsewhere', where: 'a terminal', openHere: true }, sel: '.send-wait-open', type: 'openHereAnyway' },
+  ];
+  for (const { w, sel, type } of waits) {
+    const page = queuePage({ wait: true });
+    const h = () => ({ ...held(['u1']), sendWait: { ...w } });
+    page.paintQueued(h());
+    const b = page.queuedEl.querySelector(sel);
+    assert.ok(b && !b.disabled, `${type}: the button is there to press`);
+    b.click();
+    assert.deepEqual(page.posted.filter((m) => m.type === type).length, 1);
+    page.paintQueued(h());
+    assert.equal(page.queuedEl.querySelector(sel).disabled, true, `${type}: until the agent answers, the button stays pressed`);
+    /* The agent answers that it did not do it (chat-panel.js sendWaitSettled), and the wait stays as it was. */
+    if (page.answered) page.answered();
+    page.paintQueued(h());
+    const again = page.queuedEl.querySelector(sel);
+    assert.ok(again && again.disabled === false, `${type}: once the agent has answered, the button can be pressed again`);
+    again.click();
+    assert.equal(page.posted.filter((m) => m.type === type).length, 2, `${type}: and pressing it asks again`);
   }
 });
