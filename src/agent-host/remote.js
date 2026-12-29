@@ -51,9 +51,9 @@
  * never starts a host nor asks one to hand over, and leaves the mark of a user's stop alone. relay: { onNote(method,
  * params), every notification as it comes; onSuccessor(answer), the answer to `successor` on each connection;
  * reconnect(), whether to connect again after a drop }. Its conversations name the calls and fields their snap gives
- * (remoteCalls, remoteFields), as an engine's conversation does, hostRequest(method, params) sends any request, and
- * caughtUp() resolves once a connection is up and the conversations that catch up on it after a drop have, which they
- * do one at a time.
+ * (remoteCalls, remoteFields), as an engine's conversation does, hostRequest(method, params) sends any request,
+ * hello() gives that host's answer to the latest connection's hello, and caughtUp() resolves once a connection is up
+ * and the conversations that catch up on it after a drop have, which they do one at a time.
  *
  * connectWindow() is the window's other link to the host, for what the host's modules need of a window
  * (src/supervisors/window.js): it takes the window actions it is given (window-actions.js) and asks the modules
@@ -1303,9 +1303,10 @@ function connectHost(options = {}) {
     endHeldHost: (p) => whenRunning('endHeld', { instanceId: String((p && p.instanceId) || ''), pid: Number(p && p.pid) || 0 }),
     /* How many conversation hosts this window started. */
     hostStarts: () => starts,
-    /* Any request, for the next host's relay (options.relay). */
+    /* Any request, and the host's answer to the hello of the latest connection (null before one), for the next host's
+       relay (options.relay). */
     ...(relay ? { hostRequest: (method, params) => client.request(method, params), onDisconnect: (fn) => client.onDisconnect(fn), connect: () => client.ensure(),
-      caughtUp } : {}),
+      caughtUp, hello: () => client.hello || null } : {}),
     dispose: async () => {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }

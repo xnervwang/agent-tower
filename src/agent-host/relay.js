@@ -28,6 +28,7 @@
  *                                as its meta says, and fn({ pending }) on each change
  *     caughtUp()                 resolves once the connection is up and the conversations that catch up as it comes
  *                                back have, one at a time (remote.js)
+ *     hostVersion                the version that host's hello named, '' before it connected or when it named none
  *     alive                      whether the earlier host is still there
  *     dispose()
  *   wrap(conv, { log, leaving })  the stand-in a record of this host keeps as its conversation: it gives `conv`'s
@@ -111,6 +112,12 @@ function createRelay({ d, info, version = '', build = '', installed = 0, log = (
   }
   return {
     info,
+    /* The version the earlier host's hello named, '' before the connection is up or when it named none. */
+    get hostVersion() {
+      let h = null;
+      try { h = typeof backend.hello === 'function' ? backend.hello() : null; } catch (_) { h = null; }
+      return h && typeof h.hostVersion === 'string' ? h.hostVersion : '';
+    },
     get alive() { return !gone && !disposed; },
     get leaving() { return leaving; },
     async start() {
