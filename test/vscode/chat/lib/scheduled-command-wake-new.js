@@ -48,7 +48,9 @@ function newFieldsOf() {
   const shown = (n) => !!n && n.getClientRects().length > 0;
   const v = (id) => (document.getElementById(id) || {}).value;
   const each = [...document.querySelectorAll('#wake optgroup')].filter((g) => g.label === 'Each time').map((g) => [...g.querySelectorAll('option')].map((o) => [o.value, o.textContent]))[0] || [];
-  const order = [...document.querySelectorAll('.field')].filter(shown).map((x) => text(x.querySelector('label, .label')));
+  /* A label's words as shown: the folder's has the word of each type, one of them hidden. */
+  const seen = (n) => (n ? n.innerText.replace(/\s+/g, ' ').trim() : '');
+  const order = [...document.querySelectorAll('.field')].filter(shown).map((x) => seen(x.querySelector('label, .label')));
   return { each, form: document.getElementById('form').dataset, folder: v('folder'), engine: v('engine'), model: v('model'), mode: v('mode'),
     shown: ['folder', 'engine', 'model', 'effort', 'mode'].every((id) => shown(document.getElementById(id))), order,
     hints: [...document.querySelectorAll('.field.p-command .hint')].filter(shown).map(text) };
@@ -93,7 +95,8 @@ async function run(t) {
       && at('Wake') >= 0 && at('Wake') < at('Conversation folder') && at('Conversation folder') < at('Agent') && at('Mode') < at('Wake when') && at('Wake when') < at('Message before the result')
       && fields.hints.some((h) => h.startsWith('Each time its result wakes one, it starts a conversation and sends it the message and the result')),
     `${NAME}: chosen, the new conversation's folder, agent, model, effort and mode show under Wake, the folder named Conversation folder, before Wake when and the message, with a line saying each wake starts a conversation`, fields);
-    await form.evaluate(() => { const x = document.getElementById('wake'); if (x) x.scrollIntoView({ block: 'start' }); }).catch(() => {});
+    /* Wake's field at the top, its label in sight, for the picture. */
+    await form.evaluate(() => { const x = document.getElementById('wake'); if (x) x.closest('.field').scrollIntoView({ block: 'start' }); }).catch(() => {});
     await sleep(200);
     const formRough = await k.look(form, FORM_LOOK);
     check(formRough.length === 0, `${NAME}: nothing of the form is cut off, overlaps or reaches past its edge`, formRough);
