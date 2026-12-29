@@ -473,9 +473,10 @@ function formHtml(m) {
         + list.map((c) => opt(c.key, `${c.title}${c.agent ? ` — ${c.agent}` : ''}`, isCommand && c.key === s.wake, wakeOf(c))).join('') + '</optgroup>').join('') : '')
     + (offerWakeNew ? `<optgroup label="Each time">${opt(NEW, 'Start a new conversation', s.wake === NEW)}${opt(NEW_TEMP, 'Start a new temporary conversation', s.wake === NEW_TEMP)}</optgroup>` : '') + '</select>';
   const wakeWhy = wakeChosen ? wakeText(wakeChosen.engine) : wakeNew ? wakeNewText(s.engine) : '';
-  /* Under Wake, what a new conversation each time is, as under a prompt task's choice of one. */
-  const wakeNewHints = offerWakeNew ? '<p class="hint p-new p-kept">Each time its result wakes one, it starts a conversation and sends it the message and the result; the latest 20 are kept and older ones archived.</p>'
-    + `<p class="hint p-new p-temp">Each time its result wakes one, it starts a temporary conversation and sends it the message and the result. It stays out of the Conversations list and is deleted ${minutes} minute${minutes === 1 ? '' : 's'} after its turn ends, unless you open it from the run.</p>` : '';
+  /* Under Wake, what a new conversation each time is, as under a prompt task's choice of one; classes of their own, so
+     that .p-kept and .p-temp stay the prompt task's hints. */
+  const wakeNewHints = offerWakeNew ? '<p class="hint p-new w-kept">Each time its result wakes one, it starts a conversation and sends it the message and the result; the latest 20 are kept and older ones archived.</p>'
+    + `<p class="hint p-new w-temp">Each time its result wakes one, it starts a temporary conversation and sends it the message and the result. It stays out of the Conversations list and is deleted ${minutes} minute${minutes === 1 ? '' : 's'} after its turn ends, unless you open it from the run.</p>` : '';
   const wakeField = `<div class="field p-command"><label for="wake">Wake</label>${wakeSelect}${wakeNewHints}<p class="hint why-wake" id="wake-why"${wakeWhy ? '' : ' hidden'}>${esc(wakeWhy)}</p></div>`;
   const wakeFields = `<div class="field p-command p-wake"><label for="wakeWhen">Wake when</label><select id="wakeWhen" name="wakeWhen">${WAKE_WHEN.map(([v, l]) => opt(v, l, v === s.wakeWhen)).join('')}</select>`
     + `<p class="hint p-output">${esc(WAKE_HINTS.output)}</p></div>`
@@ -551,7 +552,7 @@ form[data-preset=hourly] .p-hourly,form[data-preset=daily] .p-daily,form[data-pr
 form[data-preset=once] .p-once,form[data-preset=cron] .p-cron,form[data-preset=every] .p-every{display:inline-flex}
 form:not([data-preset=weekly]) .p-weekly-only{display:none}
 form:not([data-target=new]) .p-new,form[data-target=new] .p-conversation{display:none}
-form[data-temp=true] .p-kept,form:not([data-temp=true]) .p-temp{display:none}
+form[data-temp=true] .p-kept,form:not([data-temp=true]) .p-temp,form[data-temp=true] .w-kept,form:not([data-temp=true]) .w-temp{display:none}
 form[data-kind=command] .p-prompt,form:not([data-kind=command]) .p-command{display:none}
 form[data-kind=command] .k-prompt,form:not([data-kind=command]) .k-command{display:none}
 form[data-wake=none] .p-wake,form:not([data-when=output]) .p-output{display:none}#wakeWhen,#note{width:100%}

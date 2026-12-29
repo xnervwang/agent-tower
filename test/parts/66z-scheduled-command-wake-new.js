@@ -63,6 +63,9 @@ module.exports = async ({ eq }) => {
     /id="wake-why">Antigravity cannot start a conversation while no VS Code window is open/.test(e),
     e.includes('Each time its result wakes one, it starts a temporary conversation and sends it the message and the result.')],
   [true, true, true, true, true, true, true, true], 'one being changed shows its choice and its new conversation\'s fields, with the setting off too, and says what a temporary one is');
+  const both = html({ wakeNewOn: true });
+  eq([(/class="hint p-new p-temp">([^<]*)</.exec(both) || [])[1] || '', (/class="hint p-new w-temp">([^<]*)</.exec(both) || [])[1] || ''].map((x) => x.slice(0, 40)),
+    ['Each run starts a temporary conversation', 'Each time its result wakes one, it start'], 'the prompt task\'s hints keep their classes; those under Wake have their own');
   eq([F.formShell('', 'n', 'c').includes('form[data-kind=command] .k-prompt'), /form\[data-kind=command\] \.p-new/.test(F.formShell('', 'n', 'c')), F.SCRIPT.includes("const newBox = () => (commandNow() ? form.elements.wake : targetBox);")],
     [true, false, true], 'the page shows the new conversation\'s fields for a command by the choice under Wake, as a prompt task\'s by its conversation');
 
