@@ -8,13 +8,19 @@ Select the **Scheduled tasks** tab in VS Code's bottom panel. It lists tasks fro
 
 ### What a row shows
 
-Each row shows the task's number, its name and the count of unseen run results. If the task starts a new conversation each time, the row shows `New conversation in <folder> — <agent>`. If it sends its prompt to one conversation, you see that conversation's current title from the Conversations list. When you rename the conversation, the task's row shows the new title immediately. The task stores that title so you can see it even in a window whose Conversations list doesn't include the conversation. Click the title to open the conversation. If the task runs a command, you see a terminal icon and the first 60 characters of the command. Point at the command to see all of it and the folder it runs in. If the task wakes nobody, `→ wakes nobody` follows the command. If it can wake an existing conversation with the result, you see the title and condition after the command, as in `→ <the conversation's title>, when it fails`. The other conditions are `when it prints something` and `every time`. Click the title to open the conversation. If the result [wakes a new conversation each time](scheduled-tasks-commands.md#wake-a-new-conversation-each-time), you see text such as `→ New conversation in <folder> — <agent>, when it fails` after the command, with `New temporary conversation in <folder> — <agent>` for temporary conversations and the same choice of conditions; this text is not a link, but each run that started a conversation has **Open Conversation**.
+Each row shows the task's number, its name and the count of unseen run results. If the task starts a new conversation each time, the row shows `New conversation in <folder> — <agent>`. If it sends its prompt to one conversation, you see that conversation's current title from the Conversations list. When you rename the conversation, the task's row shows the new title immediately. The task stores that title so you can see it even in a window whose Conversations list doesn't include the conversation. Click the title to open the conversation.
+
+If the task runs a command, you see a terminal icon and the first 60 characters of the command. Point at the command to see all of it and the folder it runs in. After the command, `→ wakes nobody` means no conversation is set to receive the result. Otherwise, the arrow shows the existing conversation's title and when the command's result is sent there, as in `→ <the conversation's title>, when it fails`. The other conditions are `when it prints something` and `every time`. Click the title to open the conversation. If the result [wakes a new conversation each time](scheduled-tasks-commands.md#wake-a-new-conversation-each-time), you see text such as `→ New conversation in <folder> — <agent>, when it fails` after the command, with `New temporary conversation in <folder> — <agent>` for temporary conversations and the same choice of conditions; this text is not a link, but each run that started a conversation has **Open Conversation**.
+
+#### Task numbers
 
 Each task shows its number (such as `#3`) before its name. When a narrow view cuts the name short, you still see the full number. The runs tab and edit form use it in their titles: `Runs of #3 "Morning triage"` and `Edit #3 "Morning triage"`. On chat pages, task cards in the **Agent map** show the number. The **Delete**, **Resume**, **Approve** and **Reject** dialogs show the number (`Delete the scheduled task #3 "Morning triage"?`). If one of those actions fails, its notice includes the number.
 
 Agent Tower's background process gives a new task the lowest unused number. The list it checks includes tasks from every project on this machine and from other machines that share your home folder. A task keeps its number until it's deleted, even if you edit, pause or run it. After you delete `#2`, the next task fills the gap between `#1` and `#3`. Some days after a one-time task runs, Agent Tower automatically deletes it and frees its number.
 
 Earlier versions keep the number when they change a task. They leave new tasks unnumbered. When the updated background process next reads the list, it numbers those tasks in the order they were made. It starts at 1 and leaves existing numbers in place. A task from another machine that shares your home folder shows no number until that machine runs a version that assigns one. If two machines create tasks at the same time and assign the same number, the task made first keeps it. A number appears in the other task's row only after its own machine assigns the lowest unused one.
+
+#### Schedule and state
 
 Each row has a line that shows how often the task runs.
 
@@ -32,7 +38,9 @@ Each row has a line that shows how often the task runs.
 
 Point at the line to see the whole schedule and its time zone, for example `Cron: 0 9 * * * · Time zone: America/Los_Angeles`. With VS Code's display language set to Simplified Chinese, the schedule words are Chinese, for example `每天 09:00 · 0 9 * * *`. The time left before a one-time task is deleted automatically is also in Chinese. The **关闭时也运行** (**Run While Closed**) button has a Chinese label, and you see Chinese text when you point at it. The rest of the view stays in English.
 
-The schedule and next run time use the task's time zone. An example next run time is `Mon, Dec 21, 09:03 PST`. Point at the time to see the full time zone name. The row shows the task's state or the result of its last run. For a task that sends a prompt, the result gives the reason and how long ago the run ended. While a command runs, you see its elapsed time, for example `Running for 12 min`. Afterward, you see the result, how long the command ran and how long ago it ended, as in `Exit 0 · 12 s · 3 min ago`. See [Results, warnings and pauses](scheduled-tasks-commands.md#results-warnings-and-pauses).
+The schedule and next run time use the task's time zone. An example next run time is `Mon, Dec 21, 09:03 PST`. Point at the time to see the full time zone name.
+
+The row shows the task's state or the result of its last run. For a task that sends a prompt, you see the reason stated in the result and the time since the run ended. A message such as `Running for 12 min` shows the elapsed time for a command in progress. When the command finishes, you see its result, how long it ran and how long ago it ended, as in `Exit 0 · 12 s · 3 min ago`. See [Results, warnings and pauses](scheduled-tasks-commands.md#results-warnings-and-pauses).
 
 | A row says | It means |
 | --- | --- |
@@ -48,36 +56,42 @@ The schedule and next run time use the task's time zone. An example next run tim
 | **Cancelled** | You rejected it |
 | **Runs on** and a machine's name | It was made on another machine that shares your home folder |
 
+#### Automatic deletion of one-time tasks
+
 Agent Tower's background process deletes a one-time task and its run history a set number of days after the task runs or is missed. It does this even when no VS Code window is open. [**Delete**](#run-pause-edit-and-delete) archives any new, non-temporary conversation the task started. Automatic deletion leaves it unchanged. Neither affects an existing conversation the task sent its prompt to. Both delete any temporary conversation the task started. For timing, see [Delete the task](scheduled-tasks-new-conversations.md#delete-the-task). Set the number of days with `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays`. The default is `3`; set it to `0` to keep one-time tasks until you delete them.
 
 Until deletion, the row shows the time left, for example `Removed automatically in 3 days`. With less than a day left, it counts hours, then minutes. The countdown's hover text gives the deletion time and the setting.
 
 Deletion happens while the background process runs, even with no VS Code window open. Nothing is deleted while `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off. Automatic deletion skips repeating tasks. It also skips one-time tasks in any of these states: not run yet, waiting for your approval, paused, expired or rejected.
 
-Some rows are read-only. A task made by a newer version of Agent Tower can be changed only after you update. A task made on another machine that shares your home folder says `It runs on <machine>, which keeps its schedule`. The task runs only on that machine, and you cannot delete it from this one. While `agentTower.chat.scheduledCommands` is off, the row for a task that runs a command is read-only and says `It runs a command, which runs only while agentTower.chat.scheduledCommands is on`. You can still delete a task that's read-only for this reason. See [Turn command tasks off](scheduled-tasks-commands.md#turn-command-tasks-off).
+#### Read-only rows
+
+Some rows are read-only. You need to update Agent Tower before you can change a task made with a newer version. If a task was created on another machine that shares your home folder, its row shows `It runs on <machine>, which keeps its schedule`. You cannot delete that task from this machine. While `agentTower.chat.scheduledCommands` is off, command tasks have read-only rows marked `It runs a command, which runs only while agentTower.chat.scheduledCommands is on`. You can still delete a task that's read-only for this reason. See [Turn command tasks off](scheduled-tasks-commands.md#turn-command-tasks-off).
 
 If this version of Agent Tower doesn't recognize the task's agent, the row says `Its agent is not one this version of Agent Tower knows; update Agent Tower to run or change it`. The task does not run, and no other agent runs it instead.
 
 ### Run, pause, edit and delete
 
-Point at a row or move focus to it to see the buttons that apply: **Run now**, **Stop**, **Pause** or **Resume**, **Show All Runs** (the clock), **Open Log**, **Edit** and **Delete**. **Stop** and **Open Log** are for tasks that run a command. **Stop** appears only while the command runs and lets you stop that run. **Open Log** opens the log for the task's latest run that has one. It's greyed out if none of the task's runs has a log. Point at any button that's greyed out to see why.
+Point at a row or move focus to it to see the buttons that apply: **Run now**, **Stop**, **Pause** or **Resume**, **Show All Runs** (the clock), **Open Log**, **Edit** and **Delete**. **Stop** and **Open Log** are for tasks that run a command. To end the current run, use **Stop**, which appears only while the command runs. Choose **Open Log** to read the log from the task's most recent run that has one. If none is available, the button is greyed out. Point at any button that's greyed out to see why.
 
 **Run now** is available for active tasks and tasks you've paused. It's unavailable while the task awaits approval or has a run waiting or under way. What it does depends on the task:
 
 - For a repeating task, **Run now** adds one run and leaves the next scheduled time unchanged.
 - For a one-time task, including one you've paused, **Run now** uses up its only run. Its scheduled time does not start a second run, even if the first is still waiting or under way. When the run ends, the task shows **Ran once; finished**, or **Missed: too late to catch up** if the prompt was not sent. The wait before automatic deletion starts then.
 
-Choose **Pause** to stop new runs of a task until you choose **Resume**. Pausing doesn't stop a command that's already running. Point at **Pause** on a task that runs a command to see `Pause: a command already running goes on until it ends; Stop ends it`. To pause every active task, choose **Pause All** at the top of the view. It doesn't ask first, and it tells you how many tasks were paused.
+**Pause** stops new runs of a task until you choose **Resume**. On a task that runs a command, point at **Pause** to see `Pause: a command already running goes on until it ends; Stop ends it`. To pause every active task, choose **Pause All** at the top of the view. Agent Tower pauses the tasks without asking for confirmation, then shows you how many it paused.
 
 Choose **Edit** to open the form with the task's current values, then choose **Save** when you finish. If the task changed elsewhere while the form was open, the form tells you that nothing was saved. **Open It Again** reopens the task with its latest values. What you typed is not kept.
 
-Choose **Delete** to open the `Delete the scheduled task #<number> "<name>"?` dialog. If the task sends its prompt to one conversation, the dialog says `It stops running. Its conversation stays as it is.` For a task that starts a new conversation each time, the dialog says that the conversations it started are archived: see [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations). If each run starts a temporary conversation, the dialog tells you those conversations are deleted. See [Delete the task](scheduled-tasks-new-conversations.md#delete-the-task). For a task that runs a command, you see `It stops running. Its runs and their logs are deleted.` If the command is running, the dialog adds `Its command is running now; deleting the task stops it.` See [Time limit and stopping](scheduled-tasks-commands.md#time-limit-and-stopping).
+Choose **Delete** to open the `Delete the scheduled task #<number> "<name>"?` dialog. If the task sends its prompt to one conversation, the dialog says `It stops running. Its conversation stays as it is.` For a task that starts a new conversation each time, the dialog says that the conversations it started are archived: see [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations). If each run starts a temporary conversation, the dialog tells you those conversations are deleted. See [Delete the task](scheduled-tasks-new-conversations.md#delete-the-task).
+
+For a task that runs a command, you see `It stops running. Its runs and their logs are deleted.` The dialog adds a warning for a run in progress: `Its command is running now; deleting the task stops it.` See [Time limit and stopping](scheduled-tasks-commands.md#time-limit-and-stopping).
 
 ### Read a task's runs
 
 Choose the arrow at the left of a row to see the task's latest five runs. Opening the list marks those results as seen. Each entry shows when the run took place, its result and the reason. The **caught up** tag means the task ran once to make up for a missed time. See [Where run records are kept](scheduled-tasks-runs.md#where-run-records-are-kept).
 
-When a run has a reply, the entry shows its first paragraph, up to 300 characters. For a command run, the entry shows how long the command ran. In place of a reply, you see the last 5 lines of output (up to 300 characters) in a fixed-width font. In either case, Agent Tower replaces anything that looks like a key, token or password with `[redacted]`. A command run's entry also has **Open Log** or says `The log was deleted`. See [Output and logs](scheduled-tasks-commands.md#output-and-logs).
+When a run has a reply, the entry shows its first paragraph, up to 300 characters. The entry for a command run includes its duration and either **Open Log** or the message `The log was deleted`. In place of a reply, you see the last 5 lines of output (up to 300 characters) in a fixed-width font. Agent Tower replaces anything that looks like a key, token or password with `[redacted]` in the displayed reply or command output. See [Output and logs](scheduled-tasks-commands.md#output-and-logs).
 
 In the run list, blue means **Running**, green means **Done**, and yellow means **Skipped** or **Not run** ([Missed times](scheduled-tasks-runs.md#missed-times)). Red marks **Failed**, **Timed out** or **Result unknown**.
 
@@ -103,11 +117,11 @@ The tab keeps your page and scroll position while you look at another tab.
 
 As long as at least one scheduled task will send its prompt to a conversation or can wake it with a command's result, you see an alarm clock (⏰) before its title in the **Conversations** sidebar. The clock also appears at the start of the chat tab's title and at the end of the conversation's row in the **Conversations** view of the bottom panel. You see one clock even if several tasks send to the same conversation. This applies to Claude Code, Codex, Antigravity and OpenCode conversations.
 
-Point at the clock in the sidebar. If any scheduled task sends its prompt to the conversation, you see `A scheduled task sends its prompt to this conversation`. If only command tasks can wake it, you see `A scheduled task's command can wake this conversation`. To list only conversations with a clock, tick **Scheduled** in the sidebar's filter menu. See [Narrow the list](conversations.md#narrow-the-list).
+Point at the clock in the sidebar. You see `A scheduled task sends its prompt to this conversation` unless the clock is for command tasks alone. In that case, the message reads `A scheduled task's command can wake this conversation`. To list only conversations with a clock, tick **Scheduled** in the sidebar's filter menu. See [Narrow the list](conversations.md#narrow-the-list).
 
 ### When the clock appears
 
-To give an existing conversation a clock, a task must be active and approved, have a run to come and not be past its end date. The clock appears if the task sends its prompt there or can wake the conversation with a command's result on its next run, whichever condition you choose for waking it. You must have made the task yourself or approved its current version.
+You see a clock on an existing conversation only if a task is active and approved, has at least one run left and isn't past its end date. The task must send its prompt there or be able to wake the conversation with the result of its next command run. The clock can appear with any of the three wake conditions. You must have made the task yourself or approved its current version.
 
 A task does not add a clock to its conversation in these cases:
 
@@ -130,7 +144,7 @@ An hourglass (⏳) at the start of a chat tab's title marks a [temporary convers
 
 The clock is separate from the conversation's title, so you won't see it in the rename box. When you type a title or the agent gives the conversation one, Agent Tower removes ⏰, ⏳ and 🔔 wherever they appear before saving it.
 
-In the **Conversations** view of the bottom panel, the clock comes before the bell (🔔) that marks an unread reply. As in the sidebar, point at the clock to see `A scheduled task's command can wake this conversation` if only command tasks can wake the conversation. If any scheduled task sends its prompt there, you see `A scheduled task sends its prompt to this conversation`.
+In the **Conversations** view of the bottom panel, the clock comes before the bell (🔔) that marks an unread reply. As in the sidebar, point at the clock to see whether a task sends its prompt there or only a task's command can wake the conversation.
 
 The sidebar draws the clock as an icon. The chat tab and the **Conversations** view use the ⏰ character, which needs an emoji font on Linux. See [Marks drawn as text](known-limits.md#marks-drawn-as-text).
 
@@ -148,7 +162,11 @@ The Agent map's pill counts these tasks along with the conversation's other time
 
 ### Over the message box
 
-When a model makes or changes a task that needs your approval, a card like a permission request appears above the message box on the chat page of the conversation that asked. If the task sends to another existing conversation, the card also appears on that conversation's page. A task that sends elsewhere stays out of the **Agent map** of the conversation that asked. The card asks `Approve the scheduled task #<number> "<name>"?` and identifies the requester with a message such as `This conversation's agent made it. It runs only once you approve it.` If the task's new conversations would run every tool without asking, the card shows the same warning text as the **Approve…** dialog. The warning appears below the line that says who made the task and above the prompt, in a separate box tinted with the theme's warning colour. The card shows the full prompt and the fields **When**, **Next runs**, **Sends to**, **Catch up**, **VS Code closed** and **Expires**. **Next runs** shows the times in both zones if yours differs from the task's. **Sends to** gives the conversation's title when the task sends to the conversation you're viewing; otherwise it uses the same wording as the **Approve…** dialog. Tasks that start new conversations also show **Runs with** and **Allowed without asking**. Other tasks show **Permission mode** only if Agent Tower recorded one.
+When a model makes or changes a task that needs your approval, you see a card on the requesting conversation's chat page. It looks like a permission request and sits above the message box. If the task sends its prompt to another existing conversation, the card also appears on that conversation's page. A task that sends its prompt there or to new conversations stays out of the requesting conversation's **Agent map**.
+
+The card asks `Approve the scheduled task #<number> "<name>"?` and says who made the task, with a message such as `This conversation's agent made it. It runs only once you approve it.` If the task's new conversations would run every tool without asking, a separate box between that message and the task's prompt shows the same warning text as the **Approve…** dialog (see [Approve or reject a model's task](scheduled-tasks-models.md#approve-or-reject-a-models-task)). The box is tinted with the theme's warning colour.
+
+The card shows the full prompt and the fields **When**, **Next runs**, **Sends to**, **Catch up**, **VS Code closed** and **Expires**. **Next runs** shows the times in both zones if yours differs from the task's. When you're viewing the destination conversation, its title appears under **Sends to**; otherwise the field uses the same wording as the **Approve…** dialog. You also see **Runs with** and **Allowed without asking** if the task starts new conversations. For other tasks, the card includes **Permission mode** only if Agent Tower recorded one.
 
 Choose **Approve** or **Reject** for the version shown on the card. See [Approve or reject a model's task](scheduled-tasks-models.md#approve-or-reject-a-models-task) for what each choice does. The card is separate from the conversation. If the conversation has its own approval, question or plan waiting, the card stays hidden until you answer, then reappears. Once the task no longer needs approval, the card disappears.
 
