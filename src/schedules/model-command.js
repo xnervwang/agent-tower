@@ -20,12 +20,11 @@
  * run with a window and one without start the same program whatever either PATH says.
  *
  * The fingerprint: the script, the program, and each argument that is the path of a regular file once resolved against
- * the folder, each by its real path with its SHA-256 (a file over HASH_MAX is refused), read in chunks of CHUNK bytes on
- * the handle it was opened and looked at by, so that a large program the user installed costs no more memory than a
- * chunk and lets the host's event loop run between chunks; only a file of at most COPY_MAX bytes is kept whole, as the
- * text an approval shows. Each entry has the file's identity (stamp: device, inode, size, and change and status-change
- * times in nanoseconds); a file whose identity is the one a known entry gives keeps that entry's hash and is not read
- * again, as a change of its content moves its status-change time, which no one but the system sets. A file of the system
+ * the folder, each by its real path with its SHA-256 (a file over HASH_MAX is refused), read as file-hash.js reads a
+ * command's files, in chunks on the handle it was opened and looked at by, so that a large program the user installed
+ * costs no more memory than a chunk and lets the host's event loop run between chunks; only a file of at most COPY_MAX
+ * bytes is kept whole, as the text an approval shows. Each entry has the file's identity (stamp); a file whose identity
+ * is the one a known entry gives keeps that entry's hash and is not read again. A file of the system
  * is kept by its path alone (exempt): on Linux and macOS one whose owner is not the user and which the user cannot
  * write, nor any folder above it, which no folder of the user's holds either; on Windows one under SystemRoot,
  * ProgramFiles or ProgramFiles(x86). It is read without following a link at its last part, by its real path.
@@ -52,13 +51,12 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const fileHash = require('./file-hash');
 
 const SCRIPT_MAX = 256 * 1024;
 const HASH_MAX = 256 * 1024 * 1024;
 /* The texts kept beside an approval: those of the files of at most this many bytes. */
 const COPY_MAX = 256 * 1024;
-/* The bytes a file is read by at a time for its hash. */
-const CHUNK = 1024 * 1024;
 const LINE_MAX = 4000;
 const SHAPE = 'command-shape: a model\'s command task runs one script file with plain arguments; put the work in a script file and name it first';
 const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/;
@@ -198,49 +196,23 @@ function exemptOf(real, st, { platform = process.platform, uid = typeof process.
   }
 }
 
-/* A file's identity, from its stat read with bigint: while none of it changed, neither did its content. */
-const stampOf = (st) => [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].map(String).join(':');
-
 async function fingerprintOf(files, opts = {}) {
-  const known = new Map();
-  for (const k of Array.isArray(opts.known) ? opts.known : []) {
-    if (!k || typeof k.real !== 'string' || typeof k.stamp !== 'string' || !k.stamp || typeof k.sha256 !== 'string' || !k.sha256) continue;
-    if (!known.has(k.real)) known.set(k.real, new Map());
-    if (!known.get(k.real).has(k.stamp)) known.get(k.real).set(k.stamp, k.sha256);
-  }
+  const known = fileHash.knownOf(opts.known);
   const fingerprint = [], texts = {};
   for (const real of files) {
-    let fh = null;
+    let r;
     try {
-      fh = await fs.promises.open(real, fs.constants.O_RDONLY | NOFOLLOW);
-      const st = await fh.stat({ bigint: true });
-      if (!st.isFile()) return refuse(`command-files: ${real} is not a regular file`);
-      const size = Number(st.size);
-      const entry = { real, size, mtime: Number(st.mtimeMs), stamp: stampOf(st) };
-      if (exemptOf(real, { uid: Number(st.uid) }, opts)) { fingerprint.push(Object.assign(entry, { sha256: null, exempt: true })); continue; }
-      const same = known.has(real) ? known.get(real).get(entry.stamp) : undefined;
-      if (same) { fingerprint.push(Object.assign(entry, { sha256: same, exempt: false })); continue; }
-      if (size > HASH_MAX) return refuse(`command-files: ${real} is larger than ${HASH_MAX / 1024 / 1024} MB, too large to fingerprint`);
-      const hash = crypto.createHash('sha256');
-      const chunk = Buffer.allocUnsafe(Math.max(1, Math.min(CHUNK, size)));
-      let whole = size <= COPY_MAX ? [] : null;
-      let at = 0;
-      while (at < size) {
-        const { bytesRead } = await fh.read(chunk, 0, Math.min(chunk.length, size - at), at);
-        if (!bytesRead) break;
-        hash.update(chunk.subarray(0, bytesRead));
-        if (whole) whole.push(Buffer.from(chunk.subarray(0, bytesRead)));
-        at += bytesRead;
-      }
-      fingerprint.push(Object.assign(entry, { size: at, sha256: hash.digest('hex'), exempt: false }));
-      const read = whole ? Buffer.concat(whole) : null;
-      whole = null;
-      if (read && !read.includes(0)) {
-        try { texts[real] = new TextDecoder('utf-8', { fatal: true }).decode(read); } catch (_) { /* not text: kept by its hash alone */ }
-      }
-    } catch (e) {
-      return refuse(`command-files: ${real} cannot be read: ${(e && e.code) || e}`);
-    } finally { if (fh) { try { await fh.close(); } catch (_) { /* closed */ } } }
+      r = await fileHash.hashFile(real, { max: HASH_MAX, keep: COPY_MAX, known, skip: (st) => exemptOf(real, { uid: Number(st.uid) }, opts) });
+    } catch (e) { return refuse(`command-files: ${real} cannot be read: ${(e && e.code) || e}`); }
+    if (r.why === 'not-a-file') return refuse(`command-files: ${real} is not a regular file`);
+    if (r.why === 'unreadable') return refuse(`command-files: ${real} cannot be read: ${(r.error && r.error.code) || r.error}`);
+    if (r.why === 'too-large') return refuse(`command-files: ${real} is larger than ${HASH_MAX / 1024 / 1024} MB, too large to fingerprint`);
+    const entry = { real, size: r.size, mtime: Math.round(r.mtimeMs), stamp: r.stamp };
+    if (r.why === 'skipped') { fingerprint.push(Object.assign(entry, { sha256: null, exempt: true })); continue; }
+    fingerprint.push(Object.assign(entry, { sha256: r.sha256, exempt: false }));
+    if (r.text && !r.text.includes(0)) {
+      try { texts[real] = new TextDecoder('utf-8', { fatal: true }).decode(r.text); } catch (_) { /* not text: kept by its hash alone */ }
+    }
   }
   return { fingerprint, texts };
 }
@@ -334,4 +306,4 @@ function diffOf(was, now, { context = 3, max = 400 } = {}) {
   return out.slice(0, max);
 }
 
-module.exports = { shapeOf, programOf, filesOf, fingerprintOf, exemptOf, keyOf, changeOf, argvOf, hashOf, proposalOf, saveCopies, readCopies, diffOf, SHAPE, SCRIPT_MAX, HASH_MAX, COPY_MAX, CHUNK, LINE_MAX };
+module.exports = { shapeOf, programOf, filesOf, fingerprintOf, exemptOf, keyOf, changeOf, argvOf, hashOf, proposalOf, saveCopies, readCopies, diffOf, SHAPE, SCRIPT_MAX, HASH_MAX, COPY_MAX, CHUNK: fileHash.CHUNK, LINE_MAX };
