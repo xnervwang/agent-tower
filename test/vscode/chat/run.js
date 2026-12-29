@@ -3353,7 +3353,7 @@ async function main() {
             check(!!menuRows && JSON.stringify(menuRows.filter((a) => a !== 'fork')) === '["rewind","rewind-session"]',
               "once the turn ends the message's Fork or rewind menu has Rewind to here, then Rewind session to here, as OpenCode lists Revert, then Revert (keep files)", menuRows);
             await shot('17a-rewind-menu', { features: ['rewind menu'],
-              expect: 'Under the user message "Use the write tool to create a file named rewind-me.txt…" its Fork or rewind menu is open: Fork session from here, a line, then Rewind to here and Rewind session to here.',
+              expect: 'Under the user message "Use the write tool to create a file named rewind-me.txt…" its Fork or rewind menu is open: Rewind to here, then Rewind session to here, with Fork session from here and a line over them where the conversation forks from a message.',
               part: '#workbench\\.parts\\.editor' });
             await pickRow('rewind');
             const asking = await until(dialog, 30000);
