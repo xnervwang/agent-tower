@@ -33,7 +33,8 @@
  *
  * The parameters (the same for every agent; Codex's tools also take `thread`):
  *   create   name, prompt, one of every_minutes, cron and at (YYYY-MM-DDTHH:MM in tz), tz, catch_up,
- *            expires_in_days (more than 0, at most MAX_DAYS; seven when left out), max_run_minutes; and where it sends:
+ *            expires_in_days (days from the request, more than 0 and at most MAX_DAYS, or 0 for no end; no end when
+ *            left out), max_run_minutes; and where it sends:
  *            to (a conversation's key, <source id>:<session id>, as the messages list gives it), or new_in (an absolute
  *            folder) with agent (a source id or engine id; the asking conversation's when left out) and temporary;
  *            command for a task that runs one (the path of a script file, then plain arguments,
@@ -68,8 +69,10 @@ const MAX_AGE_MS = 60e3;
 const LEFT_MS = 2 * 60e3;
 const POLL_MS = 2000;
 const SWEEP_MS = 60e3;
-/* The longest a model's task may say it lasts. */
-const MAX_DAYS = 30;
+/* The most days a model's task may say it lasts. A task's life has no limit; this only keeps its end a date that every
+   reader of it here takes: of a four-digit year, as toISOString() writes years up to 9999, and far inside what a
+   JavaScript Date holds, past which toISOString() and the time formats throw. */
+const MAX_DAYS = 1e6;
 const DAY_MS = 24 * 3600e3;
 /* The parameters each op takes, besides Codex's `thread`. */
 const SCHEDULE_PARAMS = Object.freeze(['every_minutes', 'cron', 'at']);
@@ -115,10 +118,12 @@ function fieldsOf(call, op, { now, zone }) {
     if (typeof call.catch_up !== 'boolean') return { refused: 'catch_up: it is true or false' };
     out.catchUp = call.catch_up;
   }
+  /* 0 days: no end, which in an update takes the task's end away. */
   if (given(call, 'expires_in_days')) {
     const d = call.expires_in_days;
-    if (typeof d !== 'number' || !(d > 0) || d > MAX_DAYS) return { refused: `expiry: expires_in_days is more than 0 and at most ${MAX_DAYS}` };
-    out.expiresAt = now() + Math.round(d * DAY_MS);
+    if (d === 0) out.expiresAt = null;
+    else if (typeof d !== 'number' || !(d > 0) || d > MAX_DAYS) return { refused: `expiry: expires_in_days is a number of days more than 0 and at most ${MAX_DAYS}, or 0 for no end` };
+    else out.expiresAt = now() + Math.round(d * DAY_MS);
   }
   if (given(call, 'max_run_minutes')) out.maxRunMinutes = call.max_run_minutes;
   /* A task that runs a command: its line, folder and time limit (out.command, which the host fills in), and when its

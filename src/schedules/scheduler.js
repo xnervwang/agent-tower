@@ -98,9 +98,9 @@
  * of a task's target takes `permission` and `trust` as its new task does. A model is held to more (MODEL_LIMITS),
  * counted by the conversation that asked, whatever its tasks send to: they run at most every minMinutes; a conversation
  * has at most perConversation of its own that may still run (any but those ended, cancelled or stopped at its request);
- * one ends after seven days (MODEL_EXPIRY_MS) unless it names a later or sooner instant, never never; USERS_ONLY are the
- * user's fields, which the host fills in for it. A model lists, changes and deletes only the tasks its conversation made
- * or that send to it, and to it any other task is not there.
+ * one has no end unless it names an instant still to come, and its change may take the end away (expiresAt null);
+ * USERS_ONLY are the user's fields, which the host fills in for it. A model lists, changes and deletes only the tasks
+ * its conversation made or that send to it, and to it any other task is not there.
  * Its delete of a task its conversation made removes the task as the user's Delete does. Its delete of one that only
  * sends to it (as one the user made does) stops it instead: an active or waiting task is paused (pausedReason `model`),
  * its state's `ask` ({ by, at, from }: the conversation that asked, when, and the status it had) saying that the user is
@@ -263,8 +263,6 @@ const RAN = Object.freeze(['done', 'failed', 'timeout', 'unknown']);
 const PAUSE_AT_ONCE = Object.freeze(['target-gone', 'permission-widened', 'folder-changed', 'untrusted']);
 const MAX_RUN_MINUTES = 24 * 60;
 const DEFAULT_RUN_MINUTES = 120;
-/* How long a model's task lasts unless it says otherwise. */
-const MODEL_EXPIRY_MS = 7 * 24 * 3600e3;
 /* What a model's tasks are held to. A cron line's times are looked at over horizonDays from now, at most horizonSlots of
    them, for two closer than minMinutes. */
 const MODEL_LIMITS = Object.freeze({ minMinutes: 5, perConversation: 5, horizonDays: 8, horizonSlots: 3000 });
@@ -1413,8 +1411,8 @@ function createScheduler(deps = {}) {
     const given = USERS_ONLY.filter((f) => f in src);
     return given.length ? `not-yours: only the user sets ${given.join(', ')}` : '';
   };
-  const expiryFault = (src) => ('expiresAt' in src && !(Number.isFinite(src.expiresAt) && src.expiresAt > now())
-    ? 'expiry: a model\'s task ends at an instant still to come; leave expiresAt out for it to end in seven days' : '');
+  const expiryFault = (src) => ('expiresAt' in src && src.expiresAt !== null && !(Number.isFinite(src.expiresAt) && src.expiresAt > now())
+    ? 'expiry: a model\'s task ends at an instant still to come, or has no end (expiresAt null or left out)' : '');
   /* Why a model's task may not have `target`, or '': one that starts new conversations while those are turned off. */
   const targetFault = (target) => (startsNew(target) && store.enabled().newConversations !== true ? NEW_OFF : '');
   /* What the host found for a model's target, kept in the user's fields of its task. */
@@ -1495,7 +1493,7 @@ function createScheduler(deps = {}) {
     /* A model's task keeps what the host found of its target, in the user's fields. */
     const found = model ? foundOf(by) : {};
     /* It runs while VS Code is closed unless told otherwise, where the host can do what it does then. */
-    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: closedOk(src.target && typeof src.target === 'object' ? src.target : null), maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: model ? now() + MODEL_EXPIRY_MS : null,
+    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: closedOk(src.target && typeof src.target === 'object' ? src.target : null), maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: null,
       permission: { recorded: '' } }, src, found));
     if (fields.refused) return fields;
     for (const k of ['name', 'prompt', 'target', 'schedule', 'tz']) if (!(k in fields)) return refuse(`a task needs its ${k}`);
@@ -1571,7 +1569,7 @@ function createScheduler(deps = {}) {
     const given = Object.assign({}, src);
     for (const k of ['prompt', 'kind', 'needs']) delete given[k];
     const found = model ? foundOf(by) : {};
-    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: true, maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: model ? now() + MODEL_EXPIRY_MS : null, permission: { recorded: '' } },
+    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: true, maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: null, permission: { recorded: '' } },
       given, found, { target, command: Object.assign({}, src.command, { origin: model ? 'model' : 'user' }) }));
     if (fields.refused) return fields;
     for (const k of ['name', 'command', 'schedule', 'tz']) if (!(k in fields)) return refuse(`a task needs its ${k}`);
@@ -2062,4 +2060,4 @@ function createScheduler(deps = {}) {
   };
 }
 
-module.exports = { createScheduler, summaryOf, stubDispatch, LIMITS, STATUSES, BEHAVIOR, PATCHABLE, PAUSE_AT_ONCE, MODEL_EXPIRY_MS, MODEL_LIMITS, USERS_ONLY, WAKE_WHEN, NOTE_MAX, NEW_OFF };
+module.exports = { createScheduler, summaryOf, stubDispatch, LIMITS, STATUSES, BEHAVIOR, PATCHABLE, PAUSE_AT_ONCE, MODEL_LIMITS, USERS_ONLY, WAKE_WHEN, NOTE_MAX, NEW_OFF };
