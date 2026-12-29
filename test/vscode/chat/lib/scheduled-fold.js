@@ -91,7 +91,8 @@ async function run(t) {
     if (!check(!!here, `${NAME}: the window has a folder`, here)) return;
     put('here1', 'Here first', here);
     put('here2', 'Here second', here);
-    put('here3', 'Here as recorded', prof.folder);
+    /* A short name, which a 260 px view shows whole beside the task's number. */
+    put('here3', 'Here third', prof.folder);
     put('a1', 'Alpha unseen', ra, { runs: [at - 7200e3, at - 3600e3] });
     put('a2', 'Alpha asked', ra, { state: { status: 'pending' }, model: true });
     put('a3', 'Alpha stopped', ra, { state: { status: 'paused', pausedReason: 'failures: credentials', failures: { class: 'credentials', count: 3 } } });
