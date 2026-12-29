@@ -219,6 +219,8 @@ function scheduledOf(items) {
  *   goesOn(id)                    optional: whether the conversation goes on with no page of it in this window, as
  *                                 one in the conversation host does. Its last page closing then lets go of it here and
  *                                 leaves a running turn running; without it, that turn is stopped
+ *   hosted()                      optional: whether the conversations run in the conversation host, where letting go
+ *                                 of one here leaves its program running (abortsOnClose)
  *   unshownMs                     optional: how long a conversation opened with no page (openUnshown) and given no
  *                                 message stays open here when it goes on without a page; UNSHOWN_MS by default
  *   sameConversation(a, b)        optional: whether session objects `a` and `b` stand for one conversation object of
@@ -236,6 +238,7 @@ function createSessionManager(deps) {
   const fire = (id) => changed.fire({ sessionId: id });
   const unshownMs = deps.unshownMs > 0 ? deps.unshownMs : UNSHOWN_MS;
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
+  const hosted = () => { try { return typeof deps.hosted === 'function' && deps.hosted() === true; } catch (_) { return false; } };
   const looking = (id) => { try { return deps.isLooking ? deps.isLooking(id) === true : false; } catch (_) { return false; } };
   const wasUnseen = (id) => { try { return typeof deps.unseen === 'function' && deps.unseen(id) === true; } catch (_) { return false; } };
 
@@ -791,7 +794,7 @@ function createSessionManager(deps) {
       if (e.panels.size) return;
       let goesOn = false;
       try { goesOn = typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { goesOn = false; }
-      close(id, { abort: !goesOn && abortsOnClose(e.conversation), goesOn, why: 'its tab was closed before it started on the message' });
+      close(id, { abort: !goesOn && abortsOnClose(e.conversation, { hosted: hosted() }), goesOn, why: 'its tab was closed before it started on the message' });
     },
     panelOf(id) { const e = entries.get(id); return e && e.panels.size ? [...e.panels][e.panels.size - 1] : null; },
     seen(id) { const e = entries.get(id); if (e && e.unseen) { e.unseen = false; fire(id); } },
@@ -849,10 +852,12 @@ function createSessionManager(deps) {
 }
 
 /* Whether closing conversation `c` here, where nothing keeps it going, stops its turn first. Not while a Claude Code
-   question waits for the user: Claude Code's panel stops the program then without answering for the user, and the
-   question is offered again once the conversation is opened (src/engines/claude/conversation.js dispose). */
-function abortsOnClose(c) {
-  return !(c && c.engine === 'claude' && c.status === 'waiting' && c.waitingKind === 'question');
+   question waits for the user with no conversation host: Claude Code's panel stops the program then without answering
+   for the user, and the question is offered again once the conversation is opened (src/engines/claude/conversation.js
+   dispose). In the host (`hosted`), as for a temporary conversation there, letting go of it here leaves the program
+   running and the question waiting, so the turn is stopped, which ends the wait. */
+function abortsOnClose(c, { hosted = false } = {}) {
+  return hosted || !(c && c.engine === 'claude' && c.status === 'waiting' && c.waitingKind === 'question');
 }
 
 module.exports = { createSessionManager, subscribe, historyFrom, validId, emitter, stateOfInfo, abortsOnClose, SESSION_ID, UNSHOWN_MS };
