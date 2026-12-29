@@ -350,7 +350,10 @@ function page({ agent = 'Claude Code', items = [], ended = true, acts = true } =
     ...items.map((it, i) => ({ item: { ...it, id: `r${i}`, turn: 't1' } }))];
   const nodes = new Map(ordered.map((e) => [e.item.id, e]));
   const posted = [];
+  /* The line's words are what these checks read; that it is drawn in place, its links kept, is
+     streaming-keeps-nodes.test.js's to check, on a DOM that keep-drawn.js can work on. */
   const ctx = { document: doc, O, AGENT: agent, ordered, endedTurns: new Set(ended ? ['t0', 't1'] : ['t0']), figuresHost: () => host,
+    window: { KeepDrawn: { keep: (parent, next) => parent.replaceChildren(...next) } },
     el: (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
     api: { postMessage: (m) => posted.push(JSON.parse(JSON.stringify(m))) } };
   vmod.runInNewContext(`${PAGE.slice(from, to)}\nthis.paintSkills = paintSkills; this.paintSkillsOf = paintSkillsOf;`, ctx);

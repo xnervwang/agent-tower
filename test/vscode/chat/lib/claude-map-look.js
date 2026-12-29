@@ -21,10 +21,13 @@
  *     colour, and its other calls ending Not run, Declined, Blocked, Not delivered and Withheld, each a pill, the
  *     blocked and undelivered ones after a dot of the warning mark (--cc-warning-mark), the others after a ring.
  * In the dark theme, the chat's group narrowed so that its page is 262px wide: the narrow box lifts the pill after the
- * model's name ('agents-up') or squeezes it to its diagram mark, its dot and its count ('agents'). The layout, the
- * theme and the tab are put back as they were.
+ * model's name ('agents-up') or squeezes it to its diagram mark, its dot and its count ('agents'). Last, with an update
+ * every 16 ms as a streaming turn posts them, a press held 100 ms on a running command's count of more lines and Open
+ * in editor, on the pill's words and on the back arrow and Close of a running subagent's details each clicks what it is
+ * on (lib/press-while-streaming.js). The layout, the theme and the tab are put back as they were.
  */
 const MAP_DIALOG = require('./map-dialog');
+const STREAMING = require('./press-while-streaming');
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
 const { widthTo } = require('./editor-room');
@@ -232,6 +235,12 @@ async function run(t) {
     else check(!!n.mark && !n.mark.shown && !!n.rest && n.rest.shown, 'not squeezed, its words stay whole and no mark shows', { mark: n.mark, rest: n.rest });
     await shot('claude-map-look-04-narrow', { features: ['claude-map-look'], part: kit.EDITOR,
       expect: `A Claude Code chat tab narrowed to a strip ${NARROW}px wide in a dark theme, an empty group beside it; under the message box the pill of the agent map either on the line of the model's name reading "2 tasks" after a green three-dot mark, or squeezed to a small diagram of three linked boxes, the green three-dot mark and "2". Not: the pill cut short with an ellipsis, a pill that reads "2 tasks" beside a diagram mark.` });
+
+    // Last, as it leaves its rows and map on the page: presses held 100 ms on what each update draws again, with an
+    // update every 16 ms (lib/press-while-streaming.js).
+    await single();
+    await pointerAway(page, c.f, until);
+    await STREAMING.run(t, c);
   } finally {
     await single().catch(() => {});
     c.open(RUN.end, 'completed');

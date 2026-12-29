@@ -10021,15 +10021,18 @@
         api.postMessage({ type: 'openFile', path: a.dataset.path || '', line: 0, col: 0 });
       });
     }
-    line.replaceChildren(el('span', 'reply-skills-label', 'Skills:'));
+    const parts = [el('span', 'reply-skills-label', 'Skills:')];
     skills.forEach((s, i) => {
       const one = el('span', 'reply-skill');
       const name = el(s.file ? 'a' : 'span', 'reply-skill-name', s.name);
       if (s.file) { name.href = '#'; name.dataset.path = s.file; name.title = s.file; }
       one.append(name);
       if (i < skills.length - 1) one.append(el('span', 'reply-skills-dot', '\u00b7'));
-      line.append(document.createTextNode(' '), one);
+      parts.push(document.createTextNode(' '), one);
     });
+    /* Drawn in place (keep-drawn.js): an update that brings a call of the ended turn, as a subagent it left running
+       works on, leaves the links the pointer may be pressing on; the line's listener takes their clicks. */
+    window.KeepDrawn.keep(line, parts);
     if (line.parentNode !== host.acts) host.acts.append(line);
     skillLines.set(turn, line);
   }
@@ -15834,21 +15837,20 @@
     const failures = AGENT === 'Claude Code' ? C.mapFailures(m, lastAskedAt()) : 0;
     const dot = C.mapDot(m, inTurn, failures, AGENT) || 'working';
     bgEl.dataset.dot = dot;
-    bgSum.textContent = C.mapSummary(m, AGENT, inTurn, failures);
-    /* A Claude Code page counts its work over Claude Code's own count (agent-map-detail.js). */
-    if (AGENT === 'Claude Code' && MX) bgSum.textContent = MX.pillWords(m, inTurn, failures);
+    /* The pill's words; a Claude Code page counts its work over Claude Code's own count (agent-map-detail.js). */
+    const words = AGENT === 'Claude Code' && MX ? MX.pillWords(m, inTurn, failures) : C.mapSummary(m, AGENT, inTurn, failures);
+    let shown = [document.createTextNode(words)];
     /* The whole line too, which a narrow pill cuts short; on a Claude Code page, worded as the Claude Code panel words it
        where it says something of the work. A Codex page (CT) keeps its words. */
     const said = AGENT === 'Claude Code' ? C.claudePillTip(m, failures) || (MS && dot === 'idle' ? MS.idleTip(m) : PILL_TITLE[dot]) : PILL_TITLE[dot];
     /* On a Claude Code page, as on the panel's pill, the subagents that failed before your last message come first in
        the hover once none of them runs (claude-map-states.js failedEarlier()). */
     const tip = MS ? MS.failedEarlier(m, said, failures) : said;
-    bgSum.title = `${bgSum.textContent}\n${tip}`;
+    bgSum.title = `${words}\n${tip}`;
     /* With claude-map-look.js, the hover text is the sentence alone, as on the Claude Code panel; and a Claude Code
        page's words are in parts behind the diagram mark, which a squeezed footer shows with the count alone
        (claude-map-look.css), while the whole line is the pill's name. */
     if (ML) {
-      const words = bgSum.textContent;
       bgSum.title = ML.pillTip(tip);
       if (AGENT === 'Claude Code') {
         const p = ML.pillParts(words);
@@ -15858,7 +15860,7 @@
         line.append(p.count, rest, p.tail);
         const mark = el('span', 'bg-mark');
         mark.setAttribute('aria-hidden', 'true');
-        bgSum.replaceChildren(mark, line);
+        shown = [mark, line];
         bgSum.setAttribute('aria-label', `${words} · ${tip}`);
       }
     }
@@ -15866,9 +15868,12 @@
        own, the pill also carries its words without them, which the row under the box shows instead where the longer
        ones would move it (#tools data-turn-off: composer-fit.js, codex-chrome.js and .css). */
     if (CH && inTurn > 0 && !solo && !bgEl.hasAttribute('data-turn-only')) {
-      const words = bgSum.textContent, own = C.mapSummary(m, AGENT, 0, failures);
-      if (own !== words) bgSum.replaceChildren(el('span', 'cx-pill-all', words), el('span', 'cx-pill-own', own));
+      const own = C.mapSummary(m, AGENT, 0, failures);
+      if (own !== words) shown = [el('span', 'cx-pill-all', words), el('span', 'cx-pill-own', own)];
     }
+    /* The words are drawn in place (keep-drawn.js), so that a press on them still clicks the pill while the map changes
+       with each update. */
+    window.KeepDrawn.keep(bgSum, shown);
     if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);
     const was = bgList.querySelector('.map-body');
     /* The list keeps where it was scrolled to while a subagent's details show, and the details start at their top. */
@@ -15882,12 +15887,15 @@
     for (const d of bgList.querySelectorAll('details.map-sub-fold')) {
       if (d.open) { unfolded.add(d.dataset.key); unfolded.delete(`${d.dataset.key}:shut`); } else { unfolded.delete(d.dataset.key); unfolded.add(`${d.dataset.key}:shut`); }
     }
-    bgList.replaceChildren(mapDialog(m));
+    /* Drawn in place (keep-drawn.js): the cards, their buttons and the focus stay where they are, so that a press on a
+       Stop or a card while a turn streams, each update drawing the map again, still clicks it; its clicks are taken by
+       bgList's listener (onMapClick). */
+    window.KeepDrawn.keep(bgList, [mapDialog(m)]);
     const body = bgList.querySelector('.map-body');
     if (body) body.scrollTop = scrolled;
     const output = bgList.querySelector('pre.map-out-text');
     if (output && outAtEnd) output.scrollTop = output.scrollHeight;
-    if (focused) bgList.querySelector('.map-dialog').focus();
+    if (focused && !bgList.contains(document.activeElement)) bgList.querySelector('.map-dialog').focus();
     snapMap();
   }
   /* The dialog, centred by flex, can sit a fraction of a pixel off, which blurs its edges and its words: a Codex page
