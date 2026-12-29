@@ -123,9 +123,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       { schedule: { type: 'cron', cron: '0 9 * * 1-5' }, name: 'N', prompt: 'P', tz: 'UTC', catchUp: false, expiresAt: 1000 + 2 * 86400e3, maxRunMinutes: 30 }, 'the parameters become the scheduler\'s fields');
     eq(requests.fieldsOf({ name: 'N', prompt: 'P', at: '2026-12-24T09:00' }, 'create', { now, zone: 'Europe/Paris' }).tz, 'Europe/Paris', 'a create that names no zone takes the reader\'s');
     const why = (call, op = 'create') => String(requests.fieldsOf(call, op, { now, zone: 'UTC' }).refused || '').split(':')[0];
-    eq([why({ name: 'N', prompt: 'P' }), why({ name: 'N', prompt: 'P', every_minutes: 10, cron: '* * * * *' }), why({ name: 'N', prompt: 'P', every_minutes: 10, expires_in_days: 31 }),
+    eq([why({ name: 'N', prompt: 'P' }), why({ name: 'N', prompt: 'P', every_minutes: 10, cron: '* * * * *' }), why({ name: 'N', prompt: 'P', every_minutes: 10, expires_in_days: -1 }),
       why({ name: 'N', prompt: 'P', every_minutes: 10, target: 'x' }), why({ name: 'N', prompt: 'P', every_minutes: 10, permission: 'x' }), why({ prompt: 'P', every_minutes: 10 })],
-    ['schedule', 'schedule', 'expiry', 'unknown', 'unknown', 'name'], 'no schedule, two of them, too long a life, a target, a permission or no name is refused');
+    ['schedule', 'schedule', 'expiry', 'unknown', 'unknown', 'name'], 'no schedule, two of them, a life of fewer than no days, a target, a permission or no name is refused');
     eq(requests.fieldsOf({ id: 'abcdef012345', prompt: 'Q', thread: 'x' }, 'update', { now, zone: '' }), { prompt: 'Q' }, 'an update gives only what it changes; Codex\'s thread is no field');
   }
 

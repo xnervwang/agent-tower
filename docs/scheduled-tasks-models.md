@@ -14,7 +14,7 @@ A task the model creates is held to these limits:
 
 - It runs at most once every 5 minutes.
 - In each conversation, up to 5 of the model's tasks can be active, paused or waiting for your approval at one time. Rejecting a task cancels it. Ended and cancelled tasks don't count.
-- By default, a task expires 7 days after the model requests it. Time spent waiting for your approval counts. The model can choose any number of days greater than 0 and up to 30. If it specifies a duration when it updates the task, that period starts at the time of the update.
+- A task has no end date by default. The model can set `expires_in_days` to any positive number of days up to 1,000,000, including fractions. The period starts with the request or update that sets it and includes time waiting for your approval. `0` means no end date and removes an existing one in an update. Changing the end date creates a revision that waits for your approval. When the end date passes, the task is marked **Expired** and won't run again.
 - A prompt task's run times out after two hours unless the model sets a time limit from 1 minute to 24 hours. A [command task](#a-command-the-model-asks-for) has a time limit of its own.
 
 The model can list, change or delete only tasks its conversation created or tasks that send their runs to that conversation. It cannot start a run itself. [When the model deletes a task](#when-the-model-deletes-a-task), the result depends on who created it.
@@ -134,7 +134,7 @@ If the task's new conversations would run every tool without asking, **Approveâ€
 | **Runs with** | Only for tasks that start new conversations, for example `Claude Code's own default model, effort and permission mode` |
 | **Allowed without asking** | Only for tasks that start new conversations. The warning dialog says `Every tool`. An information dialog can say `No more than acceptEdits allows; a run whose new conversation would allow more pauses the task` |
 | **When** | The run times and time zone |
-| **Ends** | The end date |
+| **Ends** | The end date and time in UTC, or `never` |
 | **Asked for by** | The conversation that asked, such as `the model of "Supervisor" (Claude Code)`, followed by `, the conversation it sends to` if the task sends to the conversation that asked |
 | **Revision** | The version number |
 | **Prompt** | The full prompt |

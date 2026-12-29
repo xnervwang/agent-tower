@@ -12,13 +12,14 @@
  * a task that runs `./check.sh --since 1d` every hour and wakes B every time.
  *
  * - The request is submitted and waits for approval: the host keeps the command as the model's, needing a build that runs
- *   a model's command and wakes a conversation, and B as running every tool without asking (permission.unasked).
+ *   a model's command and wakes a conversation, and B as running every tool without asking (permission.unasked). It
+ *   names no end (expires_in_days) and has none.
  * - A's chat page shows a card for it: the warning that B runs every tool without asking; what runs, each part as given,
  *   the program the script's #! names first (cmd.exe on Windows), then the script and its arguments; its folder, time
- *   limit and files; where its result goes; the script whole; the notes on what an approval holds; Approve live once
- *   those were read. Pictures of the card.
+ *   limit and files; where its result goes; Expires Never; the script whole; the notes on what an approval holds;
+ *   Approve live once those were read. Pictures of the card.
  * - Approve… in the view shows a warning's dialog naming the task, with the warning first, what runs, its folder and
- *   files, and the notes, and the buttons Approve and Show Script; Show Script opens the script whole in an editor, and
+ *   files, the notes and `Ends: never`, and the buttons Approve and Show Script; Show Script opens the script whole in an editor, and
  *   the dialog comes back; Approve makes the task active, the host keeping the program by its real path, the files'
  *   fingerprint (the script by its SHA-256, the program as a file of the system) and the command's hash, and a copy of
  *   the script beside the task.
@@ -104,6 +105,7 @@ async function run(t) {
       && task.createdBy && task.createdBy.key === `opencode:${a.id}`,
     `${NAME}: the host keeps the command as the model's, waking B every time, needing a build that runs a model's command, waiting for approval`, task);
     check(!!task.permission && task.permission.unasked === true, `${NAME}: B runs every tool without asking, which the task keeps`, task.permission);
+    check(task.expiresAt === null, `${NAME}: asked for with no expires_in_days, the task has no end`, task.expiresAt);
 
     // C2. A's card.
     const program = WIN ? '' : fs.realpathSync.native('/bin/sh');
@@ -124,6 +126,7 @@ async function run(t) {
       `${NAME}: and the script whole, its line ends as such`, card && card.scripts);
     check(!!card && card.notes.includes(NOTES.limits) && card.notes.includes(WIN ? NOTES.envWin : NOTES.env) && !!card.facts['Its result goes to'],
       `${NAME}: with the notes on what an approval holds, and where its result goes`, card && { notes: card.notes, to: card.facts['Its result goes to'] });
+    check(!!card && card.facts.Expires === 'Never', `${NAME}: Expires on the card says Never`, card && card.facts.Expires);
     await k.toastsAway();
     await shot('scheduled-model-command-00-card', { on: w.page, features: FEATURES, part: EDITOR,
       expect: `An OpenCode chat tab; over its message box a card like a permission request: "Approve the scheduled task #1 "${TASK}"?", "This conversation's agent made it. It runs only once you approve it.", `
@@ -153,13 +156,13 @@ async function run(t) {
     check(!!d1 && d1.message === `Approve the scheduled task ${label}?` && buttons(d1) === '["Approve","Show Script"]'
       && lines[0] === WAKE_UNASKED_APPROVE && lines.includes('Runs, each part as given, through no shell:') && lines.includes(`  4. ${JSON.stringify(WIN ? '/c' : '1d')}`)
       && lines.includes(`  ${WIN ? 5 : 2}. "${real}"`) && lines.includes(`In: ${task.command.cwd}`) && lines.includes('Its files:') && lines.some((l) => l.startsWith(`  ${real}: `)) && lines.includes(NOTES.limits)
-      && lines.includes('Message before the result:') && lines.includes(NOTE),
-    `${NAME}: Approve… shows a dialog naming the task, the warning first, what runs, each part as given, its folder, files and notes, with Approve and Show Script`, d1);
+      && lines.includes('Message before the result:') && lines.includes(NOTE) && lines.includes('Ends: never'),
+    `${NAME}: Approve… shows a dialog naming the task, the warning first, what runs, each part as given, its folder, files and notes, that it never ends, with Approve and Show Script`, d1);
     if (d1) {
       await shot('scheduled-model-command-02-dialog', { on: w.page, features: FEATURES,
         expect: `A modal dialog over the window with a warning icon: "Approve the scheduled task ${label}?", then "The conversation it wakes runs every tool without asking: ...", `
           + '"Runs, each part as given, through no shell:" with the numbered parts in quotes, "In: <the folder>", "Time limit: 30 minutes", "Wakes every time", "Its files:" with the script and the program, '
-          + 'the notes, "Its result goes to: <B\'s title> (OpenCode)", When, Ends, Asked for by, Revision, "Message before the result:" and the message; the buttons Approve, Show Script and Cancel. Nothing cut off.' });
+          + 'the notes, "Its result goes to: <B\'s title> (OpenCode)", When, "Ends: never", Asked for by, Revision, "Message before the result:" and the message; the buttons Approve, Show Script and Cancel. Nothing cut off.' });
       await k.pressDialog('Show Script');
     }
     const doc = await shownDoc((e) => e.text.replace(/\r\n/g, '\n') === SCRIPT.replace(/\r\n/g, '\n'));
