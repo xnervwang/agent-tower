@@ -94,6 +94,8 @@ const FORM_LOOK = Object.freeze({
 const UNASKED = Object.freeze({ message: /^".+" runs its conversations without asking$/, detail: /^Its new conversations run every tool without asking: /, button: 'Create Anyway' });
 /* The same for a command whose result wakes a conversation that runs every tool without asking. */
 const WAKE_UNASKED = Object.freeze({ message: /^".+" wakes a conversation that runs without asking$/, detail: /^The conversation it wakes runs every tool without asking: /, button: 'Save Anyway' });
+/* And for one whose result starts new conversations that do. */
+const WAKE_NEW_UNASKED = Object.freeze({ message: /^".+" wakes new conversations that run without asking$/, detail: /^Its new conversations run every tool without asking: .*what the command prints goes to it/, button: 'Save Anyway' });
 
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -404,8 +406,12 @@ function kit(w, t, prof) {
     if (d.line !== undefined) await f.fill('#line', d.line);
     if (d.cwd !== undefined) await f.fill('#cwd', d.cwd);
     if (d.timeout !== undefined) await f.fill('#timeout', String(d.timeout));
-    /* Whom its result wakes: the conversation of session id `wake`, when, and the message before the result. */
-    if (d.wake) {
+    /* Whom its result wakes: the conversation of session id `wake`, or a new one each time ('new', 'new-temp') of agent
+       `engine`, when, and the message before the result. */
+    if (d.wake === 'new' || d.wake === 'new-temp') {
+      await f.selectOption('#wake', d.wake);
+      if (d.engine) await f.selectOption('#engine', d.engine).catch(() => {});
+    } else if (d.wake) {
       const woke = await f.evaluate((id) => {
         const s = document.getElementById('wake');
         const o = [...s.options].find((x) => x.value.endsWith(`\n${id}`));
@@ -468,7 +474,8 @@ function kit(w, t, prof) {
     return { asked, closed };
   };
   /* Presses Create or Save, and answers Save Anyway when VS Code asks to confirm that the conversation a command wakes
-     runs every tool without asking (WAKE_UNASKED): { asked, closed } as saveAsked() gives them. */
+     runs every tool without asking (WAKE_UNASKED, or WAKE_NEW_UNASKED for new ones): { asked, closed } as saveAsked()
+     gives them. */
   k.saveWake = async (f, label) => {
     await f.click('#save');
     let asked = null;
@@ -540,4 +547,4 @@ function kit(w, t, prof) {
   return k;
 }
 
-module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, CONTAINER, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, UNASKED, WAKE_UNASKED, ROOT };
+module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, CONTAINER, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, UNASKED, WAKE_UNASKED, WAKE_NEW_UNASKED, ROOT };
