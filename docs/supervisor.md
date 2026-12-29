@@ -226,6 +226,8 @@ You must have typed in the supervisor's conversation in the last 30 minutes for 
 
 When you ask to archive conversations, a conversation that's already in **Archived sessions** stays there, and the supervisor is told it's archived already.
 
+The supervisor may suggest archiving conversations it leads once their work is done. It gives you a reason for each and archives only the ones you agree to archive when you reply in the supervisor's conversation.
+
 ### Model and effort changes
 
 When you ask a supervisor to change a Claude Code conversation's model, the change applies only to that conversation and leaves Claude Code's user settings and the starting model for new conversations unchanged. When you ask a supervisor to change a Claude Code conversation's effort, only that conversation uses the new effort; Claude Code keeps its default effort for new conversations. The conversation keeps the supervisor's model and effort when it opens again.
