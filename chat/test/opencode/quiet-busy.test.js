@@ -200,9 +200,12 @@ test('a command in the background whose process ended while no turn runs is foun
   const end = await conv.send('Start it in the background');
   assert.equal(end && end.reason, 'endTurn');
   assert.equal(conv.worksNow(), true, 'the command runs after the turn');
+  /* On a loaded machine the turn itself can stay quiet for longer than quietStallMs and have the record read while it
+     runs; what is checked here is that, with the turn over, the command alone does not. */
+  const readsAfterTurn = reads.length;
   await sleep(400);
   assert.equal(conv.worksNow(), true, 'while its process runs, it runs');
-  assert.equal(reads.length, 0, 'a command in the background is looked for by its process: the record is not read for it');
+  assert.equal(reads.length, readsAfterTurn, 'a command in the background is looked for by its process: the record is not read for it');
   alive.delete(4321);
   await until(() => !conv.worksNow(), 'the command found done');
 });
