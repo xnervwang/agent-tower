@@ -116,8 +116,8 @@ async function run(t) {
     check(!!builds.a.id && builds.b.id === made.id && builds.a.id !== builds.b.id && builds.a.version === builds.b.version && !!builds.a.version,
       'version-side-by-side-builds: A runs the package under test and B the second package: one version, two build ids', report.running);
     check(!!activated, 'version-side-by-side-builds: each window\'s chat log names its version and its build id as it activates', report.running);
-    await vsbs.withLogFilter(b, `activated ${builds.b.version}, build`, () => shot('vsb1-second-build', { on: b.page, part: '#workbench\\.parts\\.panel', features: ['version side by side builds'],
-      expect: `Window B's Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding "activated ${builds.b.version}, build", and a line "activated ${builds.b.version}, build ${builds.b.id}": the version of the package under test and the build id of the second package, not the package under test's ${builds.a.id}.` }), sleep);
+    await vsbs.withLogFilter(b, `activated ${builds.b.version}`, () => shot('vsb1-second-build', { on: b.page, part: '#workbench\\.parts\\.panel', features: ['version side by side builds'],
+      expect: `Window B's Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding "activated ${builds.b.version}", and a line "activated ${builds.b.version}, build ${builds.b.id}": the version of the package under test and the build id of the second package, not the package under test's ${builds.a.id}.` }), sleep);
 
     // B3. Settle; every copy of the plugin holds B's files. Then 12 minutes of both windows running.
     const roots = vsbs.watchedRoots(homes, [user.a, user.b]);

@@ -8,13 +8,16 @@
  * the build it started with after a newer one is installed, for test/vscode/chat/run.js (step version-side-by-side,
  * which runs only when AGENT_TOWER_CHAT_UI_STEPS names it: it watches for about 20 minutes).
  *
- * A VS Code of its own (run.js second()) has the released package (lib/host-mix.js oldPackage()) in window A, with
+ * A VS Code of its own (run.js ownWindow()) has the released package (lib/host-mix.js oldPackage()) in window A, with
  * agentTower.chat.runInBackground on, Codex on the stand-in app-server and Claude Code on the stand-in claude program;
  * a Claude Code, a Codex and an OpenCode conversation each answer a message and are left idle. The package under test
- * is then installed with --force into the same extensions and user data folders, window A is not reloaded, and window
- * B opens in the same VS Code (openWindow()): B loads the package under test while A goes on with the release, the two
- * sharing the home folder, the user data folder and its globalStorage. Each window's chat log names the build it
- * activated (src/build-id.js): A's the release's version, B's the version and build id of the installed package.
+ * is then installed with --force into the same extensions and user data folders, in that VS Code's environment, window
+ * A is not reloaded, and window B opens in the same VS Code (openWindow()): B loads the package under test while A goes
+ * on with the release, the two sharing the home folder, the user data folder and its globalStorage. Each window's chat
+ * log names the build it activated (src/build-id.js): A's the release's version, B's the version and build id of the
+ * installed package. The home, chat home and Codex home are this VS Code's own, not the run's: the run's own window
+ * runs Codex's own codex program on the run's Codex home whenever the run also compares with Codex's extension, and
+ * that program writes its databases there, which the watch below would count.
  *
  * From 2 minutes after B opened, a watcher here, outside VS Code, counts for 12 minutes every time a file or folder is
  * written, made, removed or replaced (a folder of another inode) under what Agent Tower writes outside its extension
@@ -40,7 +43,8 @@
  * it nothing is written.
  *
  * What it writes into <out>: version-side-by-side.json, with which build each window runs, every path written during
- * each watch with its counts, and the windows' and the host's log lines it read; and the host's log.
+ * each watch with its counts, and the windows' and the host's log lines it read; the host's log; and the VS Code's
+ * logs (vscode-logs-vs).
  */
 const fs = require('fs');
 const path = require('path');
@@ -197,9 +201,12 @@ function installedIn(exts) {
 /*
  * Window `w`'s Output panel on the chat pages' log with its filter box holding `words`, as the user would look for that
  * line, while `take()` takes a picture of it: the host's lines the log takes in after a window starts push the line out
- * of view otherwise. The filter box is emptied after.
+ * of view otherwise. The filter box is emptied after. The box takes a comma as the end of one term and shows each line
+ * any term matches, so `words` with a comma in them would show every line holding the words after it as well, and on a
+ * short window push the line out of view again: such words are refused.
  */
 async function withLogFilter(w, words, take, sleep) {
+  if (String(words).includes(',')) throw new Error(`withLogFilter: the filter box takes "${words}" as more than one term; give words without a comma`);
   await w.call('return vscode.commands.executeCommand("agentTower.chat.showLogs");').catch(() => {});
   const filter = w.page.locator('#workbench\\.parts\\.panel input[placeholder^="Filter"]').first();
   await filter.fill(words).catch(() => {});
@@ -210,24 +217,22 @@ async function withLogFilter(w, words, take, sleep) {
 const versionIn = (dir) => { try { return String(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version || ''); } catch (_) { return ''; } };
 const buildIdIn = (dir) => { try { return String(JSON.parse(fs.readFileSync(path.join(dir, 'build-id.json'), 'utf8')).id || ''); } catch (_) { return ''; } };
 
-/* t: { check, shot, until, sleep, frameWith, second, root, folder, home, agentHome, codexHome, vsix, code, env, out } */
+/* t: { check, shot, until, sleep, frameWith, ownWindow, root, folder, vsix, code, out } */
 async function run(t) {
   const { check, until, sleep } = t;
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
   const { readClaim } = require(path.join(ROOT, 'src', 'agent-host', 'handoff.js'));
-  const homes = { home: t.home, agentHome: t.agentHome || path.join(t.home, '.agent-tower-chat'), codexHome: t.codexHome || path.join(t.home, '.codex') };
-  const base = path.join(t.home, '.agent-tower');
-  const d = dirs(base);
-  /* No host of an earlier step on this home, nor its record of the build a window claimed. */
-  await askHost('stop', { d }).catch(() => null);
-  await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
-  for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
 
   let older = '';
   try { older = await oldPackage(path.join(t.root, 'old-package')); } catch (e) { check(false, `version-side-by-side: the released package ${OLD_VERSION} is available`, e.message); return; }
+  const own = t.ownWindow('vs', { vsix: older, settings: { 'agentTower.chat.runInBackground': true,
+    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: path.join(t.root, 'version-side-by-side-codex.jsonl') } }] } });
+  const homes = { home: own.home, agentHome: own.env.AGENT_TOWER_CHAT_HOME, codexHome: own.env.CODEX_HOME };
+  const base = own.base;
+  const d = dirs(base);
   const exts = path.join(t.root, 'exts-vs');
-  const user = path.join(t.root, 'user-vs');
+  const user = own.user;
   const report = { old: older, tested: t.vsix, running: null, watched: {}, after: {}, logs: {} };
   const copies = pluginCopies(homes);
   const users = userFiles(homes);
@@ -235,8 +240,7 @@ async function run(t) {
   const opened = [];
   try {
     // V1. Window A, on the released package, with an idle conversation of each agent in its host.
-    a = await t.second({ 'agentTower.chat.runInBackground': true,
-      'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: path.join(t.root, 'version-side-by-side-codex.jsonl') } }] }, 'vs', { vsix: older });
+    a = await own.start();
     const oldDir = installedIn(exts);
     const oldVersion = versionIn(oldDir);
     check(await a.ext('return api.test.usesHost();') === true, 'version-side-by-side: window A, on the released package, runs its conversations in the conversation host');
@@ -270,7 +274,7 @@ async function run(t) {
 
     // V2. The package under test into the same folders, A not reloaded, and window B in the same VS Code. Each
     // window's chat log names the build it activated.
-    const r = t.code(['--install-extension', t.vsix, `--extensions-dir=${exts}`, `--user-data-dir=${user}`, '--force'], t.env);
+    const r = t.code(['--install-extension', t.vsix, `--extensions-dir=${exts}`, `--user-data-dir=${user}`, '--force'], own.env);
     check(r.status === 0, 'version-side-by-side: the package under test installs into window A\'s folders, A not reloaded', r.out);
     b = await a.openWindow({ name: 'vs-new' });
     const bExt = (body, arg, ms) => b.call(`${CHAT} ${body}`, arg, ms);
@@ -292,8 +296,8 @@ async function run(t) {
       'version-side-by-side: A runs the released package and B the installed package under test, which holds its build id', report.running);
     check(ofA(hit).length > 0 && ofB(hit).length > 0 && ofA(hit)[0][0] !== ofB(hit)[0][0],
       'version-side-by-side: B\'s chat log names that build id as it activates, and A\'s names the released version and no build id', hit);
-    await withLogFilter(b, `activated ${newVersion}, build`, () => t.shot('vs1-new-window-build', { on: b.page, part: '#workbench\\.parts\\.panel', features: ['version side by side'],
-      expect: `Window B's Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding "activated ${newVersion}, build", and a line "activated ${newVersion}, build ${built}": the version and the build id of the package under test.` }), sleep);
+    await withLogFilter(b, `activated ${newVersion}`, () => t.shot('vs1-new-window-build', { on: b.page, part: '#workbench\\.parts\\.panel', features: ['version side by side'],
+      expect: `Window B's Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding "activated ${newVersion}", and a line "activated ${newVersion}, build ${built}": the version and the build id of the package under test.` }), sleep);
 
     // V3. Settle, then watch both windows for 12 minutes.
     const roots = watchedRoots(homes, [user]);
@@ -362,7 +366,7 @@ async function run(t) {
     if (a) await a.close().catch(() => {});
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
-    for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
+    own.logs();
   }
 }
 
