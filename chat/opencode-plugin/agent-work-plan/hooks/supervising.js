@@ -1162,7 +1162,9 @@ function _action_said(result, kind, local, lines, outcome, reason) {
   for (const e of each) {
     const who = py_str(or(get(e, kind === 'archive' ? 'sessionId' : 'key'), ''));
     const name = truthy(get(e, 'title')) ? pct('"%s" (%s)', get(e, 'title'), who) : who;
-    lines.push(get(e, 'outcome') === done ? pct('%s: %s.', kind === 'archive' ? 'Archived' : 'Moved', name)
+    /* An archived one comes with a reason when there was nothing to do, as for one archived already. */
+    const why = kind === 'archive' && get(e, 'outcome') === done && typeof get(e, 'reason') === 'string' ? get(e, 'reason') : '';
+    lines.push(get(e, 'outcome') === done ? (why ? pct('Archived: %s: %s', name, end(why)) : pct('%s: %s.', kind === 'archive' ? 'Archived' : 'Moved', name))
       : pct('Not %s: %s: %s', done, name, end(or(get(e, 'reason'), or(get(e, 'outcome'), 'no reason given')))));
   }
   lines.push(...skipped);

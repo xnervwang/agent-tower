@@ -69,14 +69,12 @@ function rowIcon(icons, c, uri) {
 
 /*
  * The question a row is asking, in the shape the Answer view is handed it in. Built in one place, so the question the
- * reader clicked and the one handed back on a later pass (AnswerView.revise) cannot differ in shape. `userAt`, when
- * the conversation last took a message from the user, and `activeAt`, when it was last active, tell the view when to
- * read the answers in its record again.
+ * reader clicked and the one handed back on a later pass (AnswerView.revise) cannot differ in shape.
  */
 function questionOf(c, q, from = (c.source && c.source.id) || c.sourceId || '') {
   return {
     sourceId: from, sessionId: c.sessionId, row: q.row, rowTitle: q.title, question: q.question, note: q.note,
-    detail: q.detail, since: q.since, conversation: c.title, running: c.running, userAt: c.lastUserAt || 0, activeAt: c.since || 0,
+    detail: q.detail, since: q.since, conversation: c.title, running: c.running,
     open: { sourceId: from, sessionId: c.sessionId, cwd: c.cwd, title: c.title },
   };
 }

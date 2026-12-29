@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.21.0 - 2026-12-28
+
+### New
+
+- The **Global Conversations** tab lists conversations open in any VS Code window on this machine, conversations run by Agent Tower's background process, and stopped conversations with an unread reply; each row shows the conversation's state and what it is waiting on or doing. To open the tab (one per window), run **Agent Tower: Show Global Conversations** or click the list icon in the title bar of the **Conversations** list or any editor. Choose **By project** to group conversations by working folder or **By supervisor** to see each supervisor above the conversations it leads, then double-click a row to open the conversation in its window.
+
+### Changes
+
+- Across VS Code windows on this machine, what you send from **Answer** appears in `Your answers` within seconds. For conversations with any agent, the view now reads the windows' shared record instead of the conversation's record, so it leaves out text you type directly in the conversation and anything a supervisor passes on for you.
+
+### Fixes
+
+- If a conversation is already in **Archived sessions**, Agent Tower says so when a supervisor asks to archive it, even if the conversation is busy. The old "it is working" refusal led the supervisor to think the conversation had left the list.
+- If a row stops asking before any window picks up your answer, Agent Tower withdraws it. The **Answer** view used to report a clipboard copy; it now shows that no window sent or copied the answer.
+- The **Answer** view can leave your answer in the input box on a conversation's Agent Tower chat page. When you send it from that box, the view clears its own box and lists the answer as sent in every VS Code window on this machine.
+
 ## 2.20.0 - 2026-12-28
 
 ### New

@@ -167,6 +167,10 @@ module.exports = async ({ eq, tmp, root }) => {
       [1, [`Archived: ${M}.`, `Archived: ${CX}.`, `Not archived: ${OC}: it is running background work.`],
         ['archive', M, [M, CX, OC], { [M]: 1, [CX]: 3, [OC]: 2 }]],
       '--archive names session ids and keys in one request, each with its lead term, and prints one line for each');
+    const already = await relay(LEAD, ['--archive', M, CX], { answer: (r) => ({ outcome: 'submitted', reason: '',
+      results: r.ids.map((id) => ({ sessionId: id, outcome: 'archived', reason: id === M ? 'it is in Archived sessions already' : '' })) }) });
+    eq([already.code, already.out.split('\n')], [0, [`Archived: ${M}: it is in Archived sessions already.`, `Archived: ${CX}.`]],
+      'one archived already is printed as archived, saying so, and the command succeeds');
     const foreign = await relay(LEAD, ['--archive', M, 'zed:abc']);
     const junk = await relay(LEAD, ['--archive', 'not a key']);
     eq([foreign.code, foreign.out, foreign.asked.length, junk.code, junk.out],

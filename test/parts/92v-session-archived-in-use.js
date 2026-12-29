@@ -102,6 +102,48 @@ module.exports = async ({ eq, tmp, root }) => {
     list.dispose();
   }
 
+  /* ── Opened again by a supervisor, for each agent ──
+     A supervisor's resume runs it in the conversation host with no tab, the host's process the one place it is open
+     (`live`, a place marked `background`), or opens its tab behind the one in front; a link opens it as the row does
+     (openFor). Each keeps it in Archived, in this window's list and in the chat pages' history list, and so does a
+     window reloaded on the same record. */
+  const history = require(path.join(root, 'src', 'session-history.js'));
+  const HOST_PLACE = { kind: 'other', label: 'Agent Tower background', detail: [], running: true, background: true };
+  for (const sourceId of ['claude-code', 'codex', 'opencode', 'antigravity']) {
+    const t = setup();
+    const src = source(sourceId, [conv('hosted'), conv('behind'), conv('linked'), conv('front')]);
+    t.entries.push({ id: sourceId, source: src });
+    let list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    const st = list.store();
+    st.archive([[sourceId, 'hosted'], [sourceId, 'behind'], [sourceId, 'linked']], true);
+    st.swept();
+    st.flush();
+    clock = now0 + 60e3;
+    t.control.setTabs([{ label: 'front', input: { source: sourceId, sid: 'front' } }], 0);
+    await list.refresh({ relist: true });
+    /* The supervisor's message starts a turn in each. */
+    clock = now0 + 120e3;
+    const turn = { lastUserAt: now0 + 90e3, lastActiveAt: now0 + 118e3, running: true, activity: 'working', lastTurnBySupervisor: true };
+    Object.assign(src.sessions[0], turn, { live: true, elsewhere: [HOST_PLACE] });
+    Object.assign(src.sessions[1], turn);
+    Object.assign(src.sessions[2], turn);
+    t.control.setTabs([{ label: 'front', input: { source: sourceId, sid: 'front' } }, { label: 'behind', input: { source: sourceId, sid: 'behind' } }], 0);
+    const opened = await list.openFor(sourceId, 'linked', { unshown: true });
+    await list.refresh({ relist: true });
+    const where = (l, id) => [sectionOf(l, sourceId, id), l.store().record(sourceId, id).archived];
+    const inHistory = (l) => { const h = history.historyOf(l); return ['hosted', 'behind', 'linked'].map((id) => [h.archived.some((r) => r.id === id), h.rows.some((r) => r.id === id)]); };
+    const hosted = rowOf(list, sourceId, 'hosted');
+    eq([where(list, 'hosted'), where(list, 'behind'), where(list, 'linked'), !!hosted && hosted.due, opened && opened.outcome, inHistory(list)],
+      [['archived', true], ['archived', true], ['archived', true], false, 'done', [[true, false], [true, false], [true, false]]],
+      `${sourceId}: run by the conversation host with no tab, opened in a tab behind, or opened as a link does, a supervisor's turn running in it, an archived conversation stays in Archived here and in the history list`);
+    list.dispose();
+    list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh({ relist: true });
+    eq([where(list, 'hosted'), where(list, 'behind'), where(list, 'linked')], [['archived', true], ['archived', true], ['archived', true]],
+      `${sourceId}: and a window reloaded on the same record shows them there too`);
+    list.dispose();
+  }
+
   /* ── Unarchived by hand: the hourly pass counts its inactivity from then ── */
   {
     const t = setup();
