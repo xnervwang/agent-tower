@@ -1,6 +1,6 @@
 # Tasks a model asks for
 
-In Claude Code, Codex and OpenCode, the model can request a [scheduled task](scheduled-tasks.md) that sends a prompt to the model's own conversation, to another conversation, or to a new conversation each time.
+In Claude Code, Codex and OpenCode, the model can request a [scheduled task](scheduled-tasks.md) that sends a prompt to the model's own conversation, to another conversation, or to a new conversation each time. It can also request [a task that runs a command](#a-command-the-model-asks-for).
 
 ## What a model can ask for
 
@@ -49,6 +49,69 @@ For tasks whose new conversations would not run every tool without asking, the r
 
 To let the paused task run with the wider mode, choose **Resume**, as described in [A mode that runs every tool without asking](scheduled-tasks-new-conversations.md#a-mode-that-runs-every-tool-without-asking).
 
+## A command the model asks for
+
+To ask for a [command task](scheduled-tasks-commands.md), the model gives `command` on `create` or `update` in Claude Code's `schedules` skill, or passes it to `schedule_create` or `schedule_update` in Codex and OpenCode. If you [turn command tasks off](scheduled-tasks-commands.md#turn-command-tasks-off) with `agentTower.chat.scheduledCommands`, Agent Tower refuses the request with `command-off`.
+
+The command starts with the path to one script file. The path must be absolute or start with `./` or `../`, relative to the folder the command runs in. On Windows it can also start with `.\`, `..\` or a drive letter. Plain arguments can follow the path. Each argument can be in single or double quotes.
+
+Agent Tower refuses a bare program name such as `python3`, `make` or `npm`, and a `NAME=value` assignment before the script path. The command cannot contain invisible characters or any of ``$ ` ~ * ? [ | & ; < > ( ) { }``. On Linux and macOS it also cannot contain `\`; on Windows it cannot contain `%`, `!` or `^`. If the command doesn't have the required form, the model sees `command-shape: a model's command task runs one script file with plain arguments; put the work in a script file and name it first`.
+
+The script must be a UTF-8 text file of at most 256 KB. On Linux and macOS, its first line must be `#!/absolute/path` with at most one argument, or `#!/usr/bin/env <name>`. On Windows, the file must end in `.ps1`, `.cmd` or `.bat`. Agent Tower refuses other scripts with `command-script: …`.
+
+### Where and how the command runs
+
+| Parameter | Accepted values | Default |
+|---|---|---|
+| `cwd` | The folder of the conversation that asked, or a folder inside it. VS Code must trust the folder the command runs in. | The conversation's folder |
+| `timeout_minutes` | 1 to 1,440 minutes per run | 30 minutes |
+| `wake_when` | `failure`, `output` or `always`, as in [**Wake when** in the command task form](scheduled-tasks-commands.md#wake-a-conversation-with-the-result) | `failure` |
+
+The result wakes a conversation under the [same destination rules as a model's prompt task](#where-a-models-task-can-send), including the rules for `to`, `new_in`, `agent` and `temporary`. You can make a command task that wakes nobody. The model can't ask for that option because it wouldn't learn the result. Command tasks follow the [same rules for frequency and expiry as prompt tasks](#what-a-model-can-ask-for) and count toward the same 5 tasks per conversation.
+
+When a run wakes a conversation, Agent Tower sends `prompt` followed by the exit code, how long the command ran, the path to its log and the end of its output. The model should treat what the command prints as data.
+
+Agent Tower starts the program directly with the script path followed by the arguments as given. It doesn't pass the command line to a shell. On Linux and macOS it starts the program named on the script's first line. For `#!/usr/bin/env <name>`, it looks for `<name>` on your login shell's `PATH`, or on the `PATH` of the VS Code window that has the folder open if it can't read your login shell's environment. The approval shows which `PATH` it used. On Windows, Agent Tower runs `.ps1` scripts with the system's PowerShell using `-NoProfile -ExecutionPolicy Bypass -File`. It runs `.cmd` and `.bat` scripts with the system's `cmd.exe`.
+
+When you approve the task, Agent Tower records the real paths of the program and the script. Each run uses those paths, with or without a VS Code window open.
+
+### Review and approve the command
+
+The **Approve…** dialog in **Scheduled tasks** and the [card over the message box](scheduled-tasks-manage.md#over-the-message-box) show the command along with the [usual task details](#approve-or-reject-a-models-task). If the conversation the command wakes runs every tool without asking, Agent Tower accepts the request and shows a warning before the details.
+
+| Conversation the result wakes | Warning |
+|---|---|
+| An existing conversation | `The conversation it wakes runs every tool without asking: what the command prints goes to its agent, and can steer what the agent does with nobody watching. Approve it only if you trust that output.` |
+| A new conversation each time | `Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it sees fit, and what the command prints goes to it and can steer what it does. Approve it only if that is what you want.` |
+
+You see each part of the command as given, with the program first, and that it runs without a shell. The dialog and card show the folder, the time limit and when the result wakes the conversation. With `failure`, a successful run wakes nobody. With `output`, a run that prints nothing wakes nobody. You see those runs only in **Scheduled tasks**.
+
+For the script, the program and each argument that is a file, you see the real path, size, change time and first 12 characters of the file's SHA-256 hash. For a system file you cannot change, you see only its path. The dialog and card show these notes:
+
+`You approve this script and its program as they are now. Agent Tower does not notice other files the script runs, imports or reads, nor a change made during a run and undone before it ends.`
+
+`While a VS Code window has its folder open, it gets that window's environment; otherwise it gets your login shell's. The environment and your shell's startup files are no part of what you approve. It runs as you and can do anything you can.`
+
+The card shows the full script. In the dialog, choose **Show Script** to open the script read-only, as Agent Tower read it to calculate the hashes. An invisible character appears as its `\u` escape, with a note.
+
+Choose **Approve** to approve the command and its files as the window showed them, including the script's contents. On the card, **Approve** stays disabled until the window has read the command and its files. If a file changed while you reviewed it, the dialog shows the files again and says `its files changed while you looked at them; here they are again.`
+
+An older Agent Tower window that shows no command cannot approve the task. Its notice says the task was not approved and gives the reason `window-old: this window shows no command; update Agent Tower in it to approve a task that runs one`.
+
+### When the files or the task change
+
+Before each run, Agent Tower reads the files again. If a file has changed, is missing or is new since you approved the task, nothing runs. The run says `Skipped` with the reason `its script or a file it uses changed since you approved it`. The task's row says `Waiting for your approval: <file> changed`. The same revision waits for you to approve its files again.
+
+After each run, Agent Tower reads the files once more. If it finds that a file changed during the run, it keeps the result without waking a conversation. The run says `No wake: its script changed while it ran`, and the same revision waits for your approval again.
+
+In either case, the dialog and card ask you to approve the task again. For example, both titles say `Approve the scheduled task #4 "Nightly build watch" again? Its script changed.` Both show what changed since you approved the files. In the dialog, choose **Show Changes** to see the changes.
+
+If the model changes the command line or its folder, Agent Tower finds the program and files again. The new revision waits for your approval.
+
+If you change the task's name, times or wake condition, approved files stay approved. If the files are waiting for your approval again, your edit doesn't approve them. The form says under the command: `A model wrote this command, and it runs only with the files you approved. If you change the command or its folder, it becomes yours and runs in a shell, held to no approved files.`
+
+Approval keeps a command the model requests through its tools from running before you've seen it. It stops a run if the approved script or program has changed. Agent Tower's task files and their approvals are your own files in your home folder. An agent that runs commands as you can change those files or add a crontab line directly. Agent Tower can't guarantee that only approved code runs.
+
 ## Approve or reject a model's task
 
 Each task the model makes needs your approval, and so does each change it makes to a task's prompt, run times or destination. The task cannot run while its row in the **Scheduled tasks** view says **Waiting for your approval**. Choose **Approve…** to review it or **Reject** to cancel it. You can also review the request on the chat page: see [Over the message box](scheduled-tasks-manage.md#over-the-message-box).
@@ -72,7 +135,7 @@ Choose **Approve** to approve only the version shown. If the task has changed si
 
 ## When the model deletes a task
 
-If the model's conversation created a task and the model deletes it, Agent Tower stops the task and deletes its run history, as [**Delete**](scheduled-tasks-manage.md#run-pause-edit-and-delete) does in **Scheduled tasks**. You see no dialog or notification. The model can ask to delete other tasks, including ones you created, only if they send their runs to its conversation. Agent Tower pauses such a task if it's active or waiting for your approval. If it's already paused for another reason or has ended, Agent Tower leaves it unchanged without notifying you.
+If the model's conversation created a task and the model deletes it, Agent Tower stops the task and deletes its run history, as [**Delete**](scheduled-tasks-manage.md#run-pause-edit-and-delete) does in **Scheduled tasks**. If that task is running a command, Agent Tower stops the command before it deletes the task. You see no dialog or notification. The model can ask to delete other tasks, including ones you created, only if they send their runs to its conversation. Agent Tower pauses such a task if it's active or waiting for your approval. If it's already paused for another reason or has ended, Agent Tower leaves it unchanged without notifying you.
 
 When Agent Tower pauses the task, its row says `Paused: its conversation asked to stop it`. You get one notification with the conversation title plus the task number and name, such as `#3 "Morning triage"`. It's visible in only one VS Code window, which must be outside Restricted Mode and have `agentTower.chat.scheduledTasks` on. If no window is connected to Agent Tower's background process when the model asks, the notification appears once an eligible window connects.
 

@@ -316,6 +316,10 @@
       en: ['A scheduled command can wake a new conversation each time.'],
       zh: ['定时任务的命令可以每次新开一个对话，把结果发给它。'],
       'zh-tw': ['排程任務的命令可以每次開一個新對話，把結果傳給它。'] }),
+    tip('model-command', 'scheduled-tasks-models.md#a-command-the-model-asks-for', ['scheduledTasks', 'scheduledCommands'], {
+      en: ['A model can ask to run a script; you read all of it to approve.'],
+      zh: ['模型能申请定时跑一个脚本；整份脚本给你看过、你批准了才会跑。'],
+      'zh-tw': ['模型能申請定時執行一個腳本；整份腳本給你看過、你核准了才會執行。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

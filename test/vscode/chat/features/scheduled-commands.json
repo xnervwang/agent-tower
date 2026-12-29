@@ -1,6 +1,6 @@
 {
   "id": "scheduled-commands",
-  "what": "agentTower.chat.scheduledCommands, which lets a scheduled task run a command instead of sending a prompt: the form's Type with the command, its folder, its time limit and whom it wakes; Run now with the record's exit code, output and log, Open Log; Stop, the time limit and Delete while the command runs; the warning when it starts to fail, with Show Runs; a run with no window open in the login shell's environment, told when a window opens; a run's result waking an existing conversation when the command fails, and the results that waited while the conversation waited for the user sent as one message; a run's result waking a new conversation each time, ordinary or temporary, which Open Conversation opens, and Delete saying what becomes of those conversations. The keeper, the stops, the output's decoding and the scheduler's rules are in test/parts/98tv-command-keeper.js, 98tv-command-output.js, 98tv-command-env-files.js, 98tu-schedule-commands-core.js, 98tu-schedule-commands-host.js, 98tu-schedule-commands-module.js, 98tu-schedule-command-store.js, 66y-scheduled-commands.js; waking a conversation in 98tw-schedule-command-wake.js, 98tw-wake-message.js, 98tx-schedule-wake-dispatch.js, 98tx-schedule-wake-module.js and 66z-scheduled-command-wake.js; waking a new one in 98tw-schedule-command-wake-new.js, 98tx-schedule-wake-new-dispatch.js, 98tx-schedule-wake-new-module.js and 66z-scheduled-command-wake-new.js",
+  "what": "agentTower.chat.scheduledCommands, which lets a scheduled task run a command instead of sending a prompt: the form's Type with the command, its folder, its time limit and whom it wakes; Run now with the record's exit code, output and log, Open Log; Stop, the time limit and Delete while the command runs; the warning when it starts to fail, with Show Runs; a run with no window open in the login shell's environment, told when a window opens; a run's result waking an existing conversation when the command fails, and the results that waited while the conversation waited for the user sent as one message; a run's result waking a new conversation each time, ordinary or temporary, which Open Conversation opens, and Delete saying what becomes of those conversations; a command a model asks for, one script and plain arguments, whose card and approval dialog show what runs, each part as given, its files and the script whole, which runs through no shell by the program its first line names, wakes another conversation or a new one, and once the script changes is skipped and waits for the approval again, showing what changed. The keeper, the stops, the output's decoding and the scheduler's rules are in test/parts/98tv-command-keeper.js, 98tv-command-output.js, 98tv-command-env-files.js, 98tu-schedule-commands-core.js, 98tu-schedule-commands-host.js, 98tu-schedule-commands-module.js, 98tu-schedule-command-store.js, 66y-scheduled-commands.js; waking a conversation in 98tw-schedule-command-wake.js, 98tw-wake-message.js, 98tx-schedule-wake-dispatch.js, 98tx-schedule-wake-module.js and 66z-scheduled-command-wake.js; waking a new one in 98tw-schedule-command-wake-new.js, 98tx-schedule-wake-new-dispatch.js, 98tx-schedule-wake-new-module.js and 66z-scheduled-command-wake-new.js; a model's command in 98tu-schedule-model-command.js, 98tu-schedule-model-command-run.js, 98tw-schedule-model-command-requests.js, 66z-scheduled-model-command.js and chat/test/ui/scheduled-tasks-page.test.js",
   "steps": [
     "scheduled-command-run",
     "scheduled-command-stop",
@@ -8,7 +8,9 @@
     "scheduled-command-closed",
     "scheduled-command-wake",
     "scheduled-command-wake-held",
-    "scheduled-command-wake-new"
+    "scheduled-command-wake-new",
+    "scheduled-model-command",
+    "scheduled-model-command-new"
   ],
   "looks": [
     "scheduled-command-run-00-form",
@@ -31,7 +33,13 @@
     "scheduled-command-wake-new-00-form",
     "scheduled-command-wake-new-01-view",
     "scheduled-command-wake-new-02-narrow",
-    "scheduled-command-wake-new-03-message"
+    "scheduled-command-wake-new-03-message",
+    "scheduled-model-command-00-card",
+    "scheduled-model-command-01-card-narrow",
+    "scheduled-model-command-02-dialog",
+    "scheduled-model-command-03-changed",
+    "scheduled-model-command-04-again",
+    "scheduled-model-command-new-00-card"
   ],
   "settings": [
     "agentTower.chat.scheduledCommands"

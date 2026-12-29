@@ -2,7 +2,7 @@
 
 A [scheduled task](scheduled-tasks.md) can run a command at the times you set instead of sending a prompt to a conversation. You choose whether it should [wake one existing conversation with its result](#wake-a-conversation-with-the-result), [wake a new conversation each time](#wake-a-new-conversation-each-time) or wake nobody. The command runs in a shell with your permissions. Agent Tower does not check what the command does. It keeps each run's output in a log file and tells you when a run fails.
 
-Only [Agent Tower's background process](background.md) runs scheduled tasks. `agentTower.chat.scheduledTasks` and `agentTower.chat.runInBackground` must both be on. Command tasks are on by default; you can [turn them off](#turn-command-tasks-off) with the user setting `agentTower.chat.scheduledCommands`.
+Only [Agent Tower's background process](background.md) runs scheduled tasks. `agentTower.chat.scheduledTasks` and `agentTower.chat.runInBackground` must both be on. Command tasks are on by default; you can [turn them off](#turn-command-tasks-off) with the user setting `agentTower.chat.scheduledCommands`. A model can also [ask for a command task](scheduled-tasks-models.md#a-command-the-model-asks-for), which runs without a shell after you approve its script.
 
 ## Make a command task
 

@@ -283,6 +283,7 @@ const SUMMARY_MAX = 300;
 
 const { redact } = require('./redact');
 const wakeMessage = require('./wake-message');
+const modelCommand = require('./model-command');
 
 /* The first paragraph of `text`, on one line, what looks like a credential taken out (redact.js), at most SUMMARY_MAX
    long. */
@@ -946,15 +947,20 @@ function createScheduler(deps = {}) {
     /* A task removed while its command ran: the keeper has ended, and its claim folder goes now. */
     if (deleted.has(id) || !store.task(id)) { if (r.command) store.release(id); reckon(); pump(); return; }
     const command = isCommand(task);
+    /* A model's command whose files changed since the user approved them: before the run nothing ran (script-changed);
+       during it the result is kept and wakes nobody. Either way the task waits for the user's approval again. */
+    const changedFiles = command && (wordOf(reason) === 'script-changed' || !!(res.command && res.command.scriptChanged));
     /* A task that wakes its conversation when the command prints something only records an exit code. */
     if (command && outcome === 'failed' && wordOf(reason) === 'exit' && wakeWhenOf(task) === 'output') outcome = 'done';
     Object.assign(r.record, { endedAt: now(), outcome, reason, conversationKey: typeof res.conversationKey === 'string' && res.conversationKey ? res.conversationKey.slice(0, 200) : r.record.conversationKey || null,
       summary: command ? String(res.summary || '').slice(0, SUMMARY_MAX) : summaryOf(res.summary) },
     command && res.command && typeof res.command === 'object' ? { command: Object.assign({}, r.record.command, res.command) } : {});
     /* Whether its result wakes the conversation, decided once, with the message's fixed part. */
-    const wake = command && wakeWhenOf(task) ? decideWake(task, r.record, store.state(id)) : null;
+    const wake = command && wakeWhenOf(task) && !changedFiles ? decideWake(task, r.record, store.state(id)) : null;
     if (wake) r.record.wake = wake;
+    else if (changedFiles && wakeWhenOf(task) && wordOf(reason) !== 'script-changed') r.record.wake = { want: false, state: 'none', reason: `script-changed: ${String(res.command.scriptChanged).slice(0, 240)}` };
     store.putRun(id, q.slot, r.n, r.record);
+    if (changedFiles) askAgain(task, wordOf(reason) === 'script-changed' ? reason : `script-changed: ${String(res.command.scriptChanged).slice(0, 240)}`);
     if (command && typeof store.capLogs === 'function') { try { store.capLogs(id); } catch (e) { say(`the logs of task ${id}: ${(e && e.message) || e}`); } }
     if (startsNew(task.target)) retire(id);
     const word = wordOf(reason);
@@ -980,6 +986,22 @@ function createScheduler(deps = {}) {
     reckon();
     pump();
     arm();
+  }
+
+  /* Task `task`, a model's command whose files changed since the user approved them (`why`, script-changed: …), waits for
+     the approval of the same revision again: the files it was approved with go, kept as `again` for the user to see
+     what changed; its runs that wait are dropped, and it runs once approved. */
+  function askAgain(task, why) {
+    const now0 = store.task(task.id);
+    if (!now0 || !isCommand(now0)) return;
+    const approval = { state: 'pending', revision: now0.revision, at: 0, again: true };
+    const next = Object.assign({}, now0, { approval });
+    delete next.format; delete next.writer;
+    store.putTask(next);
+    dropQueued(task.id, 'approval-needed: its files changed since you approved them');
+    patchState(task.id, (s) => { if (!ENDED.includes(s.status)) { s.status = 'pending'; s.pausedReason = String(why).slice(0, 300); } });
+    say(`task ${task.id}: ${why}; it waits for approval again`);
+    if (typeof deps.onAgain === 'function') { try { deps.onAgain(next); } catch (e) { say(`task ${task.id} waits for approval again: ${(e && e.message) || e}`); } }
   }
 
   /* The kind of failure of a command's run that counts toward pausing its task, or null: the time limit, a command that
@@ -1331,7 +1353,13 @@ function createScheduler(deps = {}) {
     if (!cwd || !P.isAbsolute(cwd)) return refuse('command: its folder is an absolute path');
     const minutes = c.timeoutMinutes === undefined ? (before && before.timeoutMinutes) || COMMAND_MINUTES : c.timeoutMinutes;
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > COMMAND_MINUTES_MAX) return refuse(`command: its time limit is a whole number of minutes from 1 to ${COMMAND_MINUTES_MAX}`);
-    return { line, cwd: P.resolve(cwd), timeoutMinutes: minutes, origin: c.origin === 'model' ? 'model' : 'user' };
+    const origin = c.origin === 'model' ? 'model' : 'user';
+    /* A model's command has the one shape (model-command.js); the program its approval pinned stays while its line and
+       folder do. */
+    if (origin === 'model') { const shape = modelCommand.shapeOf(line, { platform }); if (shape.refused) return shape; }
+    const out = { line, cwd: P.resolve(cwd), timeoutMinutes: minutes, origin };
+    if (origin === 'model' && before && before.origin === 'model' && before.program && before.line === out.line && before.cwd === out.cwd) out.program = before.program;
+    return out;
   }
 
   /* The fields of `src` a task keeps, checked; { refused } when one is not valid. */
@@ -1518,37 +1546,54 @@ function createScheduler(deps = {}) {
   /* Command task `task` with what follows from what it wakes: its needs, and no wake or message when it wakes nobody. */
   function wakeShaped(task) {
     if (task.target && (task.target.kind === 'conversation' || task.target.kind === 'new')) {
-      task.needs = [task.target.kind === 'new' ? 'wake-new' : 'wake-conversation'];
+      task.needs = [task.target.kind === 'new' ? 'wake-new' : 'wake-conversation', ...(task.command && task.command.origin === 'model' ? ['model-command'] : [])];
       if (!task.wake) task.wake = { when: 'failure' };
     } else { delete task.needs; delete task.wake; task.prompt = ''; }
     return task;
   }
 
-  /* A new task that runs a command, waking no conversation, an existing one or a new one each time; only the user makes
-     them. */
+  /* A new task that runs a command, waking no conversation, an existing one or a new one each time. A model's wakes a
+     conversation, its command of the one shape (model-command.js), and waits for the user's approval as a model's task
+     that sends a prompt does, held to the same limits; the host has found its target, the folder's trust and the
+     conversation's mode (`by`). */
   function createCommand(src, by) {
-    if (byModel(by)) return refuse('command-unsupported: a model cannot ask for a task that runs a command in this version of Agent Tower');
+    const model = byModel(by);
+    if (model) {
+      const why = callerFault(by) || notYours(src) || expiryFault(src)
+        || (store.enabled().commands !== true ? 'command-off: tasks that run a command are turned off (agentTower.chat.scheduledCommands)' : '')
+        || (!src.target || src.target.kind === 'none' ? 'wake: a model\'s command task wakes a conversation with its result; give no command for a task that wakes nobody' : '');
+      if (why) return refuse(why);
+    }
     const target = src.target === undefined ? { kind: 'none' } : src.target;
     if (!target || !['none', 'conversation', 'new'].includes(target.kind)) return refuse('wake-unsupported: this version of Agent Tower runs a command that wakes no conversation, an existing one or a new one');
     const note = typeof src.prompt === 'string' ? src.prompt : '';
     if (target.kind === 'none' && note.trim()) return refuse('prompt: a command that wakes no conversation has no message');
     const given = Object.assign({}, src);
     for (const k of ['prompt', 'kind', 'needs']) delete given[k];
-    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: true, maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: null, permission: { recorded: '' } },
-      given, { target, command: Object.assign({}, src.command, { origin: 'user' }) }));
+    const found = model ? foundOf(by) : {};
+    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: true, maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: model ? now() + MODEL_EXPIRY_MS : null, permission: { recorded: '' } },
+      given, found, { target, command: Object.assign({}, src.command, { origin: model ? 'model' : 'user' }) }));
     if (fields.refused) return fields;
     for (const k of ['name', 'command', 'schedule', 'tz']) if (!(k in fields)) return refuse(`a task needs its ${k}`);
     const bad = time.checkSchedule(fields.schedule, fields.tz);
     if (bad) return refuse(bad);
+    if (model) {
+      const why = targetFault(fields.target) || gapFault(fields.schedule, fields.tz)
+        || (liveOf(by.key) >= MODEL_LIMITS.perConversation ? `limit: a conversation has at most ${MODEL_LIMITS.perConversation} tasks of its own that may still run` : '');
+      if (why) return refuse(why);
+    }
     const t = now();
     let id = '';
     do { id = crypto.randomBytes(6).toString('hex'); } while (store.task(id));
     const taken = new Set(number().values());
+    const byTitle = model ? text(by.title, TITLE_MAX * 2).replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX) : '';
     const task = wakeShaped(Object.assign({ id, kind: 'command', number: leastFree(taken), revision: 1, name: fields.name, machine, machineLabel }, fields, { prompt: note,
-      createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at: t }, trust: fields.trust || null, createdAt: t, updatedAt: t }));
+      createdBy: model ? Object.assign({ kind: 'model', key: text(by.key, 260) }, byTitle ? { title: byTitle } : {}) : { kind: 'user' },
+      approval: model ? { state: 'pending', revision: 1, at: 0 } : { state: 'approved', revision: 1, at: t, command: modelCommand.hashOf(fields.command) },
+      trust: fields.trust || null, createdAt: t, updatedAt: t }));
     const why0 = wakeFault(task);
     if (why0) return refuse(why0);
-    const s = blankState(id, 'active', null);
+    const s = blankState(id, model ? 'pending' : 'active', model ? 'approval-needed' : null);
     s.nextDueAt = time.nextSlot(task.schedule, task.tz, t, { anchor: t });
     if (!s.nextDueAt && oneShot(task)) return refuse('that time has passed');
     const why = store.ready();
@@ -1556,7 +1601,7 @@ function createScheduler(deps = {}) {
     store.putTask(task);
     writeState(id, s);
     const whom = wakesConversation(task) ? task.target.key : `a new ${task.target.temporary === true ? 'temporary ' : ''}conversation in ${task.target.cwd}`;
-    say(`task ${id}, a command${wakesAgent(task) ? ` that wakes ${whom} when it ${task.wake.when === 'failure' ? 'fails' : task.wake.when === 'output' ? 'prints something' : 'runs'}` : ''}, made by the user`);
+    say(`task ${id}, a command${wakesAgent(task) ? ` that wakes ${whom} when it ${task.wake.when === 'failure' ? 'fails' : task.wake.when === 'output' ? 'prints something' : 'runs'}` : ''}, made by the ${model ? 'model' : 'user'}`);
     emit(id);
     reckon();
     kick();
@@ -1581,11 +1626,18 @@ function createScheduler(deps = {}) {
     /* A command task's message before the result is checked once what it wakes is known. */
     let note;
     if (isCommand(before)) {
-      if (model) return refuse('command-unsupported: a model cannot change a task that runs a command in this version of Agent Tower');
+      if (model && store.enabled().commands !== true) return refuse('command-off: tasks that run a command are turned off (agentTower.chat.scheduledCommands)');
+      if (model && 'target' in patch && (!patch.target || patch.target.kind === 'none')) return refuse('wake: a model\'s command task wakes a conversation with its result');
       if ('target' in patch && !(patch.target && ['none', 'conversation', 'new'].includes(patch.target.kind))) return refuse('wake-unsupported: this version of Agent Tower runs a command that wakes no conversation, an existing one or a new one');
       if ('prompt' in patch) { note = typeof patch.prompt === 'string' ? patch.prompt : ''; delete patch.prompt; }
-      /* The user who changes the command makes it theirs. */
-      if ('command' in patch) patch.command = Object.assign({}, before.command, patch.command, { origin: 'user' });
+      /* Who changes the command's line or folder makes it theirs: the user's is no longer held to its approved files, a
+         model's is of the one shape and is. A change of its time limit alone leaves it whose it was. */
+      if ('command' in patch) {
+        const c = Object.assign({}, before.command, patch.command);
+        const mine = c.line !== before.command.line || c.cwd !== before.command.cwd;
+        patch.command = Object.assign(c, { origin: mine ? (model ? 'model' : 'user') : before.command.origin === 'model' ? 'model' : 'user' });
+        if (patch.command.origin === 'user') delete patch.command.program;
+      }
     }
     const unknown = Object.keys(patch).filter((k) => !PATCHABLE.includes(k));
     if (unknown.length) return refuse(`these fields cannot be changed: ${unknown.join(', ')}`);
@@ -1621,7 +1673,13 @@ function createScheduler(deps = {}) {
     const t = now();
     if (behaves) {
       task.revision = before.revision + 1;
-      task.approval = model ? { state: 'pending', revision: task.revision, at: 0 } : { state: 'approved', revision: task.revision, at: t };
+      /* The user's change is approved as made; of a model's command that waits for the files its approval holds, or
+         whose line or folder it changed, the user still approves the files (approve()). */
+      const files = isCommand(task) && task.command.origin === 'model';
+      const keeps = files && before.command && before.command.origin === 'model' && !!(before.approval && Array.isArray(before.approval.fingerprint))
+        && before.command.line === task.command.line && before.command.cwd === task.command.cwd;
+      task.approval = model || (files && !keeps) ? Object.assign({ state: 'pending', revision: task.revision, at: 0 }, isCommand(task) && before.approval && before.approval.again ? { again: true } : {})
+        : Object.assign({ state: 'approved', revision: task.revision, at: t }, isCommand(task) ? { command: modelCommand.hashOf(task.command) } : {}, keeps ? { fingerprint: before.approval.fingerprint } : {});
     }
     task.updatedAt = t;
     store.putTask(task);
@@ -1630,7 +1688,8 @@ function createScheduler(deps = {}) {
       const was = s.status;
       dropQueued(id, model ? 'approval-needed: the task changed and waits for approval' : null);
       /* A task the user paused stays paused; its approval waits all the same. */
-      if (model && !['cancelled', 'paused'].includes(s.status)) { s.status = 'pending'; s.pausedReason = 'approval-needed'; } else if (!model && s.status === 'pending') { s.status = 'active'; s.pausedReason = null; }
+      const waits = task.approval.state === 'pending';
+      if (waits && !['cancelled', 'paused'].includes(s.status)) { if (s.status !== 'pending' || !String(s.pausedReason || '').startsWith('script-changed')) { s.status = 'pending'; s.pausedReason = 'approval-needed'; } } else if (!waits && s.status === 'pending') { s.status = 'active'; s.pausedReason = null; }
       /* A task that ran its course runs again once its time or expiry is changed to one still to come. */
       if (['done', 'missed', 'expired'].includes(s.status) && !(task.expiresAt && t >= task.expiresAt)) { s.status = model ? 'pending' : 'active'; s.pausedReason = model ? 'approval-needed' : null; }
       /* A run now that has not gone is not its run any more: the task has its time again. */
@@ -1816,6 +1875,10 @@ function createScheduler(deps = {}) {
     return { runId: `${id}-${slot}` };
   }
 
+  /* The user's answer to revision `args.revision` of a task. A command task's approval names the hash of the command the
+     window showed (args.command, model-command.js hashOf), which a window that shows no command does not; a model's
+     command's the files the host found now (args.found: { program, fingerprint }, src/agent-host/schedules.js, after
+     comparing them with those the window showed), which the approval keeps and its runs are held to. */
   function decide(args, approve) {
     const id = String((args && args.id) || '');
     const task = store.task(id);
@@ -1823,7 +1886,15 @@ function createScheduler(deps = {}) {
     const ro = readOnlyOf(task, store.state(id));
     if (ro) return refuse(`${ro}: the task cannot be changed here`);
     if (!args || args.revision !== task.revision) return { conflict: task.revision };
-    const next = Object.assign({}, task, { approval: { state: approve ? 'approved' : 'rejected', revision: task.revision, at: now() } });
+    const files = approve && isCommand(task) && task.command && task.command.origin === 'model';
+    if (approve && isCommand(task)) {
+      if (typeof args.command !== 'string' || !args.command) return refuse('window-old: this window shows no command; update Agent Tower in it to approve a task that runs one');
+      if (args.command !== modelCommand.hashOf(task.command)) return { conflict: task.revision };
+      if (files && !(args.found && args.found.program && Array.isArray(args.found.fingerprint))) return refuse('window-old: the files of a model\'s command were not looked at; update Agent Tower in this window to approve it');
+    }
+    const approval = Object.assign({ state: approve ? 'approved' : 'rejected', revision: task.revision, at: now() }, isCommand(task) && approve ? { command: args.command } : {},
+      files ? { fingerprint: args.found.fingerprint } : {});
+    const next = Object.assign({}, task, { approval }, files ? { command: Object.assign({}, task.command, { program: args.found.program }) } : {});
     delete next.format; delete next.writer;
     store.putTask(next);
     if (wakeTasks.has(id)) wakeAt.set(id, 0);

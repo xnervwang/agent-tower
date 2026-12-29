@@ -25,7 +25,18 @@
  *   schedules.keep { id }                 { state } or { refused }: the user's Keep of a task its conversation asked to
  *                                         delete, put back as resume puts it; one not paused so is left as it is
  *   schedules.runNow { id }               { runId } or { refused }: refused while the task waits for approval
- *   schedules.approve / reject { id, revision }   { state }, { conflict } or { refused }
+ *   schedules.approve / reject { id, revision, command?, fingerprint? }   { state }, { conflict } or { refused }: a
+ *                                         command task's approval names the hash of the command the window showed
+ *                                         (`command`, model-command.js hashOf), a model's command's the fingerprint of
+ *                                         the files it showed too (`fingerprint`, keyOf), which the host takes again
+ *                                         now: files that differ give { conflict }, for the window to show them again;
+ *                                         approved, their texts are kept (<id>.approved/). A reject stops the task's
+ *                                         command under way
+ *   schedules.commandView { id }           what an approval of a command task shows: { id, revision, origin, line, cwd,
+ *                                         timeoutMinutes, wakeWhen, hash, again, argv, program, files, key, script,
+ *                                         changes, error }, for a model's command its program and files as found now
+ *                                         (their texts kept in <id>.proposed/), `changes` what differs from those the
+ *                                         user last approved
  *   schedules.pauseAll {}                 { paused: n }
  *   schedules.markSeen { id, runIds }     {}
  *   schedules.history { id, page?, anchor? }   page `page` (from 1) of the task's whole history, newest first, the
@@ -517,6 +528,79 @@ function create(opts = {}) {
     };
     /* The user's delete: a task whose conversations are temporary archives none of them; the core's onRemoved has them
        deleted. */
+    /* ---------- a command task's approval ---------- */
+    const modelCommand = require('../schedules/model-command');
+    /* What an approval of command task `id` shows (schedules.commandView above). */
+    async function commandView(a) {
+      const id = String((a && a.id) || '');
+      const task = /^[0-9a-f]{12}$/.test(id) ? store.task(id) : null;
+      if (!task || task.kind !== 'command' || !task.command) return { refused: 'there is no such task that runs a command' };
+      const c = task.command;
+      const view = { id, revision: task.revision, origin: c.origin === 'model' ? 'model' : 'user', line: String(c.line || ''), cwd: String(c.cwd || ''),
+        timeoutMinutes: Number(c.timeoutMinutes) || 0, wakeWhen: String((task.wake && task.wake.when) || ''), hash: modelCommand.hashOf(c), again: !!(task.approval && task.approval.again === true) };
+      if (view.origin !== 'model') return view;
+      const p = await commands.proposalOf(c);
+      if (p.refused) return Object.assign(view, { error: p.refused });
+      try { modelCommand.saveCopies(store.paths.proposedOf(id), p); } catch (e) { say(`scheduled tasks: keeping the files of task ${id} to show: ${(e && e.message) || e}`); }
+      const was = view.again ? modelCommand.readCopies(store.paths.approvedOf(id)) : null;
+      const changes = was ? [modelCommand.changeOf(was.fingerprint, p.fingerprint), ...Object.keys(p.texts).filter((r) => was.texts[r] !== undefined && was.texts[r] !== p.texts[r])
+        .map((r) => ({ real: r, lines: modelCommand.diffOf(was.texts[r], p.texts[r]) }))].filter(Boolean) : [];
+      return Object.assign(view, {
+        argv: [p.program.interpreter, ...p.program.interpArgs, p.program.script, ...p.args], program: p.program,
+        files: p.fingerprint.map((f) => ({ real: f.real, size: f.size, mtime: f.mtime, sha: f.sha256 ? f.sha256.slice(0, 12) : '', exempt: f.exempt === true })),
+        key: modelCommand.keyOf(p.fingerprint), script: String(p.texts[p.program.script] || ''), changes,
+      });
+    }
+    /* The user's approval: a model's command with the files the host finds now, when they are those the window showed. */
+    async function approved(a) {
+      const id = String((a && a.id) || '');
+      const task = /^[0-9a-f]{12}$/.test(id) ? store.task(id) : null;
+      if (!task || task.kind !== 'command' || !task.command || task.command.origin !== 'model' || !a || a.revision !== task.revision) return scheduler.approve(a || {});
+      if (typeof a.fingerprint !== 'string' || !a.fingerprint) return { refused: 'window-old: the files of a model\'s command were not shown; update Agent Tower in this window to approve it' };
+      const p = await commands.proposalOf(task.command);
+      if (p.refused) return { refused: p.refused };
+      if (a.fingerprint !== modelCommand.keyOf(p.fingerprint)) return { conflict: task.revision };
+      const r = scheduler.approve(Object.assign({}, a, { found: { program: p.program, fingerprint: p.fingerprint } }));
+      if (r && r.state) { try { modelCommand.saveCopies(store.paths.approvedOf(id), p); } catch (e) { say(`scheduled tasks: keeping the approved files of task ${id}: ${(e && e.message) || e}`); } }
+      return r;
+    }
+    /* The user's reject, which stops the task's command under way. */
+    const rejected = (a) => {
+      const r = scheduler.reject(a || {});
+      const id = String((a && a.id) || '');
+      if (r && r.state && scheduler.commandRuns().includes(id)) commands.stop(id, 'reject');
+      return r;
+    };
+    /* A model's command: `given` its parameters' { line, cwd, timeoutMinutes }, `before` the command it changes; in this
+       conversation's folder or one in it, which VS Code trusts, of the one shape, its script there with what runs it. */
+    async function commandFor(given, caller, conv, before) {
+      const g = given && typeof given === 'object' ? given : {};
+      const b = before && typeof before === 'object' ? before : {};
+      const line = typeof g.line === 'string' ? g.line : String(b.line || '');
+      const home = String((conv && conv.cwd) || '');
+      const cwd = path.resolve(String(g.cwd || b.cwd || home || ''));
+      if (!home) return { refused: 'cwd: Agent Tower does not know this conversation\'s folder, which a model\'s command runs in' };
+      const inside = (x, f) => { const rel = path.relative(f, x); return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
+      const real = (x) => { try { return require('fs').realpathSync.native(x); } catch (_) { return ''; } };
+      if (!real(cwd) || !inside(real(cwd), real(home) || home)) return { refused: `cwd: a model's command runs in this conversation's folder, ${home}, or a folder in it` };
+      const why = commandFault(cwd);
+      if (why) return { refused: why };
+      const command = { line, cwd, timeoutMinutes: Number.isInteger(g.timeoutMinutes) ? g.timeoutMinutes : Number(b.timeoutMinutes) || 30 };
+      const p = await commands.proposalOf(command);
+      if (p.refused) return { refused: p.refused };
+      return { command, trust: trustNow(cwd) };
+    }
+    /* A model's delete: of a task it made whose command runs, the command is stopped first. */
+    const removedFor = async (a, by) => {
+      const id = String((a && a.id) || '');
+      const task = /^[0-9a-f]{12}$/.test(id) ? store.task(id) : null;
+      const mine = !!task && !!task.createdBy && task.createdBy.kind === 'model' && task.createdBy.key === by.key;
+      if (mine && scheduler.commandRuns().includes(id)) {
+        commands.stop(id, 'delete');
+        await scheduler.settled([id], STOP_WAIT_MS);
+      }
+      return scheduler.remove(a || {}, by);
+    };
     const removed = async (a) => {
       const id = String((a && a.id) || '');
       /* A command under way is stopped first; one that has not ended after STOP_WAIT_MS keeps its claim folder. */
@@ -537,8 +621,9 @@ function create(opts = {}) {
       api.handle('schedules.resume', changing((a) => resumed(a || {}))),
       api.handle('schedules.keep', changing((a) => scheduler.keep(a || {}))),
       api.handle('schedules.runNow', (a) => scheduler.runNow(a || {})),
-      api.handle('schedules.approve', changing((a) => scheduler.approve(a || {}))),
-      api.handle('schedules.reject', changing((a) => scheduler.reject(a || {}))),
+      api.handle('schedules.approve', changing((a) => approved(a || {}))),
+      api.handle('schedules.reject', changing((a) => rejected(a || {}))),
+      api.handle('schedules.commandView', (a) => commandView(a || {})),
       api.handle('schedules.pauseAll', changing(() => scheduler.pauseAll())),
       api.handle('schedules.markSeen', (a) => scheduler.markSeen(a || {})),
       api.handle('schedules.history', (a) => historyWithTemps(scheduler.history(a || {}))),
@@ -774,6 +859,8 @@ function create(opts = {}) {
       },
       conversationOf,
       targetFor,
+      commandFor,
+      remove: removedFor,
       enabled: () => store.enabled().enabled === true,
       now: opts.now,
       log: say,
