@@ -19,7 +19,8 @@
  *   - the session list does not name the earlier host's programs as places a relayed conversation is open in;
  *   - stopsEarlier: the earlier build's host stops every conversation (the turn that runs, the work left in the
  *     background) and lets go of all of them, each opens here, and a message queued behind a turn there is sent here
- *     once; a window of the same build reloading stops nothing.
+ *     once, and the newer host's state.json says when it stopped which conversations of which build (state.js
+ *     stoppedEarlier); a window of the same build reloading stops nothing, and no state.json says a host stopped another.
  *
  * The moments are fixed by the checks: a turn is held until the check ends it, and the engine of the newer host
  * answers `elsewhere` for a conversation until the check says the earlier program has gone.
@@ -186,6 +187,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     await until(() => !!h.records.get(c.key) && h.records.get(c.key).clients.size === 0);
   };
   const longOf = (rec) => !!rec && rec.ring.all().some((ev) => ev && ev.type === 'text' && String(ev.delta || '').length >= LONG);
+  /* The state.json of each host instance of `k` that says it stopped an earlier build's host (state.js stoppedEarlier). */
+  const stoppedOf = (k) => H('state.js').readStates(k.d.instances).filter((s) => s && s.stoppedEarlier);
   const tail = (k) => k.logs.slice(-25).join(' | ').slice(0, 4000);
 
   /* ── Histories past the earlier host's limit together ── */
@@ -375,6 +378,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const after = await k.apis.b2.deliver(busy.key, 'after the upgrade');
       await until(() => k.said(busy.id, 'after the upgrade') === 1, 5000);
       eq([after.outcome !== 'notReceived', k.said(busy.id, 'after the upgrade')], [true, 1], 'and a message for it after that is taken there');
+      const noted = await until(() => stoppedOf(k)[0], 3000);
+      const note = noted ? noted.stoppedEarlier : null;
+      eq(note && { from: note.from, to: note.to, keys: [...note.keys].sort(), at: Number.isFinite(note.at) && note.at > 0 && note.at <= Date.now() },
+        { from: { build: 'b1', version: 't' }, to: { build: 'b2', version: 't' }, keys: [busy.key, left.key, idle.key].sort(), at: true },
+        'the newer host\'s state.json says when it stopped the earlier build\'s host, the builds and versions of both, and which conversations it stopped');
+      eq(stoppedOf(k).length, 1, 'only the newer host\'s says so');
     } catch (e) {
       bad(`an earlier build's host stops all it has: ${(e && e.stack) || e}; host log: ${tail(k)}`);
     } finally { await k.tearDown(); }
@@ -400,6 +409,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       k.endTurns();
       const ends = (k.store.records.get(busy.id) || { events: [] }).events.filter((e) => e.type === 'turnEnd' && /^hold/.test(String(e.turnId))).map((e) => e.reason);
       eq(ends, ['endTurn'], 'and the turn ends as it would have');
+      await wait(400);
+      eq(stoppedOf(k), [], 'no state.json says a host stopped another');
     } catch (e) {
       bad(`a window of the same build loading again: ${(e && e.stack) || e}; host log: ${tail(k)}`);
     } finally { await k.tearDown(); }
