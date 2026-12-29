@@ -1,14 +1,12 @@
 # Archive and delete conversations
 
-You can archive a conversation in Agent Tower to move it to the **Archived sessions** section of the **Conversations** sidebar, where you can still open it; this doesn't archive it in the agent's own app. The chat pages' [history list](chat.md#moving-between-messages-and-conversations) has an **Archived sessions** section too, which its search includes. After a set number of days without a message, a conversation moves to **Archived sessions** automatically. Archived conversations are deleted later. You can also delete a conversation yourself, whether it's archived or not.
+You can archive a conversation in Agent Tower to move it to the **Archived sessions** section of the **Conversations** sidebar, where you can still open it; this doesn't archive it in the agent's own app. Archiving changes where a conversation appears in the session list and starts its countdown to deletion, but the conversation otherwise works as before: messages and scheduled tasks still reach it, and an archived supervisor keeps leading its conversations. The chat pages' [history list](chat.md#moving-between-messages-and-conversations) has an **Archived sessions** section too, which its search includes. After a set number of days without a message, a conversation moves to **Archived sessions** automatically. Archived conversations are deleted later. You can also delete a conversation yourself, whether it's archived or not.
 
 ## Archive or restore a conversation
 
 Click **Archive** on a conversation's row or choose **Archive** from its menu. You can archive any conversation this way, even one that's open or running. Archiving removes the conversation from its group and unpins it without stopping it or closing it.
 
 From a chat tab, choose **Archive Conversation** from the tab's right-click menu or the **...** menu in the editor title bar. The tab shows `Archived "<title>". It stays open here, and the conversation list shows it under Archived.`
-
-For a running Codex conversation, the tab asks `Stop and archive this chat?` first. Choose **Stop and archive**. If a Codex conversation has a scheduled wake-up, choose **Archive and remove** when the tab asks `Archive chat and remove scheduled task?`.
 
 ### Restore an archived conversation
 

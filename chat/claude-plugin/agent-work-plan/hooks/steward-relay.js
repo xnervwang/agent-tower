@@ -153,8 +153,7 @@
  * Give at most 50 per command; run it again for more. The window acts only when the user asked for the archive: the
  * latest message before the command must be one the user typed in the steward conversation, not a message from another
  * session, a notice or a handoff, and the command must not come from a subagent. It archives only conversations this
- * steward leads, and skips any that is working, waiting for the user or running background work, or that another process
- * runs while the window cannot see its state. Archiving requires an Agent Tower version with the archive interface and
+ * steward leads, running or not. Archiving requires an Agent Tower version with the archive interface and
  * affects only the session lists of projects open in VS Code windows on this machine. As with Archive on a row, the
  * conversation leaves its group and is unpinned. It can still be opened and run, and the user can unarchive it from the
  * list. The script prints one line per conversation: "Archived: ..." or "Not archived: ...: <reason>". It exits 0 only if

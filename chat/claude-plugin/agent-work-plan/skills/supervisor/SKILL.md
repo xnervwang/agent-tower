@@ -191,7 +191,7 @@ To pass something on to a conversation you lead:
    marked as yours, when they open the conversation. Agent Tower's background process stops a conversation's program
    after 30 minutes with nothing pending and no VS Code window showing the conversation. While the background process
    runs, a plain send to a conversation you lead that it stopped starts the conversation again in the background and
-   delivers the message. If the conversation is archived, if it is temporary and its tab has closed, or if another
+   delivers the message. If the conversation is temporary and its tab has closed, or if another
    program has it open, your send does not start the conversation and the script says why. If the background process is
    not running and no window shows the conversation, a plain send says the conversation is not open. Use `--resume` with
    the message only when a plain send says the conversation is not open (see "Renaming, closing and opening
@@ -559,7 +559,7 @@ Archive conversations you lead only when the user asks for it in this turn: the 
 node <this plugin>/hooks/steward-relay.js --archive <session id or key> [<session id or key> ...]
 ```
 
-Archiving does what Archive on a row of the session list does: the conversation leaves its group in that list and is unpinned, and it can still be opened, run and unarchived. It stays in Archived sessions when it is opened, resumed or run again; only Unarchive takes it out, and archiving it again says it is in Archived sessions already.
+Archiving does what Archive on a row of the session list does: the conversation leaves its group in that list and is unpinned, and it can still be opened, run and unarchived. A conversation you archive works as before apart from its new place in the session list and its countdown to deletion; if it is a supervisor, it keeps leading its conversations and can be assigned others to lead. It stays in Archived sessions when it is opened, resumed or run again; only Unarchive takes it out, and archiving it again says it is in Archived sessions already.
 
 You can also give session ids or keys one per line in a here-document. Agent Tower takes at most 50 at a time, so use
 another command for the rest. A conversation you observe is not archived; the script says which supervisor leads it.
@@ -852,7 +852,7 @@ conversation. If you do not hand it over within 10 minutes, the other supervisor
 comes when the user moved the conversation to another supervisor in the Supervisor panel; hand it over the same way.
 
 A notice also tells you when you gain the lead of a conversation, for example when its lead's window was closed for 10
-minutes or the lead was archived. Your list says once, at the start of your next turn, whether you gained or lost a
+minutes. Your list says once, at the start of your next turn, whether you gained or lost a
 lead. Losing a lead brings no notice.
 
 ## Reading a conversation
