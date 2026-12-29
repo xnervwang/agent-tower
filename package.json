@@ -2781,7 +2781,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Let a scheduled task run a command in a folder you trust, as you and with your permissions, instead of sending a prompt. Agent Tower keeps each run's output in a log and tells you when one fails. With this setting off, such tasks stay listed in the Scheduled tasks view and do not run, and a command running now is stopped. Used only while `#agentTower.chat.scheduledTasks#` is on."
+          "markdownDescription": "Let a scheduled task run a command in a folder you trust, with your permissions, instead of sending a prompt. Agent Tower keeps each run's output in a log and tells you when one fails. With this setting off, such tasks stay listed in the Scheduled tasks view but do not run, and Agent Tower stops any command that is running. Used only while `#agentTower.chat.scheduledTasks#` is on."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
