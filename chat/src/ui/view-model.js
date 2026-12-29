@@ -3170,6 +3170,20 @@ function reduce(s, ev, now) {
       return loaded ? replace(s, loaded, { skillFile: clip(ev.file, 4096) }) : s;
     }
 
+    case 'userSkill': {
+      /* The skill a Claude Code message of yours loaded with its slash command, and its SKILL.md once known
+         (src/engines/claude/mapper.js, history.js), on the message's item: the page names it among the skills the turn
+         read (media/agent-own.js turnSkills). An event without the file keeps the one the item has. */
+      const mid = messageIdOf(ev);
+      const name = typeof ev.name === 'string' ? ev.name.trim().slice(0, 200) : '';
+      if (s.engine !== 'claude' || !mid || !name) return s;
+      const typed = lastItem(s, (it) => it.kind === 'user' && it.messageId === mid);
+      if (!typed) return s;
+      const had = typed.skill && typed.skill.name === name ? typed.skill.file : '';
+      const file = typeof ev.file === 'string' && ev.file ? clip(ev.file, 4096) : had;
+      return typed.skill && typed.skill.name === name && typed.skill.file === file ? s : replace(s, typed.id, { skill: { name, file } });
+    }
+
     case 'permission': {
       s = askTurn(s, at, ev);
       const req = ev.request || {};

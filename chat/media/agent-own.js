@@ -485,32 +485,51 @@
     const parts = pathParts(s, cwd);
     return from.startsWith('/') ? `/${parts.join('/')}` : parts.join('/');
   }
+  /* The skill whose SKILL.md a Claude Code Read reads, { name, file }, or null: a file named SKILL.md in a skill's folder
+     of a folder named skills, the shape of every place Claude Code loads skills from (.claude/skills/<skill>/SKILL.md
+     of the home or configuration folder and of a project, skills/<skill>/SKILL.md of a plugin), named by the skill's
+     folder; one whose name starts with a dot is no skill's. */
+  function claudeSkillRead(p) {
+    const parts = pathParts(p);
+    const n = parts.length;
+    if (n < 3 || lower(parts[n - 1]) !== SKILL_FILE || lower(parts[n - 3]) !== 'skills' || parts[n - 2].startsWith('.')) return null;
+    return { name: parts[n - 2], file: wholePath(p, '') };
+  }
   /*
    * The skills a turn read, from its rows `items` in their order, for the line after the turn's Copy and Bookmark:
    * [{ name, file }], each skill once, in the order the turn first read it, `file` its SKILL.md ('' where the page does
-   * not know it). `agent` is the page's agent. A Claude Code page counts its Skill calls (the skill without a leading
-   * "/", its SKILL.md the one the program loaded, `skillFile`) and the Skill calls of the subagents its calls started,
-   * as its folded rows count a subagent's calls with the turn's; an OpenCode page its skill tool's calls (the skill and
-   * the file its result names, `display.skill`, else the skill its input names); a Codex page each read of a skill's
-   * own SKILL.md (codexSkillOf), named by the skill's folder; an Antigravity page each read of one (agySkillRead). A
-   * call that failed or still runs read none.
+   * not know it); a skill read again under another name, by the SKILL.md named already, is not named again. `agent` is
+   * the page's agent. A Claude Code page counts the skill you loaded by typing its slash command (your message's
+   * `skill`, view-model.js userSkill), its Skill calls (the skill without a leading "/", its SKILL.md the one the
+   * program loaded, `skillFile`), its Read calls of a skill's SKILL.md (claudeSkillRead) and those of the subagents its
+   * calls started, as its folded rows count a subagent's calls with the turn's; an OpenCode page its skill tool's calls
+   * (the skill and the file its result names, `display.skill`, else the skill its input names); a Codex page each read
+   * of a skill's own SKILL.md (codexSkillOf), named by the skill's folder; an Antigravity page each read of one
+   * (agySkillRead). A call that failed or still runs read none.
    */
   function turnSkills(items, agent) {
     const out = [];
     const add = (name, file) => {
       const n = String(name || '').trim();
-      if (!n) return;
+      if (!n || (file && out.some((x) => x.file === file && x.name !== n))) return;
       const had = out.find((x) => x.name === n);
       if (!had) out.push({ name: n, file: file || '' });
       else if (!had.file && file) had.file = file;
     };
     const string = (v) => (typeof v === 'string' ? v : '');
+    const readSkill = (p) => { const r = claudeSkillRead(p); if (r) add(r.name, r.file); };
     for (const it of Array.isArray(items) ? items : []) {
+      if (agent === 'Claude Code' && it && it.kind === 'user' && it.skill && typeof it.skill === 'object') { add(string(it.skill.name), string(it.skill.file)); continue; }
       if (!it || it.kind !== 'tool' || it.state !== 'done') continue;
       if (agent === 'Claude Code') {
         if (it.name === 'Skill') add(string(inputOf(it).skill).trim().replace(/^\//, ''), string(it.skillFile));
+        if (it.name === 'Read') readSkill(string(inputOf(it).file_path));
         const steps = it.child && Array.isArray(it.child.entries) ? it.child.entries : [];
-        for (const e of steps) if (e && e.kind === 'tool' && e.name === 'Skill' && e.state === 'done' && e.head) add(string(e.head.skill).trim().replace(/^\//, ''), '');
+        for (const e of steps) {
+          if (!e || e.kind !== 'tool' || e.state !== 'done') continue;
+          if (e.name === 'Skill' && e.head) add(string(e.head.skill).trim().replace(/^\//, ''), '');
+          if (e.name === 'Read') readSkill(string(e.path) || (e.head ? string(e.head.file_path) : ''));
+        }
       } else if (agent === 'OpenCode') {
         const loaded = it.display && it.display.skill && typeof it.display.skill === 'object' ? it.display.skill : null;
         if (loaded) add(string(loaded.name), string(loaded.file));

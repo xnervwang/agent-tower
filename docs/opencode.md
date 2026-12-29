@@ -160,7 +160,7 @@ For OpenCode to take snapshots, the conversation's folder must be in a Git repos
 | --- | --- | --- |
 | `agentTower.chat.openCodeModels` | `auto` | Whether model lists include OpenCode's own free models, which run on opencode.ai: `auto` while no other provider is connected, `show` always, `hide` never, which also turns off OpenCode's own provider |
 | `agentTower.chat.opencode.path` | empty | The `opencode` program. Empty, Agent Tower looks on PATH and in the folders OpenCode's installers use |
-| `agentTower.chat.opencode.askPermissions` | `false` | Asks before OpenCode edits files, runs commands, fetches web pages, or reads or writes files outside the project, in place of your OpenCode configuration's permission rules for those actions. Off, those rules apply; without any, OpenCode runs these actions without asking and asks only before reading `.env` files |
+| `agentTower.chat.opencode.askPermissions` | `false` | Asks before OpenCode edits files, runs commands, fetches web pages, reads or writes files outside the project, or calls its own API, in place of your OpenCode configuration's permission rules for those actions. Off, those rules apply; without any, OpenCode runs these actions without asking and asks only before reading `.env` files |
 | `agentTower.chat.opencode.environment` | `{}` | Environment variables for OpenCode. A change restarts it once no conversation is running a turn or background work |
 | `agentTower.chat.bedrock.profile` | empty | The AWS profile OpenCode uses for Amazon Bedrock, as `AWS_PROFILE` |
 | `agentTower.chat.bedrock.region` | empty | The AWS Region OpenCode uses for Amazon Bedrock, as `AWS_REGION` |

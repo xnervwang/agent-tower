@@ -123,7 +123,7 @@ const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
   promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, thoughtMarkOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf,
-  rowEndOf, ranOutcome, skillFileOf } = require('./mapper');
+  rowEndOf, ranOutcome, skillFileOf, skillLoadOf, commandNameOf } = require('./mapper');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
@@ -1154,6 +1154,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   let carriedOut = null;
   /* The command the last typed record named ('compact' for /compact), until the model's next reply. */
   let typedCommand = '';
+  /* The last typed record that is a slash command, { uuid, name } (mapper.js commandNameOf), for the record the program
+     writes after it. */
+  let typedSlash = null;
 
   for (const { r, offset } of records) {
     const at = keptTimeOf(figures, r) || timeOf(r) || lastAt;
@@ -1253,6 +1256,15 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       if (file) out.push({ type: 'toolSkill', id: r.sourceToolUseID, file, at });
       continue;
     }
+    /* The record the program writes after a slash command you typed, parented to the command's record: for a skill's
+       command it gives the skill's folder, and the message has loaded that skill and its SKILL.md (userSkill), as it
+       came while the program ran (mapper.js noteTyped); a command of a commands folder has its words there instead. */
+    const load = typedSlash && r.type === 'user' && r.isMeta === true && !r.sourceToolUseID && r.parentUuid === typedSlash.uuid ? skillLoadOf(contentOf(r)) : null;
+    if (load) {
+      if (open) out.push({ type: 'userSkill', messageId: typedSlash.uuid, name: typedSlash.name, file: load.file, at });
+      typedSlash = null;
+      continue;
+    }
     /* A command the program ran for the chat page outside a message (the model a set_model request switched to) is
        kept as if it had been typed, then its output: the output is the command's line, between turns, as it came while
        the program ran (mapper.js), with the command and its arguments that record names. */
@@ -1276,6 +1288,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const said = userText(contentOf(r));
       const shown = shownText(said);
       if (shown.trim()) typedCommand = (commandRunOf(said) || {}).command || '';
+      typedSlash = typeof r.uuid === 'string' && r.uuid && commandNameOf(said) ? { uuid: r.uuid, name: commandNameOf(said) } : null;
       if (!shown.trim() && !imagesOf(r).length && !documentsOf(r).length && !addedOf(r).length) {
         /* A local command's output; /compact's own word is the compaction's line. */
         if (/^\s*<local-command-(?:stdout|stderr)>/.test(said) && !/^\s*<local-command-stdout>\s*Compacted\b/.test(said)) {
