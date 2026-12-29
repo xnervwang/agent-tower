@@ -85,10 +85,11 @@
  * hands none at all: its conversations are deleted, not archived (src/agent-host/schedule-temps.js).
  *
  * Who changes a task: requests are made `by` the user (the windows) or by a model ({ kind: 'model', key, title?,
- * permission?, trust? }, `key` the host key of the conversation the host found made the request, `title` that
+ * permission?, trust?, unasked? }, `key` the host key of the conversation the host found made the request, `title` that
  * conversation's title, and `permission` and `trust` what the host found for the task's target: the permission mode and
  * the folder's trust of the conversation it sends to, or, for one that starts a new conversation, the mode those may not
- * run more unasked than and the trust of their folder). A model's new task, and its change to a task's behavior, wait
+ * run more unasked than and the trust of their folder; `unasked` true where those new conversations would run every
+ * tool without asking, which the task keeps (permission.unasked) for the user's approval of it to say so). A model's new task, and its change to a task's behavior, wait
  * for the user's approval of that revision (approval.revision); the user's own changes are approved as made. A model's
  * task sends to any conversation of this machine, or starts a new one each time, as the user's may: which conversation
  * and which folder the host checked before it asked (src/agent-host/schedule-requests.js), and one that starts new
@@ -1338,7 +1339,8 @@ function createScheduler(deps = {}) {
   /* Why a model's task may not have `target`, or '': one that starts new conversations while those are turned off. */
   const targetFault = (target) => (startsNew(target) && store.enabled().newConversations !== true ? NEW_OFF : '');
   /* What the host found for a model's target, kept in the user's fields of its task. */
-  const foundOf = (by) => Object.assign({ permission: { recorded: text(by.permission, 200) } }, by.trust && typeof by.trust === 'object' ? { trust: by.trust } : {});
+  const foundOf = (by) => Object.assign({ permission: Object.assign({ recorded: text(by.permission, 200) }, by.unasked === true ? { unasked: true } : {}) },
+    by.trust && typeof by.trust === 'object' ? { trust: by.trust } : {});
   /* Why `schedule` would run more often than a model's task may, or ''. */
   function gapFault(schedule, tz) {
     const least = MODEL_LIMITS.minMinutes * 60e3;

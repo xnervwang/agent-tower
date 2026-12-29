@@ -122,11 +122,24 @@ function newRunText(task) {
   const named = [['model', st.model], ['effort', st.effort], ['mode', st.permissionMode]].filter(([, v]) => typeof v === 'string' && v.trim());
   const runsWith = !named.length ? `${label}'s own default model, effort and permission mode`
     : `${named.map(([k, v]) => `${k} ${v.trim()}`).join(', ')}${named.length < 3 ? `; ${label}'s own default for the rest` : ''}`;
-  const allowed = typeof p.recorded === 'string' && p.recorded ? `No more than ${p.recorded} allows; a run whose new conversation would allow more pauses the task`
-    : p.unasked === true ? 'Every tool, as you confirmed'
+  const model = !!task && !!task.createdBy && task.createdBy.kind === 'model';
+  const recorded = typeof p.recorded === 'string' ? p.recorded : '';
+  /* Confirmed to run every tool unasked, and held to no mode, or to one a run found that runs every tool unasked. */
+  const every = p.unasked === true && (!recorded || require('../schedules/permission').wider(String(t.engine || ''), recorded, ''));
+  const allowed = every ? (model ? 'Every tool' : 'Every tool, as you confirmed')
+    : recorded ? `No more than ${recorded} allows; a run whose new conversation would allow more pauses the task`
       : 'Not every tool; a run whose new conversation would run every tool without asking pauses the task';
   return { runsWith, allowed };
 }
+
+/* What the approval of a task whose new conversations run every tool without asking says first, as the form's question
+   about such a task says it (window.js UNASKED_TEXT). */
+const UNASKED_APPROVE = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches '
+  + 'the network as it sees fit, as soon as the task runs. Approve it only if that is what you want.';
+/* UNASKED_APPROVE for task `task` when it starts a new conversation each time that runs every tool without asking
+   (permission.unasked, which the host keeps for a model's such task and the user's confirmation sets on one of theirs),
+   else ''. The approval dialog and the chat pages' cards show it apart from the rest, as a warning. */
+const unaskedWarning = (task) => (!!task && !!task.target && task.target.kind === 'new' && !!task.permission && task.permission.unasked === true ? UNASKED_APPROVE : '');
 
 /* Who asked for task `task`, as the approval dialog says it: you, or the model of the conversation that asked, named
    on one line as the lists name it (`live`) else by the title the task keeps of it, with its agent. */
@@ -595,4 +608,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { PAUSE_COMMAND, entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, targetText, newRunText, askerText, esc, VIEW, RUNS_SHOWN, COMMAND_SHOWN, STYLE, REMOVE_SETTING };
+module.exports = { PAUSE_COMMAND, entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, targetText, newRunText, askerText, unaskedWarning, UNASKED_APPROVE, esc, VIEW, RUNS_SHOWN, COMMAND_SHOWN, STYLE, REMOVE_SETTING };

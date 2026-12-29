@@ -145,6 +145,18 @@ module.exports = async ({ eq, tmp }) => {
     m.sched.stop();
   }
 
+  /* ── New conversations that run every tool without asking ── */
+  {
+    const m = await started(make());
+    const r = m.sched.create({ task: spec({ target: fresh() }) }, by(1, { permission: '', unasked: true }));
+    eq(m.store.task(r.id).permission, { recorded: '', unasked: true }, 'a task whose new conversations the host found would run every tool unasked is kept as such');
+    eq(word(m.sched.create({ task: spec({ target: fresh(), permission: { recorded: '', unasked: true } }) }, by(1))), 'not-yours', 'which a model cannot give itself');
+    m.sched.approve({ id: r.id, revision: 1 });
+    eq(m.sched.update({ id: r.id, revision: 1, patch: { prompt: 'Another look.' } }, by(1)), { revision: 2 }, 'a model\'s change of its prompt makes a new revision');
+    eq([m.store.state(r.id).status, m.store.task(r.id).permission], ['pending', { recorded: '', unasked: true }], 'which waits for approval again, still kept as such');
+    m.sched.stop();
+  }
+
   /* ── A change of the target ── */
   {
     const m = await started(make());
