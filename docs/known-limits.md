@@ -76,13 +76,15 @@ If you use portable VS Code, or start VS Code with `--extensions-dir` or `--user
 
 VS Code marks Agent Tower's extension folder for removal within a few seconds of startup; after that, even if you close VS Code again, the background process stops running your scheduled tasks within about a minute, and the system entry is removed within about a minute on Linux and macOS or 5 minutes on Windows. See [With portable VS Code or other folders](uninstall.md#with-portable-vs-code-or-other-folders).
 
-Agent Tower does not stop [processes that a scheduled command starts in the background](scheduled-tasks-commands.md#time-limit-and-stopping). On Windows, `taskkill` cannot reach a process whose parent has already exited. In a window running an earlier build of Agent Tower, [**Stop Background Conversations**](scheduled-tasks-commands.md#time-limit-and-stopping) stops the background process but leaves scheduled commands running.
+### Tasks that run a command
+
+Agent Tower does not stop [processes that a scheduled command starts in the background](scheduled-tasks-commands.md#time-limit-and-stopping). On Windows, `taskkill`, which Agent Tower uses to stop a command, cannot reach a process whose parent has already exited. **Stop Background Conversations** stops the background process but leaves scheduled commands running if your window uses a build of Agent Tower from before scheduled tasks could run a command, and a newer one runs the background process.
 
 Agent Tower guesses the encoding when it displays [a command's output](scheduled-tasks-commands.md#output-and-logs) in the run list. If the program writes in a different encoding, you see the wrong characters there, but the log keeps the original bytes.
 
-On Linux and macOS, a command gets [your login shell's environment](scheduled-tasks-commands.md#where-the-command-runs) when no window has the task's folder open. Values set only by your desktop session, such as `SSH_AUTH_SOCK` for an SSH agent it starts, are missing unless your shell's startup files set them too.
+On Linux and macOS, a command gets [your login shell's environment](scheduled-tasks-commands.md#where-the-command-runs) when no window has the task's folder open. Values set only by your desktop session are missing from that environment. For example, the session may start an SSH agent and set `SSH_AUTH_SOCK` for it. To make such values available to the command, set them in your shell's startup files.
 
-When you set a task to [wake a conversation with a command's result](scheduled-tasks-commands.md#wake-a-conversation-with-the-result), Agent Tower sends each result at most once. It records the handoff just before sending the message. If the background process stops between those steps, the result counts as sent and the conversation may never get it. The conversation's agent sees what the command prints. Agent Tower puts the output in a code block after a sentence that says it is data, but the model can still read words in the output as instructions.
+When you set a task to [wake a conversation with a command's result](scheduled-tasks-commands.md#wake-a-conversation-with-the-result), Agent Tower sends each result at most once. It records the result as sent just before sending the message, so if the background process stops in between, the conversation may never get it. When the message arrives, the agent sees the command's output in a code block. The line above the block says to read the output as data, but the model can still treat it as instructions.
 
 ## Limits in other chapters
 
