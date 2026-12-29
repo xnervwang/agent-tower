@@ -32,8 +32,9 @@ const WORDS = Array.from({ length: 24 }, (_, i) => `w${i + 1}`);
 const SLOW = `Slowly: ${WORDS.join(' ')}`;
 const ASK = 'Use the question tool to ask me whether I prefer red or blue (two options).';
 const EDITOR = '#workbench\\.parts\\.editor';
-/* The message held behind a turn as Restart Background Process restarts the host (H3b3). */
-const RESTART_HELD = 'Say: held across the restart';
+/* The message held behind a turn as Restart Background Process restarts the host (H3b3): one of the fake backend's
+   prompts, which waits for the turn before it as a model's message does (a "Say: " one is answered at once). */
+const RESTART_HELD = 'Wait 1 seconds, then reply with only the word backinbox.';
 
 /* The processes that run src/agent-host/main.js for the folder `base`: [{ pid, args }]. */
 function hostProcesses(base) {
