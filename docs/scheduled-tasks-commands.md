@@ -87,7 +87,7 @@ Agent Tower adds these variables to each run's environment:
 | Variable | Value |
 | --- | --- |
 | `AGENT_TOWER_TASK_ID` | The task's 12-character ID |
-| `AGENT_TOWER_TASK_NUMBER` | The task's [number](scheduled-tasks-manage.md#what-a-row-shows), such as `4` |
+| `AGENT_TOWER_TASK_NUMBER` | The task's [number](scheduled-tasks-manage.md#task-numbers), such as `4` |
 | `AGENT_TOWER_TASK_NAME` | The task's name |
 | `AGENT_TOWER_RUN_ID` | The run's ID |
 | `AGENT_TOWER_SLOT` | The scheduled time for this run as an ISO 8601 timestamp in UTC, such as `2026-12-28T09:00:00.000Z` |
@@ -166,7 +166,7 @@ Agent Tower removes terminal control sequences from the text in the run list. If
 
 A task can keep logs for its latest 200 runs because only those [run records have files of their own](scheduled-tasks-runs.md#where-run-records-are-kept). Agent Tower deletes a run's log when the run moves to the history. It keeps each task's logs under 256 MB in total by deleting the oldest logs first, skipping the log of any run under way.
 
-Deleting a task deletes its logs, and so does the [automatic removal of a one-time task](scheduled-tasks-manage.md#what-a-row-shows) some days after it runs.
+Deleting a task deletes its logs, and so does the [automatic removal of a one-time task](scheduled-tasks-manage.md#automatic-deletion-of-one-time-tasks) some days after it runs.
 
 ## Results, warnings and pauses
 
@@ -399,7 +399,7 @@ Skips in a row share one entry with a count and a time range. For example, an en
 
 [**Catch up on a missed time**](scheduled-tasks-runs.md#missed-times) and [**Run now**](scheduled-tasks-manage.md#run-pause-edit-and-delete) work as they do for other scheduled tasks. When a run makes up for a missed time, `AGENT_TOWER_CATCH_UP` is `1`. **Run now** is greyed out while the command runs.
 
-A one-time command task finishes after it runs, whatever the result. Agent Tower [deletes the task](scheduled-tasks-manage.md#what-a-row-shows) and its logs some days later. If the result is pending or on hold, Agent Tower starts counting those days when it sends the result or gives up on it.
+A one-time command task finishes after it runs, whatever the result. Agent Tower [deletes the task](scheduled-tasks-manage.md#automatic-deletion-of-one-time-tasks) and its logs some days later. If the result is pending or on hold, Agent Tower starts counting those days when it sends the result or gives up on it.
 
 ## Turn command tasks off
 

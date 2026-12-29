@@ -60,7 +60,7 @@ The row shows the task's state or the result of its last run. For a task that se
 
 #### Automatic deletion of one-time tasks
 
-Agent Tower's background process deletes a one-time task and its run history a set number of days after the task runs or is missed. It does this even when no VS Code window is open. [**Delete**](#run-pause-edit-and-delete) archives any new, non-temporary conversation the task started. Automatic deletion leaves it unchanged. Neither affects an existing conversation the task sent its prompt to. Both delete any temporary conversation the task started. For timing, see [Delete the task](scheduled-tasks-new-conversations.md#delete-the-task). Set the number of days with `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays`. The default is `3`; set it to `0` to keep one-time tasks until you delete them.
+Agent Tower's background process deletes a one-time task and its run history a set number of days after the task runs or is missed. It does this even when no VS Code window is open. For a command task whose result is still waiting to be sent, the days count from when Agent Tower sends the result or gives up on it. [**Delete**](#run-pause-edit-and-delete) archives any new, non-temporary conversation the task started. Automatic deletion leaves it unchanged. Neither affects an existing conversation the task sent its prompt to. Both delete any temporary conversation the task started. For timing, see [Delete the task](scheduled-tasks-new-conversations.md#delete-the-task). Set the number of days with `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays`. The default is `3`; set it to `0` to keep one-time tasks until you delete them.
 
 Until deletion, the row shows the time left, for example `Removed automatically in 3 days`. With less than a day left, it counts hours, then minutes. The countdown's hover text gives the deletion time and the setting.
 
@@ -95,7 +95,7 @@ Choose the arrow at the left of a row to see the task's latest five runs. Openin
 
 When a run has a reply, the entry shows its first paragraph, up to 300 characters. The entry for a command run includes its duration and either **Open Log** or the message `The log was deleted`. In place of a reply, you see the last 5 lines of output (up to 300 characters) in a fixed-width font. Agent Tower replaces anything that looks like a key, token or password with `[redacted]` in the displayed reply or command output. See [Output and logs](scheduled-tasks-commands.md#output-and-logs).
 
-In the run list, blue means **Running**, green means **Done**, and yellow means **Skipped** or **Not run** ([Missed times](scheduled-tasks-runs.md#missed-times)). Red marks **Failed**, **Timed out** or **Result unknown**.
+In the run list, blue means **Running**, green means **Done**, and yellow means **Skipped**, **Not run** ([Missed times](scheduled-tasks-runs.md#missed-times)) or, for a command, `Stopped`. With **Wake when** set to **It prints something**, a command's non-zero exit code shows in green, for example `Exit 1`. Red marks **Failed**, **Timed out** or **Result unknown**.
 
 The view's badge counts run results you have not seen. A bar in the theme's warning colour appears at the left of a row when the task has an unseen result that did not succeed, or paused itself.
 

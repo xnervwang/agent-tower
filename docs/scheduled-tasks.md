@@ -2,7 +2,7 @@
 
 Use a scheduled task to send your prompt to a conversation at the times you set. [Tasks that run a command](scheduled-tasks-commands.md) are another option for work in a folder you trust. You can choose one existing conversation and set the task to [wake it with the result](scheduled-tasks-commands.md#wake-a-conversation-with-the-result) when the command fails, when it prints something or every time it runs.
 
-Agent Tower's background process runs your tasks (see [Conversations in the background](background.md)). Tasks for Antigravity conversations run only while VS Code is open.
+Agent Tower's background process runs your tasks (see [Conversations in the background](background.md)). Tasks that send a prompt to an Antigravity conversation run only while VS Code is open; a command task that wakes one still runs its command, and the result waits for a window.
 
 ## More about scheduled tasks
 
@@ -104,8 +104,8 @@ These commands aren't in the **Command Palette**. [Commands](settings.md#command
 - If a task starts a new conversation each time, its older conversations are archived only while a VS Code window has their folder open. See [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations).
 - If several machines share your home folder, a task runs only on the machine where you created it. On the other machines, you can see the task but cannot change or delete it.
 - Up to three commands of [tasks that run a command](scheduled-tasks-commands.md) run at once, apart from the three runs that send prompts. Each one stops at its time limit, 30 minutes unless you set another.
-- Agent Tower does not stop the processes a command starts in the background, and on Windows it cannot reach a process whose parent has already exited. See [Time limit and stopping](scheduled-tasks-commands.md#time-limit-and-stopping).
-- A command's log keeps the bytes it wrote, keys and passwords included; only the run list removes what looks like one. See [Output and logs](scheduled-tasks-commands.md#output-and-logs).
+- When a command's shell exits on its own, Agent Tower leaves running the processes it started in the background. Stopping a run ends them too, except on Windows for a process whose parent has already exited. See [Time limit and stopping](scheduled-tasks-commands.md#time-limit-and-stopping).
+- A command's log keeps the bytes it wrote, keys and passwords included; the run list and the message that wakes a conversation replace what looks like one with `[redacted]`. See [Output and logs](scheduled-tasks-commands.md#output-and-logs).
 
 ## See also
 
