@@ -15,7 +15,7 @@ A task the model creates is held to these limits:
 - It runs at most once every 5 minutes.
 - In each conversation, up to 5 of the model's tasks can be active, paused or waiting for your approval at one time. Rejecting a task cancels it. Ended and cancelled tasks don't count.
 - By default, a task expires 7 days after the model requests it. Time spent waiting for your approval counts. The model can choose any number of days greater than 0 and up to 30. If it specifies a duration when it updates the task, that period starts at the time of the update.
-- Each run times out after two hours unless the model sets a time limit from 1 minute to 24 hours.
+- A prompt task's run times out after two hours unless the model sets a time limit from 1 minute to 24 hours. A [command task](#a-command-the-model-asks-for) has a time limit of its own.
 
 The model can list, change or delete only tasks its conversation created or tasks that send their runs to that conversation. It cannot start a run itself. [When the model deletes a task](#when-the-model-deletes-a-task), the result depends on who created it.
 
@@ -79,7 +79,7 @@ When a run wakes a conversation, Agent Tower sends the text the model gave as `p
 
 Agent Tower starts the program directly, not through a shell, and passes it the script path followed by the arguments as given. On Linux and macOS, the program is the one named on the script's first line. For `#!/usr/bin/env <name>`, Agent Tower looks for `<name>` in the folders on your login shell's `PATH`, or on the `PATH` of a VS Code window that has `cwd` open if it can't read your login shell's environment. When you review the task, you see which `PATH` it used.
 
-On Windows, Agent Tower runs `.ps1` scripts with the system's PowerShell using `-NoProfile -ExecutionPolicy Bypass -File`. For `.cmd` and `.bat` scripts, it starts the system's `cmd.exe`. `Bypass` is PowerShell's execution policy setting; it doesn't skip your approval.
+On Windows, Agent Tower runs `.ps1` scripts with the system's PowerShell using `-NoProfile -ExecutionPolicy Bypass -File`. For `.cmd` and `.bat` scripts, it starts the system's `cmd.exe`, which reads the line it is given; the characters `cmd.exe` treats specially are among those a model's command can't contain. `Bypass` is PowerShell's execution policy setting; it doesn't skip your approval.
 
 When you approve the task, Agent Tower records the real paths of the program and the script, with links resolved, so every run starts the same program whether or not a VS Code window is open.
 
@@ -126,7 +126,7 @@ Approval stops a run if the approved script or program has changed. Agent Tower 
 
 Each task the model makes needs your approval, and so does each change it makes to a task's prompt, run times or destination. The task cannot run while its row in the **Scheduled tasks** view says **Waiting for your approval**. Choose **Approve…** to review it or **Reject** to cancel it. You can also review the request on the chat page: see [Over the message box](scheduled-tasks-manage.md#over-the-message-box).
 
-If the task's new conversations would run every tool without asking, **Approve…** opens a warning dialog. The warning appears in its own paragraph above the task details: `Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it sees fit, as soon as the task runs. Approve it only if that is what you want.` For other tasks, **Approve…** opens an information dialog. Both dialogs show these fields:
+If the task's new conversations would run every tool without asking, **Approve…** opens a warning dialog. The warning appears in its own paragraph above the task details: `Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it sees fit, as soon as the task runs. Approve it only if that is what you want.` For other prompt tasks, **Approve…** opens an information dialog; for a command task it always opens a warning dialog. Both dialogs show these fields:
 
 | Field | What it shows |
 | --- | --- |
