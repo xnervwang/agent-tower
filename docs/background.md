@@ -32,7 +32,7 @@ Once the conversation reopens, the new background process sends any message you 
 
 If a conversation takes more than 3 seconds to open, you can see what the tab is waiting for below **Opening…**. The **Agent Tower Chat** log gives the same reason and names the conversation. If the conversation still hasn't opened after 10 seconds, you can select **Try again**. If your tab couldn't open the conversation while the background process was being replaced, it retries once on its own as soon as the new process answers. See [While a conversation opens](chat.md#while-a-conversation-opens).
 
-To restart the background process at once, run **Agent Tower: Restart Background Process**. The command asks you to confirm only if the restart would stop work in progress, such as a queued OpenCode message. Open chat tabs reconnect within seconds, and Claude Code, Codex, Antigravity and OpenCode turns keep running.
+To restart the background process at once, run **Agent Tower: Restart Background Process**. The command asks you to confirm first if the restart would stop work in progress, or if you queued a message behind an OpenCode turn, which the new process sends again. Open chat tabs reconnect within seconds, and Claude Code, Codex, Antigravity and OpenCode turns keep running.
 
 ## If the background process stops
 

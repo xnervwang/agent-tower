@@ -2461,6 +2461,7 @@ ${files.scripts}
     const list = this.cutReplay((Array.isArray(events) ? this.savedEvents(events) : []).filter((e) => e && typeof e.type === 'string')
       .map((e) => (typeof e.at === 'number' && isFinite(e.at) ? e : { ...e, at: now })));
     const model = this.state.model;
+    const carried = this.state.held || [];
     let state = this.rebuilt(list);
     if (otherModel(state, model)) state = vm.reduce(state, { type: 'ui.model', model });
     this.state = state;
@@ -2469,6 +2470,20 @@ ${files.scripts}
     forgetDiffs(this);
     if (this.ready) this.sendReset();
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
+    this.giveBackDropped(carried, list);
+  }
+
+  /* The held rows this page drew (`carried`, the view's before it was built again) that `events` withdraw as dropped or
+     not sent, as dispatch() takes a live withdrawal: the words of the user's own go back to the page. The page missed
+     that withdrawal as it came, as when a conversation host that took the conversation over withdrew them before this
+     page read it from there (src/agent-host/host.js giveBackStale()). A row withdrawn as it came is not carried. */
+  giveBackDropped(carried, events) {
+    if (!carried.length) return;
+    const dropped = new Set(events.filter((e) => e && e.type === 'userMessageWithdrawn' && (e.reason === 'discarded' || e.reason === 'unsent')).map((e) => e.messageId));
+    const still = new Set((this.state.held || []).map((x) => x.messageId));
+    for (const row of carried) {
+      if (dropped.has(row.messageId) && !still.has(row.messageId) && row.typed && String(row.full || '').trim()) this.giveBack(row.full, true);
+    }
   }
 
   /* After a rewind, from the page's own view: keeps every row before the user message `itemId`, so the earlier turns

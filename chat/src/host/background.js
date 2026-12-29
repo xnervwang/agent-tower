@@ -16,6 +16,8 @@
  * window needs it: a window showing a conversation connects again within seconds, and the conversations go on. When a
  * conversation whose engine cannot be taken on is working, waiting or running something in the background, it asks
  * first, since that stops; a host from before restarting was possible is stopped instead, after asking the same way.
+ * One whose engine is taken on but drops the messages held behind its turn (the host's `resends`, OpenCode's) goes on
+ * there, and the next host sends those messages again: it asks first too, and says so.
  *
  * unreachedNotice(e): what the user is told of a request no background process took (src/agent-host/client.js
  * unreached()), as these commands say it and the other notices of a request that failed so (chat/index.js fail(), a
@@ -82,12 +84,20 @@ async function stopBackground({ confirm, tell, askHost, markStopped = () => {}, 
   return true;
 }
 
-/* The confirmation before restarting with `busy` (the host's busy conversations): { message, detail }. */
-function restartConfirmation(busy) {
-  const lines = busy.slice(0, 10).map((c) => `• ${c.title || c.id}: ${STATES[c.state]}`);
-  if (busy.length > 10) lines.push(`• and ${busy.length - 10} more`);
-  return { message: `Restart the background process while ${busy.length} conversation${busy.length === 1 ? ' is' : 's are'} busy?`,
-    detail: `${lines.join('\n')}\n\nWhat they are doing stops. Each opens again from its record when you open it.` };
+/* The confirmation before restarting with `stops`, the host's busy conversations whose work the restart stops, and
+   `resent`, those that go on whose held messages the next host sends again: { message, detail }. */
+function restartConfirmation(stops, resent = []) {
+  const n = stops.length + resent.length;
+  const lines = (list) => {
+    const out = list.slice(0, 10).map((c) => `• ${c.title || c.id}: ${STATES[c.state]}`);
+    if (list.length > 10) out.push(`• and ${list.length - 10} more`);
+    return out.join('\n');
+  };
+  const both = stops.length > 0 && resent.length > 0;
+  const parts = [];
+  if (stops.length) parts.push(`${lines(stops)}\n\nWhat ${both ? 'these are' : 'they are'} doing stops. Each opens again from its record when you open it.`);
+  if (resent.length) parts.push(`${lines(resent)}\n\n${both ? 'These keep' : 'They keep'} running. The messages you queued behind their turns are sent again from the new background process.`);
+  return { message: `Restart the background process while ${n} conversation${n === 1 ? ' is' : 's are'} busy?`, detail: parts.join('\n\n') };
 }
 
 /* deps as stopBackground's, with askHost(method, params) and confirm's button RESTART. */
@@ -97,9 +107,10 @@ async function restartBackground({ confirm, tell, askHost, log = () => {} }) {
   if (!Array.isArray(list)) { tell('No background process runs. One starts when a conversation needs it.'); return false; }
   const busy = list.filter((c) => STATES[c.state]);
   /* A host from before `keeps` stops everything it runs. */
-  const stops = busy.filter((c) => c.keeps !== true);
-  if (stops.length) {
-    const c = restartConfirmation(stops);
+  const stops = busy.filter((c) => c.keeps !== true && c.resends !== true);
+  const resent = busy.filter((c) => c.keeps !== true && c.resends === true);
+  if (stops.length || resent.length) {
+    const c = restartConfirmation(stops, resent);
     if (!(await confirm(c.message, c.detail))) return false;
   }
   try {
