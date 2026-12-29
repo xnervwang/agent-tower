@@ -258,7 +258,7 @@ test("the working line counts the turn's time as the new look does: its waits fo
   assert.equal(P.turnWorked(null, 1000, false, 95000, { turnWaitedMs: 87000, turnWaitingSince: null }).ms, 7000, 'and once it is answered');
   assert.equal(P.turnWorked(null, 1000, false, 4000, { turnWaitedMs: 0, turnWaitingSince: null }).ms, 3000);
   assert.ok(PAGE.includes("worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow(), head);"));
-  assert.ok(PAGE.includes("if (w.dots.parentNode !== statusEl) {\n      statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);"), 'the dots are made once and swell on');
+  assert.ok(PAGE.includes('if (w.dots.parentNode !== statusEl) statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);'), 'the dots are made once and swell on');
   assert.match(CSS, /\nbody #status\.working::before \{\n\s*content: none;/, 'no spinner but the dots, on every agent\'s page');
   assert.match(CSS, /#status \.st-dots i \{[^}]*animation: st-dot 1\.44s ease-in-out infinite;/);
   assert.equal(resolve((/\nbody #status\.working \{[^}]*--st-dots: ([^;]+);/.exec(CSS) || [])[1]), colour('claude-code', 'icon'), "in the icon's orange");

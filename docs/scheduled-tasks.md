@@ -37,7 +37,7 @@ Choose **New Task** at the top of the **Scheduled tasks** view. The form opens i
 
 Enter a **Name**, required and up to 100 characters. It appears in the task list and in the first line of each scheduled message. When you save a new task, Agent Tower gives it a number, which the list shows before the name: see [Task numbers](scheduled-tasks-manage.md#task-numbers).
 
-Under **Conversation**, choose where to send the prompt. The form starts with the conversation you have in front of you. You can choose a Claude Code, Codex, Antigravity or OpenCode conversation on this machine, from the **Conversations** list or from your other VS Code windows. The form groups them by folder. This window's folders come first and are marked "(this window)"; the form leaves out archived and temporary conversations, [sub-agents and background runs](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations).
+Under **Conversation**, choose where to send the prompt. The form starts with the conversation you have in front of you. You can choose a Claude Code, Codex, Antigravity or OpenCode conversation on this machine, from the **Conversations** list or from your other VS Code windows. The form groups them by folder. This window's folders come first and are marked "(this window)"; the form leaves out temporary conversations, [sub-agents and background runs](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations).
 
 Each run sends the text you enter under **Prompt** (required, up to 20,000 characters). Describe the work and its location in enough detail for the agent to follow the prompt on its own. Include what you want it to report.
 

@@ -49,7 +49,7 @@ The task shows `Paused:` with the reason in red.
 
 | The row says `Paused:` and | What to check | What **Resume** does |
 | --- | --- | --- |
-| `the conversation is gone` | Whether the conversation was archived or deleted, or is a temporary one counting down to its deletion | Runs the task again; it pauses again while the conversation is still gone |
+| `the conversation is gone` | Whether the conversation was deleted, or is a temporary one counting down to its deletion | Runs the task again; it pauses again while the conversation is still gone |
 | `its folder moved or changed` | Whether the folder is still at its path, and is the same folder, not a link to another | Records the folder as it is now |
 | `its folder is not trusted` | Trust the folder in VS Code, in a window that opens it | Runs the task again once a window has recorded the folder as trusted |
 | `the conversation now runs with wider permissions than when the task was made` | The conversation's permission mode, for example whether it was switched to bypass permissions | Takes the conversation's current mode as the task's mode from then on |

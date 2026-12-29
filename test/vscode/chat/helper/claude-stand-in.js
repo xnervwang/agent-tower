@@ -42,7 +42,8 @@
  * is interrupted, and
  * `end(text, extra)`, which ends the turn with its result;
  * `takeWaiting()`, which hands the turn the messages sent while it ran, as the program does after a call's result,
- * and returns their texts; `hooks(event, tool)`, the callback ids of the hooks the engine's initialize request gave for
+ * and returns their texts (a skill's slash command among them stays queued for a turn of its own, as the program keeps
+ * one); `hooks(event, tool)`, the callback ids of the hooks the engine's initialize request gave for
  * that hook event whose matcher takes the tool's name, which the turn calls with hook_callback requests through `ask`,
  * as the program calls them around a call; `mode()`, the permission mode the session is in; and `sessionId`.
  * Several steps can use it at once, each with its own module. CLAUDE_STAND_IN_PROFILE, when set, names a module of
@@ -88,7 +89,8 @@
  * lists the folder's skills (`skills`), the message is replayed and recorded as the command (<command-message>,
  * <command-name>, <command-args>), its record under the message's uuid, and the transcript then gets the model-only
  * record that gives the skill's folder and its SKILL.md's words, which the program does not print; the words after the
- * command are the turn's, a `[turn:<name>]` tag among them.
+ * command are the turn's, a `[turn:<name>]` tag among them. Sent while a turn runs, such a command is not handed to that
+ * turn (takeWaiting()): it waits, queued, and is played as the next turn once that one has ended.
  *
  * Each call a subagent makes (a turn's answer with its `parent`) comes after the task_progress message the program
  * sends as the call begins: its words as the program writes them (activityWords), its tool and the count of the
@@ -435,7 +437,8 @@ function main() {
     let ended = false;
     const taken = [];
     const takeWaiting = () => {
-      const got = waiting.splice(0);
+      const got = waiting.filter((x) => !typedSkillOf(textOf(x)));
+      waiting.splice(0, waiting.length, ...waiting.filter((x) => !got.includes(x)));
       for (const x of got) {
         const at = new Date().toISOString();
         out({ type: 'user', message: { role: 'user', content: x.message.content }, parent_tool_use_id: null, ...base(), ...(x.uuid ? { uuid: x.uuid } : {}), timestamp: at, isReplay: true });

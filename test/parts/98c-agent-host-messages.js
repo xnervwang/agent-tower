@@ -137,7 +137,17 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
     const reg = { entry: (id) => (id === 's' ? { id: 's', source: src } : null), get: (id) => (id === 's' ? src : null), all: () => [src] };
     const engineSource = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
     const tempWords = require(path.join(root, 'src', 'temp-words.js'));
-    const outcome = async (name, { archived = false, temp = false, inbound = '', openError = null } = {}) => {
+    const sessionStore = require(path.join(root, 'src', 'session-store.js'));
+    /* Archived, or no longer, in a window's session list: a project's record in the shared folder, which the host reads
+       for every project (session-store.js archivedIn). */
+    const markArchived = async (pairs, on) => {
+      const st = sessionStore.createStore({ key: '98c0a7c0a7c0a7c0' });
+      st.archive(pairs, on);
+      const want = (p) => sessionStore.archivedIn().has(sessionStore.storeKey(p[0], p[1])) === on;
+      await until(() => { st.flush(); return pairs.every(want); }, 5000);
+      st.dispose();
+    };
+    const outcome = async (name, { temp = false, inbound = '', openError = null } = {}) => {
       const mhome = tmp(`host-messages-wake-${name}`);
       const recs = new Set();
       const opened = [];
@@ -152,7 +162,7 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
         deliver: async (k) => (recs.has(k) ? { outcome: 'submitted' } : { outcome: 'notReceived', reason: 'it is not running in the conversation host' }),
       };
       const hm = createHostMessages(stub, { checks: { registry: reg }, home: mhome, claimLaterMs: 0, verifyMs: 500, pollMs: 50,
-        archived: () => archived, closedTemp: () => temp });
+        closedTemp: () => temp });
       hm.start();
       const read = (key) => until(() => { try { return JSON.parse(fs.readFileSync(path.join(mhome, messages.DIR, `${key}.result.json`), 'utf8')); } catch (_) { return null; } });
       const list = await read(messages.writeRequest(mhome, { kind: 'list', from: { sourceId: 's', sessionId: 'me' } }));
@@ -164,29 +174,39 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
     const plain = await outcome('plain');
     eq(plain, { listed: [['s:off', true]], sent: ['submitted', ''], opened: [['off', 'claude']] },
       'the list names one active in the last day that does not run, not one idle for two days; a message to it opens it, then reaches it');
+    /* Archiving changes only a conversation's place in the session list and when the list deletes it: one archived is
+       opened and reached as the others are. */
+    await markArchived([['s', 'off']], true);
+    let archivedOne = null;
+    try { archivedOne = await outcome('archived'); } finally { await markArchived([['s', 'off']], false); }
+    eq([archivedOne.sent, archivedOne.opened], [['submitted', ''], [['off', 'claude']]],
+      'a message to an archived conversation the host does not have open opens it there, then reaches it, as for one not archived');
     const elsewhere = Object.assign(new Error('it is open in a terminal, which has to let it go first'), { code: 'elsewhere' });
-    const kept = await Promise.all([outcome('archived', { archived: true }), outcome('temp', { temp: true }), outcome('refuse', { inbound: 'refuse' }),
+    const kept = await Promise.all([outcome('temp', { temp: true }), outcome('refuse', { inbound: 'refuse' }),
       outcome('hold', { inbound: 'hold' }), outcome('elsewhere', { openError: elsewhere })]);
     eq(kept.map((o) => [o.sent, o.opened.length]), [
-      [['notReceived', 'its conversation was archived'], 0],
       [['notReceived', tempWords.REFUSED], 0],
       [['notReceived', engineSource.REFUSED], 0],
       [['notReceived', engineSource.HELD], 0],
       [['notReceived', 'it is open in a terminal, which has to let it go first'], 1]],
-    'it is not opened when archived, when it is a temporary conversation whose tab closed, or when its user set Claude Code to refuse or hold '
+    'it is not opened when it is a temporary conversation whose tab closed, or when its user set Claude Code to refuse or hold '
       + 'messages from other conversations; when another process has it open, the message is not received with that reason');
 
     /* For a supervisor's message (host-supervisors.js send()): Claude Code's setting for other conversations' messages
-       does not apply, as deliver() does not apply it to one; an archived conversation is still not opened. */
+       does not apply, as deliver() does not apply it to one; an archived conversation is opened as any other. */
     const { wakeOf } = H('host-messages.js');
     const up = [];
     const stub2 = { hostKeyOf: (s, id) => `claude:${id}`, record: (k) => (up.includes(k) ? { key: k } : null), sessions: () => [], inbound: () => 'refuse',
       open: async (id) => { up.push(`claude:${id}`); return { key: `claude:${id}` }; } };
-    const forLead = wakeOf(stub2, { inbound: false, archived: (s, id) => id === 'gone', closedTemp: () => false });
-    const woke = await forLead({ sourceId: 's', sessionId: 'off' });
-    const gone = await forLead({ sourceId: 's', sessionId: 'gone' });
-    eq([woke, up, gone && gone.reason], [null, ['claude:off'], 'its conversation was archived'],
-      'for a supervisor\'s message a stopped conversation is opened though its user set Claude Code to refuse other conversations\' messages, and an archived one is not');
+    const forLead = wakeOf(stub2, { inbound: false, closedTemp: () => false });
+    await markArchived([['s', 'shelved']], true);
+    let woke, shelved;
+    try {
+      woke = await forLead({ sourceId: 's', sessionId: 'off' });
+      shelved = await forLead({ sourceId: 's', sessionId: 'shelved' });
+    } finally { await markArchived([['s', 'shelved']], false); }
+    eq([woke, shelved, up], [null, null, ['claude:off', 'claude:shelved']],
+      'for a supervisor\'s message a stopped conversation is opened though its user set Claude Code to refuse other conversations\' messages, an archived one too');
   }
 
   /* The session table's rows as the list takes them, and a Codex conversation with no message yet left out. */

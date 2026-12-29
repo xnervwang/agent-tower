@@ -366,7 +366,7 @@ When you close every tab and window that shows the conversation, its wake-ups pa
 
 Run **Agent Tower: Show Status** to see each wake-up and whether a window shows its conversation. A wake-up expires seven days after the model sets it. Agent Tower stores it in `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/` as `<thread>.wakeup`, where `<thread>` is the conversation's ID.
 
-To cancel a wake-up, click **Remove** on the wake-up in the conversation's [Agent map](chat.md#agent-map). If you archive a conversation with a wake-up, Agent Tower first asks `Archive chat and remove scheduled task?` **Archive and remove** does both.
+To cancel a wake-up, click **Remove** on the wake-up in the conversation's [Agent map](chat.md#agent-map).
 
 In the `Custom` [token mode](token-costs.md#choose-a-token-mode), you can turn wake-ups on or off with `agentTower.chat.codex.wakeUps`. Agent Tower reads this setting only in that mode.
 

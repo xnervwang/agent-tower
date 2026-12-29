@@ -126,6 +126,14 @@ function page({ agent = 'Claude Code', lang = 'en' } = {}) {
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const hook = () => null;
     ${constLine('CX_QUEUED_PICTURES')}${cut('queueGlyph')}${cut('cxQueuedRow')}
+    /* The queue's folds (queuedFold, showQueue), with stand-ins for what measures them and for their buttons. */
+    const queuedOpen = new Set();
+    const queuedFolds = { next: [], shown: [] };
+    const foldOf = new Map();
+    const foldWatch = { observe() {}, unobserve() {} };
+    function paintFolds() {}
+    function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
+    ${cut('showQueue')}${cut('queuedFold')}
     ${cut('heldRows')}${cut('queuedBox')}${cut('paintQueued')}${cut('paintAgentQueue')}
     function aside(item) { const entry = { item }; createAside(entry); fillAside(entry, item); return entry; }
     return { paintQueued, paintAgentQueue, aside, queuedEl, log, supKeys, titleBy };`;

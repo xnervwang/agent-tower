@@ -1,0 +1,14 @@
+{
+  "id": "clipped-words",
+  "what": "On a Claude Code and an OpenCode page a long worktree name wraps in the bar under the header, all of it shown, with Open clear of it; on a Claude Code page a working word the settings give, longer than Claude Code's own verbs, shows whole with the time after it, as the Claude Code panel shows both",
+  "steps": [
+    "clipped-words"
+  ],
+  "looks": [
+    "clipped-words-01-claude",
+    "clipped-words-02-opencode"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -102,12 +102,6 @@
   font-size: var(--small);
   color: var(--muted);
 }
-.chip-text {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 /* A message Claude Code's program keeps queued (chat.js claudeQueueRows), as Claude Code's own page draws one: your
    message's box, its border dashed, with Queued at the top right of the last one, which hover or the focus turns into
    Remove from queue, Edit and Send now; a button pressed puts what it does in Queued's place until the program
@@ -142,11 +136,6 @@
   border-top: 1px dashed var(--muted);
   border-right: 1px dashed var(--muted);
   border-bottom: 1px dashed var(--muted);
-}
-/* Five lines at most, cut on the box of the time and the words together, so that the words still wrap under the time. */
-.queued-msg .fold-clip {
-  max-height: 7.5em;
-  overflow: hidden;
 }
 .queued-state {
   position: absolute;
@@ -524,21 +513,9 @@ body[data-off~="turnFigures"] .tool-clock {
 .send-wait-held .send-wait-text {
   margin: 0 0 8px;
 }
-.chip-from {
-  flex: none;
-  max-width: 40%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--small);
-  color: var(--vscode-descriptionForeground);
-}
 .chip.chip-peer {
   background: var(--peer-bg);
   box-shadow: inset 3px 0 0 var(--peer-bar, var(--vscode-descriptionForeground));
-}
-.chip.chip-peer .chip-from {
-  color: var(--vscode-descriptionForeground);
 }
 #note {
   margin-bottom: 4px;

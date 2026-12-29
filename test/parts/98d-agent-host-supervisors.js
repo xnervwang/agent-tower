@@ -143,7 +143,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(owner.holder(owner.fileOf(shared)), null, 'a host that closes hands everything back');
   }
 
-  /* ── An archived supervisor gives up its leads in the host too, read from the session list's records ── */
+  /* ── An archived supervisor keeps its leads in the host, as in a window: archiving changes only its place in the
+     session list and when the list deletes it, read from the session list's records ── */
   {
     const base = tmp('host-sup-arch');
     const shared = tmp('shared-sup-arch');
@@ -163,9 +164,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     store.archive([[sid, S]], true);
     const archivedFile = path.join(shared, sessionStore.STORE_DIR, '0123456789abcdef.json');
     await until(() => { try { return JSON.parse(fs.readFileSync(archivedFile, 'utf8')).s; } catch (_) { return null; } });
-    eq(await until(() => leadOfC() === '', 8000), true, 'once a project archives it, the host has it give up its lead at once, open as it is');
+    const seen = await until(async () => { await svc.pass(); return (svc.sessions().find((r) => r && r.key === kS) || {}).archived === true; }, 8000);
+    await svc.pass();
+    eq([seen, leadOfC()], [true, kS], 'once a project archives it, the host reads it as archived and it keeps its lead');
     store.archive([[sid, S]], false);
-    eq(await until(() => leadOfC() === kS, 8000), true, 'and unarchived, it leads the conversation again');
+    await until(async () => { await svc.pass(); return (svc.sessions().find((r) => r && r.key === kS) || {}).archived !== true; }, 8000);
+    eq(leadOfC(), kS, 'and unarchived, it still leads the conversation');
     link.dispose();
     await h.host.close({});
   }

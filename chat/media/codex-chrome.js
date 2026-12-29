@@ -3215,7 +3215,10 @@
       if (!m) return false;
       const out = [];
       const top = el('div', 'cx-meter-top');
-      top.append(el('span', 'cx-meter-who', m.who), el('span', 'cx-meter-figures', m.figures));
+      /* The model and effort, cut where the box is narrow, whole on hover. */
+      const who = el('span', 'cx-meter-who', m.who);
+      who.title = m.who;
+      top.append(who, el('span', 'cx-meter-figures', m.figures));
       out.push(top);
       const track = el('div', 'cx-meter-track');
       track.setAttribute('aria-hidden', 'true');

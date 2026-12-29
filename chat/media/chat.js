@@ -7114,8 +7114,8 @@
        output), the count's button says Show less (ClaudeOutLess.foot). */
     if (OF && shell) OF.foot(entry, !!entry.outAll && !tailed && !(entry.outLess && entry.outLess.isConnected));
   }
-  /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
-     each comment with its number, the words it is on, cut to 80 characters, and what it says. */
+  /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then the comments
+     (planFeedbackList). Only a page in the Claude Code panel's new look reads them back (fill: own). */
   /* On a Claude Code or OpenCode page, the comments as the Claude Code panel's new look reads them back: under
      "Comments (N)" in the quiet ink, each comment's number in a pill of the controls' fill before its words, the quote
      cut at 80 characters with the whole of it in the tooltip; more than four, or two or more running past 400
@@ -7168,21 +7168,7 @@
     entry.outShown = null;
     entry.outMore.hidden = true;
     entry.outOpen.hidden = true;
-    if (NEW_LOOK) {
-      entry.outPre.replaceChildren(...(parts.said ? [el('div', 'plan-reason', parts.said)] : []), ...planFeedbackList(entry, parts.comments));
-      return;
-    }
-    const list = el('div', 'plan-notes plan-feedback');
-    list.append(el('div', 'plan-notes-title', `Comments (${parts.comments.length})`), ...parts.comments.map((c, i) => {
-      const row = el('div', 'plan-note');
-      const body = el('div', 'plan-note-body');
-      const quote = [...c.quote];
-      if (quote.length) body.append(el('div', 'plan-note-quote', `“${quote.length > 80 ? `${quote.slice(0, 80).join('').trimEnd()}…` : c.quote}”`));
-      body.append(el('div', null, c.comment));
-      row.append(el('span', 'plan-note-n', PN.noteNumber(i)), body);
-      return row;
-    }));
-    entry.outPre.replaceChildren(...(parts.said ? [el('div', 'plan-reason', parts.said)] : []), list);
+    entry.outPre.replaceChildren(...(parts.said ? [el('div', 'plan-reason', parts.said)] : []), ...planFeedbackList(entry, parts.comments));
   }
   /* The editor's problems in a getDiagnostics call's OUT box, a row each: line and column, severity, message, source
      and code, after the file's path for a file other than the one asked about; the rows left out are counted. */
@@ -7611,6 +7597,11 @@
   /* A long message from the user or a supervisor shows its first `foldAt` lines, the last of them fading out, as Claude
      Code's panel folds the user's messages. */
   const foldOf = new WeakMap();
+  /* A message waiting in the queue folds the same way (queuedFold). The queue is drawn anew with every head, so whether
+     one is open is kept by its id (`queuedOpen`), and `queuedFolds` holds the folds of the rows being drawn (`next`) and
+     of those shown (showQueue). */
+  const queuedOpen = new Set();
+  const queuedFolds = { next: [], shown: [] };
   /* A message is folded once it is laid out; a page drawn again from scratch folds all of its messages here, after
      one layout. */
   const foldWatch = new ResizeObserver((list) => paintFolds(list.map((r) => foldOf.get(r.target)).filter(Boolean)));
@@ -7630,6 +7621,7 @@
     const was = clip.getBoundingClientRect().top - by;
     const shown = clip.clientHeight;
     entry.unfolded = true;
+    if (entry.keep) entry.keep(true);
     paintFold(entry);
     let off = clip.getBoundingClientRect().top - was;
     const box = entry.box;
@@ -7666,6 +7658,7 @@
          panel moves it: after a pointer click no button takes it, so none draws a focus ring. */
       const keyed = b.matches(':focus-visible');
       entry.unfolded = cls === 'fold-more';
+      if (entry.keep) entry.keep(entry.unfolded);
       paintFold(entry);
       if (keyed) (entry.unfolded ? entry.less : entry.more).focus({ preventScroll: true });
     });
@@ -7727,7 +7720,7 @@
     if (next === foldAt) return;
     foldAt = next;
     document.body.style.setProperty('--fold-lines', String(foldAt));
-    paintFolds(ordered.filter((e) => e.clip));
+    paintFolds([...ordered.filter((e) => e.clip), ...queuedFolds.shown]);
     schedulePin();
   }
 
@@ -11887,9 +11880,10 @@
     if (msgMenu && !msgMenu.hidden && (NEW_LOOK ? menuActs(msgMenu.entry) !== msgMenu.acts : !(caps.codeRewind === 'menu' && !!head && head.status === 'idle'))) closeMsgMenu();
   }
 
-  /* What Rewind to here does, by what the agent's rewind takes back (caps.rewindModes): OpenCode's puts the files back as
-     soon as it is clicked, an agent with a choice asks first (Claude Code's panel's words for its Rewind), and one that
-     rewinds the conversation alone leaves the files. */
+  /* What Rewind to here does, by what the agent's rewind takes back (caps.rewindModes): an agent with a choice asks
+     first (Claude Code's panel's words for its Rewind), one that rewinds the conversation alone leaves the files, and an
+     OpenCode of a host of an earlier build, which takes back both together, puts the files back as soon as it is
+     clicked. */
   function rewindTitle() {
     const modes = caps.rewindModes || [];
     if (modes.length > 1) return 'Restore code and conversation to an earlier point';
@@ -11968,8 +11962,11 @@
     }
     const first = userEntries[0] === entry && !(head && head.earlier === true);
     if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
-    /* An agent whose rewind takes back the files and the conversation at once (OpenCode's) has that one. */
-    if (caps.rewind && idle && !rewinds.length && NEW_LOOK) rewinds.push({ act: 'rewind', label: 'Rewind to here', title: rewindTitle() });
+    /* An agent whose rewind takes back the files and the conversation at once and has no Rewind code to here
+       (OpenCode's) has that one first, as OpenCode lists its Revert before Revert (keep files); so does one with no
+       other rewind. */
+    const both = modes.includes('both') && !modes.includes('code');
+    if (caps.rewind && idle && NEW_LOOK && (both || !rewinds.length)) rewinds.unshift({ act: 'rewind', label: 'Rewind to here', title: rewindTitle() });
     const rows = caps.forkFrom ? [{ act: 'fork', label: 'Fork session from here' }] : [];
     if (rows.length && rewinds.length) rows.push({ line: true });
     return rows.concat(rewinds);
@@ -11996,6 +11993,8 @@
   }
   const ASK_COUNTS = /^([\d,]+ lines?) will be removed and ([\d,]+ lines?) will be added/;
   const ASK_WARNING = /^(This file is|These files are) replaced or deleted/;
+  /* The line of an OpenCode rewind that lists the files without their lines (src/host/rewind.js fileLines). */
+  const ASK_FILES = /^[\d,]+ files? will go back to how (it was|they were) before this message:$/;
   /* With no file to put back, the Claude Code panel says what a rewind never undoes in a grey block with an info sign. */
   const ASK_INFO = /^Changes by commands and agents aren\u2019t undone\.$/;
   function askDetail(detail) {
@@ -12011,6 +12010,7 @@
       files = null;
       if (ASK_WARNING.test(line)) { blocks.push(el('div', 'ask-warn ask-code', line)); continue; }
       if (ASK_INFO.test(line)) { blocks.push(el('div', 'ask-info ask-code', line)); continue; }
+      if (ASK_FILES.test(line)) { blocks.push(el('p', 'ask-line ask-code', line)); continue; }
       const p = el('p', 'ask-line');
       const m = ASK_COUNTS.exec(line);
       if (m) {
@@ -13831,8 +13831,10 @@
     if (subBtn.textContent !== label) subBtn.textContent = label;
     subBtn.classList.toggle('filtered', subView !== 'all');
     subBtn.classList.toggle('runs', C.subagentsRun(subViews));
-    subBtn.title = SUB_FILTER_NAME;
-    subBtn.setAttribute('aria-label', SUB_FILTER_NAME);
+    /* The pill shows the chosen subagent's title, cut where it is long: its hover and its name have all of it. */
+    const tip = one ? `${label}\n${SUB_FILTER_NAME}` : SUB_FILTER_NAME;
+    subBtn.title = tip;
+    subBtn.setAttribute('aria-label', tip);
     document.body.classList.toggle('hide-subagents', subView === 'main');
     document.body.classList.toggle('one-subagent', one);
     /* Every row is marked while a subagent's entry is chosen, and cleared once when the choice goes back. */
@@ -14112,13 +14114,13 @@
         if (thumbs) bubble.append(thumbs);
         bubble.append(it.text || CXP.codexQueueWords(it.attachments));
         clip.append(meta, bubble);
-        box.append(clip);
+        queuedFold(row, box, clip, it.id);
       }
       const state = relayed ? row.querySelector('.queued-state') : null;
       if (state) { state.textContent = W.label; state.after(acts); } else row.append(box, el('span', 'queued-state', W.label), acts);
       rows.push(row);
     }
-    queuedEl.replaceChildren(...rows);
+    showQueue(rows);
   }
   /* How many of a message's pictures its line in a Codex page's queue shows; the others are counted after them. */
   const CX_QUEUED_PICTURES = 3;
@@ -14304,7 +14306,7 @@
     if (caps.queue) {
       /* A picture's data: URL counts by its length and its end, so that a head does not turn megabytes into a string. */
       const key = JSON.stringify(agentQueueNow, (k, v) => (k === 'url' && typeof v === 'string' && v.length > 256 ? `${v.length}:${v.slice(-64)}` : v));
-      if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
+      if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else showQueue([]); }
       if (agentQueueNow) { keepQueuedLast(); return; }
     }
     queuedDrawing = { pictures: sentPictures.slice(), cards: new Map() };
@@ -14313,8 +14315,37 @@
     queuedDrawing = null;
     /* Queued is said once, under the last of the messages queued together. */
     rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });
-    queuedEl.replaceChildren(...(h.sendWait && (h.held || []).length ? [sendWaitLine(h.sendWait)] : []), ...rows);
+    showQueue([...(h.sendWait && (h.held || []).length ? [sendWaitLine(h.sendWait)] : []), ...rows]);
+  }
+  /* Shows `rows` as the queue at the end of the log (keepQueuedLast) and folds its long messages before the page is next
+     drawn, as showStaged folds the rows it puts in; foldWatch folds them again as their width changes, and stops
+     watching the rows they replace. Whether a message is open is kept only for those still in the queue. */
+  function showQueue(rows) {
+    queuedEl.replaceChildren(...rows);
     keepQueuedLast();
+    for (const e of queuedFolds.shown) foldWatch.unobserve(e.body);
+    queuedFolds.shown = queuedFolds.next;
+    queuedFolds.next = [];
+    const ids = new Set(queuedFolds.shown.map((e) => e.key));
+    for (const id of [...queuedOpen]) if (!ids.has(id)) queuedOpen.delete(id);
+    for (const e of queuedFolds.shown) foldWatch.observe(e.body);
+    paintFolds(queuedFolds.shown);
+  }
+  /* A queued message's words, `clip` (its time and words, or its words alone), in the fold of your sent messages, put in
+     `box` after what it already holds: Show more over the fold's last line and Show less under it (foldButton), folded
+     at the length your messages fold at (applyFold), as the Claude Code panel draws a queued message in the same
+     folding box as one it has taken up. Drawn open when the message of id `id` was open before. */
+  function queuedFold(row, box, clip, id) {
+    const key = String(id || '');
+    const entry = { el: row, box, clip, body: [...clip.children].find((c) => c.classList.contains('bubble')), key, unfolded: !!key && queuedOpen.has(key) };
+    entry.keep = (open) => { if (!key) return; if (open) queuedOpen.add(key); else queuedOpen.delete(key); };
+    entry.more = foldButton(entry, 'fold-more', 'Show more');
+    entry.less = foldButton(entry, 'fold-less', 'Show less');
+    const fold = el('div', 'fold');
+    fold.append(clip, entry.more);
+    box.append(fold, entry.less);
+    foldOf.set(entry.body, entry);
+    queuedFolds.next.push(entry);
   }
   /* The pictures a head names by their key (src/ui/chat-panel.js pageHead), as the host sent them, the last
      PAGE_PICTURES_MAX of them: a queued message's large picture comes once, not with every head. */
@@ -14387,8 +14418,9 @@
     return row;
   }
   /* A message the page sent while a turn runs, as the Claude Code panel draws one at the end of its transcript until
-     the agent takes it up: your message's box, its border dashed, with the time it was sent and its words, and Queued
-     at its top right. One a supervisor passed on names the supervisor under it; one from another conversation is
+     the agent takes it up: your message's box, its border dashed, with the time it was sent and its words, a long one
+     folded as your sent messages are (queuedFold), and Queued at its top right. One a supervisor passed on names the
+     supervisor under it; one from another conversation is
      drawn as that conversation's messages are, its sender's mark and name over a box in the sender's colours. */
   function queuedBox(q) {
     if (q.notice) return queuedNotice(q);
@@ -14418,7 +14450,8 @@
       markSender(row, q.sender);
       /* Queued at the top right of the box, which comes under the sender's line. */
       clip.append(el('div', 'bubble', C.queuedText(q)));
-      box.append(clip, el('span', 'queued-state', 'Queued'));
+      queuedFold(row, box, clip, q.messageId || q.id);
+      box.append(el('span', 'queued-state', 'Queued'));
       row.append(mark, meta, box);
       return row;
     }
@@ -14433,7 +14466,7 @@
       box.append(att);
       row.dataset.chips = '';
     }
-    box.append(clip);
+    queuedFold(row, box, clip, q.messageId || q.id);
     row.append(box);
     /* The supervisor named in small words under the box, as under its messages in the log. */
     if (q.supervisor) {
@@ -16247,7 +16280,9 @@
     if (m.figures) {
       const top = el('div', 'ctx-head');
       /* Named as the Context usage dialog names it (context-usage.js modelOf), before the account comes and after. */
-      top.append(el('span', 'ctx-model', CU ? CU.modelOf(head, models.list) : m.model), el('span', 'ctx-figures', m.figures));
+      const ctxModel = el('span', 'ctx-model', CU ? CU.modelOf(head, models.list) : m.model);
+      ctxModel.title = ctxModel.textContent;
+      top.append(ctxModel, el('span', 'ctx-figures', m.figures));
       out.push(top);
     }
     const asked = P.ctxAskLine(ctxAsk, !!(head && head.contextDetail));
@@ -17058,6 +17093,13 @@
   /* The working line's parts on a Claude Code or OpenCode page, made once so that the dots swell on undisturbed as the
      words change. */
   let workingParts = null;
+  /* The words the working line's word can be on a Claude Code page, as Claude Code's panel counts them for the room it
+     keeps for the word: its own verbs and those the settings add in 'append' mode, those alone in 'replace' mode, or the
+     words a host sends combined. */
+  function verbRoomWords() {
+    if (verbsOwn) return verbsOwn.mode === 'replace' ? verbsOwn.listed : [...CLAUDE_VERBS, ...verbsOwn.listed];
+    return verbs.some((v) => v !== 'Working') ? verbs : CLAUDE_VERBS;
+  }
   function paintWorking(lead, time, tail) {
     if (!workingParts) {
       const dots = el('span', 'st-dots');
@@ -17066,11 +17108,16 @@
       workingParts = { dots, word: el('span', 'st-word'), time: el('span', 'st-time'), tail: el('span', 'tool-clock') };
     }
     const w = workingParts;
-    if (w.dots.parentNode !== statusEl) {
-      statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);
-      /* On a Claude Code page the word keeps the room of Claude Code's widest verb, so that the time stays put as the
-         verb changes (media/working-room.js). */
-      if (AGENT === 'Claude Code' && window.WorkingRoom) window.WorkingRoom.keep(w.word, CLAUDE_VERBS.map((v) => `${v}…`));
+    if (w.dots.parentNode !== statusEl) statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);
+    /* On a Claude Code page the word keeps the room of the widest word it can be (verbRoomWords), so that the time stays
+       put as the verb changes (media/working-room.js), measured again when the settings' words change. */
+    if (AGENT === 'Claude Code' && window.WorkingRoom) {
+      const room = verbRoomWords();
+      const key = room.join('\n');
+      if (w.roomKey !== key) {
+        w.roomKey = key;
+        window.WorkingRoom.keep(w.word, room.map((v) => `${v}…`));
+      }
     }
     put(w.word, lead);
     put(w.time, time);

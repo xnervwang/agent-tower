@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * Forking with session/fork (recorded on 2.4.1 and 1.19.6), rewinding through OpenCode 2's /api (stage, then commit or
- * clear, with what 2.4.1 printed), and the two subcommands the extension reads text from: mcp list and debug paths.
+ * Forking with session/fork (recorded on 2.4.1 and 1.19.6), rewinding through OpenCode 2's /api (stage, with or
+ * without the files, then commit or clear, with what 2.4.1 printed), and the two subcommands the extension reads text
+ * from: mcp list and debug paths.
  */
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 15000 }, fn);
@@ -100,6 +101,44 @@ test('2.x: rewinding stages with the message id, reads what it restores, then co
   await oc.rewindClear(ORIGINAL);
   assert.deepEqual(calls.slice(1).map((c) => c.args.slice(0, 3)), [['api', 'session.revert.commit', '--param'], ['api', 'session.revert.clear', '--param']]);
   assert.ok(calls.slice(1).every((c) => c.args[c.args.length - 1] === '--standalone'));
+});
+
+test('2.x: a staging that keeps the files sends files false, as OpenCode\'s Revert (keep files) does, and one that restores them sends only the message id', async (t) => {
+  const kept = JSON.stringify({ data: { messageID: MSG, files: [] } });
+  const { oc, calls } = setup(t, 'v2-rewind.jsonl', V2, (args) => (args[1] === 'session.revert.stage' && args[5].includes('"files":false') ? [null, kept, ''] : [null, fixture('v2-revert-stage.json'), '']));
+  const staged = await oc.rewindStage(ORIGINAL, MSG, { files: false });
+  assert.deepEqual(calls[0].args, ['api', 'session.revert.stage', '--param', `sessionID=${ORIGINAL}`, '-d', JSON.stringify({ messageID: MSG, files: false }), '--standalone']);
+  assert.deepEqual(staged, { messageId: MSG, tracked: false, files: [] }, 'OpenCode lists no files for it and keeps no snapshot');
+  const restoring = await oc.rewindStage(ORIGINAL, MSG, { files: true });
+  assert.deepEqual(calls[1].args, ['api', 'session.revert.stage', '--param', `sessionID=${ORIGINAL}`, '-d', JSON.stringify({ messageID: MSG }), '--standalone'],
+    'files true is what OpenCode does without it');
+  assert.deepEqual(restoring.files.map((f) => f.file), ['revert-me.txt', 'seed.txt']);
+});
+
+test('2.x: the files a rewind would put back are read from the export, as OpenCode plans them, and nothing is staged', async (t) => {
+  const M1 = 'msg_20dad7443001AAAAAAAAAAAAAA';
+  const M2 = 'msg_20dad7443001BBBBBBBBBBBBBB';
+  const M3 = 'msg_20dad7443001CCCCCCCCCCCCCC';
+  const at = (n) => ({ created: n, completed: n + 1 });
+  /* What `opencode session export` prints: every message in order, a reply with the snapshot its step started from and
+     the files the step changed; the first reply after M1 changed a.txt, the next one b.txt and a.txt again, one with
+     no snapshot to go back to c.txt, and the reply after M3 changed nothing it can put back. */
+  const exported = JSON.stringify({ info: { id: ORIGINAL }, messages: [
+    { id: M1, type: 'user', text: 'first', time: at(1) },
+    { id: 'msg_20dad7443001DDDDDDDDDDDDDD', type: 'assistant', time: at(2), snapshot: { start: 'aa11', end: 'bb22', files: ['a.txt'] } },
+    { id: M2, type: 'user', text: 'second', time: at(3) },
+    { id: 'msg_20dad7443001EEEEEEEEEEEEEE', type: 'assistant', time: at(4), snapshot: { start: 'bb22', end: 'cc33', files: ['b.txt', 'a.txt'] } },
+    { id: 'msg_20dad7443001FFFFFFFFFFFFFF', type: 'assistant', time: at(5), snapshot: { files: ['c.txt'] } },
+    { id: M3, type: 'user', text: 'third', time: at(6) },
+    { id: 'msg_20dad7443001GGGGGGGGGGGGGG', type: 'assistant', time: at(7) },
+  ] });
+  const { oc, calls } = setup(t, 'v2-rewind.jsonl', V2, (args) => (args[0] === 'session' && args[1] === 'export' ? [null, exported, ''] : [null, fixture('v2-revert-stage.json'), '']));
+  assert.deepEqual(await oc.rewindFiles(ORIGINAL, M1), { messageId: M1, tracked: true, files: [{ file: 'a.txt' }, { file: 'b.txt' }] },
+    'each file once, in the order the replies changed it, and none from a reply with no snapshot to go back to');
+  assert.deepEqual((await oc.rewindFiles(ORIGINAL, M2)).files, [{ file: 'b.txt' }, { file: 'a.txt' }]);
+  assert.deepEqual(await oc.rewindFiles(ORIGINAL, M3), { messageId: M3, tracked: false, files: [] }, 'replies after it, none with a snapshot: OpenCode keeps none of this folder');
+  await assert.rejects(oc.rewindFiles(ORIGINAL, 'msg_20dad7443001ZZZZZZZZZZZZZZ'), (e) => e.code === 'rewindFailed');
+  assert.ok(calls.length > 0 && calls.every((c) => c.args[0] === 'session' && c.args[1] === 'export' && c.args[2] === ORIGINAL), 'only the export runs: no staging', calls.map((c) => c.args.slice(0, 3)));
 });
 
 test('2.x: in a folder OpenCode keeps no snapshots of, a rewind restores no files and says so', async (t) => {

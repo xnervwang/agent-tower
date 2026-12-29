@@ -154,6 +154,18 @@ The button keeps the figures in a paler color once a later turn ends, and its to
 
 For OpenCode to take snapshots, the conversation's folder must be in a Git repository and OpenCode's `snapshot` setting must not be `false`. Otherwise, clicking **Review changes** opens a notification that says why the changes can't be shown.
 
+## Fork and rewind
+
+Hover over one of your messages and click **Fork or rewind**. The menu lists these actions in order:
+
+| Action | What it does | While a turn runs |
+| --- | --- | --- |
+| **Fork session from here** | Starts a copy of the conversation as it was before this message | Offered |
+| **Rewind to here** | Asks what goes back, **Code and conversation** or **Conversation only**, and lists the files the first one puts back. The files stay as they are until you click **Rewind**; **Cancel** changes nothing | Waits for the turn to end |
+| **Rewind session to here** | Takes the conversation back to before this message without asking; the message goes back into the message box and the files stay as they are | Waits for the turn, and for the work it left running in the background, to end |
+
+**Rewind session to here** isn't offered on your first message. Putting files back needs the same snapshots as [Changed files](#changed-files); without them, **Rewind to here** offers only **Conversation only** and says why.
+
 ## Settings
 
 | Setting | Default | What it does |
@@ -226,8 +238,8 @@ In the **Command Palette**, each command title starts with `Agent Tower: `. [Com
 - **Review changes** appears only with OpenCode 2.0.10 or later.
 - Agent Tower can list conversations with OpenCode 1.19.6 or later. With OpenCode 2.4.1 or later, the model can ask you questions that appear as forms.
 - **Download OpenCode 2.4.1** is available only for macOS, Linux and Windows on x64 or arm64.
-- OpenCode marks its rewind interface as experimental, so rewinding may stop working after an OpenCode update. The confirmation says `Rewinding is experimental in OpenCode.`
-- If the window closes or reloads while a rewind waits for your confirmation, the rewind stays pending in OpenCode. When the window opens again, the confirmation is gone and the chat page still shows every message, and you can go on chatting. In a Git repository, the files stay as the rewind put them back. A conversation you fork later leaves out the message you were rewinding to and the ones after it.
+- OpenCode marks its rewind interface as experimental, so rewinding may stop working after an OpenCode update.
+- If the window closes or reloads while a rewind waits for your confirmation, the rewind stays pending in OpenCode. When the window opens again, the confirmation is gone and the chat page still shows every message, and you can go on chatting. A conversation you fork later leaves out the message you were rewinding to and the ones after it.
 
 ### Windows
 

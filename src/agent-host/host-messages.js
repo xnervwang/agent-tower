@@ -17,8 +17,8 @@
  * between two conversations in ten minutes is the one the windows write into pairs.json from their setting.
  *
  * A message for a conversation the host does not have open, as one it let go of once it had nothing pending and no
- * window showed it, opens it here first (wake()), as a scheduled task does, and then goes to it. It is not opened when it
- * was archived, when it is a temporary conversation whose tab closed, when its user set Claude Code to take no messages
+ * window showed it, opens it here first (wake()), as a scheduled task does, and then goes to it, archived or not. It is
+ * not opened when it is a temporary conversation whose tab closed, when its user set Claude Code to take no messages
  * from other conversations, or when another process has it open; the message is then not received, with the reason.
  * The list names such conversations that were active in the last STOPPED_LISTED_MS, as not running.
  *
@@ -28,10 +28,8 @@
  * No editor API here.
  */
 const fs = require('fs');
-const path = require('path');
 const messages = require('../messages');
-const { privateDir, sharedHome } = require('../files');
-const sessionStore = require('../session-store');
+const { privateDir } = require('../files');
 const reasons = require('../../chat/src/host/engine-source');
 const tempWords = require('../temp-words');
 const { closedTemporary } = require('./closed-temps');
@@ -51,12 +49,6 @@ function indexOf(rows) {
     stopped: !r.open && !r.running, lastActiveAt: Number(r.lastActiveAt) || 0 }));
 }
 
-/* Archived in a window's session list, as the host reads every project's record (schedule-dispatch.js archivedIn). */
-function archivedIn(sourceId, sessionId) {
-  try {
-    return sessionStore.archivedIn(path.join(sharedHome(), sessionStore.STORE_DIR)).has(sessionStore.storeKey(sourceId, sessionId));
-  } catch (_) { return false; }
-}
 const SWEEP_MS = 60000;
 const STOP_WAIT_MS = 30000;
 
@@ -66,19 +58,20 @@ const STOP_WAIT_MS = 30000;
  */
 /*
  * wakeOf(api, opts)({ sourceId, sessionId }): for a conversation the host does not have open, null once the host has
- * opened it, or what keeps a message from it ({ outcome: 'notReceived', reason, waiting?, elsewhere? }): it was
- * archived, it is a temporary conversation whose tab closed, another process has it open, or it could not be opened;
- * with `inbound` (another conversation's message), also when its user set Claude Code to refuse or hold messages from
- * other conversations, read before its program starts. A supervisor's message passes that setting, as deliver() has it.
+ * opened it, or what keeps a message from it ({ outcome: 'notReceived', reason, waiting?, elsewhere? }): it is a
+ * temporary conversation whose tab closed, another process has it open, or it could not be opened; with `inbound`
+ * (another conversation's message), also when its user set Claude Code to refuse or hold messages from other
+ * conversations, read before its program starts. A supervisor's message passes that setting, as deliver() has it.
+ * Whether it is archived does not matter: archiving changes only its place in the session list and when the list
+ * deletes it.
  */
-function wakeOf(api, { archived = archivedIn, closedTemp = closedTemporary, inbound: checkInbound = true, log = () => {} } = {}) {
+function wakeOf(api, { closedTemp = closedTemporary, inbound: checkInbound = true, log = () => {} } = {}) {
   const say = (l) => { try { log(l); } catch (_) { /* not logged */ } };
   const no = (reason, more = {}) => Object.assign({ outcome: 'notReceived', reason }, more);
   return async function wake(t) {
     const key = api.hostKeyOf(t.sourceId, t.sessionId);
     if (!key || api.record(key)) return null;
     const engine = key.slice(0, key.indexOf(':'));
-    if (archived(t.sourceId, t.sessionId)) return no('its conversation was archived');
     if (closedTemp(engine, t.sessionId)) return no(tempWords.REFUSED);
     if (checkInbound) {
       let row = null;
@@ -99,10 +92,10 @@ function wakeOf(api, { archived = archivedIn, closedTemp = closedTemporary, inbo
 }
 
 function createHostMessages(api, { checks, home, log = () => {}, now = Date.now, claimLaterMs, verifyMs, pollMs = POLL_MS, sweepMs = SWEEP_MS,
-  archived = archivedIn, closedTemp = closedTemporary } = {}) {
+  closedTemp = closedTemporary } = {}) {
   const say = (l) => { try { log(l); } catch (_) { /* not logged */ } };
   let running = false;
-  const wake = wakeOf(api, { archived, closedTemp, log: say });
+  const wake = wakeOf(api, { closedTemp, log: say });
   let disposed = false;
   let watcher = null;
   let poll = 0;

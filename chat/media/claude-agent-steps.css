@@ -110,6 +110,25 @@ body[data-agent="Claude Code"] #log .agent-steps .step-words {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The words of a step that is not on a file wrap, three lines at most, five for the calls the panel's new look gives
+   five (its tool summary), as the panel draws a subagent's calls in the rows of the main conversation's. */
+body[data-agent="Claude Code"] #log .agent-steps .step-words:not(.step-file) {
+  display: -webkit-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-words[data-tool="ExitPlanMode"],
+body[data-agent="Claude Code"] #log .agent-steps .step-words[data-tool="Grep"],
+body[data-agent="Claude Code"] #log .agent-steps .step-words[data-tool="PushNotification"],
+body[data-agent="Claude Code"] #log .agent-steps .step-words[data-tool="TaskCreate"],
+body[data-agent="Claude Code"] #log .agent-steps .step-words[data-tool="WebFetch"] {
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+}
 /* In the head of a call on a file, the file's name is in the link colour, and the text after it and the folder are in
    the quiet ink (claude-call-head.js). */
 body[data-agent="Claude Code"] #log .agent-steps .step-file {

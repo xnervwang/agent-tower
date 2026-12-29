@@ -242,7 +242,7 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *   showsKey(key)        whether this window shows conversation `key`
  *   shownAnywhere(key)   whether it is open: a VS Code window on this machine shows it, or its agent goes on in the
  *                        conversation host with no window showing it
- *   gone(key)            'dead' or 'archived' for a supervisor that is gone, else false (the table's liveness)
+ *   gone(key)            'dead' for a supervisor that is gone, else false (the table's liveness)
  *   confirm(sourceId, sessionId, kind, text, details) -> Promise<boolean>, the core's confirmRequest()
  *   userAt(key)          when the user last typed in that conversation, as its source reports it, or 0
  *   lastTyped(key)       optional: { text, at } of the latest message typed there (typed.js createLastTyped), or null

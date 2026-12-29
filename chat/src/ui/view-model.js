@@ -2531,8 +2531,8 @@ function takenAlready(s, messageId) {
 /* A message the agent holds for a turn to take up (userMessage `held`): a row of head().held, in the place of the
    page's own copy of it, or of the held row it gave before under the same id. The copy is the one in the queue
    (ui.queued) or, for one sent while the page still had the conversation idle (ui.sending), the last of the rows
-   drawn as sending with its words, which goes from the log. `full` keeps the words as sent, which Edit gives back;
-   head() leaves it out. */
+   drawn as sending with its words, which goes from the log. Its words are cut where the message's will be once it is
+   taken up (clip). `full` keeps the words as sent, which Edit gives back; head() leaves it out. */
 function holdMessage(s, ev, messageId, at) {
   const text = String(ev.text || '');
   const held = s.held || [];
@@ -2546,14 +2546,14 @@ function holdMessage(s, ev, messageId, at) {
   if (si >= 0) s = replace({ ...s, sending: [...sending.slice(0, si), ...sending.slice(si + 1)] }, sending[si].id, { sending: false, hidden: true });
   const from = supervisorOf(text);
   const peer = from ? null : senderOf(text);
-  const row = { messageId, text: clip(from ? from.body : peer ? peer.body : text, 4000), typed: !from && !peer,
+  const row = { messageId, text: clip(from ? from.body : peer ? peer.body : text), typed: !from && !peer,
     at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
   /* A notice, and a hand-off, which the row draws as they are drawn once taken up; `typed` stays as it was. */
   const told = from ? null : relayOf(text);
   if (told && told.notice) { row.notice = told.notice; delete row.sender; }
-  if (told && told.sender && !peer) { row.sender = told.sender; row.text = clip(told.body, 4000); }
+  if (told && told.sender && !peer) { row.sender = told.sender; row.text = clip(told.body); }
   /* Not written to the agent yet (Claude Code's `waiting`): it can be taken back, but not sent at once. */
   if (ev.waiting === true) row.waiting = true;
   const attached = attachmentsOf(ev.attachments);

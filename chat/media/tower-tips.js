@@ -332,6 +332,10 @@
       en: ['A supervisor tracks the PRs and tickets its conversations open.'],
       zh: ['主管会跟进它带的对话开出的 PR、issue 和工单，直到合入或关闭。'],
       'zh-tw': ['主管會追蹤它帶領的對話開出的 PR、issue 和工單，直到合併或關閉。'] }),
+    tip('opencode-rewind-keep', 'opencode.md#fork-and-rewind', [], {
+      en: ['On OpenCode pages, Rewind session to here keeps your files.'],
+      zh: ['OpenCode 页里 Rewind session to here 只退对话，文件保持原样。'],
+      'zh-tw': ['OpenCode 頁裡 Rewind session to here 只退對話，檔案保持原樣。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

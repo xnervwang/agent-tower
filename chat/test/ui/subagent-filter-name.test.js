@@ -22,7 +22,8 @@ const NAME = 'Whose messages to show: the main conversation, or one of the subag
 
 test("the pill's hover and name are the Claude Code panel's words in every choice", () => {
   assert.ok(PAGE.includes(`const SUB_FILTER_NAME = '${NAME}';`));
-  assert.match(PAGE, /subBtn\.title = SUB_FILTER_NAME;\n\s*subBtn\.setAttribute\('aria-label', SUB_FILTER_NAME\);/);
+  assert.match(PAGE, /const tip = one \? `\$\{label\}\\n\$\{SUB_FILTER_NAME\}` : SUB_FILTER_NAME;\n\s*subBtn\.title = tip;\n\s*subBtn\.setAttribute\('aria-label', tip\);/,
+    "the panel's words, after the chosen subagent's title, which the pill may cut");
   assert.doesNotMatch(PAGE, /Whose rows to show/);
 });
 

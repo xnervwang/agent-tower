@@ -127,7 +127,7 @@ test('a page drawn again from scratch folds its long messages after one layout, 
   assert.match(PAGE, /P\.inSlices\(items, \(item\) => \{ resetting = true; try \{ upsert\(item\); \} finally \{ resetting = false; \} \}, \{/);
   assert.match(PAGE, /new ResizeObserver\(\(list\) => paintFolds\(list\.map\(\(r\) => foldOf\.get\(r\.target\)\)\.filter\(Boolean\)\)\)/, 'once laid out');
   assert.match(PAGE, /const sizes = entries\.map\(measureFold\);\n\s*entries\.forEach\(\(e, i\) => \{ if \(sizes\[i\]\) applyFold\(e, sizes\[i\]\); \}\);/);
-  assert.match(PAGE, /paintFolds\(ordered\.filter\(\(e\) => e\.clip\)\);/, 'a change of the setting folds them the same way');
+  assert.match(PAGE, /paintFolds\(\[\.\.\.ordered\.filter\(\(e\) => e\.clip\), \.\.\.queuedFolds\.shown\]\);/, 'a change of the setting folds them the same way, and the queued ones');
   assert.match(PAGE, /const last = turnLast\.get\(item\.turn\);/);
 });
 
@@ -656,7 +656,7 @@ test("a folded message of yours does not scroll its words inside the fold: scrol
   assert.match(guard[1], /if \(clip !== log && clip\.classList && clip\.classList\.contains\('fold-clip'\) && clip\.classList\.contains\('folded'\)\) openScrolledFold\(clip\);/, 'a folded message\'s fold, its own');
   const body = /function openScrolledFold\(clip\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(body, /if \(!entry \|\| entry\.clip !== clip \|\| by <= 0\) return;/, 'only a fold that is scrolled');
-  assert.match(body, /const was = clip\.getBoundingClientRect\(\)\.top - by;\s*const shown = clip\.clientHeight;\s*entry\.unfolded = true;\s*paintFold\(entry\);/, 'opened as Show more opens it');
+  assert.match(body, /const was = clip\.getBoundingClientRect\(\)\.top - by;\s*const shown = clip\.clientHeight;\s*entry\.unfolded = true;\s*if \(entry\.keep\) entry\.keep\(true\);\s*paintFold\(entry\);/, 'opened as Show more opens it, a queued one kept open');
   assert.match(body, /if \(c\.top \+ by \+ shown <= foot \+ 0\.5\) off = 0;/, 'the box left at its top when the words the fold showed are all in sight');
   assert.match(PAGE, /if \(!folded && entry\.clip\.classList\.contains\('folded'\) && entry\.clip\.scrollTop\) entry\.clip\.scrollTop = 0;\n\s*entry\.clip\.classList\.toggle\('folded', folded\);/,
     'a fold that opens drops its scroll first, which the browser would give back to it when it folds again');

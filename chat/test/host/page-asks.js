@@ -8,8 +8,9 @@
  * fake VS Code answers a modal (fake-vscode.js): with the button of the first of `state.answers` whose words are in the
  * title, else Cancel; a question with a list answers with the choice named, or the one picked when a button is named.
  * Each question asked is kept in `state.said` in a modal's shape, { kind: 'warning', message,
- * buttons }, with `options.detail` and the page's own message (`ask`) kept out of the entry's fields. Returns a function
- * that stops answering.
+ * buttons }, with `options.detail` and the page's own message (`ask`) kept out of the entry's fields. `state.atAsk`,
+ * when set, is called with the page's message before it is answered, for a check of what holds while the question is
+ * open. Returns a function that stops answering.
  */
 function answerPageAsks(panel, state) {
   const seen = new Set();
@@ -21,6 +22,7 @@ function answerPageAsks(panel, state) {
       Object.defineProperty(entry, 'options', { value: { detail: m.detail }, enumerable: false });
       Object.defineProperty(entry, 'ask', { value: m, enumerable: false });
       state.said.push(entry);
+      if (typeof state.atAsk === 'function') state.atAsk(m);
       const hit = state.answers.find(([match]) => String(m.title).includes(match));
       /* With a list to pick from, the page's Rewind answers with the choice picked, as the page does. */
       const choices = Array.isArray(m.choices) ? m.choices : [];
