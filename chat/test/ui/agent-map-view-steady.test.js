@@ -154,7 +154,7 @@ test('no line stays faded once the pointer is off the picture: gone with its lea
   assert.ok(lines.every((l) => !l.classList.contains('gc-dim')), 'hidden and shown again, no line is faded');
 });
 
-test('a map that says what the picture shows draws nothing again; one where a card\'s words changed draws that card again and nothing else, the lines still lit for the item the pointer is on', async () => {
+test('a map that says what the picture shows draws nothing again; one where a card\'s words changed writes them into that card and touches no other, the lines still lit for the item the pointer is on', async () => {
   const p = viewOn();
   const svg = p.canvas.querySelector('svg');
   const sub = [...svg.querySelectorAll('.am-things .gc-card')].find((g) => g.textContent.includes('Explore the parser'));
@@ -173,9 +173,10 @@ test('a map that says what the picture shows draws nothing again; one where a ca
   await sleep(p.MV.PAINT_MS + 60);
   assert.equal(p.canvas.querySelector('svg'), svg, 'still the same picture');
   const after = [...svg.querySelectorAll('.am-things [data-key]')];
-  const changed = after.filter((g, i) => g !== before[i]);
-  assert.equal(changed.length, 1, 'one card drawn again');
-  assert.ok(changed[0].textContent.includes('Explore the lexer'), 'the subagent\'s, with its new title');
+  assert.deepEqual(after, before, 'every card and chip is the node it was');
+  const touched = p.doc.records.filter((r) => r.kind !== 'attribute' && after.some((g) => g.contains(r.target)));
+  assert.deepEqual(touched.map((r) => `${r.kind} @ ${r.target.tagName}`), [], 'no card has a node put in or taken out');
+  assert.ok(sub.textContent.includes('Explore the lexer'), 'the subagent\'s card has its new title written in it');
   assert.ok(after.includes(me), 'the card under the pointer is the one it was');
   const key = me.dataset.key;
   for (const l of svg.querySelectorAll('.am-lines .gc-edge[data-from]')) assert.equal(l.classList.contains('gc-dim'), l.dataset.from !== key && l.dataset.to !== key);

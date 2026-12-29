@@ -254,5 +254,5 @@ test('the Stop all background terminals kept through the updates turns its own i
   b.click();
   assert.match(b.querySelector('i').className, /codicon-loading/, 'pressed, the icon shown turns');
   assert.equal(b.disabled, true, 'and the button waits');
-  assert.deepEqual(p.posted, [{ type: 'codexStopAll' }], 'Codex is asked to stop them all');
+  assert.deepEqual(JSON.parse(JSON.stringify(p.posted)), [{ type: 'codexStopAll' }], 'Codex is asked to stop them all');
 });
