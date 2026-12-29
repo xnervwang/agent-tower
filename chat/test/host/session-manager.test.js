@@ -29,7 +29,7 @@ function fakeConversation() {
   };
 }
 
-function setup({ infos = {}, looking = false, alive = () => true, pid = 1000, withLocks = true, goesOn, unshownMs } = {}) {
+function setup({ infos = {}, looking = false, alive = () => true, pid = 1000, withLocks = true, goesOn, hosted, unshownMs } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'na-sm-'));
   const locks = createLocks({ dir, pid, alive });
   const made = [];
@@ -43,6 +43,7 @@ function setup({ infos = {}, looking = false, alive = () => true, pid = 1000, wi
     keepInterrupted: (id) => interrupted.push(id),
     keepUnsent: (id, items) => unsent.push([id, items]),
     goesOn,
+    hosted,
     unshownMs,
     now: () => 5000,
   });
@@ -398,6 +399,37 @@ test('a goesOn that answers false or throws keeps the stop on closing the last p
     assert.strictEqual(made[0].aborted, 1);
     assert.strictEqual(manager.has(A), false);
   }
+});
+
+test("a Claude Code question waiting as the last panel closes: with no host the turn is left to the program's stop, in the host it is stopped", async () => {
+  /* goesOn false in the host is a temporary conversation: letting go of it here leaves its program and its question
+     waiting there, so only stopping the turn ends the wait. */
+  for (const [hosted, aborted, why] of [[undefined, 0, 'no host said'], [() => false, 0, 'no host'], [() => { throw new Error('gone'); }, 0, 'a hosted() that throws'], [() => true, 1, 'in the host']]) {
+    const { manager, made } = setup({ goesOn: () => false, hosted });
+    await manager.open(A);
+    Object.assign(made[0], { engine: 'claude', status: 'waiting', waitingKind: 'question' });
+    made[0].fire({ type: 'turnStart', at: 1 });
+    made[0].fire({ type: 'question', requestId: 'ask:toolu_1', at: 2 });
+    assert.strictEqual(manager.snapshot(A).activity, 'waiting');
+    const p = {};
+    manager.attach(A, p);
+    manager.detach(A, p);
+    assert.strictEqual(made[0].aborted, aborted, why);
+    assert.strictEqual(made[0].disposed, 1, why);
+    assert.strictEqual(manager.has(A), false, why);
+  }
+});
+
+test('in the host, a permission request waiting as the last panel closes is stopped as before', async () => {
+  const { manager, made } = setup({ goesOn: () => false, hosted: () => true });
+  await manager.open(A);
+  Object.assign(made[0], { engine: 'claude', status: 'waiting', waitingKind: 'permission' });
+  made[0].fire({ type: 'turnStart', at: 1 });
+  made[0].fire({ type: 'permission', requestId: 'p1', request: { tool: 'Bash' }, at: 2 });
+  const p = {};
+  manager.attach(A, p);
+  manager.detach(A, p);
+  assert.strictEqual(made[0].aborted, 1);
 });
 
 test('closing a stopped conversation aborts nothing', async () => {

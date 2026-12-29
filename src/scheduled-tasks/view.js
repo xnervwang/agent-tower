@@ -6,7 +6,8 @@
 /*
  * The Scheduled tasks view, a webview alone in a tab of its own in the bottom panel (package.json's container
  * agentTowerScheduledTasks), shown while agentTower.chat.scheduledTasks is on, as it is by default. It lists the tasks the conversation host's scheduler keeps (every project's on
- * this machine), grouped by the folder each runs in, the folders of this window first; each task's number (#3, the
+ * this machine), grouped by the folder each runs in, the folders of this window first (on Windows and macOS names
+ * that differ only in case are one folder, groupKeyOf); each task's number (#3, the
  * scheduler's, schedules.list `number`) before its name, which keeps its room in a narrow view where the name gives
  * way, and none for a task that holds none yet; under each task the conversation
  * it sends its prompt to, its next time in the task's own zone, how often it runs (words.js frequencyOf), and how its
@@ -87,14 +88,27 @@ function agoOf(ms, at) {
   return h < 48 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
 }
 
-const realish = (p) => path.resolve(String(p || ''));
-const inside = (child, parent) => { const c = realish(child), p = realish(parent); return c === p || c.startsWith(p.endsWith(path.sep) ? p : p + path.sep); };
-/* The folder task `task` is grouped by (its command's for one that runs a command, else its conversation's), as the
-   group's key: '' for one with no folder. The window keeps a group's fold by this key. */
-function groupKeyOf(task) {
+/* Folder names as `platform` compares them: with its path functions, and without case on Windows and macOS, whose file
+   systems ignore it by default (as window.js newFolders and form.js within() compare them), with case elsewhere. A
+   conversation on Windows can record C:\work while VS Code names the window's folder c:\work; both are one folder. */
+const pathsOf = (platform) => (platform === 'win32' ? path.win32 : path.posix);
+const foldOf = (platform) => (platform === 'win32' || platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s);
+const realish = (p, platform = process.platform) => pathsOf(platform).resolve(String(p || ''));
+const sameName = (p, platform = process.platform) => foldOf(platform)(realish(p, platform));
+const inside = (child, parent, platform = process.platform) => {
+  const sep = pathsOf(platform).sep, c = sameName(child, platform), p = sameName(parent, platform);
+  return c === p || c.startsWith(p.endsWith(sep) ? p : p + sep);
+};
+/* The folder task `task` runs in (its command's for one that runs a command, else its conversation's), '' for none. */
+const folderOf = (task) => {
   const t = task || {};
-  const folder = String((t.kind === 'command' ? (t.command && typeof t.command === 'object' ? t.command.cwd : '') : (t.target && t.target.cwd)) || '');
-  return folder ? realish(folder) : '';
+  return String((t.kind === 'command' ? (t.command && typeof t.command === 'object' ? t.command.cwd : '') : (t.target && t.target.cwd)) || '');
+};
+/* The key of the group task `task` goes in, its folder as `platform` compares names: '' for one with no folder. Tasks
+   whose folders differ only in case on Windows and macOS share a group. The window keeps a group's fold by this key. */
+function groupKeyOf(task, platform = process.platform) {
+  const folder = folderOf(task);
+  return folder ? sameName(folder, platform) : '';
 }
 /* What a folded group's head counts as waiting to be looked at, from its tasks, each { unseen (its runs not seen),
    waits (it waits for approval), readOnly, auto (the scheduler paused it by itself) }: { count, title }, `title` its
@@ -381,8 +395,10 @@ function model(list, ctx = {}) {
       status, unseen, attention, readOnly, can, open: open.has(task.id), due,
       runs: runs.map((r) => runOf(r, task, now, command && target.kind === 'conversation' ? conversationName(target, named.title) : '')),
     };
-    const key = groupKeyOf(task);
-    if (!groups.has(key)) groups.set(key, { key, name: key ? path.basename(key) || key : 'No folder', folder: key, here: !!key && folders.some((f) => inside(key, f)), folded: folded.has(key), rows: [], marks: [] });
+    /* A group is named, and its head shows its folder, as the first of its tasks names that folder. */
+    const key = groupKeyOf(task, platform);
+    const shown = key ? realish(folderOf(task), platform) : '';
+    if (!groups.has(key)) groups.set(key, { key, name: key ? pathsOf(platform).basename(shown) || shown : 'No folder', folder: shown, here: !!key && folders.some((f) => inside(shown, f, platform)), folded: folded.has(key), rows: [], marks: [] });
     groups.get(key).rows.push(row);
     groups.get(key).marks.push({ unseen, waits: st === 'pending', readOnly: !!readOnly, auto: status.auto === true });
   }

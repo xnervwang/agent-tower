@@ -5,11 +5,13 @@
 'use strict';
 /*
  * Step scheduled-fold of test/vscode/chat/run.js: each folder's group in the Scheduled tasks view folds, in a window of
- * its own (lib/scheduled-kit.js) whose host's files hold seven tasks the step puts there once the window has started, in
- * four groups: this window's folder (two tasks), "alpha" (one with two failed runs nobody has seen, one waiting for
+ * its own (lib/scheduled-kit.js) whose host's files hold eight tasks the step puts there once the window has started, in
+ * four groups: this window's folder (three tasks), "alpha" (one with two failed runs nobody has seen, one waiting for
  * approval, one the scheduler paused by itself), "beta" (one) and the tasks whose conversation has no folder (one).
- * Every task is paused or waits for approval, so that none runs while the step looks at it. This window's two name its
- * folder as VS Code gives it (on Windows with a lower-case drive letter), as a task made from the form does.
+ * Every task is paused or waits for approval, so that none runs while the step looks at it. Two of this window's name
+ * its folder as VS Code gives it (on Windows with a lower-case drive letter), as a task made from the form does; the
+ * third as the machine running the test names it (on Windows with an upper-case drive letter, as a conversation can
+ * record it), which still makes one group with the other two, this window's and first.
  *
  * - Every group starts open, its head a button whose arrow points down, with its count; every task is listed.
  * - A click on alpha's head folds it: no task under it, its arrow pointing right, its head saying "3 tasks" and, in a
@@ -18,7 +20,7 @@
  * - Reloaded, the window draws alpha and the tasks with no folder folded from its first list, and the others open.
  * - Narrow, and in the light theme narrow and wide, the heads fit and nothing is cut off or overlaps.
  * - A click on alpha's head opens it again with its three tasks, and Space on the other folded head opens that one:
- *   all seven tasks are listed again.
+ *   all eight tasks are listed again.
  */
 const fs = require('fs');
 const path = require('path');
@@ -89,6 +91,8 @@ async function run(t) {
     if (!check(!!here, `${NAME}: the window has a folder`, here)) return;
     put('here1', 'Here first', here);
     put('here2', 'Here second', here);
+    /* A short name, which a 260 px view shows whole beside the task's number. */
+    put('here3', 'Here third', prof.folder);
     put('a1', 'Alpha unseen', ra, { runs: [at - 7200e3, at - 3600e3] });
     put('a2', 'Alpha asked', ra, { state: { status: 'pending' }, model: true });
     put('a3', 'Alpha stopped', ra, { state: { status: 'paused', pausedReason: 'failures: credentials', failures: { class: 'credentials', count: 3 } } });
@@ -102,7 +106,7 @@ async function run(t) {
     const headOf = (f, n) => f.locator('#body .group').filter({ has: f.locator('.gname', { hasText: new RegExp(`^${esc(n)}$`) }) }).locator('button.ghead').first();
     const waitHeads = (f, test, ms = 15000) => until(async () => { const hs = await heads(f); return hs && test(hs) ? hs : null; }, ms, 250);
     const HERE = path.basename(here);
-    const listed = (hs) => hs.length === 4 && hs.flatMap((g) => g.rows).length === 7;
+    const listed = (hs) => hs.length === 4 && hs.flatMap((g) => g.rows).length === 8;
 
     // P0. Every group starts open.
     let f = await k.hostReady(90000);
@@ -116,6 +120,9 @@ async function run(t) {
     }, 60000, 1000);
     check(!!first && first.every((g) => g.button && g.expanded === 'true' && !g.folded && g.turned === true && /^\d+$/.test(g.count) && !g.look),
       `${NAME}: every group starts open, its head a button with aria-expanded true and the arrow turned down, its count a bare number and no badge`, first || await heads(f));
+    check(!!first && first[0].here && first[0].rows.length === 3 && [made.here1, made.here2, made.here3].every((id) => first[0].rows.includes(id)),
+      `${NAME}: the task whose folder is named as the machine running the test names it (${prof.folder}) is in this window's group with the two named as VS Code names it (${here}), marked this window and first`,
+      first && first[0]);
     check(!!first && first[0].name === HERE && first[0].here && ['alpha', 'beta', 'No folder'].every((n) => byName(first, n))
       && byName(first, 'alpha').count === '3' && byName(first, 'No folder').title === 'Tasks whose conversation has no folder',
     `${NAME}: this window's folder first, then alpha with its three tasks, beta and the tasks with no folder`, first);
@@ -125,7 +132,7 @@ async function run(t) {
     const rough0 = await k.look(f);
     check(rough0.length === 0, `${NAME}: nothing of the view is cut off, overlaps or reaches past its edge with every group open`, rough0);
     await shot('scheduled-fold-00-open', { on: w.page, features: ['scheduled-fold'], part: PANEL,
-      expect: `The bottom panel on its Scheduled tasks tab, the view across it, every group open: "${HERE}" marked "this window" with 2, then "alpha" with 3, "beta" with 1 and "No folder" with 1, `
+      expect: `The bottom panel on its Scheduled tasks tab, the view across it, every group open: "${HERE}" marked "this window" with 3, then "alpha" with 3, "beta" with 1 and "No folder" with 1, `
         + 'each head a row of its own with a small arrow before the name pointing down and the count at the right end, the head as plain text with no button frame; under each head its tasks, '
         + '"Alpha unseen" with a badge 2 and a yellow bar at its left. Nothing cut off or overlapping.' });
 
@@ -158,7 +165,7 @@ async function run(t) {
     f = await k.hostReady(90000);
     const kept = f ? await waitHeads(f, (hs) => hs.length === 4, 45000) : null;
     check(!!kept && byName(kept, 'alpha').expanded === 'false' && byName(kept, 'alpha').rows.length === 0 && byName(kept, 'No folder').expanded === 'false'
-      && byName(kept, 'beta').expanded === 'true' && byName(kept, HERE).expanded === 'true' && byName(kept, 'beta').rows.length === 1 && byName(kept, HERE).rows.length === 2,
+      && byName(kept, 'beta').expanded === 'true' && byName(kept, HERE).expanded === 'true' && byName(kept, 'beta').rows.length === 1 && byName(kept, HERE).rows.length === 3,
     `${NAME}: after a reload, the first list the view draws has alpha and the tasks with no folder folded and the others open`, kept || (f && await heads(f)));
     check(!!kept && byName(kept, 'alpha').count === '3 tasks' && byName(kept, 'alpha').look === '4', `${NAME}: alpha's head still says 3 tasks and 4 to look at`, kept && byName(kept, 'alpha'));
 

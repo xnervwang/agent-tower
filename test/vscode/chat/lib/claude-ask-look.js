@@ -9,9 +9,9 @@
  *   AL1 in a tab: a question whose options have previews keeps its header over the card, and the preview of the option
  *       picked, under that option's name, beside the options; answered, its row lists both its options and no Show all
  *       options, as a question of two options is drawn;
- *   AL2 a turn that asks two questions in one call, then Focus view on with Ctrl+Alt+F: the turn's line says it asked 2
- *       questions; a turn whose question was declined, Focus view still on: its line has the grey ring of a declined
- *       call, not the warning dot; Focus view off with Ctrl+Alt+F at the end of the log: the log stays at its end;
+ *   AL2 a turn that asks two questions in one call, then Focus view on with its key (Ctrl+Alt+F): the turn's line says
+ *       it asked 2 questions; a turn whose question was declined, Focus view still on: its line has the grey ring of a
+ *       declined call, not the warning dot; Focus view off with the key at the end of the log: the log stays at its end;
  *  AL2b with Focus view on, a turn with a command declined and one stopped while it ran: its line counts only the
  *       declined one among the commands tried and has the ring, and the row after it is the turn's Interrupted row,
  *       which stays after the Collapse row once the line is opened; a turn whose command's request is stopped with
@@ -19,9 +19,12 @@
  *       to planning: its line says "1 tool call · 1 failed" with the warning dot, the count not in red; Focus view
  *       off, the two stopped turns have no Interrupted row, their calls' rows ending in Stopped and Interrupted;
  *   AL3 in the secondary side bar, narrower: the preview under the options and the header over the card; with the
- *       focus in its message box, Ctrl+Alt+F turns Focus view on and off, Ctrl+Alt+Up and Down go to your message
- *       before and after, and Ctrl+Esc goes back to the file editor.
- * The channels, the engine for new conversations, the tabs and the side bar are put back as they were.
+ *       focus in its message box, Ctrl+Alt+F turns Focus view on and off, the keys of your message before and after go
+ *       up and down to them (Ctrl+Alt+Up and Down, Cmd+Option+Up and Down on a Mac), and the key back to the editor
+ *       (Ctrl+Esc, Cmd+Esc on a Mac, Alt+Y on Windows) goes back to the file editor.
+ * Each key is pressed as package.json binds it on the system the step runs on (keysOf, lib/bound-key.js), and each check
+ * names the key it pressed. The channels, the engine for new conversations, the tabs and the side bar are put back as
+ * they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,12 +32,25 @@ const C = require('./t2-cards');
 const { helpers, pendingFrame, NEW_IN_SIDEBAR } = require('./window');
 const { sideLeftAsFound } = require('./editor-room');
 const { ASKROWS, ENDS } = require('../helper/stand-in-turns/cc-probe');
+const { boundKey } = require('./bound-key');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const QCARD = '.question.cc-ask.docked:not(.settled)';
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
 const [LAYOUT] = ASKROWS.cases.notes;
+/* The keys the step presses, as package.json binds them on `platform` (a process.platform value): Focus view in a chat
+   tab and in the side bar, and in the side bar your message before and after, and back to the editor. */
+function keysOf(platform) {
+  return Object.freeze({
+    focusTab: boundKey('agentTower.chat.toggleFocusView', { platform }),
+    focusSide: boundKey('agentTower.chat.toggleFocusView', { args: { where: 'sidebar' }, platform }),
+    up: boundKey('agentTower.chat.previousPrompt', { args: { where: 'sidebar' }, platform }),
+    down: boundKey('agentTower.chat.nextPrompt', { args: { where: 'sidebar' }, platform }),
+    back: boundKey('agentTower.chat.blurInput', { when: "focusedView == 'agentTower.chat.sidebarSecondary'", platform }),
+  });
+}
+const KEY = keysOf(process.platform);
 
 /* In the page: the waiting card (its header and whether it is cut, the box of its options, its preview pane), the
    answered question rows (the options each lists, whether a Show all options button shows, whether a preview shows),
@@ -175,11 +191,12 @@ async function run(t) {
     fs.writeFileSync(gate, 'go');
     return until(async () => { const v = await read(f); return v.status === 'idle' && !v.waiting ? v : null; }, 30000, 300) || read(f);
   };
-  /* Ctrl+Alt+F with the focus in page `f`'s message box; resolves to the page once Focus view is `on`, or as it is. */
-  const focusKey = async (f, on) => {
+  /* Focus view's key `key` (a chat tab's by default) with the focus in page `f`'s message box; resolves to the page once
+     Focus view is `on`, or as it is. */
+  const focusKey = async (f, on, key = KEY.focusTab) => {
     await C.tap(f, '#input');
     await sleep(300);
-    await page.keyboard.press('Control+Alt+f');
+    await page.keyboard.press(key.press);
     return until(async () => { const v = await read(f); return v.focus === on ? v : null; }, 5000, 200) || read(f);
   };
   /* The preview pane `w` against the options' box: beside them (to their right, from above their bottom) or under them. */
@@ -249,7 +266,7 @@ async function run(t) {
       await sleep(900);
       const after = await read(f);
       check(atEnd.left <= 3 && !off.focus && after.room > 50 && after.left <= 3,
-        'AL2: Focus view turned off with Ctrl+Alt+F at the end of the log, the log, longer than the page, stays at its end, as Claude Code\'s panel keeps it', { before: atEnd.left, after: after.left, room: after.room });
+        `AL2: Focus view turned off with ${KEY.focusTab.name} at the end of the log, the log, longer than the page, stays at its end, as Claude Code's panel keeps it`, { before: atEnd.left, after: after.left, room: after.room });
     }
 
     /* AL2b. With Focus view on, a turn whose command is declined and whose next one is stopped while it runs, then one
@@ -348,13 +365,13 @@ async function run(t) {
         await hit(s, { submit: true });
         await finish(s);
       }
-      const on = await focusKey(s, true);
-      check(on.focus === true, 'AL3: Ctrl+Alt+F with the focus in the side bar\'s message box turns its Focus view on', { focus: on.focus });
-      const off = await focusKey(s, false);
+      const on = await focusKey(s, true, KEY.focusSide);
+      check(on.focus === true, `AL3: ${KEY.focusSide.name} with the focus in the side bar's message box turns its Focus view on`, { focus: on.focus });
+      const off = await focusKey(s, false, KEY.focusSide);
       check(off.focus === false, 'AL3: and again turns it off', { focus: off.focus });
 
-      /* The side bar's other keys, the focus in its message box: Ctrl+Alt+Up and Down go to your message before and
-         after, and Ctrl+Esc (Cmd+Esc on macOS) back to the file editor. */
+      /* The side bar's other keys, the focus in its message box: your message before and after, and back to the file
+         editor. */
       await s.fill('#input', '');
       await C.send(s, 'Say hello.');
       await until(async () => { const x = await read(s); return x.status === 'idle' && !x.waiting ? x : null; }, 30000, 300);
@@ -364,24 +381,24 @@ async function run(t) {
       const end = await logAt();
       await C.tap(s, '#input');
       await sleep(300);
-      await page.keyboard.press('Control+Alt+ArrowUp');
+      await page.keyboard.press(KEY.up.press);
       const up = await until(async () => { const x = await logAt(); return x && x.top < end.top - 20 ? x : null; }, 3000, 150) || await logAt();
-      check(!!end && end.room > 50 && !!up && up.top < end.top - 20, 'AL3: Ctrl+Alt+Up with the focus in the side bar\'s message box goes up to your message before', { end, up });
+      check(!!end && end.room > 50 && !!up && up.top < end.top - 20, `AL3: ${KEY.up.name} with the focus in the side bar's message box goes up to your message before`, { key: KEY.up.key, end, up });
       await C.tap(s, '#input');
       await sleep(300);
-      await page.keyboard.press('Control+Alt+ArrowDown');
+      await page.keyboard.press(KEY.down.press);
       const down = await until(async () => { const x = await logAt(); return x && up && x.top > up.top + 20 ? x : null; }, 3000, 150) || await logAt();
-      check(!!down && !!up && down.top > up.top + 20, 'AL3: and Ctrl+Alt+Down goes down to the one after', { up, down });
+      check(!!down && !!up && down.top > up.top + 20, `AL3: and ${KEY.down.name} goes down to the one after`, { key: KEY.down.key, up, down });
       const notes = path.join(folder, 'ask-look-notes.txt');
       fs.writeFileSync(notes, 'Notes for the release.\n');
       await call('const d = await vscode.workspace.openTextDocument(arg); await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.One, preserveFocus: true }); return true;', notes);
       await C.tap(s, '#input');
       await sleep(400);
       const held = await s.evaluate(() => document.hasFocus()).catch(() => null);
-      await page.keyboard.press('Control+Escape');
+      await page.keyboard.press(KEY.back.press);
       const onFile = () => call('const e = vscode.window.activeTextEditor; return !!e && e.document.uri.fsPath === vscode.Uri.file(arg).fsPath;', notes).catch(() => false);
       const back = await until(async () => ((await onFile()) && (await s.evaluate(() => document.hasFocus()).catch(() => null)) === false ? true : null), 4000, 200);
-      check(held === true && back === true, 'AL3: Ctrl+Esc with the focus in the side bar\'s message box goes back to the file editor', { held, file: await onFile(), pageHasFocus: await s.evaluate(() => document.hasFocus()).catch(() => null) });
+      check(held === true && back === true, `AL3: ${KEY.back.name} with the focus in the side bar's message box goes back to the file editor`, { key: KEY.back.key, held, file: await onFile(), pageHasFocus: await s.evaluate(() => document.hasFocus()).catch(() => null) });
       await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
       try { fs.unlinkSync(notes); } catch (_) { /* gone */ }
     }
@@ -394,4 +411,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(run) };
+module.exports = { run: sideLeftAsFound(run), keysOf };
