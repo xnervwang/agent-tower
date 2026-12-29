@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.26.0 - 2026-12-29
+
+### New
+
+- When an Agent Tower update or a machine restart stops conversations, the first line of the supervisor's next list is a one-time notice showing which of its conversations stopped and when. If the update or restart also stops a Claude Code supervisor, Agent Tower notifies that supervisor when its session starts again.
+- Each editor's title bar has an hourglass button right after the Agent Tower button. It starts a temporary conversation where **Open** would start a new one, and is also in the Command Palette as **Agent Tower: Open Temporary Conversation**.
+
+### Fixes
+
+- On Claude Code and OpenCode pages, you can click **Show more**, **Remove from queue** or **Send now** on a queued message while the agent writes its reply. The queue keeps unchanged rows on each update, so the same button stays under the pointer.
+- While a turn streams, a click on the agent map's cards and buttons, a running subagent's card in the map view, the background pill, the skills under an ended turn's reply, or a running command's count of more lines and **Open in editor** no longer gets lost when the next update draws them again.
+- After an update installed while a turn was running, a message sent behind that turn no longer stays at the bottom of the conversation marked **Queued** once the new version has sent and answered it. The same goes for **Stop Background Conversations**, which now puts such a message back in its message box, and for **Restart Background Process**, which sends a message queued behind an OpenCode turn again once the background process is back.
+
 ## 2.25.0 - 2026-12-29
 
 ### New
