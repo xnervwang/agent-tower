@@ -102,7 +102,7 @@ OpenCode reads its environment only when it starts. With `agentTower.chat.runInB
 
 Each time a window opens or reloads and connects to the background process, Agent Tower compares the window's environment with the environment OpenCode started with. It checks variables whose names start with `AWS_` or end in `_API_KEY`, plus `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` and `OPENCODE_CONFIG_CONTENT`. Values you set with `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the Bedrock API key command take precedence over the matching variables.
 
-If a value differs, for example because you restarted VS Code with another `AWS_PROFILE`, Agent Tower waits for running OpenCode turns, background commands and subagents to finish and then stops OpenCode. Your next message in an OpenCode conversation starts it again with that window's environment. To stop the background process and all its conversations at once, run **Stop Background Conversations**. Reopen the conversation to start OpenCode with the new environment.
+If a value differs, for example because you restarted VS Code with another `AWS_PROFILE`, Agent Tower waits for running OpenCode turns, background commands and subagents to finish and then stops OpenCode. Your next message in an OpenCode conversation starts it again with that window's environment. While Agent Tower waits to stop OpenCode, you can select **Restart now** in the notice above the message box in any OpenCode chat tab. To stop the background process and all its conversations at once, run **Stop Background Conversations**. Reopen the conversation to start OpenCode with the new environment.
 
 ### Other providers
 
@@ -119,6 +119,18 @@ The test can also report `OpenCode <version> lists N models, none on Amazon Bedr
 ### Restarting OpenCode
 
 Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the stored Bedrock API key. It waits until no OpenCode conversation is running a turn, a command in the background or a subagent; messages you send meanwhile go to the old OpenCode process.
+
+#### The Restart now notice
+
+While Agent Tower waits, every OpenCode chat tab shows a notice with a **Restart now** button above the message box. You see it in all VS Code windows, including those you open, reload or reconnect to the background process during the wait. The notice goes away when OpenCode restarts, or when you restore the settings OpenCode started with, which leaves OpenCode running. You don't see this notice for restarts after a terminal sign-in or a lost connection to OpenCode's own server.
+
+**Restart now** stops each running OpenCode turn as **Stop** would and starts OpenCode again without waiting. Commands and subagents running in the OpenCode process stop with it. Messages waiting behind a turn stay in the queue and are sent after the restart.
+
+Each time OpenCode starts, it uses the settings you last chose, even if you ended the previous process yourself. With `agentTower.chat.runInBackground` on, your VS Code window sends these settings to the background process when you change one, and again when it reconnects if they didn't get through. Agent Tower waits for running turns, background commands and subagents to finish before restarting OpenCode with the new settings.
+
+On its first connection, the window leaves the background process's settings unchanged, so two VS Code installations with different settings can share the process without OpenCode restarting each time one of them connects. The same holds when a newer version of Agent Tower set them last.
+
+#### Other restarts
 
 Agent Tower also restarts OpenCode when a turn fails because OpenCode lost the connection to its own server, for example because one of the server's events was larger than the 10 MB OpenCode reads. That turn's error says so, without the Model unavailable label. Send your message again once OpenCode has restarted.
 

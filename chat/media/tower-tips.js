@@ -320,6 +320,14 @@
       en: ['A model can ask to run a script; you read all of it to approve.'],
       zh: ['模型能申请定时跑一个脚本；整份脚本给你看过、你批准了才会跑。'],
       'zh-tw': ['模型能申請定時執行一個腳本；整份腳本給你看過、你核准了才會執行。'] }),
+    tip('model-expiry', 'scheduled-tasks-models.md#what-a-model-can-ask-for', ['scheduledTasks'], {
+      en: ['A model\'s scheduled task has no end unless you ask for one.'],
+      zh: ['模型建的定时任务默认没有期限；要它到期停下，跟模型说一声。'],
+      'zh-tw': ['模型建的排程任務預設沒有期限；要它到期停下，跟模型說一聲。'] }),
+    tip('scheduled-fold', 'scheduled-tasks-manage.md#fold-a-folders-tasks', ['scheduledTasks'], {
+      en: ['Click a folder\'s name in Scheduled tasks to fold its tasks away.'],
+      zh: ['在 Scheduled tasks 里点文件夹名，把它的任务折叠起来。'],
+      'zh-tw': ['在 Scheduled tasks 裡點資料夾名稱，把它的任務摺疊起來。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

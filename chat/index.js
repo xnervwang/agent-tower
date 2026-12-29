@@ -121,6 +121,7 @@ const ownId = require('./src/host/source-id');
 const nodeLauncher = require('../src/node-launcher');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
+const { createEngineRestart } = require('./src/host/engine-restart');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { createAntigravityWorkPlan } = require('./src/host/antigravity-work-plan');
 const { takePlusSettings } = require('./src/host/plus-settings');
@@ -513,7 +514,7 @@ function start(context, log, gate, channel, core) {
      (src/agent-host/opencode-ends.js), as this window's pages tell those they show (ocEnds below). */
   const OPENCODE_ENDS = `${brand.prefix}.opencode.detachedEndNotices`;
   const OWN_CONTEXT = {
-    opencode: () => ({ opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }),
+    opencode: () => ({ opencode: () => ({ ...plan.launch(settings.handOut()), root: paths.root(), log }),
       opencodeSettings: () => ({ detachedEndNotices: vscode.workspace.isTrusted !== false && tokenMode.effective(vscode, OPENCODE_ENDS) !== false,
         ...newSettings.newSettings(vscode, 'opencode') }),
       onDidChangeSettings: (fn) => {
@@ -543,6 +544,9 @@ function start(context, log, gate, channel, core) {
       /* The window's first folder, for which the host keeps the settings below (src/agent-host/engines-config.js). */
       folder: () => { const f = (vscode.workspace.workspaceFolders || [])[0]; return f && f.uri && f.uri.scheme === 'file' ? f.uri.fsPath : ''; },
       onDidChangeFolders: (fn) => vscode.workspace.onDidChangeWorkspaceFolders(() => fn()),
+      /* Settles once the stored Bedrock API key has been read, which the window's configure waits for, so that the
+         OpenCode options it gives the host have it (src/agent-host/remote.js READY_WAIT_MS). */
+      ready: settings.ready,
       /* The engines package.json declares (src/engines/registry.js settingsDeclared), each with its context and the
          fields of its own (OWN_CONTEXT). */
       engines: Object.fromEntries(engineRegistry.ENGINE_IDS.filter((id) => engineRegistry.byId(id).settingsDeclared).map((id) => [id, { ...engineContext(id), ...(OWN_CONTEXT[id] ? OWN_CONTEXT[id]() : {}) }])),
@@ -1077,6 +1081,11 @@ function start(context, log, gate, channel, core) {
   writeZone(timeZone);
 
   const chats = new Set();
+  /* The banner of an OpenCode or Antigravity page while its program waits to start again with new settings
+     (src/host/engine-restart.js): each page of that engine's conversations hears when it changes. */
+  const engineRestart = createEngineRestart({ engine: (id) => backend.engine(id), log,
+    onChange: (id) => { for (const c of chats) if (!c.disposed && c.conversation && c.conversation.engine === id) c.postEngineRestart(); } });
+  subs.push(engineRestart);
   /* The turns Agent Tower starts on its own in an OpenCode conversation a page of this window shows: the wake-ups its
      model sets and, on Linux, the notices that a command it left detached is no longer running. A page held while a
      program outside Agent Tower writes the conversation sends neither. Only the window tests shorten the waits. */
@@ -1652,6 +1661,7 @@ function start(context, log, gate, channel, core) {
       links,
       supervisor,
       foldLines,
+      engineRestart,
       planBar: {
         summary: () => planBar.summaryOf(entry.id),
         onDidChange: (fn) => planBar.follow(entry.id, fn),

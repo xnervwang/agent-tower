@@ -173,6 +173,9 @@ const RECEIVED_MS = 15000;
    state, so a host that has not said it by then is one whose work is held up, and the look counts as one whose engine
    could not say (chat/src/host/new-engine.js programHere()). What starts the program (program()) waits for the answer. */
 const PROGRAM_MS = RECEIVED_MS;
+/* How long a configure waits for the window's settings to be read (options.ready): reading a stored secret takes a few
+   milliseconds, and one that hangs keeps the window from the host no longer than this. */
+const READY_WAIT_MS = 5000;
 /* What a host engine still tells of its rows from the window while the user has the host stopped, when neither a host
    nor the engine runs: where else each Codex conversation is open now, from the machine's lock list
    (src/engines/codex/elsewhere.js stoppedPlaces). Each makes, with the engine's context in this window, a part with
@@ -204,7 +207,9 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
  * makeClient(deps), version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
  * install() (in place of install.js, for the claim), launch({ main, d, log }) (in place of launch.js), behindCheckMs,
  * oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs, oldYieldDueMs, programMs (PROGRAM_MS), env (in place of process.env),
- * now() (the clock oldYieldSettleMs and oldYieldDueMs are counted by).
+ * now() (the clock oldYieldSettleMs and oldYieldDueMs are counted by). `ready`, optional, a promise the first configure of each
+ * connection waits for, at most readyWaitMs (READY_WAIT_MS): the window's settings it packs are not all read until then
+ * (chat/src/host/provider-config.js, the stored Bedrock API key).
  */
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -229,6 +234,9 @@ function connectHost(options = {}) {
   const engineEvents = new Map();
   /* Each host engine's part of Account & usage as this window last heard it (accountView). */
   const accountViews = new Map();
+  /* The listeners of each host engine's onDidChangeRestart() (engineView), by engine id, with what they last heard:
+     { fns, told }. */
+  const restartHeard = new Map();
   /* The operation ids of the messages a host said it took, each until its send() is over. */
   const taken = new Set();
   /* The resolvers waiting for a host's `received` for a message, by the message's operation id. */
@@ -304,6 +312,13 @@ function connectHost(options = {}) {
   /* The window's first folder, '' for none. */
   const firstFolder = () => { try { const f = typeof options.folder === 'function' ? options.folder() : ''; return typeof f === 'string' ? f : ''; } catch (_) { return ''; } };
   const configuration = () => { const folder = firstFolder(); return { engines: pack(contexts), env: windowEnv(options.env || process.env), ...(folder ? { folder } : {}) }; };
+  /* Settles once options.ready has, or readyWaitMs later. */
+  const settingsRead = () => {
+    if (!options.ready || typeof options.ready.then !== 'function') return Promise.resolve();
+    let timer = null;
+    const late = new Promise((r) => { timer = setTimeout(r, options.readyWaitMs || READY_WAIT_MS); });
+    return Promise.race([Promise.resolve(options.ready).catch(() => {}), late]).finally(() => clearTimeout(timer));
+  };
   const make = options.makeClient || createClient;
   const client = make(relay ? {
     d, version, log,
@@ -313,6 +328,7 @@ function connectHost(options = {}) {
     shouldReconnect: () => !disposed && (typeof relay.reconnect !== 'function' || relay.reconnect() === true),
     init: async (hello, direct) => {
       if (hello && hello.meta) meta = hello.meta;
+      tellRestart();
       const answer = await direct('successor', { build, installed, version });
       if (typeof relay.onSuccessor === 'function') relay.onSuccessor(answer);
     },
@@ -331,7 +347,9 @@ function connectHost(options = {}) {
       stoppedByUser = false;
       dropStoppedPlaces();
       if (hello && hello.meta) meta = hello.meta;
+      tellRestart();
       if (hello && hello.hostVersion && hello.hostVersion !== version) log(`the conversation host runs version ${hello.hostVersion}; this window is ${version}`);
+      await settingsRead();
       await direct('configure', configuration());
       considerHandover(hello, direct);
       /* A listing that failed before this connection stands as an empty one until the session list reads its sources
@@ -346,6 +364,8 @@ function connectHost(options = {}) {
       if (connected === 1) setTimeout(fireReached, 0);
     },
   });
+  /* With no connection the engines' waits to start again are not known: what the meta said of them no longer holds. */
+  if (typeof client.onDisconnect === 'function') client.onDisconnect(() => tellRestart());
 
   /* Asks a host of an older build to hand over to this window's (handoff.js). A host that cannot `yield` is from
      before builds were compared, so older than any window that runs this. */
@@ -530,12 +550,24 @@ function connectHost(options = {}) {
   if (typeof options.onDidChangeFolders === 'function') { try { subs.push(options.onDidChangeFolders(reconfigure)); } catch (_) { /* no folder events */ } }
 
   function fireSessions(e) { for (const fn of [...sessionListeners]) { try { fn(e); } catch (_) { /* the others still run */ } } }
+  /* Whether the host's engine `eid` waits for the turns running to end before it starts its program again with new
+     settings, as the meta says while this window is connected; not while it is not, as no host may run then. */
+  const restartPendingOf = (eid) => !!client.connected && !!(meta.caps && meta.caps[eid] && meta.caps[eid].restartPending === true);
+  /* Tells each listener of onDidChangeRestart() what changed for its engine since it last heard. */
+  function tellRestart() {
+    for (const [eid, h] of restartHeard) {
+      const pending = restartPendingOf(eid);
+      if (pending === h.told) continue;
+      h.told = pending;
+      for (const fn of [...h.fns]) { try { fn({ pending }); } catch (_) { /* the others still run */ } }
+    }
+  }
   function fireReached() { if (disposed) return; for (const fn of [...reachListeners]) { try { fn(); } catch (_) { /* the others still run */ } } }
 
   function onNote(c, method, params) {
     if (relay && typeof relay.onNote === 'function') { try { relay.onNote(method, params || {}); } catch (e) { log(`a notification of the earlier host: ${(e && e.message) || e}`); } }
     if (relay && method === 'stopping') { leaving = true; return; }
-    if (method === 'meta') { meta = params; for (const v of accountViews.values()) v.changed(); return; }
+    if (method === 'meta') { meta = params; for (const v of accountViews.values()) v.changed(); tellRestart(); return; }
     if (method === 'sessionsChanged') { fireSessions(params && params.sessionId ? { sessionId: params.sessionId, ...(params.released === true ? { released: true } : {}) } : {}); return; }
     if (method === 'engineEvent') {
       const set = engineEvents.get(`${String((params && params.engine) || '')}:${String((params && params.name) || '')}`);
@@ -1384,6 +1416,17 @@ function connectHost(options = {}) {
       accountInfo: (sessionId) => accountView(eid).get(sessionId),
       onDidChangeAccountInfo: (fn) => accountView(eid).onChange(fn),
       restart: backend.restart,
+      /* Whether the host's engine waits for the turns running to end before it starts its program again with new
+         settings ({ pending }, its restartState() in the meta), fn({ pending }) on each change, the connection's coming
+         and going included, and the engine's restartNow() (chat/src/opencode). */
+      restartState: () => ({ pending: restartPendingOf(eid) }),
+      onDidChangeRestart: (fn) => {
+        if (!restartHeard.has(eid)) restartHeard.set(eid, { fns: new Set(), told: restartPendingOf(eid) });
+        const h = restartHeard.get(eid);
+        h.fns.add(fn);
+        return { dispose: () => { h.fns.delete(fn); } };
+      },
+      restartNow: () => request('engineCall', { engine: eid, name: 'restartNow', args: [] }).then((r) => r === true),
       listModels: async () => (await backend.listModels()).filter((m) => engineOfModel(m) === eid),
       refreshModels: async () => (await backend.refreshModels()).filter((m) => engineOfModel(m) === eid),
       /* Connects to the host as the user's actions do (createSession, open), starting one, also after the user stopped

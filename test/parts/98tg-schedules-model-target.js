@@ -8,7 +8,7 @@
  * any existing conversation, or to a new one each time in a folder, as the user's may; which conversation or folder
  * that is the host has checked before (src/agent-host/schedule-requests.js, 98tg-schedule-target-host.js). The rest is
  * as for a task that sends to its own conversation, and counted by the conversation that asked: the five-minute
- * least gap, at most five that may still run, seven days. A new conversation each time only while the windows' switch
+ * least gap, at most five that may still run, no end unless it names one. A new conversation each time only while the windows' switch
  * for those is on, and a temporary one only of an agent that can delete its conversations. The conversation that made
  * a task lists, changes and deletes it (its delete removes it); the one it sends to lists and changes it, and its delete
  * pauses it and asks the user. A change of the target takes what the host found of the new one.
@@ -18,7 +18,7 @@ const path = require('path');
 module.exports = async ({ eq, tmp }) => {
   const S = (f) => require(path.join(__dirname, '..', '..', 'src', 'schedules', f));
   const { createStore, writeJson } = S('store.js');
-  const { createScheduler, MODEL_EXPIRY_MS } = S('scheduler.js');
+  const { createScheduler } = S('scheduler.js');
   const MIN = 60e3, HOUR = 60 * MIN;
   const START = Date.parse('2026-12-01T00:00:00Z');
   const flush = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r)); };
@@ -79,8 +79,8 @@ module.exports = async ({ eq, tmp }) => {
     const t = m.store.task(r.id);
     eq([t.target.key, t.createdBy, t.approval.state, m.store.state(r.id).status], [key(2), { kind: 'model', key: key(1), title: 'Supervisor' }, 'pending', 'pending'],
       'it sends to that one, is made by the conversation that asked, whose title it keeps, and waits for the user\'s approval');
-    eq([t.permission, t.trust, t.expiresAt], [{ recorded: 'acceptEdits' }, { trusted: true, realPath: '/work/project', at: START }, START + MODEL_EXPIRY_MS],
-      'it keeps the permission mode and the trust the host found for it, and ends after seven days');
+    eq([t.permission, t.trust, t.expiresAt], [{ recorded: 'acceptEdits' }, { trusted: true, realPath: '/work/project', at: START }, null],
+      'it keeps the permission mode and the trust the host found for it, and has no end');
     await m.clock.advance(30 * MIN);
     eq(m.calls.length, 0, 'it does not run before it is approved');
     m.sched.approve({ id: r.id, revision: 1 });

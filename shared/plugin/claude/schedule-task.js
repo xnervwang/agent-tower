@@ -23,10 +23,10 @@
  *
  * The parameters are one JSON object on standard input, the same as the schedule_* tools of the other agents take:
  * create takes name, prompt, one of every_minutes, cron (five fields) and at (YYYY-MM-DDTHH:MM), and may take tz (an IANA
- * zone; the user's when left out), catch_up, expires_in_days (seven when left out, at most 30) and max_run_minutes;
- * update takes id, may take revision, and changes the ones it gives; delete takes id. Give them in a here-document on the
- * script's own line, as above: Agent Tower's background host reads the command back from this conversation to confirm
- * that it made the request, and does nothing for one it cannot find there.
+ * zone; the user's when left out), catch_up, expires_in_days (days from now, or 0 for no end; no end when left out) and
+ * max_run_minutes; update takes id, may take revision, and changes the ones it gives; delete takes id. Give them in a
+ * here-document on the script's own line, as above: Agent Tower's background host reads the command back from this
+ * conversation to confirm that it made the request, and does nothing for one it cannot find there.
  *
  * Run from a Claude Code conversation: its session id comes from the variable plan_agent.SELF_ENV names. The plugin data
  * directory, when given, is where the script reads the extension's settings (config.json); the tools are off while it

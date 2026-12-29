@@ -46,6 +46,10 @@
  * first time that file says something other than it did when the wait began, and replies with <w>. The file is read
  * every RELEASE_POLL_MS, the same on every system; n seconds remain the longest wait. Without the variable the turn
  * waits all n seconds.
+ * A restart() with another environment than the one it started with while a turn runs waits for the turns to end, as
+ * src/opencode/index.js does: restartState() says it waits and onDidChangeRestart() tells each change, for the banner
+ * of the pages (chat/src/host/engine-restart.js); one with that environment again drops the wait, and restartNow()
+ * stops the turns running and ends it at once. Nothing else of a restart is played.
  * AGENT_TOWER_CHAT_FAKE_REWIND, with DEMO, plays an engine whose rewind offers more than OpenCode's (src/engines/contract.js
  * rewindModes): a comma-separated list of 'both', 'conversation' and 'code', and 'forks' among them for one that goes on
  * in a new conversation, as Claude Code's panel does, 'slow' for a staging of the code that takes a second. Its staging only works out what goes back and answers as Claude
@@ -95,6 +99,7 @@ const STEP_MS = 60;
    followed by a { wait } step of the rest, after the step gap. */
 const RELEASE_VAR = 'AGENT_TOWER_CHAT_FAKE_RELEASE';
 const RELEASE_POLL_MS = 100;
+const RESTART_POLL_MS = 100;
 /* What the release file says now: '' when it is not there, null when it cannot be read just now (Windows refuses a read
    for a moment while another process, such as a virus scanner, has the file open). */
 function releaseText(file) {
@@ -801,6 +806,22 @@ function createOpenCode(opts = {}) {
   /* The release file the environment names (RELEASE_VAR), as OpenCode is started with it and restart() changes it. */
   const releaseOf = (env) => String((env && typeof env === 'object' && env[RELEASE_VAR]) || '');
   let releaseFile = releaseOf(opts && opts.env);
+  /* The environment it runs with as it started or last started again, the latest restart() gave, and the timer that
+     looks every RESTART_POLL_MS for the turns to have ended while a restart waits (restartState()). */
+  const envKey = (env) => JSON.stringify(env && typeof env === 'object' ? env : {});
+  let startedWith = envKey(opts && opts.env);
+  let envNow = startedWith;
+  let restartWaits = null;
+  const restartHeard = new Set();
+  const tellRestart = () => { const st = { pending: !!restartWaits }; for (const fn of [...restartHeard]) { try { fn(st); } catch (_) { /* the others still run */ } } };
+  const turnsRun = () => [...live.values()].some((c) => c.status && c.status !== 'idle');
+  const restarted = () => {
+    startedWith = envNow;
+    if (!restartWaits) return;
+    clearInterval(restartWaits);
+    restartWaits = null;
+    tellRestart();
+  };
   const file = path.join(chatHome(), 'fake-backend.json');
   /* The sessions as this backend last read or wrote the file, { db, key }, key naming the file they came from: its
      device, inode, size and modification time, which a write by any process changes (a rename puts in a new inode, a
@@ -1411,9 +1432,25 @@ function createOpenCode(opts = {}) {
     bedrockStatus: () => ({ state: 'notListed', models: 0, opencodeMajor: 1, help: 'The fake backend has no Bedrock.' }),
     restart: async (o) => {
       if (o && typeof o.binaryPath === 'string') binaryPath = o.binaryPath;
-      if (o && o.env && typeof o.env === 'object') releaseFile = releaseOf(o.env);
+      if (o && o.env && typeof o.env === 'object') { releaseFile = releaseOf(o.env); envNow = envKey(o.env); }
+      /* Back to the environment it runs with: nothing waits. */
+      if (envNow === startedWith) { if (restartWaits) { clearInterval(restartWaits); restartWaits = null; tellRestart(); } return; }
+      if (!turnsRun()) { restarted(); return; }
+      if (restartWaits) return;
+      restartWaits = setInterval(() => { if (!turnsRun()) restarted(); }, RESTART_POLL_MS);
+      if (typeof restartWaits.unref === 'function') restartWaits.unref();
+      tellRestart();
     },
-    async dispose() { for (const c of [...live.values()]) c.dispose(); listeners.clear(); },
+    restartState: () => ({ pending: !!restartWaits }),
+    onDidChangeRestart: (fn) => { restartHeard.add(fn); return { dispose: () => restartHeard.delete(fn) }; },
+    restartNow: async () => {
+      if (!restartWaits) return false;
+      for (const c of [...live.values()]) if (c.status && c.status !== 'idle' && typeof c.abort === 'function') c.abort();
+      restarted();
+      return true;
+    },
+    remoteCalls: ['restartNow'],
+    async dispose() { if (restartWaits) clearInterval(restartWaits); for (const c of [...live.values()]) c.dispose(); listeners.clear(); restartHeard.clear(); },
   };
 }
 

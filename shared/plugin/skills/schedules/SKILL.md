@@ -14,7 +14,7 @@ Make one only when the user asks for something to happen later or again. Every t
 
 Changing where a task sends also makes a new revision that waits for the user's approval. The task records the new destination's permission mode and folder trust. New conversations use their agent's own default model, effort and permission mode. You can list and change tasks you made and tasks that send to this conversation. The list says who made each task and where it sends.
 
-Wherever they send, at most 5 tasks you made can be active, paused or waiting for approval at a time. Each runs at most once every 5 minutes and ends 7 days after you ask unless you set `expires_in_days` (greater than 0 and at most 30). The user controls permission mode, folder trust and whether a task can run while VS Code is closed. Running while VS Code is closed is on by default unless the agent needs an open VS Code window, as Antigravity does.
+Wherever they send, at most 5 tasks you made can be active, paused or waiting for approval at a time. Each task runs at most once every 5 minutes. It has no end date by default, and you can remove an existing end date by setting `expires_in_days` to `0` in an update. If the user gives an end date or you know when the task will stop being useful, set `expires_in_days` to the number of days from your request or update until then (any positive value up to 1,000,000, including fractions). The user controls permission mode, folder trust and whether a task can run while VS Code is closed. Running while VS Code is closed is on by default unless the agent needs an open VS Code window, as Antigravity does.
 
 Write the prompt so that it makes sense on its own when it arrives: what to do, where, and what to report.
 

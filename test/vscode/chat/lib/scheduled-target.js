@@ -12,17 +12,20 @@
  * Two conversations, B and then A, whose tab stays open. A's model asks, with the plugin's schedule_create tool (which
  * the fake backend plays as a call and answers with the plugin's own script, chat/test/vscode/fake-backend.js), for
  * three tasks that each run once a few minutes ahead: one that sends to B (`to`, B's key), one that starts a new
- * conversation in the window's folder each time (`new_in`), and one that starts a new temporary one there.
+ * conversation in the window's folder each time (`new_in`), and one that starts a new temporary one there. The one for
+ * B ends 45 days after it is asked for (`expires_in_days`); the other two name no end and have none.
  *
  * - Each is submitted and waits for approval in the view; the host keeps A as the conversation that asked, and the two
  *   that start new conversations as running every tool without asking (permission.unasked).
  * - A's chat page shows a card for each of the three, though none sends to A: Sends to names B by its title and agent,
  *   or the folder and agent of the new conversation, temporary for the third, and the two that start new conversations
  *   say what those run with, that they may run every tool, and, in a warning apart from the facts, that they run every
- *   tool without asking; B's has no warning. Pictures of the cards at the page's width and about a side bar wide.
+ *   tool without asking; B's has no warning. Expires gives B's end in its zone and says Never on the other two.
+ *   Pictures of the cards at the page's width and about a side bar wide.
  * - Approve… of each shows the dialog with the same Sends to, Runs with and Allowed without asking, and Asked for by
  *   naming A; for the two that start new conversations it is a warning's dialog whose first paragraph is the warning,
- *   for B's an information dialog without it. Approved, each is active.
+ *   for B's an information dialog without it. Ends gives B's end in UTC and says never for the other two; a picture
+ *   of each kind of dialog. Approved, each is active.
  * - At its time each run goes where it sends: B gets the prompt under the scheduled task's first line and A does not;
  *   each of the other two starts a new conversation in the folder that gets it, as approved, though it runs every tool
  *   without asking.
@@ -75,7 +78,9 @@ async function run(t) {
       return { said, id: m ? m[1] : '' };
     };
     const base = { prompt: PROMPT, at, tz: 'UTC' };
-    const toB = await ask({ name: 'Notes for B', ...base, to: `opencode:${b.id}` }, 1);
+    const asking = Date.now();
+    const toB = await ask({ name: 'Notes for B', ...base, to: `opencode:${b.id}`, expires_in_days: 45 }, 1);
+    const asked45 = [asking + 45 * 86400e3, Date.now() + 45 * 86400e3];
     const fresh = await ask({ name: 'Fresh look', ...base, new_in: cwd }, 2);
     const temp = await ask({ name: 'Quick look', ...base, new_in: cwd, temporary: true }, 3);
     check(!!toB.id && !!fresh.id && !!temp.id && [toB, fresh, temp].every((x) => /^Submitted: /.test(x.said)),
@@ -88,6 +93,11 @@ async function run(t) {
     `${NAME}: the host keeps A as the conversation that asked, each waiting for approval, with the targets asked for`, tasks.map((x) => ({ target: x.target, createdBy: x.createdBy })));
     check(JSON.stringify([tasks[1].permission, tasks[2].permission]) === JSON.stringify([{ recorded: '', unasked: true }, { recorded: '', unasked: true }]) && !(tasks[0].permission || {}).unasked,
       `${NAME}: the two whose new OpenCode conversations run every tool without asking are kept as such, and B's is not`, tasks.map((x) => x.permission));
+    const ends = Number(tasks[0].expiresAt) || 0;
+    check(ends >= asked45[0] && ends <= asked45[1] && tasks[1].expiresAt === null && tasks[2].expiresAt === null,
+      `${NAME}: B's task ends 45 days after it was asked for; the two that name no end have none`, { ends: tasks.map((x) => x.expiresAt), asked45 });
+    /* B's end as the approval dialog writes it, in UTC. */
+    const endsUtc = ends ? `${new Date(ends).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '';
 
     // T1. A's page shows the three cards.
     const cards = () => a.f.evaluate(() => [...document.querySelectorAll('#dock > .task-ask-wrap')].map((c) => ({ id: c.dataset.id,
@@ -104,10 +114,14 @@ async function run(t) {
     `${NAME}: A's page shows a card for each: B by its title and agent, the new conversations by folder and agent, with what they run with and may run unasked`, shown);
     check(!!shown && card(fresh.id).warn === UNASKED_APPROVE && card(temp.id).warn === UNASKED_APPROVE && !card(toB.id).warn && card(fresh.id).facts['Allowed without asking'] === 'Every tool',
       `${NAME}: the cards of the two whose new conversations run every tool without asking say so in a warning, and allow every tool; B's has no warning`, shown);
+    /* The card writes B's end in the task's zone, UTC here, with its year only when that is not this year's. */
+    const bEnds = card(toB.id).facts.Expires || '';
+    check(!!shown && !!ends && bEnds !== 'Never' && new RegExp(`\\b${new Date(ends).getUTCDate()}\\b`).test(bEnds) && card(fresh.id).facts.Expires === 'Never' && card(temp.id).facts.Expires === 'Never',
+      `${NAME}: Expires on B's card gives the day it ends; on the other two it says Never`, shown && shown.map((c) => c.facts.Expires));
     await k.toastsAway();
     await shot('scheduled-target-00-cards', { on: w.page, features: ['scheduled-target'], part: EDITOR,
       expect: 'An OpenCode chat tab; over its message box three cards like permission requests, each "Approve the scheduled task #<n> "<name>"?", "This conversation\'s agent made it. It runs only once you approve it.", '
-        + `its prompt and its facts. On the first, Sends to reads "${bTitle}" (OpenCode). On the second, Sends to reads "A new conversation in <the folder> each time (OpenCode)", then Runs with and Allowed without asking. `
+        + `its prompt and its facts. On the first, Sends to reads "${bTitle}" (OpenCode) and Expires the date and time it ends, about 45 days ahead; on the other two Expires reads Never. On the second, Sends to reads "A new conversation in <the folder> each time (OpenCode)", then Runs with and Allowed without asking. `
         + 'On the third, Sends to reads "A new temporary conversation in <the folder> each time (OpenCode)". The second and the third have, under "This conversation\'s agent made it...", a box tinted with the theme\'s warning colour '
         + 'reading "Its new conversations run every tool without asking: ... Approve it only if that is what you want.", apart from the facts; the first has none. Each card has Approve (filled) and Reject. Nothing cut off or overlapping; a long folder path wraps inside its card.' });
     const laid = await widthTo({ ...T, page: w.page, call: w.call }, () => a.f, NARROW);
@@ -133,8 +147,13 @@ async function run(t) {
       if (x === fresh && d) {
         await shot('scheduled-target-02-dialog', { on: w.page, features: ['scheduled-target'],
           expect: 'A modal dialog over the window with a warning icon: "Approve the scheduled task #<n> "Fresh look"?", then first, as a paragraph of its own, "Its new conversations run every tool without asking: ... Approve it only if that is what you want.", '
-            + 'then the lines "Sends to: A new conversation in <the folder> each time (OpenCode)", "Runs with: OpenCode\'s own default model, effort and permission mode", "Allowed without asking: Every tool", When, Ends, '
+            + 'then the lines "Sends to: A new conversation in <the folder> each time (OpenCode)", "Runs with: OpenCode\'s own default model, effort and permission mode", "Allowed without asking: Every tool", When, "Ends: never", '
             + '"Asked for by: the model of "<A\'s title>" (OpenCode)", Revision and the prompt, with Approve and Cancel. Nothing cut off.' });
+      }
+      if (x === toB && d) {
+        await shot('scheduled-target-03-dialog-ends', { on: w.page, features: ['scheduled-target'],
+          expect: `A modal dialog over the window with an information icon: "Approve the scheduled task #<n> "Notes for B"?", then the lines "Sends to: "${bTitle}" (OpenCode)", When, "Ends: ${endsUtc}", `
+            + '"Asked for by: the model of "<A\'s title>" (OpenCode)", Revision and the prompt, with Approve and Cancel; no warning paragraph. Nothing cut off.' });
       }
       if (d) await k.pressDialog('Approve');
       await k.until(f, (r) => { const row = k.row(r, x.id); return !!row && !row.decide.length; }, 30000);
@@ -151,6 +170,9 @@ async function run(t) {
     check(lines[fresh.id][0] === UNASKED_APPROVE && lines[temp.id][0] === UNASKED_APPROVE && !lines[toB.id].includes(UNASKED_APPROVE)
       && icons[fresh.id] === 'warning' && icons[temp.id] === 'warning' && icons[toB.id] === 'info',
     `${NAME}: the dialogs of the two whose new conversations run every tool without asking are a warning's, the warning first; B's is an information's without it`, { icons, first: [lines[fresh.id][0], lines[temp.id][0]] });
+    const endLine = (id) => lines[id].find((l) => l.startsWith('Ends: ')) || '';
+    check(!!endsUtc && endLine(toB.id) === `Ends: ${endsUtc}` && endLine(fresh.id) === 'Ends: never' && endLine(temp.id) === 'Ends: never',
+      `${NAME}: Ends in B's dialog gives its end in UTC; in the other two it says never`, { toB: endLine(toB.id), fresh: endLine(fresh.id), temp: endLine(temp.id), endsUtc });
     check([toB, fresh, temp].every((x) => (store.state(x.id) || {}).status === 'active'), `${NAME}: approved, each is active`, [toB, fresh, temp].map((x) => store.state(x.id)));
 
     // T3. At their time the runs go where they send.

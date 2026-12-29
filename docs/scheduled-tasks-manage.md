@@ -6,6 +6,14 @@ You can see your [scheduled tasks](scheduled-tasks.md) and their latest runs in 
 
 Select the **Scheduled tasks** tab in VS Code's bottom panel. It lists tasks from every project on this machine, grouped by the folder of each task's conversation or the folder its command runs in. This window's folders come first.
 
+### Fold a folder's tasks
+
+Each group's header shows an arrow, the folder name (followed by `this window` if the folder is open here) and the task count at the right end. To hide the tasks or show them again, choose the header or press Enter or Space while it has focus. The arrow points right when the group is folded and down when it is open. The view does not mark runs in a folded group as seen, even if a task's runs were showing, so the view's badge keeps counting them.
+
+A folded header shows a task count such as `3 tasks`. You see a second count only when something in the group is waiting for you. It follows the task count and uses the badge's colour. The second count includes each unseen run result, each task the scheduler paused automatically if it has no unseen result, and each task waiting for your approval unless it comes from another machine or a newer version of Agent Tower. Point at it for a breakdown like `3 to look at: 2 run results not seen yet, 1 task waiting for your approval`.
+
+Every group starts open, and **No folder** folds like the others. Your choice for each folder applies only to this VS Code window and stays the same when you reload it. If a folder loses its last task, the next task there appears in an open group. Two buttons open the groups for the tasks they show: **Show Runs** on a task notification and **Show Scheduled Tasks** on the summary of what ran while you were away.
+
 ### What a row shows
 
 Each row shows the task's number, its name and the count of unseen run results. If the task starts a new conversation each time, the row shows `New conversation in <folder> — <agent>`. If it sends its prompt to one conversation, you see that conversation's current title from the Conversations list. When you rename the conversation, the task's row shows the new title immediately. The task stores that title so you can see it even in a window whose Conversations list doesn't include the conversation. Click the title to open the conversation.
@@ -169,7 +177,7 @@ When a model makes or changes a task that needs your approval, you see a card on
 
 The card asks `Approve the scheduled task #<number> "<name>"?` and says who made the task, with a message such as `This conversation's agent made it. It runs only once you approve it.` If the task's new conversations would run every tool without asking, a separate box between that message and the task's prompt shows the same warning text as the **Approve…** dialog (see [Approve or reject a model's task](scheduled-tasks-models.md#approve-or-reject-a-models-task)). The box is tinted with the theme's warning colour.
 
-The card shows the full prompt and the fields **When**, **Next runs**, **Sends to**, **Catch up**, **VS Code closed** and **Expires**. **Next runs** shows the times in both zones if yours differs from the task's. When you're viewing the destination conversation, its title appears under **Sends to**; otherwise the field uses the same wording as the **Approve…** dialog. You also see **Runs with** and **Allowed without asking** if the task starts new conversations. For other tasks, the card includes **Permission mode** only if Agent Tower recorded one.
+The card shows the full prompt and the fields **When**, **Next runs**, **Sends to**, **Catch up**, **VS Code closed** and **Expires**. **Next runs** shows the times in both zones if yours differs from the task's. When you're viewing the destination conversation, its title appears under **Sends to**; otherwise the field uses the same wording as the **Approve…** dialog. You also see **Runs with** and **Allowed without asking** if the task starts new conversations. For other tasks, the card includes **Permission mode** only if Agent Tower recorded one. **Expires** shows the end date and time in the task's time zone, or `Never` if it has none.
 
 Choose **Approve** or **Reject** for the version shown on the card. See [Approve or reject a model's task](scheduled-tasks-models.md#approve-or-reject-a-models-task) for what each choice does. The card is separate from the conversation. If the conversation has its own approval, question or plan waiting, the card stays hidden until you answer, then reappears. Once the task no longer needs approval, the card disappears.
 

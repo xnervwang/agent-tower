@@ -231,6 +231,9 @@ function main(argv = process.argv.slice(2)) {
     engineEnv: (engine, id, channel) => contexts.engineEnv(engine, id, channel),
     engineEnvs: (engine, id) => contexts.engineEnvs(engine, id),
     onRestart: (o) => contexts.setOpenCode(o),
+    openCodeChanged: () => contexts.takeOpenCode(),
+    openCodeOffered: (o) => contexts.offerOpenCode(o),
+    openCodeNow: () => contexts.openCodeNow(),
     modules: [require('./modules').create({ engines: require('./remote').HOST_ENGINES, log }),
       /* The scheduled tasks, whose files carry this build in their writer stamps: they send their prompts to the
          conversations, keep the system's entry that starts the host with VS Code closed, and run nothing once

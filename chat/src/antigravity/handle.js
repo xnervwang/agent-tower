@@ -415,12 +415,48 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
     if (typeof restartTimer.unref === 'function') restartTimer.unref();
   }
 
-  /* A restart() that came while a turn ran: settled once the process it waits to stop has stopped. */
+  /* A restart() that came while a turn ran: { done, resolve, forced }, settled once the process it waits to stop has
+     stopped. The next process reads the channels as they are when it starts. `forced` marks one asked for while the
+     channel the process runs on starts it as it was started, as after a sign-in, which the windows are not told of
+     (restartState()). */
   let restartPending = null;
+  const restartChanged = emitter();
+  /* Tells restartState() when it changed. */
+  let toldPending = false;
+  const fireRestart = () => {
+    const st = api.restartState();
+    if (st.pending === toldPending) return;
+    toldPending = st.pending;
+    restartChanged.fire(st);
+  };
   function settleRestart(stopped) {
     const r = restartPending;
     restartPending = null;
-    if (r) stopped.then(r.resolve, r.resolve);
+    if (r) { stopped.then(r.resolve, r.resolve); fireRestart(); }
+  }
+  /* Whether process `p` runs on the channel as a start now would read it; not known of one taken on from an earlier
+     host. */
+  const startsAsNow = (p) => !!(p && p.launch) && p.launch === launchKey(channelNow());
+  /* Waits for the turns running to end before the program starts again; a channel back to the way the running process
+     was started with drops the wait. */
+  function deferRestart() {
+    const same = startsAsNow(proc);
+    if (restartPending) {
+      if (!restartPending.forced && same) {
+        const r = restartPending;
+        restartPending = null;
+        log(`${PROGRAM} does not start again after the running turn: the channel is back to the one it runs with`);
+        r.resolve();
+        fireRestart();
+        return Promise.resolve();
+      }
+      return restartPending.done;
+    }
+    let resolve;
+    restartPending = { done: new Promise((r) => { resolve = r; }), resolve, forced: same };
+    log(`the ${NAME} settings changed while a turn runs: ${PROGRAM} starts again with them once no conversation has a turn running`);
+    fireRestart();
+    return restartPending.done;
   }
 
   function stopProcess() {
@@ -951,6 +987,11 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
         for (const x of after.splice(0)) x.done(null);
         stopRunning();
       },
+      /* Stops the running turn as abort() does, keeping the messages sent after the stop, which go once it has
+         stopped (restartNow()). */
+      stopTurn() {
+        stopRunning();
+      },
       async setModel(model) {
         const v = dialect.modelValue(model);
         if (!v) return;
@@ -1464,12 +1505,34 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
     async restart() {
       signIn = false;
       if (!proc || !anyBusy()) { await stopProcess(); return; }
-      if (!restartPending) {
-        let resolve;
-        restartPending = { done: new Promise((r) => { resolve = r; }), resolve };
-        log(`the ${NAME} settings changed while a turn runs: ${PROGRAM} starts again with them once no conversation has a turn running`);
+      await deferRestart();
+    },
+
+    /* Whether the program waits for the turns running to end before it starts again on a channel that now starts it
+       otherwise: { pending }. A restart asked while the channel is as it was is not counted. */
+    restartState() {
+      return { pending: !!restartPending && !restartPending.forced };
+    },
+    /* fn(restartState()) whenever that changes; returns { dispose }. */
+    onDidChangeRestart: (fn) => restartChanged.event(fn),
+    /* Starts the program again at once for the channel it waits to start on (restartState()): the turns running are
+       stopped, the messages sent after them staying, and the program starts again with the channels as they are now
+       for the conversations open here. Resolves true once it has, false when it was not waiting. */
+    async restartNow() {
+      if (!restartPending || restartPending.forced || disposed) return false;
+      const p = proc;
+      log(`restarting ${PROGRAM} now for the settings that changed, as asked: the turns running are stopped`);
+      for (const h of handles.values()) {
+        if (h.disposed || !busyHandle(h)) continue;
+        try { h.stopTurn(); } catch (e) { log(`stopping the turn of ${h.id}: ${(e && e.message) || e}`); }
       }
-      await restartPending.done;
+      const stuck = p && p.stuck;
+      if (p) p.restarting = true;
+      await stopProcess().catch(() => {});
+      if (stuck) stuck.resolve();
+      const first = [...handles.values()].find((x) => !x.disposed);
+      if (first && !suspended) await ensureFor(first.id).catch((e) => log(`starting ${PROGRAM} again failed: ${(e && e.message) || e}`));
+      return true;
     },
 
     /*
@@ -1532,6 +1595,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       if (saveTimer) clearTimeout(saveTimer);
       if (restartTimer) clearTimeout(restartTimer);
       changed.clear();
+      restartChanged.clear();
       const p = proc;
       proc = null;
       settleRestart(Promise.resolve());
@@ -1554,6 +1618,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       const p = proc;
       proc = null;
       settleRestart(Promise.resolve());
+      restartChanged.clear();
       if (p) await stopAcp(p.child);
     },
   };

@@ -920,7 +920,7 @@ const SCHEDULE_TASK = {
   tz: { type: 'string', description: "An IANA time zone, such as America/Los_Angeles; the user's when left out." },
   catch_up: { type: 'boolean', description: 'Whether a time missed while the machine was off runs once later; '
     + 'true when left out.' },
-  expires_in_days: { type: 'number', description: 'Days until the task ends, more than 0 and at most 30; 7 when '
+  expires_in_days: { type: 'number', description: 'Days from now until the task ends, or 0 for no end; no end when '
     + 'left out.' },
   max_run_minutes: { type: 'integer', description: 'The longest a run may take, 1 to 1440; 120 when left out.' },
   to: { type: 'string', description: "To send it to another conversation than this one: that conversation's key, "
@@ -945,8 +945,8 @@ TOOLS.push(
   { name: 'schedule_create', description: 'Ask Agent Tower for a scheduled task: a prompt it sends at the times you '
     + 'give, also while no VS Code window is open, to this conversation, another one (to) or a new one each time (new_in). Make one only when the user asks for '
     + 'something to happen later or again. Give one of every_minutes, cron and at. The task waits for the user\'s approval '
-    + "in Agent Tower's Scheduled tasks view and never runs before it; it runs at most every 5 minutes, ends after "
-    + 'expires_in_days, and a conversation has at most 5. schedule_list says whether the user has approved it; do not ask '
+    + "in Agent Tower's Scheduled tasks view and never runs before it; it runs at most every 5 minutes, has no end unless "
+    + 'you give expires_in_days, and a conversation has at most 5. schedule_list says whether the user has approved it; do not ask '
     + 'the user. With command tasks on, give command as an absolute or explicitly relative path to one UTF-8 script '
     + "(256 KB maximum), then plain arguments. Use a trusted cwd at or under this conversation's folder. timeout_minutes "
     + 'defaults to 30. Target only this conversation, another with to, or a new one with new_in. When wake_when matches, '

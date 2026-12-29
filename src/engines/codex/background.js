@@ -53,7 +53,9 @@
  * oldest, so that commands a script stops one after another open one turn, not one each.
  * This extension did not start the process, so its exit code cannot be known. A `claude --bg` session a conversation
  * launched is told the same way when it finishes, fails, is stopped, dies or waits for an answer, unless the
- * conversation stopped it itself (claude-left.js signature(), stoppedBy()); the states last seen are kept in the same
+ * conversation stopped or removed it itself and it did not fail (claude-left.js signature(), ownStopsIn()), which is
+ * looked at as its change is written down and again as the notice goes, since the conversation may stop a session it
+ * has seen finish before the notice is due; the states last seen are kept in the same
  * folder, so that every window tells a change once, with the time of the last look (`lookedAt`, renewed at least every
  * LOOK_EVERY_MS). A session found for the first time, as when a conversation's rollout is first read, is news only if
  * its change came after that look (claude-left.js changedAt()); otherwise it is recorded as it stands, with no notice.
@@ -109,6 +111,9 @@ const SHARED_READ_MS = 1000;
 const BATCH_MS = 60000;
 /* How often the `claude --bg` sessions' states are written again when none changed, to renew `lookedAt`. */
 const LOOK_EVERY_MS = 60000;
+/* The changes of a `claude --bg` session the conversation stopped or removed itself that are not told: all but a
+   failure. */
+const OWN_KINDS = new Set(['done', 'stopped', 'died', 'blocked']);
 /* A conversation's ends are told once none has come for BATCH_QUIET_MS, or BATCH_MAX_MS after the oldest. */
 const BATCH_QUIET_MS = 15000;
 const BATCH_MAX_MS = 60000;
@@ -683,6 +688,24 @@ function create(api) {
   /* When this window last looked at the sessions' states (observeSessions()). */
   let lookedHere = 0;
   const jobCache = new Map();
+  /* The sessions each conversation stopped or removed itself, as the end of its rollout says (claude-left.js
+     ownStopsIn()), read again only when the rollout has changed: rollout -> { size, mtimeMs, own }. */
+  const ownCache = new Map();
+  const ownOf = (thread) => {
+    const file = rolloutOf(thread);
+    let st = null;
+    try { st = file ? fs.statSync(file) : null; } catch (_) { st = null; }
+    if (!st) return new Set();
+    const was = ownCache.get(file);
+    if (was && was.size === st.size && was.mtimeMs === st.mtimeMs) return was.own;
+    const own = claude.ownStopsIn(claude.tailLines(file));
+    ownCache.set(file, { size: st.size, mtimeMs: st.mtimeMs, own });
+    if (ownCache.size > ROLLOUTS_MAX) ownCache.delete(ownCache.keys().next().value);
+    return own;
+  };
+  /* Whether the change `kind` of session `job` is of one conversation `thread` stopped or removed itself: any but a
+     failure. */
+  const ownStopped = (thread, job, kind) => OWN_KINDS.has(kind) && ownOf(thread).has(job);
 
   /* The detached leaders found not to be their conversation's work, each logged once while a reading lists it. */
   const foreignLogged = new Set();
@@ -746,7 +769,7 @@ function create(api) {
         const first = before[id] === undefined;
         const at = claude.changedAt(e, { first, since });
         if (first && at < since - claude.SEEN_SLACK_MS) continue;
-        if (e.state === 'stopped' && claude.stoppedBy(claude.tailLines(rolloutOf(thread)), id)) continue;
+        if (ownStopped(thread, id, sig.slice(0, sig.indexOf('@')))) continue;
         const key = `${thread}.${id}.${Buffer.from(sig).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(-24)}`;
         bgEnds.record(key, { thread, job: id, kind: sig.slice(0, sig.indexOf('@')), name: e.name, detail: e.detail, needs: e.needs, result: e.result,
           endedAt: e.endedAt, changedAt: at, goneAt: now() });
@@ -873,8 +896,11 @@ function create(api) {
       /* The ends from before the conversation was opened here are dropped: a session's by the time of its change, the
          others by when they were written down. */
       const since = openedAt.get(conv) || 0;
-      const fresh = c.ends.filter((e) => (Number(e.changedAt) || Number(e.at) || 0) >= since);
-      if (fresh.length < c.ends.length) api.log(`left running: ${c.ends.length - fresh.length} end(s) of ${id} not told: they came before it was opened here`);
+      const opened = c.ends.filter((e) => (Number(e.changedAt) || Number(e.at) || 0) >= since);
+      if (opened.length < c.ends.length) api.log(`left running: ${c.ends.length - opened.length} end(s) of ${id} not told: they came before it was opened here`);
+      /* A session the conversation stopped or removed after its change was written down. */
+      const fresh = store === bgEnds ? opened.filter((e) => !ownStopped(id, e.job, e.kind)) : opened;
+      if (fresh.length < opened.length) api.log(`left running: ${opened.length - fresh.length} change(s) of the claude --bg sessions of ${id} not told: it stopped or removed them itself`);
       if (!fresh.length) { c.done(); return; }
       const list = fresh.slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0) || (a.pid || 0) - (b.pid || 0));
       const done = await conv.sendNotice(text(list));

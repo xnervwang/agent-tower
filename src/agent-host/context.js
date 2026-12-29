@@ -132,6 +132,13 @@ function unpackOpenCode(o, { log = () => {}, scratchDir } = {}) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/* What of packed OpenCode options `o` OpenCode starts with: not `root`, which only the first configure gives. */
+function openCodeKey(o) {
+  if (!o || typeof o !== 'object') return '';
+  return JSON.stringify({ binaryPath: String(o.binaryPath || ''), env: o.env || {}, permissions: o.permissions !== false, configs: o.configs || null,
+    config: o.config || null, scratch: o.scratch === true, disabledProviders: Array.isArray(o.disabledProviders) ? o.disabledProviders : [] });
+}
+
 /* The window a configure came from, as the host names it: { pid, build, installed, version } of its hello. */
 function senderOf(from) {
   const f = from && typeof from === 'object' ? from : {};
@@ -173,9 +180,13 @@ function relink(link, target) {
  * The contexts the host's engines get. The first configure decides which engines load and their storage folders;
  * later ones replace the configuring window's channels, and the machine's when that window may set them, and an engine
  * hears of a change of either through onDidChangeChannels; Claude Code's and Codex's own settings (claudeSettings,
- * codexSettings) likewise, through onDidChangeSettings. The OpenCode options of a later configure are kept for
- * nothing: changing them restarts OpenCode, which only a window's restart() asks. Each window's launch of Claude Code
- * goes to the log when it differs from the last one that window sent.
+ * codexSettings) likewise, through onDidChangeSettings. The OpenCode options of a window's later configure replace the
+ * kept ones when they changed since that same window's configure before (its `previous` environment), they differ from
+ * the kept ones in what OpenCode starts with (openCodeKey()), and the window may set the machine's values: its settings
+ * changed while its restart() could not reach the host. takeOpenCode() then gives them once, for the host to restart
+ * OpenCode with, as a window's restart() asks. A window's first configure leaves them as they are, so that windows whose
+ * settings differ (two VS Code installations on one machine) do not restart OpenCode in turn as each connects. Each
+ * window's launch of Claude Code goes to the log when it differs from the last one that window sent.
  *
  * deps: log; spawn (runners.js), given to the engines as ctx.spawn; d (dirs.js dirs()), for the agent link and each
  * engine's own folder (ctx.dataDir); envOf(engine, id), the environment the host keeps for that engine's conversation
@@ -185,6 +196,8 @@ function relink(link, target) {
 function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } = {}) {
   let packed = null;
   let openCode = null;
+  /* Whether a configure replaced openCode since takeOpenCode() last gave it. */
+  let openCodeNew = false;
   let env = null;
   const scope = new AsyncLocalStorage();
   const listeners = new Map();
@@ -271,12 +284,17 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
          that had none. */
       let w = null;
       const before = {};
+      /* The window's OpenCode options and what the same window sent the time before (null for its first configure). */
+      const oc = next.opencode && next.opencode.opencode;
+      let ocWas = null;
       if (p.env && env && !alone) {
         w = (previous && records.get(previous)) || null;
         for (const id of Object.keys(packed || {})) before[id] = { channels: channelsIn(w, id), settings: settingsIn(w, id) };
-        if (!w) { windows += 1; w = { key: `window-${windows}`, settings: {}, channels: {}, launch: '', left: null }; }
+        if (!w) { windows += 1; w = { key: `window-${windows}`, settings: {}, channels: {}, launch: '', left: null, openCode: null }; }
         for (const [id, key] of Object.entries(SETTINGS)) if (next[id]) w.settings[id] = next[id][key] || null;
         for (const id of Object.keys(LABELS)) if (next[id]) w.channels[id] = next[id].channels || [];
+        ocWas = w.openCode;
+        if (oc) w.openCode = openCodeKey(oc);
         records.set(env, w);
         if (next.claude) {
           const launch = launchOf(next.claude);
@@ -299,6 +317,7 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
         if (next.opencode) openCode = next.opencode.opencode || null;
       }
       const sets = maySet(setter, who);
+      if (sets && w && oc && ocWas !== null && ocWas !== w.openCode && w.openCode !== openCodeKey(openCode)) { openCode = oc; openCodeNew = true; }
       if (sets) { setter = who; if (w) w.left = null; } else if (w && w.left !== setter.build) {
         w.left = setter.build;
         log(`${named(who)} keeps its channels and settings for its own conversations: the machine's are those of build ${setter.build} (version ${setter.version || 'unknown'}), which it is not newer than`);
@@ -327,7 +346,25 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
       return [...moved];
     },
     /* The packed OpenCode options of a window's restart(), kept for the next start. */
-    setOpenCode(o) { openCode = o || null; return unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir }); },
+    setOpenCode(o) { openCode = o || null; openCodeNew = false; return unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir }); },
+    /* The newer host's OpenCode options (host.js openCodeFrom): they replace the kept ones when they differ from them in
+       what OpenCode starts with, and the options for chat/src/opencode restart() are given; null when they do not. */
+    offerOpenCode(o) {
+      if (!o || typeof o !== 'object' || openCodeKey(o) === openCodeKey(openCode)) return null;
+      openCode = o;
+      openCodeNew = false;
+      return unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir });
+    },
+    /* The kept OpenCode options as they crossed the line and the environment of the window that configured last, for
+       the earlier host this one relays from (host.js syncEarlier()); null while no window has configured. */
+    openCodeNow: () => (!packed || provisional || !env ? null : { packed: openCode, env }),
+    /* Once after a configure replaced the kept OpenCode options (update()): { options, packed }, `options` for
+       chat/src/opencode restart(); null otherwise. */
+    takeOpenCode() {
+      if (!openCodeNew) return null;
+      openCodeNew = false;
+      return { options: unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir }), packed: openCode };
+    },
     contexts() {
       const out = {};
       const self = this;
@@ -361,4 +398,4 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
   };
 }
 
-module.exports = { pack, packOpenCode, unpackOpenCode, createContexts, windowEnv, LABELS };
+module.exports = { pack, packOpenCode, unpackOpenCode, openCodeKey, createContexts, windowEnv, LABELS };

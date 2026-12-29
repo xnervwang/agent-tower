@@ -79,6 +79,29 @@ test('a key renewed with another of the same length starts OpenCode again with t
   assert.ok(!/ABSKold|ABSKnew/.test(s.lines.join('\n')), 'neither key is in the log');
 });
 
+test('options handed to the backend before the key was read are handed to it again with the key; handed out after the read, they carry it and nothing restarts', async () => {
+  /* handOut() is what the window gives the backend; without it, as before, the backend was given options(). */
+  const early = setup({ 'agentTower.chat.bedrock.region': 'us-east-1' }, 'ABSKkey-early-0003');
+  const earlyOut = early.cfg.handOut || early.cfg.options;
+  assert.strictEqual(earlyOut().env.AWS_BEARER_TOKEN_BEDROCK, undefined, 'before the read the options lack the key');
+  await early.cfg.ready;
+  await new Promise((r) => setImmediate(r));
+  assert.deepStrictEqual(early.restarts.map((o) => o.env.AWS_BEARER_TOKEN_BEDROCK), ['ABSKkey-early-0003'], 'once the key is read the backend gets the options again, with it');
+  assert.ok(!/ABSKkey/.test(early.lines.join('\n')), 'the key is not logged');
+
+  const later = setup({ 'agentTower.chat.bedrock.region': 'us-east-1' }, 'ABSKkey-later-0004');
+  await later.cfg.ready;
+  assert.strictEqual((later.cfg.handOut || later.cfg.options)().env.AWS_BEARER_TOKEN_BEDROCK, 'ABSKkey-later-0004', 'handed out after the read, the options carry the key');
+  await new Promise((r) => setImmediate(r));
+  assert.deepStrictEqual(later.restarts, [], 'and nothing restarts');
+
+  const none = setup();
+  (none.cfg.handOut || none.cfg.options)();
+  await none.cfg.ready;
+  await new Promise((r) => setImmediate(r));
+  assert.deepStrictEqual(none.restarts, [], 'with no key stored, the read changes nothing that was handed out');
+});
+
 test("todoList turns on OpenCode 2's todowrite tool through OPENCODE_FLAGS, merged with the user's own flags", async () => {
   const off = setup({ 'agentTower.chat.todoList': false }, undefined, { OPENCODE_FLAGS: 'machines' });
   await off.cfg.ready;
