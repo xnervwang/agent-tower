@@ -2736,18 +2736,24 @@
      words: of `kept` ([{ text, urls }], oldest first), the first with as many pictures, which leaves `kept`, so that
      each copy goes to one row. */
   function queuedCards(q, kept) {
-    const list = q && Array.isArray(q.attachments) ? q.attachments.filter((a) => a && typeof a.kind === 'string') : [];
-    const pics = list.filter((a) => a.kind === 'image');
-    let urls = null;
-    if (pics.some((a) => !a.url && !a.path) && Array.isArray(kept)) {
-      const words = String(q.sent != null ? q.sent : q.text || '').trim();
-      const same = (t) => t === words || (!!t && !!words && (words.startsWith(t) || t.startsWith(words)));
-      const i = kept.findIndex((k) => k && Array.isArray(k.urls) && k.urls.length === pics.length && same(String(k.text || '')));
-      if (i >= 0) urls = kept.splice(i, 1)[0].urls;
-    }
+    const f = queuedPictures(q, kept);
+    const list = f && Array.isArray(f.attachments) ? f.attachments.filter((a) => a && typeof a.kind === 'string') : [];
+    return cardsBesideWords(list, q && q.supervisor ? '' : String((q && q.text) || ''));
+  }
+  /* Row `q` with the copies its pictures take from `kept` (queuedCards) in their place, as a data: URL each; `q` itself
+     when it takes none. The page gives each row its copies, in order, before it draws any, so that a row drawn alone
+     takes the ones it would take with the whole queue drawn. */
+  function queuedPictures(q, kept) {
+    const list = q && Array.isArray(q.attachments) ? q.attachments : [];
+    const pics = list.filter((a) => a && a.kind === 'image');
+    if (!pics.some((a) => !a.url && !a.path) || !Array.isArray(kept)) return q;
+    const words = String(q.sent != null ? q.sent : q.text || '').trim();
+    const same = (t) => t === words || (!!t && !!words && (words.startsWith(t) || t.startsWith(words)));
+    const i = kept.findIndex((k) => k && Array.isArray(k.urls) && k.urls.length === pics.length && same(String(k.text || '')));
+    if (i < 0) return q;
+    const urls = kept.splice(i, 1)[0].urls;
     let n = 0;
-    const filled = urls ? list.map((a) => (a.kind !== 'image' ? a : a.url || a.path ? (n++, a) : { ...a, url: urls[n++] })) : list;
-    return cardsBesideWords(filled, q && q.supervisor ? '' : String((q && q.text) || ''));
+    return { ...q, attachments: list.map((a) => (!a || a.kind !== 'image' ? a : a.url || a.path ? (n++, a) : { ...a, url: urls[n++] })) };
   }
 
   /* The heading of an image's larger view on a Claude Code or OpenCode page, as the Claude Code panel names its
@@ -3750,6 +3756,7 @@
     pressKeepsFocus,
     questionAsking,
     queuedCards,
+    queuedPictures,
     quoteText,
     readFindings,
     readingRow,
@@ -10014,15 +10021,18 @@
         api.postMessage({ type: 'openFile', path: a.dataset.path || '', line: 0, col: 0 });
       });
     }
-    line.replaceChildren(el('span', 'reply-skills-label', 'Skills:'));
+    const parts = [el('span', 'reply-skills-label', 'Skills:')];
     skills.forEach((s, i) => {
       const one = el('span', 'reply-skill');
       const name = el(s.file ? 'a' : 'span', 'reply-skill-name', s.name);
       if (s.file) { name.href = '#'; name.dataset.path = s.file; name.title = s.file; }
       one.append(name);
       if (i < skills.length - 1) one.append(el('span', 'reply-skills-dot', '\u00b7'));
-      line.append(document.createTextNode(' '), one);
+      parts.push(document.createTextNode(' '), one);
     });
+    /* Drawn in place (keep-drawn.js): an update that brings a call of the ended turn, as a subagent it left running
+       works on, leaves the links the pointer may be pressing on; the line's listener takes their clicks. */
+    window.KeepDrawn.keep(line, parts);
     if (line.parentNode !== host.acts) host.acts.append(line);
     skillLines.set(turn, line);
   }
@@ -10406,6 +10416,7 @@
     for (const entry of nodes.values()) if (entry.tn && entry.item) { entry.tnKey = ''; towerCard(entry, entry.item); }
     /* A supervisor renamed since goes by its name now. */
     for (const entry of nodes.values()) if (entry.sup) paintSupervisor(entry);
+    queuedRowKey.epoch = (queuedRowKey.epoch || 0) + 1;
     if (head) paintQueued(head);
     if (view.pin) schedulePin();
   }
@@ -14071,14 +14082,16 @@
     const W = T.QUEUE_WORDS;
     const rows = [];
     if (q.paused) {
-      const line = el('div', 'queue-paused');
-      const resume = el('button', 'secondary queue-resume', W.resume);
-      resume.type = 'button';
-      resume.addEventListener('click', () => api.postMessage({ type: 'queueAction', action: 'resume' }));
-      line.append(icon('debug-pause'), el('span', 'queue-paused-text', W.paused), resume);
-      rows.push(line);
+      rows.push({ key: queuedRowKey('paused'), draw: () => {
+        const line = el('div', 'queue-paused');
+        const resume = el('button', 'secondary queue-resume', W.resume);
+        resume.type = 'button';
+        resume.addEventListener('click', () => api.postMessage({ type: 'queueAction', action: 'resume' }));
+        line.append(icon('debug-pause'), el('span', 'queue-paused-text', W.paused), resume);
+        return line;
+      } });
     }
-    for (const it of q.items) {
+    for (const it of q.items) rows.push({ key: queuedRowKey('agent', it, [LOOK, it.at ? stamp(it.at) : '']), draw: () => {
       const acts = el('div', 'queued-actions');
       acts.setAttribute('role', 'group');
       acts.setAttribute('aria-label', 'Queued message');
@@ -14096,7 +14109,7 @@
         act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id })),
         act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
         act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
-      if (LOOK === 'codex') { rows.push(cxQueuedRow(it, acts)); continue; }
+      if (LOOK === 'codex') return cxQueuedRow(it, acts);
       /* A notice, a message from another conversation and a hand-off are drawn as they will be once they come
          (queuedBox), with the queue's buttons. */
       const relayed = it.notice || it.sender ? queuedBox(it) : null;
@@ -14118,8 +14131,8 @@
       }
       const state = relayed ? row.querySelector('.queued-state') : null;
       if (state) { state.textContent = W.label; state.after(acts); } else row.append(box, el('span', 'queued-state', W.label), acts);
-      rows.push(row);
-    }
+      return row;
+    } });
     showQueue(rows);
   }
   /* How many of a message's pictures its line in a Codex page's queue shows; the others are counted after them. */
@@ -14222,42 +14235,54 @@
     const changeable = held.filter((it) => ids.includes(it.messageId) && !it.waiting);
     const answering = h.status === 'waiting';
     return held.map((it) => {
-      const row = queuedBox(it);
-      row.dataset.queued = it.messageId;
-      const state = row.querySelector('.queued-state');
-      if (!state || !ids.includes(it.messageId)) return row;
-      const busy = heldBusy.get(it.messageId) || '';
-      if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';
-      const acts = el('div', 'queued-actions');
-      acts.setAttribute('role', 'group');
-      acts.setAttribute('aria-label', 'Queued message');
-      const act = (action, name, label, title, disabled = false) => {
-        const b = el('button', 'queued-act');
-        b.type = 'button';
-        b.dataset.action = action;
-        b.setAttribute('aria-label', label);
-        b.title = title;
-        if (disabled) b.setAttribute('aria-disabled', 'true');
-        b.append(icon(name));
-        b.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (disabled || heldBusy.has(it.messageId)) return;
-          heldBusy.set(it.messageId, action);
-          api.postMessage({ type: 'heldAction', action, id: it.messageId });
-          paintQueued(h);
-        });
-        return b;
-      };
-      acts.append(act('remove', 'trash', 'Remove from queue', 'Remove from queue'));
-      /* On a Claude Code page a queued row has only Remove from queue and Send now, as in the Claude Code panel. */
-      if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));
-      if (h.heldActions.sendNow && it === changeable[changeable.length - 1]) {
-        const label = changeable.length > 1 ? 'Send all now' : 'Send now';
-        acts.append(act('send', 'arrow-up', label, answering ? 'Answer first, then send.' : `${label}. ${AGENT === 'Claude Code' ? 'Claude' : AGENT} may stop what it’s doing.`, answering));
-      }
-      state.after(acts);
-      return row;
+      const acts = ids.includes(it.messageId);
+      const last = acts && !!h.heldActions.sendNow && it === changeable[changeable.length - 1];
+      /* Its buttons by what they read besides the message: the one pressed, and Send now's words and whether it waits
+         for an answer, on the last of them. */
+      const buttons = acts ? [heldBusy.get(it.messageId) || '', last ? changeable.length > 1 : null, last && answering] : null;
+      const draw = () => { const row = queuedBox(it); row.dataset.queued = it.messageId; heldButtons(row, it, buttons); return row; };
+      return { key: queuedRowKey('held', it, it.at ? stamp(it.at) : ''), part: JSON.stringify(buttons), said: true, draw, redo: (row) => heldButtons(row, it, buttons) };
     });
+  }
+  /* The buttons of the row of held message `it` (heldRows) as `buttons` has them, or none, in place of those it has. */
+  function heldButtons(row, it, buttons) {
+    const state = row.querySelector('.queued-state');
+    const had = state && state.nextElementSibling;
+    if (had && had.classList.contains('queued-actions')) had.remove();
+    delete row.dataset.busy;
+    delete row.dataset.canChange;
+    if (state) state.textContent = 'Queued';
+    if (!state || !buttons) return;
+    const [busy, many, answering] = buttons;
+    if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';
+    const acts = el('div', 'queued-actions');
+    acts.setAttribute('role', 'group');
+    acts.setAttribute('aria-label', 'Queued message');
+    const act = (action, name, label, title, disabled = false) => {
+      const b = el('button', 'queued-act');
+      b.type = 'button';
+      b.dataset.action = action;
+      b.setAttribute('aria-label', label);
+      b.title = title;
+      if (disabled) b.setAttribute('aria-disabled', 'true');
+      b.append(icon(name));
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (disabled || heldBusy.has(it.messageId)) return;
+        heldBusy.set(it.messageId, action);
+        api.postMessage({ type: 'heldAction', action, id: it.messageId });
+        paintQueued(paintQueued.head);
+      });
+      return b;
+    };
+    acts.append(act('remove', 'trash', 'Remove from queue', 'Remove from queue'));
+    /* On a Claude Code page a queued row has only Remove from queue and Send now, as in the Claude Code panel. */
+    if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));
+    if (many !== null) {
+      const label = many ? 'Send all now' : 'Send now';
+      acts.append(act('send', 'arrow-up', label, answering ? 'Answer first, then send.' : `${label}. ${AGENT === 'Claude Code' ? 'Claude' : AGENT} may stop what it’s doing.`, answering));
+    }
+    state.after(acts);
   }
   /* The line over the messages the agent holds before it writes them anywhere (head.sendWait). It says why they wait,
      and while the old program's turn or prompt keeps them it offers Switch now, which has a new program take them at
@@ -14276,6 +14301,13 @@
     button: 'Switch now',
     title: 'Stop this process now and send these messages in a new one',
   });
+  /* The agent has answered Switch now or Open here anyway without doing it (chat-panel.js sendWaitSettled): the line,
+     whose button the press turned off and which is drawn again only once the wait changes, is drawn again now, its
+     button to be pressed again. sendWaitLine.answers counts these answers in the line's key (paintQueued). */
+  function sendWaitAnswered() {
+    sendWaitLine.answers = (sendWaitLine.answers || 0) + 1;
+    if (paintQueued.head) paintQueued(paintQueued.head);
+  }
   function sendWaitLine(w) {
     if (w.reason === 'elsewhere' && w.openHere === true) {
       const notice = el('div', 'send-wait send-wait-held');
@@ -14302,34 +14334,74 @@
     return line;
   }
   function paintQueued(h) {
+    paintQueued.head = h;
     agentQueueNow = caps.queue && h.agentQueue ? h.agentQueue : null;
     if (caps.queue) {
-      /* A picture's data: URL counts by its length and its end, so that a head does not turn megabytes into a string. */
-      const key = JSON.stringify(agentQueueNow, (k, v) => (k === 'url' && typeof v === 'string' && v.length > 256 ? `${v.length}:${v.slice(-64)}` : v));
+      const key = queuedRowKey('queue', agentQueueNow);
       if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else showQueue([]); }
       if (agentQueueNow) { keepQueuedLast(); return; }
     }
     queuedDrawing = { pictures: sentPictures.slice(), cards: new Map() };
-    const rows = [...heldRows(h), ...(h.queued || []).map(queuedBox)];
-    queuedCardsKept = queuedDrawing.cards;
+    const fill = (q) => (q && !q.notice && !q.sender ? P.queuedPictures(q, queuedDrawing.pictures) : q);
+    const held = (Array.isArray(h.held) ? h.held : []).map(fill);
+    const queued = (h.queued || []).map(fill);
+    const rows = [...heldRows({ ...h, held }), ...queued.map((q) => ({ key: queuedRowKey('queued', q, q.at ? stamp(q.at) : ''), said: true, draw: () => queuedBox(q) }))];
+    showQueue([...(h.sendWait && held.length ? [{ key: queuedRowKey('wait', h.sendWait, sendWaitLine.answers || 0), draw: () => sendWaitLine(h.sendWait) }] : []), ...rows]);
     queuedDrawing = null;
-    /* Queued is said once, under the last of the messages queued together. */
-    rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });
-    showQueue([...(h.sendWait && (h.held || []).length ? [sendWaitLine(h.sendWait)] : []), ...rows]);
   }
-  /* Shows `rows` as the queue at the end of the log (keepQueuedLast) and folds its long messages before the page is next
-     drawn, as showStaged folds the rows it puts in; foldWatch folds them again as their width changes, and stops
-     watching the rows they replace. Whether a message is open is kept only for those still in the queue. */
+  /* The key of a row of the queue: its kind, what it shows (`value`, a picture's data: URL counted by its length and
+     its end, so that a head does not turn megabytes into a string), what else of the page it reads (`more`), and
+     queuedRowKey.epoch, which paintSenders moves on as the names and colours the page gives senders change. */
+  function queuedRowKey(kind, value = null, more = null) {
+    return JSON.stringify([kind, queuedRowKey.epoch || 0, value, more], (k, v) => (k === 'url' && typeof v === 'string' && v.length > 256 ? `${v.length}:${v.slice(-64)}` : v));
+  }
+  /* The rows the queue shows (showQueue): each its key, its element, the folds and the cards drawn in it. */
+  let queuedShown = [];
+  /* Shows `rows` ({ key, draw, said, part, redo }) as the queue at the end of the log (keepQueuedLast). A row shown
+     before under the same key stays where it is, the same element with its buttons, whether it is open and the watch on
+     its size, so that a head that changes nothing in the queue, which comes about every 16 ms while the agent streams,
+     leaves a press on its buttons to end in a click; one whose `part` (its buttons) changed has redo() put the new part
+     in it. draw() makes the others, taking the cards of the rows they replace (queuedCardEl), and the rows no longer
+     there go. The rows drawn are folded before the page is next drawn, as showStaged folds the rows it puts in, and
+     foldWatch folds them again as their width changes. Queued is said once, under the last of the messages queued
+     together (`said`). Whether a message is open is kept only for those still in the queue. */
   function showQueue(rows) {
-    queuedEl.replaceChildren(...rows);
-    keepQueuedLast();
-    for (const e of queuedFolds.shown) foldWatch.unobserve(e.body);
-    queuedFolds.shown = queuedFolds.next;
+    const was = new Map();
+    for (const r of queuedShown) { const same = was.get(r.key) || []; same.push(r); was.set(r.key, same); }
+    const next = rows.map((r) => {
+      const same = was.get(r.key);
+      const kept = same && same.shift();
+      if (!kept) return { ...r, el: null };
+      if (kept.part !== r.part && r.redo) { r.redo(kept.el); kept.part = r.part; }
+      return kept;
+    });
+    const gone = queuedShown.filter((r) => !next.includes(r));
+    queuedCardsKept = new Map();
+    for (const r of gone) for (const [k, cards] of r.cards || []) queuedCardsKept.set(k, [...(queuedCardsKept.get(k) || []), ...cards]);
+    const drawn = next.filter((r) => !r.el);
+    for (const r of drawn) {
+      if (queuedDrawing) queuedDrawing.cards = new Map();
+      queuedFolds.next = [];
+      r.el = r.draw();
+      r.folds = queuedFolds.next;
+      r.cards = queuedDrawing ? queuedDrawing.cards : null;
+    }
     queuedFolds.next = [];
+    queuedCardsKept = new Map();
+    for (const r of gone) { r.el.remove(); for (const e of r.folds) foldWatch.unobserve(e.body); }
+    let at = queuedEl.firstElementChild;
+    for (const r of next) if (r.el === at) at = at.nextElementSibling; else queuedEl.insertBefore(r.el, at);
+    while (at) { const n = at.nextElementSibling; at.remove(); at = n; }
+    queuedShown = next;
+    const said = next.filter((r) => r.said).map((r) => r.el);
+    said.forEach((row, i) => { if (i < said.length - 1 && !said[i + 1].dataset.busy) row.dataset.saidBelow = ''; else delete row.dataset.saidBelow; });
+    keepQueuedLast();
+    queuedFolds.shown = next.flatMap((r) => r.folds);
     const ids = new Set(queuedFolds.shown.map((e) => e.key));
     for (const id of [...queuedOpen]) if (!ids.has(id)) queuedOpen.delete(id);
-    for (const e of queuedFolds.shown) foldWatch.observe(e.body);
-    paintFolds(queuedFolds.shown);
+    const folds = drawn.flatMap((r) => r.folds);
+    for (const e of folds) foldWatch.observe(e.body);
+    paintFolds(folds);
   }
   /* A queued message's words, `clip` (its time and words, or its words alone), in the fold of your sent messages, put in
      `box` after what it already holds: Show more over the fold's last line and Show less under it (foldButton), folded
@@ -15765,21 +15837,20 @@
     const failures = AGENT === 'Claude Code' ? C.mapFailures(m, lastAskedAt()) : 0;
     const dot = C.mapDot(m, inTurn, failures, AGENT) || 'working';
     bgEl.dataset.dot = dot;
-    bgSum.textContent = C.mapSummary(m, AGENT, inTurn, failures);
-    /* A Claude Code page counts its work over Claude Code's own count (agent-map-detail.js). */
-    if (AGENT === 'Claude Code' && MX) bgSum.textContent = MX.pillWords(m, inTurn, failures);
+    /* The pill's words; a Claude Code page counts its work over Claude Code's own count (agent-map-detail.js). */
+    const words = AGENT === 'Claude Code' && MX ? MX.pillWords(m, inTurn, failures) : C.mapSummary(m, AGENT, inTurn, failures);
+    let shown = [document.createTextNode(words)];
     /* The whole line too, which a narrow pill cuts short; on a Claude Code page, worded as the Claude Code panel words it
        where it says something of the work. A Codex page (CT) keeps its words. */
     const said = AGENT === 'Claude Code' ? C.claudePillTip(m, failures) || (MS && dot === 'idle' ? MS.idleTip(m) : PILL_TITLE[dot]) : PILL_TITLE[dot];
     /* On a Claude Code page, as on the panel's pill, the subagents that failed before your last message come first in
        the hover once none of them runs (claude-map-states.js failedEarlier()). */
     const tip = MS ? MS.failedEarlier(m, said, failures) : said;
-    bgSum.title = `${bgSum.textContent}\n${tip}`;
+    bgSum.title = `${words}\n${tip}`;
     /* With claude-map-look.js, the hover text is the sentence alone, as on the Claude Code panel; and a Claude Code
        page's words are in parts behind the diagram mark, which a squeezed footer shows with the count alone
        (claude-map-look.css), while the whole line is the pill's name. */
     if (ML) {
-      const words = bgSum.textContent;
       bgSum.title = ML.pillTip(tip);
       if (AGENT === 'Claude Code') {
         const p = ML.pillParts(words);
@@ -15789,7 +15860,7 @@
         line.append(p.count, rest, p.tail);
         const mark = el('span', 'bg-mark');
         mark.setAttribute('aria-hidden', 'true');
-        bgSum.replaceChildren(mark, line);
+        shown = [mark, line];
         bgSum.setAttribute('aria-label', `${words} · ${tip}`);
       }
     }
@@ -15797,9 +15868,12 @@
        own, the pill also carries its words without them, which the row under the box shows instead where the longer
        ones would move it (#tools data-turn-off: composer-fit.js, codex-chrome.js and .css). */
     if (CH && inTurn > 0 && !solo && !bgEl.hasAttribute('data-turn-only')) {
-      const words = bgSum.textContent, own = C.mapSummary(m, AGENT, 0, failures);
-      if (own !== words) bgSum.replaceChildren(el('span', 'cx-pill-all', words), el('span', 'cx-pill-own', own));
+      const own = C.mapSummary(m, AGENT, 0, failures);
+      if (own !== words) shown = [el('span', 'cx-pill-all', words), el('span', 'cx-pill-own', own)];
     }
+    /* The words are drawn in place (keep-drawn.js), so that a press on them still clicks the pill while the map changes
+       with each update. */
+    window.KeepDrawn.keep(bgSum, shown);
     if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);
     const was = bgList.querySelector('.map-body');
     /* The list keeps where it was scrolled to while a subagent's details show, and the details start at their top. */
@@ -15813,12 +15887,15 @@
     for (const d of bgList.querySelectorAll('details.map-sub-fold')) {
       if (d.open) { unfolded.add(d.dataset.key); unfolded.delete(`${d.dataset.key}:shut`); } else { unfolded.delete(d.dataset.key); unfolded.add(`${d.dataset.key}:shut`); }
     }
-    bgList.replaceChildren(mapDialog(m));
+    /* Drawn in place (keep-drawn.js): the cards, their buttons and the focus stay where they are, so that a press on a
+       Stop or a card while a turn streams, each update drawing the map again, still clicks it; its clicks are taken by
+       bgList's listener (onMapClick). */
+    window.KeepDrawn.keep(bgList, [mapDialog(m)]);
     const body = bgList.querySelector('.map-body');
     if (body) body.scrollTop = scrolled;
     const output = bgList.querySelector('pre.map-out-text');
     if (output && outAtEnd) output.scrollTop = output.scrollHeight;
-    if (focused) bgList.querySelector('.map-dialog').focus();
+    if (focused && !bgList.contains(document.activeElement)) bgList.querySelector('.map-dialog').focus();
     snapMap();
   }
   /* The dialog, centred by flex, can sit a fraction of a pixel off, which blurs its edges and its words: a Codex page
@@ -21538,6 +21615,8 @@
           showNote(many ? `These ${what} weren’t sent. Press Up in the empty message box to bring them back.` : `This ${what} wasn’t sent. Press Up in the empty message box to bring it back.`);
         }
       }
+    } else if (m.type === 'sendWaitSettled') {
+      sendWaitAnswered();
     } else if (m.type === 'heldSettled') {
       /* The agent has answered a held message's button: the message shows as it is now. */
       if (heldBusy.delete(String(m.id || '')) && head) paintQueued(head);

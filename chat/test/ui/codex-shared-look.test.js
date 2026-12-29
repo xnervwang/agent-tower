@@ -80,7 +80,7 @@ test('the messages sent while a turn runs wait at the end of the log, Codex\'s o
   assert.match(paint, /const row = relayed \|\| el\('div', 'msg user queued-msg'\);/);
   assert.match(paint, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/);
   assert.match(paint, /act\('steer', 'arrow-up', W\.steer, /, 'Steer stays, Codex\'s own');
-  assert.match(PAGE, /const rows = \[\.\.\.heldRows\(h\), \.\.\.\(h\.queued \|\| \[\]\)\.map\(queuedBox\)\];/);
+  assert.match(PAGE, /const rows = \[\.\.\.heldRows\(\{ \.\.\.h, held \}\), \.\.\.queued\.map\(\(q\) => \(\{ key: queuedRowKey\('queued', q, q\.at \? stamp\(q\.at\) : ''\), said: true, draw: \(\) => queuedBox\(q\) \}\)\)\];/);
 });
 
 test('the idle box reads Ask Codex, with the / button, and the / and @ lists as wide as the new look draws them', () => {

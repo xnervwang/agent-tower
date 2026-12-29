@@ -103,10 +103,11 @@ test('when the running turn\'s commands lengthen the words of a pill the host\'s
   const map = (o) => ({ shown: true, me: { title: 'T', dot: 'working' }, background: [], detached: [], runs: [], subagents: [], ...o });
   assert.deepEqual([C.mapSummary(map({ goal: { status: 'paused' } }), 'Codex', 1), C.mapSummary(map({ goal: { status: 'paused' } }), 'Codex', 0)], ['1 terminal · goal paused', 'goal paused']);
   assert.deepEqual([C.mapSummary(map({ background: [{}] }), 'Codex', 1), C.mapSummary(map({ background: [{}] }), 'Codex', 0)], ['2 terminals', '1 terminal']);
-  assert.match(PAGE, /if \(CH && inTurn > 0 && !solo && !bgEl\.hasAttribute\('data-turn-only'\)\) \{\n\s*const words = bgSum\.textContent, own = C\.mapSummary\(m, AGENT, 0, failures\);\n\s*if \(own !== words\) bgSum\.replaceChildren\(el\('span', 'cx-pill-all', words\), el\('span', 'cx-pill-own', own\)\);\n\s*\}/,
+  assert.match(PAGE, /if \(CH && inTurn > 0 && !solo && !bgEl\.hasAttribute\('data-turn-only'\)\) \{\n\s*const own = C\.mapSummary\(m, AGENT, 0, failures\);\n\s*if \(own !== words\) shown = \[el\('span', 'cx-pill-all', words\), el\('span', 'cx-pill-own', own\)\];\n\s*\}/,
     'on a Codex page only, while the turn runs commands, for a pill the host\'s map has');
-  assert.ok(PAGE.indexOf("el('span', 'cx-pill-own', own)") > PAGE.indexOf("bgSum.textContent = C.mapSummary(m, AGENT, inTurn, failures);")
-    && PAGE.indexOf("el('span', 'cx-pill-own', own)") < PAGE.indexOf('if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);'), 'once its words and their tooltip are written');
+  assert.ok(PAGE.indexOf("el('span', 'cx-pill-own', own)") > PAGE.indexOf("C.mapSummary(m, AGENT, inTurn, failures);")
+    && PAGE.indexOf("el('span', 'cx-pill-own', own)") < PAGE.indexOf('window.KeepDrawn.keep(bgSum, shown);')
+    && PAGE.indexOf('window.KeepDrawn.keep(bgSum, shown);') < PAGE.indexOf('if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);'), 'once its words and their tooltip are written');
   assert.equal(decl(ruleOf(CHROME, 'body.cx-chrome #background > summary > .cx-pill-own,\nbody.cx-chrome #tools[data-turn-off] > #background > summary > .cx-pill-all'), 'display'), 'none',
     'codex-chrome.css: the longer words, unless the row is marked');
   assert.equal(decl(ruleOf(CHROME, 'body.cx-chrome #tools[data-turn-off] > #background > summary > .cx-pill-own'), 'display'), 'inline', 'the shorter ones where the row is marked');

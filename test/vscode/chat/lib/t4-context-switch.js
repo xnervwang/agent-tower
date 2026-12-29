@@ -8,14 +8,17 @@
  * test/vscode/chat/run.js on the fake backend. The stand-in claude program (helper/claude-stand-in.js) runs with the
  * profile stand-in-profiles/t4-context-models.js, which lists Stand-in (a window of 200,000 tokens) and Stand-in (1M
  * context) (1,000,000), and a turn of stand-in-turns/t4-context-usage.js leaves 26,000 tokens in the context: 13%.
+ * The page asks for the program's account while that turn runs, as lib/t4-context-ring.js says; the program holds
+ * its answer back until the ring has been read at 13% of the window, and once it has answered, the ring is named for
+ * 16% of the 167,000 where the program compacts.
  *
  * The model list from the button under the message box draws the model in use as the Claude Code panel's does: its
  * name in the weight of the other rows' names, and each row's line under its name at .85em of the row's text. Picked
  * from there with no message sent, Stand-in (1M context) has the program switch (set_model) and say its window again
  * (get_context_usage), and the ring's name says 3% at once; hovered, the box says 97% is left until the program
  * compacts (26,000 of 967,000) and counts "26.0k / 1.0M tokens (3%)"; the dialog a click on the ring opens is headed
- * "26k / 1M tokens (3%)" and lists what fills that window, asked again for it. The next reply's figures say ctx 3%. Back on Stand-in, the ring, the box and the dialog are
- * back at 13%.
+ * "26k / 1M tokens (3%)" and lists what fills that window, asked again for it. The next reply's figures say ctx 3%. Back on Stand-in, the ring is
+ * named for 16% of where the program compacts again, and the box and the dialog count 13% of the window.
  */
 const fs = require('fs');
 const path = require('path');
@@ -45,7 +48,11 @@ async function run(t) {
   const { check, shot, until } = t;
   const control = path.join(t.root, 't4-context-switch-control.jsonl');
   const asked = () => { try { return fs.readFileSync(control, 'utf8').trim().split('\n').map((l) => JSON.parse(l)); } catch (_) { return []; } };
-  const conv = await openClaude(t, { CLAUDE_STAND_IN_PROFILE: PROFILE, T4_CONTEXT_LOG: control }, 't4-context-switch');
+  /* The program's answers to get_context_usage wait until this file exists (CLAUDE_STAND_IN_HOLD), so that the ring is
+     read before the account the page asks for during the first turn on every system, however soon it asks. */
+  const accountGate = path.join(t.root, 't4-context-switch-account');
+  fs.rmSync(accountGate, { force: true });
+  const conv = await openClaude(t, { CLAUDE_STAND_IN_PROFILE: PROFILE, T4_CONTEXT_LOG: control, CLAUDE_STAND_IN_HOLD: `get_context_usage=${accountGate}` }, 't4-context-switch');
   if (!conv) return;
   const { f } = conv;
   const ringIs = (label) => until(async () => { const r = await conv.read(); return r.ring && r.ring.label === label ? r : null; }, 15000);
@@ -78,6 +85,13 @@ async function run(t) {
     if (!check(!!ended, "t4-context-switch: the stand-in's turn ends with its reply", ended || await conv.read())) return;
     const first = await ringIs('13% context used. Opens the context breakdown');
     check(!!first, 'on Stand-in, a window of 200,000 tokens, the ring is named for 13% in use before the program says where it compacts', first ? first.ring : await conv.read());
+    /* The account comes, the one the page asked for during the turn, or the one the box over the ring asks for as it
+       opens: the ring now counts in the 167,000 where the program compacts. It has come before a model is picked, so
+       that no account of this model's arrives after the switch. */
+    fs.writeFileSync(accountGate, 'go');
+    await hoverRing(t, f, (b) => b.remaining.some((l) => /until auto-compact/.test(l)));
+    const counted = await ringIs('16% context used. Opens the context breakdown');
+    check(!!counted, "once the program's account comes, the ring is named for 16% of the 167,000 where it compacts", counted ? counted.ring : await conv.read());
 
     // CS1. The model list draws the model in use in the weight of the others, and each line under a name at .85em.
     const menu = await openMenu();

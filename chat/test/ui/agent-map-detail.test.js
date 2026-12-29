@@ -164,7 +164,7 @@ test('the page draws a Claude Code or OpenCode conversation\'s subagents and bac
   assert.match(DETAIL, /const stop = stopButton\(e, 'Stop'\);\n\s*stop\.dataset\.busy = 'Stopping…';/);
   assert.match(DETAIL, /const failed = el\('div', 'map-task-fail', MX\.STOP_FAILED\);/);
   assert.match(PAGE, /const task = detailTask\(m\);\n\s*if \(task\) \{/, 'the details take the list\'s place');
-  assert.match(PAGE, /if \(AGENT === 'Claude Code' && MX\) bgSum\.textContent = MX\.pillWords\(m, inTurn, failures\);/);
+  assert.match(PAGE, /const words = AGENT === 'Claude Code' && MX \? MX\.pillWords\(m, inTurn, failures\) : C\.mapSummary\(m, AGENT, inTurn, failures\);/);
   assert.match(PAGE, /if \(m\.type === 'taskOutput' && outputs\) outputs\.answer\(m\);\n\s*else if \(m\.type === 'stopWork' && m\.ok !== true && m\.key\) stopFailed\.add\(String\(m\.key\)\);/);
   assert.ok(PAGE.indexOf("if (m.type === 'taskOutput' && outputs)") < PAGE.indexOf("} else if (m.type === 'stopWork') {"), 'a failed Stop is noted before the page draws the map again');
   assert.equal(D.PARKED, 'Waiting on background work');

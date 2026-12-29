@@ -1922,6 +1922,19 @@
        card's own Stop still stops that one alone. */
     let stoppingAll = '';
     const stopAllButtons = new Set();
+    /* The map is drawn with each update while a turn runs, each time with a button of its own for each card, and only
+       those of a card new to the page stay on it, the others drawn into the cards already there (keep-drawn.js): once
+       the map is drawn, the buttons the page does not show leave the set, which would grow with every update until the
+       next click. */
+    let pruneDue = false;
+    function pruneSoon() {
+      if (pruneDue) return;
+      pruneDue = true;
+      queueMicrotask(() => {
+        pruneDue = false;
+        for (const x of stopAllButtons) if (!x.isConnected) stopAllButtons.delete(x);
+      });
+    }
     function paintStopAll(b) {
       b.disabled = !!stoppingAll;
       b.classList.toggle('busy', stoppingAll === b.dataset.key);
@@ -1946,6 +1959,7 @@
         api.postMessage({ type: 'codexStopAll' });
       });
       stopAllButtons.add(b);
+      pruneSoon();
       paintStopAll(b);
       acts.append(b);
       return item;

@@ -129,6 +129,7 @@ class El {
   getAttribute(k) { const v = this.attrs.get(String(k).toLowerCase()); return v === undefined ? null : v; }
   hasAttribute(k) { return this.attrs.has(String(k).toLowerCase()); }
   removeAttribute(k) { this.attrs.delete(String(k).toLowerCase()); }
+  getAttributeNames() { return [...this.attrs.keys()]; }
 
   get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
   get childElementCount() { return this.children.length; }

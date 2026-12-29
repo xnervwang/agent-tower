@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.25.0 - 2026-12-29
+
+### New
+
+- On OpenCode pages, a message's **Fork or rewind** menu now has **Rewind session to here**, which rewinds the conversation at once and leaves your files as they are. **Rewind to here** now offers **Conversation only** alongside **Code and conversation**; it lists the files it would put back and changes none of them until you confirm.
+
+### Changes
+
+- A supervisor may now suggest archiving conversations it leads whose work is done, giving a reason for each, and archives them once you agree in its conversation.
+- A supervisor now learns from its list or a notice when conversations it leads stop because of an Agent Tower update, a window reload or a machine restart. On its first turn after the interruption, it resumes the ones that were working, without waiting for you to ask.
+
+### Fixes
+
+- Archiving a conversation now only moves it to **Archived sessions** in the **Conversations** list and starts its countdown to automatic deletion; messages from other conversations, its supervisor and scheduled tasks still reach it, and an archived supervisor keeps leading its conversations. Archiving a Codex conversation from its tab no longer asks for confirmation, stops a running turn or removes its wake-up.
+- A long message waiting in the queue now folds with **Show more** and **Show less** as a sent one does, and stays open or folded as the queue changes, instead of being cut off after five lines.
+- On Claude Code pages, a cut-off cell in a table that an MCP tool returns now shows **Show more**, and the **Slash commands** list shows a skill's whole description on hover; a locked skill's description is no longer cut.
+- On Claude Code pages, a long worktree name above the message box wraps instead of being cut, and a subagent step's summary wraps over up to five or three lines, as in the official panel, with the whole text on hover. A queued message can be as long as a sent one, 20k characters instead of 4k.
+- On Claude Code pages, the space for the word shown while the agent works fits the custom words from your settings, and a side question you asked shows in full.
+- The subagent filter button shows its whole text on hover on every chat page. So does the model name in the context ring on Claude Code, OpenCode and Antigravity pages, and the first line of the context box on Codex pages.
+
 ## 2.24.0 - 2026-12-29
 
 ### New

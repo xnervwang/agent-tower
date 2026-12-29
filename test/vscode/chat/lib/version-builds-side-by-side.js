@@ -8,12 +8,16 @@
  * for test/vscode/chat/run.js (step version-side-by-side-builds, which runs only when AGENT_TOWER_CHAT_UI_STEPS names it
  * or in a plan for a release: it takes about 25 minutes).
  *
- * VS Code A (run.js second()) has the package under test; VS Code B, started after it, a second package of it
+ * VS Code A (run.js ownWindow()) has the package under test; VS Code B, started after it, a second package of it
  * (lib/second-package.js): the same version, a build id of its own, and other files in each agent's copy of the work
  * plan plugin and in the conversation host's scripts. VS Code installed B later, so B's is the newer build
  * (src/build-order.js) and the one whose copies stay. Both run their conversations in the conversation host, Codex on
  * the stand-in app-server; A has a Claude Code conversation on the stand-in claude program, which answers and is left
- * idle. The two share the home folder; each has its user data and its globalStorage of its own. Then:
+ * idle. The two share a home folder, chat home and Codex home of their own (A's, which B is given), not the run's: the
+ * run's own window, with the package under test too, runs Codex's own codex program on the run's Codex home whenever
+ * the run also compares with Codex's extension, and that program writes its databases there and copies the plugin the
+ * run's window installs into Codex's cache, so the watch and the copies would depend on which steps share the run. Each
+ * has its user data and its globalStorage of its own. Then:
  *   - each window's chat log names the build it activated: the same version in both, A's the package's build id and B's
  *     the second package's;
  *   - from 2 minutes after B opened, within 2 more minutes, each copy of the plugin Agent Tower put in place holds B's
@@ -28,7 +32,8 @@
  *   - A closes: for 3 minutes after, neither the copies nor the user's files are written.
  *
  * What it writes into <out>: version-side-by-side-builds.json, with the builds, every path written during each watch
- * with its counts, and the log lines it read; and the host's log.
+ * with its counts, and the log lines it read; the host's log; and each window's VS Code logs (vscode-logs-vsb-a,
+ * vscode-logs-vsb-b).
  */
 const fs = require('fs');
 const path = require('path');
@@ -41,6 +46,9 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const AFTER_RELOAD_MS = 3 * 60000;
 const MARK = 'the second package of this version (lib/second-package.js)';
+/* The variables that place a window's home, chat home and Codex home (run.js ownWindow()), which B takes from A. */
+const HOME_VARS = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME'];
+const sharedHome = (env) => Object.fromEntries(HOME_VARS.filter((k) => env && env[k]).map((k) => [k, env[k]]));
 
 /* Every plan_common.py and plan_common.js under `dir`, the scripts lib/second-package.js changes in each copy of the
    plugin: a copy that runs the scripts on Node holds only the .js. */
@@ -60,44 +68,44 @@ function scriptsIn(dir) {
 }
 const marked = (f) => { try { return fs.readFileSync(f, 'utf8').trimEnd().endsWith(`${f.endsWith('.js') ? '//' : '#'} ${MARK}`); } catch (_) { return false; } };
 
-/* t: { check, shot, until, sleep, second, root, folder, home, agentHome, codexHome, vsix, out } */
+/* t: { check, shot, until, sleep, ownWindow, root, folder, vsix, out } */
 async function run(t) {
   const { check, until, sleep } = t;
   const shot = t.shot || (async () => {});
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
   const { readClaim } = require(path.join(ROOT, 'src', 'agent-host', 'handoff.js'));
-  const homes = { home: t.home, agentHome: t.agentHome || path.join(t.home, '.agent-tower-chat'), codexHome: t.codexHome || path.join(t.home, '.codex') };
-  const base = path.join(t.home, '.agent-tower');
-  const d = dirs(base);
-  await askHost('stop', { d }).catch(() => null);
-  await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
-  for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
 
   const report = { tested: t.vsix, second: null, running: null, placed: {}, watched: {}, afterReload: {}, afterClose: {}, logs: {} };
   let made = null;
   const later = path.join(t.root, 'second-package', path.basename(t.vsix));
   try { made = second.make(t.vsix, later, { mark: MARK }); } catch (e) { check(false, 'version-side-by-side-builds: a second package of the package under test is made', e.message); return; }
   report.second = { file: later, ...made };
-  const copies = vsbs.pluginCopies(homes);
-  const users = vsbs.userFiles(homes);
-  const user = { a: path.join(t.root, 'user-vsb-a'), b: path.join(t.root, 'user-vsb-b') };
-  const exts = { a: path.join(t.root, 'exts-vsb-a'), b: path.join(t.root, 'exts-vsb-b') };
-  const logsOf = () => ({ ...vsbs.chatLogs(user.a), ...vsbs.chatLogs(user.b) });
   const settings = { 'agentTower.chat.runInBackground': true,
     'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: path.join(t.root, 'version-side-by-side-builds-codex.jsonl') } }] };
+  /* A's home, chat home and Codex home, which B is given too. */
+  const own = { a: t.ownWindow('vsb-a', { settings, vsix: t.vsix }) };
+  own.b = t.ownWindow('vsb-b', { settings, vsix: later, env: sharedHome(own.a.env) });
+  const homes = { home: own.a.home, agentHome: own.a.env.AGENT_TOWER_CHAT_HOME, codexHome: own.a.env.CODEX_HOME };
+  const base = own.a.base;
+  const d = dirs(base);
+  const copies = vsbs.pluginCopies(homes);
+  const users = vsbs.userFiles(homes);
+  const user = { a: own.a.user, b: own.b.user };
+  const exts = { a: path.join(t.root, 'exts-vsb-a'), b: path.join(t.root, 'exts-vsb-b') };
+  const logsOf = () => ({ ...vsbs.chatLogs(user.a), ...vsbs.chatLogs(user.b) });
   let a = null, b = null;
   const opened = [];
   try {
     // B1. VS Code A on the package under test, with an idle Claude Code conversation in the host.
-    a = await t.second(settings, 'vsb-a', { vsix: t.vsix });
+    a = await own.a.start();
     check(await a.ext('return api.test.usesHost();') === true, 'version-side-by-side-builds: window A runs its conversations in the conversation host');
     const cc = await common.open({ page: a.page, call: a.call, check, until, folder: t.folder, root: t.root }, 'vsb');
     if (cc) { opened.push(cc); await cc.send('Say the single word twobuilds'); }
     check(!!cc && !!(await cc.ended('twobuilds')), 'version-side-by-side-builds: in window A a Claude Code conversation answers and is idle');
 
     // B2. VS Code B on the second package, installed after A's. Each window's chat log names its build.
-    b = await t.second(settings, 'vsb-b', { vsix: later });
+    b = await own.b.start();
     const dirA = vsbs.installedIn(exts.a), dirB = vsbs.installedIn(exts.b);
     const builds = { a: { version: vsbs.versionIn(dirA), id: vsbs.buildIdIn(dirA) }, b: { version: vsbs.versionIn(dirB), id: vsbs.buildIdIn(dirB) } };
     const activated = await until(() => {
@@ -115,7 +123,7 @@ async function run(t) {
     const roots = vsbs.watchedRoots(homes, [user.a, user.b]);
     const rel = (p) => { const r0 = roots.find((x) => vsbs.under(p, x)); return r0 ? `${path.basename(r0)}/${path.relative(r0, p).split(path.sep).join('/')}` : p; };
     await sleep(vsbs.SETTLE_MS);
-    const needed = [rel(path.join(homes.agentHome, 'opencode-plugin')), rel(path.join(t.home, '.gemini', 'config', 'plugins', 'agent-work-plan'))];
+    const needed = [rel(path.join(homes.agentHome, 'opencode-plugin')), rel(path.join(homes.home, '.gemini', 'config', 'plugins', 'agent-work-plan'))];
     const look = () => {
       const placed = Object.fromEntries(copies.map((c) => [rel(c), scriptsIn(c).map((f) => [rel(f), marked(f)])]));
       const there = Object.entries(placed).filter(([, l]) => l.length);
@@ -205,8 +213,9 @@ async function run(t) {
     if (a) await a.close().catch(() => {});
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
-    for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
+    own.a.logs();
+    own.b.logs();
   }
 }
 
-module.exports = { run, scriptsIn, MARK };
+module.exports = { run, scriptsIn, sharedHome, HOME_VARS, MARK };

@@ -336,6 +336,10 @@
       en: ['On OpenCode pages, Rewind session to here keeps your files.'],
       zh: ['OpenCode 页里 Rewind session to here 只退对话，文件保持原样。'],
       'zh-tw': ['OpenCode 頁裡 Rewind session to here 只退對話，檔案保持原樣。'] }),
+    tip('stopped-by-update', 'supervisor.md#when-a-conversation-stops', ['workPlan'], {
+      en: ['A supervisor hears what an update or restart stopped.'],
+      zh: ['更新或重启停掉了哪些对话，主管下一轮开头就会看到。'],
+      'zh-tw': ['更新或重新開機停掉了哪些對話，主管下一輪開頭就會看到。'] }),
     tip('temporary-button', 'temporary-conversations.md#from-the-editor-title-bar', ['tabBarButton'], {
       en: ['Each editor\'s hourglass button starts a temporary conversation.'],
       zh: ['每个编辑器右上角还有沙漏按钮，点一下就开一个临时对话。'],

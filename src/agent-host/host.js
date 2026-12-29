@@ -3453,13 +3453,18 @@ function createHost(deps) {
    * background, closes every conversation, and exits. Each conversation it listed opens here once it has gone
    * (predecessorGone()), and the messages kept for it are sent to it then (goOnTaken()). The requests go in turn with
    * the histories being read (earlierInTurn()). Asked once, on the first connection; a stop the connection cut off is
-   * asked again on the next.
+   * asked again on the next. This host's state.json says from then on what it had stopped (state.js stoppedEarlier).
    */
   function stopEarlier(rl, list) {
     if (!stopsEarlier || rl !== relay || rl.stopped || !rl.info.build || rl.info.build === self.build) return;
     const convs = (Array.isArray(list) ? list : []).filter((c) => c && c.id && c.engine);
     for (const c of convs) listedEarlier.set(keyOf(String(c.engine), String(c.id)), { engine: String(c.engine), id: String(c.id), cwd: String(c.cwd || '') });
     if (!rl.stopAsked) log(`the earlier host runs build ${rl.info.build}, older than this one; it stops its ${convs.length} conversation(s) and lets go of them, and each opens here again`);
+    /* The same, for a supervisor's list (state.js stoppedEarlier): the time it is first asked, and each conversation that
+       host listed on any connection. */
+    if (!rl.stoppedNote) rl.stoppedNote = { at: now(), from: { build: String(rl.info.build), version: String(rl.hostVersion || '') }, to: { build: self.build, version: self.version }, keys: [] };
+    for (const c of convs) { const key = keyOf(String(c.engine), String(c.id)); if (!rl.stoppedNote.keys.includes(key)) rl.stoppedNote.keys.push(key); }
+    state.stoppedEarlier({ ...rl.stoppedNote, keys: rl.stoppedNote.keys.slice() });
     rl.stopAsked = true;
     for (const c of convs) {
       const key = keyOf(String(c.engine), String(c.id));
