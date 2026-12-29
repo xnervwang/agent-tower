@@ -11,8 +11,9 @@
  *   line      turning the plugin off, the session cannot load its plugins again (the stand-in refuses reload_plugins):
  *             the Reload plugins box and "Restart Claude to apply plugin changes"; the Plugins dialog closed and opened
  *             again still has the line
- *   turn      with a turn running (helper/stand-in-turns/claude-restart-turn.js) and two messages sent during it
- *             waiting in the program's queue as queued rows, Restart closes the dialog at once, the turn ends as one
+ *   turn      with a turn running (helper/stand-in-turns/claude-restart-turn.js) and two messages sent during it, one
+ *             after the other (sendInTurn), waiting in the program's queue as queued rows, Restart closes the dialog at
+ *             once, the turn ends as one
  *             Stop ended, its Interrupted row after it and no error, and a new program goes on with the conversation:
  *             it gets the two messages in the order sent and answers them, each once in the log, no queued row left;
  *             the Plugins dialog has no line any more, and the next message is answered
@@ -42,6 +43,20 @@ function readPlugins(id) {
 /* In the page: the words of the queued rows at the end of the log. */
 function readQueued() {
   return [...document.querySelectorAll('.queued-msg')].map((n) => n.textContent.replace(/\s+/g, ' ').trim());
+}
+/* In the page: the words in the message box. */
+function boxWords() {
+  const box = document.getElementById('input');
+  return box ? box.value : null;
+}
+/* Sends `words` from the box of conversation `c` while its turn runs, and resolves once the page has handed them to its
+   panel, which the box shows by letting go of them (media/chat.js sendTaken), or after `ms`: until then the page takes
+   no other Enter (sendWait), so the next message typed and sent at once would stay in the box. A person typing the next
+   message is never that quick; a step that sends at the speed of its keys is, whenever the panel's answer is late.
+   Resolves whether the box let go of them. */
+async function sendInTurn(c, until, words, ms = 5000) {
+  await c.send(words);
+  return !!await until(async () => ((await c.f.evaluate(boxWords).catch(() => words)) !== words ? true : null), ms, 50);
 }
 /* In the page: the end of the log, and the line under the message box. */
 function readEnd() {
@@ -114,10 +129,11 @@ async function run(t) {
     const working = await until(async () => { const s = await c.state().catch(() => null); return s && s.status !== 'idle' && s.log.includes(WORK.opening) ? s : null; }, 20000, 150);
     if (!check(!!working, 'a turn runs: its words are on the page and it has not ended', await c.state().catch(() => null))) return;
     const oldPid = (c.received().find((r) => r.received === first) || {}).pid;
-    for (const q of QUEUED) await c.send(q);
+    const handed = [];
+    for (const q of QUEUED) handed.push(await sendInTurn(c, until, q));
     const rows = await until(async () => { const r = await c.f.evaluate(readQueued).catch(() => null); return r && r.length === 2 ? r : null; }, 20000, 150);
     check(!!rows && rows.every((r, i) => r.includes(QUEUED[i])), 'two messages sent while the turn runs wait as queued rows at the end of the log',
-      { rows: rows || await c.f.evaluate(readQueued).catch(() => null) });
+      { rows: rows || await c.f.evaluate(readQueued).catch(() => null), handed });
     p = await openPlugins();
     check(!!p && p.line === LINE, 'while the turn runs, the Plugins dialog has the line', p);
     const before = await end();
@@ -175,4 +191,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readPlugins, readQueued, readEnd, PLUGIN, LINE, REFUSED, QUEUED };
+module.exports = { run, sendInTurn, readPlugins, readQueued, readEnd, PLUGIN, LINE, REFUSED, QUEUED };
