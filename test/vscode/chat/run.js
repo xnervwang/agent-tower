@@ -26,9 +26,10 @@
  * tool's form is answered in the page; the plan bar shows the plan's row and opens the Work plan view, the conversation
  * is renamed from its tab's menu, a delivery through the source is refused while a request waits, and a reply in a tab
  * not in front puts a bell after its title. The chat tab's icon is checked for its state dot. Then a permission
- * request is answered from its diff's title bar, the conversation is rewound (cancelled first, which puts the files
- * back, then for real, in a workspace with an empty git repository so OpenCode can restore files), a reply shows a
- * local image, a shell command moved to the background shows on the background pill until it ends, Esc stops a turn,
+ * request is answered from its diff's title bar, the conversation is rewound (Rewind to here cancelled first, the files
+ * staying as they are while it asks, then with Code and conversation, in a workspace with an empty git repository so
+ * OpenCode can restore files; then the request again and Rewind session to here, which keeps the files), a reply shows
+ * a local image, a shell command moved to the background shows on the background pill until it ends, Esc stops a turn,
  * the info box and the MCP list show, and a fork opens from the tab's menu, listed beside the conversation in Agent
  * Tower's session list. After the reload a replayed message keeps the time it was sent, and when a reload stops a turn
  * that waits on a request, one notification says so. A supervisor's message delivered through the source goes into the
@@ -3314,40 +3315,62 @@ async function main() {
             check(!!atEnd, 'the diff hid the page while the turn went on, and once it shows again the log still follows the turn to its last row', atEnd || { gap: await endGap() });
             check(read(rewound) === 'v1' && /^Changed notes\.?\s*$/.test(read(notes) || ''), 'the turn wrote rewind-me.txt and changed notes.txt', { rewound: read(rewound), notes: read(notes) });
 
-            // 3p. Rewind to before that message: cancelled first (the files come back), then confirmed. In the Claude Code
-            // panel's new look it is a row of the message's Fork or rewind menu.
-            const rewindOn = () => chat.evaluate((t) => {
+            // 3p. Rewind to before that message, as OpenCode's own message actions offer it: Rewind to here asks whether
+            // the code goes back with the conversation, listing the files while they stay as the turn left them, and is
+            // cancelled first, then confirmed; then the request is sent again, and Rewind session to here takes back the
+            // conversation alone without asking, as OpenCode's Revert (keep files) does. In the Claude Code panel's new
+            // look these are rows of the message's Fork or rewind menu.
+            /* The acts of the message's menu, opened; null when it has no menu. */
+            const openMenu = () => chat.evaluate((t) => {
               const msg = [...document.querySelectorAll('#log .msg.user')].reverse().find((m) => m.querySelector('.bubble').textContent === t);
               const b = msg && msg.querySelector('button.msg-actions');
-              if (!b || b.hidden) return false;
-              b.click();
-              const row = [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')].find((r) => r.dataset.act === 'rewind');
-              if (!row) return false;
-              row.click();
-              return true;
+              if (!b || b.hidden) return null;
+              if (!document.querySelector('.msg-menu:not([hidden])')) b.click();
+              return [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')].map((r) => r.dataset.act);
             }, REWIND_TEXT);
-            /* The rewind asks in a box at the top of the page, as the Claude Code panel's new look asks, its answers
-               numbered rows. */
+            const pickRow = (act) => chat.evaluate((a) => {
+              const row = [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')].find((r) => r.dataset.act === a);
+              if (row) row.click();
+              return !!row;
+            }, act);
+            const rewindOn = async (act) => (await openMenu()) !== null && pickRow(act);
+            /* The rewind asks in a box at the top of the page, as the Claude Code panel's new look asks, its choices a
+               list and its answers numbered rows. */
             const dialog = () => chat.evaluate(() => { const d = document.querySelector('.page-ask'); return d ? d.textContent : ''; });
+            const askedChoices = () => chat.evaluate(() => [...document.querySelectorAll('.page-ask .ask-choice')].map((c) => `${c.dataset.label}${c.classList.contains('picked') ? ' (picked)' : ''}`));
             const clickDialog = (label) => chat.evaluate((l) => {
               const row = [...document.querySelectorAll('.page-ask .ask-answer')].find((r) => r.querySelector('.ask-label').textContent === l);
               if (row) row.click();
               return !!row;
             }, label);
-            const offered = await rewindOn();
-            const asking = await until(dialog, 20000);
+            const asTheTurnLeftThem = () => read(rewound) === 'v1' && /^Changed notes\.?\s*$/.test(read(notes) || '');
+            const storedTexts = () => {
+              if (!real) return gapCi.fakeUserTexts(p.agentHome, sessionId);
+              const exported = cp.spawnSync(OPENCODE, ['session', 'export', sessionId, '--standalone'], { env: { ...process.env, ...xdgEnv, OPENCODE_DISABLE_AUTOUPDATE: '1' }, encoding: 'utf8', timeout: 60000, maxBuffer: 64 << 20 });
+              try { return JSON.parse(exported.stdout).messages.filter((m) => m.type === 'user').map((m) => m.text); } catch (_) { return null; }
+            };
+            const menuRows = await openMenu();
+            check(!!menuRows && JSON.stringify(menuRows.filter((a) => a !== 'fork')) === '["rewind","rewind-session"]',
+              "once the turn ends the message's Fork or rewind menu has Rewind to here, then Rewind session to here, as OpenCode lists Revert, then Revert (keep files)", menuRows);
+            await shot('17a-rewind-menu', { features: ['rewind menu'],
+              expect: 'Under the user message "Use the write tool to create a file named rewind-me.txt…" its Fork or rewind menu is open: Fork session from here, a line, then Rewind to here and Rewind session to here.',
+              part: '#workbench\\.parts\\.editor' });
+            await pickRow('rewind');
+            const asking = await until(dialog, 30000);
+            const choices = asking ? await askedChoices() : [];
             const midway = { rewound: read(rewound), notes: read(notes) };
-            check(offered && /Rewind the conversation to before this message\?/.test(asking || '') && /rewind-me\.txt: removed/.test(asking || '') && /notes\.txt: changed back/.test(asking || ''),
-              'Rewind to here asks first, listing the files that go back', { offered, asking, midway });
+            check(!!asking && /^Rewind/.test(asking) && JSON.stringify(choices) === '["Code and conversation (picked)","Conversation only"]' && /across 2 files/.test(asking) && /rewind-me\.txt/.test(asking) && /notes\.txt/.test(asking),
+              'Rewind to here asks first, with the choices Code and conversation (picked) and Conversation only, listing the files that go back', { asking, choices, midway });
+            check(asTheTurnLeftThem(), 'while it asks the files stay as the turn left them', midway);
             await shot('17-rewind-confirm', { features: ['rewind confirmation'],
-              expect: 'A raised box at the top of the chat page, over the log: "Rewind the conversation to before this message?" in bold, the message it is about quoted under it, saying the message and all messages after it will be removed from the conversation, listing rewind-me.txt (removed) and notes.txt (changed back) in a darker block, that Cancel undoes it, and that rewinding is experimental; then the numbered rows 1 Rewind (filled) and 2 Cancel.' });
+              expect: 'A raised box at the top of the chat page, over the log: "Rewind" in bold and the message it is about quoted under it; a list of two choices, "Code and conversation" (picked, with a check) and "Conversation only", each with its words under it; then a block saying how many lines will be removed and added across 2 files, listing rewind-me.txt and notes.txt and saying that these files are replaced or deleted; then the numbered rows 1 Rewind (filled) and 2 Cancel.' });
             if (asking) await clickDialog('Cancel');
-            const restored = await until(() => (read(rewound) === 'v1' && /^Changed notes/.test(read(notes) || '') ? { rewound: read(rewound), notes: read(notes) } : null), 20000);
+            const closed = await until(async () => !(await dialog()), 10000);
             const stillThere = await chat.evaluate((t) => [...document.querySelectorAll('#log .msg.user .bubble')].some((b) => b.textContent === t), REWIND_TEXT);
-            check(!!restored && stillThere, 'Cancel puts the files back as the turn left them, and the conversation is unchanged', { restored, stillThere });
+            check(closed && asTheTurnLeftThem() && stillThere, 'Cancel leaves the files as the turn left them, and the conversation is unchanged', { closed, stillThere, files: { rewound: read(rewound), notes: read(notes) } });
             await sleep(1000);
-            await rewindOn();
-            const again = await until(dialog, 20000);
+            await rewindOn('rewind');
+            const again = await until(dialog, 30000);
             if (again) await clickDialog('Rewind');
             let lastSeen = null;
             const after = await until(async () => {
@@ -3356,14 +3379,9 @@ async function main() {
               lastSeen = { gone, box };
               return gone && read(rewound) === null && read(notes) === 'Some notes.\n' && box === REWIND_TEXT ? { box } : null;
             }, 30000);
-            let stored = null;
-            if (!real) stored = gapCi.fakeUserTexts(p.agentHome, sessionId);
-            else {
-              const exported = cp.spawnSync(OPENCODE, ['session', 'export', sessionId, '--standalone'], { env: { ...process.env, ...xdgEnv, OPENCODE_DISABLE_AUTOUPDATE: '1' }, encoding: 'utf8', timeout: 60000, maxBuffer: 64 << 20 });
-              try { stored = JSON.parse(exported.stdout).messages.filter((m) => m.type === 'user').map((m) => m.text); } catch (_) { /* below */ }
-            }
+            const stored = storedTexts();
             check(!!after && after.box === REWIND_TEXT && !!stored && !stored.includes(REWIND_TEXT) && stored.length > 0,
-              'after Rewind the files are as before the message, the page and OpenCode no longer have it, and its text is back in the box', { after, lastSeen, stored: stored && stored.slice(-3), files: { rewound: read(rewound), notes: read(notes) } });
+              'after Rewind with Code and conversation the files are as before the message, the page and OpenCode no longer have it, and its text is back in the box', { after, lastSeen, stored: stored && stored.slice(-3), files: { rewound: read(rewound), notes: read(notes) } });
             const rewoundFigures = await chat.evaluate(() => [...document.querySelectorAll('#log .figures')].map((x) => x.textContent));
             check(rewoundFigures.some((x) => /ctx \d+%/.test(x)) && rewoundFigures.some((x) => /\$\d/.test(x)), 'after Rewind the turns drawn again show their context use and cost', rewoundFigures.slice(-4));
             const keptCtx = /ctx (\d+)%/.exec(rewoundFigures[rewoundFigures.length - 1] || '');
@@ -3381,6 +3399,28 @@ async function main() {
             await shot('17b-rewound', { features: ['rewound conversation'],
               expect: 'The conversation ends with the turn before the rewound message, the reply "five", and the turns above it are all there; the message box holds the rewound request ("Use the write tool to create a file named…"); the ring left of the model is filled to the last reply\'s ctx share.',
               part: '#workbench\\.parts\\.editor' });
+
+            /* The request once more from the box, its edits allowed, then Rewind session to here. */
+            const beforeAgain = await figures();
+            await chat.press('#input', 'Enter');
+            await waitTurn(beforeAgain, '17c');
+            check(asTheTurnLeftThem(), 'the request sent again writes rewind-me.txt and changes notes.txt', { rewound: read(rewound), notes: read(notes) });
+            const session = await rewindOn('rewind-session');
+            let askedMeanwhile = '';
+            const kept = await until(async () => {
+              askedMeanwhile = askedMeanwhile || await dialog();
+              const gone = await chat.evaluate((t) => ![...document.querySelectorAll('#log .msg.user .bubble')].some((b) => b.textContent === t), REWIND_TEXT);
+              const box = await chat.inputValue('#input');
+              lastSeen = { gone, box };
+              return gone && box === REWIND_TEXT ? { box } : null;
+            }, 30000);
+            const storedAfter = storedTexts();
+            check(session && !!kept && !askedMeanwhile && asTheTurnLeftThem() && !!storedAfter && !storedAfter.includes(REWIND_TEXT),
+              'Rewind session to here asks nothing: the page and OpenCode no longer have the message, its text is back in the box, and the files stay as the turn left them',
+              { session, kept, lastSeen, askedMeanwhile, stored: storedAfter && storedAfter.slice(-3), files: { rewound: read(rewound), notes: read(notes) } });
+            /* The folder as it was before this step, for the steps after it. */
+            fs.rmSync(rewound, { force: true });
+            fs.writeFileSync(notes, 'Some notes.\n');
             await chat.fill('#input', '');
           }
 
