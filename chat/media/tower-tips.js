@@ -328,6 +328,10 @@
       en: ['Click a folder\'s name in Scheduled tasks to fold its tasks away.'],
       zh: ['在 Scheduled tasks 里点文件夹名，把它的任务折叠起来。'],
       'zh-tw': ['在 Scheduled tasks 裡點資料夾名稱，把它的任務摺疊起來。'] }),
+    tip('external-requests', 'supervisor.md#when-a-turn-ends', ['workPlan'], {
+      en: ['A supervisor tracks the PRs and tickets its conversations open.'],
+      zh: ['主管会跟进它带的对话开出的 PR、issue 和工单，直到合入或关闭。'],
+      'zh-tw': ['主管會追蹤它帶領的對話開出的 PR、issue 和工單，直到合併或關閉。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
