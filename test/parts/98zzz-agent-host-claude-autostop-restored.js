@@ -24,9 +24,8 @@ const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
 const { fakePid } = require('../lib/fake-pids');
-const { withScansHere } = require('../lib/scan-here');
 
-const checks = async ({ eq, bad, note, tmp, root, wait }) => {
+module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   const PS = require(path.join(root, 'src', 'supervisors', 'process-stop.js'));
   const windowEntries = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
   const { ownDomain } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
@@ -245,5 +244,3 @@ const checks = async ({ eq, bad, note, tmp, root, wait }) => {
     await wait(300);
   }
 };
-
-module.exports = withScansHere(checks, ['shells', 'claudeLeftRunning']);

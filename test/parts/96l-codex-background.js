@@ -333,4 +333,4 @@ const checks = async ({ eq, ok, bad, tmp, root, wait }) => {
   }
 };
 
-module.exports = withScansHere(checks, ['codexThreads', 'codexCommands']);
+module.exports = withScansHere(checks, ['codexThreads']);

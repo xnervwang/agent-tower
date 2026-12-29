@@ -15,9 +15,8 @@
 const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
-const { withScansHere } = require('../lib/scan-here');
 
-const checks = async ({ eq, bad, note, tmp, root, wait }) => {
+module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
   const { createHost } = H('host.js');
@@ -101,5 +100,3 @@ const checks = async ({ eq, bad, note, tmp, root, wait }) => {
     await wait(300);
   }
 };
-
-module.exports = withScansHere(checks, ['shells', 'claudeLeftRunning']);

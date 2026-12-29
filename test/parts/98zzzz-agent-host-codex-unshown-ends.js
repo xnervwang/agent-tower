@@ -13,9 +13,8 @@
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { withScansHere } = require('../lib/scan-here');
 
-const checks = async ({ eq, bad, note, tmp, root, wait }) => {
+module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   if (process.platform !== 'linux') { note('the host\'s Codex notices of detached commands are checked on Linux only: they are read from /proc'); return; }
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
@@ -91,5 +90,3 @@ const checks = async ({ eq, bad, note, tmp, root, wait }) => {
     await host.close({});
   }
 };
-
-module.exports = withScansHere(checks, ['codexThreads']);

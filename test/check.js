@@ -15,9 +15,9 @@
  *
  * Each file in test/parts/ is one subject and runs in file-name order. A part exports a function taking the shared
  * harness (ok, bad, note, eq, tmp, root, wait, claudeData); a part that cannot run here says so with note() rather than passing
- * silently, and the count of those is printed with the total. The parts' readings of other processes' command lines and
- * environments (src/proc-scan.js) run in the process that runs the parts, not in a child with a time limit
- * (test/lib/scan-here.js); a part that sets `realScans` on the function it exports has them run as they are.
+ * silently, and the count of those is printed with the total. The parts' readings of made-up /proc folders
+ * (src/proc-scan.js) run in the process that runs the parts, not in a child with a time limit (test/lib/scan-here.js);
+ * a part that sets `realScans` on the function it exports has them run as they are.
  *
  * A run of every part splits them by the time each took in the last such run, which it records in
  * test/.check-times.json (or the file --times names), each part at the longest first into the shard that ends soonest
@@ -195,8 +195,8 @@ function resources() {
 }
 
 /* test/lib/scan-here.js, where this repository has src/proc-scan.js (the stand-in repositories of the checks of this
-   file have none), for runHere() to run the parts' readings of other processes in this process: a child that a machine
-   busy with the whole suite keeps past its time limit fails a check that is not about it. A part that checks the child
+   file have none), for runHere() to run the parts' readings of made-up /proc folders in this process: a child that a
+   machine busy with the whole suite keeps past its time limit fails a check that is not about it. A part that checks the child
    itself sets `realScans` on the function it exports, and runs with src/proc-scan.js runner() as it is. */
 const scans = fs.existsSync(path.join(root, 'src', 'proc-scan.js')) ? require('./lib/scan-here') : null;
 

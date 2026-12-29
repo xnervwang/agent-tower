@@ -71,8 +71,8 @@ module.exports = async ({ ok, bad, note, tmp, root }) => {
   /* A home folder of their own: the parts before this one leave files under ~/.agent-tower and the supervisors' table in
      the home folder they share, and the chat's tests read both from the home folder. */
   const home = tmp('chat-home');
-  /* Each test file's readings of other processes run in its own process (test/lib/scan-here-preload.js): a child that
-     a machine busy with the whole suite keeps past its time limit fails a test that is not about it. */
+  /* Each test file's readings of made-up /proc folders run in its own process (test/lib/scan-here-preload.js): a child
+     that a machine busy with the whole suite keeps past its time limit fails a test that is not about it. */
   const preload = path.join(root, 'test', 'lib', 'scan-here-preload.js');
   const child = cp.spawn(process.execPath, ['--test', '--test-reporter=tap', `--test-timeout=${FILE_LIMIT_MS}`, '--require', preload, ...files], {
     cwd: root, env: (() => { const e = { ...process.env, TMPDIR: temp, TMP: temp, TEMP: temp, HOME: home, USERPROFILE: home }; for (const k of ['CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME']) delete e[k]; return e; })(), detached: process.platform !== 'win32', windowsHide: true,

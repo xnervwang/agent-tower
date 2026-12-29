@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * Loaded with --require before a test file: its readings of other processes run in its own process (scan-here.js says
- * why). test/parts/97-chat.js gives it to `node --test`, which gives it to the process of each test file. One test file
+ * Loaded with --require before a test file: its readings of made-up /proc folders run in its own process, and those of
+ * this machine's /proc in the child as before (scan-here.js says why). test/parts/97-chat.js gives it to `node --test`,
+ * which gives it to the process of each test file. One test file
  * run on its own gets the same with
  *
  *   node --test --require ./test/lib/scan-here-preload.js <file>

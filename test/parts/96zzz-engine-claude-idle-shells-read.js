@@ -16,9 +16,8 @@
 const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
-const { withScansHere } = require('../lib/scan-here');
 
-const checks = async ({ eq, note, tmp, root }) => {
+module.exports = async ({ eq, note, tmp, root }) => {
   if (process.platform !== 'linux') { note('the reading of the machine\'s processes for an idle process: Linux only, as the engine reads /proc'); return; }
   const C = path.join(root, 'src', 'engines', 'claude');
   const S = require(path.join(C, 'sessions.js'));
@@ -65,5 +64,3 @@ const checks = async ({ eq, note, tmp, root }) => {
     await e.dispose();
   }
 };
-
-module.exports = withScansHere(checks, ['shells']);
