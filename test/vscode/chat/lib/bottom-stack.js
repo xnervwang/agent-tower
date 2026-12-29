@@ -347,7 +347,7 @@ async function run(t) {
           // BS6.
           const at6 = `${p.agent}, ${vw}px wide, two approvals waiting, 1 queued`;
           /* The Codex page shows one request at a time. */
-          const want = p.engine === 'codex' ? 1 : 2;
+          const cards6 = p.engine === 'codex' ? 1 : 2;
           let r = null;
           let shown6 = false;
           for (let tries = 0; tries < UPDATES; tries++) {
@@ -365,11 +365,11 @@ async function run(t) {
           if (shown6 && r) {
             const shown = r.cards.slice().sort((a, b) => a.t - b.t);
             console.log(`  note  bottom stack, ${at6}: requests ${shown.map(span).join(' ')}, queued ${r.queued.map(span).join(' ')}, bar ${r.bar.t}`);
-            check(shown.length === want && r.queued.length === 1 && (want === 1 || (shown[0].b <= shown[1].t + NEAR && !meets(shown[0], shown[1])))
+            check(shown.length === cards6 && r.queued.length === 1 && (cards6 === 1 || (shown[0].b <= shown[1].t + NEAR && !meets(shown[0], shown[1])))
               && (docked ? underCard(r, shown[shown.length - 1]) : r.queued.every((x) => x.b <= shown[0].t + NEAR)),
-              `${at6}, BS6: at the log's end ${want === 2 ? 'the two requests stand one over the other, neither over the other\'s part, the queued message over both' : 'the request shown first stands alone, the next held back, the queued message under it in the bar'}`,
+              `${at6}, BS6: at the log's end ${cards6 === 2 ? 'the two requests stand one over the other, neither over the other\'s part, the queued message over both' : 'the request shown first stands alone, the next held back, the queued message under it in the bar'}`,
               { cards: r.cards, queued: r.queued, queuedIn: r.queuedIn, bar: r.bar.t, away: r.away });
-          } else check(false, `${at6}, BS6: the page draws the view, ${want === 2 ? 'both requests' : 'the request shown first'} and the queued message`, await read(null));
+          } else check(false, `${at6}, BS6: the page draws the view, ${cards6 === 2 ? 'both requests' : 'the request shown first'} and the queued message`, await read(null));
         }
       } finally {
         await layout(0).catch(() => {});
