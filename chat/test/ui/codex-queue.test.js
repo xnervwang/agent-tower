@@ -63,7 +63,7 @@ test('the page draws Codex\'s queue with its buttons, a line of the list over th
   for (const action of ['steer', 'delete', 'resume']) assert.ok(PAGE.includes(`action: '${action}'`), action);
   assert.match(PAGE, /action: composerSet\.followUp === 'steer' \? 'turnOn' : 'turnOff'/);
   const paint = /function paintAgentQueue\(q\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(paint, /if \(LOOK === 'codex'\) \{ rows\.push\(cxQueuedRow\(it, acts\)\); continue; \}/, 'a line of the list over the box on a Codex page (codex-queue-dock.test.js)');
+  assert.match(paint, /if \(LOOK === 'codex'\) return cxQueuedRow\(it, acts\);/, 'a line of the list over the box on a Codex page (codex-queue-dock.test.js)');
   assert.match(paint, /const row = relayed \|\| el\('div', 'msg user queued-msg'\);/, 'your message\'s box, as the Claude Code panel draws a queued one');
   assert.match(paint, /time\.textContent = it\.at \? stamp\(it\.at\) : '';/, 'with its time');
   assert.match(paint, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/, 'and Queued at its top right');

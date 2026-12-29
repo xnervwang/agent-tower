@@ -177,8 +177,8 @@ function queuePage({ agent = 'Claude Code' } = {}) {
     const foldWatch = { observe() {}, unobserve() {} };
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
-    ${cut('showQueue')}${cut('queuedFold')}
-    ${cut('heldRows')}${cut('queuedBox')}${cut('paintQueued')}
+    ${constLine('queuedShown')}${cut('queuedRowKey')}${cut('showQueue')}${cut('queuedFold')}
+    ${cut('heldRows')}${cut('heldButtons')}${cut('queuedBox')}${cut('paintQueued')}
     return { paintQueued, keepSentPictures, queuedEl, log };`;
   const make = new Function('document', 'P', 'C', 'api', 'AGENT', 'asked', body);
   const page = make(doc, P, C, { postMessage: (m) => posted.push(m) }, agent, asked);
@@ -271,7 +271,7 @@ function codexQueue() {
     function drawAttImage() {}
     function openQueueMenu() {}
     const SVG_NS = 'http://www.w3.org/2000/svg';
-    ${constLine('CX_QUEUED_PICTURES')}
+    ${constLine('CX_QUEUED_PICTURES')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
     function keepQueuedLast() {}
     /* The queue's folds (queuedFold, showQueue), with stand-ins for what measures them and for their buttons. */
     const queuedOpen = new Set();
@@ -280,7 +280,7 @@ function codexQueue() {
     const foldWatch = { observe() {}, unobserve() {} };
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
-    ${cut('showQueue')}${cut('queuedFold')}
+    ${constLine('queuedShown')}${cut('queuedRowKey')}${cut('showQueue')}${cut('queuedFold')}
     ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('codexQueuedThumbs', false)}${cut('queueGlyph')}${cut('cxQueuedRow')}${cut('paintAgentQueue')}
     /* codex-chat.js gives the page its pictures (codexQueuedThumbs) through hook() and its words (CXP). */
     const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);

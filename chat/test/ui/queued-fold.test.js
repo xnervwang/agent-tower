@@ -35,10 +35,10 @@ test('a queued message of yours and one from another conversation or a superviso
 
 test('the queue is shown, watched and folded in one place, and opening or folding a message keeps it by its id', () => {
   const show = body('function showQueue(rows) {');
-  assert.match(show, /queuedEl\.replaceChildren\(\.\.\.rows\)/);
-  assert.match(show, /foldWatch\.unobserve\(/, 'the rows drawn before are no longer watched');
+  assert.match(show, /queuedEl\.insertBefore\(r\.el, at\)/, 'the rows drawn go in among those that stay');
+  assert.match(show, /foldWatch\.unobserve\(/, 'the rows that go are no longer watched');
   assert.match(show, /foldWatch\.observe\(/);
-  assert.match(show, /paintFolds\(queuedFolds\.shown\)/, 'folded before the page is next drawn');
+  assert.match(show, /paintFolds\(folds\)/, 'the rows drawn are folded before the page is next drawn');
   assert.doesNotMatch(body('function paintQueued(h) {'), /queuedEl\.replaceChildren/, 'the queue is shown through showQueue');
   assert.match(body('function foldButton(entry, cls, text) {'), /if \(entry\.keep\) entry\.keep\(entry\.unfolded\);/);
   assert.match(body('function openScrolledFold(clip) {'), /if \(entry\.keep\) entry\.keep\(true\);/);
