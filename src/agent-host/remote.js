@@ -173,6 +173,9 @@ const RECEIVED_MS = 15000;
    state, so a host that has not said it by then is one whose work is held up, and the look counts as one whose engine
    could not say (chat/src/host/new-engine.js programHere()). What starts the program (program()) waits for the answer. */
 const PROGRAM_MS = RECEIVED_MS;
+/* How long a configure waits for the window's settings to be read (options.ready): reading a stored secret takes a few
+   milliseconds, and one that hangs keeps the window from the host no longer than this. */
+const READY_WAIT_MS = 5000;
 /* What a host engine still tells of its rows from the window while the user has the host stopped, when neither a host
    nor the engine runs: where else each Codex conversation is open now, from the machine's lock list
    (src/engines/codex/elsewhere.js stoppedPlaces). Each makes, with the engine's context in this window, a part with
@@ -204,7 +207,9 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
  * makeClient(deps), version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
  * install() (in place of install.js, for the claim), launch({ main, d, log }) (in place of launch.js), behindCheckMs,
  * oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs, oldYieldDueMs, programMs (PROGRAM_MS), env (in place of process.env),
- * now() (the clock oldYieldSettleMs and oldYieldDueMs are counted by).
+ * now() (the clock oldYieldSettleMs and oldYieldDueMs are counted by). `ready`, optional, a promise the first configure of each
+ * connection waits for, at most readyWaitMs (READY_WAIT_MS): the window's settings it packs are not all read until then
+ * (chat/src/host/provider-config.js, the stored Bedrock API key).
  */
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -307,6 +312,13 @@ function connectHost(options = {}) {
   /* The window's first folder, '' for none. */
   const firstFolder = () => { try { const f = typeof options.folder === 'function' ? options.folder() : ''; return typeof f === 'string' ? f : ''; } catch (_) { return ''; } };
   const configuration = () => { const folder = firstFolder(); return { engines: pack(contexts), env: windowEnv(options.env || process.env), ...(folder ? { folder } : {}) }; };
+  /* Settles once options.ready has, or readyWaitMs later. */
+  const settingsRead = () => {
+    if (!options.ready || typeof options.ready.then !== 'function') return Promise.resolve();
+    let timer = null;
+    const late = new Promise((r) => { timer = setTimeout(r, options.readyWaitMs || READY_WAIT_MS); });
+    return Promise.race([Promise.resolve(options.ready).catch(() => {}), late]).finally(() => clearTimeout(timer));
+  };
   const make = options.makeClient || createClient;
   const client = make(relay ? {
     d, version, log,
@@ -337,6 +349,7 @@ function connectHost(options = {}) {
       if (hello && hello.meta) meta = hello.meta;
       tellRestart();
       if (hello && hello.hostVersion && hello.hostVersion !== version) log(`the conversation host runs version ${hello.hostVersion}; this window is ${version}`);
+      await settingsRead();
       await direct('configure', configuration());
       considerHandover(hello, direct);
       /* A listing that failed before this connection stands as an empty one until the session list reads its sources
