@@ -203,22 +203,32 @@ function createCommands(deps = {}) {
     if (e.error) return { refused: e.error };
     return modelCommand.proposalOf(command, { platform, env: e.env, envFrom: e.from });
   }
+  /* The hashes of model commands' files this host read, with the identity each file had then, by real path: a file whose
+     identity is still one of these, or the one its approval took, is not read again (model-command.js fingerprintOf). */
+  const hashes = new Map();
+  const HASHES_MAX = 1000;
   /* For a model's command `t`, how its files differ from those its approval named, '' when they do not, `program` and
-     `args` what it runs; for another, null. */
-  function filesNow(task) {
+     `args` what it runs; for another, null. A Promise, the files read in chunks between turns of the event loop. */
+  async function filesNow(task) {
     const t = task.command || {};
     if (t.origin !== 'model') return null;
     const shape = modelCommand.shapeOf(t.line, { platform });
     const was = task.approval && Array.isArray(task.approval.fingerprint) ? task.approval.fingerprint : null;
     if (shape.refused || !t.program || !was) return { change: 'it was not approved with its files', program: null, args: [] };
-    const f = modelCommand.fingerprintOf(modelCommand.filesOf(t.program, shape.args, t.cwd, { platform }), { platform });
+    const files = modelCommand.filesOf(t.program, shape.args, t.cwd, { platform });
+    const known = [...was, ...files.map((real) => hashes.get(real)).filter(Boolean)];
+    const f = await modelCommand.fingerprintOf(files, { platform, known });
+    if (!f.refused) {
+      if (hashes.size > HASHES_MAX) hashes.clear();
+      for (const x of f.fingerprint) if (x.stamp && x.sha256) hashes.set(x.real, { real: x.real, stamp: x.stamp, sha256: x.sha256 });
+    }
     if (f.refused) return { change: String(f.refused).replace(/^command-files: /, ''), program: t.program, args: shape.args };
     return { change: modelCommand.changeOf(was, f.fingerprint), program: t.program, args: shape.args, fingerprint: f.fingerprint };
   }
-  /* Result `res` of a model's command's run, with how its files changed during it. */
-  function afterRun(task, res) {
+  /* Result `res` of a model's command's run, with how its files changed during it; a Promise. */
+  async function afterRun(task, res) {
     if (!res || res.lost || !task.command || task.command.origin !== 'model' || !res.command) return res;
-    const f = filesNow(task);
+    const f = await filesNow(task);
     if (f && f.change) { res.command.scriptChanged = f.change; say(`task ${task.id}: its files changed while it ran: ${f.change}`); }
     return res;
   }
@@ -333,8 +343,8 @@ function createCommands(deps = {}) {
     const log = path.join(store.paths.runsOf(task.id), `${run.slot}-${run.n}.log`);
     const e = await envFor(task, run, log);
     if (e.error) return { outcome: 'failed', reason: e.error.slice(0, 300), command: { env: '', log: '', logGone: true } };
-    /* A model's command runs only with the files the user approved. */
-    const held = filesNow(task);
+    /* A model's command runs only with the files the user approved: they are looked at before the keeper starts. */
+    const held = await filesNow(task);
     if (held && held.change) return { outcome: 'skipped', reason: `script-changed: ${held.change}`.slice(0, 300) };
     let fingerprint = null;
     if (held) fingerprint = held.fingerprint.map((f) => ({ path: f.real, real: f.real, size: f.size, sha256: f.sha256 }));

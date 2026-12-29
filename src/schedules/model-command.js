@@ -20,7 +20,12 @@
  * run with a window and one without start the same program whatever either PATH says.
  *
  * The fingerprint: the script, the program, and each argument that is the path of a regular file once resolved against
- * the folder, each by its real path with its SHA-256, read whole (a file over HASH_MAX is refused). A file of the system
+ * the folder, each by its real path with its SHA-256 (a file over HASH_MAX is refused), read in chunks of CHUNK bytes on
+ * the handle it was opened and looked at by, so that a large program the user installed costs no more memory than a
+ * chunk and lets the host's event loop run between chunks; only a file of at most COPY_MAX bytes is kept whole, as the
+ * text an approval shows. Each entry has the file's identity (stamp: device, inode, size, and change and status-change
+ * times in nanoseconds); a file whose identity is the one a known entry gives keeps that entry's hash and is not read
+ * again, as a change of its content moves its status-change time, which no one but the system sets. A file of the system
  * is kept by its path alone (exempt): on Linux and macOS one whose owner is not the user and which the user cannot
  * write, nor any folder above it, which no folder of the user's holds either; on Windows one under SystemRoot,
  * ProgramFiles or ProgramFiles(x86). It is read without following a link at its last part, by its real path.
@@ -28,13 +33,15 @@
  *   shapeOf(line, { platform })                       { script, args } or { refused }
  *   programOf(shape, { cwd, platform, env, envFrom, system })   { program, script: { real, bytes } } or { refused }
  *   filesOf(program, args, cwd)                       the real paths the fingerprint holds, the script and program first
- *   fingerprintOf(files, { platform, uid, env })      { fingerprint: [{ real, size, mtime, sha256, exempt }], texts } or { refused }
+ *   fingerprintOf(files, { platform, uid, env, known })   a Promise of { fingerprint: [{ real, size, mtime, stamp, sha256,
+ *                                                    exempt }], texts } or { refused }; `known` entries { real, stamp,
+ *                                                    sha256 } whose hash a file of that identity keeps
  *   keyOf(fingerprint)                               a string that is the same for the same files and contents
  *   changeOf(was, now)                               '' when the same, else which file and how, in words
  *   argvOf(program, args, platform)                  { file, args, verbatim } for the keeper (command-run.js)
  *   hashOf(command)                                  the hash of a command's line and folder, which an approval names
- *   proposalOf(command, { platform, env, envFrom, uid, system })   the program, fingerprint and file texts of a command
- *                                                    now, or { refused }: `env` the command's environment, whose PATH
+ *   proposalOf(command, { platform, env, envFrom, uid, system })   a Promise of the program, fingerprint and file texts
+ *                                                    of a command now, every file read, or { refused }: `env` the command's environment, whose PATH
  *                                                    finds a program; `system` the machine's (the host's own), which says
  *                                                    where Windows is and which files are the system's
  *   saveCopies(dir, proposal), readCopies(dir)        the files' texts as read for the fingerprint, kept 0600
@@ -50,6 +57,8 @@ const SCRIPT_MAX = 256 * 1024;
 const HASH_MAX = 256 * 1024 * 1024;
 /* The texts kept beside an approval: those of the files of at most this many bytes. */
 const COPY_MAX = 256 * 1024;
+/* The bytes a file is read by at a time for its hash. */
+const CHUNK = 1024 * 1024;
 const LINE_MAX = 4000;
 const SHAPE = 'command-shape: a model\'s command task runs one script file with plain arguments; put the work in a script file and name it first';
 const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/;
@@ -189,28 +198,49 @@ function exemptOf(real, st, { platform = process.platform, uid = typeof process.
   }
 }
 
-function fingerprintOf(files, opts = {}) {
+/* A file's identity, from its stat read with bigint: while none of it changed, neither did its content. */
+const stampOf = (st) => [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].map(String).join(':');
+
+async function fingerprintOf(files, opts = {}) {
+  const known = new Map();
+  for (const k of Array.isArray(opts.known) ? opts.known : []) {
+    if (!k || typeof k.real !== 'string' || typeof k.stamp !== 'string' || !k.stamp || typeof k.sha256 !== 'string' || !k.sha256) continue;
+    if (!known.has(k.real)) known.set(k.real, new Map());
+    if (!known.get(k.real).has(k.stamp)) known.get(k.real).set(k.stamp, k.sha256);
+  }
   const fingerprint = [], texts = {};
   for (const real of files) {
-    let fd = -1;
+    let fh = null;
     try {
-      fd = fs.openSync(real, fs.constants.O_RDONLY | NOFOLLOW);
-      const st = fs.fstatSync(fd);
+      fh = await fs.promises.open(real, fs.constants.O_RDONLY | NOFOLLOW);
+      const st = await fh.stat({ bigint: true });
       if (!st.isFile()) return refuse(`command-files: ${real} is not a regular file`);
-      const entry = { real, size: st.size, mtime: Math.round(st.mtimeMs) };
-      if (exemptOf(real, st, opts)) { fingerprint.push(Object.assign(entry, { sha256: null, exempt: true })); continue; }
-      if (st.size > HASH_MAX) return refuse(`command-files: ${real} is larger than ${HASH_MAX / 1024 / 1024} MB, too large to fingerprint`);
-      const bytes = Buffer.alloc(st.size);
+      const size = Number(st.size);
+      const entry = { real, size, mtime: Number(st.mtimeMs), stamp: stampOf(st) };
+      if (exemptOf(real, { uid: Number(st.uid) }, opts)) { fingerprint.push(Object.assign(entry, { sha256: null, exempt: true })); continue; }
+      const same = known.has(real) ? known.get(real).get(entry.stamp) : undefined;
+      if (same) { fingerprint.push(Object.assign(entry, { sha256: same, exempt: false })); continue; }
+      if (size > HASH_MAX) return refuse(`command-files: ${real} is larger than ${HASH_MAX / 1024 / 1024} MB, too large to fingerprint`);
+      const hash = crypto.createHash('sha256');
+      const chunk = Buffer.allocUnsafe(Math.max(1, Math.min(CHUNK, size)));
+      let whole = size <= COPY_MAX ? [] : null;
       let at = 0;
-      while (at < st.size) { const n = fs.readSync(fd, bytes, at, st.size - at, at); if (!n) break; at += n; }
-      const read = bytes.subarray(0, at);
-      fingerprint.push(Object.assign(entry, { size: at, sha256: crypto.createHash('sha256').update(read).digest('hex'), exempt: false }));
-      if (at <= COPY_MAX && !read.includes(0)) {
+      while (at < size) {
+        const { bytesRead } = await fh.read(chunk, 0, Math.min(chunk.length, size - at), at);
+        if (!bytesRead) break;
+        hash.update(chunk.subarray(0, bytesRead));
+        if (whole) whole.push(Buffer.from(chunk.subarray(0, bytesRead)));
+        at += bytesRead;
+      }
+      fingerprint.push(Object.assign(entry, { size: at, sha256: hash.digest('hex'), exempt: false }));
+      const read = whole ? Buffer.concat(whole) : null;
+      whole = null;
+      if (read && !read.includes(0)) {
         try { texts[real] = new TextDecoder('utf-8', { fatal: true }).decode(read); } catch (_) { /* not text: kept by its hash alone */ }
       }
     } catch (e) {
       return refuse(`command-files: ${real} cannot be read: ${(e && e.code) || e}`);
-    } finally { if (fd >= 0) { try { fs.closeSync(fd); } catch (_) { /* closed */ } } }
+    } finally { if (fh) { try { await fh.close(); } catch (_) { /* closed */ } } }
   }
   return { fingerprint, texts };
 }
@@ -241,7 +271,7 @@ function argvOf(program, args, platform = process.platform) {
 
 const hashOf = (command) => crypto.createHash('sha256').update(JSON.stringify([String((command && command.line) || ''), String((command && command.cwd) || '')])).digest('hex');
 
-function proposalOf(command, { platform = process.platform, env = process.env, envFrom = '', uid, system = process.env } = {}) {
+async function proposalOf(command, { platform = process.platform, env = process.env, envFrom = '', uid, system = process.env } = {}) {
   const shape = shapeOf(command && command.line, { platform });
   if (shape.refused) return shape;
   const p = programOf(shape, { cwd: command.cwd, platform, env, envFrom, system });
@@ -249,7 +279,7 @@ function proposalOf(command, { platform = process.platform, env = process.env, e
   const files = filesOf(p.program, shape.args, command.cwd, { platform });
   /* Which files are the system's is the machine's to say, not the environment the command gets: each run's check
      (schedule-commands.js) reads the host's own, and the two must judge a file alike. */
-  const f = fingerprintOf(files, { platform, env: system, ...(uid === undefined ? {} : { uid }) });
+  const f = await fingerprintOf(files, { platform, env: system, ...(uid === undefined ? {} : { uid }) });
   if (f.refused) return f;
   return { program: p.program, args: shape.args, fingerprint: f.fingerprint, texts: f.texts };
 }
@@ -304,4 +334,4 @@ function diffOf(was, now, { context = 3, max = 400 } = {}) {
   return out.slice(0, max);
 }
 
-module.exports = { shapeOf, programOf, filesOf, fingerprintOf, exemptOf, keyOf, changeOf, argvOf, hashOf, proposalOf, saveCopies, readCopies, diffOf, SHAPE, SCRIPT_MAX, HASH_MAX, COPY_MAX, LINE_MAX };
+module.exports = { shapeOf, programOf, filesOf, fingerprintOf, exemptOf, keyOf, changeOf, argvOf, hashOf, proposalOf, saveCopies, readCopies, diffOf, SHAPE, SCRIPT_MAX, HASH_MAX, COPY_MAX, CHUNK, LINE_MAX };

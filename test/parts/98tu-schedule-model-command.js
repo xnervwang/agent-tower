@@ -52,15 +52,16 @@ module.exports = async ({ eq, tmp }) => {
   Array(7).fill('command-script'), 'a script without #!, with a NUL, not UTF-8, larger than 256 KB, an env line that names no program or one not on PATH, or none there, is refused');
   const files = M.filesOf(p.program, ['conf.txt', '--x'], dir);
   eq(files, [fs.realpathSync(script), sh, fs.realpathSync(conf)], 'the fingerprint holds the script, its program, and each argument that is a file');
-  const f1 = M.fingerprintOf(files, { platform: 'linux' });
+  const f1 = await M.fingerprintOf(files, { platform: 'linux' });
   const own = typeof process.getuid === 'function' && process.getuid() === 0;
   eq([f1.fingerprint.map((x) => [path.basename(x.real), x.exempt, typeof x.sha256]), typeof f1.texts[fs.realpathSync(script)]],
     [[['check.sh', false, 'string'], [path.basename(sh), !own, own ? 'string' : 'object'], ['conf.txt', false, 'string']], 'string'],
     'a file of the system is kept by its path; the user\'s by their hashes, and their texts beside them');
   const key = M.keyOf(f1.fingerprint);
-  eq([M.keyOf(M.fingerprintOf(files, { platform: 'linux' }).fingerprint) === key, M.changeOf(f1.fingerprint, M.fingerprintOf(files, { platform: 'linux' }).fingerprint)], [true, ''], 'the same files give the same key and no change');
+  const same = await M.fingerprintOf(files, { platform: 'linux' });
+  eq([M.keyOf(same.fingerprint) === key, M.changeOf(f1.fingerprint, same.fingerprint)], [true, ''], 'the same files give the same key and no change');
   fs.writeFileSync(script, '#!/bin/sh\necho changed\n');
-  const f2 = M.fingerprintOf(files, { platform: 'linux' });
+  const f2 = await M.fingerprintOf(files, { platform: 'linux' });
   eq([M.keyOf(f2.fingerprint) === key, M.changeOf(f1.fingerprint, f2.fingerprint)], [false, `${fs.realpathSync(script)} changed`], 'a changed script changes the key, and says which file');
   eq([M.changeOf(f1.fingerprint, f1.fingerprint.slice(0, 2)), M.changeOf(f1.fingerprint.slice(0, 2), f1.fingerprint), M.changeOf(f1.fingerprint, f1.fingerprint.map((x) => Object.assign({}, x, { exempt: !x.exempt })))].map((x) => x.replace(/^\S+ /, '')),
     ['is no longer one of its files', 'is a new file of it', 'is now a file of the system'], 'a file gone, a new one, or one now taken as the system\'s is a change too');
@@ -74,7 +75,7 @@ module.exports = async ({ eq, tmp }) => {
   const cmdExe = 'C:\\Windows\\System32\\cmd.exe';
   eq([M.exemptOf(cmdExe, {}, { platform: 'win32', env: { SYSTEMROOT: 'C:\\Windows' } }), M.exemptOf(cmdExe, {}, { platform: 'win32', env: { SystemRoot: 'c:\\windows\\' } }),
     M.exemptOf('C:\\work\\check.cmd', {}, { platform: 'win32', env: { SystemRoot: 'C:\\Windows' } })], [true, true, false], 'a Windows system file is known by its folder, the variable read in any case');
-  const prop = M.proposalOf({ line: './check.sh conf.txt', cwd: dir }, { platform: 'linux' });
+  const prop = await M.proposalOf({ line: './check.sh conf.txt', cwd: dir }, { platform: 'linux' });
   M.saveCopies(copies, prop);
   const back = M.readCopies(copies);
   eq([back.fingerprint.length, back.texts[fs.realpathSync(script)], (fs.statSync(path.join(copies, 'meta.json')).mode & 0o777).toString(8)], [3, '#!/bin/sh\necho changed\n', '600'],

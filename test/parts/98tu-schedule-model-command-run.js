@@ -48,6 +48,13 @@ module.exports = async ({ eq, tmp }) => {
   const r = await runOnce(approved);
   eq([r.outcome, r.command.exitCode, String(r.command.tail).trim(), r.command.scriptChanged || ''], ['done', 0, '[one] [two words]', ''],
     'it runs through no shell: its arguments reach the script as given, quotes taken out, the words in quotes one');
+  /* The files are not read again before or after a run while their identity is the one the approval took: a hash the
+     approval gives for the script as it is stands, which a read of it would not give. */
+  const real = fs.realpathSync(script);
+  const named = Object.assign({}, approved, { fingerprint: approved.fingerprint.map((f) => (f.real === real ? Object.assign({}, f, { sha256: 'f'.repeat(64) }) : f)) });
+  const rk = await runOnce(named);
+  eq([rk.outcome, (rk.command && rk.command.scriptChanged) || ''], ['done', ''],
+    'while the script\'s identity is the one approved, neither the check before the run nor the one after reads it again');
   write(win ? '@echo off\r\necho changed\r\n' : '#!/bin/sh\necho changed\n');
   const r2 = await runOnce(approved);
   eq([r2.outcome, String(r2.reason).split(':')[0], String(r2.reason).includes(fs.realpathSync(script))], ['skipped', 'script-changed', true], 'changed since its approval, it runs nothing, and says which file');
