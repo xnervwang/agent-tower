@@ -241,3 +241,7 @@ const [proc] = process.argv.slice(2);
     if (r.ended) eq(r.out.found, null, 'it gives no reading');
   }
 };
+
+/* What this part checks is the reader of src/proc-scan.js itself, the runner() it shares among them included: test/check.js
+   leaves that runner() as it is while this part runs. */
+module.exports.realScans = true;

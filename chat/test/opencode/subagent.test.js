@@ -16,6 +16,11 @@ const path = require('path');
 const { createOpenCode } = require('../../src/opencode');
 const { fakeStarter } = require('./fake-agent');
 const vm = require('../../src/ui/view-model');
+const { scanHere } = require('../../../test/lib/scan-here');
+
+/* The list reads /proc for OpenCode's processes elsewhere (src/opencode/elsewhere.js): in this process, not in the child
+   of src/proc-scan.js, which a loaded machine can keep past its few seconds, when this file runs on its own as well. */
+scanHere();
 
 const V1 = { major: 1, minor: 19, patch: 6, text: '1.19.6' };
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
