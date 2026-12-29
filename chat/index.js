@@ -121,6 +121,7 @@ const ownId = require('./src/host/source-id');
 const nodeLauncher = require('../src/node-launcher');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
+const { createEngineRestart } = require('./src/host/engine-restart');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { createAntigravityWorkPlan } = require('./src/host/antigravity-work-plan');
 const { takePlusSettings } = require('./src/host/plus-settings');
@@ -1077,6 +1078,11 @@ function start(context, log, gate, channel, core) {
   writeZone(timeZone);
 
   const chats = new Set();
+  /* The banner of an OpenCode or Antigravity page while its program waits to start again with new settings
+     (src/host/engine-restart.js): each page of that engine's conversations hears when it changes. */
+  const engineRestart = createEngineRestart({ engine: (id) => backend.engine(id), log,
+    onChange: (id) => { for (const c of chats) if (!c.disposed && c.conversation && c.conversation.engine === id) c.postEngineRestart(); } });
+  subs.push(engineRestart);
   /* The turns Agent Tower starts on its own in an OpenCode conversation a page of this window shows: the wake-ups its
      model sets and, on Linux, the notices that a command it left detached is no longer running. A page held while a
      program outside Agent Tower writes the conversation sends neither. Only the window tests shorten the waits. */
@@ -1652,6 +1658,7 @@ function start(context, log, gate, channel, core) {
       links,
       supervisor,
       foldLines,
+      engineRestart,
       planBar: {
         summary: () => planBar.summaryOf(entry.id),
         onDidChange: (fn) => planBar.follow(entry.id, fn),

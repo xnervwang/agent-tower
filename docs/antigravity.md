@@ -19,7 +19,7 @@ By default, `agentTower.chat.runInBackground` is on, and Agent Tower runs one `a
 | It first needs `agy`, such as when you open or start an Antigravity conversation | Starts `agy acp --disable-telemetry` with the program, arguments and environment variables of the first [channel](antigravity-setup.md#choose-how-agy-starts) |
 | 10 minutes pass with no Antigravity conversation open (see below) | Stops `agy` |
 | `agy` exits while Antigravity conversations are open | Starts it again after 1 second. Each time a restarted `agy` exits within a minute, the next wait doubles, up to 5 minutes |
-| You change `agentTower.chat.antigravity.channels` | Stops `agy` once no Antigravity turn is running; the next use starts it with the new settings |
+| You change `agentTower.chat.antigravity.channels` | Stops `agy` once no Antigravity turn is running; the next use starts it with the new settings. While it waits, Antigravity chat tabs show a notice above the message box with **Restart now**, which stops the running turns and starts `agy` again at once. Changing the channels back clears the notice, and `agy` keeps running |
 
 The Conversations view refreshes about once a minute, but a refresh does not count as an open conversation or keep `agy` running. The background process releases a conversation once no tab has shown it for 30 minutes and no turn is running in it. `agy` stops 10 minutes later, about 40 minutes after you close the last Antigravity tab.
 
