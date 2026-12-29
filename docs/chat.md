@@ -525,7 +525,7 @@ The row of the call that loads a skill names it:
 | OpenCode | A call of its `skill` tool | `skill` and the skill's name |
 | Antigravity | A read of the skill's `SKILL.md` in a folder Antigravity loads skills from | `Skill` and the skill's name; click the name to open the file |
 
-Under the turn's last reply, after **Copy** and **Bookmark**, `Skills:` lists each skill the turn read once, in the order it first read it, a Claude Code subagent's included; a turn that read none has no such line. Click a name to open that skill's `SKILL.md`; a name that isn't a link is one whose file the agent didn't give.
+Under the turn's last reply, after **Copy** and **Bookmark**, `Skills:` lists each skill the turn read once, in the order it first read it, a Claude Code subagent's included; a turn that read none has no such line. On a Claude Code page, if you start your message with a skill's slash command such as `/release-notes`, the line links the skill's name to the `SKILL.md` Claude Code loaded for it; commands Claude Code runs itself, such as `/compact`, and commands from a `commands` folder add no name. The line also names a skill when the agent uses its `Read` tool on the `SKILL.md` in the skill's own folder under a `skills` folder, such as `.claude/skills/release-notes/SKILL.md`; reading any other file, even one in the same skill folder, adds no name. Click a name to open that skill's `SKILL.md`; a name that isn't a link is one whose file the agent didn't give.
 
 #### Command output and diffs
 
