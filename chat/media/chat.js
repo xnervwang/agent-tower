@@ -7611,6 +7611,11 @@
   /* A long message from the user or a supervisor shows its first `foldAt` lines, the last of them fading out, as Claude
      Code's panel folds the user's messages. */
   const foldOf = new WeakMap();
+  /* A message waiting in the queue folds the same way (queuedFold). The queue is drawn anew with every head, so whether
+     one is open is kept by its id (`queuedOpen`), and `queuedFolds` holds the folds of the rows being drawn (`next`) and
+     of those shown (showQueue). */
+  const queuedOpen = new Set();
+  const queuedFolds = { next: [], shown: [] };
   /* A message is folded once it is laid out; a page drawn again from scratch folds all of its messages here, after
      one layout. */
   const foldWatch = new ResizeObserver((list) => paintFolds(list.map((r) => foldOf.get(r.target)).filter(Boolean)));
@@ -7630,6 +7635,7 @@
     const was = clip.getBoundingClientRect().top - by;
     const shown = clip.clientHeight;
     entry.unfolded = true;
+    if (entry.keep) entry.keep(true);
     paintFold(entry);
     let off = clip.getBoundingClientRect().top - was;
     const box = entry.box;
@@ -7666,6 +7672,7 @@
          panel moves it: after a pointer click no button takes it, so none draws a focus ring. */
       const keyed = b.matches(':focus-visible');
       entry.unfolded = cls === 'fold-more';
+      if (entry.keep) entry.keep(entry.unfolded);
       paintFold(entry);
       if (keyed) (entry.unfolded ? entry.less : entry.more).focus({ preventScroll: true });
     });
@@ -7727,7 +7734,7 @@
     if (next === foldAt) return;
     foldAt = next;
     document.body.style.setProperty('--fold-lines', String(foldAt));
-    paintFolds(ordered.filter((e) => e.clip));
+    paintFolds([...ordered.filter((e) => e.clip), ...queuedFolds.shown]);
     schedulePin();
   }
 
@@ -14111,13 +14118,13 @@
         if (thumbs) bubble.append(thumbs);
         bubble.append(it.text || CXP.codexQueueWords(it.attachments));
         clip.append(meta, bubble);
-        box.append(clip);
+        queuedFold(row, box, clip, it.id);
       }
       const state = relayed ? row.querySelector('.queued-state') : null;
       if (state) { state.textContent = W.label; state.after(acts); } else row.append(box, el('span', 'queued-state', W.label), acts);
       rows.push(row);
     }
-    queuedEl.replaceChildren(...rows);
+    showQueue(rows);
   }
   /* How many of a message's pictures its line in a Codex page's queue shows; the others are counted after them. */
   const CX_QUEUED_PICTURES = 3;
@@ -14303,7 +14310,7 @@
     if (caps.queue) {
       /* A picture's data: URL counts by its length and its end, so that a head does not turn megabytes into a string. */
       const key = JSON.stringify(agentQueueNow, (k, v) => (k === 'url' && typeof v === 'string' && v.length > 256 ? `${v.length}:${v.slice(-64)}` : v));
-      if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
+      if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else showQueue([]); }
       if (agentQueueNow) { keepQueuedLast(); return; }
     }
     queuedDrawing = { pictures: sentPictures.slice(), cards: new Map() };
@@ -14312,8 +14319,37 @@
     queuedDrawing = null;
     /* Queued is said once, under the last of the messages queued together. */
     rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });
-    queuedEl.replaceChildren(...(h.sendWait && (h.held || []).length ? [sendWaitLine(h.sendWait)] : []), ...rows);
+    showQueue([...(h.sendWait && (h.held || []).length ? [sendWaitLine(h.sendWait)] : []), ...rows]);
+  }
+  /* Shows `rows` as the queue at the end of the log (keepQueuedLast) and folds its long messages before the page is next
+     drawn, as showStaged folds the rows it puts in; foldWatch folds them again as their width changes, and stops
+     watching the rows they replace. Whether a message is open is kept only for those still in the queue. */
+  function showQueue(rows) {
+    queuedEl.replaceChildren(...rows);
     keepQueuedLast();
+    for (const e of queuedFolds.shown) foldWatch.unobserve(e.body);
+    queuedFolds.shown = queuedFolds.next;
+    queuedFolds.next = [];
+    const ids = new Set(queuedFolds.shown.map((e) => e.key));
+    for (const id of [...queuedOpen]) if (!ids.has(id)) queuedOpen.delete(id);
+    for (const e of queuedFolds.shown) foldWatch.observe(e.body);
+    paintFolds(queuedFolds.shown);
+  }
+  /* A queued message's words, `clip` (its time and words, or its words alone), in the fold of your sent messages, put in
+     `box` after what it already holds: Show more over the fold's last line and Show less under it (foldButton), folded
+     at the length your messages fold at (applyFold), as the Claude Code panel draws a queued message in the same
+     folding box as one it has taken up. Drawn open when the message of id `id` was open before. */
+  function queuedFold(row, box, clip, id) {
+    const key = String(id || '');
+    const entry = { el: row, box, clip, body: clip.querySelector(':scope > .bubble'), key, unfolded: !!key && queuedOpen.has(key) };
+    entry.keep = (open) => { if (!key) return; if (open) queuedOpen.add(key); else queuedOpen.delete(key); };
+    entry.more = foldButton(entry, 'fold-more', 'Show more');
+    entry.less = foldButton(entry, 'fold-less', 'Show less');
+    const fold = el('div', 'fold');
+    fold.append(clip, entry.more);
+    box.append(fold, entry.less);
+    foldOf.set(entry.body, entry);
+    queuedFolds.next.push(entry);
   }
   /* The pictures a head names by their key (src/ui/chat-panel.js pageHead), as the host sent them, the last
      PAGE_PICTURES_MAX of them: a queued message's large picture comes once, not with every head. */
@@ -14386,8 +14422,9 @@
     return row;
   }
   /* A message the page sent while a turn runs, as the Claude Code panel draws one at the end of its transcript until
-     the agent takes it up: your message's box, its border dashed, with the time it was sent and its words, and Queued
-     at its top right. One a supervisor passed on names the supervisor under it; one from another conversation is
+     the agent takes it up: your message's box, its border dashed, with the time it was sent and its words, a long one
+     folded as your sent messages are (queuedFold), and Queued at its top right. One a supervisor passed on names the
+     supervisor under it; one from another conversation is
      drawn as that conversation's messages are, its sender's mark and name over a box in the sender's colours. */
   function queuedBox(q) {
     if (q.notice) return queuedNotice(q);
@@ -14417,7 +14454,8 @@
       markSender(row, q.sender);
       /* Queued at the top right of the box, which comes under the sender's line. */
       clip.append(el('div', 'bubble', C.queuedText(q)));
-      box.append(clip, el('span', 'queued-state', 'Queued'));
+      queuedFold(row, box, clip, q.messageId || q.id);
+      box.append(el('span', 'queued-state', 'Queued'));
       row.append(mark, meta, box);
       return row;
     }
@@ -14432,7 +14470,7 @@
       box.append(att);
       row.dataset.chips = '';
     }
-    box.append(clip);
+    queuedFold(row, box, clip, q.messageId || q.id);
     row.append(box);
     /* The supervisor named in small words under the box, as under its messages in the log. */
     if (q.supervisor) {
