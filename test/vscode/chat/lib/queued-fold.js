@@ -15,9 +15,13 @@
  *             more at the same place at the end of its fold and in the same style; a short one has neither button
  *   opened    Show more shows all its words, the last of them in sight once its box is scrolled to its foot, and Show
  *             less takes Show more's place
- *   redrawn   the queue is drawn anew with every head: one opened stays open when a new message joins the queue, and
- *             one folded again with Show less stays folded
+ *   kept      a row stays the same element while what it shows stays the same: one opened stays open, the same
+ *             row, when a new message joins the queue, and one folded again with Show less stays folded as the same
+ *             queue comes again
  *   relayed   one a supervisor passed on and one from another conversation fold and open the same way
+ *   pressed   while heads come every 16 ms with the same queue, as the extension posts them while the agent streams
+ *             (chat/src/ui/chat-panel.js FLUSH_MS), a real press of the pointer held 100 ms on Show more opens the
+ *             message, and one on Send now and on Remove from queue has the page do what they say
  *   length    with agentTower.chat.foldedMessageLines changed, the queued messages fold at the new length as the sent one
  *             does
  *
@@ -95,6 +99,89 @@ function readRow({ sel, start, mark = false, foot = false }) {
   return { marked, folded: !!clip && clip.classList.contains('folded'), clip: clip ? rect(clip) : null, full: clip ? clip.scrollHeight : 0,
     line: bubble ? parseFloat(getComputedStyle(bubble).lineHeight) : 0, box: box ? rect(box) : null, fold: fold ? rect(fold) : null,
     more: btn(m.querySelector('.fold-more')), less: btn(m.querySelector('.fold-less')), lastSeen, queued: m.classList.contains('queued-msg') };
+}
+
+/* The rows of the pressed part: a long message and a short one the agent holds, both of which it can take back or send
+   now, on a Claude Code and on an OpenCode page alike. */
+const PRESSED = [{ id: 'qf-press-1', text: long(OWN) }, { id: 'qf-press-2', text: SHORT }];
+/* How long a press is held, as a person's click holds it. */
+const HOLD_MS = 100;
+
+/* In the page: heads with the queue `h` posted every `ms`, as the extension posts them while the agent streams, until
+   stopStream(); and each row that says it is busy (its button pressed), as `<id>:<what>`, recorded as it comes. */
+function startStream({ h, ms }) {
+  clearInterval(window.__qfStream);
+  window.__qfHeads = 0;
+  window.__qfStream = setInterval(() => { window.__qfHeads++; window.postMessage({ type: 'update', items: [], head: h }, '*'); }, ms);
+  window.__qfBusy = [];
+  const q = document.getElementById('queued');
+  const note = () => {
+    for (const r of document.querySelectorAll('#queued > .queued-msg[data-busy]')) {
+      const k = `${r.dataset.queued}:${r.dataset.busy}`;
+      if (!window.__qfBusy.includes(k)) window.__qfBusy.push(k);
+    }
+  };
+  if (window.__qfWatch) window.__qfWatch.disconnect();
+  window.__qfWatch = new MutationObserver(note);
+  if (q) window.__qfWatch.observe(q, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-busy'] });
+  return true;
+}
+function stopStream() {
+  clearInterval(window.__qfStream);
+  if (window.__qfWatch) window.__qfWatch.disconnect();
+  return { heads: window.__qfHeads || 0, busy: window.__qfBusy || [] };
+}
+
+/* Show more, Send now and Remove from queue each pressed by the pointer for HOLD_MS while the heads come. */
+async function pressedWhileStreaming({ t, chat, at, view }) {
+  const { page, check, until, sleep } = t;
+  const was = Date.now() - 5000;
+  const h = { ...view.head, status: 'working', turnStartedAt: was, queued: [],
+    held: PRESSED.map((r) => ({ messageId: r.id, text: r.text, typed: true, at: was })), heldActions: { ids: PRESSED.map((r) => r.id), sendNow: true } };
+  const rowSel = (id) => `#queued > .queued-msg[data-queued="${id}"]`;
+  const box = async (sel) => {
+    const e = await chat.$(sel).catch(() => null);
+    const b = e ? await e.boundingBox().catch(() => null) : null;
+    return b && b.width > 0 && b.height > 0 ? b : null;
+  };
+  /* The pointer over the row `id` (which shows its buttons), then down on its `sel` for HOLD_MS and up. */
+  const press = async (id, sel) => {
+    await chat.evaluate((s) => { const m = document.querySelector(s); if (m) m.scrollIntoView({ block: 'center' }); }, rowSel(id)).catch(() => {});
+    const r = await until(() => box(rowSel(id)), 4000, 50);
+    if (!r) return false;
+    await page.mouse.move(r.x + r.width / 2, r.y + Math.min(12, r.height / 2));
+    const b = await until(() => box(`${rowSel(id)} ${sel}`), 4000, 50);
+    if (!b) return false;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await sleep(HOLD_MS);
+    await page.mouse.up();
+    return true;
+  };
+  const opened = () => chat.evaluate((s) => {
+    const m = document.querySelector(s);
+    const clip = m && m.querySelector('.fold-clip'), less = m && m.querySelector('.fold-less');
+    return !!clip && !clip.classList.contains('folded') && !!less && !less.hidden;
+  }, rowSel(PRESSED[0].id)).catch(() => false);
+  const busy = () => chat.evaluate(() => (window.__qfBusy || []).slice()).catch(() => []);
+  await chat.evaluate(startStream, { h, ms: 16 });
+  try {
+    const shown = await until(() => box(`${rowSel(PRESSED[0].id)} .fold-more`), 8000, 100);
+    if (!check(!!shown, `${at}, pressed while the agent streams: the long held message is folded with Show more`, shown)) return;
+    const more = await press(PRESSED[0].id, '.fold-more');
+    const open = more && await until(async () => ((await opened()) ? true : null), 3000, 100);
+    check(!!open, `${at}, pressed while the agent streams: a press of the pointer held ${HOLD_MS} ms on Show more opens the message`, { pressed: more });
+    const send = await press(PRESSED[1].id, '.queued-act[data-action="send"]');
+    const sent = send && await until(async () => ((await busy()).includes(`${PRESSED[1].id}:send`) ? true : null), 3000, 100);
+    check(!!sent, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Send now sends the message`, { pressed: send, busy: await busy() });
+    const remove = await press(PRESSED[0].id, '.queued-act[data-action="remove"]');
+    const removed = remove && await until(async () => ((await busy()).includes(`${PRESSED[0].id}:remove`) ? true : null), 3000, 100);
+    check(!!removed, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Remove from queue removes the message`, { pressed: remove, busy: await busy() });
+  } finally {
+    const ran = await chat.evaluate(stopStream).catch(() => null);
+    check(!!ran && ran.heads >= 20, `${at}, pressed while the agent streams: heads came all through the presses`, ran);
+    await page.mouse.move(2, 450).catch(() => {});
+  }
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -189,12 +276,12 @@ async function run(t) {
         await picture(`${p.tag} opened`, { part: EDITOR, features: ['queued message fold'],
           expect: `The same tab with the long queued message opened and its box scrolled to its foot: its last line "The end of first queued message." at the bottom of its dashed box, "Show less" with a small up arrow at the right end of that line, and "Queued" still at the box's top right. Not: words cut off with no way on, or Show less over any words.` });
 
-        // Redrawn: a new message joins the queue and the opened one stays open.
+        // Kept: a new message joins the queue and the opened one stays open, the same row.
         await chat.evaluate(readRow, { sel: '#queued > .queued-msg', start: OWN, mark: true });
         await queue([{ id: 'qf-own-1', text: long(OWN) }, { id: 'qf-short-1', text: SHORT }, { id: 'qf-own-2', text: long(SECOND) }]);
-        const r1 = await when(OWN, (x) => !x.marked && !!(x.less || x.more));
         const second = await when(SECOND, (x) => x.folded && !!x.more);
-        check(!!r1 && !r1.folded && !!r1.less && !r1.more, `${at}: as a new message joins the queue, drawn anew, the queued message you opened stays open`, r1 || await read(OWN));
+        const r1 = await read(OWN);
+        check(!!r1 && r1.marked && !r1.folded && !!r1.less && !r1.more, `${at}: as a new message joins the queue, the queued message you opened stays open, the same row`, r1);
         check(!!second, `${at}: the long message that joined the queue is folded with Show more`, second || await read(SECOND));
 
         // Folded again with Show less, and still folded once the queue is drawn anew.
@@ -203,8 +290,8 @@ async function run(t) {
         check(!!back && near(back.clip.height, s0.clip.height), `${at}: Show less folds the queued message again, as tall as before`, back || await read(OWN));
         await chat.evaluate(readRow, { sel: '#queued > .queued-msg', start: OWN, mark: true });
         await post();
-        const r2 = await when(OWN, (x) => !x.marked && !!(x.less || x.more));
-        check(!!r2 && r2.folded && !!r2.more, `${at}: drawn anew, the queued message folded again stays folded`, r2 || await read(OWN));
+        const r2 = await read(OWN);
+        check(!!r2 && r2.marked && r2.folded && !!r2.more, `${at}: as the same queue comes again, the queued message folded again stays folded, the same row`, r2);
 
         // Relayed: a supervisor's and another conversation's queued messages fold and open the same way.
         await queue([{ id: 'qf-sup-1', text: long(SUP), supervisor: LEAD }, { id: 'qf-peer-1', text: long(PEER), sender: WORKER }]);
@@ -218,11 +305,14 @@ async function run(t) {
         }
         await chat.evaluate(readRow, { sel: '#queued > .queued-msg', start: PEER, mark: true });
         await post();
-        const rp = await when(PEER, (x) => !x.marked && !!(x.less || x.more));
-        check(!!rp && !rp.folded && !!rp.less, `${at}: drawn anew, the opened message from another conversation stays open`, rp || await read(PEER));
+        const rp = await read(PEER);
+        check(!!rp && rp.marked && !rp.folded && !!rp.less, `${at}: as the same queue comes again, the opened message from another conversation stays open, the same row`, rp);
         await away();
         await picture(`${p.tag} relayed`, { part: EDITOR, features: ['queued message fold'],
           expect: `The same tab with two queued messages at the end of the conversation, each in a dashed box with "Queued" at its top right: one with a purple bar holding "Message the supervisor passed on…", with "Sent by Fleet lead" under its box, and one from another conversation under a round mark and the name "Fleet worker". Both are opened, each showing "Show less" with a small up arrow at the right end of its last line. Not: a box cut off mid-line with no button.` });
+
+        // Pressed while the agent streams: real presses held 100 ms as heads with the same queue come every 16 ms.
+        await pressedWhileStreaming({ t, chat, at, view });
 
         // The length: agentTower.chat.foldedMessageLines changes the queued folds as it does the sent one's.
         await queue([{ id: 'qf-own-3', text: long(OWN) }]);

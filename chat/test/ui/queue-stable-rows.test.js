@@ -1,0 +1,214 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The queue at the end of the log keeps its rows while what they show stays the same (media/chat.js paintQueued,
+ * showQueue): while the agent streams, the extension posts a head about every 16 ms (src/ui/chat-panel.js FLUSH_MS),
+ * and a row drawn anew with each of them would take the button under a press away before its release, so that no
+ * click comes of it. Each row is drawn again only when what it shows changes, and the rows around it stay as they
+ * were, with their buttons, whether they are open, and the watch on their size.
+ *
+ * A press here is the browser's: a click comes of it only when the element under the pointer at its release is the
+ * one it went down on. The page's parts run on the stand-in DOM (home-dom.js), as in queued-attachments.test.js.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const P = require('../../media/chat.js');
+const C = require('../../media/composer.js');
+const { Doc } = require('./home-dom');
+const chatText = require('./page-text');
+
+const PAGE = chatText.script();
+const T = 1700000000000;
+/* A head every FLUSH_MS (16 ms) while a press is held about 100 ms. */
+const HEADS_PER_PRESS = 6;
+
+function cut(name, required = true) {
+  const m = new RegExp(`\\n  function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}\\n`).exec(PAGE);
+  if (!m && required) throw new Error(`chat.js has no function ${name}`);
+  return m ? m[0] : '';
+}
+function constLine(name) {
+  const m = new RegExp(`\\n  (?:const|let) ${name} = [^\\n]*\\n`).exec(PAGE);
+  return m ? m[0] : '';
+}
+
+/* The queue's parts on a Claude Code or an OpenCode page, with stand-ins for what lays the page out: the watch on the
+   folds' size records what it is given, and a fold shows Show more until it is opened. */
+function queuePage({ agent = 'Claude Code' } = {}) {
+  const doc = new Doc();
+  const posted = [];
+  const watched = { observe: [], unobserve: [] };
+  const folded = [];
+  const body = `
+    const log = document.createElement('div');
+    const queuedEl = document.createElement('div');
+    const statusEl = document.createElement('div');
+    log.append(statusEl, queuedEl);
+    document.body.append(log);
+    const caps = { queue: false };
+    let agentQueueNow = null;
+    const stamp = (at) => 'at ' + at;
+    const sentPastes = new WeakMap();
+    const imageCache = new Map();
+    function askImage() {}
+    function drawAttImage() {}
+    function openImage() {}
+    function keepQueuedLast() {}
+    function sendWaitLine() { const d = document.createElement('div'); d.className = 'send-wait'; return d; }
+    const SENT_PICTURES_KEPT = 4;
+    const SENT_PICTURES_FOR = 40;
+    const sentPictures = [];
+    const sentPicturesOf = new Map();
+    let entriesDrawn = 0;
+    ${constLine('HELD_BUSY')}${constLine('heldBusy')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
+    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('keepSentPictures')}${cut('attachmentEl')}${cut('queuedCardEl', false)}
+    const queuedOpen = new Set();
+    const queuedFolds = { next: [], shown: [] };
+    const foldOf = new Map();
+    const foldWatch = { observe: (b) => watched.observe.push(b), unobserve: (b) => watched.unobserve.push(b) };
+    const thoughtCaret = () => document.createElement('span');
+    function paintFold(entry) { entry.more.hidden = !!entry.unfolded; entry.less.hidden = !entry.unfolded; }
+    function paintFolds(entries) { folded.push(entries); for (const e of entries) paintFold(e); }
+    ${constLine('queuedShown')}${cut('queuedRowKey', false)}
+    ${cut('foldButton')}${cut('showQueue')}${cut('queuedFold')}
+    ${cut('heldRows')}${cut('queuedBox')}${cut('paintQueued')}
+    return { paintQueued, queuedEl, queuedOpen };`;
+  const page = new Function('document', 'P', 'C', 'api', 'AGENT', 'watched', 'folded', body)(doc, P, C, { postMessage: (m) => posted.push(m) }, agent, watched, folded);
+  return { ...page, doc, posted, watched, folded };
+}
+const LONG = Array.from({ length: 20 }, (_, i) => `Line ${i + 1} of a queued message.`).join('\n');
+const rowOf = (page, id) => page.queuedEl.children.find((r) => r.dataset.queued === id || r.dataset.queue === id) || null;
+const actOf = (page, id, action) => { const r = rowOf(page, id); return r ? r.querySelectorAll('.queued-act').find((b) => b.dataset.action === action) || null : null; };
+const moreOf = (page, id) => { const r = rowOf(page, id); return r ? r.querySelector('.fold-more') : null; };
+
+/* A press on the element `find` gives, held while HEADS_PER_PRESS heads come; it clicks only when `find` gives the
+   same element, still on the page, at its release. Whether it clicked. */
+function press(page, find, head) {
+  const down = find();
+  assert.ok(down, 'the button is there to press');
+  for (let i = 0; i < HEADS_PER_PRESS; i++) page.paintQueued(head());
+  const up = find();
+  if (!down.isConnected || up !== down) return false;
+  down.click();
+  return true;
+}
+
+/* Two messages Claude holds for the turn running, the first long, both of which it can take back or send now. */
+const held = (ids = ['u1', 'u2']) => ({
+  status: 'running', queued: [], heldActions: { ids, sendNow: true },
+  held: ids.map((id, i) => ({ messageId: id, text: i ? `Message ${id}.` : LONG, typed: true, at: T + i })),
+});
+
+test('while heads come every 16 ms with the same queue, a press held 100 ms on Show more, Send now or Remove from queue clicks it', () => {
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const page = queuePage({ agent });
+    page.paintQueued(held());
+    assert.ok(press(page, () => moreOf(page, 'u1'), held), `${agent}: Show more is the same button from its press to its release`);
+    assert.ok(page.queuedOpen.has('u1'), `${agent}: Show more opened the message`);
+    assert.equal(moreOf(page, 'u1').hidden, true, `${agent}: the message stays open as the heads go on`);
+    assert.ok(press(page, () => actOf(page, 'u2', 'send'), held), `${agent}: Send now is the same button from its press to its release`);
+    assert.ok(press(page, () => actOf(page, 'u1', 'remove'), held), `${agent}: Remove from queue is the same button from its press to its release`);
+    assert.deepEqual(page.posted.filter((m) => m.type === 'heldAction').map((m) => `${m.action}:${m.id}`), ['send:u2', 'remove:u1']);
+    assert.equal(rowOf(page, 'u1').dataset.busy, 'remove', `${agent}: the row pressed says what it does`);
+  }
+});
+
+test('a message joining the queue, or leaving it, leaves the other rows as they were, open, watched and folded once', () => {
+  const page = queuePage();
+  page.paintQueued(held(['u1']));
+  const row = rowOf(page, 'u1');
+  moreOf(page, 'u1').click();
+  assert.ok(page.queuedOpen.has('u1'));
+  const body = row.querySelector('.bubble');
+  assert.equal(page.watched.observe.filter((b) => b === body).length, 1);
+  page.paintQueued(held(['u1', 'u2']));
+  assert.strictEqual(rowOf(page, 'u1'), row, 'the row there before is the same element');
+  assert.ok(page.queuedOpen.has('u1') && moreOf(page, 'u1').hidden, 'and still open');
+  assert.equal(page.watched.observe.filter((b) => b === body).length, 1, 'its size is not watched a second time');
+  assert.equal(page.watched.unobserve.filter((b) => b === body).length, 0, 'nor let go');
+  const last = page.folded[page.folded.length - 1];
+  assert.deepEqual(last.map((e) => e.key), ['u2'], 'only the new row is folded');
+  assert.ok('saidBelow' in row.dataset, 'Queued is said once, under the last of them');
+  assert.ok(!('saidBelow' in rowOf(page, 'u2').dataset));
+  const second = rowOf(page, 'u2');
+  page.paintQueued(held(['u2']));
+  assert.equal(rowOf(page, 'u1'), null);
+  assert.strictEqual(rowOf(page, 'u2'), second, 'the row left is the same element');
+  assert.ok(page.watched.unobserve.includes(body), 'the row that went is no longer watched');
+  assert.ok(!page.queuedOpen.has('u1'), 'nor kept open');
+  assert.equal(page.queuedEl.children.length, 1);
+});
+
+test('a row whose own state changes is drawn again alone, and Queued moves off a row once the one under it is busy', () => {
+  const page = queuePage();
+  page.paintQueued(held());
+  const first = rowOf(page, 'u1');
+  const second = rowOf(page, 'u2');
+  actOf(page, 'u2', 'send').click();
+  assert.strictEqual(rowOf(page, 'u1'), first, 'the other row is the same element');
+  assert.notStrictEqual(rowOf(page, 'u2'), second, 'the one pressed is drawn again');
+  assert.equal(rowOf(page, 'u2').dataset.busy, 'send');
+  assert.ok(!('saidBelow' in first.dataset), 'Queued shows on the row over a busy one');
+  page.paintQueued({ ...held(), status: 'waiting' });
+  assert.strictEqual(rowOf(page, 'u1'), first, 'a row whose buttons do not change with the status stays');
+});
+
+/* paintAgentQueue on a page in `look`, as in codex-queue-dock.test.js. */
+function codexQueue(look) {
+  const doc = new Doc();
+  const posted = [];
+  const QUEUE_WORDS = { label: 'Queued', remove: 'Delete', edit: 'Edit message', steer: 'Steer', more: 'More', paused: 'Paused', resume: 'Resume' };
+  const body = `
+    const queuedEl = document.createElement('div');
+    document.body.append(queuedEl);
+    const T = { QUEUE_WORDS };
+    const LOOK = ${JSON.stringify(look)};
+    const stamp = (at) => 'at ' + at;
+    const imageCache = new Map();
+    function askImage() {}
+    function drawAttImage() {}
+    function openQueueMenu() {}
+    const $ = () => null;
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const supKeys = new Set();
+    const titleBy = new Map();
+    const colorOf = () => '';
+    const slotOf = () => 2;
+    const supLang = () => 'en';
+    const relayLang = () => 'en';
+    function queuedBox() { throw new Error('a box of the log'); }
+    ${constLine('supervises')}${constLine('senderTitle')}${constLine('CX_QUEUED_PICTURES')}
+    function keepQueuedLast() {}
+    const queuedOpen = new Set();
+    const queuedFolds = { next: [], shown: [] };
+    const foldOf = new Map();
+    const foldWatch = { observe() {}, unobserve() {} };
+    function paintFolds() {}
+    function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
+    ${constLine('queuedShown')}${cut('queuedRowKey', false)}
+    ${cut('showQueue')}${cut('queuedFold')}
+    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('markSender')}${cut('codexQueuedThumbs')}${cut('queueGlyph')}${cut('cxQueuedRow')}${cut('paintAgentQueue')}
+    const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
+    return { paintAgentQueue, queuedEl };`;
+  const page = new Function('document', 'P', 'api', 'QUEUE_WORDS', 'CXP', body)(doc, P, { postMessage: (m) => posted.push(m) }, QUEUE_WORDS, require('../../media/codex-chat.js'));
+  return { ...page, posted };
+}
+
+test("a message joining Codex's queue leaves the rows already there as they were", () => {
+  for (const look of ['codex', 'panel']) {
+    const page = codexQueue(look);
+    page.paintAgentQueue({ paused: false, items: [{ id: 'q1', text: 'Then the docs.', mine: true }] });
+    const row = page.queuedEl.children.find((r) => r.dataset.queue === 'q1');
+    const del = row.querySelectorAll('.queued-act').find((b) => b.dataset.action === 'remove');
+    page.paintAgentQueue({ paused: false, items: [{ id: 'q1', text: 'Then the docs.', mine: true }, { id: 'q2', text: 'And the tests.', mine: true }] });
+    assert.strictEqual(page.queuedEl.children.find((r) => r.dataset.queue === 'q1'), row, `${look}: the row there before is the same element`);
+    assert.ok(del.isConnected, `${look}: with its buttons`);
+    assert.deepEqual(page.queuedEl.children.map((r) => r.dataset.queue), ['q1', 'q2']);
+    page.paintAgentQueue({ paused: true, items: [{ id: 'q1', text: 'Then the docs.', mine: true }, { id: 'q2', text: 'And the tests.', mine: true }] });
+    assert.strictEqual(page.queuedEl.children.find((r) => r.dataset.queue === 'q1'), row, `${look}: the line saying the queue waits comes over it`);
+    assert.ok(page.queuedEl.children[0].classList.contains('queue-paused'));
+  }
+});
