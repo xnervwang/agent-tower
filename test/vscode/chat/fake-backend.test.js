@@ -174,6 +174,28 @@ test('a staging with files false leaves the files, and puts back what the stagin
   await oc.dispose();
 });
 
+test('the files a rewind would put back are listed without touching them, as OpenCode\'s export gives them; each rewind call is kept in the session', async () => {
+  const oc = createOpenCode();
+  const d = folder();
+  const c = await oc.createSession(d);
+  await c.send('Say: first');
+  await until(() => c.events.some((e) => e.type === 'turnEnd'));
+  await c.send('Use the write tool to create a file named rewind-me.txt containing exactly v1, then use the edit tool to change notes.txt so that it contains exactly: Changed notes. Then reply with only the word done.');
+  for (let i = 0; i < 2; i++) c.respondPermission((await until(() => c.events.filter((e) => e.type === 'permission')[i])).requestId, 'allowOnce');
+  await c.idle();
+  const users = await oc.userMessages(c.id);
+  const stamp = () => ['rewind-me.txt', 'notes.txt'].map((f) => fs.statSync(path.join(d, f)).mtimeMs);
+  const before = stamp();
+  assert.deepEqual(await oc.rewindFiles(c.id, users[1].id), { messageId: users[1].id, tracked: true, files: [{ file: 'rewind-me.txt' }, { file: 'notes.txt' }] });
+  assert.deepEqual([fs.readFileSync(path.join(d, 'rewind-me.txt'), 'utf8'), stamp()], ['v1', before], 'the files are not written');
+  assert.deepEqual((await oc.rewindFiles(c.id, users[0].id)).files.map((f) => f.file), ['rewind-me.txt', 'notes.txt'], 'from an earlier message too');
+  await oc.rewindStage(c.id, users[1].id);
+  assert.equal(fs.existsSync(path.join(d, 'rewind-me.txt')), false, 'a staging with the files does put them back');
+  await oc.rewindClear(c.id);
+  assert.deepEqual(db().sessions[c.id].rewindCalls, ['files', 'files', 'stage', 'clear']);
+  await oc.dispose();
+});
+
 test('a subagent\'s session stays out of the list; it asks for a permission, and the agent starts a turn of its own that ends after the subagent has finished', async () => {
   const oc = createOpenCode();
   const c = await oc.createSession(folder());
