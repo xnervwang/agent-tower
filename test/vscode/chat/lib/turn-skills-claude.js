@@ -17,14 +17,21 @@
  * window's size, the file's tab and the channel are put back.
  *
  * runFocus(), with Focus view on, which folds the turn's calls into one line: the slash turn's line as above, under
- * its reply. The setting is put back.
+ * its reply. Then /release-notes sent while another turn runs (queuedTurn()): it waits in the queue under the log and,
+ * once that turn has ended, is played as a turn of its own, as Claude Code plays such a command, whose line names
+ * release-notes alone, its link the SKILL.md the record after the command gives, and the turn that ran while it waited
+ * has no line. The conversation runs with its transcript and the stand-in's lifecycle profile
+ * (stand-in-profiles/claude-midturn.js), as the program reports a queued message. The setting is put back.
  */
+const fs = require('fs');
+const path = require('path');
 const common = require('./t3-replies-common');
 const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
 const { helpers } = require('./window');
 const { readLines, checkLine } = require('./turn-skills');
 const TURN = require('../helper/stand-in-turns/turn-skills');
+const { MID } = require('../helper/stand-in-turns/claude-midturn');
 
 const TAG = '[turn:turn-skills]';
 const ASK = 'Write the release notes and check the deploy.';
@@ -32,6 +39,12 @@ const ASK = 'Write the release notes and check the deploy.';
 const NARROW = 300;
 const suffix = (name) => `/.claude/skills/${name}/SKILL.md`;
 const SLASH_ASK = `/${TURN.SLASH[0]} ${TAG} slash`;
+/* The turn that runs while the command waits, held at GATE during its second command, and the command sent meanwhile,
+   whose turn says QUEUED_REPLY back. */
+const GATE = 'turn-skills-queued';
+const RUNNING_ASK = `[turn:claude-midturn] gate=${GATE} Check the retries.`;
+const QUEUED_REPLY = 'Notes added.';
+const QUEUED_ASK = `/${TURN.SLASH[0]} [turn:echo] ${QUEUED_REPLY}`;
 
 /* The open editor tabs of a file whose path ends with `end`, and closing them. */
 const fileTabs = (call, end) => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath.replace(/\\\\/g, "/").endsWith(arg)).length;`, end);
@@ -119,15 +132,56 @@ async function run(t) {
   }
 }
 
+/*
+ * Sends RUNNING_ASK in conversation `c`, then QUEUED_ASK while that turn waits at its gate, and opens the gate once the
+ * command waits in the queue; checks the line of the command's own turn, the `n`th of the log, `what` naming the page
+ * in the checks' words, and that a click on its name opens the SKILL.md. The line (readLines), or null.
+ */
+async function queuedTurn(t, c, gates, n, what) {
+  const { call, check, until } = t;
+  TURN.writeSkill(t.folder, TURN.SLASH[0]);
+  await c.send(RUNNING_ASK);
+  const running = await until(async () => { const s = await c.state().catch(() => null); return s && s.status !== 'idle' && s.log.includes('Check the retries.') ? s : null; }, 30000, 200);
+  if (!check(!!running, `${what}: the turn before it runs`, await c.state().catch(() => null))) return null;
+  await c.f.fill('#input', QUEUED_ASK);
+  await c.f.press('#input', 'Enter');
+  const queued = await until(() => c.f.evaluate((w) => { const q = document.getElementById('queued'); return q && q.getClientRects().length && q.textContent.includes(w) ? true : null; }, QUEUED_ASK).catch(() => null), 15000, 100);
+  check(!!queued, `${what}: /${TURN.SLASH[0]} sent while a turn runs waits in the queue under the log`, await c.state().catch(() => null));
+  fs.writeFileSync(path.join(gates, GATE), 'go');
+  /* Idle with the command out of the queue, its words in the log twice: as your message and as its turn's reply. */
+  const queueText = () => c.f.evaluate(() => { const q = document.getElementById('queued'); return q && q.getClientRects().length ? q.textContent : ''; }).catch(() => '');
+  const ended = await until(async () => {
+    const s = await c.state().catch(() => null);
+    return s && s.status === 'idle' && s.log.split(QUEUED_REPLY).length - 1 >= 2 && !(await queueText()).includes(QUEUED_REPLY) ? s : null;
+  }, 60000, 300);
+  if (!check(!!ended && ended.log.indexOf(MID.done) >= 0 && ended.log.indexOf(MID.done) < ended.log.lastIndexOf(QUEUED_REPLY),
+    `${what}: the turn before ends, then the command is played as a turn of its own`, ended || await c.state())) return null;
+  common.drewCleanly(check, ended, what);
+  /* The line once its name has its file, which the record after the command gives. */
+  const whole = (l) => l.length >= n && l[n - 1].names.length === 1 && !!l[n - 1].names[0].path;
+  const all = await until(async () => { const l = await c.f.evaluate(readLines).catch(() => []); return whole(l) ? l : null; }, 15000, 200) || await c.f.evaluate(readLines).catch(() => []);
+  const line = checkLine(check, all.slice(0, n), [[TURN.SLASH[0], suffix(TURN.SLASH[0])]], what);
+  check(all.length === n, `${what}: the turn that ran while it waited reads no skill and has no line`, all.map((l) => l.text));
+  await c.f.locator('#log .reply-skills').nth(n - 1).locator('a.reply-skill-name').first().click({ timeout: 10000 }).catch(() => {});
+  const opened = await until(async () => ((await fileTabs(call, suffix(TURN.SLASH[0]))) > 0 ? true : null), 15000, 200);
+  check(!!opened, `${what}: a click on ${TURN.SLASH[0]} opens its SKILL.md`, await fileTabs(call, suffix(TURN.SLASH[0])));
+  await closeFile(call, suffix(TURN.SLASH[0]));
+  await c.again();
+  return line;
+}
+
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function runFocus(t) {
-  const { page, call, check, shot, until } = t;
+  const { page, call, check, shot, until, root } = t;
   const { setting } = helpers(call);
   const focusWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.focusView").globalValue;');
+  const gates = path.join(root, 'turn-skills-focus-gates');
+  fs.mkdirSync(gates, { recursive: true });
+  try { fs.rmSync(path.join(gates, GATE), { force: true }); } catch (_) { /* none */ }
   let c = null;
   try {
     await setting('agentTower.chat.focusView', true);
-    c = await common.open(t, 'turn-skills-focus');
+    c = await common.open(t, 'turn-skills-focus', { CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_STAND_IN_PROFILE: 'claude-midturn', T7_BG_GATES: gates });
     if (!c) return;
     const on = await until(() => c.f.evaluate(() => (document.body.classList.contains('focus-view') ? true : null)).catch(() => null), 15000, 200);
     if (!check(!!on, 'Focus view is on in the Claude Code page', on)) return;
@@ -137,6 +191,13 @@ async function runFocus(t) {
     await pointerAway(page, c.f, until);
     await shot('turn-skills-focus', { on: page, part: common.EDITOR, features: ['turn-skills-line'],
       expect: `A Claude Code page in a dark theme with Focus view on: your message "${SLASH_ASK}", one folded line for the turn's calls, the reply "${TURN.SLASH_REPLY}", and under it at the right the Copy and Bookmark icons followed by "Skills:" in grey and "release-notes · deploy-check · code-review-writing" in the blue of a link, on one line. Not: the rows of the calls each in sight, the names line missing, the names over the icons, cut off, or outside the page.` });
+
+    /* A skill's slash command sent while another turn runs. */
+    const queued = await queuedTurn(t, c, gates, 2, 'Claude Code in Focus view, a skill you typed while a turn ran');
+    check(!!queued && queued.lines === 1, 'Claude Code in Focus view, a skill you typed while a turn ran: the line has room on one line beside the buttons', queued);
+    await pointerAway(page, c.f, until);
+    await shot('turn-skills-queued', { on: page, part: common.EDITOR, features: ['turn-skills-line'],
+      expect: `A Claude Code page in a dark theme with Focus view on: your message "${RUNNING_ASK}", a folded line for its commands and its reply "${MID.done}" with no Skills: line under it; then your message "${QUEUED_ASK}", its reply "${QUEUED_REPLY}", and under that reply at the right the Copy and Bookmark icons followed by "Skills:" in grey and "release-notes" in the blue of a link. Not: the command inside the turn before it, a Skills: line under "${MID.done}", the names line missing under "${QUEUED_REPLY}", or the queue under the log still showing the command.` });
   } finally {
     if (c) await c.close();
     await setting('agentTower.chat.focusView', focusWas === undefined ? null : focusWas).catch(() => {});
