@@ -29,8 +29,8 @@ const path = require('path');
 const FORMAT = 2;
 const BASE_FORMAT = 1;
 const COMMAND_FORMAT = 2;
-/* The needs this build knows: a command task that wakes an existing conversation. */
-const KNOWN_NEEDS = Object.freeze(['wake-conversation']);
+/* The needs this build knows: a command task that wakes an existing conversation, and one that starts a new one. */
+const KNOWN_NEEDS = Object.freeze(['wake-conversation', 'wake-new']);
 
 /* The format the files of task `task` are written in. */
 const formatOf = (task) => (task && typeof task === 'object' && task.kind === 'command' ? COMMAND_FORMAT : BASE_FORMAT);

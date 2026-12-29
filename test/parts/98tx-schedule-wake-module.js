@@ -60,7 +60,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const yes = await w.module('schedules.create', { task: task({ permission: { recorded: 'bypassPermissions', unasked: true } }) });
   const listed = await w.module('schedules.list', {});
   const row = listed.tasks.find((x) => x.task.id === yes.id);
-  eq([row.task.permission, row.task.needs, listed.wakes], [{ recorded: 'bypassPermissions', unasked: true }, ['wake-conversation'], ['none', 'conversation']], 'confirmed, it is made, keeping the mode and the confirmation');
+  eq([row.task.permission, row.task.needs, listed.wakes], [{ recorded: 'bypassPermissions', unasked: true }, ['wake-conversation'], ['none', 'conversation', 'new']], 'confirmed, it is made, keeping the mode and the confirmation');
   await w.module('schedules.delete', { id: yes.id });
   const plain = await w.module('schedules.create', { task: task() });
   eq((await w.module('schedules.list', {})).tasks.find((x) => x.task.id === plain.id).task.permission, { recorded: '' }, 'one whose mode cannot be read now keeps none, for its first wake to find');
