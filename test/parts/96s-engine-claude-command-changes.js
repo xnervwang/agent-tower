@@ -20,8 +20,11 @@ const { PassThrough } = require('stream');
 
 const SID = '5d4c3b2a-1f0e-4d9c-8b7a-6e5d4c3b2a10';
 
-const git = (cwd, ...args) => cp.execFileSync('git', ['-c', 'user.name=Check', '-c', 'user.email=check@example.com', '-c', 'init.defaultBranch=main', ...args],
-  { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+/* Git as the checks run it on their repositories. Automatic maintenance is off: a commit otherwise starts `git
+   maintenance run --auto --detach`, which can write into the repository's objects folder (a commit-graph, a pack) at
+   any moment while the checks look at it. */
+const git = (cwd, ...args) => cp.execFileSync('git', ['-c', 'user.name=Check', '-c', 'user.email=check@example.com', '-c', 'init.defaultBranch=main',
+  '-c', 'maintenance.auto=false', '-c', 'gc.auto=0', ...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
 const hasGit = () => { try { git(process.cwd(), '--version'); return true; } catch (_) { return false; } };
 
 /* A repository in `dir`/repo with committed files, one of them changed and not committed, an ignored pattern, and a
@@ -74,7 +77,12 @@ function copiesOf(config, base) {
   return out;
 }
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
-const countFiles = (d) => { let n = 0; const walk = (x) => { for (const e of fs.readdirSync(x, { withFileTypes: true })) { if (e.isDirectory()) walk(path.join(x, e.name)); else n++; } }; walk(d); return n; };
+/* The loose objects in objects folder `d`, as "<2 hex>/<rest>", sorted: what git writes when it adds an object. Its
+   packs and info files are left out, as maintenance, not a snapshot, writes those. */
+const looseObjects = (d) => fs.readdirSync(d).filter((x) => /^[0-9a-f]{2}$/.test(x)).flatMap((x) => fs.readdirSync(path.join(d, x)).map((y) => `${x}/${y}`)).sort();
+/* Whether repository `r`'s own object store has object `id`. */
+const hasObject = (r, id) => { try { git(r, 'cat-file', '-e', id); return true; } catch (_) { return false; } };
+const blobId = (r, text) => cp.execFileSync('git', ['hash-object', '--stdin'], { cwd: r, input: text }).toString().trim();
 
 /* A spawn that starts a stand-in program in this process (as in 96s-engine-claude-extras.js): `script(api)` runs once
    per start; api.next(pred) resolves with the next line the conversation writes that `pred` accepts, api.out(msg)
@@ -134,7 +142,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     const config = tmp('cmd-config');
     const own = tmp('cmd-own');
     const indexWas = sha(path.join(r, '.git', 'index'));
-    const objectsWas = countFiles(path.join(r, '.git', 'objects'));
+    const objectsWas = looseObjects(path.join(r, '.git', 'objects')).join('\n');
     const heard = [];
     const cc = M.createCommandChanges({ configDir: () => config, sessionId: () => SID, record: M.createEditorRecord(), tmpdir: () => own, now: () => T0, onChange: () => heard.push(1) });
     eq(Object.keys(cc.hooks.payload), ['PreToolUse', 'PostToolUse', 'PostToolUseFailure'], 'command changes: the program is asked to call back before each Bash call and after it, whether it succeeds or fails');
@@ -152,7 +160,9 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     eq([rec.type, rec.backup.version, rec.backup.backupTime, path.isAbsolute(rec.trackingPath), rec.backup.backupFileName === null || /^[0-9a-f]{16}@v0$/.test(rec.backup.backupFileName)],
       ['file-history-delta', 1, iso(0), true, true], 'command changes: each copy is named in a file-history-delta line as Claude Code\'s panel names it, with the time the command started');
     eq(heard.length, 1, 'command changes: the session is told once the command\'s files are kept');
-    eq([sha(path.join(r, '.git', 'index')) === indexWas, countFiles(path.join(r, '.git', 'objects')) === objectsWas], [true, true], 'command changes: nothing is written to the repository: its index and objects are as they were');
+    eq([sha(path.join(r, '.git', 'index')) === indexWas, looseObjects(path.join(r, '.git', 'objects')).join('\n') === objectsWas,
+      hasObject(r, blobId(r, 'brand new\n')), hasObject(r, blobId(r, 'changed\n'))], [true, true, false, false],
+    'command changes: nothing is written to the repository: its index is as it was, no object is added to it, and what the command wrote is not in it');
     fs.appendFileSync(path.join(r, 'tracked.txt'), 'five\n');
     await cc.hooks.call(M.BEFORE, hookInput('PreToolUse', { id: 'toolu_check_2', cwd: r }));
     fs.appendFileSync(path.join(r, 'tracked.txt'), 'six\n');
