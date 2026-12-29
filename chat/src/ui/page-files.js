@@ -523,6 +523,9 @@ const SCRIPTS = Object.freeze([
   /* The ground of a page whose theme has its editor or side bar background on the other side of its kind, first, so
      that the scripts after it start on the body it gives the page. */
   ['media', 'page-ground.js'],
+  /* Draws a part of the page again in place, keeping the nodes a press may be on (window.KeepDrawn), before chat.js,
+     which draws the agent map, the pill and the Skills line with it. */
+  ['media', 'keep-drawn.js'],
   /* Whether the system's scroll bars take room on a Claude Code page (the body's data-standing-bars), before chat.js,
      which measures the log's bar. */
   ['media', 'claude-standing-bars.js'],
