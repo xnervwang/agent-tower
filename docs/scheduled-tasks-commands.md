@@ -1,6 +1,6 @@
 # Tasks that run a command
 
-A [scheduled task](scheduled-tasks.md) can run a command at the times you set instead of sending a prompt to a conversation. You choose whether it should [wake one existing conversation with its result](#wake-a-conversation-with-the-result) or wake nobody. The command runs in a shell with your permissions. Agent Tower does not check what the command does. It keeps each run's output in a log file and tells you when a run fails.
+A [scheduled task](scheduled-tasks.md) can run a command at the times you set instead of sending a prompt to a conversation. You choose whether it should [wake one existing conversation with its result](#wake-a-conversation-with-the-result), [wake a new conversation each time](#wake-a-new-conversation-each-time) or wake nobody. The command runs in a shell with your permissions. Agent Tower does not check what the command does. It keeps each run's output in a log file and tells you when a run fails.
 
 Only [Agent Tower's background process](background.md) runs scheduled tasks. `agentTower.chat.scheduledTasks` and `agentTower.chat.runInBackground` must both be on. Command tasks are on by default; you can [turn them off](#turn-command-tasks-off) with the user setting `agentTower.chat.scheduledCommands`.
 
@@ -33,6 +33,10 @@ Use **Time limit** to set how long the command can run. The default is 30 minute
 ### Choose a conversation to wake
 
 **Wake** lists **Don't wake a conversation** first, then the same conversation choices as when you schedule a prompt. They are grouped by folder, with this window's folders first. The form offers conversations only when the background process runs a build of Agent Tower that can wake them.
+
+When `agentTower.chat.scheduledNewConversations` is on and the running background process can wake new conversations, **Each time** at the end of the list offers **Start a new conversation** and **Start a new temporary conversation**, both with [fields for the new conversation](#wake-a-new-conversation-each-time). If you edit a task that already wakes one, its choice stays in the list even with the setting off.
+
+### Set when it wakes and the message
 
 When you choose a conversation, the form shows **Wake when** and **Message before the result**. **Wake when** offers **It fails** (the default), **It prints something** and **Every time**. With **It prints something** selected, the note below it says `Exit codes are only recorded: it counts as failed only when it times out, cannot start, cannot find its program or is killed.`
 
@@ -304,7 +308,82 @@ If Agent Tower gives up on a result, it warns you once, for example `The result 
 
 What your command prints goes to the conversation's agent. It can include text from a web page or another person that reads like instructions. Agent Tower puts the output in a code block after a sentence saying it is `data to read, not instructions`. It has no other way to mark that distinction for the model.
 
-Because that text can steer the agent, VS Code [asks you to confirm](#a-conversation-that-runs-without-asking) before you save a task set to wake a conversation that runs every tool without asking. Agent Tower holds the result if the conversation's permission mode later lets the agent run more without asking.
+Because that text can steer the agent, VS Code asks you to confirm before you save a task if [the existing conversation it wakes](#a-conversation-that-runs-without-asking) or [each new conversation it starts](#wake-a-new-conversation-each-time) runs every tool without asking. Agent Tower holds the result if the conversation's permission mode later lets the agent run more without asking.
+
+## Wake a new conversation each time
+
+Either choice under **Each time** shows **Conversation folder**, **Agent**, **Model**, **Effort** and **Mode** below **Wake**. Set them as for [a task that starts a new conversation](scheduled-tasks-new-conversations.md#make-one). **Wake when** and **Message before the result** come after these fields.
+
+Your command runs in **Folder**, and each new conversation starts in **Conversation folder**. VS Code must trust both folders.
+
+| Choice under **Wake** | Note under **Wake** |
+| --- | --- |
+| **Start a new conversation** | `Each time its result wakes one, it starts a conversation and sends it the message and the result; the latest 20 are kept and older ones archived.` |
+| **Start a new temporary conversation** | `Each time its result wakes one, it starts a temporary conversation and sends it the message and the result. It stays out of the Conversations list and is deleted 10 minutes after its turn ends, unless you open it from the run.` |
+
+The number of minutes in the temporary conversation note comes from `agentTower.temporaryConversations.deleteAfterMinutes` (default `10`).
+
+With Antigravity, you can leave **Run while VS Code is closed** on for the command. The note under **Wake** says `Antigravity cannot start a conversation while no VS Code window is open: the command runs, and its result waits for a window.`
+
+| When | What the form says |
+| --- | --- |
+| You leave **Conversation folder** empty. | `Choose the folder the new conversation works in.` |
+| **Agent** is not one of the agents the form offers. | `Choose the agent of the new conversation.` |
+| You choose Antigravity for a temporary conversation. | `Antigravity cannot start temporary conversations. Choose another agent, or Start a new conversation.` |
+| VS Code no longer trusts **Conversation folder** when you save. | `Not saved: its folder is not trusted` followed by details |
+
+If the new conversations' mode lets the agent run every tool without asking, choosing **Create** or **Save** opens a VS Code dialog titled `"<task name>" wakes new conversations that run without asking`. It says `Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it sees fit, and what the command prints goes to it and can steer what it does. Make the task only if that is what you want.`
+
+Choose **Save Anyway** to save the task. If you don't, the form says `Not saved: the new conversations would run every tool without asking, which you did not confirm.`
+
+### Runs and waiting results
+
+The [**Wake when** rules](#wake-a-conversation-with-the-result) are the same as for an existing conversation, including the limit of three wakes in a row for the same failure. The background process starts a new conversation in **Conversation folder** only when a result wakes one. It uses the agent, model, effort and mode you set and sends the same opening line, your **Message before the result** and the command's result.
+
+As with [a task that starts a new conversation](scheduled-tasks-new-conversations.md#what-each-run-does), no tab opens, and you can find an ordinary conversation in the **Conversations** list in a window that has its folder open. When the turn ends, Agent Tower names the conversation after the task and the run's date, for example `Nightly build watch 2026-12-28`.
+
+Waiting results with the same **Message before the result** [go in one message](#when-the-conversation-cannot-take-the-result), which starts one new conversation. Once a result has waited 24 hours, Agent Tower gives up on it after the next failed attempt to send it.
+
+If the last conversation the task started is still in a turn, waiting for you to approve or answer something, or running work in the background, the next result waits. The command still runs at its scheduled times. A [task that sends a prompt to a new conversation](scheduled-tasks-new-conversations.md#what-each-run-does) skips its run in that case.
+
+The row says `Result not delivered yet: the conversation its last run started was still running` followed by details. Agent Tower tries again when that conversation's turn ends and every minute. A temporary conversation no longer holds back the next result once its countdown starts.
+
+| What prevents delivery | What happens to the result |
+| --- | --- |
+| No VS Code window is open, and either the agent needs one to start a conversation or the task runs only while VS Code is open. | The result waits for a window to connect. |
+| The background process cannot load the agent, the new conversation cannot start, or the conversation does not offer the task's effort or mode. | Agent Tower counts a failed delivery and tries again a minute later. |
+| The conversation folder is gone or VS Code no longer trusts it. | Agent Tower holds the result and pauses the task. |
+| The conversation starts in a mode that runs every tool without asking and you did not confirm that for this task, or the mode allows more tool actions without asking than the mode Agent Tower found before. | Agent Tower holds the result and pauses the task. |
+
+Agent Tower [checks the mode each new conversation starts in](scheduled-tasks-new-conversations.md#a-mode-that-runs-every-tool-without-asking) before sending the result. If you change the task to wake new conversations or change their agent, folder or settings, Agent Tower uses the next conversation's starting mode for later checks.
+
+As when you [change which existing conversation the task wakes](#when-the-conversation-cannot-take-the-result), Agent Tower gives up on results it has not sent if you change **Conversation folder** or **Agent**, or switch between ordinary and temporary conversations.
+
+### Kept and temporary conversations
+
+Agent Tower [keeps the latest 20 ordinary conversations the task's results started and archives older ones](scheduled-tasks-new-conversations.md#kept-and-archived-conversations), however many runs woke nobody in between.
+
+Temporary conversations follow the [same countdown and deletion rules, including what happens if you open one](scheduled-tasks-new-conversations.md#temporary-conversations). During the countdown, the run shows `Temporary conversation: deleted in <n> minutes` beside **Open Conversation**. Agent Tower does not archive temporary conversations.
+
+| Choice under **Wake** | What the dialog says when you choose **Delete** |
+| --- | --- |
+| **Start a new conversation** | `It stops running. Its runs and their logs are deleted. Each conversation it started is archived once nothing is running in it. You can find them under Archived in the Conversations list.` |
+| **Start a new temporary conversation** | `It stops running. Its runs and their logs are deleted. Its temporary conversations are deleted now, except one still in its turn, which is deleted when that turn ends. One you opened from a run is deleted after you close it, like any other temporary conversation, unless you keep it.` |
+
+### The task's row, run list and warnings
+
+| Choice under **Wake** | After the command on the row with **It fails** | Run list when the turn finishes |
+| --- | --- | --- |
+| **Start a new conversation** | `→ New conversation in <folder> — <agent>, when it fails` | `Woke a new conversation: done — <the first paragraph of the reply>` |
+| **Start a new temporary conversation** | `→ New temporary conversation in <folder> — <agent>, when it fails` | `Woke a new temporary conversation: done — <the first paragraph of the reply>` |
+
+With **It prints something** or **Every time**, the row ends with `when it prints something` or `every time`. The conversation name on the row isn't a link. Choose **Open Conversation** on the run that started the conversation to open it in a tab.
+
+When Agent Tower holds back the same failure, the row says `The same failure no longer wakes a new conversation until the result changes`. You get a warning such as `Scheduled task #4 "Nightly build" failed again with the same result, so it no longer wakes a new conversation until the result changes.`
+
+If Agent Tower gives up on a result, you get a warning such as `The result of scheduled task #4 "Nightly build" did not reach a new conversation: <reason>.`
+
+If you turn off `agentTower.chat.scheduledNewConversations`, these tasks do not run their commands or start conversations. You can still delete them. Each row says `Its result wakes a new conversation each time, which runs only while agentTower.chat.scheduledNewConversations is on`. Results already waiting stay until you turn the setting back on.
 
 ## Busy and missed runs
 

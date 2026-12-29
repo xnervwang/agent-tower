@@ -312,6 +312,10 @@
       en: ['A scheduled command can wake a conversation with its result.'],
       zh: ['定时任务的命令可以叫醒一个对话，把结果发给它。'],
       'zh-tw': ['排程任務的命令可以喚醒一個對話，把結果傳給它。'] }),
+    tip('command-wake-new', 'scheduled-tasks-commands.md#wake-a-new-conversation-each-time', ['scheduledTasks', 'scheduledCommands', 'scheduledNewConversations'], {
+      en: ['A scheduled command can wake a new conversation each time.'],
+      zh: ['定时任务的命令可以每次新开一个对话，把结果发给它。'],
+      'zh-tw': ['排程任務的命令可以每次開一個新對話，把結果傳給它。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
