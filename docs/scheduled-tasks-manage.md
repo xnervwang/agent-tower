@@ -42,6 +42,7 @@ The schedule and next run time use the task's time zone. An example next run tim
 | **Paused:** and a reason, in red | The scheduler paused it: [When a task pauses itself](scheduled-tasks-runs.md#when-a-task-pauses-itself) |
 | **Paused: its conversation asked to stop it** | Its conversation's model asked to delete it but did not create it, so the task waits for you to delete or keep it: [When the model deletes a task](scheduled-tasks-models.md#when-the-model-deletes-a-task) |
 | **Waiting for your approval** | A model made or changed it: [Tasks a model asks for](scheduled-tasks-models.md) |
+| **Waiting for your approval:** and a file that changed | The script of a command a model asked for, or a file it uses, changed since you approved it: [When the files or the task change](scheduled-tasks-models.md#when-the-files-or-the-task-change) |
 | **Ran once; finished** | A one-time task that has run, whether the run is done, failed, timed out or has an unknown result |
 | **Expired** | Its end date has passed: [Tasks a model asks for](scheduled-tasks-models.md) |
 | **Missed: too late to catch up** | A one-time task whose prompt was not sent: [Missed times](scheduled-tasks-runs.md#missed-times) |

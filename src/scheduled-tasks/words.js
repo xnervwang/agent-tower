@@ -137,6 +137,12 @@ const REASONS = Object.freeze({
   paused: 'the task is paused',
   wake: 'it wakes the conversation when its command fails, when it prints something, or every time',
   'command-unsupported': 'a model cannot ask for a task that runs a command in this version of Agent Tower',
+  'script-changed': 'its script or a file it uses changed since you approved it',
+  'window-old': 'this window shows no command for it; update Agent Tower in this window',
+  'command-shape': 'a model\'s command runs one script file with plain arguments',
+  'command-script': 'its script cannot run as a model\'s command',
+  'command-files': 'a file of its command cannot be fingerprinted',
+  'command-off': 'tasks that run a command are turned off',
   'kind-fixed': 'a task keeps its type; make a new task to change it',
 });
 
@@ -239,7 +245,10 @@ function statusOf(task, state, machine = '') {
       if (word === 'model') return { text: 'Paused: its conversation asked to stop it', tone: 'warn', auto: false };
       return { text: `Paused: ${reasonText(why)}`, tone: 'bad', auto: true };
     }
-    case 'pending': return { text: 'Waiting for your approval', tone: 'warn', auto: false };
+    /* A model's command whose files changed since the user approved them waits for the approval again, saying which. */
+    case 'pending': return String(s.pausedReason || '').split(':')[0].trim() === 'script-changed'
+      ? { text: `Waiting for your approval: ${String(s.pausedReason).slice(String(s.pausedReason).indexOf(':') + 1).trim()}`, tone: 'warn', auto: false }
+      : { text: 'Waiting for your approval', tone: 'warn', auto: false };
     case 'done': return { text: 'Ran once; finished', tone: 'ok', auto: false };
     case 'expired': return { text: 'Expired', tone: 'warn', auto: false };
     case 'missed': return { text: 'Missed: too late to catch up', tone: 'bad', auto: false };
@@ -410,7 +419,7 @@ function wakeRunText(run, { title = 'the conversation', tz = 'UTC', now = Date.n
     case 'suppressed': return { text: 'Not sent: the same failure woke it 3 times in a row', tone: 'warn' };
     case 'given-up': return { text: word === 'expired' ? `Gave up after 24 hours: ${detailText(detail.replace(/^it was not delivered within \d+ hours;\s*/, '')) || 'it could not be delivered'}`
       : `Not delivered: ${detailText(w.reason) || 'it could not be delivered'}`, tone: 'bad' };
-    case 'none': return { text: `No wake: ${word === 'stopped' ? 'it was stopped' : word === 'quiet' ? 'it printed nothing' : 'it succeeded'}`, tone: 'none' };
+    case 'none': return { text: `No wake: ${word === 'stopped' ? 'it was stopped' : word === 'quiet' ? 'it printed nothing' : word === 'script-changed' ? 'its script changed while it ran' : 'it succeeded'}`, tone: word === 'script-changed' ? 'warn' : 'none' };
     default: return null;
   }
 }

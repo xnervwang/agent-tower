@@ -117,6 +117,8 @@ const COMMAND_HINTS = Object.freeze({
   shellWin: 'Runs as you, with your permissions, in a shell (cmd.exe here; /bin/sh on Linux and macOS). Agent Tower does not check what it does.',
   env: "While a VS Code window has its folder open, it gets that window's environment; otherwise it gets your login shell's environment (on Windows, your user and system environment). "
     + 'Variables you set only in a terminal, and the keys Agent Tower keeps for its channels, are not there.',
+  /* Under a model's command, as the user edits its task. */
+  model: 'A model wrote this command, and it runs only with the files you approved. If you change the command or its folder, it becomes yours and runs in a shell, held to no approved files.',
 });
 const isCommandDraft = (d) => !!d && d.kind === 'command';
 /* The path functions of the system the host runs on. */
@@ -393,7 +395,7 @@ function startOf(task, { readerZone = '', front = '', now = Date.now(), folder =
     at: p.at || `${soon.year}-${pad(soon.month)}-${pad(soon.day)}T${pad(soon.hour)}:00`, cron: p.cron || '0 9 * * 1-5', minutes: p.minutes || 30,
     tz, catchUp: t.catchUp !== false, whenClosed: t.whenClosed !== false,
     kind: c ? 'command' : 'prompt', line: c ? String(c.line || '') : '', cwd: c ? String(c.cwd || '') : folder,
-    timeout: c && Number.isInteger(c.timeoutMinutes) ? c.timeoutMinutes : COMMAND_MINUTES, wake: 'none',
+    timeout: c && Number.isInteger(c.timeoutMinutes) ? c.timeoutMinutes : COMMAND_MINUTES, wake: 'none', origin: c && c.origin === 'model' ? 'model' : 'user',
     wakeWhen: c && t.wake && WAKE_WHEN.some(([v]) => v === t.wake.when) ? t.wake.when : 'failure', note: c ? String(t.prompt || '') : '',
   };
 }
@@ -485,7 +487,7 @@ function formHtml(m) {
   const commandFields = offerKind ? `<div class="field p-command"><label for="line">Command</label>${win
     ? `<input id="line" name="line" type="text" class="mono wide" maxlength="${COMMAND_MAX}" value="${esc(s.line)}" spellcheck="false" placeholder="npm test">`
     : `<textarea id="line" name="line" rows="4" class="mono" maxlength="${COMMAND_MAX}" spellcheck="false" placeholder="npm test">${esc(s.line)}</textarea>`}`
-    + `<p class="hint">${esc(win ? COMMAND_HINTS.shellWin : COMMAND_HINTS.shell)}</p><p class="hint">${esc(COMMAND_HINTS.env)}</p></div>`
+    + `<p class="hint">${esc(win ? COMMAND_HINTS.shellWin : COMMAND_HINTS.shell)}</p><p class="hint">${esc(COMMAND_HINTS.env)}</p>${s.origin === 'model' ? `<p class="hint">${esc(COMMAND_HINTS.model)}</p>` : ''}</div>`
     + `<div class="field p-command"><label for="cwd">Folder</label><input id="cwd" name="cwd" type="text" list="cwds" value="${esc(s.cwd)}" spellcheck="false">`
     + `<datalist id="cwds">${placesCmd.map((f) => `<option value="${esc(f.path)}" label="${esc(`${path.basename(f.path) || f.path}${f.here ? ' (this window)' : ''}`)}">`).join('')}</datalist>`
     + `<p class="hint">The command runs in this folder: one of this window's folders, or of the folders VS Code trusts in this machine's other windows, or a folder inside one.</p></div>`

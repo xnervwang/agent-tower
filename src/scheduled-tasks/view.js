@@ -142,10 +142,22 @@ function newRunText(task) {
    about such a task says it (window.js UNASKED_TEXT). */
 const UNASKED_APPROVE = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches '
   + 'the network as it sees fit, as soon as the task runs. Approve it only if that is what you want.';
+/* The same for a task that runs a command, whose result wakes a conversation that runs every tool without asking, or a
+   new one each time that does (window.js WAKE_UNASKED_TEXT, WAKE_NEW_UNASKED_TEXT). */
+const WAKE_UNASKED_APPROVE = 'The conversation it wakes runs every tool without asking: what the command prints goes to its agent, and can steer what the agent '
+  + 'does with nobody watching. Approve it only if you trust that output.';
+const WAKE_NEW_UNASKED_APPROVE = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files '
+  + 'and reaches the network as it sees fit, and what the command prints goes to it and can steer what it does. Approve it only if that is what you want.';
 /* UNASKED_APPROVE for task `task` when it starts a new conversation each time that runs every tool without asking
    (permission.unasked, which the host keeps for a model's such task and the user's confirmation sets on one of theirs),
-   else ''. The approval dialog and the chat pages' cards show it apart from the rest, as a warning. */
-const unaskedWarning = (task) => (!!task && !!task.target && task.target.kind === 'new' && !!task.permission && task.permission.unasked === true ? UNASKED_APPROVE : '');
+   one of the two above for a task that runs a command, else ''. The approval dialog and the chat pages' cards show it
+   apart from the rest, as a warning. */
+const unaskedWarning = (task) => {
+  const t = task && task.target, unasked = !!task && !!task.permission && task.permission.unasked === true;
+  if (!t || !unasked) return '';
+  if (task.kind === 'command') return t.kind === 'new' ? WAKE_NEW_UNASKED_APPROVE : t.kind === 'conversation' ? WAKE_UNASKED_APPROVE : '';
+  return t.kind === 'new' ? UNASKED_APPROVE : '';
+};
 
 /* Who asked for task `task`, as the approval dialog says it: you, or the model of the conversation that asked, named
    on one line as the lists name it (`live`) else by the title the task keeps of it, with its agent. */
@@ -617,4 +629,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { PAUSE_COMMAND, entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, targetText, newRunText, askerText, unaskedWarning, UNASKED_APPROVE, esc, VIEW, RUNS_SHOWN, COMMAND_SHOWN, STYLE, REMOVE_SETTING };
+module.exports = { PAUSE_COMMAND, entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, targetText, newRunText, askerText, unaskedWarning, UNASKED_APPROVE, WAKE_UNASKED_APPROVE, WAKE_NEW_UNASKED_APPROVE, esc, VIEW, RUNS_SHOWN, COMMAND_SHOWN, STYLE, REMOVE_SETTING };

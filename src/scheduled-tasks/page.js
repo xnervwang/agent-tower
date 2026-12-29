@@ -40,7 +40,8 @@
  *     menu does (src/schedules/permission.js optionOf), '' for another conversation's; for a task that starts a new
  *     conversation each time, `runsWith` and `allowed` what those run with and may run without asking (view.js
  *     newRunText), '' otherwise; `warning` the words that say its new conversations run every tool without asking, where
- *     they do (view.js unaskedWarning), else ''.
+ *     they do (view.js unaskedWarning), else ''; for a task that runs a command, `command`, what its approval shows
+ *     (approval.js factsOf), from ctx.views(id), the host's command view of it as the window last read it.
  *
  *   scheduleText(schedule, tz, now)   a schedule in words: "Weekdays at 09:03", "Every 30 minutes"; a cron line it
  *                                     has no words for as written, after "cron "
@@ -49,6 +50,7 @@
  * No editor API here.
  */
 const viewPart = require('./view');
+const approvalPart = require('./approval');
 const words = require('./words');
 const permissionModes = require('../schedules/permission');
 const { presetOf } = require('./form');
@@ -127,7 +129,7 @@ function taskOf(r, item, { now, zone, lock }) {
   };
 }
 
-function askOf(r, item, { now, zone, key, titleOf }) {
+function askOf(r, item, { now, zone, key, titleOf, views, platform }) {
   const t = item.task;
   const tz = String(t.tz || '');
   const times = nextRuns(t, { from: now, count: ASK_RUNS });
@@ -155,6 +157,9 @@ function askOf(r, item, { now, zone, key, titleOf }) {
     mode: own ? permissionModes.optionOf(String(target.engine || ''), recorded) : { value: '', skip: false },
     runsWith: run ? run.runsWith : '', allowed: run ? run.allowed : '',
     warning: viewPart.unaskedWarning(t),
+    /* A task that runs a command: what its approval shows (approval.js factsOf), from the host's command view of it once
+       the window has read it; `ready` false until then, and its card cannot be approved. */
+    ...(t.kind === 'command' ? { command: approvalPart.factsOf(t, typeof views === 'function' ? views(t.id) : null, { platform }) } : {}),
   };
 }
 
@@ -178,7 +183,7 @@ function pageOf(list, key, ctx = {}) {
       const item = byId.get(r.id);
       if (!item) continue;
       if (ofKey(item, k)) tasks.push(taskOf(r, item, { now, zone, lock }));
-      if (!r.readOnly && waitsForApproval(item.task, item.state)) asks.push(askOf(r, item, { now, zone, key: k, titleOf }));
+      if (!r.readOnly && waitsForApproval(item.task, item.state)) asks.push(askOf(r, item, { now, zone, key: k, titleOf, views: ctx.views, platform: ctx.platform }));
     }
   }
   return { on: true, tasks, asks };

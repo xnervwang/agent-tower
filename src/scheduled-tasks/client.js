@@ -20,7 +20,9 @@
  *   keep(id)                      the task's new state: the user's Keep of a task its conversation asked to delete
  *   runNow(id)                    { runId }, refused for a task that waits for approval
  *   stopRun(id)                   { stopping: runId }: the run under way of a task that runs a command is asked to stop
- *   approve(id, revision), reject(id, revision)
+ *   approve(id, revision, shown?), reject(id, revision)   `shown` { command, fingerprint } of a command task: the hash
+ *                        of the command and the key of the files the window showed (schedules.commandView)
+ *   commandView(id)      what an approval of a command task shows
  *                                 the task's new state, or { conflict: the revision now } when it changed since
  *                                 `revision`, the one the user was shown, was read: the view's Approve… and Reject, and a
  *                                 chat page's card for a task a model made or changed (chat/src/host/scheduled-page.js);
@@ -71,7 +73,10 @@ function createClient({ link, log = () => {} }) {
     keep: byId('keep'),
     runNow: byId('runNow'),
     stopRun: byId('stopRun'),
-    approve: (id, revision) => decide('approve', id, revision),
+    approve: (id, revision, shown) => (shown && typeof shown === 'object' && Number.isInteger(revision) && idOk(id)
+      ? ask('approve', Object.assign({ id, revision }, typeof shown.command === 'string' ? { command: shown.command } : {}, typeof shown.fingerprint === 'string' ? { fingerprint: shown.fingerprint } : {}))
+      : decide('approve', id, revision)),
+    commandView: byId('commandView'),
     reject: (id, revision) => decide('reject', id, revision),
     pauseAll: () => ask('pauseAll', {}),
     entry: () => ask('entry', {}),

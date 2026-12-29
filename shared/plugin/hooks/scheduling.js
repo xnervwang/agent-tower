@@ -65,6 +65,8 @@ const APPROVAL = 'It does not run until the user approves it in Agent Tower\'s S
   + 'it; say so in your reply. The list of this conversation\'s tasks says whether they have: list them to find out, and do not '
   + 'ask the user.';
 const DONE = ['submitted', 'changed', 'listed', 'stopped', 'deleted'];
+/* When a command task's result wakes its conversation, as a list says it. */
+const WAKES = { failure: 'when it fails', output: 'when it prints something', always: 'every time' };
 /* What a list says that delete does, under the tasks. */
 const DELETE_DOES = 'delete removes a task made by this conversation; any other it pauses, and Agent Tower asks the user whether to delete it.';
 
@@ -361,10 +363,22 @@ function taskLine(t) {
     if (!isDict(last)) throw new AttributeError(`'${typeName(last)}' object has no attribute 'get'`);
     bits.push(`last run ${pyStr(get(last, 'outcome'))} at ${pyStr(get(last, 'at'))}`);
   }
-  if (truthy(get(t, 'sendsTo'))) bits.push(`sends to ${pyStr(t.sendsTo)}`);
+  /* A task that runs a command: what it runs and where, who wrote it, when its result wakes, and its latest result. */
+  const command = get(t, 'kind') === 'command';
+  if (command) {
+    bits.push(`runs ${pyStr(or(get(t, 'command'), ''))} in ${pyStr(or(get(t, 'cwd'), ''))} (written by ${pyStr(or(get(t, 'madeCommand'), 'the user'))}), `
+      + `waking ${pyStr(get(t, 'sendsTo') ? 'it' : 'nobody')} ${pyStr(WAKES[get(t, 'wakeWhen')] || 'when it fails')}`);
+    if (truthy(get(t, 'again'))) bits.push(pyStr(t.again));
+    const r = get(t, 'lastResult');
+    if (isDict(r)) {
+      const code = get(r, 'exitCode');
+      bits.push(`last result ${pyStr(or(get(r, 'outcome'), ''))}${Number.isInteger(code) ? `, exit code ${code}` : ''}${truthy(get(r, 'log')) ? `, log ${pyStr(r.log)}` : ''}${truthy(get(r, 'wake')) ? `, its result ${pyStr(r.wake)}` : ''}`);
+    }
+  }
+  if (truthy(get(t, 'sendsTo'))) bits.push(`${command ? 'its result goes to' : 'sends to'} ${pyStr(t.sendsTo)}`);
   bits.push(`made by ${pyStr(or(get(t, 'madeBy'), 'the user'))}`);
   bits.forEach((b, i) => { if (typeof b !== 'string') throw new TypeError(`sequence item ${i}: expected str instance, ${typeName(b)} found`); });
-  return `- ${bits.join('; ')}\n  prompt: ${pySplit(pyStr(or(get(t, 'prompt'), ''))).join(' ')}`;
+  return `- ${bits.join('; ')}\n  ${command ? 'message before the result' : 'prompt'}: ${pySplit(pyStr(or(get(t, 'prompt'), ''))).join(' ')}`;
 }
 
 /* `result` of request() in the words the model is given. */

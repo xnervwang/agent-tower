@@ -29,6 +29,8 @@
  *   tasks/<id>.history/<YYYY-MM>.jsonl the records pushed out of those, one line each, in the file of the UTC month the
  *                                      record ended in (below)
  *   tasks/<id>.running/owner.json      the claim of the run under way: the folder made with mkdir is the claim
+ *   tasks/<id>.approved/, .proposed/   a model's command's files' texts as the user approved them, and as the window
+ *                                      shows them for approval (src/schedules/model-command.js), removed with the task
  *   archive/<id>.json                  { format, writer, task, keys }: the conversations that task `id` started and that
  *                                      are to be archived, `keys` their host keys; kept apart from the task's files so
  *                                      that it outlives the task once the user deletes it, and its records once they are
@@ -226,6 +228,10 @@ function createStore(opts = {}) {
   const runsOf = (id) => path.join(tasks, `${id}.runs`);
   const historyOf = (id) => path.join(tasks, `${id}.history`);
   const runningOf = (id) => path.join(tasks, `${id}.running`);
+  /* The texts of a model's command's files as the user approved them, and as the window shows them for approval
+     (src/schedules/model-command.js saveCopies). */
+  const approvedOf = (id) => path.join(tasks, `${checkId(id)}.approved`);
+  const proposedOf = (id) => path.join(tasks, `${checkId(id)}.proposed`);
   /* The count of records of each month file read, by its path: { size, mtimeMs, count }, good while those stay. */
   const counted = new Map();
   const archive = path.join(root, 'archive');
@@ -473,7 +479,7 @@ function createStore(opts = {}) {
   function remove(id, { keepClaim = false } = {}) {
     checkId(id);
     for (const f of [fileOf(id), stateOf(id)]) { try { fs.unlinkSync(f); } catch (_) { /* none */ } }
-    for (const d of [runsOf(id), historyOf(id), ...(keepClaim ? [] : [runningOf(id)])]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) { /* left */ } }
+    for (const d of [runsOf(id), historyOf(id), approvedOf(id), proposedOf(id), ...(keepClaim ? [] : [runningOf(id)])]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (_) { /* left */ } }
     for (const f of [...counted.keys()]) if (path.dirname(f) === historyOf(id)) counted.delete(f);
   }
 
@@ -563,7 +569,7 @@ function createStore(opts = {}) {
   }
 
   return { root, tasks, ready, enabled, ids, task, state, putTask, putState, runs, runsOfSlot, putRun, prune, capLogs, history, remove, claim, claimOf, heartbeat, release, takeOver,
-    archiveDue, putArchive, addArchive, tempsAll, putTemps, paths: { fileOf, stateOf, runsOf, historyOf, runningOf, archiveOf, tempsOf } };
+    archiveDue, putArchive, addArchive, tempsAll, putTemps, paths: { fileOf, stateOf, runsOf, historyOf, runningOf, archiveOf, tempsOf, approvedOf, proposedOf } };
 }
 
 module.exports = { createStore, readJson, writeJson, safeDir, RUNS_KEPT, LOGS_MAX, REMOVE_DAYS, HISTORY_PAGE, ID_RE, TEMP_MINUTES };

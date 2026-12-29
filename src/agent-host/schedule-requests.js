@@ -35,8 +35,14 @@
  *   create   name, prompt, one of every_minutes, cron and at (YYYY-MM-DDTHH:MM in tz), tz, catch_up,
  *            expires_in_days (more than 0, at most MAX_DAYS; seven when left out), max_run_minutes; and where it sends:
  *            to (a conversation's key, <source id>:<session id>, as the messages list gives it), or new_in (an absolute
- *            folder) with agent (a source id or engine id; the asking conversation's when left out) and temporary
- *   update   id, revision (the current one when left out), and any of create's: to or new_in sends it elsewhere
+ *            folder) with agent (a source id or engine id; the asking conversation's when left out) and temporary;
+ *            command for a task that runs one (the path of a script file, then plain arguments,
+ *            src/schedules/model-command.js) and wakes where it sends with its result, prompt then the message the
+ *            result comes after, with cwd (an absolute folder, this conversation's or one in it; this conversation's
+ *            when left out), timeout_minutes (1 to 1,440, 30 when left out) and wake_when (failure, output or always,
+ *            failure when left out), which the host checks (deps.commandFor)
+ *   update   id, revision (the current one when left out), and any of create's: to or new_in sends it elsewhere;
+ *            command, cwd, timeout_minutes and wake_when only of a task that runs a command
  *   delete   id: the scheduler removes a task the caller made ({ outcome: 'deleted' }) and stops one that only sends to
  *            it ({ outcome: 'stopped', status, waitsForUser }: true while it waits for the user to delete it or keep it)
  *   list     nothing
@@ -69,7 +75,10 @@ const DAY_MS = 24 * 3600e3;
 const SCHEDULE_PARAMS = Object.freeze(['every_minutes', 'cron', 'at']);
 /* The parameters that say where a task sends (aimOf()). */
 const TARGET_PARAMS = Object.freeze(['to', 'new_in', 'agent', 'temporary']);
-const TASK_PARAMS = Object.freeze(['name', 'prompt', ...SCHEDULE_PARAMS, 'tz', 'catch_up', 'expires_in_days', 'max_run_minutes', ...TARGET_PARAMS]);
+/* The parameters of a task that runs a command. */
+const COMMAND_PARAMS = Object.freeze(['command', 'cwd', 'timeout_minutes', 'wake_when']);
+const WAKE_WHEN = Object.freeze(['failure', 'output', 'always']);
+const TASK_PARAMS = Object.freeze(['name', 'prompt', ...SCHEDULE_PARAMS, 'tz', 'catch_up', 'expires_in_days', 'max_run_minutes', ...TARGET_PARAMS, ...COMMAND_PARAMS]);
 const PARAMS = Object.freeze({ create: TASK_PARAMS, update: Object.freeze(['id', 'revision', ...TASK_PARAMS]), delete: Object.freeze(['id']), list: Object.freeze([]) });
 const PROMPT_SHOWN = 300;
 
@@ -112,6 +121,27 @@ function fieldsOf(call, op, { now, zone }) {
     out.expiresAt = now() + Math.round(d * DAY_MS);
   }
   if (given(call, 'max_run_minutes')) out.maxRunMinutes = call.max_run_minutes;
+  /* A task that runs a command: its line, folder and time limit (out.command, which the host fills in), and when its
+     result wakes. */
+  const parts = COMMAND_PARAMS.filter((k) => k !== 'command' && given(call, k));
+  if (op === 'create' && !given(call, 'command') && parts.length) return { refused: `command: ${parts.join(', ')} go with command, for a task that runs one` };
+  if (given(call, 'command')) {
+    if (typeof call.command !== 'string') return { refused: 'command: it is text, the path of a script file then plain arguments' };
+    out.command = { line: call.command };
+    if (op === 'create') out.kind = 'command';
+  }
+  if (given(call, 'cwd')) {
+    if (typeof call.cwd !== 'string' || !path.isAbsolute(call.cwd.trim())) return { refused: 'cwd: it is the absolute path of a folder, this conversation\'s or one in it' };
+    out.command = Object.assign(out.command || {}, { cwd: call.cwd.trim() });
+  }
+  if (given(call, 'timeout_minutes')) {
+    if (!Number.isInteger(call.timeout_minutes) || call.timeout_minutes < 1 || call.timeout_minutes > 1440) return { refused: 'timeout_minutes: it is a whole number of minutes from 1 to 1440' };
+    out.command = Object.assign(out.command || {}, { timeoutMinutes: call.timeout_minutes });
+  }
+  if (given(call, 'wake_when')) {
+    if (!WAKE_WHEN.includes(call.wake_when)) return { refused: `wake_when: it is one of ${WAKE_WHEN.join(', ')}` };
+    out.wake = { when: call.wake_when };
+  }
   if (op === 'create') {
     if (!('name' in out)) return { refused: 'name: a task needs its name' };
     if (!('prompt' in out)) return { refused: 'prompt: a task needs its prompt' };
@@ -182,12 +212,27 @@ function shownTask(item, caller) {
     approval: approved ? 'approved' : String((t.approval && t.approval.state) || 'pending'),
     madeBy: by.kind === 'model' ? conversationText(by.key, by.title, caller) : 'the user',
     sendsTo: targetText(t.target, caller),
-    ...(t.kind === 'command' ? { kind: 'command', wakeWhen: String((t.wake && t.wake.when) || '') } : {}),
+    ...(t.kind === 'command' ? commandShown(t, item) : {}),
     schedule: scheduleText(t.schedule), tz: t.tz || '', catchUp: t.catchUp !== false,
     prompt: String(t.prompt || '').length > PROMPT_SHOWN ? `${String(t.prompt).slice(0, PROMPT_SHOWN - 1)}…` : String(t.prompt || ''),
     next: Array.isArray(item.next) && item.next[0] ? iso(item.next[0].at) : null,
     expiresAt: iso(t.expiresAt),
     lastRun: s.lastRun && s.lastRun.outcome ? { outcome: s.lastRun.outcome, at: iso(s.lastRun.at) } : null,
+  };
+}
+
+/* What the tools say of a task that runs a command, beside what they say of every task: its command, folder and time
+   limit, when its result wakes, whether its command waits for the user's approval of its files again (`again`), and its
+   latest run's exit code, log and what became of its result. */
+function commandShown(t, item) {
+  const c = t.command || {};
+  const last = (Array.isArray(item.lastRuns) ? item.lastRuns : []).find((r) => r && r.outcome !== 'dispatched') || null;
+  return {
+    kind: 'command', command: String(c.line || ''), cwd: String(c.cwd || ''), timeoutMinutes: Number(c.timeoutMinutes) || 0, wakeWhen: String((t.wake && t.wake.when) || ''),
+    madeCommand: c.origin === 'model' ? 'a model' : 'the user',
+    ...(t.approval && t.approval.again === true && t.approval.state === 'pending' ? { again: 'its files changed since the user approved them; it waits for the user\'s approval again' } : {}),
+    lastResult: last ? { outcome: last.outcome, exitCode: last.command && Number.isInteger(last.command.exitCode) ? last.command.exitCode : null,
+      log: last.command && last.command.log && !last.command.logGone ? String(last.command.log) : null, wake: last.wake && last.wake.state ? String(last.wake.state) : null } : null,
   };
 }
 
@@ -209,6 +254,11 @@ function listedTasks(items, caller) {
  *                        the permission mode and folder trust it keeps for it, and `unasked` true for new conversations
  *                        that would run every tool without asking), or { refused }
  *   enabled()            whether the windows' switch of the scheduled tasks is on
+ *   commandFor(given, caller, conversation, before)   Promise of the command of a task that runs one: `given` the
+ *                        parameters' { line, cwd, timeoutMinutes } as far as they go, `before` the task's command when
+ *                        it changes one; { command, trust } (trust that of its folder), or { refused }
+ *   remove(args, by)     the delete, the scheduler's remove() by default: the host stops a command of a task the
+ *                        caller made before it goes
  *   now(), log(line), pollMs, sweepMs
  */
 function createScheduleRequests(deps) {
@@ -240,7 +290,7 @@ function createScheduleRequests(deps) {
     }
     if (op === 'delete') {
       if (Object.keys(call).some((k) => k !== 'thread' && k !== 'id' && given(call, k))) return refused('unknown: delete takes only id');
-      const r = s.remove({ id: String(call.id || '') }, by);
+      const r = await (typeof deps.remove === 'function' ? deps.remove({ id: String(call.id || '') }, by) : s.remove({ id: String(call.id || '') }, by));
       if (r.refused) return refused(r.refused);
       if (r.deleted) return { outcome: 'deleted', id: String(call.id) };
       return { outcome: 'stopped', id: String(call.id), status: r.state ? r.state.status : '', waitsForUser: r.waitsForUser === true };
@@ -257,16 +307,33 @@ function createScheduleRequests(deps) {
       try { found = typeof deps.targetFor === 'function' ? await deps.targetFor(aim, caller, conv) : { refused: 'target: this host sends a task only to the conversation that asked' }; } catch (e) { found = { refused: `target: ${(e && e.message) || e}` }; }
       if (!found || found.refused) return refused((found && found.refused) || 'target: the host found none');
     }
-    const at = found ? Object.assign({}, by, { permission: String(found.permission || '') }, found.trust ? { trust: found.trust } : {}, found.unasked === true ? { unasked: true } : {}) : by;
+    let at = found ? Object.assign({}, by, { permission: String(found.permission || '') }, found.trust ? { trust: found.trust } : {}, found.unasked === true ? { unasked: true } : {}) : by;
+    const id = String(call.id || '');
+    const before = op === 'update' ? (s.list({}, by).tasks || []).find((x) => x.task && x.task.id === id) : null;
+    if (op === 'update' && !before) return refused('there is no such task');
+    /* A task that runs a command: the host's command, the trust of its folder, and whether the conversation its result
+       wakes runs every tool without asking, for the user's approval to say so. */
+    const command = fields.kind === 'command' || (op === 'update' && before.task.kind === 'command');
+    if (op === 'update' && before.task.kind !== 'command' && ('command' in fields || 'wake' in fields)) return refused('kind-fixed: a task keeps its type; make a new task to change it');
+    if (command && (op === 'create' || 'command' in fields)) {
+      let c = null;
+      try { c = typeof deps.commandFor === 'function' ? await deps.commandFor(fields.command || {}, caller, conv, before ? before.task.command : null) : { refused: 'command-unsupported: this host runs no command a model asks for' }; } catch (e) { c = { refused: `command: ${(e && e.message) || e}` }; }
+      if (!c || c.refused) return refused((c && c.refused) || 'command: the host found none');
+      fields.command = c.command;
+      at = Object.assign({}, at, c.trust ? { trust: c.trust } : {});
+    }
+    if (command) {
+      const t = found ? found.target : before ? before.task.target : { kind: 'conversation', key: caller };
+      const mode = String(found ? found.permission || '' : at.permission || '');
+      const engine = String((t && (t.engine || String(t.key || '').split(':')[0])) || '');
+      if (t && t.kind === 'conversation' && mode && require('../schedules/permission').wider(engine, mode, '')) at = Object.assign({}, at, { unasked: true });
+    }
     if (op === 'create') {
       const [engine, sessionId] = [caller.slice(0, caller.indexOf(':')), caller.slice(caller.indexOf(':') + 1)];
       const target = found ? found.target : { kind: 'conversation', key: caller, engine, sessionId, cwd: String(conv.cwd || ''), ...(conv.title ? { title: String(conv.title) } : {}) };
       const r = s.create({ task: Object.assign(fields, { target }) }, at);
       return r.refused ? refused(r.refused) : { outcome: 'submitted', id: r.id, name: fields.name, revision: 1 };
     }
-    const id = String(call.id || '');
-    const before = (s.list({}, by).tasks || []).find((x) => x.task && x.task.id === id);
-    if (!before) return refused('there is no such task');
     if (given(call, 'revision') && !Number.isInteger(call.revision)) return refused('revision: it is the whole number schedule_list gives');
     const revision = given(call, 'revision') ? call.revision : before.task.revision;
     const r = s.update({ id, revision, patch: found ? Object.assign(fields, { target: found.target }) : fields }, at);
@@ -377,4 +444,4 @@ function createScheduleRequests(deps) {
   };
 }
 
-module.exports = { createScheduleRequests, fieldsOf, aimOf, shownTask, targetText, conversationText, listedTasks, scheduleText, FORMAT, OPS, PARAMS, MAX_AGE_MS, LEFT_MS, MAX_DAYS };
+module.exports = { createScheduleRequests, fieldsOf, aimOf, shownTask, commandShown, targetText, conversationText, listedTasks, scheduleText, FORMAT, OPS, PARAMS, COMMAND_PARAMS, MAX_AGE_MS, LEFT_MS, MAX_DAYS };

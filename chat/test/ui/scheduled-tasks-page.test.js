@@ -347,3 +347,35 @@ test("a card of a task that runs a command and wakes this conversation names its
   const plain = ST.mapItems([row()], { el, metaParts, acting: new Set() })[0];
   assert.equal(plain.find(has('map-sched-cmd')), null, 'a prompt task has no such line');
 });
+
+test("the card of a model's command task shows what runs, each part as given, its folder, files and whole script, with Approve greyed out until they were read", () => {
+  const dock = el('div', 'dock');
+  const form = el('form', 'form');
+  dock.append(form);
+  const posted = [];
+  const part = ST.create({ api: { postMessage: (m) => posted.push(m) }, el, dock, form, joined: [] });
+  const SCRIPT = '#!/bin/sh\nmake check "$@"\n';
+  const command = { ready: true, error: '', shell: false, runs: ['/usr/bin/bash', '/w/project/check.sh', '--since', '1d'], cwd: '/w/project', timeout: '30 minutes', when: 'when it fails',
+    quiet: 'A run that succeeds wakes nobody; you see it only in the Scheduled tasks view.', files: ['/w/project/check.sh: 28 bytes, changed 2026-12-28 10:00 UTC, SHA-256 0123456789ab…', '/usr/bin/bash: a file of the system, kept by its path'],
+    script: SCRIPT, changes: [], notes: ['You approve this script and its program as they are now.'], again: false };
+  const ask = { id: 'c7c7c7c7c7c7', revision: 1, name: 'Nightly check', prompt: 'The check failed. Find the cause.', made: 'made', by: { title: '', self: true },
+    schedule: 'Every day at 06:00', zone: 'UTC', next: ['Mon, Dec 21, 06:00 UTC'], local: [], localZone: '', target: 'This conversation',
+    catchUp: true, whenClosed: true, expires: 'Mon, Dec 28, 06:00 UTC', permission: '', mode: { value: '', skip: false }, runsWith: '', allowed: '', warning: '', command };
+  part.onMessage({ type: 'scheduling', on: true, asks: [ask] });
+  const box = () => dock.find(has('task-ask'));
+  const facts = () => box().all(has('task-ask-fact')).map((f) => [f.find(has('task-ask-key')).textContent, f.find(has('task-ask-val')).textContent]);
+  const keys = facts().map(([k]) => k);
+  assert.deepEqual(keys.slice(2, 8), ['Runs, each part as given', 'Folder', 'Time limit', 'Its files', 'Its result goes to', 'Wakes it'], `what runs and where first, then where its result goes: ${keys}`);
+  const argv = box().find(has('task-ask-argv'));
+  assert.deepEqual(argv.children.map((c) => c.textContent), command.runs, 'each part of what runs on a line of its own');
+  const script = box().all(has('task-ask-script'));
+  assert.deepEqual([script.length, script[0].textContent, script[0].tagName], [1, SCRIPT, 'PRE'], 'the script whole, as it is');
+  assert.ok(box().all(has('task-ask-note')).some((n) => n.textContent.startsWith('You approve this script')), 'with the notes on what the approval holds');
+  assert.equal(box().find(has('task-ask-approve')).disabled, false, 'read, it can be approved');
+  part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 2, command: { ...command, ready: false, runs: [], files: [], script: '' } }] });
+  const wait = box();
+  assert.deepEqual([wait.find(has('task-ask-approve')).disabled, facts().find(([k]) => k === 'Command')[1]], [true, 'Reading its command and its files…'], 'not read yet, Approve is greyed out');
+  part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 3, command: { ...command, again: true, changes: ['/w/project/check.sh:', '- make check', '+ make check --all'] } }] });
+  assert.equal(box().find(has('task-ask-title')).textContent, 'Approve the scheduled task "Nightly check" again? Its script changed.', 'waiting again, its title says its script changed');
+  assert.equal(box().all(has('task-ask-changes'))[0].textContent, '/w/project/check.sh:\n- make check\n+ make check --all', 'and it shows what changed');
+});

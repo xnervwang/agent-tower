@@ -20,10 +20,16 @@
  *      _SLOT, _CATCH_UP and _LOG added; on Windows each name once whatever its case. One that cannot be had fails the
  *      run: env-failed for the login shell's, registry-failed for the registry's.
  *   3. The files the command names, fingerprinted (src/schedules/command-files.js), so that the record says when they
- *      changed since the run before; nothing is held back for it.
+ *      changed since the run before; nothing is held back for it. A model's command (command.origin 'model',
+ *      src/schedules/model-command.js) is held to the files its approval names: their fingerprint now that differs from
+ *      the approved one (approval.fingerprint) skips the run, script-changed, before anything starts; once the run has
+ *      ended, here or in a host that took it on, it is taken again, and one that differs then says so in the result
+ *      (command.scriptChanged), which wakes nobody. Either makes the task wait for the user's approval again.
  *   4. The claim's owner.json gets kind, nonce, gen and the log's path; the keeper is copied by its hash and started
  *      with this host's Node, detached, told what to run on its standard input, and let go of; owner.json gets its pid.
- *      The shell: /bin/sh -c on Linux and macOS, the system folder's cmd.exe /d /s /c on Windows, the command as given.
+ *      The shell: /bin/sh -c on Linux and macOS, the system folder's cmd.exe /d /s /c on Windows, the command as given;
+ *      a model's command goes through no shell: the program its approval pinned (command.program) is started with its
+ *      script and the command's arguments (model-command.js argvOf).
  *   5. Waits for the result file, looking every pollMs; every checkMs it looks whether the keeper still runs and
  *      whether its heartbeat moved. A keeper gone with no result is a run whose end is not known (keeper-gone), and
  *      what it left running is stopped where it can be told to be the run's; a keeper that still runs whose heartbeat
@@ -59,6 +65,7 @@ const path = require('path');
 const { readJson } = require('../schedules/store');
 const { fromRun } = require('../schedules/command-output');
 const commandFiles = require('../schedules/command-files');
+const modelCommand = require('../schedules/model-command');
 const { sameFolder } = require('./folder-key');
 
 const POLL_MS = 1000;
@@ -179,6 +186,42 @@ function createCommands(deps = {}) {
     const r = await loginRead;
     return r && r.ok ? { env: r.env, source: 'login-shell' } : { error: `env-failed: ${r ? `${r.reason}: ${r.detail || ''}` : 'no answer'}` };
   }
+  /* The environment whose PATH finds the program a model's script names with #!/usr/bin/env: the login shell's, else
+     that of a window with the folder open; { env, from }, or { error }. */
+  async function pathEnv(cwd) {
+    if (platform !== 'win32') {
+      if (!loginRead) loginRead = Promise.resolve().then(() => (deps.loginEnv || (() => require('./login-env').read()))()).then((r) => { if (!r || !r.ok) loginRead = null; return r; }, () => { loginRead = null; return null; });
+      const r = await loginRead;
+      if (r && r.ok) return { env: r.env, from: 'login-shell' };
+    }
+    const b = await baseEnv(cwd);
+    return b.error ? b : { env: b.env, from: b.source };
+  }
+  /* A model's command's program, fingerprint and file texts now, as its approval would take them, or { refused }. */
+  async function proposalOf(command) {
+    const e = await pathEnv(String((command && command.cwd) || ''));
+    if (e.error) return { refused: e.error };
+    return modelCommand.proposalOf(command, { platform, env: e.env, envFrom: e.from });
+  }
+  /* For a model's command `t`, how its files differ from those its approval named, '' when they do not, `program` and
+     `args` what it runs; for another, null. */
+  function filesNow(task) {
+    const t = task.command || {};
+    if (t.origin !== 'model') return null;
+    const shape = modelCommand.shapeOf(t.line, { platform });
+    const was = task.approval && Array.isArray(task.approval.fingerprint) ? task.approval.fingerprint : null;
+    if (shape.refused || !t.program || !was) return { change: 'it was not approved with its files', program: null, args: [] };
+    const f = modelCommand.fingerprintOf(modelCommand.filesOf(t.program, shape.args, t.cwd, { platform }), { platform });
+    if (f.refused) return { change: String(f.refused).replace(/^command-files: /, ''), program: t.program, args: shape.args };
+    return { change: modelCommand.changeOf(was, f.fingerprint), program: t.program, args: shape.args, fingerprint: f.fingerprint };
+  }
+  /* Result `res` of a model's command's run, with how its files changed during it. */
+  function afterRun(task, res) {
+    if (!res || res.lost || !task.command || task.command.origin !== 'model' || !res.command) return res;
+    const f = filesNow(task);
+    if (f && f.change) { res.command.scriptChanged = f.change; say(`task ${task.id}: its files changed while it ran: ${f.change}`); }
+    return res;
+  }
   async function envFor(task, run, log) {
     const b = await baseEnv(String(task.command.cwd || ''));
     if (b.error) return b;
@@ -290,12 +333,17 @@ function createCommands(deps = {}) {
     const log = path.join(store.paths.runsOf(task.id), `${run.slot}-${run.n}.log`);
     const e = await envFor(task, run, log);
     if (e.error) return { outcome: 'failed', reason: e.error.slice(0, 300), command: { env: '', log: '', logGone: true } };
+    /* A model's command runs only with the files the user approved. */
+    const held = filesNow(task);
+    if (held && held.change) return { outcome: 'skipped', reason: `script-changed: ${held.change}`.slice(0, 300) };
     let fingerprint = null;
-    try { fingerprint = commandFiles.fingerprintOf(commandFiles.filesOf(t.line, { cwd, env: e.env, platform })); } catch (_) { fingerprint = null; }
+    if (held) fingerprint = held.fingerprint.map((f) => ({ path: f.real, real: f.real, size: f.size, sha256: f.sha256 }));
+    else { try { fingerprint = commandFiles.fingerprintOf(commandFiles.filesOf(t.line, { cwd, env: e.env, platform })); } catch (_) { fingerprint = null; } }
     const fp = fingerprint ? { files: fingerprint, changed: !!run.previousFingerprint && !commandFiles.sameFingerprint(run.previousFingerprint, fingerprint) } : null;
     Object.assign(owner, { kind: 'command', nonce: crypto.randomBytes(12).toString('hex'), gen: 1, log, env: e.source });
     store.heartbeat(task.id, owner);
-    const spec = Object.assign({ format: 1, runId: run.runId, nonce: owner.nonce, log, cwd, env: e.env, timeoutMs: Math.max(1, Number(t.timeoutMinutes) || 30) * 60e3 }, shellOf(t.line, { platform }));
+    const spec = Object.assign({ format: 1, runId: run.runId, nonce: owner.nonce, log, cwd, env: e.env, timeoutMs: Math.max(1, Number(t.timeoutMinutes) || 30) * 60e3 },
+      held ? modelCommand.argvOf(held.program, held.args, platform) : shellOf(t.line, { platform }));
     let child;
     try {
       if (!keeperScript) keeperScript = installKeeper(deps.d);
@@ -308,7 +356,7 @@ function createCommands(deps = {}) {
     owner.keeperStart = owner.keeperPid ? procStart(owner.keeperPid) : null;
     store.heartbeat(task.id, owner);
     say(`task ${task.id}: started the keeper of ${run.runId}${owner.keeperPid ? ` (process ${owner.keeperPid})` : ''} with the environment of ${e.source}`);
-    return watch(task, owner, { env: e.source, fingerprint: fp });
+    return afterRun(task, await watch(task, owner, { env: e.source, fingerprint: fp }));
   }
 
   /* A run an earlier host left in task `task`'s claim, whose owner.json is `o`; `owner` the object the core keeps as
@@ -323,7 +371,7 @@ function createCommands(deps = {}) {
       return ours(id, owner);
     };
     const r0 = resultOf(id, base);
-    if (r0) { if (!take()) return { lost: true }; return finish(task, owner, r0, { env: base.env }); }
+    if (r0) { if (!take()) return { lost: true }; return afterRun(task, finish(task, owner, r0, { env: base.env })); }
     let meta = readJson(file(id, 'keeper.json'));
     if (!meta && Number(base.keeperPid) > 0) {
       for (let waited = 0; waited < startGraceMs && !meta; waited += pollMs) { await sleep(pollMs); meta = readJson(file(id, 'keeper.json')); }
@@ -342,12 +390,12 @@ function createCommands(deps = {}) {
     if (!running) {
       const r1 = resultOf(id, base);
       if (!take()) return { lost: true };
-      if (r1) return finish(task, owner, r1, { env: base.env });
+      if (r1) return afterRun(task, finish(task, owner, r1, { env: base.env }));
       return finish(task, owner, null, { env: base.env, left: clean(meta) });
     }
     if (!take()) return { lost: true };
     say(`task ${id}: took on the run ${base.runId} an earlier host left under way`);
-    return watch(task, owner, { env: base.env });
+    return afterRun(task, await watch(task, owner, { env: base.env }));
   }
 
   /* Asks the keeper of task `id`'s run under way to stop; the run's id, '' when none is watched here. */
@@ -376,7 +424,7 @@ function createCommands(deps = {}) {
     }
   }
 
-  return { run, adopt, stop, sweep, envFor, watched: () => [...watched.keys()], runIdOf: (id) => (watched.get(id) || {}).runId || '' };
+  return { run, adopt, stop, sweep, envFor, pathEnv, proposalOf, watched: () => [...watched.keys()], runIdOf: (id) => (watched.get(id) || {}).runId || '' };
 }
 
 /* Asks the keeper of every command task's run under way in the host's folder `base` to stop, for `reason`, without a

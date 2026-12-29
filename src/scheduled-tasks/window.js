@@ -108,7 +108,9 @@ const summary = require('./summary');
 const enabledFile = require('./enabled');
 const { createClient } = require('./client');
 const { machineId } = require('./from-core');
+const crypto = require('crypto');
 const pagePart = require('./page');
+const approvalPart = require('./approval');
 const { langOf } = require('./text');
 const historyPart = require('./history');
 const noticeTime = require('../notice-time');
@@ -477,6 +479,7 @@ function create(deps) {
       const m = paint();
       if (host.state === 'ok') {
         keepTitles();
+        readViews();
         if (await markShown(m)) again = true;
         if (!told) { told = true; await tell(); }
         if (entryDue || (needed() && consentOf() === null && !asked)) reviewEntry();
@@ -644,11 +647,60 @@ function create(deps) {
     await refresh();
   }
 
+  /* ── A command task's approval ── */
+  /* What its approval shows, by task: { revision, again, view }, read from the host (schedules.commandView) for each
+     command task that waits for approval, for its card and its dialog. */
+  const commandViews = new Map();
+  const viewing = new Set();
+  function readViews() {
+    if (!list || !Array.isArray(list.tasks)) return;
+    const waiting = new Set();
+    for (const x of list.tasks) {
+      const t = x && x.task;
+      if (!t || t.kind !== 'command' || !pagePart.waitsForApproval(t, x.state)) continue;
+      waiting.add(t.id);
+      const had = commandViews.get(t.id);
+      const again = !!(t.approval && t.approval.again === true);
+      if ((had && had.revision === t.revision && had.again === again) || viewing.has(t.id)) continue;
+      viewing.add(t.id);
+      Promise.resolve(ask().commandView(t.id)).then((v) => {
+        if (v && v.id === t.id) { commandViews.set(t.id, { revision: v.revision, again: v.again === true, view: v }); tellPages(); }
+      }).catch(() => {}).finally(() => viewing.delete(t.id));
+    }
+    for (const id of [...commandViews.keys()]) if (!waiting.has(id)) commandViews.delete(id);
+  }
+  /* What the window showed of command task `id` at `revision`, for its approval: { command, fingerprint }, or null. */
+  const shownOf = (id, revision) => {
+    const v = (commandViews.get(id) || {}).view;
+    if (!v || v.revision !== revision || v.error) return null;
+    return Object.assign({ command: v.hash }, v.key ? { fingerprint: v.key } : {});
+  };
+  /* Text a command's approval opens, read-only: its script, or what changed in it. */
+  const texts = new Map();
+  let provider = null;
+  const SCHEME = 'agent-tower-approval';
+  async function openText(name, text, language) {
+    try {
+      if (!provider && vscode.workspace && typeof vscode.workspace.registerTextDocumentContentProvider === 'function') {
+        provider = vscode.workspace.registerTextDocumentContentProvider(SCHEME, { provideTextDocumentContent: (uri) => texts.get(uri.toString()) || '' });
+      }
+      if (provider && vscode.Uri && typeof vscode.Uri.from === 'function') {
+        const uri = vscode.Uri.from({ scheme: SCHEME, path: `/${name}`, query: crypto.randomBytes(4).toString('hex') });
+        texts.set(uri.toString(), text);
+        const doc = await vscode.workspace.openTextDocument(uri);
+        await vscode.window.showTextDocument(doc, { preview: true });
+        return;
+      }
+      const doc = await vscode.workspace.openTextDocument(Object.assign({ content: text }, language ? { language } : {}));
+      await vscode.window.showTextDocument(doc, { preview: true });
+    } catch (e) { say(`scheduled tasks: opening ${name}: ${(e && e.message) || e}`); }
+  }
+
   /* What the approval dialog says a task does: where it sends (view.js targetText), and for a task that starts a new
      conversation each time what those run with and may run without asking (newRunText), its times, its end, the
      conversation that asked for it (askerText), its revision and its prompt; first, apart from the rest, that its new
      conversations run every tool without asking, where they do (unaskedWarning). */
-  function approvalText(item) {
+  function approvalText(item, facts) {
     const t = item.task || {}, s = t.schedule || {};
     const when = s.type === 'every' ? `every ${s.minutes} minutes` : s.type === 'cron' ? `cron "${s.cron}"` : s.type === 'at' ? `once, at ${s.at}` : String(s.type || '');
     const k = t.createdBy && typeof t.createdBy.key === 'string' ? t.createdBy.key : '', i = k.indexOf(':');
@@ -657,11 +709,42 @@ function create(deps) {
     const fresh = !!t.target && t.target.kind === 'new';
     const run = fresh ? viewPart.newRunText(t) : null;
     const warning = viewPart.unaskedWarning(t);
-    return [...(warning ? [warning, ''] : []), `Sends to: ${t.target ? targetName(t.target) : 'a conversation'}`, ...(run ? [`Runs with: ${run.runsWith}`, `Allowed without asking: ${run.allowed}`] : []),
-      `When: ${when}, in ${t.tz || 'UTC'}`, `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', 'Prompt:', String(t.prompt || '')].join('\n');
+    /* A command task: what runs and its files first, then where its result goes, and its message before the result. */
+    const cmd = facts ? [...approvalPart.dialogLines(facts), ''] : [];
+    return [...(warning ? [warning, ''] : []), ...cmd, `${facts ? 'Its result goes to' : 'Sends to'}: ${t.target ? targetName(t.target) : 'a conversation'}`, ...(run ? [`Runs with: ${run.runsWith}`, `Allowed without asking: ${run.allowed}`] : []),
+      `When: ${when}, in ${t.tz || 'UTC'}`, `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', facts ? 'Message before the result:' : 'Prompt:', String(t.prompt || '')].join('\n');
+  }
+  /* The approval of a command task: the dialog shows what the host's command view says now, with its script and what
+     changed in it to open, and the approval names what it showed. */
+  async function decideCommand(item, name) {
+    const t = item.task;
+    for (let tries = 0; tries < 3; tries++) {
+      const v = await ask().commandView(t.id);
+      if (!v || !v.id) {
+        noticeTime.warning(vscode, `${name} was not approved: ${v && v.refused ? require('./words').reasonText(v.refused) : v && v.gone ? 'the background process is not running' : v && v.unsupported ? 'the background process runs an earlier build of Agent Tower' : (v && v.failed) || 'no answer'}.`);
+        return;
+      }
+      commandViews.set(t.id, { revision: v.revision, again: v.again === true, view: v });
+      const facts = approvalPart.factsOf(t, v, { platform });
+      if (facts.error) { noticeTime.warning(vscode, `${name} cannot be approved now: ${require('./words').reasonText(facts.error)}.`); return; }
+      const extra = [...(facts.script ? ['Show Script'] : []), ...(facts.changes.length ? ['Show Changes'] : [])];
+      const title = facts.again ? `Approve the scheduled task ${name} again? Its script changed.` : `Approve the scheduled task ${name}?`;
+      const pick = await vscode.window.showWarningMessage(title, { modal: true, detail: approvalText(item, facts) }, 'Approve', ...extra);
+      if (pick === 'Show Script') { await openText(require('path').basename(String((v.program && v.program.script) || 'script')), facts.script); continue; }
+      if (pick === 'Show Changes') { await openText('changes.diff', facts.changes.join('\n'), 'diff'); continue; }
+      if (pick !== 'Approve') return;
+      const r = await ask().approve(t.id, t.revision, Object.assign({ command: v.hash }, v.key ? { fingerprint: v.key } : {}));
+      if (r && Number.isInteger(r.conflict) && r.conflict === t.revision) { noticeTime.info(vscode, `${name}: its files changed while you looked at them; here they are again.`); continue; }
+      const failed = !r ? 'no answer' : r.conflict !== undefined ? 'it changed after the list was read; look at it again'
+        : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background process is not running'
+          : r.unsupported ? 'the background process runs an earlier build of Agent Tower' : r.failed || '';
+      if (failed) noticeTime.warning(vscode, `${name} was not approved: ${failed}.`);
+      return;
+    }
   }
   async function decide(item, approve) {
     const name = require('./words').labelOf(item.task.name, item.number);
+    if (approve && item.task.kind === 'command') { await decideCommand(item, name); await refresh(); return; }
     const yes = approve ? 'Approve' : 'Reject';
     /* A task whose new conversations run every tool without asking is approved from a warning, which says so first. */
     const shown = approve && viewPart.unaskedWarning(item.task) ? 'showWarningMessage' : 'showInformationMessage';
@@ -708,7 +791,7 @@ function create(deps) {
 
   /* ── The chat pages ── */
   const pageOf = (key) => pagePart.pageOf(on() ? list : null, key, { on: on(), now: now(), machine, trusted: trusted(), background: background(), host, titleOf,
-    readerZone: readerZone(), lang: lang() });
+    readerZone: readerZone(), lang: lang(), views: (id) => (commandViews.get(id) || {}).view || null, platform });
   const ANSWERED = Object.freeze({ approve: 'approved', reject: 'rejected' });
   async function pageAct(id, action, revision) {
     if (closed || !on() || typeof id !== 'string' || !itemOf(id)) return false;
@@ -716,7 +799,12 @@ function create(deps) {
     if (Object.prototype.hasOwnProperty.call(ANSWERED, action)) {
       if (!Number.isInteger(revision)) return false;
       if (!trusted()) { noticeTime.info(vscode, 'Trust this workspace to approve or reject a scheduled task.'); return false; }
-      const r = await ask()[action](id, revision);
+      /* A command task's card shows what the host's command view said; its approval names that. */
+      const command = action === 'approve' && itemOf(id).task.kind === 'command';
+      const shown = command ? shownOf(id, revision) : null;
+      if (command && !shown) { noticeTime.warning(vscode, `${name} was not approved: its command and files have not been read yet; look at its card again.`); readViews(); return false; }
+      const r = await (command ? ask().approve(id, revision, shown) : ask()[action](id, revision));
+      if (command && r && r.conflict !== undefined) commandViews.delete(id);
       const done = !!r && !!r.state && typeof r.state === 'object';
       if (!done) {
         const why = !r ? 'no answer' : Number.isInteger(r.conflict) ? 'it changed after its card was drawn; look at its card again'

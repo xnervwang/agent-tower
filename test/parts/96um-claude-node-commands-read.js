@@ -47,7 +47,8 @@ module.exports = async ({ eq, root }) => {
   const send = blocks(skill('messages'), 'sh').map(fill).find((b) => b.includes('message.js send'));
   eq(S.messageSends(send.replace('<key>', 'claude:' + ID).replace('<the message>', 'Hello'), 'posix'), [{ to: 'claude:' + ID, text: 'Hello' }], 'the messages skill\'s send is read');
   const sched = blocks(skill('schedules'), 'sh').map(fill)[0];
-  eq(schedule.commandCalls(sched, 'posix').map((c) => c.op), ['create', 'list', 'update', 'delete'], 'the schedules skill\'s commands are read');
+  eq(schedule.commandCalls(sched, 'posix').map((c) => [c.op, (c.call && c.call.command) || '']),
+    [['create', ''], ['create', './scripts/check.sh --since 1d'], ['list', ''], ['update', ''], ['delete', '']], 'the schedules skill\'s commands are read, the one that asks for a command task with its command');
   const rename = blocks(skill('retitle'), 'bash').map(fill)[0];
   eq(retitle.commandCalls(rename, 'posix').map((c) => c.title), ['New title'], 'the retitle skill\'s command is read');
   const relay = fill(skill('supervisor')).split('\n').find((l) => /steward-relay\.js <session id> <<'EOF'/.test(l)).trim();
