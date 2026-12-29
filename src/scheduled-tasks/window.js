@@ -299,7 +299,7 @@ function create(deps) {
     return pick === yes;
   };
   const forms = formPart.createForms({ vscode, client: { create: (t) => ask().create(t), update: (...a) => ask().update(...a) },
-    choices: () => formPart.choicesOf(allRows(), { folders: folders(), engineOf }), readerZone, now, say,
+    choices: () => formPart.choicesOf(allRows(), { folders: folders(), engineOf, platform }), readerZone, now, say,
     newOn: () => on() && newOn(), tempMinutes, folders: newFolders, commandsOn: commandsOffered,
     wakeOn: () => commandsOffered() && Array.isArray(list.wakes) && list.wakes.includes('conversation'),
     wakeNewOn: () => commandsOffered() && on() && newOn() && Array.isArray(list.wakes) && list.wakes.includes('new'), platform, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
@@ -381,7 +381,7 @@ function create(deps) {
     if (namesNow() !== namesDrawn) {
       paint();
       history.renamed();
-      forms.retitle(formPart.choicesOf(allRows(), { folders: folders(), engineOf }));
+      forms.retitle(formPart.choicesOf(allRows(), { folders: folders(), engineOf, platform }));
     }
     keepTitles();
   }
@@ -424,7 +424,7 @@ function create(deps) {
   };
   const itemOf = (id) => (list && Array.isArray(list.tasks) ? list.tasks.find((x) => x && x.task && x.task.id === id) || null : null);
   /* The keys of the groups the latest list has. */
-  const groupKeys = () => new Set(list && Array.isArray(list.tasks) ? list.tasks.filter((x) => x && x.task && typeof x.task.id === 'string').map((x) => viewPart.groupKeyOf(x.task)) : []);
+  const groupKeys = () => new Set(list && Array.isArray(list.tasks) ? list.tasks.filter((x) => x && x.task && typeof x.task.id === 'string').map((x) => viewPart.groupKeyOf(x.task, platform)) : []);
 
   /* ── Folded groups ── */
   /* The tasks whose group opens for what shows their runs, once the list has them. */
@@ -436,7 +436,7 @@ function create(deps) {
       const item = itemOf(id);
       if (!item) continue;
       revealing.delete(id);
-      if (folded.delete(viewPart.groupKeyOf(item.task))) changed = true;
+      if (folded.delete(viewPart.groupKeyOf(item.task, platform))) changed = true;
     }
     if (changed) keepFolded();
   }
@@ -883,7 +883,7 @@ function create(deps) {
     if (!on()) return offNotice();
     if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to make a scheduled task.');
     return listFirst(() => afterLook(() => {
-      const choice = formPart.choicesOf(allRows(), { folders: folders(), engineOf }).find((c) => c.engine === engine && c.sessionId === sessionId);
+      const choice = formPart.choicesOf(allRows(), { folders: folders(), engineOf, platform }).find((c) => c.engine === engine && c.sessionId === sessionId);
       forms.open(null, { target: choice ? choice.key : '' });
     }));
   }

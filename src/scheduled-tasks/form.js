@@ -343,12 +343,13 @@ function patchOf(task, next) {
  * (opts.engineOf(sourceId) not ''), not a sub-agent's or a background one's, not archived nor temporary, one per
  * conversation. The first row of a conversation decides: the other windows' rows carry none of those marks, so a
  * conversation the session list has archived is not offered again by another window's row of it. Those in this
- * window's folders (opts.folders) first, then by when each was last active.
+ * window's folders (opts.folders) first, a folder's name compared as opts.platform compares names (within(): without
+ * case on Windows and macOS), then by when each was last active.
  * [{ key, sourceId, sessionId, engine, title, cwd, agent, here }].
  */
-function choicesOf(rows, { folders = [], engineOf = () => '' } = {}) {
+function choicesOf(rows, { folders = [], engineOf = () => '', platform = process.platform } = {}) {
   const seen = new Set(), out = [];
-  const here = (cwd) => !!cwd && folders.some((f) => { const c = path.resolve(cwd), p = path.resolve(f); return c === p || c.startsWith(p + path.sep); });
+  const here = (cwd) => !!cwd && folders.some((f) => typeof f === 'string' && !!f && within(cwd, f, platform));
   for (const r of Array.isArray(rows) ? rows : []) {
     if (!r || !r.sourceId || !r.sessionId) continue;
     const key = `${r.sourceId}\n${r.sessionId}`;
@@ -429,15 +430,20 @@ function formHtml(m) {
   const minutes = Number.isInteger(m.tempMinutes) && m.tempMinutes >= 1 ? m.tempMinutes : 10;
   const offerNew = m.newOn === true || isNew;
   const offerWakeNew = (m.wakeNewOn === true && m.newOn === true) || wakeNew;
+  /* The conversations by folder, names compared as the system compares them (within()), each folder named as its first
+     conversation names it. */
+  const P = pathsOf(where.platform);
+  const sameFolder = where.platform === 'win32' || where.platform === 'darwin' ? (x) => x.toLowerCase() : (x) => x;
   const groups = new Map();
   for (const c of m.choices) {
-    const g = c.cwd ? path.resolve(c.cwd) : '';
-    if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push(c);
+    const g = c.cwd ? P.resolve(c.cwd) : '';
+    const k = sameFolder(g);
+    if (!groups.has(k)) groups.set(k, [g, []]);
+    groups.get(k)[1].push(c);
   }
   const target = `<select name="target" id="target"><option value=""${s.target ? '' : ' selected'} disabled>Choose a conversation</option>`
     + (m.missing ? `<optgroup label="Not listed now">${opt(m.missing.key, `${m.missing.title}`, true, closedOf(m.missing) + fencedOf(m.missing.cwd))}</optgroup>` : '')
-    + [...groups].map(([g, list]) => `<optgroup label="${esc(g ? path.basename(g) : 'No folder')}${list[0].here ? ' (this window)' : ''}">`
+    + [...groups.values()].map(([g, list]) => `<optgroup label="${esc(g ? P.basename(g) : 'No folder')}${list[0].here ? ' (this window)' : ''}">`
       + list.map((c) => opt(c.key, `${c.title}${c.agent ? ` — ${c.agent}` : ''}`, c.key === s.target, closedOf(c) + fencedOf(c.cwd))).join('') + '</optgroup>').join('')
     + (offerNew ? `<optgroup label="Each time">${opt(NEW, 'Start a new conversation', !isCommand && s.target === NEW)}${opt(NEW_TEMP, 'Start a new temporary conversation', !isCommand && isTemp)}</optgroup>` : '') + '</select>';
   const chosen = (m.missing && m.missing.key === s.target ? m.missing : null) || m.choices.find((c) => c.key === s.target) || null;
@@ -471,7 +477,7 @@ function formHtml(m) {
   const wakeChosen = isCommand && s.wake !== 'none' && !wakeNew ? ((m.missing && m.missing.key === s.wake ? m.missing : null) || m.choices.find((c) => c.key === s.wake) || null) : null;
   const wakeSelect = `<select id="wake" name="wake">${opt('none', "Don't wake a conversation", s.wake === 'none')}`
     + (offerWake ? (m.missing && isCommand ? `<optgroup label="Not listed now">${opt(m.missing.key, m.missing.title, s.wake === m.missing.key, wakeOf(m.missing))}</optgroup>` : '')
-      + [...groups].map(([g, list]) => `<optgroup label="${esc(g ? path.basename(g) : 'No folder')}${list[0].here ? ' (this window)' : ''}">`
+      + [...groups.values()].map(([g, list]) => `<optgroup label="${esc(g ? P.basename(g) : 'No folder')}${list[0].here ? ' (this window)' : ''}">`
         + list.map((c) => opt(c.key, `${c.title}${c.agent ? ` — ${c.agent}` : ''}`, isCommand && c.key === s.wake, wakeOf(c))).join('') + '</optgroup>').join('') : '')
     + (offerWakeNew ? `<optgroup label="Each time">${opt(NEW, 'Start a new conversation', s.wake === NEW)}${opt(NEW_TEMP, 'Start a new temporary conversation', s.wake === NEW_TEMP)}</optgroup>` : '') + '</select>';
   const wakeWhy = wakeChosen ? wakeText(wakeChosen.engine) : wakeNew ? wakeNewText(s.engine) : '';
