@@ -23,6 +23,9 @@
  *     start()                    connects
  *     open(id, cwd)              the earlier host's conversation, as remote.js gives a window one
  *     request(method, params)    any request to the earlier host
+ *     restartPending(eid), onDidChangeRestart(eid, fn)
+ *                                whether that host's engine `eid` waits to start its program again with new settings,
+ *                                as its meta says, and fn({ pending }) on each change
  *     caughtUp()                 resolves once the connection is up and the conversations that catch up as it comes
  *                                back have, one at a time (remote.js)
  *     alive                      whether the earlier host is still there
@@ -119,6 +122,11 @@ function createRelay({ d, info, version = '', build = '', installed = 0, log = (
     },
     open: (id, cwd) => backend.session(String(id), { cwd: String(cwd || '') }),
     request: (method, params) => backend.hostRequest(method, params),
+    /* Whether the earlier host's engine `eid` waits to start its program again with new settings, as that host's meta
+       says (remote.js engineView restartState()), and fn({ pending }) on each change; false and no call for a host of a
+       build whose meta does not say. */
+    restartPending: (eid) => { try { return backend.engineView(String(eid)).restartState().pending === true; } catch (_) { return false; } },
+    onDidChangeRestart: (eid, fn) => { try { return backend.engineView(String(eid)).onDidChangeRestart(fn); } catch (_) { return { dispose() {} }; } },
     caughtUp: () => (typeof backend.caughtUp === 'function' ? backend.caughtUp() : Promise.resolve()),
     /* Resolves once onGone() has run (or at once, when it is not going). */
     ended: () => ending || Promise.resolve(),

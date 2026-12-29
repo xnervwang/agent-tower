@@ -20,8 +20,9 @@
  * which removes the session and its subagents' from its list, as OpenCode's own does. With FAKE_OPENCODE_SUBAGENT set,
  * each turn of a session that is no subagent's starts one session for a subagent, which ACP does not name as one; `api
  * session.list` gives each kept session's parent (parentID), as OpenCode 2's /api session.list does. With
- * FAKE_OPENCODE_MARK set as well as FAKE_OPENCODE_LOG, an `acp` that starts writes { start, mark } to the log first: its
- * process id and that variable's value, by which a check tells which settings each program started with.
+ * FAKE_OPENCODE_MARK set as well as FAKE_OPENCODE_LOG, an `acp` that starts writes { start, mark, profile } to the log
+ * first: its process id, that variable's value and AWS_PROFILE's ('' when not set), by which a check tells which
+ * settings and environment each program started with.
  */
 const fs = require('fs');
 
@@ -128,7 +129,7 @@ function onMessage(msg) {
 }
 
 if (process.env.FAKE_OPENCODE_LOG && process.env.FAKE_OPENCODE_MARK !== undefined) {
-  try { fs.appendFileSync(process.env.FAKE_OPENCODE_LOG, `${JSON.stringify({ start: process.pid, mark: process.env.FAKE_OPENCODE_MARK })}\n`); } catch (_) { /* not logged */ }
+  try { fs.appendFileSync(process.env.FAKE_OPENCODE_LOG, `${JSON.stringify({ start: process.pid, mark: process.env.FAKE_OPENCODE_MARK, profile: process.env.AWS_PROFILE || '' })}\n`); } catch (_) { /* not logged */ }
 }
 
 let buf = '';

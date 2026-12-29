@@ -169,7 +169,11 @@
  * Until the runners an earlier host left have stopped (runners.js cleanup), the requests that may start a program
  * wait, so that no conversation runs in two programs at once.
  *
- *   engineCall { engine, name, args }    one of the engine's remoteCalls (src/engines/contract.js), awaited
+ *   engineCall { engine, name, args }    one of the engine's remoteCalls (src/engines/contract.js), awaited; its
+ *                                         restartNow is made in the earlier host too while that one waits
+ *   openCodeFrom { opencode }            from the newer host that relays this one's conversations: the OpenCode
+ *                                         options it took, which replace these when they differ; { taken }
+ *   openCodeEnv { env }                  from that host: a window's environment, compared as a window's own
  *   convCall { key, name, args }         one of the conversation's remoteCalls, awaited; its snap is sent after
  *
  *   windowActions { names }               the window actions (window-actions.js) this window takes
@@ -220,6 +224,7 @@ const { handshake } = require('./client');
 const { createHandoff, newer, readClaim, takesOf } = require('./handoff');
 const carried = require('./carried');
 const relays = require('./relay');
+const engineRegistry = require('../engines/registry');
 const { createModuleApi } = require('./module-api');
 const { createWindowActions } = require('./window-actions');
 const uninstalled = require('./uninstalled');
@@ -403,6 +408,11 @@ function pendingItems(ev) {
  *                          options differ from the ones kept and it may set the machine's values (context.js
  *                          takeOpenCode()): `options` for the backend's restart(), `packed` as they crossed the line;
  *                          null otherwise
+ *   openCodeOffered(packed) optional: the newer host's OpenCode options (openCodeFrom): the options for the backend's
+ *                          restart() when they differ from the ones kept, which they replace (context.js offerOpenCode()),
+ *                          else null
+ *   openCodeNow()          optional: { packed, env }, the OpenCode options and the environment of the window that
+ *                          configured last, once a window has configured this host (context.js openCodeNow()); null before
  *   runners                optional: runners.js createRunners(), whose leftovers are offered to the engines or
  *                          stopped at the start, and whose count keeps the host up
  *   modules                optional: [(api) => ({ dispose, holdsHost }?)]
@@ -1954,18 +1964,55 @@ function createHost(deps) {
 
   /* A window that connects with other values of the variables OpenCode reads from its environment than OpenCode's
      program started with, as after VS Code started again with another AWS_PROFILE, has OpenCode start again with them
-     once no OpenCode conversation runs a turn (chat/src/opencode restartForEnv). */
+     once no OpenCode conversation runs a turn (chat/src/opencode restartForEnv). The earlier host whose conversations
+     this one relays compares it with the OpenCode it runs for them too (earlierOpenCode()). */
   function envForOpenCode(env) {
-    const e = env && backend && typeof backend.engine === 'function' ? backend.engine('opencode') : null;
+    if (!env || typeof env !== 'object') return;
+    earlierOpenCode('openCodeEnv', { env });
+    const e = backend && typeof backend.engine === 'function' ? backend.engine('opencode') : null;
     if (!e || typeof e.restartForEnv !== 'function') return;
     try { e.restartForEnv(env); } catch (err) { log(`OpenCode: comparing a window's environment: ${(err && err.message) || err}`); }
   }
 
-  /* The earlier host whose conversations this one relays runs its own OpenCode for them, which starts again with the
-     new OpenCode options (`packed`, as a window's restart() gives them) too. */
-  function restartEarlier(packed) {
-    if (!relay || !relay.alive || !packed) return;
-    relay.request('restart', { opencode: packed }).catch((e) => log(`OpenCode: the earlier host taking the new options: ${(e && e.message) || e}`));
+  /*
+   * The earlier host whose conversations this one relays runs its own OpenCode for them: the OpenCode options this host
+   * takes (`packed`, as a window's restart() gives them) and the windows' environments go to it too, as its
+   * openCodeFrom and openCodeEnv requests, and it passes them on to its own earlier host. A host of a build from before
+   * those requests answers `unsupported`: the log says so once for that host, and its OpenCode keeps what it has, but
+   * for options that changed (`change`), which reach it as its restart() as before.
+   */
+  function earlierOpenCode(method, params, { change = false } = {}) {
+    const rl = relay;
+    if (!rl || !rl.alive) return;
+    rl.request(method, params).catch((e) => {
+      if (!e || e.code !== 'unsupported') { log(`OpenCode: the earlier host taking ${method === 'openCodeEnv' ? "a window's environment" : 'the OpenCode options'}: ${(e && e.message) || e}`); return; }
+      if (!rl.saidOld) {
+        rl.saidOld = true;
+        log('OpenCode: the earlier host takes neither OpenCode\'s options nor a window\'s environment this way; its OpenCode keeps what it has, and changed options reach it as a restart');
+      }
+      if (change && method === 'openCodeFrom') rl.request('restart', params).catch((err) => log(`OpenCode: the earlier host taking the new options: ${(err && err.message) || err}`));
+    });
+  }
+  const restartEarlier = (packed, change = true) => { if (packed) earlierOpenCode('openCodeFrom', { opencode: packed }, { change }); };
+  /* Gives the earlier host, as this host connects to it, the OpenCode options and the window's environment this host
+     has, once a window has configured it (openCodeNow()). */
+  function syncEarlier() {
+    const now = typeof deps.openCodeNow === 'function' ? deps.openCodeNow() : null;
+    if (!now) return;
+    if (now.packed) restartEarlier(now.packed, false);
+    if (now.env) earlierOpenCode('openCodeEnv', { env: now.env });
+  }
+  /* Whether the earlier host's engine `engine` waits to start its program again with new settings, as its meta says. */
+  const earlierWaits = (engine) => { try { return !!relay && relay.alive && typeof relay.restartPending === 'function' && relay.restartPending(engine) === true; } catch (_) { return false; } };
+  /* Restart now for engine `engine` (its restartNow()): here, and in the earlier host too while that one waits. */
+  async function restartNowAll(engine, e) {
+    const rl = relay;
+    const there = earlierWaits(engine)
+      ? rl.request('engineCall', { engine, name: 'restartNow', args: [] }).then((r) => r === true, (err) => { log(`${engine}: Restart now in the earlier host: ${(err && err.message) || err}`); return false; })
+      : Promise.resolve(false);
+    const here = Promise.resolve().then(() => e.restartNow()).then((r) => r === true);
+    const [a, b] = await Promise.all([here, there]);
+    return a || b;
   }
 
   /* `alone`: the configure noWindowConfigure() gave, with no window. */
@@ -2263,6 +2310,8 @@ function createHost(deps) {
       const names = (list) => (e && Array.isArray(e[list]) ? e[list].filter((n) => typeof n === 'string' && typeof e[n] === 'function') : []);
       let restartPending = false;
       try { restartPending = !!e && typeof e.restartState === 'function' && !!(e.restartState() || {}).pending; } catch (_) { restartPending = false; }
+      /* The earlier host's, for the conversations this host relays from it. */
+      if (!restartPending) restartPending = earlierWaits(x.id);
       caps[x.id] = { canRename: ask('canRename', 'renameSession'), canFork: ask('canFork', 'forkSession'), canForkBefore: ask('canForkBefore', 'forkBefore'), canRewind: ask('canRewind', 'rewindStage'),
         rewindModes: !!e && typeof e.rewindModes === 'function', canTemporary: ask('canTemporary', 'deleteTemporary'), remoteCalls: names('remoteCalls'), remoteEvents: names('remoteEvents'),
         restartPending };
@@ -2319,6 +2368,7 @@ function createHost(deps) {
       if (relayedOf((Array.isArray(p.args) ? p.args : [])[0])) return relay.request('engineCall', p);
       /* A temporary conversation no window shows any more is let go of before it is deleted (unshown.js). */
       if (name === 'deleteTemporary') await letGoToDelete(String(p.engine || ''), (Array.isArray(p.args) ? p.args : [])[0]);
+      if (name === 'restartNow') return restartNowAll(String(p.engine || ''), e);
       const r = await e[name](...(Array.isArray(p.args) ? p.args : []));
       return r === undefined ? null : r;
     },
@@ -2589,6 +2639,24 @@ function createHost(deps) {
       const next = deps.onRestart ? deps.onRestart(p && p.opencode) : (p && p.opencode) || {};
       restartEarlier(p && p.opencode);
       if (typeof b.restart === 'function') await b.restart(next);
+      return true;
+    },
+    /* From the newer host that relays this one's conversations (earlierOpenCode()): the OpenCode options it took, which
+       OpenCode here starts again with as for a window's restart() when they differ from the ones kept (openCodeOffered),
+       and the environment of a window that configured it, compared as a window's of this host would be. Each goes on to
+       this host's own earlier host. */
+    openCodeFrom(p) {
+      const packed = p && p.opencode && typeof p.opencode === 'object' ? p.opencode : null;
+      const next = packed && typeof deps.openCodeOffered === 'function' ? deps.openCodeOffered(packed) : null;
+      restartEarlier(packed, !!next);
+      if (next && backend && typeof backend.restart === 'function') {
+        log('the newer host gives other OpenCode options than the kept ones: OpenCode takes them up');
+        Promise.resolve(backend.restart(next)).catch((e) => log(`OpenCode: taking the newer host's options: ${(e && e.message) || e}`));
+      }
+      return { taken: !!next };
+    },
+    openCodeEnv(p) {
+      envForOpenCode(p && p.env && typeof p.env === 'object' ? p.env : null);
       return true;
     },
     async info(p) {
@@ -3347,7 +3415,7 @@ function createHost(deps) {
   function startRelay(info) {
     log(`an earlier host (instance ${info.instanceId}, process ${info.pid}, build ${info.build || 'unknown'}) hands its conversations over to this one; relaying them until it lets go of each`);
     const rl = relays.createRelay({ d, info, version: self.version, build: self.build, installed: self.installed, log, connectHost: deps.connectEarlier || null,
-      onList: (list) => { relayAll(list); tellEarlier(); stopEarlier(rl, list); },
+      onList: (list) => { relayAll(list); tellEarlier(); stopEarlier(rl, list); if (rl === relay) syncEarlier(); },
       onMoved: (key, ops, how) => { if (how && how.running) takeMovedOn(key, ops); else homeRecord(key, ops); },
       onClosed: (key) => {
         const rec = records.get(key);
@@ -3366,6 +3434,10 @@ function createHost(deps) {
     rl.tookOn = () => tookOn();
     Object.defineProperty(rl, 'taken', { get: () => Promise.race([taking, new Promise((r) => { const t = setTimeout(r, homeWaitMs); if (t.unref) t.unref(); })]) });
     relay = rl;
+    /* What the earlier host's engines wait for goes into this host's meta (metaOf()). */
+    for (const id of engineRegistry.ids()) {
+      try { if (typeof rl.onDidChangeRestart === 'function') rl.onDidChangeRestart(id, () => pushMeta()); } catch (_) { /* no such engine there */ }
+    }
     relay.start().catch(() => {});
   }
   /*
@@ -3595,6 +3667,7 @@ function createHost(deps) {
         kept = kept.concat(Array.isArray(list) ? list : []);
       } catch (e) { log(`looking at the runners the earlier host left: ${e.message}`); }
       relay = null;
+      pushMeta();
       /* The records waiting for this (relayedRecord()) go on once the engines have taken their programs on, before
          the messages carried over are sent, which may open those conversations. */
       try { await adoptLeft(() => { if (typeof r.tookOn === 'function') r.tookOn(); }); } catch (e) { log(`taking on what the earlier host left: ${(e && e.stack) || e}`); }

@@ -347,6 +347,17 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
     },
     /* The packed OpenCode options of a window's restart(), kept for the next start. */
     setOpenCode(o) { openCode = o || null; openCodeNew = false; return unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir }); },
+    /* The newer host's OpenCode options (host.js openCodeFrom): they replace the kept ones when they differ from them in
+       what OpenCode starts with, and the options for chat/src/opencode restart() are given; null when they do not. */
+    offerOpenCode(o) {
+      if (!o || typeof o !== 'object' || openCodeKey(o) === openCodeKey(openCode)) return null;
+      openCode = o;
+      openCodeNew = false;
+      return unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir });
+    },
+    /* The kept OpenCode options as they crossed the line and the environment of the window that configured last, for
+       the earlier host this one relays from (host.js syncEarlier()); null while no window has configured. */
+    openCodeNow: () => (!packed || provisional || !env ? null : { packed: openCode, env }),
     /* Once after a configure replaced the kept OpenCode options (update()): { options, packed }, `options` for
        chat/src/opencode restart(); null otherwise. */
     takeOpenCode() {
