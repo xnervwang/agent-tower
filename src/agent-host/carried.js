@@ -24,7 +24,8 @@
  *
  * The next host takes the file once (take(), which removes it), and goes on with it only within CARRY_MAX_MS of `at`:
  * an older file is from a host the next one did not take over from at once, and what became of its messages meanwhile
- * is not known. For each message, the conversation's record gives one of these fates:
+ * is not known. Of such a file it still withdraws each held message's row (`id`), as not sent: that message never
+ * reached a program, which dropped it, and is sent by no one. For each message, the conversation's record gives one of these fates:
  *
  *   answered   a userMessage with the same words, dated no earlier than the message was handed (less SLACK_MS, a
  *              record's times being whole seconds), with a turnEnd after it that is neither a stop nor an error:
@@ -74,9 +75,10 @@ function write(d, { at, from = '', to = '', conversations }) {
   } catch (_) { return false; }
 }
 
-/* Takes the file an earlier host left, removing it: null when there is none or it cannot be read; { stale, age, count }
-   when it is older than CARRY_MAX_MS at `now` (or from later than `now`); otherwise { at, from, to, conversations }, each
-   message with its text. A file of a higher format than FORMAT, a newer build's, is left as it is: null. */
+/* Takes the file an earlier host left, removing it: null when there is none or it cannot be read; { stale, age, count,
+   conversations } when it is older than CARRY_MAX_MS at `now` (or from later than `now`); otherwise { at, from, to,
+   conversations }, each message with its text. A file of a higher format than FORMAT, a newer build's, is left as it
+   is: null. */
 function take(d, now = Date.now()) {
   const file = fileOf(d);
   if (!exists(d)) return null;
@@ -92,7 +94,7 @@ function take(d, now = Date.now()) {
   })).filter((c) => c.messages.length);
   const age = now - (Number(v.at) || 0);
   const count = conversations.reduce((n, c) => n + c.messages.length, 0);
-  if (!(Number(v.at) > 0) || age < 0 || age > CARRY_MAX_MS) return { stale: true, age, count };
+  if (!(Number(v.at) > 0) || age < 0 || age > CARRY_MAX_MS) return { stale: true, age, count, conversations };
   return { at: Number(v.at), from: String(v.from || ''), to: String(v.to || ''), conversations, count };
 }
 
