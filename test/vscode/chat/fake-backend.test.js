@@ -151,6 +151,29 @@ test('a turn writes files once allowed; rewinding stages the earlier contents, C
   await oc.dispose();
 });
 
+test('a staging with files false leaves the files, and puts back what the staging before it restored, as OpenCode\'s does; committed, it drops the turn and keeps the files', async () => {
+  const oc = createOpenCode();
+  const d = folder();
+  const c = await oc.createSession(d);
+  await c.send('Say: first');
+  await until(() => c.events.some((e) => e.type === 'turnEnd'));
+  await c.send('Use the write tool to create a file named rewind-me.txt containing exactly v1, then use the edit tool to change notes.txt so that it contains exactly: Changed notes. Then reply with only the word done.');
+  for (let i = 0; i < 2; i++) c.respondPermission((await until(() => c.events.filter((e) => e.type === 'permission')[i])).requestId, 'allowOnce');
+  await c.idle();
+  const users = await oc.userMessages(c.id);
+  const asTheTurnLeftThem = () => [fs.readFileSync(path.join(d, 'rewind-me.txt'), 'utf8'), fs.readFileSync(path.join(d, 'notes.txt'), 'utf8')];
+  assert.deepEqual(await oc.rewindStage(c.id, users[1].id, { files: false }), { messageId: users[1].id, tracked: false, files: [] });
+  assert.deepEqual(asTheTurnLeftThem(), ['v1', 'Changed notes.'], 'nothing put back');
+  assert.equal((await oc.rewindStage(c.id, users[1].id)).files.length, 2);
+  assert.equal(fs.existsSync(path.join(d, 'rewind-me.txt')), false, 'without files false the files go back');
+  await oc.rewindStage(c.id, users[1].id, { files: false });
+  assert.deepEqual(asTheTurnLeftThem(), ['v1', 'Changed notes.'], 'staging again with files false puts back what that staging restored');
+  await oc.rewindCommit(c.id);
+  assert.deepEqual((await oc.userMessages(c.id)).map((u) => u.text), ['Say: first']);
+  assert.deepEqual(asTheTurnLeftThem(), ['v1', 'Changed notes.'], 'the turn is gone and the files are as it left them');
+  await oc.dispose();
+});
+
 test('a subagent\'s session stays out of the list; it asks for a permission, and the agent starts a turn of its own that ends after the subagent has finished', async () => {
   const oc = createOpenCode();
   const c = await oc.createSession(folder());
