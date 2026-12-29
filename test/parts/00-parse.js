@@ -28,13 +28,23 @@ function jsFiles(root) {
 
 module.exports = async ({ ok, bad, eq, root }) => {
   const files = jsFiles(root);
+  const body = (text) => (text.startsWith('#!') ? text.slice(text.indexOf('\n') + 1) : text);
   const broken = [];
   for (const f of files) {
     try { new vm.Script(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f }); } catch (e) { broken.push(`${f}: ${e.message}`); }
   }
   if (broken.length) bad('parse: ' + broken.join('; ')); else ok(`${files.length} files parse`);
+  /* A file that declares a function twice at its top level runs the later one wherever either is called, with no error:
+     a check's helper replaced so by a later helper of the same name measures the wrong thing. Inside a strict block,
+     the same file's names are each declared once or the parse says "has already been declared"; any other error that
+     wrapping brings (a `with` statement, which strict code forbids) leaves that file out of this check. */
+  const twice = [];
+  for (const f of files) {
+    try { new vm.Script(`'use strict';{\n${body(fs.readFileSync(path.join(root, f), 'utf8'))}\n}`, { filename: f }); }
+    catch (e) { if (/has already been declared/.test(e.message)) twice.push(`${f}: ${e.message}`); }
+  }
+  eq(twice, [], 'no file declares a name twice at its top level, where the later function would replace the earlier one');
   const header = '// BSD 3-Clause License\n// Copyright (c) 2026, Xnerv Wang\n// All rights reserved.\n';
-  const body = (text) => (text.startsWith('#!') ? text.slice(text.indexOf('\n') + 1) : text);
   eq(files.filter((f) => !body(fs.readFileSync(path.join(root, f), 'utf8')).startsWith(header)), [], 'every source file carries the license header, after a #! line if it has one');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const sources = require(path.join(root, 'src', 'sources.js'));
