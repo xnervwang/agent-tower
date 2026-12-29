@@ -17,8 +17,8 @@
  *     supervisor, its lead, before its first message is delivered; --tab and --show refused with nothing started while
  *     no window has it first; one whose first message is not delivered is still reported opened, under its session id,
  *     and ticked; a temporary one is registered as the host's, with no window asked;
- *   - archive: a conversation at work, waiting for the user or running background work is left with its reason, the
- *     others go to a window;
+ *   - archive: every conversation named goes to a window, one at work as one idle, as the session list's Archive
+ *     archives a running one; one archived already is answered so;
  *   - draft: the windows showing the supervisor are asked before those showing the conversation, and the answer says
  *     whose window took it;
  *   - a request only the user may make is refused when the latest message typed in the supervisor is one Agent Tower
@@ -255,8 +255,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     log.actions.length = 0;
     const a2 = await ask({ action: 'archive', to: M, ids: [M, IDLE], text: '', call: { tool: SCRIPT, text: '', ids: `${M} ${IDLE}` } });
     eq([a2 && a2.outcome, (a2 && a2.results || []).map((r) => [r.sessionId, r.outcome, r.reason]), log.actions.map(([n, a]) => [n, a.sessionIds])],
-      ['submitted', [[M, 'refused', 'it is working; archive it once it has stopped'], [IDLE, 'archived', '']], [['archive', [IDLE]]]],
-      'a conversation at work is not archived, with its reason, and the idle one is');
+      ['submitted', [[M, 'archived', ''], [IDLE, 'archived', '']], [['archive', [M, IDLE]]]],
+      'a conversation at work is archived as the idle one is: archiving only moves it in the session list, as its Archive button does');
     /* Archived in a project's record already, then run again, as a supervisor's resume does: it is at work, and the
        answer says it is archived rather than refusing it for that. No window is asked to archive it again. */
     const rec = sessionStore.createStore({ dir: path.join(shared, sessionStore.STORE_DIR), key: '5a5a5a5a5a5a5a5a', now: Date.now });
