@@ -123,7 +123,7 @@ async function run(t) {
     const roots = vsbs.watchedRoots(homes, [user.a, user.b]);
     const rel = (p) => { const r0 = roots.find((x) => vsbs.under(p, x)); return r0 ? `${path.basename(r0)}/${path.relative(r0, p).split(path.sep).join('/')}` : p; };
     await sleep(vsbs.SETTLE_MS);
-    const needed = [rel(path.join(homes.agentHome, 'opencode-plugin')), rel(path.join(t.home, '.gemini', 'config', 'plugins', 'agent-work-plan'))];
+    const needed = [rel(path.join(homes.agentHome, 'opencode-plugin')), rel(path.join(homes.home, '.gemini', 'config', 'plugins', 'agent-work-plan'))];
     const look = () => {
       const placed = Object.fromEntries(copies.map((c) => [rel(c), scriptsIn(c).map((f) => [rel(f), marked(f)])]));
       const there = Object.entries(placed).filter(([, l]) => l.length);
