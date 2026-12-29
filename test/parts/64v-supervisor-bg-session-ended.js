@@ -24,10 +24,11 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { boot } = require('../boot');
+const { withScansHere } = require('../lib/scan-here');
 
 const M = '64000000-0000-4000-8000-0000000000f1', SUP = '64000000-0000-4000-8000-0000000000f2';
 
-module.exports = async ({ eq, tmp, root, wait }) => {
+const checks = async ({ eq, tmp, root, wait }) => {
   const { createTurnEnds } = require(path.join(root, 'src', 'supervisors', 'turn-ends.js'));
   const notices = require(path.join(root, 'src', 'supervisors', 'notices.js'));
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
@@ -277,3 +278,5 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     } finally { if (was === undefined) delete process.env.AGENT_TOWER_HOST_HOME; else process.env.AGENT_TOWER_HOST_HOME = was; }
   }
 };
+
+module.exports = withScansHere(checks, ['sessions']);

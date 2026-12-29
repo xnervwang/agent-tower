@@ -13,6 +13,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createElsewhere, roleOf, readTabs, linuxProcesses, macProcesses, windowsProcesses, splitWindows } = require('../../src/opencode/elsewhere');
+const { scanHere } = require('../../../test/lib/scan-here');
+
+/* The readings of /proc run in this process, not in the child of src/proc-scan.js, which a loaded machine can keep past
+   its few seconds; proc-reads.test.js tests the child. */
+const here = scanHere();
 
 test('an OpenCode process\'s role comes from its subcommand, and a flag\'s value is not mistaken for a subcommand', () => {
   assert.deepEqual(roleOf(['/usr/bin/opencode']), { role: 'terminal', dir: '', session: '', continues: false, fork: false });
@@ -211,4 +216,8 @@ test('a place names its folder once, in its label, and when its process started 
   assert.deepEqual(said('ses_run'), [['opencode run in ~/p', [`Process 30, started ${when}`]]], 'the run that made it');
   const [w] = (await e.writers(['ses_w'])).get('ses_w');
   assert.deepEqual(w.detail, [`Process 33 on pts/4, started ${when}`], 'the same words from the writers alone');
+});
+
+test('the readings of the processes above ran in this process, not in a child that a loaded machine can keep past its time', LINUX_ONLY, () => {
+  assert.ok(here.jobs.includes('opencode'), `scans run here: ${here.jobs.join(', ')}`);
 });

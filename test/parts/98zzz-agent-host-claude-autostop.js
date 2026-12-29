@@ -21,8 +21,9 @@
 const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
+const { withScansHere } = require('../lib/scan-here');
 
-module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
+const checks = async ({ eq, bad, note, tmp, root, wait }) => {
   if (process.platform !== 'linux') { note('the host\'s stop of its own idle Claude Code program whose window is gone: the terminal stand-in needs /proc, so this runs on Linux only'); return; }
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
@@ -213,3 +214,5 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     await wait(300);
   }
 };
+
+module.exports = withScansHere(checks, ['shells', 'claudeLeftRunning']);

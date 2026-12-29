@@ -18,8 +18,9 @@
 const fs = require('fs');
 const path = require('path');
 const { fakePid } = require('../lib/fake-pids');
+const { withScansHere } = require('../lib/scan-here');
 
-module.exports = async ({ eq, tmp, root }) => {
+const checks = async ({ eq, tmp, root }) => {
   const bg = require(path.join(root, 'src', 'engines', 'codex', 'background.js'));
   const FP = fakePid;
   const BOOT = 1797000000;
@@ -83,3 +84,5 @@ module.exports = async ({ eq, tmp, root }) => {
     part.dispose();
   }
 };
+
+module.exports = withScansHere(checks, ['codexThreads']);

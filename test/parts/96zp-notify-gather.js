@@ -14,8 +14,9 @@
 const fs = require('fs');
 const path = require('path');
 const { fakePid } = require('../lib/fake-pids');
+const { withScansHere } = require('../lib/scan-here');
 
-module.exports = async ({ eq, tmp, root }) => {
+const checks = async ({ eq, tmp, root }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const bg = require(path.join(dir, 'background.js'));
   const claudeNotices = require(path.join(root, 'src', 'engines', 'claude', 'notices.js'));
@@ -167,3 +168,5 @@ module.exports = async ({ eq, tmp, root }) => {
     busy.dispose();
   }
 };
+
+module.exports = withScansHere(checks, ['codexThreads']);

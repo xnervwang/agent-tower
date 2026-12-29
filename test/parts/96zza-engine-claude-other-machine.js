@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
+const { withScansHere } = require('../lib/scan-here');
 
 /* Another machine's pid domain, in the form Claude Code gives a record's pidDomain on Linux. */
 const THERE = 'linux:fedcba9876543210fedcba9876543210:pid:[4026531836]';
@@ -25,7 +26,7 @@ const GONE = 2 ** 22 + 77;
 const gone = (n) => GONE + 2 * n;
 const AWAY = 'another machine sharing this home folder';
 
-module.exports = async ({ eq, tmp, wait, root }) => {
+const checks = async ({ eq, tmp, wait, root }) => {
   const C = path.join(root, 'src', 'engines', 'claude');
   const M = require(path.join(C, 'machine.js'));
   const S = require(path.join(C, 'sessions.js'));
@@ -360,3 +361,5 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     for (const k of kids) { try { k.kill(); } catch (_) { /* gone */ } }
   }
 };
+
+module.exports = withScansHere(checks, ['claudeLeftRunning']);

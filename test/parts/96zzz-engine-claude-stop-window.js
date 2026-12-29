@@ -18,8 +18,9 @@ const path = require('path');
 const childProcess = require('child_process');
 const { boot } = require('../boot');
 const { fakePid } = require('../lib/fake-pids');
+const { withScansHere } = require('../lib/scan-here');
 
-module.exports = async ({ eq, note, tmp, root, wait }) => {
+const checks = async ({ eq, note, tmp, root, wait }) => {
   if (process.platform !== 'linux') { note('Stop the old process with the Claude Code engine\'s rows: the engine reads /proc, so these checks run on Linux only'); return; }
   const C = path.join(root, 'src', 'engines', 'claude');
   const S = require(path.join(C, 'sessions.js'));
@@ -133,3 +134,5 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     for (const k of kids) { try { k.kill('SIGKILL'); } catch (_) { /* gone */ } }
   }
 };
+
+module.exports = withScansHere(checks, ['shells', 'claudeLeftRunning']);

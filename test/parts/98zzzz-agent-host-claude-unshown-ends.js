@@ -14,8 +14,9 @@
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { withScansHere } = require('../lib/scan-here');
 
-module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
+const checks = async ({ eq, bad, note, tmp, root, wait }) => {
   if (process.platform !== 'linux') { note('the host\'s Claude Code notices of detached commands are checked on Linux only: they are read from /proc'); return; }
   const H = (f) => require(path.join(root, 'src', 'agent-host', f));
   const { dirs } = H('dirs.js');
@@ -123,3 +124,5 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     await wait(300);
   }
 };
+
+module.exports = withScansHere(checks, ['claudeLeftRunning']);

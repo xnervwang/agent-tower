@@ -20,8 +20,9 @@ const fs = require('fs');
 const path = require('path');
 const { boot } = require('../boot');
 const { fakePid } = require('../lib/fake-pids');
+const { withScansHere } = require('../lib/scan-here');
 
-module.exports = async ({ eq, tmp, root, wait }) => {
+const checks = async ({ eq, tmp, root, wait }) => {
   const until = async (f, ms = 15000, step = 25) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
   const PS = require(path.join(root, 'src', 'supervisors', 'process-stop.js'));
   const windowEntries = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
@@ -183,3 +184,5 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     }
   }
 };
+
+module.exports = withScansHere(checks, ['sessions']);

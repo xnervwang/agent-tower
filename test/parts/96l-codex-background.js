@@ -12,8 +12,9 @@ const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
 const { fakePid } = require('../lib/fake-pids');
+const { withScansHere } = require('../lib/scan-here');
 
-module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
+const checks = async ({ eq, ok, bad, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const { createEngine } = require(path.join(dir, 'index.js'));
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
@@ -331,3 +332,5 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     lone.dispose();
   }
 };
+
+module.exports = withScansHere(checks, ['codexThreads', 'codexCommands']);
