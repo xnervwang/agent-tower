@@ -20,9 +20,12 @@
  *
  * A task that runs a command (kind 'command') names its command in place of a conversation, a terminal's mark before
  * its first COMMAND_SHOWN characters (the whole line and its folder in the hover text), and whom it wakes: nobody, or
- * the conversation it wakes, which a click opens, and when (words.js wakeWhenText); it is grouped by its command's
- * folder. Under it, results that wait to reach the conversation, are held, or were not delivered say so
- * (words.js wakeRowText), and each run says what became of its wake (words.js wakeRunText). While its command runs, its row says for how long, with Stop; its last run says how
+ * the conversation it wakes, which a click opens, or the folder and agent of the new conversation it starts each time,
+ * and when (words.js wakeWhenText); it is grouped by its command's folder. Under it, results that wait to reach the
+ * conversation, are held, or were not delivered say so (words.js wakeRowText), and each run says what became of its
+ * wake (words.js wakeRunText), a run whose wake started a conversation with Open Conversation as a prompt task's run
+ * has. One that wakes a new conversation each time is shown only while the host says those are off (schedules.list
+ * newConversations). While its command runs, its row says for how long, with Stop; its last run says how
  * the command ended and how long it ran (words.js outcomeOf, durationText), and Open Log opens the latest log there is.
  * Each run says the same, with Open Log, or that its log was deleted, and when its command left processes running, the
  * files its command names changed since the run before, or its log could not be written. While the host says command
@@ -101,6 +104,9 @@ function conversationName(target, live = '') {
   const t = target && typeof target === 'object' ? target : {};
   return String(live || '').trim() || String(t.title || '').trim() || (t.sessionId ? `Conversation ${String(t.sessionId).slice(0, 8)}` : 'No conversation');
 }
+
+/* A new conversation a command's result wakes, as its runs name it. */
+const newName = (t) => `a new ${t && t.temporary === true ? 'temporary ' : ''}conversation`;
 
 /* Where task target `target` sends, as the approval dialog, the chat pages' approval cards and the history tab say it:
    an existing conversation by its name (conversationName(), `live` the lists' title) on one line and its agent, or the
@@ -185,7 +191,7 @@ function runOf(r, task, now, title = '') {
     conversation: fresh && !gone ? conversationOf(r.conversationKey) : null,
     temporary: fresh ? words.tempRunText(r.temporary, now) : '', gone,
     command: !!c, took: c && r.outcome !== 'skipped' ? words.durationText(c.activeMs) : '', log: !!(c && c.log && !c.logGone), logGone: !!(c && c.logGone && r.outcome !== 'skipped'), notes,
-    wake: c ? words.wakeRunText(r, { title: title || conversationName(task.target), tz: task.tz, now }) : null };
+    wake: c ? words.wakeRunText(r, { title: title || (fresh ? newName(task.target) : conversationName(task.target)), tz: task.tz, now }) : null };
 }
 
 /*
@@ -277,6 +283,7 @@ function model(list, ctx = {}) {
       : elsewhere ? `It runs on ${task.machineLabel || 'another machine'}, which keeps its schedule`
         : unknown ? 'Its agent is not one this version of Agent Tower knows; update Agent Tower to run or change it'
           : command && !(list && list.commands === true) ? 'It runs a command, which runs only while agentTower.chat.scheduledCommands is on'
+            : command && target.kind === 'new' && !newOn ? 'Its result wakes a new conversation each time, which runs only while agentTower.chat.scheduledNewConversations is on'
             : command ? ''
           : target.kind === 'new' && !newOn ? 'It starts a new conversation each time, which runs only while agentTower.chat.scheduledNewConversations is on'
             : target.kind && target.kind !== 'conversation' && target.kind !== 'new' ? 'It starts a new conversation each time, which this version of Agent Tower shows but does not run' : '';
@@ -297,6 +304,8 @@ function model(list, ctx = {}) {
     /* The latest run of a command whose log is still there. */
     const logRun = command ? runs.find((r) => r.command && r.command.log && !r.command.logGone) : null;
     const named = titleOf(target) || {};
+    /* Whether a command wakes a conversation, existing or new each time. */
+    const wakes = !!command && (target.kind === 'conversation' || target.kind === 'new');
     const lastOut = last ? words.outcomeOf(last) : null;
     const unseen = unseenOf(item, runs);
     const due = dueOf(item, now);
@@ -317,9 +326,9 @@ function model(list, ctx = {}) {
       last: lastOut ? { ...lastOut, took: command && last.command && last.outcome !== 'skipped' ? words.durationText(last.command.activeMs) : '',
         ago: agoOf(now - Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0), Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0)) } : null,
       command: command ? { preview: String(command.line || '').length > COMMAND_SHOWN ? `${String(command.line).slice(0, COMMAND_SHOWN - 1)}…` : String(command.line || ''),
-        title: `${String(command.line || '')}\nin ${String(command.cwd || '')}`, wakes: target.kind === 'conversation' ? '' : 'wakes nobody',
-        when: target.kind === 'conversation' ? words.wakeWhenText(task.wake && task.wake.when) : '' } : null,
-      wake: command && target.kind === 'conversation' ? words.wakeRowText(item) : null,
+        title: `${String(command.line || '')}\nin ${String(command.cwd || '')}`, wakes: wakes ? '' : 'wakes nobody',
+        when: wakes ? words.wakeWhenText(task.wake && task.wake.when) : '' } : null,
+      wake: command && wakes ? words.wakeRowText(item) : null,
       running: command && item.running === true ? { text: `Running for ${words.durationText(Math.max(60e3, now - (Number(item.runningSince) || now))).replace(/ \d+ s$/, '')}` } : null,
       log: logRun ? String(logRun.runId || '') : '',
       status, unseen, attention, readOnly, can, open: open.has(task.id), due,

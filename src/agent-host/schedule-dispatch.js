@@ -64,6 +64,8 @@
  * calls run.onHanding() just before the message is handed over (5), which writes that down so that it goes at most once,
  * and does not hand it over when that answers false; and run.onSubmitted() once the conversation has taken it. The
  * folder of the task (its trust) is its command's, so the conversation's is only looked at for being there and trusted.
+ * A wake to a new conversation each time goes as a run of a task that starts one does (below), with the same two calls;
+ * one not to be handed over lets go of the conversation it started, unsent.
  *
  * A task that starts a new conversation each time (target kind 'new', SPEC) runs so, each run starting one:
  *   0. Is skipped, no-window, when no VS Code window is open and the task is kept to one being open, as above, or the
@@ -440,8 +442,12 @@ function create(opts = {}) {
     const pw = newPermissionWhy(task, rec);
     if (pw) { letGo(key); return Object.assign(pw, { conversationKey: key }); }
     keep(task, rec);
-    const r = await send(task, run, rec, Object.assign({}, desc, { midTurnMessage: 'queue' }), { submitted });
+    /* A command's wake writes down when it hands the message over, and when the conversation took it. */
+    const wake = run.wake === true;
+    const hooks = { submitted: () => { submitted(); if (wake && typeof run.onSubmitted === 'function') run.onSubmitted(); }, ...(wake ? { handing: run.onHanding } : {}) };
+    const r = await send(task, run, rec, Object.assign({}, desc, { midTurnMessage: 'queue' }), hooks);
     if (r === AGAIN) return out('failed', 'not-received: its new conversation began a turn of its own', { conversationKey: key });
+    if (wake && String(r.reason || '').split(':')[0].trim() === 'host-stopped') { letGo(key); return r; }
     if (!NOT_TAKEN.includes(String(r.reason || '').split(':')[0].trim())) {
       try {
         const named = typeof api.rename === 'function' ? await api.rename(key, titleOf(task, run.slot), { by: 'user' }) : null;

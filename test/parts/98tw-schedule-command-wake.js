@@ -105,10 +105,10 @@ module.exports = async ({ eq, tmp }) => {
     const m = make();
     m.sched.start();
     const refused = (task) => ((m.sched.create({ task }) || {}).refused || '').split(':')[0];
-    eq([refused(cmd({ prompt: '' })), refused(cmd({ prompt: 'x'.repeat(20001) })), refused(cmd({ wake: { when: 'sometimes' } })), refused(cmd({ target: { kind: 'new', engine: 'claude', cwd: '/w' } })),
+    eq([refused(cmd({ prompt: '' })), refused(cmd({ prompt: 'x'.repeat(20001) })), refused(cmd({ wake: { when: 'sometimes' } })), refused(cmd({ target: { kind: 'job', engine: 'claude', cwd: '/w' } })),
       refused(cmd({ target: { kind: 'none' }, prompt: 'Look' })), refused({ name: 'P', prompt: 'hi', target: conv(), wake: { when: 'always' }, schedule: every(10), tz: 'UTC' })],
     ['prompt', 'prompt', 'wake', 'wake-unsupported', 'prompt', 'wake'],
-    'its message is 1 to 20,000 characters, its condition one of three, it wakes an existing conversation or none, and a prompt task has no condition');
+    'its message is 1 to 20,000 characters, its condition one of three, it wakes an existing conversation, a new one or none, and a prompt task has no condition');
     const { id } = m.sched.create({ task: cmd({ wake: undefined }) });
     const t = m.store.task(id);
     eq([t.needs, t.wake, t.target.key, t.prompt, t.format, t.whenClosed], [['wake-conversation'], { when: 'failure' }, 'claude:c-1', 'The build check failed. Find the cause.', 2, true],
@@ -121,7 +121,7 @@ module.exports = async ({ eq, tmp }) => {
     eq(m.sched.update({ id, revision: 3, patch: { target: conv() } }).refused.split(':')[0], 'prompt', 'changed to wake a conversation again, it needs its message');
     const w = m.sched.update({ id, revision: 3, patch: { target: conv(), prompt: 'Look at it.', wake: { when: 'output' } } });
     eq([w.revision, m.store.task(id).needs, m.store.task(id).wake.when], [4, ['wake-conversation'], 'output'], 'and gets it with them');
-    eq([m.sched.list({}).wakes, m.sched.list({}).tasks[0].readOnly], [['none', 'conversation'], null], 'the list says what a command may wake');
+    eq([m.sched.list({}).wakes, m.sched.list({}).tasks[0].readOnly], [['none', 'conversation', 'new'], null], 'the list says what a command may wake');
     m.sched.stop();
   }
 

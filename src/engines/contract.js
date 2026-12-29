@@ -212,6 +212,10 @@
  *                              conversation `sessionId`, else of `channel`, else of the first; and what a new
  *                              conversation in `cwd` runs, { model, effort, models: [{ id, name, efforts, defaultEffort }],
  *                              def }, for a page that starts one
+ *   newConversationPolicy({ cwd })   optional (Codex, the conversation host's alone): Promise of the approval settings
+ *                              a new conversation in folder `cwd` starts with when no mode is asked for, as a
+ *                              conversation's policy() gives them, or null where Codex reports them only once it has
+ *                              started the thread; read for a scheduled task that starts such conversations
  *   renameSession(id, title), deleteSession(id), forkSession(id), userMessages(id)   optional, with canRename(),
  *                              canFork() saying whether they work. Codex's renameSession rejects with an EngineError
  *                              'unsupported' for a conversation Codex keeps no record of to hold the name (one started
