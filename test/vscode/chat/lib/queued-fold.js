@@ -110,13 +110,20 @@ const PRESSED = [{ id: 'qf-press-1', text: long(OWN) }, { id: 'qf-press-2', text
 /* How long a press is held, as a person's click holds it. */
 const HOLD_MS = 100;
 
-/* In the page: heads with the queue `h` posted every `ms`, as the extension posts them while the agent streams, until
-   stopStream(); and each row that says it is busy (its button pressed), as `<id>:<what>`, recorded as it comes. */
-function startStream({ h, ms }) {
-  clearInterval(window.__qfStream);
+/* How often the extension posts a head while the agent streams (chat/src/ui/chat-panel.js FLUSH_MS), and how many of
+   them a press held HOLD_MS has to span. */
+const FLUSH_MS = 16;
+const HEADS_HELD = 3;
+
+/* In the page: the heads of the stream (`qfStream`) counted as they come, and each row that says it is busy (its
+   button pressed), as `<id>:<what>`, recorded as it comes. */
+function watchStream() {
   window.__qfHeads = 0;
-  window.__qfStream = setInterval(() => { window.__qfHeads++; window.postMessage({ type: 'update', items: [], head: h }, '*'); }, ms);
   window.__qfBusy = [];
+  if (!window.__qfCount) {
+    window.__qfCount = true;
+    window.addEventListener('message', (e) => { if (e.data && e.data.type === 'update' && e.data.head && e.data.head.qfStream) window.__qfHeads++; });
+  }
   const q = document.getElementById('queued');
   const note = () => {
     for (const r of document.querySelectorAll('#queued > .queued-msg[data-busy]')) {
@@ -129,17 +136,18 @@ function startStream({ h, ms }) {
   if (q) window.__qfWatch.observe(q, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-busy'] });
   return true;
 }
-function stopStream() {
-  clearInterval(window.__qfStream);
+function stopWatch() {
   if (window.__qfWatch) window.__qfWatch.disconnect();
   return { heads: window.__qfHeads || 0, busy: window.__qfBusy || [] };
 }
 
-/* Show more, Send now and Remove from queue each pressed by the pointer for HOLD_MS while the heads come. */
+/* Show more, Send now and Remove from queue each pressed by the pointer for HOLD_MS while heads with the same queue come
+   every FLUSH_MS, posted to the page from here as the extension posts them, so that no timer of the page's own, which
+   the browser may slow, paces them. */
 async function pressedWhileStreaming({ t, chat, at, view }) {
   const { page, check, until, sleep } = t;
   const was = SENT_AT;
-  const h = { ...view.head, status: 'working', turnStartedAt: was, queued: [],
+  const h = { ...view.head, status: 'working', turnStartedAt: was, queued: [], qfStream: true,
     held: PRESSED.map((r) => ({ messageId: r.id, text: r.text, typed: true, at: was })), heldActions: { ids: PRESSED.map((r) => r.id), sendNow: true } };
   const rowSel = (id) => `#queued > .queued-msg[data-queued="${id}"]`;
   const box = async (sel) => {
@@ -147,41 +155,57 @@ async function pressedWhileStreaming({ t, chat, at, view }) {
     const b = e ? await e.boundingBox().catch(() => null) : null;
     return b && b.width > 0 && b.height > 0 ? b : null;
   };
-  /* The pointer over the row `id` (which shows its buttons), then down on its `sel` for HOLD_MS and up. */
+  const heads = () => chat.evaluate(() => window.__qfHeads || 0).catch(() => 0);
+  /* The pointer over the row `id` (which shows its buttons), then down on its `sel` for HOLD_MS and up: whether it was
+     pressed, and how many heads the page took while it was held. */
   const press = async (id, sel) => {
     await chat.evaluate((s) => { const m = document.querySelector(s); if (m) m.scrollIntoView({ block: 'center' }); }, rowSel(id)).catch(() => {});
     const r = await until(() => box(rowSel(id)), 4000, 50);
-    if (!r) return false;
+    if (!r) return { pressed: false };
     await page.mouse.move(r.x + r.width / 2, r.y + Math.min(12, r.height / 2));
     const b = await until(() => box(`${rowSel(id)} ${sel}`), 4000, 50);
-    if (!b) return false;
+    if (!b) return { pressed: false };
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await page.mouse.down();
+    const from = await heads();
     await sleep(HOLD_MS);
+    const to = await heads();
     await page.mouse.up();
-    return true;
+    return { pressed: true, held: to - from };
   };
+  const spans = (p) => !!p && p.pressed && p.held >= HEADS_HELD;
   const opened = () => chat.evaluate((s) => {
     const m = document.querySelector(s);
     const clip = m && m.querySelector('.fold-clip'), less = m && m.querySelector('.fold-less');
     return !!clip && !clip.classList.contains('folded') && !!less && !less.hidden;
   }, rowSel(PRESSED[0].id)).catch(() => false);
   const busy = () => chat.evaluate(() => (window.__qfBusy || []).slice()).catch(() => []);
-  await chat.evaluate(startStream, { h, ms: 16 });
+  await chat.evaluate(watchStream);
+  let streaming = true;
+  const stream = (async () => {
+    while (streaming) {
+      const from = Date.now();
+      await chat.evaluate((x) => window.postMessage({ type: 'update', items: [], head: x }, '*'), h).catch(() => {});
+      const left = FLUSH_MS - (Date.now() - from);
+      if (left > 0) await sleep(left);
+    }
+  })();
   try {
     const shown = await until(() => box(`${rowSel(PRESSED[0].id)} .fold-more`), 8000, 100);
     if (!check(!!shown, `${at}, pressed while the agent streams: the long held message is folded with Show more`, shown)) return;
     const more = await press(PRESSED[0].id, '.fold-more');
-    const open = more && await until(async () => ((await opened()) ? true : null), 3000, 100);
-    check(!!open, `${at}, pressed while the agent streams: a press of the pointer held ${HOLD_MS} ms on Show more opens the message`, { pressed: more });
+    const open = more.pressed && await until(async () => ((await opened()) ? true : null), 3000, 100);
+    check(spans(more) && !!open, `${at}, pressed while the agent streams: a press of the pointer held ${HOLD_MS} ms on Show more, over ${HEADS_HELD} heads or more, opens the message`, more);
     const send = await press(PRESSED[1].id, '.queued-act[data-action="send"]');
-    const sent = send && await until(async () => ((await busy()).includes(`${PRESSED[1].id}:send`) ? true : null), 3000, 100);
-    check(!!sent, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Send now sends the message`, { pressed: send, busy: await busy() });
+    const sent = send.pressed && await until(async () => ((await busy()).includes(`${PRESSED[1].id}:send`) ? true : null), 3000, 100);
+    check(spans(send) && !!sent, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Send now, over ${HEADS_HELD} heads or more, sends the message`, { ...send, busy: await busy() });
     const remove = await press(PRESSED[0].id, '.queued-act[data-action="remove"]');
-    const removed = remove && await until(async () => ((await busy()).includes(`${PRESSED[0].id}:remove`) ? true : null), 3000, 100);
-    check(!!removed, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Remove from queue removes the message`, { pressed: remove, busy: await busy() });
+    const removed = remove.pressed && await until(async () => ((await busy()).includes(`${PRESSED[0].id}:remove`) ? true : null), 3000, 100);
+    check(spans(remove) && !!removed, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Remove from queue, over ${HEADS_HELD} heads or more, removes the message`, { ...remove, busy: await busy() });
   } finally {
-    const ran = await chat.evaluate(stopStream).catch(() => null);
+    streaming = false;
+    await stream;
+    const ran = await chat.evaluate(stopWatch).catch(() => null);
     check(!!ran && ran.heads >= 20, `${at}, pressed while the agent streams: heads came all through the presses`, ran);
     await page.mouse.move(2, 450).catch(() => {});
   }
