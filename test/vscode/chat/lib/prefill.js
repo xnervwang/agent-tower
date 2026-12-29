@@ -34,7 +34,9 @@ async function run(t) {
         const b = await f.evaluate(() => {
           const i = document.getElementById('input');
           if (!i) return null;
-          return { value: i.value, start: i.selectionStart, end: i.selectionEnd, focused: document.activeElement === i && document.hasFocus(),
+          const a = document.activeElement;
+          return { value: i.value, start: i.selectionStart, end: i.selectionEnd, focused: a === i && document.hasFocus(),
+            active: a ? `${a.tagName}${a.id ? '#' + a.id : ''}` : null, frameFocus: document.hasFocus(),
             users: document.querySelectorAll('#log .msg.user').length };
         });
         if (b) out.push({ f, ...b });
@@ -97,7 +99,21 @@ async function run(t) {
   const had = await ext('return api.test.source.features;');
   check(Array.isArray(had) && had.includes('prefill'), "the source tells Agent Tower it has the 'prefill' feature", had);
   const r1 = await prefill(id, FIRST);
-  const box1 = await until(() => ending(FIRST), 15000);
+  /* The page focuses its box as it puts the text in and answers, but its frame has the window's focus only once VS Code
+     passes it on to the tab it brought to the front, which can come after that answer: the box is read once it holds the
+     text and has the focus, or as it last was when the wait runs out. */
+  const answered = Date.now();
+  let seen = null, first = null, focusMs = -1;
+  const box1 = await until(async () => {
+    seen = await ending(FIRST);
+    if (seen && !first) first = seen;
+    if (!seen || !seen.focused) return null;
+    focusMs = Date.now() - answered;
+    return seen;
+  }, 15000, 100) || seen;
+  if (focusMs >= 0) {
+    console.log(`  note  prefill: its box had the focus ${focusMs} ms after the page answered; at the first look the page's focused element was ${first.active}, its frame ${first.frameFocus ? 'had' : 'did not have'} the window's focus`);
+  }
   check(!!r1 && r1.outcome === 'drafted' && !!box1 && (await inFront()) === target && box1.start === box1.value.length && box1.end === box1.value.length && box1.focused,
     "prefill opens a conversation whose tab is closed, brings it to the front and puts the text in its message box, which has the focus, with the caret at the end",
     { r1, box1: box1 && { ...box1, f: undefined }, front: await inFront(),
