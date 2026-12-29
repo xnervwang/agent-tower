@@ -211,7 +211,9 @@ function wakeupsOf(list) {
   return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-/* The map's scheduled tasks for the core's, in the order given, each once, with only what its card shows. */
+/* The map's scheduled tasks for the core's, in the order given, each once, with only what its card shows: for a task
+   that runs a command and wakes this conversation, its command's first characters, the whole command and folder, when
+   it wakes the conversation, and its results that wait (src/scheduled-tasks/page.js `command`, `wake`). */
 function schedulesOf(list) {
   const out = [];
   const seen = new Set();
@@ -224,6 +226,8 @@ function schedulesOf(list) {
     const nx = x.next && typeof x.next === 'object' ? x.next : {};
     const fq = x.freq && typeof x.freq === 'object' ? x.freq : null;
     const ls = x.last && typeof x.last === 'object' ? x.last : null;
+    const cm = x.command && typeof x.command === 'object' && typeof x.command.line === 'string' && x.command.line ? x.command : null;
+    const wk = x.wake && typeof x.wake === 'object' && typeof x.wake.text === 'string' && x.wake.text ? x.wake : null;
     const actions = (Array.isArray(x.actions) ? x.actions : []).filter((a, i, all) => SCHEDULE_ACTIONS.includes(a) && all.indexOf(a) === i);
     const off = {};
     if (x.off && typeof x.off === 'object') for (const a of actions) if (typeof x.off[a] === 'string' && x.off[a]) off[a] = str(x.off[a], MAX_WORDS);
@@ -232,6 +236,8 @@ function schedulesOf(list) {
       next: { text: str(nx.text, MAX_NAME), zone: str(nx.zone, MAX_NAME), local: str(nx.local, MAX_NAME), localZone: str(nx.localZone, MAX_NAME) },
       ...(fq && typeof fq.text === 'string' && fq.text ? { freq: { text: str(fq.text, MAX_NAME), title: str(fq.title, MAX_WORDS) } } : {}),
       last: ls ? { text: str(ls.text, MAX_NAME), tone: tone(ls.tone), why: str(ls.why, MAX_WORDS), ago: str(ls.ago, 40) } : null,
+      ...(cm ? { command: { line: str(cm.line, MAX_NAME), title: str(cm.title, MAX_WORDS), when: str(cm.when, MAX_NAME) } } : {}),
+      ...(wk ? { wake: { text: str(wk.text, MAX_WORDS), tone: tone(wk.tone) } } : {}),
       actions, off, readOnly: str(x.readOnly, MAX_WORDS) });
   }
   return out;

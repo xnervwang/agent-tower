@@ -146,14 +146,38 @@
  * start, a claim an earlier host left under way is handed to deps.commands.adopt(task, owner, ours) rather than taken
  * over, and counts toward LIMITS.commands before any run starts. stopRun(id, reason) and stopCommands(reason) ask the
  * keepers to stop; a task removed while its command runs keeps its claim folder, marked deleted.json, for its keeper to
- * end in (schedule-commands.js sweep). Phase one runs commands with no conversation to wake (target { kind: 'none' });
- * a model cannot ask for one yet.
+ * end in (schedule-commands.js sweep). Only the user makes command tasks; a model cannot ask for one yet.
+ *
+ * A command task wakes no conversation (target { kind: 'none' }), or an existing one (target { kind: 'conversation' },
+ * needs 'wake-conversation') when its run ends as `wake.when` says: `failure` when it did not succeed, `output` when it
+ * printed something (command.news) or did not run its course (an exit code other than 0 is then only recorded, the run
+ * done), `always` every time; a run that was stopped wakes nobody. A failure whose result (wake-message.js resultKeyOf)
+ * woke the conversation LIMITS.wakeRepeats times in a row is not sent again (`suppressed`, state.wakeRepeat) until the
+ * result changes or a run succeeds without waking it. A wake is kept in its run's record (`wake`): the message's fixed
+ * part made at once (wake.payload, wake-message.js payloadOf, which later changes of the task do not change), then its
+ * state: queued, handing (written just before the message is handed over, so that it goes at most once), sent, pending
+ * (its conversation could not take it yet), held (the task paused or waiting for approval), merged (sent within a later
+ * run's message), suppressed, given-up. A wake is sent by dispatch(task, run) as a prompt run's message is, with
+ * run.wake true (it does not wait for a turn to end: a conversation in a turn makes it pending and frees its place), as
+ * one of the LIMITS.concurrent turns and never while another run or wake for that conversation is under way. The
+ * pending wakes of a task that go to the same conversation with the same note go as one message (wake-message.js
+ * messageOf), the newest sent and the others merged into it; one not sent LIMITS.wakeExpiryMs after it was made is
+ * given up once an attempt fails. A conversation in a turn, or waiting for the user, is tried again once its turn ends
+ * (deps.onIdle(key, fn)); one another process has open, a host that cannot reach it, or a failure of the host's own, after
+ * LIMITS.wakeRetryMs; one that needs a window when a window connects (wakeWindows()) as well. A target that is gone gives
+ * up every wake of the task and pauses it; a mode wider than the task's, or a folder changed or not trusted, holds them and
+ * pauses it. Failures of the host's own and failed turns of the conversation are counted apart (state.wakeFailures), the
+ * same class LIMITS.failuresToPause times in a row pausing the task with `failures: wake <class>`. While a task has
+ * wakes to send its state says how many (state.wakePending { count, since, why }); a one-time task is not removed then,
+ * and counts the days to its removal from when the last went. A wake that can go with no window holds the host.
  *
  * deps: store (store.js), now(), timers { setTimeout, clearTimeout }, dispatch, commands, context (dispatch's third argument),
  * targetGone(task) (a promise of true, false, or null when that cannot be told), machine, machineLabel, alive(pid,
  * procStart), pid, emit(id), onHold(holding), onWant(wanted), blocked() ('' or why nothing runs), onRetire(task, keys)
  * (the conversations of a task that starts new ones to archive), onRemoved(task, { archive, why }) (a task removed, by
- * the user's Delete or as a one-time task days after it ran), log(line), limits (to override LIMITS).
+ * the user's Delete or as a one-time task days after it ran), onRun(task, doc) (a command task's run ended or was skipped,
+ * or its wake was given up), onIdle(key, fn) (calls fn once conversation `key`'s turn has ended and settled), log(line),
+ * limits (to override LIMITS).
  *
  * No editor API here.
  */
@@ -173,6 +197,18 @@ const closedOk = (target) => {
   const d = registry.byId(String((target && target.engine) || ''));
   return !!d && (startsNew(target) ? d.startsWithoutWindow : d.resumesWithoutWindow) === true;
 };
+/* A command task that wakes an existing conversation, and when it does; '' for none. */
+const WAKE_WHEN = Object.freeze(['failure', 'output', 'always']);
+const wakesConversation = (task) => isCommand(task) && !!task.target && task.target.kind === 'conversation';
+const wakeWhenOf = (task) => (wakesConversation(task) && task.wake && WAKE_WHEN.includes(task.wake.when) ? task.wake.when : '');
+/* The wake states of a message that may still go, and of one that waits for its turn to be tried. */
+const WAKE_OPEN = Object.freeze(['queued', 'handing', 'pending', 'held']);
+const WAKE_WAITING = Object.freeze(['queued', 'pending', 'held']);
+/* The longest a command task's message before the result is. */
+const NOTE_MAX = 20000;
+/* Why a wake waits, by the dispatch's reason: a turn, the user, another process, a window. Others are the host's own
+   failures, counted. */
+const WAKE_LATER = Object.freeze(['turn-running', 'waiting-approval', 'target-busy-elsewhere', 'no-window', 'previous-running', 'host-stopped', 'busy']);
 /* Whether task `task` can run while VS Code is closed: a command always can, whatever it wakes. */
 const closedOkTask = (task) => isCommand(task) || closedOk(task && task.target);
 /* Why a task of `target` cannot run while VS Code is closed. */
@@ -192,11 +228,14 @@ const LIMITS = Object.freeze({
   lateMs: 2 * 60e3,
   failuresToPause: 3,
   tickMs: 30e3,
+  wakeRetryMs: 60e3,
+  wakeExpiryMs: 24 * 3600e3,
+  wakeRepeats: 3,
 });
 const STATUSES = Object.freeze(['active', 'paused', 'pending', 'done', 'expired', 'missed', 'cancelled']);
-/* The fields whose change makes a new revision. */
-const BEHAVIOR = Object.freeze(['prompt', 'schedule', 'tz', 'target', 'permission', 'whenClosed', 'maxRunMinutes', 'expiresAt', 'catchUp', 'command']);
-const PATCHABLE = Object.freeze(['name', ...BEHAVIOR, 'trust']);
+/* The fields whose change makes a new revision, and those a request may change (a task's kind and needs are its own). */
+const BEHAVIOR = Object.freeze(['prompt', 'schedule', 'tz', 'target', 'permission', 'whenClosed', 'maxRunMinutes', 'expiresAt', 'catchUp', 'command', 'kind', 'needs', 'wake']);
+const PATCHABLE = Object.freeze(['name', ...BEHAVIOR.filter((k) => k !== 'kind' && k !== 'needs'), 'trust']);
 /* A command task's command: its line, folder and time limit. */
 const COMMAND_LINE_MAX = 4000;
 const COMMAND_MINUTES = 30;
@@ -231,6 +270,7 @@ const PROMPT_MAX = 50000;
 const SUMMARY_MAX = 300;
 
 const { redact } = require('./redact');
+const wakeMessage = require('./wake-message');
 
 /* The first paragraph of `text`, on one line, what looks like a credential taken out (redact.js), at most SUMMARY_MAX
    long. */
@@ -295,6 +335,12 @@ function createScheduler(deps = {}) {
   const running = new Map();
   /* Tasks removed while a run of theirs was under way: what the run writes afterwards is dropped. */
   const deleted = new Set();
+  /* The wakes being sent, by task: { key, runIds }; the tasks with wakes to send, and when each is tried next (0 now);
+     the conversations whose end of turn is waited for. */
+  const waking = new Map();
+  const wakeTasks = new Set();
+  const wakeAt = new Map();
+  const idleWatched = new Set();
   let timer = null;
   let passing = null;
   let again = false;
@@ -319,11 +365,12 @@ function createScheduler(deps = {}) {
   const anchorOf = (task) => Number(task && task.createdAt) || 0;
   const approvedNow = (task) => !!(task && task.approval && task.approval.state === 'approved' && task.approval.revision === task.revision);
   /* A task that sends to an existing conversation, one that starts a new conversation while those run, or one that runs
-     a command while those run (with no conversation to wake, in this phase). */
-  const executable = (task) => !!(task && task.target && (isCommand(task) ? cmdOn && task.target.kind === 'none'
+     a command while those run (waking no conversation, or an existing one). */
+  const commandRunnable = (task) => task.target.kind === 'none' || (task.target.kind === 'conversation' && !!wakeWhenOf(task));
+  const executable = (task) => !!(task && task.target && (isCommand(task) ? cmdOn && commandRunnable(task)
     : task.target.kind === 'conversation' || (startsNew(task.target) && newOn)));
   /* A task of a kind this build runs, whether or not its switch is on now. */
-  const runnable = (task) => !!(task && task.target && (isCommand(task) ? task.target.kind === 'none' : task.target.kind === 'conversation' || startsNew(task.target)));
+  const runnable = (task) => !!(task && task.target && (isCommand(task) ? commandRunnable(task) : task.target.kind === 'conversation' || startsNew(task.target)));
   const readOnlyOf = (task, state) => {
     if (tooNew(task) || tooNew(state) || unknownNeeds(task).length) return 'format-newer';
     if (String((task && task.machine) || '') !== machine) return 'machine-other';
@@ -458,6 +505,24 @@ function createScheduler(deps = {}) {
         store.putRun(id, r.slot, r.n, doc);
         patchState(id, (s) => { if (s.lastRun && s.lastRun.runId === doc.runId) s.lastRun = lastOf(doc); });
       }
+    }
+    recoverWakes();
+  }
+
+  /* What an earlier host left of the wakes: one queued waits to be sent, one being handed over counts as sent, though it
+     may not have arrived, and one sent whose turn was waited for ends unknown; each task with wakes left is tried at once. */
+  function recoverWakes() {
+    const unsure = 'uncertain: the background process stopped while it handed the message over, so it may not have arrived';
+    for (const id of store.ids()) {
+      const task = store.task(id);
+      if (!isCommand(task) || readOnlyOf(task, store.state(id))) continue;
+      const recs = store.runs(id).filter((r) => r.doc.wake && typeof r.doc.wake === 'object');
+      writeWakes(id, recs.filter((r) => r.doc.wake.state === 'queued'), (w) => Object.assign(w, { state: 'pending', reason: 'host-stopped: the background process stopped before it was sent' }));
+      writeWakes(id, recs.filter((r) => r.doc.wake.state === 'handing'), (w) => Object.assign(w, { state: w.mergedInto ? 'merged' : 'sent', sentAt: Number(w.handingAt) || now(), reason: unsure }));
+      writeWakes(id, recs.filter((r) => r.doc.wake.state === 'sent' && !r.doc.wake.outcome), (w) => Object.assign(w, { outcome: 'unknown',
+        reason: w.reason || 'host-gone: the background process stopped before the turn the message started ended' }));
+      const s = store.state(id);
+      if (openWakes(id).length || (s && s.wakePending)) { summarize(id); wakeAt.set(id, 0); }
     }
   }
 
@@ -609,11 +674,21 @@ function createScheduler(deps = {}) {
       if (at && (!next || at < next)) next = at;
     }
     soonest = next;
+    /* A wake that can go with no window keeps the host up until it goes or is given up; one that waits for a window
+       does not: a window brings the host. */
+    let wakeHold = false;
+    for (const id of cmdOn ? wakeTasks : []) {
+      const task = store.task(id);
+      const s = task ? store.state(id) : null;
+      if (!task || !s || readOnlyOf(task, s) || s.status === 'paused' || s.status === 'pending' || !approvedNow(task) || task.whenClosed === false || !closedOk(task.target)) continue;
+      wakeHold = true;
+      break;
+    }
     /* The user's answer to running the tasks while VS Code is closed: no to that, and a task kept for it no longer keeps
        the host up once the last window goes; it still wants the entry, which that answer keeps out. */
     const closedAllowed = store.enabled().autostart !== false;
     const was = holding;
-    holding = on && ((hold && closedAllowed) || running.size > 0 || queue.length > 0);
+    holding = on && (((hold || wakeHold) && closedAllowed) || running.size > 0 || queue.length > 0 || waking.size > 0);
     if (was !== holding && deps.onHold) { try { deps.onHold(holding); } catch (_) { /* the listener's own */ } }
     const wasWanting = wanting;
     wanting = on && hold;
@@ -644,7 +719,10 @@ function createScheduler(deps = {}) {
       const task = store.task(id);
       if (!task) continue;
       const stored = store.state(id);
-      if (readOnlyOf(task, stored) || !runnable(task)) continue;
+      if (readOnlyOf(task, stored)) continue;
+      /* A task whose state says it has wakes to send is tried, as one another host left. */
+      if (stored && stored.wakePending && Number(stored.wakePending.count) > 0 && !wakeTasks.has(id)) { wakeTasks.add(id); wakeAt.set(id, 0); }
+      if (!runnable(task)) continue;
       const s = plainState(stored || blankState(id, approvedNow(task) ? 'active' : 'pending', approvedNow(task) ? null : 'approval-needed'));
       let changed = !stored;
       try { changed = advance(task, s, isCommand(task) ? cmdOn : startsNew(task.target) ? newOn : on) || changed; } catch (e) { say(`task ${id}: ${(e && e.message) || e}`); }
@@ -652,7 +730,8 @@ function createScheduler(deps = {}) {
       if (stored && REMOVED_AFTER.includes(stored.status) && REMOVED_AFTER.includes(s.status) && !(Number(s.endedAt) > 0)) { s.endedAt = endedOf(task, s) || now(); changed = true; }
       if (changed) { writeState(id, s); emit(id); }
       const at = on ? removeAtOf(task, s, days) : 0;
-      if (!at || inFlight(id)) continue;
+      /* A one-time task whose result still waits to reach its conversation stays. */
+      if (!at || inFlight(id) || wakeTasks.has(id) || waking.has(id)) continue;
       if (now() >= at) {
         remove({ id }, { kind: 'user' }, { archive: false, why: `removed, ${days} day${days === 1 ? '' : 's'} after it ${s.status === 'done' ? 'ran' : 'was missed'}` });
         continue;
@@ -684,6 +763,8 @@ function createScheduler(deps = {}) {
     let wait = limits.tickMs;
     if (on && soonest) wait = Math.min(wait, soonest - now());
     if (on && removeSoonest) wait = Math.min(wait, removeSoonest - now());
+    /* The next wake to try again. */
+    for (const id of on ? wakeTasks : []) { const at = wakeAt.get(id) || 0; if (at > now()) wait = Math.min(wait, at - now()); }
     timer = timers.setTimeout(() => { timer = null; tick(); }, Math.max(50, wait));
     if (timer && typeof timer.unref === 'function') timer.unref();
   }
@@ -696,11 +777,11 @@ function createScheduler(deps = {}) {
     for (const q of [...queue]) {
       const task = store.task(q.id);
       const command = isCommand(task);
-      /* Commands and turns have limits of their own. */
-      const busy = [...running.values()].filter((r) => !!r.command === command).length;
+      /* Commands and turns have limits of their own; a wake being sent is a turn. */
+      const busy = [...running.values()].filter((r) => !!r.command === command).length + (command ? 0 : waking.size);
       if (busy >= (command ? limits.commands : limits.concurrent)) continue;
       const key = command ? '' : (task && task.target && task.target.key) || '';
-      if (key && [...running.values()].some((r) => r.key === key)) continue;
+      if (key && ([...running.values()].some((r) => r.key === key) || [...waking.values()].some((w) => w.key === key))) continue;
       queue.splice(queue.indexOf(q), 1);
       const r = { slot: q.slot, n: 0, key, owner: null, record: null, command };
       running.set(q.id, r);
@@ -711,13 +792,14 @@ function createScheduler(deps = {}) {
         pump();
       });
     }
+    wakePump();
   }
 
   /* Why queued run `q` of `task` does not start now, or ''. */
   function startWhy(task, s, q) {
     const ro = readOnlyOf(task, s);
     if (ro) return `${ro}: this host does not run it`;
-    if (!executable(task)) return isCommand(task) ? (runnable(task) ? COMMANDS_OFF : 'not-runnable: this version of Agent Tower runs a command only with no conversation to wake')
+    if (!executable(task)) return isCommand(task) ? (runnable(task) ? COMMANDS_OFF : 'not-runnable: this version of Agent Tower runs a command that wakes no conversation or an existing one')
       : startsNew(task && task.target) ? NEW_OFF : 'not-runnable: its target is not an existing conversation';
     if (!approvedNow(task)) return 'approval-needed: the user has not approved this revision';
     const status = (s && s.status) || 'active';
@@ -745,7 +827,9 @@ function createScheduler(deps = {}) {
     const why = startWhy(task, store.state(id), q);
     if (why) { left('skipped', why); return; }
     let gone = null;
+    /* A command's conversation is looked for in the session table as it was last read, not read again for each run. */
     if (!startsNew(task.target) && !isCommand(task)) { try { gone = await targetGone(task); } catch (_) { gone = null; } }
+    else if (wakesConversation(task)) { try { gone = await targetGone(task, { fresh: false }); } catch (_) { gone = null; } }
     if (gone === true) {
       left('skipped', 'target-gone: its target conversation is not among this machine\'s conversations');
       return;
@@ -830,21 +914,29 @@ function createScheduler(deps = {}) {
   function end(task, q, r, result) {
     const id = task.id;
     const res = result && typeof result === 'object' ? result : {};
-    const outcome = OUTCOMES.includes(res.outcome) ? res.outcome : 'unknown';
+    let outcome = OUTCOMES.includes(res.outcome) ? res.outcome : 'unknown';
     const reason = typeof res.reason === 'string' && res.reason ? res.reason.slice(0, 300) : (outcome === 'unknown' ? 'no-outcome: the run gave none' : null);
     running.delete(id);
     /* A task removed while its command ran: the keeper has ended, and its claim folder goes now. */
     if (deleted.has(id) || !store.task(id)) { if (r.command) store.release(id); reckon(); pump(); return; }
     const command = isCommand(task);
+    /* A task that wakes its conversation when the command prints something only records an exit code. */
+    if (command && outcome === 'failed' && wordOf(reason) === 'exit' && wakeWhenOf(task) === 'output') outcome = 'done';
     Object.assign(r.record, { endedAt: now(), outcome, reason, conversationKey: typeof res.conversationKey === 'string' && res.conversationKey ? res.conversationKey.slice(0, 200) : r.record.conversationKey || null,
       summary: command ? String(res.summary || '').slice(0, SUMMARY_MAX) : summaryOf(res.summary) },
     command && res.command && typeof res.command === 'object' ? { command: Object.assign({}, r.record.command, res.command) } : {});
+    /* Whether its result wakes the conversation, decided once, with the message's fixed part. */
+    const wake = command && wakesConversation(task) && wakeWhenOf(task) ? decideWake(task, r.record, store.state(id)) : null;
+    if (wake) r.record.wake = wake;
     store.putRun(id, q.slot, r.n, r.record);
     if (command && typeof store.capLogs === 'function') { try { store.capLogs(id); } catch (e) { say(`the logs of task ${id}: ${(e && e.message) || e}`); } }
     if (startsNew(task.target)) retire(id);
     const word = wordOf(reason);
     patchState(id, (s, t) => {
       s.lastRun = lastOf(r.record);
+      /* A success that wakes nobody starts the count of the same result again; another result starts it anew. */
+      if (wake && !wake.want && outcome === 'done') delete s.wakeRepeat;
+      else if (wake && wake.want && wake.payload && !(s.wakeRepeat && s.wakeRepeat.key === wake.payload.resultKey)) s.wakeRepeat = { key: wake.payload.resultKey, count: 0 };
       const f = s.failures && typeof s.failures === 'object' ? s.failures : { class: null, count: 0 };
       const cls = command ? commandClass(outcome, reason) : COUNTED.includes(outcome) ? (outcome === 'failed' ? (word || 'failed') : outcome) : null;
       /* A command's exit code is its answer: it starts the count again, as a run that is done does. */
@@ -857,6 +949,7 @@ function createScheduler(deps = {}) {
       }
     });
     store.release(id);
+    if (wake && wake.state === 'queued') { wakeTasks.add(id); wakeAt.set(id, 0); summarize(id); }
     ranCommand(task, r.record);
     reckon();
     pump();
@@ -893,6 +986,242 @@ function createScheduler(deps = {}) {
     const until = now() + ms;
     while (ids.some((id) => running.has(id)) && now() < until) await new Promise((res) => timers.setTimeout(res, 200));
     return !ids.some((id) => running.has(id));
+  }
+
+  /* ---------- wakes ---------- */
+
+  /* The wake run `doc` of command task `task` makes, the task's state `s`: none, suppressed, or queued with its message's
+     fixed part. */
+  function decideWake(task, doc, s) {
+    const when = wakeWhenOf(task);
+    const failed = doc.outcome !== 'done';
+    const c = doc.command && typeof doc.command === 'object' ? doc.command : {};
+    if (wordOf(doc.reason) === 'stopped') return { want: false, state: 'none', reason: 'stopped: the run was stopped' };
+    const want = when === 'always' || (when === 'failure' && failed) || (when === 'output' && (failed || c.news === true));
+    if (!want) return { want: false, state: 'none', reason: when === 'output' ? 'quiet: it printed nothing' : 'succeeded: it succeeded' };
+    const payload = wakeMessage.payloadOf(task, doc, { platform });
+    const repeat = s && s.wakeRepeat && typeof s.wakeRepeat === 'object' && s.wakeRepeat.key === payload.resultKey ? Number(s.wakeRepeat.count) || 0 : 0;
+    if (failed && repeat >= limits.wakeRepeats) {
+      return { want: true, state: 'suppressed', reason: `repeat: the same result woke the conversation ${limits.wakeRepeats} times in a row`, payload: { target: payload.target, resultKey: payload.resultKey } };
+    }
+    return { want: true, state: 'queued', payload, tries: 0, handingAt: 0, sentAt: 0, expiresAt: now() + limits.wakeExpiryMs, outcome: null, reason: null, summary: '', mergedInto: null };
+  }
+
+  /* Rewrites the wake of each of records `recs` ({ slot, n }) of task `id` as fn(wake, doc) gives it, each record read
+     again first; the records written. */
+  function writeWakes(id, recs, fn) {
+    const out = [];
+    for (const x of recs) {
+      const r = store.runsOfSlot(id, x.slot).find((y) => y.n === x.n);
+      if (!r || !r.doc.wake || typeof r.doc.wake !== 'object') continue;
+      const wake = fn(Object.assign({}, r.doc.wake), r.doc);
+      if (!wake) continue;
+      const doc = Object.assign({}, r.doc, { wake });
+      delete doc.format; delete doc.writer;
+      store.putRun(id, r.slot, r.n, doc);
+      out.push({ slot: r.slot, n: r.n, doc });
+    }
+    if (out.length) emit(id);
+    return out;
+  }
+  /* The records of task `id` whose wake may still go, oldest first. */
+  const openWakes = (id) => store.runs(id).filter((r) => r.doc.wake && typeof r.doc.wake === 'object' && WAKE_OPEN.includes(r.doc.wake.state));
+
+  /* Writes task `id`'s state.wakePending as its records say; a one-time task done or missed counts the days to its
+     removal from when its last wake went. */
+  function summarize(id) {
+    const open = openWakes(id);
+    if (open.length) wakeTasks.add(id); else { wakeTasks.delete(id); wakeAt.delete(id); }
+    const stored = store.state(id);
+    const newest = open.length ? open[open.length - 1].doc.wake : null;
+    const next = newest ? { count: open.length, since: Math.min(...open.map((r) => Number(r.doc.endedAt) || r.slot)), state: String(newest.state), why: String(newest.reason || '').slice(0, 300) } : null;
+    if (same((stored && stored.wakePending) || null, next)) return;
+    patchState(id, (s) => {
+      if (next) { s.wakePending = next; return; }
+      delete s.wakePending;
+      if (REMOVED_AFTER.includes(s.status)) s.endedAt = now();
+    });
+  }
+
+  /* Counts a failed wake of class `cls` in state `s`, pausing the task at the limit. */
+  function countWake(id, s, cls) {
+    const f = s.wakeFailures && typeof s.wakeFailures === 'object' ? s.wakeFailures : { class: null, count: 0 };
+    s.wakeFailures = f.class === cls ? { class: cls, count: (Number(f.count) || 0) + 1 } : { class: cls, count: 1 };
+    if (s.status === 'active' && s.wakeFailures.count >= limits.failuresToPause) {
+      s.status = 'paused';
+      s.pausedReason = `failures: ${cls}`;
+      say(`task ${id} paused after ${s.wakeFailures.count} wakes in a row that failed: ${cls}`);
+    }
+  }
+  /* Pauses task `id` at once for `word`, as a run's reason of PAUSE_AT_ONCE does. */
+  const pauseFor = (id, word) => patchState(id, (s) => { if (s.status === 'active') { s.status = 'paused'; s.pausedReason = word; } });
+
+  /* Gives up the wakes `recs` of task `task` for `why` (a fixed word, a colon and what happened), and tells the host of
+     the newest of them. */
+  function giveUp(task, recs, why) {
+    const done = writeWakes(task.id, recs, (w) => (WAKE_WAITING.includes(w.state) || w.state === 'handing' ? Object.assign(w, { state: 'given-up', reason: String(why).slice(0, 300), givenUpAt: now() }) : null));
+    if (done.length) { say(`task ${task.id}: ${done.length} result${done.length === 1 ? '' : 's'} not delivered: ${why}`); ranCommand(task, done[done.length - 1].doc); }
+    return done;
+  }
+  /* Holds the wakes `recs` of task `id` until it runs again, for `why`. */
+  const hold = (id, recs, why) => writeWakes(id, recs, (w) => (w.state === 'held' && w.reason === why ? null : Object.assign(w, { state: 'held', reason: String(why).slice(0, 300) })));
+
+  /* Tries the wakes of each task that has some and whose time to try has come, as the places for turns allow. */
+  function wakePump() {
+    if (stopped || !on) return;
+    for (const id of [...wakeTasks]) {
+      if (waking.has(id) || (wakeAt.get(id) || 0) > now()) continue;
+      try { tryWake(id); } catch (e) { say(`the wakes of task ${id}: ${(e && e.stack) || e}`); }
+    }
+  }
+
+  /* Looks at the wakes of task `id` as the task is now: gives up those that no longer go, holds the others while it does
+     not run, and sends the oldest, with those after it to the same conversation with the same note, when a place is free. */
+  function tryWake(id) {
+    const task = deleted.has(id) ? null : store.task(id);
+    if (!task) { wakeTasks.delete(id); wakeAt.delete(id); return; }
+    const s = store.state(id) || {};
+    if (readOnlyOf(task, s)) return;
+    const open = openWakes(id).filter((r) => r.doc.wake.state !== 'handing');
+    if (!open.length) { summarize(id); return; }
+    const off = !wakeWhenOf(task) ? 'task-changed: the task no longer wakes a conversation'
+      : s.status === 'cancelled' || (task.approval && task.approval.state === 'rejected') ? 'task-rejected: the task was rejected'
+        : s.status === 'expired' ? 'task-expired: the task expired' : '';
+    const moved = (r) => String((r.doc.wake.payload && r.doc.wake.payload.target) || '') !== String((task.target && task.target.key) || '');
+    const gone = open.filter((r) => off || moved(r));
+    if (gone.length) giveUp(task, gone, off || 'task-changed: the task wakes another conversation now');
+    const left = open.filter((r) => !gone.includes(r));
+    if (!left.length) { summarize(id); return; }
+    /* Held, or with command tasks off, they are looked at again later, or at once when the task runs again. */
+    if (s.status === 'paused' || s.status === 'pending' || !approvedNow(task)) {
+      hold(id, left, s.status === 'paused' ? `paused: ${s.pausedReason || 'user'}` : 'approval-needed: the task waits for the user\'s approval');
+      summarize(id);
+      wakeAt.set(id, now() + limits.wakeRetryMs);
+      return;
+    }
+    if (!cmdOn) { wakeAt.set(id, now() + limits.wakeRetryMs); return; }
+    const key = task.target.key;
+    if ([...running.values()].some((r) => r.key === key) || [...waking.values()].some((w) => w.key === key)) return;
+    if ([...running.values()].filter((r) => !r.command).length + waking.size >= limits.concurrent) return;
+    const first = left[0].doc.wake.payload || {};
+    sendWake(task, left.filter((r) => { const p = r.doc.wake.payload || {}; return p.note === first.note && p.target === first.target; }));
+  }
+
+  /* Sends the wakes `group` of task `task` as one message, the newest of them the one sent and the others merged into it. */
+  function sendWake(task, group) {
+    const id = task.id;
+    const key = task.target.key;
+    const newest = group[group.length - 1];
+    const newestId = newest.doc.runId;
+    const w = { key, runIds: group.map((r) => r.doc.runId), handed: false, sent: false, closed: false };
+    waking.set(id, w);
+    const here = () => !w.closed && !deleted.has(id) && !!store.task(id);
+    const fresh = writeWakes(id, group, (x) => Object.assign(x, { state: 'pending', tries: (Number(x.tries) || 0) + 1 }));
+    const message = wakeMessage.messageOf(fresh.map((r) => ({ payload: r.doc.wake.payload, logGone: !!(r.doc.command && r.doc.command.logGone) })));
+    const view = Object.assign({}, task, { name: String((newest.doc.wake.payload && newest.doc.wake.payload.name) || task.name), prompt: message, trust: null });
+    /* Written just before the message is handed over: a host that stops then counts it as sent. The answer false keeps
+       the dispatch from handing it over: the wake was given up meanwhile. */
+    const onHanding = () => {
+      if (!here()) return false;
+      w.handed = true;
+      writeWakes(id, group, (x, doc) => Object.assign(x, { state: 'handing', handingAt: now(), mergedInto: doc.runId === newestId ? null : newestId }));
+      return true;
+    };
+    const onSubmitted = () => { if (!w.sent && !deleted.has(id) && store.task(id)) { w.sent = true; sentNow(task, group, newestId, null); } };
+    const minutes = Math.min(MAX_RUN_MINUTES, Math.max(1, Math.floor(Number(task.maxRunMinutes)) || DEFAULT_RUN_MINUTES));
+    let limit = null;
+    say(`task ${id}: sending ${group.length === 1 ? 'the result of its run' : `the results of ${group.length} runs`} to ${key}`);
+    new Promise((resolve) => {
+      limit = timers.setTimeout(() => resolve({ outcome: 'timeout', reason: `timeout: the turn took longer than ${minutes} minutes`, late: true }), minutes * 60e3);
+      if (limit && typeof limit.unref === 'function') limit.unref();
+      Promise.resolve()
+        .then(() => dispatch(view, { runId: newestId, slot: newest.slot, catchUp: false, manual: false, prompt: message, target: task.target, wake: true, onHanding, onSubmitted }, deps.context))
+        .then(resolve, (e) => resolve({ outcome: 'failed', reason: `dispatch-error: ${String((e && e.message) || e).slice(0, 200)}` }));
+    }).then((res) => { timers.clearTimeout(limit); wakeEnded(task, group, w, newestId, res); })
+      .catch((e) => { say(`the wake of task ${id}: ${(e && e.stack) || e}`); w.closed = true; if (waking.get(id) === w) waking.delete(id); reckon(); pump(); });
+  }
+
+  /* The wakes `group` of task `task` were sent, as one message whose run is `newestId`: `reason` for one whose taking is
+     not certain. The same result counted for each. */
+  function sentNow(task, group, newestId, reason) {
+    const at = now();
+    const done = writeWakes(task.id, group, (x, doc) => (doc.runId === newestId ? Object.assign(x, { state: 'sent', sentAt: at, mergedInto: null, reason: reason || null })
+      : Object.assign(x, { state: 'merged', sentAt: at, mergedInto: newestId, reason: reason || null })));
+    patchState(task.id, (s) => {
+      for (const r of done) {
+        const k = r.doc.wake.payload && r.doc.wake.payload.resultKey;
+        if (!k) continue;
+        s.wakeRepeat = s.wakeRepeat && s.wakeRepeat.key === k ? { key: k, count: (Number(s.wakeRepeat.count) || 0) + 1 } : { key: k, count: 1 };
+      }
+    });
+    summarize(task.id);
+  }
+
+  /* What became of the message the wakes `group` of task `task0` went in, `res` the dispatch's answer: the turn it
+     started (sent), or where each goes now. */
+  function wakeEnded(task0, group, w, newestId, res) {
+    const id = task0.id;
+    w.closed = true;
+    if (waking.get(id) === w) waking.delete(id);
+    const task = deleted.has(id) ? null : store.task(id);
+    if (!task) { reckon(); pump(); return; }
+    const r = res && typeof res === 'object' ? res : {};
+    const outcome = OUTCOMES.includes(r.outcome) ? r.outcome : 'unknown';
+    const reason = typeof r.reason === 'string' && r.reason ? r.reason.slice(0, 300) : null;
+    const word = wordOf(reason);
+    /* Handed over with no word of whether it was taken: counted as sent, at most once. */
+    if (!w.sent && w.handed && ((outcome === 'unknown' && word === 'uncertain') || r.late)) {
+      w.sent = true;
+      sentNow(task, group, newestId, word === 'uncertain' ? reason : `uncertain: the conversation did not say within ${Math.round((Number(task.maxRunMinutes) || DEFAULT_RUN_MINUTES))} minutes whether it took the message`);
+    }
+    if (w.sent) {
+      writeWakes(id, group.filter((x) => x.doc.runId === newestId), (x) => Object.assign(x, { outcome, reason: x.reason && wordOf(x.reason) === 'uncertain' ? x.reason : reason, summary: summaryOf(r.summary) }));
+      patchState(id, (s) => {
+        if (outcome === 'done' && !PAUSE_AT_ONCE.includes(word)) delete s.wakeFailures;
+        else if (outcome === 'failed') countWake(id, s, `wake ${word || 'failed'}`);
+        if (PAUSE_AT_ONCE.includes(word) && s.status === 'active') { s.status = 'paused'; s.pausedReason = word; }
+      });
+    } else if (word === 'target-gone') {
+      giveUp(task, openWakes(id), reason);
+      pauseFor(id, word);
+    } else if (PAUSE_AT_ONCE.includes(word)) {
+      hold(id, group, reason);
+      pauseFor(id, word);
+    } else {
+      const later = WAKE_LATER.includes(word) || outcome === 'waiting-approval';
+      writeWakes(id, group, (x) => Object.assign(x, { state: 'pending', mergedInto: null, reason: reason || `${outcome}: the conversation did not take the message` }));
+      if (!later) patchState(id, (s) => { countWake(id, s, `wake ${word || outcome}`); });
+      wakeAt.set(id, now() + limits.wakeRetryMs);
+      if (word === 'turn-running' || outcome === 'waiting-approval') watchIdle(task.target.key);
+      /* Each is given up once it is older than its expiry and this attempt did not send it. */
+      const old = group.filter((x) => now() >= Number(x.doc.wake.expiresAt || 0));
+      if (old.length) giveUp(task, old, `expired: it was not delivered within ${Math.round(limits.wakeExpiryMs / 3600e3)} hours; ${reason || outcome}`);
+    }
+    /* A task paused or waiting meanwhile holds what is left at once. */
+    const st = store.state(id);
+    if (st && (st.status === 'paused' || st.status === 'pending')) wakeAt.set(id, 0);
+    summarize(id);
+    reckon();
+    pump();
+    arm();
+  }
+
+  /* Tries again, once conversation `key`'s turn has ended and settled, every wake that waits for it. */
+  function watchIdle(key) {
+    if (typeof deps.onIdle !== 'function' || idleWatched.has(key)) return;
+    idleWatched.add(key);
+    try {
+      deps.onIdle(key, () => {
+        idleWatched.delete(key);
+        for (const id of wakeTasks) { const t = store.task(id); if (t && t.target && t.target.key === key) wakeAt.set(id, 0); }
+        pump();
+      });
+    } catch (e) { idleWatched.delete(key); say(`waiting for the end of the turn of ${key}: ${(e && e.message) || e}`); }
+  }
+  /* A window connected: every wake that waits is tried now. */
+  function wakeWindows() {
+    for (const id of wakeTasks) wakeAt.set(id, 0);
+    pump();
   }
 
   /* ---------- requests ---------- */
@@ -967,6 +1296,7 @@ function createScheduler(deps = {}) {
         return refuse(`temporary-unsupported: ${registry.labelOf(out.target.engine) || out.target.engine} cannot start temporary conversations`);
       }
     }
+    if ('wake' in src) out.wake = src.wake && typeof src.wake === 'object' ? { when: text(src.wake.when, 20) } : null;
     if ('schedule' in src) out.schedule = cleanSchedule(src.schedule, before && before.schedule);
     if ('tz' in src) out.tz = text(src.tz, 64);
     if ('catchUp' in src) { if (typeof src.catchUp !== 'boolean') return refuse('catchUp is true or false'); out.catchUp = src.catchUp; }
@@ -1061,10 +1391,12 @@ function createScheduler(deps = {}) {
       const removeAt = readOnly ? 0 : removeAtOf(task, state, days);
       const since = running.has(id) && running.get(id).command && running.get(id).record ? Number(running.get(id).record.dispatchedAt) || 0 : 0;
       tasks.push({ task, state, number: held.get(id) || 0, lastRuns, unseen, readOnly, next, running: running.has(id), queued: queue.some((q) => q.id === id), ...(removeAt ? { removeAt } : {}),
+        ...(waking.has(id) ? { waking: true } : {}),
         ...(since ? { runningSince: since } : {}) });
     }
-    /* `kinds`: the kinds of task this host makes, for a window to offer only those; `commands` whether command tasks run. */
-    return { tasks, on, newConversations: newOn, commands: cmdOn, kinds: ['prompt', 'command'], machine, ...(on ? { removeOneTimeAfterDays: days } : {}), ...(blockedWhy ? { blocked: blockedWhy } : {}) };
+    /* `kinds`: the kinds of task this host makes, for a window to offer only those; `commands` whether command tasks run;
+       `wakes` what a command task may wake. */
+    return { tasks, on, newConversations: newOn, commands: cmdOn, kinds: ['prompt', 'command'], wakes: ['none', 'conversation'], machine, ...(on ? { removeOneTimeAfterDays: days } : {}), ...(blockedWhy ? { blocked: blockedWhy } : {}) };
   }
 
   function create(args, by = { kind: 'user' }) {
@@ -1074,6 +1406,7 @@ function createScheduler(deps = {}) {
     if (src.kind !== undefined && src.kind !== 'prompt' && src.kind !== 'command') return refuse(`kind: there is no ${JSON.stringify(src.kind)} task`);
     if (src.kind === 'command') return createCommand(src, by);
     if ('command' in src) return refuse('command: only a task of kind command runs one');
+    if ('wake' in src) return refuse('wake: only a task that runs a command wakes a conversation with its result');
     if (model) {
       const why = callerFault(by) || notYours(src) || expiryFault(src);
       if (why) return refuse(why);
@@ -1117,14 +1450,37 @@ function createScheduler(deps = {}) {
     return { id };
   }
 
-  /* A new task that runs a command; this phase's wake no conversation, and only the user makes them. */
+  /* Why command task `task` is not one this version makes, or '': it wakes no conversation and has no message, or wakes
+     an existing one when it fails, prints something or every time, with a message before the result. */
+  function wakeFault(task) {
+    const t = task.target || {};
+    if (t.kind === 'none') return String(task.prompt || '').trim() ? 'prompt: a command that wakes no conversation has no message' : '';
+    if (t.kind !== 'conversation') return 'wake-unsupported: this version of Agent Tower runs a command that wakes no conversation or an existing one';
+    if (!WAKE_WHEN.includes(task.wake && task.wake.when)) return `wake: it wakes the conversation when the command fails, prints something, or every time (${WAKE_WHEN.join(', ')})`;
+    const note = String(task.prompt || '');
+    if (!note.trim() || note.length > NOTE_MAX) return `prompt: the message before the result is 1 to ${NOTE_MAX} characters`;
+    return '';
+  }
+  /* Command task `task` with what follows from what it wakes: its needs, and no wake or message when it wakes nobody. */
+  function wakeShaped(task) {
+    if (task.target && task.target.kind === 'conversation') {
+      task.needs = ['wake-conversation'];
+      if (!task.wake) task.wake = { when: 'failure' };
+    } else { delete task.needs; delete task.wake; task.prompt = ''; }
+    return task;
+  }
+
+  /* A new task that runs a command, waking no conversation or an existing one; only the user makes them. */
   function createCommand(src, by) {
     if (byModel(by)) return refuse('command-unsupported: a model cannot ask for a task that runs a command in this version of Agent Tower');
     const target = src.target === undefined ? { kind: 'none' } : src.target;
-    if (!target || target.kind !== 'none') return refuse('wake-unsupported: this version of Agent Tower runs a command without waking a conversation');
-    if (src.prompt !== undefined && String(src.prompt).trim()) return refuse('prompt: a command that wakes no conversation has no message');
+    if (!target || (target.kind !== 'none' && target.kind !== 'conversation')) return refuse('wake-unsupported: this version of Agent Tower runs a command that wakes no conversation or an existing one');
+    const note = typeof src.prompt === 'string' ? src.prompt : '';
+    if (target.kind === 'none' && note.trim()) return refuse('prompt: a command that wakes no conversation has no message');
+    const given = Object.assign({}, src);
+    for (const k of ['prompt', 'kind', 'needs']) delete given[k];
     const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: true, maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: null, permission: { recorded: '' } },
-      src, { target, command: Object.assign({}, src.command, { origin: 'user' }) }));
+      given, { target, command: Object.assign({}, src.command, { origin: 'user' }) }));
     if (fields.refused) return fields;
     for (const k of ['name', 'command', 'schedule', 'tz']) if (!(k in fields)) return refuse(`a task needs its ${k}`);
     const bad = time.checkSchedule(fields.schedule, fields.tz);
@@ -1133,8 +1489,10 @@ function createScheduler(deps = {}) {
     let id = '';
     do { id = crypto.randomBytes(6).toString('hex'); } while (store.task(id));
     const taken = new Set(number().values());
-    const task = Object.assign({ id, kind: 'command', number: leastFree(taken), revision: 1, name: fields.name, machine, machineLabel }, fields, { prompt: '',
-      createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at: t }, trust: fields.trust || null, createdAt: t, updatedAt: t });
+    const task = wakeShaped(Object.assign({ id, kind: 'command', number: leastFree(taken), revision: 1, name: fields.name, machine, machineLabel }, fields, { prompt: note,
+      createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at: t }, trust: fields.trust || null, createdAt: t, updatedAt: t }));
+    const why0 = wakeFault(task);
+    if (why0) return refuse(why0);
     const s = blankState(id, 'active', null);
     s.nextDueAt = time.nextSlot(task.schedule, task.tz, t, { anchor: t });
     if (!s.nextDueAt && oneShot(task)) return refuse('that time has passed');
@@ -1142,7 +1500,7 @@ function createScheduler(deps = {}) {
     if (why) return refuse(why);
     store.putTask(task);
     writeState(id, s);
-    say(`task ${id}, a command, made by the user`);
+    say(`task ${id}, a command${wakesConversation(task) ? ` that wakes ${task.target.key} when it ${task.wake.when === 'failure' ? 'fails' : task.wake.when === 'output' ? 'prints something' : 'runs'}` : ''}, made by the user`);
     emit(id);
     reckon();
     kick();
@@ -1163,11 +1521,13 @@ function createScheduler(deps = {}) {
     if ('kind' in patch && (patch.kind === 'command') !== isCommand(before)) return refuse('kind-fixed: a task keeps its kind; make a new task to change it');
     if ('kind' in patch) delete patch.kind;
     if ('command' in patch && !isCommand(before)) return refuse('kind-fixed: a task keeps its kind; make a new task to change it');
+    if ('wake' in patch && !isCommand(before)) return refuse('wake: only a task that runs a command wakes a conversation with its result');
+    /* A command task's message before the result is checked once what it wakes is known. */
+    let note;
     if (isCommand(before)) {
       if (model) return refuse('command-unsupported: a model cannot change a task that runs a command in this version of Agent Tower');
-      if ('target' in patch && !(patch.target && patch.target.kind === 'none')) return refuse('wake-unsupported: this version of Agent Tower runs a command without waking a conversation');
-      if ('prompt' in patch && String(patch.prompt || '').trim()) return refuse('prompt: a command that wakes no conversation has no message');
-      if ('prompt' in patch) delete patch.prompt;
+      if ('target' in patch && !(patch.target && (patch.target.kind === 'none' || patch.target.kind === 'conversation'))) return refuse('wake-unsupported: this version of Agent Tower runs a command that wakes no conversation or an existing one');
+      if ('prompt' in patch) { note = typeof patch.prompt === 'string' ? patch.prompt : ''; delete patch.prompt; }
       /* The user who changes the command makes it theirs. */
       if ('command' in patch) patch.command = Object.assign({}, before.command, patch.command, { origin: 'user' });
     }
@@ -1181,6 +1541,14 @@ function createScheduler(deps = {}) {
     if (fields.refused) return fields;
     const task = Object.assign({}, before, fields);
     delete task.format; delete task.writer;
+    if (isCommand(task)) {
+      if (note !== undefined) task.prompt = note;
+      const keepNote = task.target && task.target.kind === 'none' && note !== undefined && note.trim();
+      wakeShaped(task);
+      if (keepNote) task.prompt = note;
+      const why = wakeFault(task);
+      if (why) return refuse(why);
+    }
     const bad = time.checkSchedule(task.schedule, task.tz);
     if (bad) return refuse(bad);
     /* Running while VS Code is closed is asked for only of an agent whose conversations can be continued then; a task
@@ -1219,6 +1587,8 @@ function createScheduler(deps = {}) {
       }
     }
     writeState(id, s);
+    /* Its wakes are looked at again at once: one for a conversation it no longer wakes is given up. */
+    if (wakeTasks.has(id)) wakeAt.set(id, 0);
     emit(id);
     reckon();
     kick();
@@ -1290,6 +1660,8 @@ function createScheduler(deps = {}) {
     const ro = readOnlyOf(task, store.state(id));
     if (ro) return refuse(`${ro}: the task cannot be removed here`);
     dropQueued(id);
+    wakeTasks.delete(id);
+    wakeAt.delete(id);
     /* The conversations it started are archived, once none of them runs (src/agent-host/schedules.js). */
     if (archive && startsNew(task.target)) retire(id, true);
     const commandRuns = !!(running.get(id) && running.get(id).command);
@@ -1335,6 +1707,9 @@ function createScheduler(deps = {}) {
     if (s.status !== 'paused') return null;
     const why = wordOf(s.pausedReason);
     if (String(s.pausedReason || '').startsWith('failures')) s.failures = { class: null, count: 0 };
+    /* The wakes held go as soon as it runs again, their failures counted from none. */
+    delete s.wakeFailures;
+    if (wakeTasks.has(task.id)) wakeAt.set(task.id, 0);
     s.pausedReason = approvedNow(task) ? null : 'approval-needed';
     s.status = approvedNow(task) ? 'active' : 'pending';
     delete s.retrySlot;
@@ -1395,6 +1770,7 @@ function createScheduler(deps = {}) {
     const next = Object.assign({}, task, { approval: { state: approve ? 'approved' : 'rejected', revision: task.revision, at: now() } });
     delete next.format; delete next.writer;
     store.putTask(next);
+    if (wakeTasks.has(id)) wakeAt.set(id, 0);
     return change({ id }, (s) => {
       if (approve) {
         if (s.status === 'pending' || s.status === 'cancelled') {
@@ -1549,12 +1925,14 @@ function createScheduler(deps = {}) {
     stopCommands: guard((a) => ({ stopping: stopCommands(String((a && a.reason) || 'user-stop')) })),
     settled: (ids, ms) => settled(Array.isArray(ids) ? ids.map(String) : [], Number(ms) > 0 ? Number(ms) : 20000),
     commandRuns: () => [...running].filter(([, r]) => r.command).map(([id]) => id),
+    wakeWindows: () => { try { wakeWindows(); } catch (e) { say(`the wakes, a window connected: ${(e && e.message) || e}`); } },
     history: guard(history),
     retitle: guard(retitle),
     /* For the checks. */
     running: () => [...running.keys()],
     queued: () => queue.map((q) => ({ id: q.id, slot: q.slot })),
+    waking: () => [...waking.keys()],
   };
 }
 
-module.exports = { createScheduler, summaryOf, stubDispatch, LIMITS, STATUSES, BEHAVIOR, PATCHABLE, PAUSE_AT_ONCE, MODEL_EXPIRY_MS, MODEL_LIMITS, USERS_ONLY, NEW_OFF };
+module.exports = { createScheduler, summaryOf, stubDispatch, LIMITS, STATUSES, BEHAVIOR, PATCHABLE, PAUSE_AT_ONCE, MODEL_EXPIRY_MS, MODEL_LIMITS, USERS_ONLY, WAKE_WHEN, NOTE_MAX, NEW_OFF };

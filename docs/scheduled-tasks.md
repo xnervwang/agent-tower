@@ -1,6 +1,6 @@
 # Scheduled tasks
 
-Use a scheduled task to send your prompt to a conversation at the times you set. To have the task run a command in a folder you trust instead, see [Tasks that run a command](scheduled-tasks-commands.md).
+Use a scheduled task to send your prompt to a conversation at the times you set. To have the task run a command in a folder you trust instead, see [Tasks that run a command](scheduled-tasks-commands.md). You can set the task to [wake one existing conversation with the result](scheduled-tasks-commands.md#wake-a-conversation-with-the-result) when the command fails, when it prints something or every time it runs.
 
 Agent Tower's background process runs your tasks (see [Conversations in the background](background.md)). Tasks for Antigravity conversations run only while VS Code is open.
 

@@ -228,7 +228,7 @@ function createCommands(deps = {}) {
     const command = {
       exitCode: r && Number.isInteger(r.exitCode) ? r.exitCode : null, signal: (r && r.signal) || null, timedOut: !!(r && r.timedOut), stopped: (r && r.stopped) || null,
       startError: (r && r.startError) || null, activeMs: Number(r && r.activeMs) || 0, bytes: Number(r && r.bytes) || 0, truncated: !!(r && r.truncated),
-      leftBehind: !!(r && r.leftBehind), logError: (r && r.logError) || null, log: owner.log, logGone: false, tail: out.tail, news: out.news,
+      leftBehind: !!(r && r.leftBehind), logError: (r && r.logError) || null, log: owner.log, logGone: false, tail: out.tail, cut: out.cut || null, news: out.news,
       env: extra.env || owner.env || '', ...(extra.fingerprint ? { fingerprint: extra.fingerprint } : {}), ...(extra.left ? { left: extra.left } : {}),
     };
     return { outcome: o.outcome, reason: o.reason, summary: out.summary, command };

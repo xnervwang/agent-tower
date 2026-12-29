@@ -36,7 +36,8 @@ const WHEN = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d{1,2}(, \d{4})?, \
 /* In the form's page: each tick box's row, its box against its words: the room between them, how far the middle of the
    box is from the middle of the words, and how far the line under them starts from where the words do. */
 function checkRows() {
-  return [...document.querySelectorAll('label.check')].map((l) => {
+  /* The tick boxes, not Type's radio buttons, which sit in a row of their own. */
+  return [...document.querySelectorAll('label.check:not(.radio)')].map((l) => {
     const b = l.querySelector('input').getBoundingClientRect(), w = l.querySelector('span').getBoundingClientRect();
     const hint = l.nextElementSibling && l.nextElementSibling.classList.contains('hint') ? l.nextElementSibling.getBoundingClientRect() : null;
     return { name: l.querySelector('input').name, gap: Math.round(w.left - b.right), dy: Math.round((b.top + b.bottom) / 2 - (w.top + w.bottom) / 2),

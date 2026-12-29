@@ -82,6 +82,8 @@ Agent Tower guesses the encoding when it displays [a command's output](scheduled
 
 On Linux and macOS, a command gets [your login shell's environment](scheduled-tasks-commands.md#where-the-command-runs) when no window has the task's folder open. Values set only by your desktop session, such as `SSH_AUTH_SOCK` for an SSH agent it starts, are missing unless your shell's startup files set them too.
 
+When you set a task to [wake a conversation with a command's result](scheduled-tasks-commands.md#wake-a-conversation-with-the-result), Agent Tower sends each result at most once. It records the handoff just before sending the message. If the background process stops between those steps, the result counts as sent and the conversation may never get it. The conversation's agent sees what the command prints. Agent Tower puts the output in a code block after a sentence that says it is data, but the model can still read words in the output as instructions.
+
 ## Limits in other chapters
 
 - The bell in the Conversations panel is hidden while `explorer.decorations.badges` is off: [Conversations panel](conversations-panel.md#limits).

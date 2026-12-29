@@ -311,3 +311,17 @@ test('the card of a task that starts a new conversation each time says where, wh
   part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 2, target: '"Release notes" (Codex)', runsWith: '', allowed: '' }] });
   assert.deepEqual(facts().map(([k]) => k).filter((k) => k === 'Runs with' || k === 'Allowed without asking'), [], 'neither line for a task that sends to an existing conversation');
 });
+
+test("a card of a task that runs a command and wakes this conversation names its command, in the editor's font, and when it wakes it, with its results that wait", () => {
+  const command = { line: './check.sh --since 1d', title: './check.sh --since 1d\nin /w/proj', when: 'when it fails' };
+  const card = ST.mapItems([row({ command, wake: { text: 'Result not delivered yet: the conversation was in a turn', tone: 'warn' } })], { el, metaParts, acting: new Set() })[0].find(has('map-card'));
+  const lines = card.all(has('map-meta'));
+  assert.deepEqual([lines[0].className, lines[0].textContent, lines[lines.length - 1].textContent], ['map-meta map-sched-cmd', './check.sh --since 1d · wakes it when it fails',
+    'Result not delivered yet: the conversation was in a turn'], 'its command and when under its name, its results that wait last');
+  assert.ok(card.find(has('map-sched-line')), 'the command in a part of its own');
+  assert.ok(card.find((c) => c.classList.contains('map-sched-out') && c.classList.contains('tone-warn')), 'the results that wait in the warning colour');
+  assert.match(card.title, /^Morning triage\n\.\/check\.sh --since 1d\nin \/w\/proj\nWakes this conversation when it fails\n/, 'its hover text gives the whole command, its folder and when');
+  assert.match(fs.readFileSync(path.join(MEDIA, 'scheduled-tasks.css'), 'utf8'), /\.map-sched-line\s*\{[^}]*font-family: var\(--vscode-editor-font-family\)/, "the command in the editor's font");
+  const plain = ST.mapItems([row()], { el, metaParts, acting: new Set() })[0];
+  assert.equal(plain.find(has('map-sched-cmd')), null, 'a prompt task has no such line');
+});

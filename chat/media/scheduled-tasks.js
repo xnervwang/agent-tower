@@ -12,7 +12,9 @@
  *   (#3, as the Scheduled tasks view shows it, for a task that holds one), which keeps its room, then its name; a
  *   line with how often it runs, in VS Code's language as the host words it (src/scheduled-tasks/words.js
  *   frequencyOf); a line with its state and its next run, in its own zone and, where yours reads otherwise, in yours; a
- *   line with how its last run ended, why and how long ago; and its buttons under the card, Run now, Pause or Resume,
+ *   line with how its last run ended, why and how long ago; for a task that runs a command and wakes this conversation
+ *   with its result, a line under the name with the command's first characters and when it wakes it, and one with its
+ *   results that wait or were not delivered; and its buttons under the card, Run now, Pause or Resume,
  *   Edit and Delete, which the map's click handler sends as 'mapAction' { key, action }. A button the task cannot use now
  *   is greyed out and says why on its hover. A card's hover text names its whole schedule and the zones and is its own
  *   (data-own-hover), which the map's clock leaves as it is. Under them, while the setting is on, Schedule a task for this conversation (newButton).
@@ -98,11 +100,24 @@
     const ran = el('span', 'map-meta map-sched-last');
     metaParts(ran, last ? [el('span', `map-sched-out tone-${toneOf(last.tone)}`, `last ${words(last.text, 100)}`), toneOf(last.tone) !== 'ok' ? words(last.why, 300) : '',
       words(last.ago, 40)] : ['not run yet']);
-    c.append(...[line, often, when, ran].filter(Boolean));
+    /* A command that wakes this conversation: its command and when, and its results that wait. */
+    const cmd = t.command && typeof t.command === 'object' ? t.command : null;
+    let runs = null;
+    if (cmd && words(cmd.line, 200)) {
+      runs = el('span', 'map-meta map-sched-cmd');
+      metaParts(runs, [el('span', 'map-sched-line', words(cmd.line, 200)), `wakes it ${words(cmd.when, 60)}`]);
+    }
+    const wk = t.wake && typeof t.wake === 'object' && words(t.wake.text, 300) ? t.wake : null;
+    let waits = null;
+    if (wk) {
+      waits = el('span', 'map-meta');
+      metaParts(waits, [el('span', `map-sched-out tone-${toneOf(wk.tone)}`, words(wk.text, 300))]);
+    }
+    c.append(...[line, runs, often, when, ran, waits].filter(Boolean));
     c.dataset.ownHover = '';
-    c.title = [numbered(num, name), words(freq.title, 300), words(st.text, 300), words(next.text, 100) ? `Next run: ${words(next.text, 100)} (${words(next.zone, 100)})` : '',
+    c.title = [numbered(num, name), cmd ? `${words(cmd.title, 4100)}\nWakes this conversation ${words(cmd.when, 60)}` : '', words(freq.title, 300), words(st.text, 300), words(next.text, 100) ? `Next run: ${words(next.text, 100)} (${words(next.zone, 100)})` : '',
       words(next.local, 100) ? `In your time zone: ${words(next.local, 100)} (${words(next.localZone, 100)})` : '',
-      last ? `Last run: ${words(last.text, 100)}${words(last.why, 300) ? `: ${words(last.why, 300)}` : ''}` : 'Not run yet', words(t.readOnly, 300)].filter(Boolean).join('\n');
+      last ? `Last run: ${words(last.text, 100)}${words(last.why, 300) ? `: ${words(last.why, 300)}` : ''}` : 'Not run yet', wk ? words(wk.text, 300) : '', words(t.readOnly, 300)].filter(Boolean).join('\n');
     const acts = el('div', 'map-acts');
     acts.append(...actButtons(t, { el, acting }));
     const w = el('div', 'map-item');
