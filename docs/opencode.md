@@ -120,9 +120,17 @@ The test can also report `OpenCode <version> lists N models, none on Amazon Bedr
 
 Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the stored Bedrock API key. It waits until no OpenCode conversation is running a turn, a command in the background or a subagent; messages you send meanwhile go to the old OpenCode process.
 
-While Agent Tower waits, every OpenCode chat tab shows a notice with a **Restart now** button above the message box. You see it in all VS Code windows, including windows you open or reload and windows that reconnect to the background process during the wait. The notice goes away when OpenCode restarts. Restoring the settings OpenCode started with also clears the notice and leaves OpenCode running. The notice doesn't appear when OpenCode restarts after a terminal sign-in or a lost connection to its own server.
+#### The Restart now notice
 
-**Restart now** stops each running OpenCode turn as **Stop** would, then restarts OpenCode right away. Commands and subagents running in the OpenCode process stop with it. Messages queued behind a turn stay queued and are sent after the restart. Each time OpenCode starts, it uses the last settings you set, even if you ended the previous process yourself. With `agentTower.chat.runInBackground` on, your VS Code window sends these OpenCode settings to the background process when you change one and, if the change doesn't get through, sends them again the next time it reconnects. After the same wait for running turns, background commands and subagents, OpenCode restarts with the new settings. The window leaves the background process's settings unchanged if a newer version of Agent Tower last set them; it also leaves them unchanged on its first connection so two VS Code installations with different settings can share the process without repeatedly restarting OpenCode.
+While Agent Tower waits, every OpenCode chat tab shows a notice with a **Restart now** button above the message box. You see it in all VS Code windows, including those you open, reload or reconnect to the background process during the wait. The notice goes away when OpenCode restarts, or when you restore the settings OpenCode started with, which leaves OpenCode running. You don't see this notice for restarts after a terminal sign-in or a lost connection to OpenCode's own server.
+
+**Restart now** stops each running OpenCode turn as **Stop** would and starts OpenCode again without waiting. Commands and subagents running in the OpenCode process stop with it. Messages waiting behind a turn stay in the queue and are sent after the restart.
+
+Each time OpenCode starts, it uses the settings you last chose, even if you ended the previous process yourself. With `agentTower.chat.runInBackground` on, your VS Code window sends these settings to the background process when you change one, and again when it reconnects if they didn't get through. Agent Tower waits for running turns, background commands and subagents to finish before restarting OpenCode with the new settings.
+
+On its first connection, the window leaves the background process's settings unchanged, so two VS Code installations with different settings can share the process without OpenCode restarting each time one of them connects. The same holds when a newer version of Agent Tower set them last.
+
+#### Other restarts
 
 Agent Tower also restarts OpenCode when a turn fails because OpenCode lost the connection to its own server, for example because one of the server's events was larger than the 10 MB OpenCode reads. That turn's error says so, without the Model unavailable label. Send your message again once OpenCode has restarted.
 
