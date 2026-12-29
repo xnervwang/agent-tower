@@ -50,11 +50,14 @@ const SHORT = 'Reply with only the word nine.';
 const LEAD = { sourceId: 'opencode', sessionId: 'ses_queuedfold_lead', title: 'Fleet lead' };
 const WORKER = { sourceId: 'claude-code', sessionId: '6f1c2b9e-0d3a-4c71-9e52-7a8b4d0c1f23', title: 'Fleet worker' };
 
+/* When the messages of the queue were sent, the same in every head, as a head gives a queued message's time. */
+const SENT_AT = Date.now() - 5000;
+
 /* The head that puts `rows` in the queue: on a Claude Code page your messages are the ones its program holds
    (head.held, with Remove from queue and Send now), on another page the page's own copies (head.queued); a relayed one
    is a page's copy on both. */
 function headFor(base, engine, rows) {
-  const at = Date.now() - 5000;
+  const at = SENT_AT;
   const own = rows.filter((r) => !r.supervisor && !r.sender);
   const relayed = rows.filter((r) => r.supervisor || r.sender);
   const copy = (r) => ({ id: r.id, text: r.text, at, ...(r.supervisor ? { supervisor: r.supervisor } : {}), ...(r.sender ? { sender: r.sender } : {}) });
@@ -135,7 +138,7 @@ function stopStream() {
 /* Show more, Send now and Remove from queue each pressed by the pointer for HOLD_MS while the heads come. */
 async function pressedWhileStreaming({ t, chat, at, view }) {
   const { page, check, until, sleep } = t;
-  const was = Date.now() - 5000;
+  const was = SENT_AT;
   const h = { ...view.head, status: 'working', turnStartedAt: was, queued: [],
     held: PRESSED.map((r) => ({ messageId: r.id, text: r.text, typed: true, at: was })), heldActions: { ids: PRESSED.map((r) => r.id), sendNow: true } };
   const rowSel = (id) => `#queued > .queued-msg[data-queued="${id}"]`;
