@@ -21,7 +21,9 @@ const fr = require('./own-message-fold-room');
 const t3 = require('./t3-replies-common');
 
 const EDITOR = '#workbench\\.parts\\.editor';
-const LONG_TREE = 'feature-reconcile-the-october-and-november-ledgers-against-the-monthly-totals-before-closing-the-books';
+/* Too long for one line of the bar in any window the runs open (about 1700px of the name's type). */
+const LONG_TREE = 'feature-reconcile-the-october-and-november-ledgers-against-the-monthly-totals-before-closing-the-books-and-'
+  + 'sending-the-statements-to-every-region-with-the-corrections-from-the-december-review-folded-in-first';
 const LONG_VERB = 'Reconciling the October ledgers against the totals';
 
 /* In the page: the worktree bar's name and Open, as rectangles, and whether the name's words are all in sight. */
@@ -96,7 +98,8 @@ async function run(t) {
           const verb = () => chat.evaluate(readVerb).catch(() => null);
           const postVerb = () => chat.evaluate((x) => {
             window.postMessage({ type: 'verbs', verbs: [x.word], listed: [x.word], mode: 'replace' }, '*');
-            window.postMessage({ type: 'update', items: [], head: { ...x.head, status: 'working', turnStartedAt: Date.now() - 7000 } }, '*');
+            /* A Claude Code page reads whether a turn runs from the head's `runs` (chat.js running()). */
+            window.postMessage({ type: 'update', items: [], head: { ...x.head, status: 'working', runs: true, turnStartedAt: Date.now() - 7000 } }, '*');
           }, { word: LONG_VERB, head: view.head });
           await postVerb();
           const v = await until(async () => { let r = await verb(); if (!r || r.text !== `${LONG_VERB}…`) { await postVerb(); r = await verb(); } return r && r.text === `${LONG_VERB}…` ? r : null; }, 8000, 300);
@@ -107,7 +110,7 @@ async function run(t) {
         }
         await page.mouse.move(2, 450).catch(() => {});
         await picture(p.engine, { part: EDITOR, features: ['clipped words'],
-          expect: `A ${p.agent} chat tab: under the page's header the worktree bar, "In worktree" and then the long name "${LONG_TREE}" wrapped over two lines or more in its small box, all of it shown, with "Open" at the bar's right clear of it.${p.engine === 'claude' ? ` At the end of the conversation the working line: three dots, then "${LONG_VERB}…" whole, then the time.` : ''} Not: the name or the word cut short with an ellipsis, or Open over the name.` });
+          expect: `A ${p.agent} chat tab: under the page's header the worktree bar, "In worktree" and then the long name starting "feature-reconcile-the-october" wrapped over two lines or more in its small box, all of it shown, with "Open" at the bar's right clear of it.${p.engine === 'claude' ? ` At the end of the conversation the working line: three dots, then "${LONG_VERB}…" whole, then the time.` : ''} Not: the name or the word cut short with an ellipsis, or Open over the name.` });
       } finally {
         await opened.done();
       }
