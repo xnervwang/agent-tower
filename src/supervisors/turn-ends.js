@@ -13,13 +13,19 @@
  * The same events give the background work a conversation started that ended without finishing, for the session
  * table's `endedWork` (the notices' `ended`):
  *
- *   a `claude --bg` session   seen running, whose end says it failed, was stopped or lost its process, unless the
- *                             conversation stopped or removed it itself in a Bash call: `claude stop <id>`,
- *                             `"$CC" rm <id>`, or a loop over the ids, `for j in <id> …; do "$CC" rm $j; done`
+ *   a `claude --bg` session   seen running, whose end says it failed, was stopped or lost its process, unless it was
+ *                             stopped, or lost its process, because the conversation stopped or removed it itself from
+ *                             its Bash or PowerShell tool, as the command or the CLI's line in its output says
+ *                             (src/engines/claude/own-stops.js): `claude stop <id>`, `"$CC" rm <id>`, a loop over the
+ *                             ids, `for j in <id> …; do "$CC" rm $j; done`, or an id from a variable or a file
  *   a `claude -p` worker      seen running, whose end says its transcript does not end on a reply without a tool call
  *                             (the engine's `finished: false`, src/engines/claude/left-running.js)
  *
- * One already ended when first heard of, as the program replays its transcript, is not counted.
+ * One already ended when first heard of, as the program replays its transcript, is not counted. The stop the output
+ * says may be heard after the end, so it is looked at again as of() gives the entries. With `dir`, the Claude engine's
+ * folder for the machine, what was heard of the stops is kept there as well (own-stops.js), so that another place, or
+ * this one after a reload or a new conversation host, knows a stop it did not hear; the conversation is named there by
+ * its session id, the part of `key` after its last colon.
  *
  * They also give whether a conversation's latest turn ended with an error, for the session table's `failed` (the
  * notices' `failed`): { at, error }, `at` when that turnEnd was heard here and `error` the first line of its error's
@@ -27,14 +33,14 @@
  * names its turn clears it, as that turn is no longer the latest to have ended. The turnEnd a refused message resolves
  * with names no turn and changes nothing.
  *
- * createEndedWork() -> { event(key, ev), of(key), clear() } is that part alone, for a place that keeps the session table
- * elsewhere (the conversation host's state file, src/agent-host/host.js; a window's chat pages, src/views.js): event()
- * takes one event of conversation `key`, of() gives its entries, [{ key, running: false, why }].
+ * createEndedWork({ dir }) -> { event(key, ev), of(key), clear() } is that part alone, for a place that keeps the
+ * session table elsewhere (the conversation host's state file, src/agent-host/host.js; a window's chat pages,
+ * src/views.js): event() takes one event of conversation `key`, of() gives its entries, [{ key, running: false, why }].
  *
  * createFailedTurns({ now }) -> { event(key, ev, at), of(key), clear() } is the failed turn alone, for the same places:
  * event() takes the time the event was heard as `at`, now() when left out; of() gives { at, error } or null.
  *
- * createTurnEnds({ onEvent, now }) -> { endedOf(hostKey), annotate(rows, hostKeyOf), dispose() }: `onEvent(fn)` calls
+ * createTurnEnds({ onEvent, now, dir }) -> { endedOf(hostKey), annotate(rows, hostKeyOf), dispose() }: `onEvent(fn)` calls
  * fn({ key, ev }) for each event and returns { dispose }; annotate() sets endedAt on each row of the session table whose
  * conversation's end was heard, endedWork on each whose work ended so, and failed on each whose latest turn ended with
  * an error, `hostKeyOf(row)` giving its key among the events.
@@ -42,15 +48,14 @@
  * No editor API here.
  */
 const { shellCommand } = require('../../chat/src/host/shell-calls');
+const { createOwnStops, createTracker } = require('../engines/claude/own-stops');
 
 const MAX_KEPT = 1000;
 const MAX_ENDED = 20;
 const MAX_FAILED_WORDS = 300;
 const UNFINISHED = new Set(['failed', 'stopped', 'died']);
-const OWN_STOP = /\b(?:stop|rm)\s+["']?([0-9a-f]{8})\b/g;
-/* A loop over job ids whose body stops or removes the loop's variable: the list of ids is group 2. */
-const OWN_LOOP = /\bfor\s+(\w+)\s+in\s+([^;\n]*)[\s\S]*?\b(?:stop|rm)\s+["']?\$\{?\1\b/g;
-const JOB_ID = /\b[0-9a-f]{8}\b/g;
+/* The ends of a session the conversation stopped or removed itself that are not counted: all but a failure. */
+const OWN_ENDS = new Set(['stopped', 'died']);
 const WORKER = /^worker:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 /* The words for session `id` (title `title`) that ended with `outcome`, after the conversation's name in the notice. */
@@ -59,22 +64,22 @@ const endedWords = (id, title, outcome) => `background session ${title ? `"${Str
 /* The words for a worker, session id `sid`, that ended in the middle of a turn. */
 const workerWords = (sid) => `\`claude -p\` worker (${sid.slice(0, 8)}) ended in the middle of a turn`;
 
-/* The ids of the `claude --bg` sessions a command of the Bash or the PowerShell tool stops or removes. */
-function ownStops(command) {
-  const out = [];
-  for (const m of command.matchAll(OWN_STOP)) out.push(m[1]);
-  for (const m of command.matchAll(OWN_LOOP)) for (const id of m[2].matchAll(JOB_ID)) out.push(id[0]);
-  return out;
-}
-
-function createEndedWork() {
-  /* Per conversation: { running: Set of ids seen running, own: Set of job ids it stopped itself, work: Map(id -> entry) }. */
+function createEndedWork({ dir = '' } = {}) {
+  const store = createOwnStops({ dir });
+  /* Per conversation: { running: Set of ids seen running, own: the sessions it stopped itself (own-stops.js),
+     work: Map(id -> entry, with the session's `job` and `outcome`) }. */
   const bg = new Map();
   const bgOf = (k) => {
     let b = bg.get(k);
-    if (!b) { b = { running: new Set(), own: new Set(), work: new Map() }; bg.set(k, b); if (bg.size > MAX_KEPT) bg.delete(bg.keys().next().value); }
+    if (!b) {
+      b = { running: new Set(), own: createTracker({ store, conversation: () => k }), work: new Map() };
+      bg.set(k, b);
+      if (bg.size > MAX_KEPT) bg.delete(bg.keys().next().value);
+    }
     return b;
   };
+  /* Whether the entry is of a session the conversation stopped or removed itself, as heard by now. */
+  const ownEnd = (b, w) => !!w.job && OWN_ENDS.has(w.outcome) && b.own.has(w.job);
   const keep = (b, id, entry) => {
     if (b.work.has(id)) return;
     b.work.set(id, entry);
@@ -87,8 +92,9 @@ function createEndedWork() {
     if (ev.status !== 'done' || !b.running.has(id)) return;
     b.running.delete(id);
     const outcome = String(ev.outcome || '');
-    if (!UNFINISHED.has(outcome) || b.own.has(id)) return;
-    keep(b, id, { key: `job:${id}`, running: false, why: endedWords(id, ev.title, outcome) });
+    if (!UNFINISHED.has(outcome)) return;
+    const entry = { key: `job:${id}`, running: false, why: endedWords(id, ev.title, outcome), job: id, outcome };
+    if (!ownEnd(b, entry)) keep(b, id, entry);
   };
   const workerEvent = (b, ev) => {
     const m = WORKER.exec(String(ev.id || ''));
@@ -106,15 +112,20 @@ function createEndedWork() {
       if (!ev || typeof k !== 'string' || !k) return;
       const command = ev.type === 'toolCall' ? shellCommand('claude', ev.name, ev.input) : null;
       if (command !== null) {
-        const ids = ownStops(command);
-        if (ids.length) { const b = bgOf(k); for (const id of ids) b.own.add(id); }
+        bgOf(k).own.call(ev.id, command, { background: !!(ev.input && ev.input.run_in_background === true) });
         return;
       }
+      if (ev.type === 'toolResult') { const b = bg.get(k); if (b) b.own.result(ev.id, ev.content); return; }
       if (ev.type !== 'background') return;
       if (ev.kind === 'session') sessionEvent(bgOf(k), ev);
       else if (ev.kind === 'worker') workerEvent(bgOf(k), ev);
     },
-    of(k) { const b = bg.get(String(k || '')); return b && b.work.size ? [...b.work.values()].map((w) => Object.assign({}, w)) : []; },
+    of(k) {
+      const b = bg.get(String(k || ''));
+      if (!b || !b.work.size) return [];
+      for (const [id, w] of [...b.work]) if (ownEnd(b, w)) b.work.delete(id);
+      return [...b.work.values()].map((w) => ({ key: w.key, running: false, why: w.why }));
+    },
     clear() { bg.clear(); },
   };
 }
@@ -152,9 +163,9 @@ function newerFailed(...records) {
   return out;
 }
 
-function createTurnEnds({ onEvent, now = Date.now } = {}) {
+function createTurnEnds({ onEvent, now = Date.now, dir = '' } = {}) {
   const ended = new Map();
-  const work = createEndedWork();
+  const work = createEndedWork({ dir });
   const failed = createFailedTurns({ now });
   let sub = null;
   try {

@@ -44,6 +44,7 @@ const noticeTime = require('./notice-time');
 const routeText = require('./open-route-text');
 const { createUnshown } = require('./unshown-runs');
 const { createEndedWork, createFailedTurns } = require('./supervisors/turn-ends');
+const { dataDirOf } = require('./engines/data-dir');
 const windowEvents = require('./supervisors/window-events');
 const supervisorKeys = require('./supervisors/keys');
 const { createResources, TRASH_DAYS } = require('./resources');
@@ -996,8 +997,9 @@ function create(host, opts = {}) {
   /* The background work the conversations of this window's chat pages started that ended without finishing, from their
      events (src/supervisors/window-events.js, turn-ends.js), for the supervisors' notices while the conversation host
      does not carry them out: this window's session table has it (supervisors/window.js endedWorkOf), and so does its
-     attention file, from which the window that shows a conversation's lead tells the lead of it. */
-  const unfinished = createEndedWork();
+     attention file, from which the window that shows a conversation's lead tells the lead of it. The sessions a
+     conversation stopped itself are kept in the Claude engine's folder, which the conversation host reads too. */
+  const unfinished = createEndedWork({ dir: dataDirOf('claude') });
   /* And whether their latest turn ended with an error (turn-ends.js createFailedTurns), which goes the same ways. */
   const failedTurns = createFailedTurns();
   keep(windowEvents.onEvent((x) => { unfinished.event(x.key, x.ev); failedTurns.event(x.key, x.ev); }));

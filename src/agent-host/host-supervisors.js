@@ -75,6 +75,7 @@ const processStop = require('../supervisors/process-stop');
 const { sharedHome, writeAtomic } = require('../files');
 const sessionStore = require('../session-store');
 const engineRegistry = require('../engines/registry');
+const { dataDirOf } = require('../engines/data-dir');
 const openChoice = require('../../chat/src/host/open-choice');
 const openWorktree = require('../supervisors/open-worktree');
 const windowEntries = require('../../chat/src/shared/window-entries');
@@ -122,8 +123,9 @@ function createHostSupervisors(api, deps) {
   const engines = deps.engines || ['opencode'];
   const dir = path.join(deps.shared || sharedHome(), 'supervisors');
   let svc = null, running = false, passTimer = 0, watcher = null, disposed = false;
-  /* When each conversation's turn last ended, which tells the notices of a turn that ran between two passes. */
-  const ends = createTurnEnds({ onEvent: api.onEvent, now });
+  /* When each conversation's turn last ended, which tells the notices of a turn that ran between two passes. The
+     sessions a conversation stopped itself are kept in the Claude engine's folder, which the windows read as well. */
+  const ends = createTurnEnds({ onEvent: api.onEvent, now, dir: dataDirOf('claude') });
   /* The conversations a scheduled task will wake. */
   const wakes = deps.wakes || require('../schedules/wakes').createWakes({});
   /* The latest message typed in each conversation, which a request only the user may make needs to be the user's. */

@@ -18,9 +18,16 @@
  * next is news from its first event. A session that ended is news only if its record's end time (`endedAt`) is within
  * the stretch; one whose process died has no end time, and is news if it was seen running within the stretch. What ends
  * while no tab has the conversation is never told, and neither is what was still waiting when the tab let it go. Nor is
- * a session the conversation stopped or removed itself in a Bash call (OWN_STOP, OWN_LOOP), nor a detached command
- * whose program none of the conversation's Bash commands named (left-running.js `ran`), such as a server a tool started
- * on the way.
+ * a detached command whose program none of the conversation's Bash commands named (left-running.js `ran`), such as a
+ * server a tool started on the way.
+ *
+ * Nor is a session the conversation stopped or removed itself from its Bash or PowerShell tool, as its command or the
+ * CLI's line in its output says (own-stops.js), whether it ended done, stopped or with its process gone (a removed
+ * session's record is gone, so it ends as one whose process died); this is looked at again as the notice goes, since
+ * the conversation may stop a session after its end was queued, as one that finished and whose report it then read.
+ * What it heard is kept in OWN_DIR of `toldDir` too, so that the follower of a window reloaded or of another process
+ * knows it. A session that failed is told all the same, and so is one stopped from the agent map or by another
+ * conversation.
  *
  * Each change is told once to a conversation, whichever window or process sees it: its key is first claimed with a file
  * of its own in TOLD_DIR of `toldDir` (the engine's folder for the machine, which every window shares), made only if
@@ -52,6 +59,7 @@ const fs = require('fs');
 const path = require('path');
 const { withEnd } = require('../../../chat/src/notices');
 const { shellCommand } = require('../../../chat/src/host/shell-calls');
+const { createOwnStops, createTracker } = require('./own-stops');
 
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 const BATCH_QUIET_MS = 15000;
@@ -61,12 +69,8 @@ const TOLD_KEEP_MS = 7 * 24 * 3600e3;
 const NOTICE_TEXT = 300;
 const NOTICE_COMMAND = 200;
 const ENDED = new Set(['done', 'failed', 'stopped', 'died']);
-/* The sessions a command of the Bash or the PowerShell tool stops or removes, read as the supervisors' notices read them
-   (src/supervisors/turn-ends.js): `claude stop <id>`, `"$CC" rm <id>`, or a bash loop over the ids,
-   `for j in <id> …; do "$CC" rm $j; done`. */
-const OWN_STOP = /\b(?:stop|rm)\s+["']?([0-9a-f]{8})\b/g;
-const OWN_LOOP = /\bfor\s+(\w+)\s+in\s+([^;\n]*)[\s\S]*?\b(?:stop|rm)\s+["']?\$\{?\1\b/g;
-const JOB_ID = /\b[0-9a-f]{8}\b/g;
+/* What of a session the conversation stopped or removed itself is not told: every change but a failure of its own. */
+const OWN_KINDS = new Set(['done', 'stopped', 'died', 'blocked']);
 /* Sessions named in the hover of the Detached sessions row; the rest are counted. */
 const MAX_LISTED = 10;
 const NOT_YET = 'no cost until its process ends';
@@ -203,7 +207,10 @@ const safe = (k) => String(k).replace(/[^A-Za-z0-9.-]/g, '-').slice(0, 160);
 function createNotices({ enabled = () => true, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, log = () => {}, onRows = () => {}, stoppedDir = '',
   toldDir = stoppedDir, host = process.pid } = {}) {
   const sessions = new Map();
-  const selfStopped = new Set();
+  let conv = null;
+  /* The sessions the conversation stopped or removed itself, kept in the engine's folder (own-stops.js). */
+  const own = createTracker({ store: createOwnStops({ dir: toldDir, now }), conversation: () => (conv && conv.id) || '' });
+  const ownStopped = (job, kind) => OWN_KINDS.has(kind) && own.has(job);
   /* How each session and detached command was last seen, by id: { sig, at }, `sig` 'running', 'blocked:<needs>' or
      'ended:<outcome>', `at` when it was seen so (followedAt for an event made before the stretch began). */
   const seen = new Map();
@@ -211,7 +218,6 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
   let followedAt = now();
   let pruned = false;
   let ends = [];
-  let conv = null;
   let off = null;
   let timer = null;
   let sending = false;
@@ -285,8 +291,11 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
     if (!on()) { ends = []; return; }
     if (now() < dueAt()) { schedule(); return; }
     if (!idle()) return;
-    const batch = ends;
+    /* A session the conversation stopped or removed after its change was queued is dropped. */
+    const batch = ends.filter((e) => !(e.type === 'session' && ownStopped(e.job, e.kind)));
+    if (batch.length < ends.length) log(`${ends.length - batch.length} change(s) of the claude --bg sessions ${conv.id || 'a conversation'} started are not told: it stopped or removed them itself`);
     ends = [];
+    if (!batch.length) return;
     sending = true;
     try { await (typeof conv.sendNotice === 'function' ? conv.sendNotice(noticeText(batch)) : conv.send(noticeText(batch))); } catch (e) { log(`a notice of the work this conversation left running could not be sent: ${(e && e.message) || e}`); } finally { sending = false; }
   }
@@ -310,18 +319,16 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
     if (blocked) { record({ type: 'session', key: `${id}:blocked:${ev.needs || ''}`, kind: 'blocked', job: id, name: s.title, needs: ev.needs, goneAt: now() }); return; }
     const endedAt = Number(ev.endedAt) || 0;
     if (s.outcome === 'died' || !endedAt ? prior.at < followedAt : endedAt < followedAt) return;
-    /* A removed session's record is gone, so it ends as one whose process died. */
-    if ((s.outcome === 'stopped' || s.outcome === 'died') && selfStopped.has(id)) return;
+    if (ownStopped(id, s.outcome)) return;
     record({ type: 'session', key: `${id}:${s.outcome}`, kind: s.outcome, job: id, name: s.title, result: ev.result, endedAt, goneAt: now() });
   };
 
   const listener = (ev) => {
     if (!ev || typeof ev !== 'object') return;
     const command = ev.type === 'toolCall' ? shellCommand('claude', ev.name, ev.input) : null;
-    if (command !== null) {
-      for (const m of command.matchAll(OWN_STOP)) selfStopped.add(m[1]);
-      for (const m of command.matchAll(OWN_LOOP)) for (const id of m[2].matchAll(JOB_ID)) selfStopped.add(id[0]);
-    } else if (ev.type === 'background' && ev.kind === 'session') sessionEvent(ev);
+    if (command !== null) own.call(ev.id, command, { background: !!(ev.input && ev.input.run_in_background === true) });
+    else if (ev.type === 'toolResult') own.result(ev.id, ev.content);
+    else if (ev.type === 'background' && ev.kind === 'session') sessionEvent(ev);
     else if (ev.type === 'background' && ev.kind === 'detached') {
       const key = `detached:${String(ev.id)}`;
       if (ev.status === 'running') { seen.set(key, { sig: 'running', at: Number(ev.at) || now() }); return; }
