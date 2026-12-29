@@ -73,6 +73,16 @@
  * tells it to read the file again. A Codex steward read the skill with its shell, which a compaction drops from its
  * context: the turn after one gives SKILL_COMPACTED, which names the file to read again.
  *
+ * Something the steward did not see may have stopped its conversations since its previous turn: Agent Tower's
+ * conversation host moved to a newer build and stopped what the earlier build ran (agent_states.stopped_earlier()), or
+ * this machine restarted (agent_states.boot_at()). The list then starts with one line that says so, once (stop_line(),
+ * RESTARTED). The previous turn is when the seen file was last written (seen_time()), and the seen file keeps the move
+ * and the boot it last knew of (`stopSeen`, `bootSeen`). A steward's first turn, a move or a boot before its previous
+ * turn, a move that stopped none of its conversations and not the steward, and a boot time later than the start of a
+ * host that still runs (the clock was set; the machine did not restart) say nothing. Claude Code also runs this hook as
+ * a session starts or resumes (SessionStart): a steward such a stop stopped is told so (start_text()), and nothing is
+ * recorded then.
+ *
  * The note about conversations the New conversations switch added names each other steward with its folder and its
  * plan's summary: another agent's steward has no plan recorded in the table, so it is looked for by its session id in
  * the folders that agent's plans are in (supervisor_plan()).
@@ -215,6 +225,21 @@ const NO_OTHERS = 'No other supervisor is in the Supervisor panel, so these stay
 const NO_SUMMARY = 'its plan has no summary';
 const MAX_SUMMARY = 400;
 const MAX_ROUTED = 200;
+// What a supervisor is told of a stop it did not see (stop_news(), restart_news()): the line that starts its list, and
+// what a Claude Code supervisor is told as its session starts again (start_text()).
+const MOVED = 'Agent Tower moved to a newer build%s at %s and stopped the turns and background commands of %s.';
+const SELF_STOPPED = 'This conversation was stopped too.';
+const RESTARTED = 'This machine restarted at %s, after your previous turn. The restart stopped every conversation that was running, this '
+  + 'one too.';
+const RESUME_STOPPED = 'Resume the ones whose work was cut off, as the supervisor skill says.';
+const MOVED_START = 'Agent Tower opened this conversation again after it moved to a newer build%s at %s. The move stopped this '
+  + 'conversation and the others the earlier build ran.';
+const RESTARTED_START = 'This conversation opened again after this machine restarted at %s. The restart stopped every conversation.';
+const FIRST_TURN = 'In your first turn, look at the list of the conversations you supervise and resume the ones that were stopped, as '
+  + 'the supervisor skill says.';
+// How far a boot time may be from another and still be the same boot, and before a previous turn and still count as
+// after it: os.uptime() and the clock are read at different moments.
+const BOOT_SLACK_MS = 10000;
 
 /* ── Python's semantics for the values read from files ── */
 
@@ -1440,6 +1465,104 @@ function compacted_mark(directory, sid, table, ...rest) {
   return py_strip(text.replace(/\r\n?/g, '\n'));
 }
 
+/* ── What stopped the supervisor's conversations since its previous turn ── */
+
+/* When the seen file `file` was last written, in milliseconds since the epoch, 0 when it is not there. A turn writes it
+   only when what it keeps changed, so this is at or before the supervisor's previous turn. */
+function seen_time(file) {
+  try {
+    return fs.statSync(file).mtimeMs;
+  } catch (_) {
+    return 0;
+  }
+}
+
+/* `ms` as "YYYY-MM-DD HH:MM UTC". */
+function utc(ms) {
+  return `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
+
+/* " (<from> to <to>)", the versions of a move to a newer build, or "" when they are not known or are the same. */
+function versions(rec) {
+  const from = rec.from.version, to = rec.to.version;
+  return from && to && from !== to ? ` (${from} to ${to})` : '';
+}
+
+/* `parts` as one phrase: "a", "a and b", "a, b and c". */
+function and_list(parts) {
+  return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+/*
+ * The host's move to a newer build that stopped what the earlier build ran (agent_states.stopped_earlier()), as
+ * [record, news]: `record` that move or null, kept in the seen file (`stopSeen`, its time), and `news` the same when it
+ * came after the supervisor's previous turn, `prev` (seen_time()), and the seen file does not have it yet, else null.
+ * With no previous turn there is no news.
+ */
+function stop_news(last, prev) {
+  const rec = agent_states.stopped_earlier();
+  if (!rec || !(rec.at < 8.64e15)) return [null, null];
+  return [rec, prev > 0 && rec.at > prev && get(last, 'stopSeen') !== rec.at ? rec : null];
+}
+
+/*
+ * When this machine restarted, if that was after the supervisor's previous turn, `prev` (seen_time()), and the seen file
+ * (`bootSeen`) does not have that boot yet; 0 otherwise, and with no previous turn. Not while a host that started before
+ * that boot time still runs: then the clock was set, and the machine did not restart.
+ */
+function restart_news(last, prev) {
+  const boot = agent_states.boot_at();
+  if (!(boot > 0) || !(prev > 0) || !(boot > prev + BOOT_SLACK_MS) || boot > Date.now()) return 0;
+  const kept = get(last, 'bootSeen');
+  if (typeof kept === 'number' && Math.abs(kept - boot) <= BOOT_SLACK_MS) return 0;
+  const started = agent_states.host_started();
+  return started > 0 && started < boot - BOOT_SLACK_MS ? 0 : boot;
+}
+
+/* The line that starts the list of supervisor `sid` after move `rec` (stop_news()), or "" when it stopped none of the
+   conversations of `ids` and not the supervisor itself: the ones on the list named as the list names them, the others
+   counted. */
+function stop_line(rec, sid, ids, names) {
+  const id = (k) => steward_table.managed_id(k) || k;
+  const keys = new Set(rec.keys.map(id));
+  const self = keys.has(id(sid));
+  const listed = new Set(ids.map(id));
+  const mine = ids.filter((m) => keys.has(id(m))).map((m) => `"${cut(py_str(or(get(names, m), m)), TITLE_CHARS)}"`);
+  if (!mine.length && !self) return '';
+  const others = [...keys].filter((k) => k !== id(sid) && !listed.has(k)).length;
+  const parts = mine.concat(others ? [`${others} conversation${others === 1 ? '' : 's'} not on your list`] : []);
+  const what = parts.length ? `these conversations: ${and_list(parts)}` : 'this conversation';
+  return [fmt(MOVED, versions(rec), utc(rec.at), what), self && parts.length ? SELF_STOPPED : '', mine.length ? RESUME_STOPPED : '']
+    .filter((s) => s).join(' ');
+}
+
+/*
+ * What supervisor `sid` is told as its session starts again (the SessionStart hook of Claude Code's plugin) when a move
+ * of the host to a newer build stopped it, or this machine restarted, after its previous turn, as stop_news() and
+ * restart_news() tell; "" otherwise, and for a conversation that supervises none. It records nothing: the turn that
+ * follows gives the list, with its line about the same stop. `directory` holds the supervisors' table.
+ */
+function start_text(sid, directory) {
+  const table = steward_table.read(directory);
+  const [ids] = managed_by(table, sid);
+  if (!ids.length) return '';
+  const seen_path = steward_table.kept_path(directory, sid, SEEN_SUFFIX);
+  let last;
+  try {
+    last = load_file(seen_path);
+    last = is_dict(last) ? last : {};
+  } catch (e) {
+    if (!os_error(e) && !value_error(e)) throw e;
+    return '';
+  }
+  const prev = seen_time(seen_path);
+  const [, stop] = stop_news(last, prev);
+  const id = (k) => steward_table.managed_id(k) || k;
+  if (stop && stop.keys.map(id).includes(id(sid))) return `${fmt(MOVED_START, versions(stop), utc(stop.at))} ${FIRST_TURN}`;
+  const boot = restart_news(last, prev);
+  return boot ? `${fmt(RESTARTED_START, utc(boot))} ${FIRST_TURN}` : '';
+}
+
 /**
  * turn_text(sid, directory, own=null, { record = true }): `directory` holds the supervisors' table, `own` is this
  * agent's plan directory.
@@ -1476,6 +1599,14 @@ function turn_text(sid, directory, ...rest) {
     last = {};
     known = false;
   }
+  // What stopped its conversations since its previous turn, said once, at the top of the list.
+  const prev = known ? seen_time(seen_path) : 0;
+  const [stopped, stop] = stop_news(last, prev);
+  const boot = restart_news(last, prev);
+  const news = [];
+  const stop_said = stop ? stop_line(stop, sid, ids, names) : '';
+  if (stop_said) news.push(stop_said);
+  if (boot) news.push(`${fmt(RESTARTED, utc(boot))} ${RESUME_STOPPED}`);
   // Older builds stored the states map on its own. Keys written with OpenCode's other id read as the key in use.
   const kept_states = get(last, 'states');
   const seen = steward_table.keyed(is_dict(kept_states) ? kept_states : (contains(last, 'digest') ? {} : last));
@@ -1526,6 +1657,7 @@ function turn_text(sid, directory, ...rest) {
   if (get(last, 'digest') === digest && py_eq(get(last, 'compacted', ''), compacted) && !lead_changes(ids, names, roles, was, table).length) {
     text = `${lead(ids, roles, tools)} Nothing has changed since your previous turn.`;
   } else text = block(ids, names, now, seen, told || lines, roles, was, table, elsewhere, models, seen_models, tools);
+  if (news.length) text = `${news.join('\n')}\n${text}`;
   // Without a seen file this is the steward's first turn, which reads the skill anyway.
   const version = skill_version();
   const where = version ? skill_where(skill_file()) : '';
@@ -1553,6 +1685,9 @@ function turn_text(sid, directory, ...rest) {
   for (const m of ids) kept_roles[m] = roles[m][0];
   const kept = { states: kept_now, digest, compacted, skill: version, roles: kept_roles };
   if (held) kept.skillHeld = held;
+  if (stopped) kept.stopSeen = stopped.at;
+  const boot_seen = boot || get(last, 'bootSeen');
+  if (typeof boot_seen === 'number') kept.bootSeen = boot_seen;
   if (Object.keys(models).length) kept.models = models;
   if (Object.keys(projects).length) kept.projects = projects;
   // Only keys still on "byNew" are kept, so the file stays small; a key that left it is never offered again.
@@ -1612,6 +1747,13 @@ function main(argv, io) {
   // The note has no setting of its own; the token mode's Interface features turns it off (plan_agent `unloaded`).
   // Nothing is recorded meanwhile, so the turn after the mode changes back is told as if this one had not happened.
   if (py_truthy(get(C.settings(plans), 'unloaded'))) return 0;
+  // As a session starts or resumes, only what a stop it did not see asks of a supervisor (start_text()); the list
+  // comes with its first turn.
+  if (get(payload, 'hook_event_name') === 'SessionStart') {
+    const said = start_text(sid, steward_table.supervisors_dir(plans));
+    if (said) io.out(`${P.json_dumps({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: said } })}\n`);
+    return 0;
+  }
   const text = turn_text(sid, steward_table.supervisors_dir(plans), plans);
   if (text) {
     io.out(`${P.json_dumps({ hookSpecificOutput: {
@@ -1630,6 +1772,7 @@ module.exports = {
   background, plan_summary, managed_by, plan_of, project_dirs, last_message, message_at, active_of, unlisted, see_all, lead_open, POWERSHELL_SINGLE, handoff_command, watched, still_led, told_file, tell_key,
   managed_note, roles_of, model_words, lines_of, folder_of, default_plans, supervisor_plan, summary_of, route_note, skill_version, skill_file, skill_where,
   skill_references, lead, block, lead_changes, compacted_mark,
+  MOVED, SELF_STOPPED, RESTARTED, RESUME_STOPPED, MOVED_START, RESTARTED_START, FIRST_TURN, BOOT_SLACK_MS, stop_news, restart_news, stop_line, start_text,
   turn_text, own_dir, main,
 };
 

@@ -27,6 +27,12 @@ Choose **New in tab** for Claude Code, Codex or OpenCode. Codex and OpenCode als
 
 In Restricted Mode, you can't start a temporary conversation: the **New** bar and hourglass are hidden, and Agent Tower's own agents don't run.
 
+### From the editor title bar
+
+Click the hourglass just to the right of the Agent Tower button in an editor's title bar, or run **Agent Tower: Open Temporary Conversation** from the Command Palette. Even from a chat tab, this starts a new temporary conversation without changing the hourglass on the **New** bar. It uses the agent shown on the **New** bar, or another agent that can start temporary conversations.
+
+You get a new tab in the editor group **Open** uses for chat tabs. For agents other than Claude Code, the conversation opens in the **Agent Tower Chat** sidebar instead when `agentTower.chat.tabBarButton` or `agentTower.chat.preferredLocation` is `sidebar`.
+
 ### From the Command Palette
 
 Run **Agent Tower: New Temporary Conversation** to start one where the **New** bar last opened a conversation. The command uses the agent shown in the bar if it supports temporary conversations, or another agent that does. For Claude Code, the command opens a tab even if the bar last opened a conversation in the sidebar.

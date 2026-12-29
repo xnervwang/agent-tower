@@ -3791,20 +3791,28 @@ ${files.scripts}
         this.heldAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
         break;
       /* Switch now, on the line over held messages that wait for a stale program to stop (head().sendWait): the agent
-         stops that program and a new one takes the messages. */
+         stops that program and a new one takes the messages. Where it does not (it has no process to switch from, it
+         fails, as it may by throwing at once, or it cannot switch at all), the page is told (sendWaitSettled), so that
+         the line, whose button the press turned off and which is drawn again only once the wait changes, offers it
+         again. */
       case 'switchNow':
-        if (typeof this.conversation.switchNow !== 'function') break;
+        if (typeof this.conversation.switchNow !== 'function') { this.post({ type: 'sendWaitSettled' }); break; }
         this.logLine(`${this.conversation.id}: the page asked for a new program now for the messages that wait`);
-        Promise.resolve(this.conversation.switchNow()).then((done) => {
-          if (!done) this.post({ type: 'note', text: `${this.agentName()} has no process to switch from now; the messages go as soon as they can.` });
-        }).catch((err) => this.showError(err));
+        new Promise((resolve) => resolve(this.conversation.switchNow())).then((done) => {
+          if (done) return;
+          this.post({ type: 'note', text: `${this.agentName()} has no process to switch from now; the messages go as soon as they can.` });
+          this.post({ type: 'sendWaitSettled' });
+        }).catch((err) => { this.showError(err); this.post({ type: 'sendWaitSettled' }); });
         break;
       /* Open here anyway, on that line while another process has a Claude Code conversation open (head().sendWait's
-         openHere): the agent starts its program here anyway and the messages go, as Claude Code's panel does. */
+         openHere): the agent starts its program here anyway and the messages go, as Claude Code's panel does. Where
+         it does not (no message waits, it fails, or the conversation is not Claude Code's), the page is told as for
+         Switch now. */
       case 'openHereAnyway':
-        if (!(this.conversation && this.conversation.engine === 'claude') || typeof this.conversation.openHereAnyway !== 'function') break;
+        if (!(this.conversation && this.conversation.engine === 'claude') || typeof this.conversation.openHereAnyway !== 'function') { this.post({ type: 'sendWaitSettled' }); break; }
         this.logLine(`${this.conversation.id}: the page chose Open here anyway for the messages that wait for another process`);
-        Promise.resolve(this.conversation.openHereAnyway()).catch((err) => this.showError(err));
+        new Promise((resolve) => resolve(this.conversation.openHereAnyway())).then((done) => { if (!done) this.post({ type: 'sendWaitSettled' }); })
+          .catch((err) => { this.showError(err); this.post({ type: 'sendWaitSettled' }); });
         break;
       /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
          Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */

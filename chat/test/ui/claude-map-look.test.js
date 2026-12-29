@@ -41,9 +41,9 @@ test("the pill's words split as the panel splits them: the count, the words afte
 
 test("the pill's hover text is the panel's sentence alone, and its name the whole line", () => {
   assert.equal(L.pillTip('Background tasks are running · Click to open the agent map'), 'Background tasks are running · Click to open the agent map');
-  assert.match(CHAT, /if \(ML\) \{\n\s*const words = bgSum\.textContent;\n\s*bgSum\.title = ML\.pillTip\(tip\);/, 'no first line of the pill\'s own words');
+  assert.match(CHAT, /if \(ML\) \{\n\s*bgSum\.title = ML\.pillTip\(tip\);/, 'no first line of the pill\'s own words');
   assert.match(CHAT, /rest\.dataset\.pillRest = '';/);
-  assert.match(CHAT, /bgSum\.replaceChildren\(mark, line\);\n\s*bgSum\.setAttribute\('aria-label', `\$\{words\} · \$\{tip\}`\);/, 'squeezed, a screen reader still hears the whole line');
+  assert.match(CHAT, /shown = \[mark, line\];\n\s*bgSum\.setAttribute\('aria-label', `\$\{words\} · \$\{tip\}`\);/, 'squeezed, a screen reader still hears the whole line');
   assert.match(CHAT, /const ML = LOOK === 'panel' \? window\.ClaudeMapLook \|\| null : null;/, 'not on a Codex page, which keeps its own pill');
 });
 

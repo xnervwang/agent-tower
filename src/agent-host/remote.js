@@ -51,9 +51,9 @@
  * never starts a host nor asks one to hand over, and leaves the mark of a user's stop alone. relay: { onNote(method,
  * params), every notification as it comes; onSuccessor(answer), the answer to `successor` on each connection;
  * reconnect(), whether to connect again after a drop }. Its conversations name the calls and fields their snap gives
- * (remoteCalls, remoteFields), as an engine's conversation does, hostRequest(method, params) sends any request, and
- * caughtUp() resolves once a connection is up and the conversations that catch up on it after a drop have, which they
- * do one at a time.
+ * (remoteCalls, remoteFields), as an engine's conversation does, hostRequest(method, params) sends any request,
+ * hello() gives that host's answer to the latest connection's hello, and caughtUp() resolves once a connection is up
+ * and the conversations that catch up on it after a drop have, which they do one at a time.
  *
  * connectWindow() is the window's other link to the host, for what the host's modules need of a window
  * (src/supervisors/window.js): it takes the window actions it is given (window-actions.js) and asks the modules
@@ -451,7 +451,7 @@ function connectHost(options = {}) {
       if (!Array.isArray(list) || list.some((c) => c && c.state !== 'stopped')) { notice(HANDOVER_NOTICE.noneBusy); again(); return; }
       handingOver = true;
       log('stopping the older conversation host, which cannot hand over, while no conversation is busy');
-      try { await client.request('stop'); } catch (e) { log(`stopping the older conversation host: ${(e && e.message) || e}`); }
+      try { await client.request('stop', { by: 'update' }); } catch (e) { log(`stopping the older conversation host: ${(e && e.message) || e}`); }
       await gone(20000);
       handingOver = false;
       stoppedByUser = false;
@@ -1296,16 +1296,17 @@ function connectHost(options = {}) {
     /* The conversations the host has open: [{ key, id, engine, title, state, waitingFor, attached }], or null when no
        host runs. Neither this nor stop() starts one. */
     conversations: () => whenRunning('conversations'),
-    /* Closes every conversation of the host and stops it; null when no host runs. */
-    stop: () => whenRunning('stop'),
+    /* Closes every conversation of the host and stops it, as the user's stop; null when no host runs. */
+    stop: () => whenRunning('stop', { by: 'user' }),
     /* Ends the earlier host a leaseHeld error named ({ instanceId, pid }), once the user confirmed it (host.js endHeld):
        { ended, pid, reason? }, or null when no host runs. */
     endHeldHost: (p) => whenRunning('endHeld', { instanceId: String((p && p.instanceId) || ''), pid: Number(p && p.pid) || 0 }),
     /* How many conversation hosts this window started. */
     hostStarts: () => starts,
-    /* Any request, for the next host's relay (options.relay). */
+    /* Any request, and the host's answer to the hello of the latest connection (null before one), for the next host's
+       relay (options.relay). */
     ...(relay ? { hostRequest: (method, params) => client.request(method, params), onDisconnect: (fn) => client.onDisconnect(fn), connect: () => client.ensure(),
-      caughtUp } : {}),
+      caughtUp, hello: () => client.hello || null } : {}),
     dispose: async () => {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }

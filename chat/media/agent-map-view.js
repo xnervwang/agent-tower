@@ -94,6 +94,9 @@
     const G = root.ChatMapGraph;
     const GC = root.GraphCards;
     const T = root.ChatMapTables;
+    /* A card or chip drawn again in place (media/keep-drawn.js), which the page loads before this file and node gets by
+       require(). */
+    const KD = root.KeepDrawn || (typeof module === 'object' && module.exports && typeof require === 'function' ? require('./keep-drawn.js') : null);
     const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
     const svgEl = (name, attrs, parent) => {
       const e = doc.createElementNS(NS, name);
@@ -248,8 +251,8 @@
     }
     /* What the picture on the canvas was drawn from: its layout (the boxes, headings and lines), and each card's and
        chip's words. A picture whose layout is the one drawn has only the cards and chips whose words changed drawn
-       again, each in its place, and the rest of it left as it is: a subagent's age going from 2m to 3m changes that
-       card and nothing under the pointer elsewhere. */
+       again, each into the card or chip it shows, and the rest of it left as it is: a subagent's age going from 2m to
+       3m changes the words on that card, and the card under the pointer stays the node it was. */
     let drawnLayout = '';
     const drawnItems = new Map();
     let legendSig = '';
@@ -309,7 +312,9 @@
             continue;
           }
           const g = drawItem(holder, c, chip, next);
-          if (old) old.replaceWith(g); else g.remove();
+          /* Its words written into the card where it is (keep-drawn.js): a running subagent's card changes with the map,
+             and a press on it, the card taken out and another put in, would give no click. */
+          if (old && KD) KD.keepNode(old, g); else if (old) old.replaceWith(g); else g.remove();
           drawnItems.set(c.id, sig);
         }
         hoversOf(next).forEach((tip, i) => { const h = drawnHovers[i]; if (h && h.tip !== tip) { GC.tip(h.el, tip); h.tip = tip; } });

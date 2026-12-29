@@ -35,6 +35,6 @@ test('no such start while a subagent is running, or after one has failed since y
 });
 
 test('a Claude Code page passes the pill\'s hover through failedEarlier()', () => {
-  assert.match(CHAT, /const tip = MS \? MS\.failedEarlier\(m, said, failures\) : said;\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
+  assert.match(CHAT, /const tip = MS \? MS\.failedEarlier\(m, said, failures\) : said;\n\s*bgSum\.title = `\$\{words\}\\n\$\{tip\}`;/);
   assert.match(CHAT, /const MS = AGENT === 'Claude Code' \? window\.ClaudeMapStates \|\| null : null;/);
 });

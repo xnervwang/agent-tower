@@ -394,7 +394,8 @@
   }
 
   /* Puts the box's count of more lines and its Open in editor (entry.outMore, entry.outOpen) in `row`, the row of a
-     fold, or back where the page put them, under the box, for no row: a marker is left where each was. */
+     fold, or back where the page put them, under the box, for no row: a marker is left where each was. Ones already in
+     the row stay put, so that a press on one is not lost. */
   function dock(entry, row) {
     const parts = [entry.outMore, entry.outOpen].filter(Boolean);
     if (!entry.outSpots) {
@@ -405,7 +406,7 @@
         return spot;
       });
     }
-    if (row) { row.append(...parts); return; }
+    if (row) { if (parts.some((p) => p.parentNode !== row)) row.append(...parts); return; }
     parts.forEach((p, i) => { const spot = entry.outSpots[i]; if (spot && spot.parentNode) spot.replaceWith(p); });
     entry.outSpots = null;
   }
@@ -449,20 +450,31 @@
         return out;
       };
       if (middle) {
-        const head = lineShapes(command, text, true, false, total, page.ps);
+        const head = lineShapes(command, text, true, false, total, page.ps).map((s) => span(s, false));
         const tail = lineShapes(command, page.tail, false, false, total, page.ps);
-        const row = doc.createElement('span');
+        const tails = tail.map((s, i) => span(s, i === tail.length - 1));
+        /* The row the box was last folded with stays, the count and Open in editor in it: a running command's output
+           grows with each update, and a press on either, taken out of the page and put back, would give no click. */
+        const kept = entry.outFold && entry.outFold.row.parentNode === pre && entry.outFold.rest.parentNode === pre ? entry.outFold : null;
+        const row = kept ? kept.row : doc.createElement('span');
         row.className = 'out-fold';
         row.outRest = String(page.rest || '');
         /* The lines left out, hidden under the row, where a copy of the box's words takes them (copiesRest). */
-        const rest = doc.createElement('span');
+        const rest = kept ? kept.rest : doc.createElement('span');
         rest.className = 'out-rest';
         rest.hidden = true;
         rest.textContent = `${row.outRest}\n`;
-        pre.replaceChildren(...head.map((s) => span(s, false)), row, rest, ...tail.map((s, i) => span(s, i === tail.length - 1)));
+        if (kept) {
+          for (const n of Array.from(pre.childNodes)) if (n !== row && n !== rest) n.remove();
+          if (rest.previousSibling !== row) row.after(rest);
+          row.before(...head);
+          rest.after(...tails);
+        } else pre.replaceChildren(...head, row, rest, ...tails);
+        entry.outFold = { row, rest };
         dock(entry, row);
         copiesRest(doc);
       } else if (list) {
+        entry.outFold = null;
         dock(entry, null);
         const kept = lineShapes(command, list.shown.join('\n'), false, true).map((s, i) => {
           const out = span(s, !list.left.length && i === list.shown.length - 1);
@@ -479,6 +491,7 @@
           copiesRest(doc);
         } else pre.replaceChildren(...kept);
       } else {
+        entry.outFold = null;
         dock(entry, null);
         const shapes = lineShapes(command, text, folded, whole, total, page && page.ps);
         const rest = folded && page && typeof page.rest === 'string' && page.rest ? doc.createElement('span') : null;
@@ -613,6 +626,7 @@
     if (entry.outPre && entry.outPre.dataset && 'outStop' in entry.outPre.dataset) stops(entry, false);
     if (!entry.outLined) return;
     dock(entry, null);
+    entry.outFold = null;
     entry.outLined = null;
     entry.outCut = false;
     entry.outShown = null;

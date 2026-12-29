@@ -51,7 +51,7 @@ test('the tips of a feature that is off are left out', () => {
   const skipOf = (o) => tip.skipOf(fakeVscode(o));
   assert.deepEqual(skipOf({}), [], 'all on by default');
   assert.deepEqual(skipOf({ set: { 'agentTower.tokenMode': 'interface' } }), ['supervisor', 'answer', 'relay', 'resources', 'to-decide', 'steer-plan', 'brief', 'messages', 'dependencies', 'handed-rows', 'editor-graph',
-    'resources-view', 'map-dependencies', 'stalled-turn', 'delete-branch', 'supervisor-open', 'same-files', 'failed-turn', 'overlap-mark', 'supervisor-no-window', 'archive-rows', 'answer-log', 'external-requests'],
+    'resources-view', 'map-dependencies', 'stalled-turn', 'delete-branch', 'supervisor-open', 'same-files', 'failed-turn', 'overlap-mark', 'supervisor-no-window', 'archive-rows', 'answer-log', 'external-requests', 'stopped-by-update'],
     'Interface features takes the work plan plugin out, and with it the supervisors, questions, briefs, messages, resources and the rows that wait on other conversations');
   assert.deepEqual(skipOf({ set: { 'agentTower.tokenMode': 'essential' } }), ['resources', 'brief', 'resources-view', 'delete-branch'], 'Essential features has no briefs and no resources');
   assert.deepEqual(skipOf({ set: { 'agentTower.tokenMode': 'custom', 'agentTower.chat.resources': false } }), ['resources', 'resources-view', 'delete-branch']);
@@ -63,7 +63,7 @@ test('the tips of a feature that is off are left out', () => {
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.scheduledCommands': false } }), ['scheduled-command', 'command-wake', 'command-wake-new', 'model-command'], 'no command tasks, so no tip about them');
   assert.deepEqual(skipOf({ set: { 'agentTower.sessions.newConversationAgents': { claude: true, codex: true, antigravity: false, opencode: true } } }), ['antigravity'],
     'Antigravity turned off for new conversations');
-  assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'off' } }), ['editor-graph'], 'no buttons in the editors\' title bar');
+  assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'off' } }), ['editor-graph', 'temporary-button'], 'no buttons in the editors\' title bar');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'sidebar' } }), [], 'the buttons are there with the sidebar setting too');
   assert.deepEqual(skipOf({ set: { 'agentTower.notifications.enabled': false } }), ['system-notifications'], 'no notifications at all, so none from the operating system either');
   assert.deepEqual(skipOf({ set: { 'agentTower.sessions.newConversationAgents': { claude: false } } }), [], 'another agent turned off leaves the Antigravity tip in');

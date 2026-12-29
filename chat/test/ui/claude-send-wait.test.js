@@ -61,7 +61,7 @@ test('the page draws the line above the held rows like the queue-paused line', (
   assert.match(fn, /el\('div', 'queue-paused send-wait'\)/, 'drawn like the line of Codex\'s paused queue');
   assert.match(fn, /if \(w\.canSwitch\)/, 'Switch now only while the agent can switch');
   assert.match(fn, /api\.postMessage\(\{ type: 'switchNow' \}\)/);
-  assert.match(PAGE, /h\.sendWait && \(h\.held \|\| \[\]\)\.length \? \[sendWaitLine\(h\.sendWait\)\] : \[\]/, 'over the held rows, while there are any');
+  assert.match(PAGE, /h\.sendWait && held\.length \? \[\{ key: queuedRowKey\('wait', h\.sendWait, sendWaitLine\.answers \|\| 0\), draw: \(\) => sendWaitLine\(h\.sendWait\) \}\] : \[\]/, 'over the held rows, while there are any');
   assert.match(PAGE, /elsewhere: \(where\) => `This conversation is open in \$\{where\}\. These messages go once you close it there\.`/, 'says where it is open and what to do');
 });
 
@@ -92,6 +92,37 @@ test('the panel shows the reason and hands Switch now to the agent', async () =>
     panel.fromPage({ type: 'switchNow' });
     await settle(20);
     assert.match(posted(panel, 'note').pop().text, /no process to switch from now/, 'with no process to switch from, the panel says so');
+  } finally { chat.dispose(); }
+});
+
+test('the panel tells the page when Switch now or Open here anyway was not done, so that its button can be pressed again, and not when it was', async () => {
+  const c = createFakeConversation({ turns: [] });
+  c.engine = 'claude';
+  const { panel, chat } = setup(c);
+  /* What the page gets for one press of `type`: whether it was told that the press was not done. */
+  const press = async (type) => {
+    const before = posted(panel, 'sendWaitSettled').length;
+    panel.fromPage({ type });
+    await settle(20);
+    return posted(panel, 'sendWaitSettled').length - before;
+  };
+  try {
+    await settle();
+    c.switchNow = () => true;
+    assert.equal(await press('switchNow'), 0, 'a switch done: the wait changes, and the line with it');
+    c.switchNow = () => false;
+    assert.equal(await press('switchNow'), 1, 'no process to switch from');
+    assert.match(posted(panel, 'note').pop().text, /no process to switch from now/);
+    c.switchNow = () => { throw new Error('the switch failed'); };
+    assert.equal(await press('switchNow'), 1, 'the switch failed');
+    delete c.switchNow;
+    assert.equal(await press('switchNow'), 1, 'an agent that cannot switch');
+    c.openHereAnyway = () => true;
+    assert.equal(await press('openHereAnyway'), 0, 'the messages that waited go');
+    c.openHereAnyway = () => false;
+    assert.equal(await press('openHereAnyway'), 1, 'no message waits');
+    c.openHereAnyway = async () => { throw new Error('the program did not start'); };
+    assert.equal(await press('openHereAnyway'), 1, 'the program did not start');
   } finally { chat.dispose(); }
 });
 

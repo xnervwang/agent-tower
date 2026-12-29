@@ -101,7 +101,9 @@ function fakeDom() {
   const insert = (p, n, i) => { detach(n); kids(p).splice(i, 0, n); n.parentNode = p; };
   const node = (o) => Object.assign(o, {
     parentNode: null,
-    before(n) { insert(this.parentNode, n, kids(this.parentNode).indexOf(this)); },
+    before(...ns) { for (const n of ns) insert(this.parentNode, n, kids(this.parentNode).indexOf(this)); },
+    after(...ns) { let at = kids(this.parentNode).indexOf(this) + 1; for (const n of ns) { insert(this.parentNode, n, at); at = kids(this.parentNode).indexOf(n) + 1; } },
+    remove() { detach(this); },
     replaceWith(n) { const p = this.parentNode; const i = kids(p).indexOf(this); detach(this); insert(p, n, i); },
   });
   const doc = { defaultView: { ResizeObserver: class { observe() {} unobserve() {} } } };
@@ -152,12 +154,15 @@ test('the row of a fold stands between the lines kept over it and those under it
   assert.deepEqual(row.children, [entry.outMore, entry.outOpen], 'the count, then Open in editor');
   assert.equal(row.outRest, out(4, 4), 'the row holds the lines it leaves out, for the page\'s search');
   assert.deepEqual(foot.children, [], 'nothing under the box');
-  /* Painted again with the same fold, the row is drawn afresh and the buttons go with it. */
+  /* Painted again with the same fold, nothing is drawn again; with more lines, as a running command's output grows,
+     the lines are drawn again around the same row, the buttons staying in it. */
   L.paint(entry, f.head, 'sh long.sh', true, false, { total: f.total, tail: f.tail, rest: f.rest });
   assert.equal(entry.outMore.parentNode, row, 'the same lines are not drawn again');
   const g = L.foldOf('sh long.sh', out(20));
   L.paint(entry, g.head, 'sh long.sh', true, false, { total: g.total, tail: g.tail, rest: g.rest });
-  assert.equal(entry.outMore.parentNode, pre.children[3], 'into the new row');
+  assert.equal(pre.children[3], row, 'the row is the one drawn before');
+  assert.equal(entry.outMore.parentNode, row, 'with the buttons in it');
+  assert.equal(row.outRest, g.rest, 'holding the lines the new fold leaves out');
   /* The whole output, after the count is pressed: the buttons back under the box, each where it was. */
   L.paint(entry, out(20), 'sh long.sh', false, true, { total: 20, tail: null, rest: null });
   assert.ok(pre.children.every((s) => s.className === 'out-line out-wraps'), 'every line wraps');

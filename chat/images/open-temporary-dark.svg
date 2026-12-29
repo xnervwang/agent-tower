@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.05 1.05 21.9 21.9" width="16" height="16">
+  <defs>
+    <mask id="temporary-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect x="0" y="0" width="24" height="24" fill="#fff"/>
+      <rect x="13.3" y="12.2" width="10.7" height="11.8" fill="#000"/>
+    </mask>
+  </defs>
+  <g mask="url(#temporary-gap)">
+    <g transform="translate(0.36 0.54) scale(0.8)" fill="none" stroke="#c5c5c5" stroke-width="1.5" stroke-linejoin="miter" stroke-linecap="square">
+      <path d="M6.6 2.7 H17.4 V8.5 L14.3 11 H9.7 L6.6 8.5 Z M9.7 11 L8.2 12.9 L10.5 15.5 V21.3 H1.8 V12.9 H8.2 M14.3 11 L15.8 12.9 L13.5 15.5 V21.3 H22.2 V12.9 H15.8 M10.5 16 H13.5"/>
+    </g>
+  </g>
+  <path d="M15 13.5 H22.2 V14.3 L19.6 17.9 L22.2 21.5 V22.3 H15 V21.5 L17.6 17.9 L15 14.3 Z" fill="#c5c5c5"/>
+</svg>

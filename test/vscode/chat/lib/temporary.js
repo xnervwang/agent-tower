@@ -6,7 +6,8 @@
 /*
  * Agent Tower's temporary conversations with this extension's source (chat/src/host/temporary.js): the New bar's
  * hourglass starts one in a tab whose title begins with an hourglass, and the session list leaves it out though the
- * source lists it.
+ * source lists it. The hourglass button beside Open in an editor's title bar starts one too, in the group of the chat
+ * tabs, and one closed before it had a message is deleted at once.
  */
 const fs = require('fs');
 const sessionList = require('./session-list');
@@ -14,6 +15,8 @@ const sessionList = require('./session-list');
 const HOURGLASS = '\u23F3';
 const TITLE = 'Scratch question';
 const CORE = 'xnervwang.agent-tower';
+/* The hourglass button beside Open in an editor's title bar, by its command's title. */
+const TITLE_BUTTON = '.editor-actions [aria-label="Agent Tower: Open Temporary Conversation"]';
 
 /* t: { page, call, ext, check, shot, until, sleep } */
 async function run(t) {
@@ -43,7 +46,12 @@ async function run(t) {
     await h.item(label).click();
     return until(async () => ((await agentNow()) === label ? agents : null), 5000);
   };
+  /* The tab groups, each with the conversations of its chat tabs. */
+  const groups = () => call(`return vscode.window.tabGroups.all.map((g) => ({ column: g.viewColumn,
+    chats: g.tabs.filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.scheme === "agenttowerchat-session").map((x) => x.input.uri.path.split("/")[1]) }));`).catch(() => []);
+  const viaUi = async (command, act) => { console.log(`  ui    ${command}`); return act(); };
   let id = '';
+  let fromButton = '';
   let tabsBefore = null;
   let agentBefore = '';
   try {
@@ -116,6 +124,31 @@ async function run(t) {
       check(await until(async () => !(await isTemporary(id)), 10000), 'Agent Tower no longer has it registered as temporary');
       if (gone) id = '';
     }
+
+    // T5. The hourglass button beside Open in an editor's title bar: a temporary conversation of the agent the New bar
+    //     shows, in a new tab of the group Open starts a new conversation in, which is that of the chat tabs.
+    const shownButton = await page.waitForSelector(TITLE_BUTTON, { timeout: 15000 }).catch(() => null);
+    check(!!shownButton, "the editor title bar has the hourglass button beside Open");
+    if (shownButton) {
+      const chatGroup = ((await groups()).find((g) => g.chats.length) || {}).column || 0;
+      const had = await chatTabs();
+      await viaUi('agentTower.chat.openTemporaryConversation', () => page.locator(TITLE_BUTTON).first().click());
+      fromButton = (await until(async () => (await chatTabs()).find((x) => !had.includes(x)) || null, 30000)) || '';
+      check(!!fromButton, 'the button opens a new conversation in an editor tab', fromButton);
+      if (fromButton) {
+        check(await until(() => isTemporary(fromButton), 10000), "Agent Tower has it registered as temporary under the chat's source, the New bar's agent");
+        const label5 = await until(async () => { const l = await labelOf(fromButton); return l && l.startsWith(`${HOURGLASS} `) ? l : null; }, 15000);
+        check(!!label5, 'its tab title starts with the hourglass', await labelOf(fromButton));
+        const at = (await groups()).find((g) => g.chats.includes(fromButton));
+        check(!!at && (!chatGroup || at.column === chatGroup), 'its tab is in the group of the chat tabs, where Open starts a new conversation', { chatGroup, groups: await groups() });
+        const left = await until(async () => { const r = await h.rows(); return r.some((x) => x.id === fromButton) ? null : r; }, 10000);
+        check(!!left, "Agent Tower's session list leaves it out", (await h.rows()).map((r) => [r.id, r.title, r.section]));
+        await h.close(fromButton);
+        const deleted = await until(async () => !(await opencodeHas(fromButton)), 30000);
+        check(deleted, 'closed before it had a message, it is deleted at once');
+        if (deleted) fromButton = '';
+      }
+    }
   } finally {
     /* What a check that failed may have left: a dialog the page of another agent's conversation asks in (a folder's
        trust), which would take the clicks of the steps after this one, and the tabs this step opened. */
@@ -123,9 +156,9 @@ async function run(t) {
       await page.keyboard.press('Escape');
       await until(async () => !(await page.locator('.monaco-dialog-box').count().catch(() => 0)) || null, 3000);
     }
-    if (id) {
-      await h.close(id);
-      await ext('return api.test.source.runSessionAction("delete", [arg], {});', id).catch(() => {});
+    for (const left of [id, fromButton].filter(Boolean)) {
+      await h.close(left);
+      await ext('return api.test.source.runSessionAction("delete", [arg], {});', left).catch(() => {});
     }
     if (tabsBefore) for (const left of (await chatTabs()).filter((x) => !tabsBefore.includes(x))) await h.close(left);
     if (h.sl && agentBefore && (await agentNow()) !== agentBefore) await pickAgent(agentBefore).catch(() => null);

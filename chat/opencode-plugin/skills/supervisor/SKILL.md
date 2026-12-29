@@ -254,16 +254,25 @@ such changes in one list point to an Agent Tower update, a reload or a restart. 
 conversation shows `not running` until a message starts its `claude` process again. If a window has its tab open, the
 page starts `claude` when it loads and the conversation shows `idle`. If you see `working -> idle` after an update, read
 the conversation to tell whether the update cut the turn off or the turn ended normally (see "Reading a conversation").
-The list does not say what stopped a conversation or when.
+The "Changed since your previous turn" line itself does not say what stopped a conversation or when, but for an update
+or a machine restart the line at the top of the list does.
 
 For Codex, OpenCode and Antigravity, the list never says `not running`. A stopped conversation shows as `idle` or `idle,
 or not open in any window`, just as it does after a turn ends normally. You need to read the conversation to tell which.
 
-If your own conversation stopped, Agent Tower sends you nothing about the stop. The list on your next turn still
-compares states with the last list you got before the event. The comparison only covers conversations with a line of
-their own. If a conversation is not open, is not working and was last active more than an hour ago, the list only counts
-it. After a long stop, get your whole list as the sentence that counts the others directs. Compare it with the last list
-you got before the event.
+`Agent Tower moved to a newer build` at the top of the list means the update stopped you or one of your conversations.
+The line gives both versions, names the stopped conversations on your list and counts the others. `This machine
+restarted at` means every running conversation stopped. Both lines give the UTC time and say whether yours stopped. Each
+comes only on the first list after its event, and your very first list has neither. If you see either, follow the steps
+below this turn. Stopped Claude Code supervisors also get a session-start sentence naming the event and directing them
+to check their first list and resume interrupted work. Codex, OpenCode and Antigravity supervisors get only the line. A
+Windows shutdown with Fast Startup on keeps Windows' uptime, so starting it again does not count as a restart. A window
+reload, or a background process that takes over from one of the same build, stops nothing, so neither line comes.
+
+The list on your next turn still compares states with the last list you got before the event. The comparison only covers
+conversations with a line of their own. If a conversation is not open, is not working and was last active more than an
+hour ago, the list only counts it. After a long stop, get your whole list as the sentence that counts the others
+directs. Compare it with the last list you got before the event.
 
 A notice that a conversation `has been stopped for <N> minutes` is another sign (see "A conversation that has stopped").
 It comes 20 minutes after the stop and only if the conversation has a plan row in progress, no question for the user, no

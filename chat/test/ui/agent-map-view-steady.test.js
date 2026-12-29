@@ -154,7 +154,7 @@ test('no line stays faded once the pointer is off the picture: gone with its lea
   assert.ok(lines.every((l) => !l.classList.contains('gc-dim')), 'hidden and shown again, no line is faded');
 });
 
-test('a map that says what the picture shows draws nothing again; one where a card\'s words changed draws that card again and nothing else, the lines still lit for the item the pointer is on', async () => {
+test('a map that says what the picture shows draws nothing again; one where a card\'s words changed writes them into that card and touches no other, the lines still lit for the item the pointer is on', async () => {
   const p = viewOn();
   const svg = p.canvas.querySelector('svg');
   const sub = [...svg.querySelectorAll('.am-things .gc-card')].find((g) => g.textContent.includes('Explore the parser'));
@@ -173,12 +173,35 @@ test('a map that says what the picture shows draws nothing again; one where a ca
   await sleep(p.MV.PAINT_MS + 60);
   assert.equal(p.canvas.querySelector('svg'), svg, 'still the same picture');
   const after = [...svg.querySelectorAll('.am-things [data-key]')];
-  const changed = after.filter((g, i) => g !== before[i]);
-  assert.equal(changed.length, 1, 'one card drawn again');
-  assert.ok(changed[0].textContent.includes('Explore the lexer'), 'the subagent\'s, with its new title');
+  assert.deepEqual(after, before, 'every card and chip is the node it was');
+  const touched = p.doc.records.filter((r) => r.kind !== 'attribute' && after.some((g) => g.contains(r.target)));
+  assert.deepEqual(touched.map((r) => `${r.kind} @ ${r.target.tagName}`), [], 'no card has a node put in or taken out');
+  assert.ok(sub.textContent.includes('Explore the lexer'), 'the subagent\'s card has its new title written in it');
   assert.ok(after.includes(me), 'the card under the pointer is the one it was');
   const key = me.dataset.key;
   for (const l of svg.querySelectorAll('.am-lines .gc-edge[data-from]')) assert.equal(l.classList.contains('gc-dim'), l.dataset.from !== key && l.dataset.to !== key);
+});
+
+test('a running subagent\'s card whose words change with the map keeps its node, its frame and its focus, the new words written in it', async () => {
+  const p = viewOn();
+  const svg = p.canvas.querySelector('svg');
+  const subCard = () => [...svg.querySelectorAll('.am-things .gc-card')].find((g) => g.dataset.key && /Explore the/.test(g.textContent));
+  const sub = subCard();
+  assert.ok(sub, 'the subagent\'s card');
+  const frame = sub.querySelector('.gc-frame');
+  sub.focus();
+  p.doc.records = [];
+  /* Each map a minute on, its age on the card one minute more; and its title changed, as a subagent's can. */
+  for (const [n, title] of [[1, 'Explore the lexer'], [2, 'Explore the parser']]) {
+    p.view.update({ map: mapAt(NOW + n * 61000, title), now: NOW + n * 61000 });
+    await sleep(p.MV.PAINT_MS + 60);
+  }
+  assert.equal(subCard(), sub, 'the card is the node it was');
+  assert.equal(sub.querySelector('.gc-frame'), frame, 'so is its frame, which a press lands on');
+  const gone = p.doc.records.filter((r) => r.kind === 'removed' && (r.what === sub || r.what === frame || (r.what && r.what.nodeType === 1 && sub.contains(r.target) && r.what.tagName !== 'TITLE')));
+  assert.deepEqual(gone.map((r) => `${r.what.tagName}.${r.what.className} @ ${r.target.tagName}.${r.target.className}`), [], 'no part of the card was taken out of the page');
+  assert.ok(sub.textContent.includes('Explore the parser') && sub.textContent.includes('4m'), `its words are the last map's: ${sub.textContent}`);
+  assert.equal(p.doc.activeElement, sub, 'and it keeps the focus');
 });
 
 test('the pointer gone straight out of the page from over a card, the canvas told nothing: the page\'s own leave lights every line again, and so does the check while they are lit', async () => {

@@ -1,0 +1,17 @@
+{
+  "id": "editor-title-temporary",
+  "what": "The hourglass button right after Open in every editor's title bar (Agent Tower: Open Temporary Conversation) starts a temporary conversation where Open starts a new one, with the agent the New bar shows: its tab titled with the hourglass, in the group of the chat tabs, left out of the Conversations list, and deleted at once when it is closed before it had a message; drawn as Open's figure with a small hourglass at its lower right, in the dark and the light theme",
+  "steps": [
+    "title-mark",
+    "temp-conversation"
+  ],
+  "looks": [
+    "07d-editor-title-temp-dark",
+    "07e-editor-title-temp-light"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.openTemporaryConversation"
+  ],
+  "views": []
+}

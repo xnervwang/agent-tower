@@ -61,8 +61,11 @@ function anchorsOf(file) {
 }
 
 test('every tip has its words in English, Simplified and Traditional Chinese, each one line of at most about 70 characters', () => {
-  assert.equal(TT.TIPS.length, 72);
+  assert.equal(TT.TIPS.length, 74);
   assert.equal(new Set(TT.TIPS.map((t) => t.id)).size, TT.TIPS.length, 'ids are unique');
+  const button = TT.TIPS.find((t) => t.id === 'temporary-button');
+  assert.deepEqual(button && [button.doc, button.needs], ['temporary-conversations.md#from-the-editor-title-bar', ['tabBarButton']],
+    "the editor title bar's hourglass button has a tip, left out while agentTower.chat.tabBarButton hides the button");
   for (const t of TT.TIPS) {
     for (const lang of TT.LANGS) {
       const words = plain(t, lang);

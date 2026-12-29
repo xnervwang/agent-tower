@@ -11,7 +11,9 @@
  * watch that gives such an event leaves the watcher counting, and the counts say what was made, written and removed.
  * The writes the step takes as the released build's own (oldMarks()) are those of the machines' Python records in
  * Claude Code's copy and of their folder: marks within its passes and making each once, never a removal or a
- * replacement, and nothing else of the copy.
+ * replacement, and nothing else of the copy. The Output panel's filter box the steps picture a log line with
+ * (withLogFilter()) takes a comma as the end of one term: words with a comma are refused before the window is touched,
+ * and words without one are typed into the box, pictured and taken out again.
  */
 const { EventEmitter } = require('events');
 const fs = require('fs');
@@ -48,4 +50,17 @@ module.exports = async ({ eq, tmp, root }) => {
     oldMarks('.agent-tower/marketplace/claude/agent-work-plan/hooks/plan-row.js', n({ written: 1 }), WATCH_MS)],
   [true, true, true, false, false, false, false, false, false],
   'the released build\'s own writes are its Python record\'s and their folder\'s: marks within its passes and making each once, not a removal, a replacement or another file of the copy');
+
+  const { withLogFilter } = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'version-side-by-side.js'));
+  const window = () => {
+    const seen = [];
+    const box = { fill: async (x) => { seen.push(`fill ${x}`); } };
+    return { seen, w: { call: async () => { seen.push('call'); }, page: { locator: () => ({ first: () => box }) } } };
+  };
+  const comma = window(), plain = window();
+  let refused = '';
+  try { await withLogFilter(comma.w, 'activated 9.8.7, build', async () => { comma.seen.push('take'); }, async () => {}); } catch (e) { refused = e.message; }
+  await withLogFilter(plain.w, 'activated 9.8.7', async () => { plain.seen.push('take'); }, async () => {});
+  eq([/more than one term/.test(refused), comma.seen, plain.seen], [true, [], ['call', 'fill activated 9.8.7', 'take', 'fill ']],
+    'the Output panel\'s filter words with a comma, which the box takes as two terms, are refused before the window is touched; words without one are typed in, pictured and taken out');
 };

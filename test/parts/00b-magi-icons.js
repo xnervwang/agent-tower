@@ -9,13 +9,16 @@
  * same stroke width, joins and ends, and nothing around it but a view box with equal sides and transforms that move it
  * or scale it by one factor in both directions. A figure drawn again on a coarser grid comes out in other proportions.
  * The icons are the ones named in MAGI_ICONS, and any other .svg in the repository whose path starts as the figure's
- * does must be named there too.
+ * does must be named there too. An icon of BADGED_ICONS draws a badge in a corner as well: the figure in it is held to
+ * the same, and beside it there may be the badge's own shapes and a mask that cuts the figure back from the badge.
  */
 const fs = require('fs');
 const path = require('path');
 
 /* The icons that draw the figure, under the repository root. */
 const MAGI_ICONS = ['images/sessions.svg', 'chat/images/open-light.svg', 'chat/images/open-dark.svg'];
+/* The icons that draw the figure with a badge: the hourglass button after Open in the editor title bar. */
+const BADGED_ICONS = ['chat/images/open-temporary-light.svg', 'chat/images/open-temporary-dark.svg'];
 /* The first command of the figure's path, which finds an icon drawing it. */
 const START = 'M6.6 2.7';
 const SOURCE = 'images/icon.svg';
@@ -40,14 +43,16 @@ function transformFault(transform) {
   return rest.trim() ? `transform="${transform}" does more than move and scale by one factor (${rest.trim()})` : '';
 }
 
-/* What is wrong with the icon `svg` against `figure`, as a list. */
-function faultsOf(svg, figure) {
+/* What is wrong with the icon `svg` against `figure`, as a list. With `badged`, the icon draws a badge too: shapes of
+   its own and a mask besides the figure's path, which is still held to the figure. */
+function faultsOf(svg, figure, { badged = false } = {}) {
   const faults = [];
   const els = elementsOf(svg);
   const top = els[0];
   if (!top || top.name !== 'svg') return ['it is not an <svg> drawing'];
-  const others = [...new Set(els.map((e) => e.name).filter((n) => !['svg', 'g', 'path', 'title'].includes(n)))];
-  if (others.length) faults.push(`it draws more than the figure: ${others.join(', ')}`);
+  const allowed = badged ? ['svg', 'g', 'path', 'title', 'defs', 'mask', 'rect'] : ['svg', 'g', 'path', 'title'];
+  const others = [...new Set(els.map((e) => e.name).filter((n) => !allowed.includes(n)))];
+  if (others.length) faults.push(`it draws more than the figure${badged ? ' and its badge' : ''}: ${others.join(', ')}`);
   const vb = (top.attrs.viewBox || '').trim().split(/[\s,]+/).map(Number);
   if (vb.length !== 4 || vb.some((n) => !Number.isFinite(n))) faults.push('it has no view box of four numbers');
   else if (vb[2] !== vb[3]) faults.push(`its view box ${top.attrs.viewBox} is not square`);
@@ -59,13 +64,17 @@ function faultsOf(svg, figure) {
     if (e.attrs['shape-rendering'] !== undefined) faults.push(`its <${e.name}> sets shape-rendering="${e.attrs['shape-rendering']}"`);
   }
   const paths = els.filter((e) => e.name === 'path');
-  if (paths.length !== 1) faults.push(`it has ${paths.length} paths, not the figure's one`);
-  /* Each path's stroke as drawn: the attribute on the path, else on the nearest element around it that sets it. */
+  if (badged) {
+    const own = paths.filter((e) => e.attrs.d === figure.d).length;
+    if (own !== 1) faults.push(`it draws the figure's path ${own} times, not once`);
+  } else if (paths.length !== 1) faults.push(`it has ${paths.length} paths, not the figure's one`);
+  /* Each path's stroke as drawn: the attribute on the path, else on the nearest element around it that sets it. A
+     badge's paths are left alone. */
   const nest = [];
   for (const m of svg.matchAll(/<(\/?)([\w:-]+)\b([^>]*?)(\/?)>/g)) {
     if (m[1]) { nest.pop(); continue; }
     const attrs = attrsOf(m[3]);
-    if (m[2] === 'path') {
+    if (m[2] === 'path' && !(badged && attrs.d !== figure.d)) {
       const look = (k) => { for (const a of [attrs, ...nest.slice().reverse()]) if (a[k] !== undefined) return a[k]; return undefined; };
       if (attrs.d !== figure.d) faults.push(`its path is not the figure's: d="${attrs.d}"`);
       const drawn = { width: look('stroke-width'), join: look('stroke-linejoin'), cap: look('stroke-linecap') };
@@ -97,13 +106,14 @@ module.exports = async ({ ok, bad, eq, root }) => {
   if (!figure || !figure.d || !figure.d.startsWith(START)) { bad(`${SOURCE} has no path under its mask starting ${START}`); return; }
   ok(`${SOURCE} draws the figure under its mask, stroke ${figure.width} with ${figure.join} joins and ${figure.cap} ends`);
   const found = svgFiles(root).filter((f) => f !== SOURCE && fs.readFileSync(path.join(root, f), 'utf8').includes(`d="${START}`));
-  eq(found, MAGI_ICONS.slice().sort(), `the .svg files whose path starts ${START} are the icons named as the figure's`);
-  for (const f of MAGI_ICONS) {
+  eq(found, [...MAGI_ICONS, ...BADGED_ICONS].sort(), `the .svg files whose path starts ${START} are the icons named as the figure's`);
+  for (const f of [...MAGI_ICONS, ...BADGED_ICONS]) {
     const file = path.join(root, f);
     if (!fs.existsSync(file)) { bad(`${f} is named as an icon of the figure but is not there`); continue; }
-    const faults = faultsOf(fs.readFileSync(file, 'utf8'), figure);
+    const badged = BADGED_ICONS.includes(f);
+    const faults = faultsOf(fs.readFileSync(file, 'utf8'), figure, { badged });
     if (faults.length) bad(`${f} does not draw ${SOURCE}'s figure only scaled: ${faults.join('; ')}`);
-    else ok(`${f} draws ${SOURCE}'s figure, only scaled`);
+    else ok(`${f} draws ${SOURCE}'s figure, only scaled${badged ? ', with a badge' : ''}`);
   }
 };
 

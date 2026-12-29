@@ -12,7 +12,10 @@
  * whole, each word once. Through both reloads one host process runs, and it holds the conversation once; the session
  * list has one row of it and the host's state file one entry. Restart Background Process with nothing busy asks nothing;
  * another host process takes over and the open page goes on with it, and Show Logs brings in the host's lines for the
- * message the page sent it, its length and not its words, and when the conversation took it. With the conversation's tab closed, after a
+ * message the page sent it, its length and not its words, and when the conversation took it. Restarted while a turn runs
+ * with a message held behind it, the command asks first, and afterwards the page shows nothing Queued and its message
+ * box holds that message's words again, this backend's program having stopped with the host; a message sent then is
+ * answered by the new host. With the conversation's tab closed, after a
  * reload the same host still holds it once with no window on it, and the list still has one row of it besides Recently
  * closed. Last, Stop Background Conversations asks, names the conversation, and stops the host, and the window starts
  * no other by itself; nor does another window on the same home, opened and reloaded since, until a message sent there
@@ -30,6 +33,9 @@ const WORDS = Array.from({ length: 24 }, (_, i) => `w${i + 1}`);
 const SLOW = `Slowly: ${WORDS.join(' ')}`;
 const ASK = 'Use the question tool to ask me whether I prefer red or blue (two options).';
 const EDITOR = '#workbench\\.parts\\.editor';
+/* The message held behind a turn as Restart Background Process restarts the host (H3b3): one of the fake backend's
+   prompts, which waits for the turn before it as a model's message does (a "Say: " one is answered at once). */
+const RESTART_HELD = 'Wait 1 seconds, then reply with only the word backinbox.';
 
 /* The processes that run src/agent-host/main.js for the folder `base`: [{ pid, args }]. */
 function hostProcesses(base) {
@@ -254,6 +260,39 @@ async function run(t) {
   await filter.fill('').catch(() => {});
   await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
 
+  // H3b3. Restart Background Process while a turn runs with a message held behind it: the command asks first, and
+  //       once another host process runs, the page shows nothing Queued and its message box holds the message's words
+  //       again: this backend's program stops with the host that goes, and nothing sends the message.
+  const shownDialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
+  if (f) {
+    await f.fill('#input', 'Wait 60 seconds, then reply with only the word restartheld.');
+    await f.press('#input', 'Enter');
+  }
+  const waits = f ? await until(() => f.evaluate(() => document.body.dataset.status === 'working' || null).catch(() => null), 20000) : null;
+  if (f && waits) {
+    await f.fill('#input', RESTART_HELD);
+    await f.press('#input', 'Enter');
+  }
+  const queuedThen = f && waits ? await until(() => f.evaluate(() => document.querySelectorAll('.queued-state').length > 0 || null).catch(() => null), 20000) : null;
+  check(!!queuedThen, 'a message sent while a turn runs is shown Queued behind it');
+  const hostThen = hostProcesses(base);
+  call('return vscode.commands.executeCommand("agentTower.chat.restartBackgroundHost");', undefined, 60000).catch(() => {});
+  const askedRestart = await until(async () => { const x = await shownDialog(); return /Restart the background process/.test(x) ? x : null; }, 15000);
+  await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Restart$/ }).first().click().catch(() => {});
+  const newHost = await until(() => { const now = hostProcesses(base); return now.length === 1 && hostThen.length === 1 && now[0].pid !== hostThen[0].pid ? now : null; }, 30000);
+  const heldNow = () => (f ? f.evaluate(() => ({ queued: document.querySelectorAll('.queued-state').length, input: document.getElementById('input').value })).catch(() => null) : Promise.resolve(null));
+  const backInBox = await until(async () => { const s = await heldNow(); return s && s.queued === 0 && s.input.includes(RESTART_HELD) ? s : null; }, 20000);
+  check(!!askedRestart && !!newHost && !!backInBox, 'Restart Background Process asks first while that turn runs; after it, the page shows nothing Queued, and its message box holds the held message\'s words again',
+    { askedRestart, hosts: hostProcesses(base), page: await heldNow() });
+  /* With nothing of its own left to send, the page reaches the new host once it sends something, as after H3b's restart:
+     H3c needs that host to have the conversation. */
+  if (f) {
+    await f.fill('#input', 'Say: back after the restart').catch(() => {});
+    await f.press('#input', 'Enter').catch(() => {});
+  }
+  const backAgain = f ? await until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && /back after the restart/.test([...document.querySelectorAll('#log .msg.reply')].map((r) => r.textContent).join('\n'))) || null), 40000) : null;
+  check(!!backAgain && (await held(id)).length === 1, 'and a message sent then reaches the new host and is answered, the host holding the conversation once');
+
   // H3c. Its tab closed and the window reloaded: the host still holds it once and no window shows it, and the list
   //      has one row of it besides Recently closed.
   const hostNow = hostProcesses(base);
@@ -265,7 +304,8 @@ async function run(t) {
   const afterHosts = hostProcesses(base);
   check(!!away && closedRows.rows === 1 && stated(id) === 1 && afterHosts.length === 1 && hostNow.length === 1 && afterHosts[0].pid === hostNow[0].pid,
     'with its tab closed, after a reload the same host holds the conversation once with no window on it, its state file has one entry, and the list one row besides Recently closed',
-    { away: away || await held(id), closedRows, stated: stated(id), before: hostNow, after: afterHosts });
+    { away: away || await held(id), closedRows, stated: stated(id), before: hostNow, after: afterHosts,
+      hostLog: away ? [] : hostLines(path.join(d.run, 'host.log'), 0).filter((l) => l.text.includes(id)).slice(-20).map((l) => `${l.pid}: ${l.text}`) });
   /* The host keeps it idle, so the list counts it closed from when its tab closed, as the Claude Code panel's
      conversation is once its process leaves with the tab (src/session-list.js closedAt). */
   const liveRows = await list.wait((r) => r.some((x) => x.id === id && x.section === 'closed') && r.some((x) => x.id === id && x.section !== 'closed' && x.stripe === 'closed'), 20000);

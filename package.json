@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.25.0",
+  "version": "2.26.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -292,6 +292,14 @@
         "icon": {
           "light": "chat/images/open-light.svg",
           "dark": "chat/images/open-dark.svg"
+        }
+      },
+      {
+        "command": "agentTower.chat.openTemporaryConversation",
+        "title": "Agent Tower: Open Temporary Conversation",
+        "icon": {
+          "light": "chat/images/open-temporary-light.svg",
+          "dark": "chat/images/open-temporary-dark.svg"
         }
       },
       {
@@ -1276,6 +1284,10 @@
           "when": "false"
         },
         {
+          "command": "agentTower.chat.openTemporaryConversation",
+          "when": "isWorkspaceTrusted"
+        },
+        {
           "command": "agentTower.chat.openConversation",
           "when": "isWorkspaceTrusted"
         },
@@ -1697,6 +1709,11 @@
           "command": "agentTower.chat.openSidebar",
           "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton == 'sidebar'",
           "group": "navigation@0.5"
+        },
+        {
+          "command": "agentTower.chat.openTemporaryConversation",
+          "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'off'",
+          "group": "navigation@0.55"
         },
         {
           "command": "agentTower.chat.newCodexConversation",
@@ -2587,9 +2604,9 @@
         "agentTower.chat.tabBarButton": {
           "type": "string",
           "enum": ["tab", "sidebar", "off"],
-          "enumDescriptions": ["Runs Agent Tower: Open. The command uses agentTower.chat.preferredLocation to show the chat sidebar or the last-used chat tab. If it targets a tab and no chat tab is open, it starts a conversation in a new tab.", "Opens the chat sidebar with its current conversation.", "Hides the Agent Tower, Codex and hierarchy buttons."],
+          "enumDescriptions": ["Runs Agent Tower: Open. The command uses agentTower.chat.preferredLocation to show the chat sidebar or the last-used chat tab. If it targets a tab and no chat tab is open, it starts a conversation in a new tab.", "Opens the chat sidebar with its current conversation.", "Hides the Agent Tower, hourglass, Codex and hierarchy buttons."],
           "default": "tab",
-          "markdownDescription": "Controls the Agent Tower button in the editor title bar. Open Codex starts a new Codex conversation in the chat sidebar with `sidebar` and in a tab otherwise. When Agent Tower finds the Codex program, a button with the Codex logo appears beside the Agent Tower button. With `tab`, the Codex button runs New Codex Conversation in a Tab. If New Conversation already starts Codex, there is no Codex button. With `sidebar`, the Codex button runs Agent Tower: Open Codex Sidebar to show the sidebar's Codex conversation or start one there. The hierarchy button follows these buttons and runs Agent Tower: Show Conversation Dependencies."
+          "markdownDescription": "Controls the Agent Tower button in the editor title bar. The hourglass button right after it runs Agent Tower: Open Temporary Conversation, which starts a temporary conversation where the Agent Tower button would start a new one. Open Codex starts a new Codex conversation in the chat sidebar with `sidebar` and in a tab otherwise. When Agent Tower finds the Codex program, a button with the Codex logo appears beside the Agent Tower button. With `tab`, the Codex button runs New Codex Conversation in a Tab. If New Conversation already starts Codex, there is no Codex button. With `sidebar`, the Codex button runs Agent Tower: Open Codex Sidebar to show the sidebar's Codex conversation or start one there. The hierarchy button follows these buttons and runs Agent Tower: Show Conversation Dependencies."
         },
         "agentTower.chat.openOnStartup": {
           "type": "boolean",
