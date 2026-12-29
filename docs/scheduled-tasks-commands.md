@@ -272,7 +272,7 @@ Sending the result takes a turn of the conversation and counts toward the [limit
 | It is open in another program, such as a terminal. | Agent Tower tries again a minute later. |
 | No VS Code window is open. The agent needs one to continue the conversation, or you set this task or all tasks to run only while VS Code is open. | Agent Tower tries again when a window connects. |
 | The background process could not load the agent, or the conversation did not take the message. | Agent Tower counts a failed delivery and tries again a minute later. |
-| It is archived, deleted or a temporary conversation waiting to be deleted. | Agent Tower gives up on all the task's waiting results. The task pauses as [a task that sends a prompt](scheduled-tasks-runs.md#when-a-task-pauses-itself) does. |
+| It is deleted or a temporary conversation waiting to be deleted. | Agent Tower gives up on all the task's waiting results. The task pauses as [a task that sends a prompt](scheduled-tasks-runs.md#when-a-task-pauses-itself) does. |
 | Its permission mode lets the agent run more without asking than when you made the task, or its folder is gone or VS Code no longer trusts it. | Agent Tower holds the result and pauses the task. Choose **Resume** to send it. |
 
 If the turn the message starts ends in an error, that also counts as a failed delivery. Three failed deliveries of the same kind in a row pause the task with `Paused: its result could not be delivered three times in a row (...)`. **Resume** starts the count at zero.

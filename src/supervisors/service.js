@@ -22,8 +22,7 @@
  *   send(key, text)      optional: as src/supervisors/relay.js takes it, for a lead's own message; notices go through deliver()
  *   deliver(key, text), rename(key, title, by), close(key, confirmed), resume(key, text, opts), open(asker, folder, text, opts),
  *   setModel(key, args), draft(key, row, text, from, asker), archive(asker, keys), confirm(sourceId, sessionId, kind, text, details)
- *                        as src/supervisors/relay.js takes them; archive() is not given a conversation archived already,
- *                        nor one that is working, waiting for the user or running background work
+ *                        as src/supervisors/relay.js takes them; archive() is not given a conversation archived already
  *   lastTyped(key), latestOf(key, before), typedAt(key, at), knows(key, at)
  *                        optional, as relay.js takes them
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
@@ -60,8 +59,8 @@ const ASKS_KEPT = 2000;
 const MAX_TITLE = 200;
 /* How many of the conversations a title names a refusal lists, when more than one has it. */
 const TITLE_HITS = 20;
-/* Why a conversation in each of these states is not archived. */
-const BUSY_NOW = Object.freeze({ working: 'it is working', waiting: 'it is waiting for the user', background: 'it is running background work' });
+/* The states of a conversation at work, waiting for the user or running background work. */
+const BUSY = Object.freeze(['working', 'waiting', 'background']);
 /* What an archive request answers for a conversation that is archived already. */
 const ALREADY_ARCHIVED = 'it is in Archived sessions already';
 
@@ -98,16 +97,14 @@ function create(deps) {
 
   /* A supervisor is alive while it is open: a window shows it or its agent goes on in the conversation host
      (src/host.js openAnywhere, which a window's session table and the host's both give as `open`); one that is not
-     gives up its leads once DEAD_AFTER_MS has passed. */
-  /* An archived supervisor is gone at once, open or not (its row's `archived`, from the session list). */
-  const archivedNow = (s) => !!(byKey.get(s) && byKey.get(s).archived === true);
+     gives up its leads once DEAD_AFTER_MS has passed. Whether it is archived does not matter: archiving changes only
+     its place in the session list and when the list deletes it. */
   const goneNow = (s) => {
-    if (archivedNow(s)) return 'archived';
     const at = seenOpen.get(s) || startedAt;
     return openNow(s) || now() - at < DEAD_AFTER_MS ? false : 'dead';
   };
   table.setLiveness({
-    alive: (s) => openNow(s) && !archivedNow(s),
+    alive: (s) => openNow(s),
     gone: goneNow,
   });
 
@@ -138,7 +135,7 @@ function create(deps) {
   const isActive = (t, k, at = now()) => {
     if (at - ((t && t.since && t.since[k]) || 0) < JUST_TICKED_MS) return true;
     const c = byKey.get(k);
-    if (c && (c.open || BUSY_NOW[c.activity])) return true;
+    if (c && (c.open || BUSY.includes(c.activity))) return true;
     if (c && Array.isArray(c.work) && c.work.some((w) => w && w.running !== false)) return true;
     if (c && at - (Number(c.lastActiveAt) || 0) < RECENT_MS) return true;
     return asksUser((c && c.plan) || (t && t.paths && t.paths[k]) || '');
@@ -343,17 +340,15 @@ function create(deps) {
   };
 
   /* A conversation archived already (its row's `archived`) is answered as archived, saying so, whatever it is doing:
-     opening it, running it or writing in it leaves it in Archived. Of the others, one at work, waiting for the user or
-     running background work is not archived, with its reason; the rest go to deps.archive. */
-  const archiveIdle = async (asker, list2) => {
+     opening it, running it or writing in it leaves it in Archived. The others go to deps.archive, at work or not, as
+     the session list's Archive archives a running one. */
+  const archiveAll = async (asker, list2) => {
     refresh();
     const already = new Set(list2.filter((k) => (byKey.get(k) || {}).archived === true));
-    const busy = new Map(list2.filter((k) => !already.has(k) && BUSY_NOW[(byKey.get(k) || {}).activity]).map((k) => [k, BUSY_NOW[byKey.get(k).activity]]));
-    const rest = list2.filter((k) => !already.has(k) && !busy.has(k));
+    const rest = list2.filter((k) => !already.has(k));
     const got = rest.length ? await deps.archive(asker, rest) : [];
     const rows = (Array.isArray(got) ? got : got && Array.isArray(got.results) ? got.results : []).slice();
     for (const k of already) rows.push({ sessionId: k, outcome: 'archived', reason: ALREADY_ARCHIVED });
-    for (const [k, why] of busy) rows.push({ sessionId: k, outcome: 'refused', reason: `${why}; archive it once it has stopped` });
     const at = (r) => { const i = list2.indexOf(r.sessionId); return i < 0 ? list2.length : i; };
     return rows.sort((a, b) => at(a) - at(b));
   };
@@ -370,7 +365,7 @@ function create(deps) {
     deliver: (k, text) => deps.deliver(k, text), send: (k, text) => (deps.send || deps.deliver)(k, text),
     rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
     resume: (k, text, o) => deps.resume(k, text, o), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
-    draft: (k, row, text, from, asker) => deps.draft(k, row, text, from, asker), archive: archiveIdle, list, tickOpened, notice,
+    draft: (k, row, text, from, asker) => deps.draft(k, row, text, from, asker), archive: archiveAll, list, tickOpened, notice,
     sent: (s, k, at) => { if (k) lastSent.set(k, { s, at }); },
   });
   const noticer = notices.create({

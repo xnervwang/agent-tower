@@ -7,10 +7,10 @@
  * Temporary conversations in the session list (src/session-list.js, src/session-store.js): started from the New bar or
  * registered by their source, left out of every section, given a grace period, written to the store, once closed,
  * deleted by their source when it ends, kept or deleted at once from the notification, and never made temporary by a
- * source once the user has written to them. Closing one starts its countdown at the tab event, whatever still runs in
- * it, and one never sent a message is deleted at once. The countdown's lines sit above the list, a button pressed once
- * it no longer applies says why, a closed conversation takes no message, and another project's window on the same
- * folder takes it as temporary too.
+ * source once the user has written to them; an archived one is made temporary as one not archived is. Closing one
+ * starts its countdown at the tab event, whatever still runs in it, and one never sent a message is deleted at once.
+ * The countdown's lines sit above the list, a button pressed once it no longer applies says why, a closed conversation
+ * takes no message, and another project's window on the same folder takes it as temporary too.
  */
 const path = require('path');
 
@@ -206,6 +206,25 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.refresh();
     eq([list.isTemporary('codex', 'mine'), list.store().record('codex', 'mine').temp.by, allRows(list).includes('mine')], [true, 'convert', false],
       'it is temporary and leaves the list');
+    list.dispose();
+  }
+
+  /* ── An archived conversation, made temporary as one not archived is ── */
+  {
+    const t = setup();
+    const codex = source('codex', [conv('shelf', { title: 'Shelved one', lastUserAt: now0 - DAY })]);
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    list.store().archive([['codex', 'shelf']], true);
+    t.control.setTabs([tab('shelf')], 0);
+    await list.refresh();
+    const row = list.model().sections.flatMap((x) => x.rows).find((r) => r.id === 'shelf');
+    eq([row && row.archived, row && row.ctx.tempable], [true, true], 'an archived conversation open here offers Make Temporary in its menu, as one not archived does');
+    t.control.answer('Make "Shelved one" temporary?', 'Make Temporary');
+    eq(await list.act('makeTemp', ['["codex","shelf"]']), 'done', 'and the user makes it temporary after saying yes');
+    await list.refresh();
+    eq([list.isTemporary('codex', 'shelf'), allRows(list).includes('shelf')], [true, false], 'it is temporary and leaves the list');
     list.dispose();
   }
 

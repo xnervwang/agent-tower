@@ -2086,28 +2086,6 @@ function start(context, log, gate, channel, core) {
     }
     return staging;
   };
-  /* Whether conversation `id` of `engine` is to be archived now: a Codex one that runs or has a wake-up once the user
-     says so (archiveQuestion), its running turn stopped and its wake-up removed first, so that neither goes on in the
-     archived conversation; any other at once. */
-  const archiveAsked = async (id, engine) => {
-    const live = id ? manager.get(id) : null;
-    const running = !!live && (live.state === 'working' || live.state === 'waiting');
-    let codex = null;
-    if (engine === 'codex' && id) { try { codex = backend.engine('codex'); } catch (_) { codex = null; } }
-    const wakeup = await archiving.hasWakeup(codex, id);
-    const asked = archiving.archiveQuestion(engine, running, wakeup);
-    /* Without a conversation or a way to archive it, archiveHere() says why at once. */
-    if (!asked || !id || !archiving.canArchive(core)) return true;
-    if ((await showModal('warning', asked.question, asked.detail, asked.button)) !== asked.button) return false;
-    if (running) { try { if (typeof live.conversation.abort === 'function') await live.conversation.abort(); } catch (_) { /* already stopped */ } }
-    /* The one asked about, or one a running turn set while the question was open: archiving removes it, as Codex's
-       removes the chat's scheduled task. Left in place, it would go on waking the archived conversation. */
-    if (wakeup || await archiving.hasWakeup(codex, id)) {
-      const gone = await archiving.removeWakeup(codex, id);
-      if (gone.error) { fail("Couldn't archive the conversation", new Error(`its wake-up could not be removed: ${gone.error}`)); return false; }
-    }
-    return true;
-  };
   /* A modal message of `kind` ('warning' or 'info'); resolves with the button picked, or undefined. */
   const showModal = (kind, message, detail, ...buttons) => {
     told.push(String(message));
@@ -4050,13 +4028,12 @@ function start(context, log, gate, channel, core) {
       return true;
     }),
     /* Archive, as the conversation list's button does (src/host/archive-here.js): the tab stays open, and a turn that
-       runs goes on, except that a Codex conversation is archived once the user says so, a turn of it stopped first. */
+       runs goes on, a wake-up of a Codex conversation too, as for every agent's conversation. */
     vscode.commands.registerCommand(`${brand.prefix}.archiveConversation`, async (arg) => {
       const id = conversationOf(arg);
       const engine = id ? backend.engineOf(id) : '';
       const agent = engineAgents.AGENTS.find((a) => a.engine === engine);
-      const r = await archiveAsked(id, engine) ? await archiving.archiveHere(core, agent ? agent.id : ap.ID, id) : null;
-      if (!r) return false;
+      const r = await archiving.archiveHere(core, agent ? agent.id : ap.ID, id);
       if (r.outcome === 'archived') log(`archived ${id}`);
       const words = archiving.archiveWords(r, id ? titleOf(id) : '');
       if (words.error) fail("Couldn't archive the conversation", new Error(r.reason)); else tell(words.text);

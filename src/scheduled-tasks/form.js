@@ -339,10 +339,10 @@ function patchOf(task, next) {
 
 /*
  * The conversations a task can send to, from `rows` ({ sourceId, sessionId, title, cwd, label, lastActiveAt, kind,
- * archived, temporary }, the session list's rows and the other windows' conversations): those of an agent the host runs
- * (opts.engineOf(sourceId) not ''), not a sub-agent's or a background one's, not archived nor temporary, one per
+ * temporary }, the session list's rows and the other windows' conversations): those of an agent the host runs
+ * (opts.engineOf(sourceId) not ''), not a sub-agent's or a background one's, not temporary, archived or not, one per
  * conversation. The first row of a conversation decides: the other windows' rows carry none of those marks, so a
- * conversation the session list has archived is not offered again by another window's row of it. Those in this
+ * conversation the session list has as temporary is not offered again by another window's row of it. Those in this
  * window's folders (opts.folders) first, a folder's name compared as opts.platform compares names (within(): without
  * case on Windows and macOS), then by when each was last active.
  * [{ key, sourceId, sessionId, engine, title, cwd, agent, here }].
@@ -356,7 +356,7 @@ function choicesOf(rows, { folders = [], engineOf = () => '', platform = process
     if (seen.has(key)) continue;
     seen.add(key);
     const engine = engineOf(r.sourceId);
-    if (!engine || (r.kind && r.kind !== 'user') || r.archived || r.temporary) continue;
+    if (!engine || (r.kind && r.kind !== 'user') || r.temporary) continue;
     out.push({ key, sourceId: r.sourceId, sessionId: r.sessionId, engine, title: String(r.title || '').trim() || `Conversation ${String(r.sessionId).slice(0, 8)}`,
       cwd: String(r.cwd || ''), agent: String(r.label || ''), here: here(r.cwd), at: Number(r.lastActiveAt) || 0 });
   }

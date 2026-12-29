@@ -29,7 +29,7 @@ By default, the task sends its prompt to the conversation that asked. That conve
 
 ### To another conversation
 
-To send to another conversation, the model sets `to` to that conversation's `<source id>:<session id>` key. In Claude Code, the `messages` skill lists the key. In Codex and OpenCode, `list_conversations` returns it. Agent Tower's background process must list that conversation on this machine. It refuses the conversation if it's archived, if it's [temporary](temporary-conversations.md) and waiting to be deleted, or if a VS Code window has marked its folder as untrusted.
+To send to another conversation, the model sets `to` to that conversation's `<source id>:<session id>` key. In Claude Code, the `messages` skill lists the key. In Codex and OpenCode, `list_conversations` returns it. Agent Tower's background process must list that conversation on this machine. It refuses the conversation if it's [temporary](temporary-conversations.md) and waiting to be deleted, or if a VS Code window has marked its folder as untrusted.
 
 The task keeps the destination's folder and permission mode as they were when the model made the request. Agent Tower checks each run as if you had made the task for that conversation. For example, the task pauses if that conversation's permission mode later changes to one that lets more tools run without asking. See [When a task pauses itself](scheduled-tasks-runs.md#when-a-task-pauses-itself).
 

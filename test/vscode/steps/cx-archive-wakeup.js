@@ -39,21 +39,16 @@ module.exports = {
     check(!!timer && timer.idle.color === timer.grey && timer.idle.opacity === '0.4',
       'with nothing left its dot is the theme\'s grey at 0.4, not green', timer && timer.idle);
     await clearToasts();
+    /* Archiving changes only the conversation's place in the session list and when the list deletes it: nothing is
+       asked, and its wake-up goes on, as for any agent's conversation. */
     await start('agentTower.chat.archiveConversation', id);
-    const ask = await dialogWith(ARCHIVE_ASK);
-    check(!!ask && ask.text.includes(ARCHIVE_DETAIL) && ask.buttons.includes('Archive and remove') && ask.buttons.includes('Cancel'),
-      'archiving the idle conversation with a wake-up asks first, in the words of Codex\'s header for a chat with a scheduled task, with Archive and remove and Cancel', ask || await dialog());
-    await look('cx-archive-wakeup-ask', { expect: `A dialog in the middle of the window with a warning icon: ${ARCHIVE_ASK} in bold, under it ${ARCHIVE_DETAIL} and the buttons Archive and remove and Cancel. No other text cut off.` },
-      page.locator('.monaco-dialog-box').first());
-    await dialogPress('Cancel');
-    await sleep(1500);
-    check(fs.existsSync(wakeupFile(id)) && !((await cxRow(id)) || {}).archived, 'Cancel leaves the wake-up and does not archive the conversation', await cxRow(id));
-    await start('agentTower.chat.archiveConversation', id);
-    if (!check(!!await dialogWith(ARCHIVE_ASK), 'asked again', await dialog())) return;
-    await dialogPress('Archive and remove');
-    check(!!await until(() => !fs.existsSync(wakeupFile(id)), 10000, 250), 'Archive and remove removes the wake-up');
     const archived = await cxRowWait(id, (r) => r.archived, 15000);
-    check(!!archived, 'and the session list shows the conversation under Archived', archived || await cxRow(id));
+    check(!!archived, 'archiving the idle conversation with a wake-up archives it at once, and the session list shows it under Archived', archived || await cxRow(id));
+    const told = await toastWith('It stays open here, and the conversation list shows it under Archived.');
+    check(!!told && !await dialog(), 'the tab says it was archived, with no dialog asked first', told || await dialog());
+    check(fs.existsSync(wakeupFile(id)), 'its wake-up stays', wakeupFile(id));
+    const still = tab ? await until(async () => { const r = await pillDot(); return r && r.dot === 'timer' && /\b1 timer\b/.test(r.text) ? r : null; }, 15000, 250) : null;
+    check(!!still, 'and the pill under its box still says 1 timer', still || (tab && await pillDot()));
     await slOpen('Archived sessions').catch(() => {});
     await cxRest();
     const shown = { away: await slOutOfView(['Archived sessions'], ['Watch the nightly build']), hover: await slHoverUp() };

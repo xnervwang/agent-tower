@@ -271,7 +271,7 @@ the other supervisor takes over from now on. Do not pass on anything else.
 {{hand-over-note}}
 
 A notice also tells you when you gain the lead of a conversation, for example when its lead's window was closed for 10
-minutes or the lead was archived. Your list says once, at the start of your next turn, whether you gained or lost a
+minutes. Your list says once, at the start of your next turn, whether you gained or lost a
 lead. Losing a lead brings no notice.
 
 ## Reading a conversation

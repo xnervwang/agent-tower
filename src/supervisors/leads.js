@@ -26,11 +26,13 @@
  */
 const keys = require('./keys');
 
+/* "archived" is no longer given (an archived supervisor keeps its leads); it stays known for a table an earlier version
+   wrote. */
 const WHY = ['first', 'opened', 'new', 'migrated', 'takeover', 'panel', 'dead', 'dropped', 'archived', 'none', 'handover'];
 const KINDS = ['handover', 'intro', 'farewell'];
 /* Why a new lead's first message must say how it got the conversation: the old lead did not hand it over, was gone,
    or there was none; or the conversation was moved to it from the old lead, at the user's request or without it
-   (src/stewards.js transfer). */
+   (src/stewards.js transfer). "archived", as WHY has it, only for a table an earlier version wrote. */
 const INTROS = ['unhanded', 'dead', 'archived', 'dropped', 'none', 'moved', 'auto'];
 const MAX_TELL = 4000;
 /* As src/stewards.js MAX_REASON. */
@@ -134,8 +136,8 @@ const bySwitch = (table, s, key) => {
  * - A conversation with no lead gets one: the supervisor that opened it, as `opened` (key -> supervisor) records, else
  *   the one that started managing it first; `migrated` says the table came from a version without leads.
  * - A lead that no longer manages its conversation, or is no longer a supervisor, gives way ("dropped").
- * - A lead for which `gone(s)` returns "dead" or "archived" gives way to the one a pending hand-over names, else the
- *   first of the others that is not gone.
+ * - A lead for which `gone(s)` returns "dead" gives way to the one a pending hand-over names, else the first of the
+ *   others that is not gone.
  * A new lead is chosen among the supervisors `alive(s)` accepts, or, when none is alive, among those not gone; a
  * conversation whose entry has no lead gets one only among those alive. With nobody left, the lead is "" ("none"). A conversation nobody manages any more loses its entry. A pending hand-over to
  * someone who no longer manages the conversation, or is gone, is dropped.
@@ -162,7 +164,7 @@ function plan(table, leads, { now = Date.now(), gone = () => false, alive = () =
     const to = handed || o || first(table, live, key);
     let why = 'none';
     if (to && (!cur || !cur.lead)) why = o ? 'opened' : !cur && migrated ? 'migrated' : bySwitch(table, to, key) && !cur ? 'new' : 'first';
-    else if (to) why = left === 'archived' ? 'archived' : left ? 'dead' : 'dropped';
+    else if (to) why = left ? 'dead' : 'dropped';
     if (cur && cur.lead === to) { next[key] = Object.assign({}, cur); continue; }
     const term = (cur ? cur.term : 0) + 1;
     const e = { lead: to, term, at: now, why, was: cur ? cur.lead : '' };

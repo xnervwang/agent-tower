@@ -156,9 +156,9 @@
  * target (targetFor()):
  *   - another conversation (`to`, its key as the messages list gives it, `<source id>:<session id>`, or with the engine
  *     id): one the session table lists, after a fresh listing, so that a conversation the model could not have seen is
- *     refused (target-unknown); not archived nor temporary and closed (target-gone, opts.archived and
- *     opts.closedTemporary as the run looks at them, schedule-dispatch.js); its folder not marked untrusted. That
- *     conversation's folder, title, mode and trust fill the task.
+ *     refused (target-unknown); not temporary and closed (target-gone, opts.closedTemporary as the run looks at it,
+ *     schedule-dispatch.js), archived or not; its folder not marked untrusted. That conversation's folder, title, mode
+ *     and trust fill the task.
  *   - a new conversation each time in a folder (`new_in`): only while the windows' switch for such tasks is on (new-off);
  *     of an agent the host starts conversations of (registry.js inHost and settingsDeclared), the asking conversation's
  *     unless `agent` names one, whose program is on this machine (agent-missing when moduleApi programHere() says it is
@@ -177,10 +177,10 @@
  * deliver (true, or schedule-dispatch.js's opts), autostart, uninstalled (true, or launcher.js kept()'s opts), log,
  * permissionOf(key) (by default the mode moduleApi record() gives), and for the checks now, timers, machine,
  * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf, archiveMs, tempPassMs (the keeper's passMs;
- * 0 for none), tempShared (the session list's folder the keeper writes in), askMs, askRetryMs, archived(sourceId,
- * sessionId) and closedTemporary(engine, sessionId) (whether a model's target conversation is archived, or temporary and
- * closed), and startsIn(engine, folder) (the permission mode a new conversation of `engine` starts in there, or a Promise
- * of it, '' when it cannot be told; main.js gives Claude Code's and Codex's).
+ * 0 for none), tempShared (the session list's folder the keeper writes in), askMs, askRetryMs, closedTemporary(engine,
+ * sessionId) (whether a model's target conversation is temporary and closed), and startsIn(engine, folder) (the
+ * permission mode a new conversation of `engine` starts in there, or a Promise of it, '' when it cannot be told;
+ * main.js gives Claude Code's and Codex's).
  *
  * No editor API here.
  */
@@ -791,12 +791,11 @@ function create(opts = {}) {
     }
     /* ---------- where a model's task sends ---------- */
     const registry = require('../engines/registry');
-    const archivedHere = opts.archived || ((sourceId, id) => { const sessionStore = require('../session-store'); return archivedNow().has(sessionStore.storeKey(sourceId, id)); });
     const closedTempHere = opts.closedTemporary || ((engine, id) => require('./closed-temps').closedTemporary(engine, id));
     /* The engine of `id`, a source id as the messages list gives it or an engine id; '' for neither. */
     const engineNamed = (id) => (registry.bySource(id) || registry.byId(id) || {}).id || '';
     /* Conversation `given` (`<source id>:<session id>`) for a task conversation `caller` asks for: one of the host's
-       session table, not archived nor a closed temporary one, in a folder no window marked untrusted. */
+       session table, archived or not, not a closed temporary one, in a folder no window marked untrusted. */
     async function conversationTarget(given, caller, conv) {
       const i = given.indexOf(':');
       const engine = i > 0 ? engineNamed(given.slice(0, i)) : '';
@@ -813,8 +812,6 @@ function create(opts = {}) {
       const row = rows.find((r) => r && r.engine === engine && same(r.sessionId, sid));
       if (!row) return { refused: unknown };
       const hostKey = `${engine}:${row.sessionId}`;
-      const sourceId = api.sourceIdOf ? api.sourceIdOf(engine) : registry.sourceIdOf(engine);
-      if (safe(() => archivedHere(sourceId, row.sessionId)) === true) return { refused: `target-gone: the conversation ${given} is archived` };
       if (safe(() => closedTempHere(engine, row.sessionId)) === true) return { refused: `target-gone: the conversation ${given} is temporary and waits to be deleted` };
       const c = conversationOf(hostKey);
       if (c.trusted === false) return { refused: `untrusted: the user does not trust ${c.cwd || 'the folder'} of the conversation ${given}` };

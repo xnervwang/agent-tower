@@ -199,7 +199,7 @@ To pass something on to a conversation you lead:
    why in the same line; do not send it another way. Agent Tower's background process stops a conversation's program
    after 30 minutes with nothing pending and no VS Code window showing the conversation. While the background process
    runs, a plain send to a conversation you lead that it stopped starts the conversation again in the background and
-   delivers the message. If the conversation is archived, if it is temporary and its tab has closed, or if another
+   delivers the message. If the conversation is temporary and its tab has closed, or if another
    program has it open, your send does not start the conversation and the tool says why. If the background process is
    not running and no window shows the conversation, a plain send says the conversation is not open. Use
    `supervise_resume` with the message only when a plain send says the conversation is not open (below). When the tool
@@ -470,11 +470,12 @@ conversations do not count. Call `supervise_archive` with `ids` set to the conve
 separated by spaces, at most 50 at a time; call it again for the rest.
 
 Archiving does what Archive on a row of the session list does: the conversation leaves its group in that list and is
-unpinned, and it can still be opened, run and unarchived. It stays in Archived sessions when it is opened, resumed or
-run again; only Unarchive takes it out, and archiving it again says it is in Archived sessions already. A conversation
-you observe is not archived; the tool says which supervisor leads it. Neither is one that is working, waiting for the
-user or running background work. The tool gives `Archived: ...` or `Not archived: ...: <reason>` for each. Tell the
-user which conversations were not archived and why. Take no further action on them.
+unpinned, and it can still be opened, run and unarchived. A conversation you archive works as before apart from its
+new place in the session list and its countdown to deletion; if it is a supervisor, it keeps leading its conversations
+and can be assigned others to lead. It stays in Archived sessions when it is opened, resumed or run again; only
+Unarchive takes it out, and archiving it again says it is in Archived sessions already. A conversation you observe is
+not archived; the tool says which supervisor leads it. The tool gives `Archived: ...` or `Not archived: ...: <reason>`
+for each. Tell the user which conversations were not archived and why. Take no further action on them.
 
 ## Changing your list
 
@@ -682,7 +683,7 @@ conversation. If you do not hand it over within 10 minutes, the other supervisor
 comes when the user moved the conversation to another supervisor in the Supervisor panel; hand it over the same way.
 
 A notice also tells you when you gain the lead of a conversation, for example when its lead's window was closed for 10
-minutes or the lead was archived. Your list says once, at the start of your next turn, whether you gained or lost a
+minutes. Your list says once, at the start of your next turn, whether you gained or lost a
 lead. Losing a lead brings no notice.
 
 ## Reading a conversation

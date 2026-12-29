@@ -1,11 +1,10 @@
 {
   "id": "codex-archive-wakeup",
-  "what": "Archiving an idle Codex conversation that has a wake-up asks first, in the words of Codex's header for a chat with a scheduled task (Archive chat and remove scheduled task?, Archive and remove): Cancel leaves both, and Archive and remove deletes the wake-up and archives the conversation",
+  "what": "Archiving an idle Codex conversation that has a wake-up archives it at once, with nothing asked, and its wake-up stays: archiving changes only its place in the session list and when the list deletes it",
   "steps": [
     "cx-archive-wakeup"
   ],
   "looks": [
-    "cx-archive-wakeup-ask",
     "cx-archive-wakeup-done"
   ],
   "settings": [],

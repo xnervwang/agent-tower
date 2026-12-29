@@ -94,7 +94,7 @@ async function run(t) {
   const { TIMER_LINE } = require(path.join(ROOT, 'chat', 'src', 'timer-line.js'));
   const log = path.join(root, `${NAME}-agy.jsonl`);
   /* Its conversations dated by the clock, as agy's are: one dated as the stand-in dates them otherwise, a year back, is
-     archived by the session list's first pass after its turn, and an archived conversation is not offered by the form. */
+     archived by the session list's first pass after its turn. */
   const channels = [{ name: 'Stand-in agy', program: process.execPath, args: [agy.FAKE_AGY],
     env: { FAKE_AGY_LOG: log, FAKE_AGY_STATE: path.join(root, `${NAME}-agy-state.json`), FAKE_AGY_TURN: 'mode', FAKE_AGY_FIRST: firstId(), FAKE_AGY_CLOCK: '1' } }];
   const prof = windowFor(T, 'sched-agy', { settings: { 'agentTower.chat.scheduledNewConversations': true, [agy.SETTING]: channels } });
