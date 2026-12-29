@@ -14,7 +14,7 @@ If you close a new conversation's tab before you send the first message, the bac
 
 ## Stop the background conversations
 
-Run **Agent Tower: Stop Background Conversations** to see which conversations are busy. Confirm to stop all background conversations and the process. On Windows, run the command before you update VS Code.
+Run **Agent Tower: Stop Background Conversations** to see which conversations are busy. Confirm to stop all background conversations and the process. A message you queued behind a turn that this stops goes back to its chat tab's message box. On Windows, run the command before you update VS Code.
 
 A Claude Code conversation's session-only scheduled prompts stay on its [Agent map](chat.md#agent-map) with a grey dot. The prompts are sent only while a `claude` process runs the conversation. The conversation's next `claude` process takes the prompts up again. A `/loop` wake-up ends with the process.
 

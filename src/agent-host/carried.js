@@ -11,13 +11,16 @@
  * has not started within host.js TURN_DUE_MS of the previous turn's end, and that message may be in the program as it
  * is stopped. So the host notes, as it hands over, each message it took that no turn has answered, of each such
  * conversation, unless an abort reached the conversation after the message was handed: the user's stop is never undone.
- * The restart command notes nothing: the user asked for that restart.
+ * The restart command notes nothing of that kind: the user asked for that restart. Either way the host also notes each
+ * message a conversation holds behind its turn whose engine's suspend() leaves the program to the next host but not those
+ * messages (host.js heldAtClose()), with the id its row has on a page.
  *
- *   { format, at, from, to, conversations: [{ key, engine, id, cwd, messages: [{ text, extra?, at, op? }] }] }
+ *   { format, at, from, to, conversations: [{ key, engine, id, cwd, messages: [{ text, extra?, at, op?, id? }] }] }
  *
  * `at` is the time of the hand-over, `from` and `to` the old and the new build; a message's `at` is when it was
- * handed to the conversation, `op` the window's operation id for it. The file is written before the host lets go of its
- * lock, so the next host reads it once it has the lock.
+ * handed to the conversation, or held behind its turn, `op` the window's operation id for it, and `id` the messageId of
+ * a held one's row, which the next host withdraws (an older reader goes by the other fields alone). The file is written
+ * before the host lets go of its lock, so the next host reads it once it has the lock.
  *
  * The next host takes the file once (take(), which removes it), and goes on with it only within CARRY_MAX_MS of `at`:
  * an older file is from a host the next one did not take over from at once, and what became of its messages meanwhile
@@ -84,7 +87,8 @@ function take(d, now = Date.now()) {
   const conversations = v.conversations.filter((c) => c && typeof c.id === 'string' && c.id && Array.isArray(c.messages)).map((c) => ({
     key: String(c.key || ''), engine: String(c.engine || ''), id: c.id, cwd: String(c.cwd || ''),
     messages: c.messages.filter((m) => m && typeof m.text === 'string').map((m) => ({ text: m.text, at: Number(m.at) || 0,
-      ...(m.extra && typeof m.extra === 'object' ? { extra: m.extra } : {}), ...(typeof m.op === 'string' && m.op ? { op: m.op } : {}) })),
+      ...(m.extra && typeof m.extra === 'object' ? { extra: m.extra } : {}), ...(typeof m.op === 'string' && m.op ? { op: m.op } : {}),
+      ...(typeof m.id === 'string' && m.id ? { id: m.id } : {}) })),
   })).filter((c) => c.messages.length);
   const age = now - (Number(v.at) || 0);
   const count = conversations.reduce((n, c) => n + c.messages.length, 0);

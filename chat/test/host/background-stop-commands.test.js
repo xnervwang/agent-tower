@@ -19,7 +19,7 @@ test('the commands under way are asked to stop, for the user, before the host is
   const asked = [];
   const askHost = async (method, params) => { asked.push([method, params || null]); return method === 'conversations' ? [] : method === 'stop' ? { stopped: 0 } : { stopping: 1, settled: true }; };
   assert.equal(await background.stopBackground({ confirm: async () => true, tell: () => {}, askHost }), true);
-  assert.deepEqual(asked, [['conversations', null], ['module', { name: 'schedules.stopCommands', args: { reason: 'user-stop' } }], ['stop', null]]);
+  assert.deepEqual(asked, [['conversations', null], ['module', { name: 'schedules.stopCommands', args: { reason: 'user-stop' } }], ['stop', { by: 'user' }]]);
 });
 
 test('a host that cannot stop the commands is stopped all the same', async () => {

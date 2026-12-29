@@ -137,7 +137,9 @@
  *                                         conversation one waiting in it, takeBackWaiting()), or stopped what it did
  *                                         to start on it
  *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
- *   stop                                  { stopped }: closes every conversation, stops the runners and exits
+ *   stop { by? }                          { stopped }: closes every conversation, stops the runners and exits. `by`
+ *                                         'user' for the user's own stop, whose messages held behind a turn go back to
+ *                                         their pages as not sent (heldAtClose()); any other is an update's
  *   letGo { id }                          { outcome, state? }, from a window that runs its conversations itself
  *                                         (agentTower.chat.runInBackground off) and opens one this host has open
  *                                         (chat/src/host/host-let-go.js): 'released' when no window showed it and it
@@ -2192,9 +2194,12 @@ function createHost(deps) {
     for (const c of got.conversations) {
       let rec = null;
       try { rec = await openRecord(c.id, c.cwd); } catch (e) { log(`${c.key || c.id}: opening it to go on with what an earlier host carried over: ${(e && e.message) || e}`); continue; }
-      const queued = await queueOf(rec);
+      /* One the earlier host's conversation held behind its turn (`id`, heldAtClose()) is in no queue: its engine's
+         suspend() dropped it. Its row goes first, as goOnTaken() takes such a row away. */
+      const queued = c.messages.some((m) => !m.id) ? await queueOf(rec) : [];
+      for (const m of c.messages) withdrawHeldThere(rec, m);
       for (const m of c.messages) {
-        const fate = carried.fateOf(rec.ring.all(), m, { queued });
+        const fate = carried.fateOf(rec.ring.all(), m, { queued: m.id ? [] : queued });
         const resumes = typeof rec.conv.resumeInterrupted === 'function' && typeof rec.conv.resumable === 'function' && turnOver(rec.conv);
         let end = null;
         if (fate === 'cut' || fate === 'partial') {
@@ -2682,11 +2687,15 @@ function createHost(deps) {
         return o;
       });
     },
-    stop() {
+    stop(p) {
       const n = records.size;
-      /* The earlier host whose conversations this one relays stops too. */
-      if (relay) relay.request('stop').catch((e) => log(`stopping the earlier host: ${(e && e.message) || e}`));
-      setImmediate(() => { stopTurns().then(() => close({ byUser: true })); });
+      /* The user's own stop says so (`by` 'user'); any other, from a newer build's host (stopEarlier()) or a sender of a
+         build from before `by`, is taken as an update's, which leaves the messages held behind a turn to the host that
+         asked (heldAtClose()). */
+      const users = !!p && p.by === 'user';
+      /* The earlier host whose conversations this one relays stops too, for the same one. */
+      if (relay) relay.request('stop', { by: users ? 'user' : 'update' }).catch((e) => log(`stopping the earlier host: ${(e && e.message) || e}`));
+      setImmediate(() => { stopTurns().then(() => close({ byUser: true, givesBack: users })); });
       return { stopped: n };
     },
     letGo(p) {
@@ -3347,6 +3356,52 @@ function createHost(deps) {
     return list.map(({ rec, messages }) => ({ key: rec.key, engine: rec.engine, id: rec.id, cwd: String(rec.conv.cwd || ''),
       messages: messages.filter((m) => !(rec.abortAt >= m.at)) })).filter((c) => c.messages.length);
   }
+  /* The messages `rec`'s conversation holds behind its turn (rec.held), as its held userMessages gave them, in the order
+     given: [{ text, extra?, at, id }], `id` the messageId their rows have. */
+  function heldOf(rec) {
+    const byId = new Map();
+    for (const ev of rec.ring.all()) {
+      if (!ev || ev.type !== 'userMessage' || ev.held !== true || !rec.held.has(ev.messageId)) continue;
+      const extra = extraOfAttachments(ev.attachments);
+      byId.delete(ev.messageId);
+      byId.set(ev.messageId, { text: String(ev.text || ''), ...(extra ? { extra } : {}), at: Number(ev.at) || now(), id: ev.messageId });
+    }
+    return [...byId.values()].filter((m) => m.text);
+  }
+  /* What becomes of the messages each conversation holds behind its turn as this host closes (close()), engines suspended
+     as `suspended` names them; returns those carried to the next host, as carriedOf() gives its list. Its program keeps
+     them where it goes on in the next host and its engine's suspend() keeps them (Claude Code's, which takes them up there
+     under the same ids): nothing to do. Where it goes on but suspend() drops them (suspendDropsHeld, OpenCode's), they go
+     to the next host with their rows' ids (carried.json), which sends each once more and takes its row away
+     (goOnCarried()); or, where the host of the build it hands over to reads no carried.json of this format, they are given
+     back as for the user's stop. Where the program stops with this host, they are withdrawn as unsent on the user's
+     stop and the restart command (`givesBack`), as the engine says of a message its program never took: the windows hear
+     it before the conversation closes (closeRecord() stops listening to it before it disposes it, and drops what the
+     engine says once the record has gone), and each page takes the row away and gives the words back to its message box.
+     Another stop (a newer build's host that has this one stop all it has, stopEarlier(), sends each again itself) and a
+     hand-over that carries the messages its conversations took (carryNow()) leave them as they are. One relayed from an
+     earlier host is that host's to tell. */
+  function heldAtClose(suspended, { handingOver = false, givesBack = false } = {}) {
+    const out = [];
+    for (const rec of [...records.values()]) {
+      if (rec.relay || !rec.held.size) continue;
+      const list = heldOf(rec);
+      if (!list.length) continue;
+      const goesOn = suspended.has(rec.engine);
+      const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
+      const drops = !!e && e.suspendDropsHeld === true;
+      if (goesOn && !drops) continue;
+      if (goesOn && handingOver && !(next && next.carried !== carried.FORMAT)) {
+        out.push({ key: rec.key, engine: rec.engine, id: rec.id, cwd: String(rec.conv.cwd || ''), messages: list });
+        log(`${rec.key}: ${list.length} message(s) held behind its turn, which its engine does not leave to the next host, go to that host to be sent there`);
+        continue;
+      }
+      if (!goesOn && !givesBack) continue;
+      log(`${rec.key}: ${list.length} message(s) held behind its turn ${goesOn ? 'cannot be carried to the next host' : 'stop with its program'}; each goes back to its page as not sent`);
+      for (const m of list) onEvent(rec, { type: 'userMessageWithdrawn', messageId: m.id, reason: 'unsent' });
+    }
+    return out;
+  }
 
   /* ---------- handing the conversations over one at a time (retire(), relay.js) ---------- */
 
@@ -3471,7 +3526,7 @@ function createHost(deps) {
       earlierInTurn(() => takeBackQueued(rl, key)).catch(() => {});
     }
     /* The time it is first asked (stopAt): a queue that host pauses from then on its stop paused (goOnStoppedQueue()). */
-    earlierInTurn(() => { if (!rl.stopAt) rl.stopAt = now(); return rl.request('stop'); }).then(() => { rl.stopped = true; }, (e) => log(`asking the earlier host to stop: ${(e && e.message) || e}`));
+    earlierInTurn(() => { if (!rl.stopAt) rl.stopAt = now(); return rl.request('stop', { by: 'update' }); }).then(() => { rl.stopped = true; }, (e) => log(`asking the earlier host to stop: ${(e && e.message) || e}`));
   }
   /* The messages the program of conversation `key` keeps queued in the earlier host, or that wait in the conversation
      itself there, taken back there (the newest first, as Claude Code's engine takes them back before it restarts its
@@ -3711,9 +3766,10 @@ function createHost(deps) {
   }
 
   /* Closes every conversation (stopping what runs), the runners, the entry and this instance's files, then onExit.
-     `restart`: the restart command's hand-over, which carries nothing. `retired`: a host that handed its conversations
-     over one at a time and has none left (retire()). */
-  function close({ byUser = false, handoff: handingOver = false, restart = false, retired = false } = {}) {
+     `restart`: the restart command's hand-over, which carries nothing but what heldAtClose() carries. `retired`: a host
+     that handed its conversations over one at a time and has none left (retire()). `givesBack`: the user's own stop
+     (stop() with `by` 'user'), whose held messages heldAtClose() gives back. */
+  function close({ byUser = false, handoff: handingOver = false, restart = false, retired = false, givesBack = false } = {}) {
     if (closing) return closing;
     const carry = handingOver && !restart ? carryNow() : [];
     closing = (async () => {
@@ -3740,6 +3796,7 @@ function createHost(deps) {
           try { await e.suspend(); suspended.add(x.id); } catch (err) { log(`${x.id} could not leave its programs running: ${(err && err.message) || err}`); }
         }
       }
+      const heldLeft = heldAtClose(suspended, { handingOver, givesBack: givesBack || restart });
       for (const rec of [...records.values()]) closeRecord(rec, { abort: true, keep: suspended.has(rec.engine), why: STOPPING });
       if (ocEnds) ocEnds.dispose();
       try { if (backendSub) backendSub.dispose(); } catch (_) { /* gone */ }
@@ -3766,7 +3823,7 @@ function createHost(deps) {
       }
       /* Written before the lock goes: the next host reads the file only once it holds the lock, so it reads all of it.
          Not for a host that reads none of this format. */
-      const left = carriedOf(carry);
+      const left = carriedOf(carry).concat(heldLeft);
       const count = left.reduce((n, c) => n + c.messages.length, 0);
       if (left.length && next && next.carried !== carried.FORMAT) log(`${count} message(s) of ${left.length} conversation(s) that no turn had answered are not carried over: the host of build ${next.build} reads no ${carried.FILE} of this format`);
       else if (left.length && carried.write(d, { at: now(), from: self.build, to: (handoff.wanted && handoff.wanted.build) || '', conversations: left })) {

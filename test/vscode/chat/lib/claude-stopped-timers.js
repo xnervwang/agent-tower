@@ -17,6 +17,9 @@
  * this project to deliver it.". The test opens the map with /tasks beforehand and reads it in the page. After the
  * window reloads, with no claude running the conversation, its map has the session-only prompt again, from the
  * transcript. A message sent then restarts the host and a claude, and the session-only prompt is to be delivered again.
+ * Before that Stop, another Claude Code conversation runs a command that does not end (stand-in-turns/host-mix.js) with
+ * a message held behind its turn: after the Stop its page shows nothing Queued and its message box has the message's
+ * words again, as the host withdrew the message as not sent before it closed the conversation.
  * Then one turn schedules a second session-only prompt, and the following turn deletes it and schedules a third; Rewind
  * session to here on that next message goes on in a copy, whose map has the first session-only prompt only: as with a
  * copy Claude Code's panel writes, its next claude takes up what was scheduled before the message, less what was
@@ -38,6 +41,8 @@ const NOT_DELIVERED = 'Will not be delivered: no Claude Code runs in this projec
 const NOT_NOW = 'Not delivered while no Claude Code process runs this conversation: its next process takes it up again.';
 /* Longer than the agent map takes to tick its times on once (media/chat.js MAP_TICK_MS). */
 const TICKED = 2500;
+/* The message held behind a turn as Stop Background Conversations stops the host (ST2c). */
+const HELD_WORDS = 'Say the single word heldatstop';
 
 /* In the page: the scheduled prompts' cards of the open Agent map, as [title, dot, hover]. */
 function readCards() {
@@ -85,6 +90,8 @@ async function run(t) {
   const cronList = path.join(root, `claude-stopped-timers-cron-list-${Date.now()}.json`);
   let id = '';
   let copyId = '';
+  /* The conversation with a message held behind its turn as the host is stopped (ST2c). */
+  let heldId = '';
   try {
     // ST1. The stand-in's channel, the folder trusted for Claude Code, and the conversation host on.
     await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
@@ -130,6 +137,27 @@ async function run(t) {
     const again = await until(async () => { const s = await scheduled(id); return s && s.some((x) => x[0] === TIMERS.session.id && x[1] === true) ? s : null; }, 60000, 500);
     check(!!again, 'a new claude takes the session-only prompt up from the transcript despite the 8 MB after it', await scheduled(id));
 
+    // ST2c. Another Claude Code conversation runs a command that does not end, with a message held behind its turn;
+    //       the first conversation's tab is brought back to the front.
+    const toFront = (x) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg);
+      if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false }); return !!t;`, x).catch(() => false);
+    const knownNow = ((await tabs()) || []).map((x) => x.id);
+    await call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");');
+    heldId = await fresh(knownNow);
+    const hp = heldId ? await frameWith(page, '#input', 30000, heldId) : null;
+    if (hp) {
+      await hp.fill('#input', `[turn:host-mix] hold ${path.join(root, `claude-stopped-timers-never-${Date.now()}`)}`);
+      await hp.press('#input', 'Enter');
+    }
+    const longRuns = hp ? await until(() => hp.evaluate(() => /Running a long command/.test(document.getElementById('log').textContent) || null).catch(() => null), 30000) : null;
+    if (hp && longRuns) {
+      await hp.fill('#input', HELD_WORDS);
+      await hp.press('#input', 'Enter');
+    }
+    const heldRow = hp && longRuns ? await until(() => hp.evaluate(() => document.querySelectorAll('.queued-state').length > 0 || null).catch(() => null), 20000) : null;
+    check(!!heldRow, 'another Claude Code conversation runs a command that has not ended, and a message sent to it then is shown Queued behind its turn', { heldId });
+    await toFront(id);
+
     // ST3. Stop Background Conversations stops the host; the open page's map then has both prompts, neither to be
     //      delivered while no claude runs.
     const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
@@ -157,6 +185,16 @@ async function run(t) {
     await shot('cst1-stopped-timers', { features: ['claude-stopped-timers'], part: EDITOR,
       expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there are two scheduled prompts, "${TIMERS.session.prompt}" and "${TIMERS.durable.prompt}", each with a small grey dot (not orange) before it.` });
     await f.click('#background .map-close').catch(() => {});
+    // ST3a. The stop ended the other conversation's claude with the message still held behind its turn: that page
+    //       shows nothing Queued, and its message box has the message's words back.
+    if (heldId) await toFront(heldId);
+    const hf = heldId ? await frameWith(page, '#input', 15000, heldId) : null;
+    const heldNow = () => (hf ? hf.evaluate(() => ({ queued: document.querySelectorAll('.queued-state').length, input: document.getElementById('input').value })).catch(() => null) : Promise.resolve(null));
+    const givenBack = await until(async () => { const s = await heldNow(); return s && s.queued === 0 && s.input.includes(HELD_WORDS) ? s : null; }, 15000, 250);
+    check(!!givenBack, 'and the conversation whose message was held behind its turn shows nothing Queued, its message box holding the message\'s words again', await heldNow());
+    if (heldId) await closeTab(heldId);
+    heldId = '';
+    await toFront(id);
 
     // ST3b. The window reloads while no claude runs the conversation: the conversation opens anew, and its map has the
     //       session-only prompt again, read from the transcript; it is to be delivered again once a claude started by
@@ -299,6 +337,7 @@ async function run(t) {
     check(!!added, 'when a turn of that claude schedules one more prompt, the map adds it beside the listed one, both to be delivered', { got: await scheduled(copyId) });
   } finally {
     if (copyId) await closeTab(copyId);
+    if (heldId) await closeTab(heldId);
     if (id) await closeTab(id);
     await setting('agentTower.chat.claude.channels', was).catch(() => {});
     await setting('agentTower.chat.runInBackground', false).catch(() => {});
