@@ -8,8 +8,8 @@
  * (src/agent-host/schedule-calls.js: schedule-task.py in Claude Code's Bash tool, work_plan_schedule_* in Codex,
  * schedule_* in OpenCode), that each call confirms one request of its own conversation, made its agent's way, near the
  * time the request was written; and the requests folder the host's schedules module takes (schedule-requests.js),
- * where a request is carried out only once its caller is confirmed, the task's target is that caller whatever the
- * parameters say, and the answer comes back in a file of its own.
+ * where a request is carried out only once its caller is confirmed, the task's target is that caller unless the
+ * parameters name another (98tg-schedule-target-host.js), and the answer comes back in a file of its own.
  */
 const fs = require('fs');
 const path = require('path');
@@ -167,8 +167,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([made && made.outcome, made && /^[0-9a-f]{12}$/.test(made.id), made && made.name], ['submitted', true, 'Look again'], 'a confirmed create is submitted for the user\'s approval');
     const task = part.scheduler.list({}).tasks.find((x) => x.task.id === made.id).task;
     eq([task.target, task.createdBy, task.approval.state, task.permission, task.trust.trusted, task.tz],
-      [{ kind: 'conversation', key: `claude:${CLAUDE}`, engine: 'claude', sessionId: CLAUDE, cwd: '/work/project', title: 'Build watch' }, { kind: 'model', key: `claude:${CLAUDE}` }, 'pending', { recorded: 'default' }, true, 'America/Los_Angeles'],
-      'its target is the conversation that asked, its folder and title the host\'s, made by the model and waiting, with the permission mode, trust and reader\'s zone the host was given');
+      [{ kind: 'conversation', key: `claude:${CLAUDE}`, engine: 'claude', sessionId: CLAUDE, cwd: '/work/project', title: 'Build watch' }, { kind: 'model', key: `claude:${CLAUDE}`, title: 'Build watch' }, 'pending', { recorded: 'default' }, true, 'America/Los_Angeles'],
+      'with no to or new_in its target is the conversation that asked, its folder and title the host\'s, made by the model, whose title it keeps, and waiting, with the permission mode, trust and reader\'s zone the host was given');
     eq(fs.existsSync(path.join(dir, `00000001-0000-4000-8000-000000000000.json.taken`)), false, 'the request taken is gone once answered');
 
     const unconfirmed = await ask('create', `claude:${OTHER}`, 'command', params);

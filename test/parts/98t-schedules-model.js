@@ -5,7 +5,7 @@
 'use strict';
 /*
  * What a model may do with the scheduled tasks (src/schedules/scheduler.js, requests made `by` { kind: 'model', key }):
- * its task sends only to the conversation that made it; it waits for the user's approval of that revision, and no run
+ * its task is made by the conversation that asked; it waits for the user's approval of that revision, and no run
  * comes before it; it runs no more often than every five minutes; a conversation has at most five of its own that may
  * still run; it ends after seven days unless it says when, and never "never"; the fields of permission, trust and running
  * with VS Code closed are the user's; a model sees and changes only its conversation's tasks; and its delete removes a task
@@ -95,16 +95,13 @@ module.exports = async ({ eq, tmp }) => {
     m.sched.stop();
   }
 
-  /* ── The target is the conversation that asks ── */
+  /* ── The conversation that asks (where its task may send: 98tg-schedules-model-target.js) ── */
   {
     const m = await started(make());
-    eq(word(m.sched.create({ task: spec({ target: target(2) }) }, by(1))), 'target', 'a model\'s task for another conversation is refused');
-    eq(word(m.sched.create({ task: spec({ target: { kind: 'new', engine: 'claude', cwd: '/work/project', settings: {} } }) }, by(1))), 'target',
-      'and one that would start a new conversation');
     eq(word(m.sched.create({ task: spec() }, { kind: 'model', key: '' })), 'caller', 'a model\'s request that names no conversation is refused');
     eq(word(m.sched.create({ task: spec() }, { kind: 'model', key: 'not a key' })), 'caller', 'and one that names something that is not a conversation\'s key');
     const { id } = m.sched.create({ task: spec() }, by(1));
-    eq(word(m.sched.update({ id, revision: 1, patch: { target: target(2) } }, by(1))), 'target', 'a model cannot move its task to another conversation');
+    eq(m.store.task(id).createdBy, { kind: 'model', key: key(1) }, 'a model\'s task is made by the conversation that asked');
     eq(!!m.sched.create({ task: spec({ target: target(2) }) }).id, true, 'the user can make a task for any conversation');
     m.sched.stop();
   }

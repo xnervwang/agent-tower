@@ -2268,7 +2268,14 @@ function createHost(deps) {
   /* ---------- requests ---------- */
 
   const handlers = {
-    configure(p, c) { configure(p, c); return { ok: true }; },
+    configure(p, c) {
+      /* The window's first folder, for the work that runs in it with its environment (windowEnvFor). */
+      if (c && p && typeof p.folder === 'string' && path.isAbsolute(p.folder)) c.firstFolder = p.folder;
+      /* The environment it sent, for a host whose engines' contexts keep none (deps.currentEnv). */
+      if (c && p && p.env && typeof p.env === 'object') c.sentEnv = p.env;
+      configure(p, c);
+      return { ok: true };
+    },
     async engineCall(p) {
       const b = backendOrThrow();
       const e = typeof b.engine === 'function' ? b.engine(String((p && p.engine) || '')) : null;
@@ -2300,6 +2307,8 @@ function createHost(deps) {
     listSessions(p, c) {
       const opts = (p && p.opts) || {};
       const env = (c && c.env) || null;
+      /* The window's folders, as its list names them. */
+      if (c && Array.isArray(opts.folders)) c.folders = opts.folders.filter((f) => typeof f === 'string' && path.isAbsolute(f)).slice(0, 64);
       return listings.run(listingKey(c, opts), () => withEnv(env, () => backendOrThrow().listSessions(opts)), laneOf(opts)).then(relayedRows);
     },
     async createSession(p, c) { const rec = await createRecord(String((p && p.cwd) || ''), p && p.opts); if (c && c.env) rec.env = c.env; return recordOut(rec); },
@@ -2908,6 +2917,25 @@ function createHost(deps) {
     return moduleParts;
   }
 
+  /* The environment of the connected window whose folders hold `cwd` most closely, by its folders as its list named
+     them and its first folder as its configure did; on Windows compared without regard to case. */
+  function windowEnvFor(cwd) {
+    if (!cwd || !path.isAbsolute(cwd)) return null;
+    const norm = (p) => { const r = path.resolve(p); return process.platform === 'win32' ? r.toLowerCase() : r; };
+    const at = norm(cwd);
+    let best = null;
+    for (const c of authed()) {
+      const env = c.env || c.sentEnv;
+      if (!env) continue;
+      for (const f of [...(Array.isArray(c.folders) ? c.folders : []), ...(c.firstFolder ? [c.firstFolder] : [])]) {
+        const k = norm(f);
+        if (!(at === k || at.startsWith(k.endsWith(path.sep) ? k : k + path.sep))) continue;
+        if (!best || k.length > best.len) best = { len: k.length, env, folder: f };
+      }
+    }
+    return best ? { env: best.env, folder: best.folder } : null;
+  }
+
   /* What the host's modules (supervisors and the like) may do. */
   function moduleApi() {
     return Object.assign({}, parts().api, {
@@ -2918,6 +2946,9 @@ function createHost(deps) {
       send: (key, text) => handlers.send({ key, text }),
       onEvent(fn) { eventListeners.add(fn); return { dispose: () => eventListeners.delete(fn) }; },
       windows: () => authed().length,
+      /* The environment of a window connected now that has folder `cwd` open, the one whose folder holds it most closely:
+         { env, folder }, or null when none has (a scheduled command then takes the login shell's). */
+      windowEnvFor: (cwd) => windowEnvFor(String(cwd || '')),
       /* An event of the module's own for every window, such as a change the windows show. */
       emit: (name, params) => broadcast('moduleEvent', { name: String(name || ''), params: params === undefined ? null : params }),
       holdChanged,

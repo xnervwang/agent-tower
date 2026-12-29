@@ -12,7 +12,9 @@
  *   (#3, as the Scheduled tasks view shows it, for a task that holds one), which keeps its room, then its name; a
  *   line with how often it runs, in VS Code's language as the host words it (src/scheduled-tasks/words.js
  *   frequencyOf); a line with its state and its next run, in its own zone and, where yours reads otherwise, in yours; a
- *   line with how its last run ended, why and how long ago; and its buttons under the card, Run now, Pause or Resume,
+ *   line with how its last run ended, why and how long ago; for a task that runs a command and wakes this conversation
+ *   with its result, a line under the name with the command's first characters and when it wakes it, and one with its
+ *   results that wait or were not delivered; and its buttons under the card, Run now, Pause or Resume,
  *   Edit and Delete, which the map's click handler sends as 'mapAction' { key, action }. A button the task cannot use now
  *   is greyed out and says why on its hover. A card's hover text names its whole schedule and the zones and is its own
  *   (data-own-hover), which the map's clock leaves as it is. Under them, while the setting is on, Schedule a task for this conversation (newButton).
@@ -20,8 +22,16 @@
  *   an open permission request is (chat.css .permission): its question in the request's larger bold words, naming the
  *   task by its number and its name (Approve the scheduled task #3 "Morning triage"?), who made the
  *   task, its whole prompt, and what it will do: its schedule with the next three times in its zone and yours, the
- *   conversation, whether a missed time is caught up, whether it runs while VS Code is closed, when it expires and the
- *   permission mode recorded for it, as the page's mode menu names that mode (the recorded words where it names none).
+ *   conversation (this one by its title, another by its title and agent) or the folder and agent of the new
+ *   conversation it starts each time, with what those run with and may run without asking, whether a missed time is
+ *   caught up, whether it runs while VS Code is closed, when it expires and the permission mode recorded for it, as the
+ *   page's mode menu names that mode (the recorded words where it names none). A task whose new conversations run every
+ *   tool without asking says so under who made it, in a warning of its own (scheduled-tasks.css .task-ask-warn). The
+ *   page of a conversation also shows the cards of the tasks its model asked for that send elsewhere. A task that runs a
+ *   command shows what runs, each part as given (or the line a shell runs, for the user's), its folder, time limit and
+ *   condition with what a condition leaves untold, each of its files, its script whole and what changed in it since it
+ *   was approved, and the notes on what an approval holds (src/scheduled-tasks/approval.js); its title says when it
+ *   waits for approval again because its script changed, and Approve is greyed out until its command has been read.
  *   Approve and Reject post 'taskAnswer' { id, revision, answer } for the revision the card shows and wait for
  *   'taskAnswered' { id, ok }; the card goes once the task no longer waits. The card is no part
  *   of the conversation: it goes in the dock over the message box, over the parts joined to the box's top as the token
@@ -95,11 +105,24 @@
     const ran = el('span', 'map-meta map-sched-last');
     metaParts(ran, last ? [el('span', `map-sched-out tone-${toneOf(last.tone)}`, `last ${words(last.text, 100)}`), toneOf(last.tone) !== 'ok' ? words(last.why, 300) : '',
       words(last.ago, 40)] : ['not run yet']);
-    c.append(...[line, often, when, ran].filter(Boolean));
+    /* A command that wakes this conversation: its command and when, and its results that wait. */
+    const cmd = t.command && typeof t.command === 'object' ? t.command : null;
+    let runs = null;
+    if (cmd && words(cmd.line, 200)) {
+      runs = el('span', 'map-meta map-sched-cmd');
+      metaParts(runs, [el('span', 'map-sched-line', words(cmd.line, 200)), `wakes it ${words(cmd.when, 60)}`]);
+    }
+    const wk = t.wake && typeof t.wake === 'object' && words(t.wake.text, 300) ? t.wake : null;
+    let waits = null;
+    if (wk) {
+      waits = el('span', 'map-meta');
+      metaParts(waits, [el('span', `map-sched-out tone-${toneOf(wk.tone)}`, words(wk.text, 300))]);
+    }
+    c.append(...[line, runs, often, when, ran, waits].filter(Boolean));
     c.dataset.ownHover = '';
-    c.title = [numbered(num, name), words(freq.title, 300), words(st.text, 300), words(next.text, 100) ? `Next run: ${words(next.text, 100)} (${words(next.zone, 100)})` : '',
+    c.title = [numbered(num, name), cmd ? `${words(cmd.title, 4100)}\nWakes this conversation ${words(cmd.when, 60)}` : '', words(freq.title, 300), words(st.text, 300), words(next.text, 100) ? `Next run: ${words(next.text, 100)} (${words(next.zone, 100)})` : '',
       words(next.local, 100) ? `In your time zone: ${words(next.local, 100)} (${words(next.localZone, 100)})` : '',
-      last ? `Last run: ${words(last.text, 100)}${words(last.why, 300) ? `: ${words(last.why, 300)}` : ''}` : 'Not run yet', words(t.readOnly, 300)].filter(Boolean).join('\n');
+      last ? `Last run: ${words(last.text, 100)}${words(last.why, 300) ? `: ${words(last.why, 300)}` : ''}` : 'Not run yet', wk ? words(wk.text, 300) : '', words(t.readOnly, 300)].filter(Boolean).join('\n');
     const acts = el('div', 'map-acts');
     acts.append(...actButtons(t, { el, acting }));
     const w = el('div', 'map-item');
@@ -145,7 +168,16 @@
       by: { title: words(by.title, 200), self: by.self === true }, schedule: words(a.schedule, 200), zone: words(a.zone, 100), next: strings(a.next, 3),
       local: strings(a.local, 3), localZone: words(a.localZone, 100), target: words(a.target, 200), catchUp: a.catchUp === true, whenClosed: a.whenClosed === true,
       expires: words(a.expires, 100), permission: words(a.permission, 100),
-      mode: { value: words(a.mode && a.mode.value, 100), skip: !!a.mode && a.mode.skip === true } };
+      mode: { value: words(a.mode && a.mode.value, 100), skip: !!a.mode && a.mode.skip === true }, runsWith: words(a.runsWith, 300), allowed: words(a.allowed, 300),
+      warning: words(a.warning, 400), command: commandOf(a.command) };
+  }
+  /* What the card of a task that runs a command shows, null for another (src/scheduled-tasks/approval.js factsOf). */
+  function commandOf(c) {
+    if (!c || typeof c !== 'object') return null;
+    const list = (v, n, max) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, n).map((x) => x.slice(0, max)) : []);
+    return { ready: c.ready === true, error: words(c.error, 400), shell: c.shell === true, runs: list(c.runs, 64, 4000), cwd: words(c.cwd, 4096),
+      timeout: words(c.timeout, 40), when: words(c.when, 60), quiet: words(c.quiet, 200), files: list(c.files, 64, 4400), script: words(c.script, 256 * 1024 + 1024),
+      changes: list(c.changes, 500, 4000), notes: list(c.notes, 8, 400), again: c.again === true };
   }
   /* The permission mode a task keeps, as `name(value)` (the page's mode menu, chat.js) names the mode option value it
      stands for, with agy's --dangerously-skip-permissions after it; the kept words where the menu names none. */
@@ -200,7 +232,25 @@
       fact('When', a.zone ? `${a.schedule} (${a.zone})` : a.schedule);
       fact('Next runs', a.next.length ? [times(a.next), ...(a.local.length ? [el('div', 'task-ask-local', `In your time zone (${a.localZone})`), times(a.local)] : [])]
         : 'None: it never falls due');
-      fact('Sends to', a.target || 'This conversation');
+      /* A task that runs a command: what runs and where, then where its result goes. */
+      const c = a.command;
+      if (c) {
+        const runs = el('ol', 'task-ask-argv');
+        for (const r of c.runs) runs.append(el('li', '', r));
+        if (c.error) fact('Command', c.error);
+        else if (!c.ready) fact('Command', 'Reading its command and its files…');
+        else {
+          fact(c.shell ? 'Runs in a shell' : 'Runs, each part as given', [runs]);
+          fact('Folder', c.cwd);
+          fact('Time limit', c.timeout);
+          if (c.files.length) { const ul = el('ul', 'task-ask-files'); for (const f of c.files) ul.append(el('li', '', f)); fact('Its files', [ul]); }
+        }
+      }
+      fact(c ? 'Its result goes to' : 'Sends to', a.target || 'This conversation');
+      if (c) fact('Wakes it', c.quiet ? `${c.when}. ${c.quiet}` : c.when);
+      /* A task that starts a new conversation each time: what those run with and may run without asking. */
+      if (a.runsWith) fact('Runs with', a.runsWith);
+      if (a.allowed) fact('Allowed without asking', a.allowed);
       fact('Catch up', a.catchUp ? 'A time missed in the last 7 days runs once when it can' : 'A missed time is not run');
       fact('VS Code closed', a.whenClosed ? 'Runs also while no VS Code window is open' : 'Runs only while VS Code is open');
       fact('Expires', a.expires || 'Never');
@@ -220,7 +270,20 @@
         });
         acts.append(b);
       }
-      box.append(el('div', 'task-ask-title', `Approve the scheduled task ${numbered(a.number, `"${a.name}"`)}?`), el('div', 'task-ask-desc', madeBy(a)), el('pre', 'task-ask-prompt', a.prompt), facts, acts);
+      /* That its new conversations run every tool without asking, apart from the facts, as a warning. */
+      let warn = null;
+      if (a.warning) { warn = el('div', 'task-ask-warn', a.warning); warn.setAttribute('role', 'note'); }
+      /* A command's script whole, what changed in it, and the notes on what an approval holds. */
+      const more = [];
+      if (c && c.ready) {
+        if (c.changes.length) more.push(el('div', 'task-ask-key', 'Changed since you approved it'), el('pre', 'task-ask-script task-ask-changes', c.changes.join('\n')));
+        if (c.script) more.push(el('div', 'task-ask-key', 'Its script'), el('pre', 'task-ask-script', c.script));
+        for (const n of c.notes) more.push(el('div', 'task-ask-note', n));
+      }
+      if (c && !c.ready) { card.approve.disabled = true; card.approve.title = c.error ? 'It cannot be approved now' : 'Its command and files are being read'; }
+      const title = c && c.again ? `Approve the scheduled task ${numbered(a.number, `"${a.name}"`)} again? Its script changed.` : `Approve the scheduled task ${numbered(a.number, `"${a.name}"`)}?`;
+      box.append(...[el('div', 'task-ask-title', title), el('div', 'task-ask-desc', madeBy(a)), warn,
+        el('pre', 'task-ask-prompt', a.prompt), facts, ...more, acts].filter(Boolean));
       wrap.append(box);
       card.wrap = wrap;
       return card;

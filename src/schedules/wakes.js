@@ -12,14 +12,17 @@
  * A task counts while the scheduler would run it (src/schedules/scheduler.js): the windows' switch on (enabled.json,
  * with runInBackground), the task of this machine and of a format this build reads, sending to an existing
  * conversation, active, approved at its current revision, and not past its expiresAt. Its target conversation is the
- * one it wakes. The files are read (store.js), never written, at most once every cacheMs.
+ * one it wakes. A task that runs a command counts only while command tasks run (enabled.json commands) and when it wakes
+ * its conversation every time (wake.when always): one that wakes it only when its command fails or prints something
+ * may never wake it, and its supervisor should hear that it stopped. The files are read (store.js), never written, at
+ * most once every cacheMs.
  *
  * has(sourceId, sessionId) says whether a task wakes that conversation of the session list; mark(rows) gives rows of
  * the session table ({ sourceId, sessionId, ... }) with `alarm` true on each one a task wakes, the rows unchanged and
  * the same objects otherwise. Window and host both use this; no editor API here.
  */
 const { createStore } = require('./store');
-const { tooNew } = require('./format');
+const { tooNew, unknownNeeds } = require('./format');
 
 const CACHE_MS = 5000;
 /* The engine of a source id, as the conversation host names it in its keys (src/agent-host/module-api.js). */
@@ -45,9 +48,10 @@ function createWakes(deps = {}) {
     for (const id of store.ids()) {
       const task = store.task(id);
       const state = store.state(id);
-      if (!task || !state || tooNew(task) || tooNew(state) || String(task.machine || '') !== machine) continue;
+      if (!task || !state || tooNew(task) || tooNew(state) || unknownNeeds(task).length || String(task.machine || '') !== machine) continue;
       const target = task.target || {};
       if (target.kind !== 'conversation' || typeof target.key !== 'string' || !target.key) continue;
+      if (task.kind === 'command' && !(sw.commands === true && task.wake && task.wake.when === 'always')) continue;
       if (state.status !== 'active') continue;
       if (!(task.approval && task.approval.state === 'approved' && task.approval.revision === task.revision)) continue;
       if (task.expiresAt && t >= Number(task.expiresAt)) continue;

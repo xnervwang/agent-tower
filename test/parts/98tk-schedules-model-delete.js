@@ -280,7 +280,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
     const read = (p) => fs.readFileSync(path.join(root, ...p.split('/')), 'utf8');
     const skill = read('chat/claude-plugin/agent-work-plan/skills/schedules/SKILL.md');
-    eq([/`delete` takes `id`: a task this conversation made is removed/.test(skill), /^- Deleted: /m.test(skill), /^- Paused: /m.test(skill), /stops the task/.test(skill)],
+    eq([/`delete` takes `id` and removes a task this conversation made/.test(skill), /^- Deleted: /m.test(skill), /^- Paused: /m.test(skill), /stops the task/.test(skill)],
       [true, true, true, false], 'Claude Code\'s schedules skill says what delete does now');
     const toolText = (file) => { const m = /name: 'schedule_delete'[\s\S]*?description: ((?:'[^']*'|"[^"]*"|\s*\+\s*)+)/.exec(read(file)); return m ? m[1].replace(/['"]\s*\+\s*['"]/g, '') : ''; };
     for (const file of ['chat/codex-plugin/agent-work-plan/hooks/plan-mcp.js', 'chat/opencode-plugin/agent-work-plan/index.js']) {

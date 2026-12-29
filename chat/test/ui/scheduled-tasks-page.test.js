@@ -293,3 +293,89 @@ test("a task's number comes before its name on its card, keeps its room, and sta
   assert.deepEqual([box.find(has('task-ask-title')).textContent, box.getAttribute('aria-label')],
     ['Approve the scheduled task #4 "From the model"?', 'Scheduled task waiting for your approval: #4 From the model']);
 });
+
+test('the card of a task that starts a new conversation each time says where, what those run with and what they may run without asking', () => {
+  const dock = el('div', 'dock');
+  const form = el('form', 'form');
+  dock.append(form);
+  const part = ST.create({ api: { postMessage() {} }, el, dock, form, joined: [] });
+  const ask = { id: 'a9a9a9a9a9a9', revision: 1, name: 'Daily check', prompt: 'Look', made: 'made', by: { title: '', self: true },
+    schedule: 'Every day at 09:00', zone: 'UTC', next: ['Mon, Dec 21, 09:00 UTC'], local: [], localZone: '', target: 'A new temporary conversation in /w/project each time (Codex)',
+    catchUp: true, whenClosed: true, expires: '', permission: '', mode: { value: '', skip: false },
+    runsWith: "Codex's own default model, effort and permission mode", allowed: 'Not every tool; a run whose new conversation would run every tool without asking pauses the task' };
+  part.onMessage({ type: 'scheduling', on: true, asks: [ask] });
+  const facts = () => dock.find(has('task-ask-wrap')).all(has('task-ask-fact')).map((f) => [f.find(has('task-ask-key')).textContent, f.find(has('task-ask-val')).textContent]);
+  assert.deepEqual(facts().slice(2, 5), [['Sends to', 'A new temporary conversation in /w/project each time (Codex)'], ['Runs with', "Codex's own default model, effort and permission mode"],
+    ['Allowed without asking', 'Not every tool; a run whose new conversation would run every tool without asking pauses the task']],
+  'its folder and agent, then what its conversations run with and may run unasked');
+  part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 2, target: '"Release notes" (Codex)', runsWith: '', allowed: '' }] });
+  assert.deepEqual(facts().map(([k]) => k).filter((k) => k === 'Runs with' || k === 'Allowed without asking'), [], 'neither line for a task that sends to an existing conversation');
+});
+
+test('the card of a task whose new conversations run every tool without asking says so in a warning of its own, apart from its facts', () => {
+  const dock = el('div', 'dock');
+  const form = el('form', 'form');
+  dock.append(form);
+  const part = ST.create({ api: { postMessage() {} }, el, dock, form, joined: [] });
+  const WARN = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it '
+    + 'sees fit, as soon as the task runs. Approve it only if that is what you want.';
+  const ask = { id: 'a8b8a8b8a8b8', revision: 1, name: 'Loose look', prompt: 'Look', made: 'made', by: { title: '', self: true },
+    schedule: 'Every day at 09:00', zone: 'UTC', next: ['Mon, Dec 21, 09:00 UTC'], local: [], localZone: '', target: 'A new conversation in /w/project each time (OpenCode)',
+    catchUp: true, whenClosed: true, expires: '', permission: '', mode: { value: '', skip: false }, runsWith: "OpenCode's own default model, effort and permission mode",
+    allowed: 'Every tool', warning: WARN };
+  part.onMessage({ type: 'scheduling', on: true, asks: [ask] });
+  const box = () => dock.find(has('task-ask-wrap'));
+  const warn = box().find(has('task-ask-warn'));
+  assert.deepEqual([!!warn && warn.textContent, !!warn && warn.getAttribute('role')], [WARN, 'note'], 'the warning is drawn in words of its own');
+  assert.ok(!box().all(has('task-ask-fact')).some((f) => f.textContent.includes('nobody watching')), 'apart from the facts');
+  const kids = box().find(has('task-ask')).children.map((c) => c.className);
+  assert.ok(kids.indexOf('task-ask-warn') > kids.indexOf('task-ask-desc') && kids.indexOf('task-ask-warn') < kids.indexOf('task-ask-prompt'), `under who made it, over the prompt: ${kids}`);
+  part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 2, warning: '' }] });
+  assert.equal(box().find(has('task-ask-warn')), null, 'a task without it has no warning');
+});
+
+test("a card of a task that runs a command and wakes this conversation names its command, in the editor's font, and when it wakes it, with its results that wait", () => {
+  const command = { line: './check.sh --since 1d', title: './check.sh --since 1d\nin /w/proj', when: 'when it fails' };
+  const card = ST.mapItems([row({ command, wake: { text: 'Result not delivered yet: the conversation was in a turn', tone: 'warn' } })], { el, metaParts, acting: new Set() })[0].find(has('map-card'));
+  const lines = card.all(has('map-meta'));
+  assert.deepEqual([lines[0].className, lines[0].textContent, lines[lines.length - 1].textContent], ['map-meta map-sched-cmd', './check.sh --since 1d · wakes it when it fails',
+    'Result not delivered yet: the conversation was in a turn'], 'its command and when under its name, its results that wait last');
+  assert.ok(card.find(has('map-sched-line')), 'the command in a part of its own');
+  assert.ok(card.find((c) => c.classList.contains('map-sched-out') && c.classList.contains('tone-warn')), 'the results that wait in the warning colour');
+  assert.match(card.title, /^Morning triage\n\.\/check\.sh --since 1d\nin \/w\/proj\nWakes this conversation when it fails\n/, 'its hover text gives the whole command, its folder and when');
+  assert.match(fs.readFileSync(path.join(MEDIA, 'scheduled-tasks.css'), 'utf8'), /\.map-sched-line\s*\{[^}]*font-family: var\(--vscode-editor-font-family\)/, "the command in the editor's font");
+  const plain = ST.mapItems([row()], { el, metaParts, acting: new Set() })[0];
+  assert.equal(plain.find(has('map-sched-cmd')), null, 'a prompt task has no such line');
+});
+
+test("the card of a model's command task shows what runs, each part as given, its folder, files and whole script, with Approve greyed out until they were read", () => {
+  const dock = el('div', 'dock');
+  const form = el('form', 'form');
+  dock.append(form);
+  const posted = [];
+  const part = ST.create({ api: { postMessage: (m) => posted.push(m) }, el, dock, form, joined: [] });
+  const SCRIPT = '#!/bin/sh\nmake check "$@"\n';
+  const command = { ready: true, error: '', shell: false, runs: ['/usr/bin/bash', '/w/project/check.sh', '--since', '1d'], cwd: '/w/project', timeout: '30 minutes', when: 'when it fails',
+    quiet: 'A run that succeeds wakes nobody; you see it only in the Scheduled tasks view.', files: ['/w/project/check.sh: 28 bytes, changed 2026-12-28 10:00 UTC, SHA-256 0123456789ab…', '/usr/bin/bash: a file of the system, kept by its path'],
+    script: SCRIPT, changes: [], notes: ['You approve this script and its program as they are now.'], again: false };
+  const ask = { id: 'c7c7c7c7c7c7', revision: 1, name: 'Nightly check', prompt: 'The check failed. Find the cause.', made: 'made', by: { title: '', self: true },
+    schedule: 'Every day at 06:00', zone: 'UTC', next: ['Mon, Dec 21, 06:00 UTC'], local: [], localZone: '', target: 'This conversation',
+    catchUp: true, whenClosed: true, expires: 'Mon, Dec 28, 06:00 UTC', permission: '', mode: { value: '', skip: false }, runsWith: '', allowed: '', warning: '', command };
+  part.onMessage({ type: 'scheduling', on: true, asks: [ask] });
+  const box = () => dock.find(has('task-ask'));
+  const facts = () => box().all(has('task-ask-fact')).map((f) => [f.find(has('task-ask-key')).textContent, f.find(has('task-ask-val')).textContent]);
+  const keys = facts().map(([k]) => k);
+  assert.deepEqual(keys.slice(2, 8), ['Runs, each part as given', 'Folder', 'Time limit', 'Its files', 'Its result goes to', 'Wakes it'], `what runs and where first, then where its result goes: ${keys}`);
+  const argv = box().find(has('task-ask-argv'));
+  assert.deepEqual(argv.children.map((c) => c.textContent), command.runs, 'each part of what runs on a line of its own');
+  const script = box().all(has('task-ask-script'));
+  assert.deepEqual([script.length, script[0].textContent, script[0].tagName], [1, SCRIPT, 'PRE'], 'the script whole, as it is');
+  assert.ok(box().all(has('task-ask-note')).some((n) => n.textContent.startsWith('You approve this script')), 'with the notes on what the approval holds');
+  assert.equal(box().find(has('task-ask-approve')).disabled, false, 'read, it can be approved');
+  part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 2, command: { ...command, ready: false, runs: [], files: [], script: '' } }] });
+  const wait = box();
+  assert.deepEqual([wait.find(has('task-ask-approve')).disabled, facts().find(([k]) => k === 'Command')[1]], [true, 'Reading its command and its files…'], 'not read yet, Approve is greyed out');
+  part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 3, command: { ...command, again: true, changes: ['/w/project/check.sh:', '- make check', '+ make check --all'] } }] });
+  assert.equal(box().find(has('task-ask-title')).textContent, 'Approve the scheduled task "Nightly check" again? Its script changed.', 'waiting again, its title says its script changed');
+  assert.equal(box().all(has('task-ask-changes'))[0].textContent, '/w/project/check.sh:\n- make check\n+ make check --all', 'and it shows what changed');
+});

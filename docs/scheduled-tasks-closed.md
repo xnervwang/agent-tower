@@ -2,7 +2,7 @@
 
 Agent Tower's [background process](background.md) can keep running after you close the last VS Code window and run your scheduled tasks. Your system can start it again if it stops.
 
-**Run while VS Code is closed** is on by default for each task. If the agent needs a VS Code window to continue the conversation, the option stays off and the background process does not keep running for that task.
+**Run while VS Code is closed** is on by default for each task. If a task sends a prompt and its agent needs a VS Code window to continue the conversation, as Antigravity does, the option is off and greyed out in the **Scheduled tasks** form. The task does not keep the background process running. [Tasks that run a command](scheduled-tasks-commands.md) do not need an agent, so you can enable the option for them.
 
 As long as a task with this option on is active and approved, the background process keeps running after you close the last VS Code window. It would otherwise stop after 10 minutes idle. If you turn the option off for a task, that task runs only when the background process is up for another reason, such as an open VS Code window.
 
@@ -37,11 +37,15 @@ If no VS Code window connects within 30 seconds after the background process sta
 
 On Linux and macOS, Agent Tower reads the environment from the login shell named in your account settings, regardless of the value of `$SHELL`. It starts that shell once as an interactive login shell and waits up to 15 seconds. Your startup files run as they do when you open a terminal. If Agent Tower cannot read the environment, runs fail with `the login shell's environment could not be read`. On Windows, the background process uses its own environment.
 
+### Saved environment variables
+
 Agent Tower saves only channel environment variables that select a provider, region, endpoint, model, proxy, certificate bundle or configuration folder. Examples include `CLAUDE_CODE_USE_BEDROCK`, `AWS_PROFILE`, `AWS_REGION`, `ANTHROPIC_BASE_URL`, `HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME`.
 
 It excludes any variable whose name contains `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL` or `AUTH`. It also excludes OpenCode's environment, which holds the key you stored with **Set Amazon Bedrock API Key**.
 
-A run fails when the agent needs an excluded value that the environment does not supply. The error, `with no VS Code window, the agent lacks part of its settings`, names the missing setting. On Linux and macOS, you can put the value in your login shell's startup files; it reaches your tasks once the background process restarts. Or keep a window open. The first window that connects gives the background process its own settings, which replace the saved settings.
+For a task that sends a prompt, a run fails when the agent needs an excluded value that the environment does not supply. The error, `with no VS Code window, the agent lacks part of its settings`, names the missing setting. On Linux and macOS, you can put the value in your login shell's startup files; it reaches your tasks once the background process restarts. Or keep a window open. The first window that connects gives the background process its own settings, which replace the saved settings.
+
+A task that runs a command does not use these saved settings. If no window has the task's folder open, the command gets its environment from your login shell on Linux and macOS. On Windows, it gets the user and system environment variables stored in the registry instead. See [Where the command runs](scheduled-tasks-commands.md#where-the-command-runs).
 
 ## When a window opens again
 

@@ -83,8 +83,8 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ── The supervisor skill ── */
   const skill = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
   const copies = ['chat/claude-plugin/agent-work-plan/skills/supervisor/SKILL.md', 'chat/codex-plugin/agent-work-plan/skills/supervisor/SKILL.md', 'chat/opencode-plugin/skills/supervisor/SKILL.md'];
-  eq(copies.map((c) => /## Scheduled tasks\n\n[^\n]*the task wakes it[^\n]*\n\n[^\n]*you can suggest a scheduled task\. The user makes it in Agent Tower's Scheduled tasks view[^\n]*Do not make one for the user/.test(skill(c))), [true, true, true],
-    'each agent\'s supervisor skill says a scheduled task wakes its conversation, and that a supervisor suggests one and leaves making it to the user');
+  eq(copies.map((c) => /## Scheduled tasks\n\n[^\n]*the task wakes it[^\n]*\n\n[^\n]*you can request a scheduled task yourself\.[^\n]*Set `to` to the key of a conversation you lead, or `new_in`[^\n]*waits for the user's approval[^\n]*/.test(skill(c))), [true, true, true],
+    'each agent\'s supervisor skill says a scheduled task wakes its conversation, and that a supervisor may ask for one for a conversation it leads or a new one, which waits for the user\'s approval');
   const codex = skill(copies[1]);
   eq([/background process keeps a conversation with a wake-up open/.test(codex), /only while a VS Code window with Agent Tower shows the conversation, also when Agent Tower's background process runs\nit: with its tabs closed it is not sent/.test(codex)],
     [false, true], 'Codex\'s says a wake-up goes out only while a window shows the conversation, as src/engines/codex/wakeup.js sends it');

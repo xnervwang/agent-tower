@@ -15,13 +15,19 @@
    Over the message box, the card for a task that waits for your approval is drawn as an open permission request is
    (chat.css .permission): framed in the page's mark mixed with the box's ground, 8px corners and padding, its question a
    size larger and bold, its answers stacked, each across the card, the first filled with the page's main button. Its
-   prompt is in a well of the editor's font, scrolled within it past 160 pixels; the card itself scrolls past 60% of
-   the page's height, so that the log keeps room above it. In a card narrower than 300 pixels, as in a narrow side bar,
-   each fact's value goes under its name. */
+   prompt is in a well of the editor's font, scrolled within it past 160 pixels; a warning that the task's new
+   conversations run every tool without asking comes over it, tinted with the theme's warning colour; the card itself
+   scrolls past 60% of the page's height, so that the log keeps room above it. In a card narrower than 300 pixels, as in
+   a narrow side bar, each fact's value goes under its name. */
 .map-sched-num {
   flex: 0 0 auto;
   color: var(--vscode-descriptionForeground);
   font-variant-numeric: tabular-nums;
+}
+/* A command's first characters, in the editor's font. */
+.map-sched-line {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.95em;
 }
 .map-sched-status.tone-warn, .map-sched-out.tone-warn {
   color: var(--vscode-editorWarning-foreground);
@@ -52,6 +58,27 @@
   margin-top: 2px;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+/* That the task's new conversations run every tool without asking: the theme's warning colour mixed into the card's
+   ground, as a Claude Code page draws a call auto mode held back (claude-call-says.css .auto-blocked), a ring of it in
+   a high contrast theme. */
+.task-ask-warn {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 24%, transparent);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+body.vscode-light .task-ask-warn {
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 15%, transparent);
+}
+body.vscode-high-contrast .task-ask-warn {
+  background: none;
+  outline-color: var(--vscode-editorWarning-foreground);
+  color: var(--vscode-editorWarning-foreground);
 }
 .task-ask-prompt {
   box-sizing: border-box;
@@ -127,4 +154,32 @@
   .task-ask-val {
     margin-bottom: 4px;
   }
+}
+
+/* A command task's card: what runs, its files, its script and what changed in it, and the notes on an approval. */
+.task-ask-argv, .task-ask-files {
+  margin: 0;
+  padding-left: 1.4em;
+  font-family: var(--vscode-editor-font-family);
+  overflow-wrap: anywhere;
+}
+/* Room for the numbers in the editor's font, which are wider than the card's: "10." stays inside the card. */
+.task-ask-argv {
+  padding-left: 4ch;
+}
+.task-ask-script {
+  margin: 4px 0 8px;
+  padding: 6px 8px;
+  max-height: 18em;
+  overflow: auto;
+  white-space: pre;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size, 0.92em);
+  background: var(--vscode-textCodeBlock-background);
+  border-radius: 3px;
+}
+.task-ask-note {
+  margin: 4px 0 0;
+  opacity: 0.8;
+  font-size: 0.92em;
 }

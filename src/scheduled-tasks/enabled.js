@@ -15,6 +15,9 @@
  * conversation such a task started once its turn has ended (src/agent-host/schedule-temps.js). `removeOneTimeAfterDays`
  * is agentTower.chat.scheduledTasksRemoveOneTimeAfterDays, the days a one-time task stays once it has run or was
  * missed, after which the host removes it (0 keeps them; left out when not a whole number, which the host takes as 3).
+ * `commands` is agentTower.chat.scheduledCommands: the host runs the tasks that run a command only then. The file is
+ * written in the oldest format (src/schedules/format.js BASE_FORMAT), which every build reads: one written in a newer
+ * format would turn the scheduled tasks off for a host of an earlier build.
  * A window writes it when any of these settings changes and each time it connects to the host, so a host that starts
  * with no window reads the last values.
  *
@@ -22,9 +25,9 @@
  * and 0700, never a link; the file 0600, written to a new temporary file renamed over it, which replaces a link there
  * rather than writing through it.
  *
- *   write(enabled, { base, now, runInBackground, autostart, newConversations, deleteAfterMinutes, removeOneTimeAfterDays })
+ *   write(enabled, { base, now, runInBackground, autostart, newConversations, commands, deleteAfterMinutes, removeOneTimeAfterDays })
  *                                                    { written: true } or { written: false, reason }
- *   read(base)                                       the file's { enabled, runInBackground, newConversations,
+ *   read(base)                                       the file's { enabled, runInBackground, newConversations, commands,
  *                                                    deleteAfterMinutes?, autostart?, removeOneTimeAfterDays? }, or null
  *                                                    when it is not there or cannot be read (no autostart when not
  *                                                    answered, no deleteAfterMinutes when not a whole number from 1 to
@@ -35,7 +38,8 @@
 const fs = require('fs');
 const path = require('path');
 const { safeDir, writeJson, readJson } = require('../schedules/store');
-const { FORMAT, writerStamp } = require('./from-core');
+const { BASE_FORMAT } = require('../schedules/format');
+const { writerStamp } = require('./from-core');
 
 const FILE = 'enabled.json';
 const folderOf = (base) => path.join(base, 'schedules');
@@ -45,12 +49,12 @@ const minutesOf = (v) => (Number.isInteger(v) && v >= 1 && v <= 1440 ? v : null)
 const daysOk = (v) => Number.isInteger(v) && v >= 0 && v <= 3650;
 
 function write(enabled, { base = require('../agent-host/dirs').home(), now = Date.now(), runInBackground = true, autostart = null, newConversations = false,
-  deleteAfterMinutes = null, removeOneTimeAfterDays = null } = {}) {
+  commands = false, deleteAfterMinutes = null, removeOneTimeAfterDays = null } = {}) {
   try {
     fs.mkdirSync(base, { recursive: true, mode: 0o700 });
     const dir = safeDir(folderOf(base));
-    writeJson(path.join(dir, FILE), { format: FORMAT, writer: writerStamp({}, now), enabled: enabled === true, runInBackground: runInBackground !== false,
-      newConversations: newConversations === true, ...(minutesOf(deleteAfterMinutes) ? { deleteAfterMinutes } : {}), ...(typeof autostart === 'boolean' ? { autostart } : {}),
+    writeJson(path.join(dir, FILE), { format: BASE_FORMAT, writer: writerStamp({}, now), enabled: enabled === true, runInBackground: runInBackground !== false,
+      newConversations: newConversations === true, commands: commands === true, ...(minutesOf(deleteAfterMinutes) ? { deleteAfterMinutes } : {}), ...(typeof autostart === 'boolean' ? { autostart } : {}),
       ...(daysOk(removeOneTimeAfterDays) ? { removeOneTimeAfterDays } : {}) });
     return { written: true };
   } catch (e) { return { written: false, reason: String((e && e.message) || e).slice(0, 200) }; }
@@ -59,6 +63,7 @@ function write(enabled, { base = require('../agent-host/dirs').home(), now = Dat
 function read(base = require('../agent-host/dirs').home()) {
   const v = readJson(path.join(folderOf(base), FILE));
   return v && typeof v.enabled === 'boolean' ? { enabled: v.enabled, runInBackground: v.runInBackground !== false, newConversations: v.newConversations === true,
+    commands: v.commands === true,
     ...(minutesOf(v.deleteAfterMinutes) ? { deleteAfterMinutes: v.deleteAfterMinutes } : {}), ...(typeof v.autostart === 'boolean' ? { autostart: v.autostart } : {}),
     ...(daysOk(v.removeOneTimeAfterDays) ? { removeOneTimeAfterDays: v.removeOneTimeAfterDays } : {}) } : null;
 }

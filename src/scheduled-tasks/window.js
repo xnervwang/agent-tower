@@ -28,8 +28,10 @@
  * that they are deleted, at once or once a turn still running ends (TEMP_DELETE_TEXT).
  *
  * A task that waits for the user's approval (one a model asked for, or changed) is approved or rejected from its buttons
- * in the view, after a modal dialog that shows the whole of what the task does: the conversation it sends to, its
- * times and zone, when it ends, who asked for it, and its prompt in full. The answer goes with the revision the dialog
+ * in the view, after a modal dialog that shows the whole of what the task does: where it sends (the conversation by its
+ * title and agent, or the folder and agent of the new conversation it starts each time, with what those run with and
+ * may run without asking), its times and zone, when it ends, the conversation that asked for it, and its prompt in
+ * full. The answer goes with the revision the dialog
  * showed, so a task that changed meanwhile is not approved: the window says so and reads the list again.
  *
  * The list is read again when the host says a task changed (schedules.changed), when this window reaches a host, after
@@ -45,6 +47,14 @@
  * each new name; it does the same for a kept title it finds out of date when it reads the list, such as one renamed
  * while no window was open. The task itself is named by its number and its name (words.js labelOf: #3 "Morning
  * triage") in the dialogs that ask about it (Delete, Resume, Approve, Reject) and the notices that say it was not done.
+ *
+ * A task that runs a command (agentTower.chat.scheduledCommands, CMD_SETTING, on unless set off, which goes to
+ * enabled.json as `commands`; the form offers the kind while the host's list says it has such tasks, schedules.list
+ * kinds): Stop on its row stops the run under way (schedules.stopRun), and Open Log on a run, in the view and in the
+ * history tab, opens the file that run's output went to (openLog), or says it was deleted. Delete says that its runs and
+ * their logs go, and that a command running now is stopped. When such a task fails, or has not run three times in a
+ * row, and wakes no conversation, the host asks a window to say so (the window action `notice`, which this window takes
+ * on its link while scheduled tasks are on): a warning with Show Runs, which opens the task in the view, and Open Log.
  *
  * A model's delete of a task its conversation did not make leaves the task paused, and the host asks one window to ask
  * the user (the window action scheduleAsk on this window's link, src/agent-host/schedules.js): a trusted window with the
@@ -86,8 +96,8 @@
  * New bar's agent, which a new conversation's agent falls back to while agentTower.sessions.newConversationAgents
  * leaves none on that is installed), lookForAgents() (the chat pages' look for the agents' programs, src/host.js, done
  * before a form opens), missingAgents() (the engines whose program the session list's sources say is not installed);
- * test seams: link() (in place of a
- * connectWindow link), stopped() (whether the user stopped the background conversations, stopped.js), base (for
+ * test seams: link(options) (in place of a
+ * connectWindow link, given the window actions it takes as options.actions), stopped() (whether the user stopped the background conversations, stopped.js), base (for
  * enabled.json and launcher.log), now(), pollMs, machine (this machine's id), autostart ({ reconcile, backend? } in place
  * of autostart.js), platform.
  */
@@ -98,28 +108,46 @@ const summary = require('./summary');
 const enabledFile = require('./enabled');
 const { createClient } = require('./client');
 const { machineId } = require('./from-core');
+const crypto = require('crypto');
 const pagePart = require('./page');
+const approvalPart = require('./approval');
 const { langOf } = require('./text');
 const historyPart = require('./history');
 const noticeTime = require('../notice-time');
 const { withoutMarks } = require('../title-marks');
-const { targetsOf } = require('./alarms');
+const { targetsOf, byCommandOf, COMMAND_WORDS } = require('./alarms');
 
 const SETTING = 'agentTower.chat.scheduledTasks';
 /* Whether a task may start a new conversation each time; used only while SETTING is on. */
 const NEW_SETTING = 'agentTower.chat.scheduledNewConversations';
+/* Whether a task may run a command; used only while SETTING is on. */
+const CMD_SETTING = 'agentTower.chat.scheduledCommands';
+/* What Delete says of a task that runs a command, and what it adds while that command runs. */
+const COMMAND_DELETE_TEXT = 'It stops running. Its runs and their logs are deleted.';
+const COMMAND_RUNNING_TEXT = 'Its command is running now; deleting the task stops it.';
+const SHOW_RUNS = 'Show Runs';
+const OPEN_LOG = 'Open Log';
 /* How long a temporary conversation is kept once closed, which the host keeps a temporary task's conversation once its
    turn has ended. */
 const TEMP_SETTING = 'agentTower.temporaryConversations.deleteAfterMinutes';
 /* What Delete says of a task whose new conversations are temporary (src/agent-host/schedule-temps.js taskDeleted). */
-const TEMP_DELETE_TEXT = 'It stops running. Its temporary conversations are deleted now, except one still in its turn, which is deleted when that turn ends. '
+/* What becomes of the conversations a task started, once it is deleted: temporary ones, and the others. */
+const TEMP_GONE_TEXT = 'Its temporary conversations are deleted now, except one still in its turn, which is deleted when that turn ends. '
   + 'One you opened from a run is deleted after you close it, like any other temporary conversation, unless you keep it.';
+const ARCHIVED_TEXT = 'Each conversation it started is archived once nothing is running in it. You can find them under Archived in the Conversations list.';
+const TEMP_DELETE_TEXT = `It stops running. ${TEMP_GONE_TEXT}`;
 /* The days a one-time task stays once it has run or was missed; 0 keeps them. */
 const REMOVE_SETTING = viewPart.REMOVE_SETTING;
 const REMOVE_DAYS = 3;
 /* What the user confirms for a task whose new conversations run every tool without asking. */
 const UNASKED_TEXT = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files '
   + 'and reaches the network as it sees fit, as soon as the task runs. Make the task only if that is what you want.';
+/* The same for a command whose result wakes a conversation that runs every tool without asking. */
+const WAKE_UNASKED_TEXT = 'The conversation it wakes runs every tool without asking: what the command prints goes to its agent, and can steer what the agent '
+  + 'does with nobody watching. Make the task only if you trust that output.';
+/* And for one whose result starts new conversations that do. */
+const WAKE_NEW_UNASKED_TEXT = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files '
+  + 'and reaches the network as it sees fit, and what the command prints goes to it and can steer what it does. Make the task only if that is what you want.';
 const POLL_MS = 30000;
 const SHOW = 'Show Scheduled Tasks';
 /* The user's answer about the entry that starts the host while VS Code is closed: true, false, or none yet. */
@@ -149,11 +177,14 @@ const askTextOf = (platform) => ASK_TEXTS[platform] || ASK_TEXT;
    (src/schedules/scheduler.js reckon): one of an agent whose conversations the host can continue with no window
    (src/engines/registry.js resumesWithoutWindow). */
 const runsClosed = (target) => {
+  if (target && target.kind === 'none') return true;
   const d = require('../engines/registry').byId(String((target && target.engine) || ''));
   return !!d && (target.kind === 'new' ? d.startsWithoutWindow : d.resumesWithoutWindow) === true;
 };
+/* A task that runs a command runs with no window while command tasks are on (schedules.list commands). */
 const entryNeeded = (list) => !!list && list.on === true && Array.isArray(list.tasks) && list.tasks.some((x) => x && x.task && !x.readOnly && x.state
-  && x.task.target && (x.task.target.kind === 'conversation' || (x.task.target.kind === 'new' && list.newConversations === true))
+  && x.task.target && (x.task.target.kind === 'conversation' || (x.task.target.kind === 'new' && list.newConversations === true)
+    || (x.task.kind === 'command' && x.task.target.kind === 'none' && list.commands === true))
   && x.state.status === 'active' && x.task.whenClosed !== false && runsClosed(x.task.target)
   && x.task.approval && x.task.approval.state === 'approved' && x.task.approval.revision === x.task.revision);
 
@@ -167,6 +198,9 @@ function create(deps) {
   const on = () => { try { return conf().get('scheduledTasks', false) === true; } catch (_) { return false; } };
   const background = () => { try { return conf().get('runInBackground', true) !== false; } catch (_) { return true; } };
   const newOn = () => { try { return conf().get('scheduledNewConversations', true) !== false; } catch (_) { return true; } };
+  const cmdOn = () => { try { return conf().get('scheduledCommands', true) !== false; } catch (_) { return true; } };
+  /* Whether the form offers a task that runs a command: the setting is on and the host has such tasks. */
+  const commandsOffered = () => on() && cmdOn() && !!list && Array.isArray(list.kinds) && list.kinds.includes('command');
   const tempMinutes = () => { try { const v = Math.round(Number(vscode.workspace.getConfiguration('agentTower.temporaryConversations').get('deleteAfterMinutes', 10))); return v >= 1 && v <= 1440 ? v : 10; } catch (_) { return 10; } };
   const removeDays = () => { try { const v = conf().get('scheduledTasksRemoveOneTimeAfterDays', REMOVE_DAYS); return Number.isInteger(v) && v >= 0 ? v : REMOVE_DAYS; } catch (_) { return REMOVE_DAYS; } };
   const lang = () => { try { return langOf(vscode.env && vscode.env.language); } catch (_) { return 'en'; } };
@@ -209,6 +243,9 @@ function create(deps) {
   };
   /* What names a task's conversation everywhere: the lists' title by its session id, else the one the task keeps. */
   const nameOf = (target) => viewPart.conversationName(target, titleOf(target).title);
+  /* Where a task sends, as the approval dialog says it: its conversation's name and agent, or the folder and agent of
+     the new conversation it starts each time. */
+  const targetName = (target) => viewPart.targetText(target, target && target.kind === 'conversation' ? titleOf(target).title : '');
   const needed = () => entryNeeded(list);
   const entryShown = () => {
     const e = entry || (list && list.autostart) || null;
@@ -236,12 +273,19 @@ function create(deps) {
   };
   const confirmUnasked = async (task) => {
     const yes = 'Create Anyway';
-    const pick = await vscode.window.showWarningMessage(`"${String((task && task.name) || 'This task')}" runs its conversations without asking`, { modal: true, detail: UNASKED_TEXT }, yes);
+    const command = !!task && task.kind === 'command';
+    const fresh = command && !!task.target && task.target.kind === 'new';
+    const name = `"${String((task && task.name) || 'This task')}"`;
+    const pick = await vscode.window.showWarningMessage(fresh ? `${name} wakes new conversations that run without asking` : command ? `${name} wakes a conversation that runs without asking`
+      : `${name} runs its conversations without asking`, { modal: true, detail: fresh ? WAKE_NEW_UNASKED_TEXT : command ? WAKE_UNASKED_TEXT : UNASKED_TEXT }, command ? 'Save Anyway' : yes);
+    if (command) return pick === 'Save Anyway';
     return pick === yes;
   };
   const forms = formPart.createForms({ vscode, client: { create: (t) => ask().create(t), update: (...a) => ask().update(...a) },
     choices: () => formPart.choicesOf(allRows(), { folders: folders(), engineOf }), readerZone, now, say,
-    newOn: () => on() && newOn(), tempMinutes, folders: newFolders, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
+    newOn: () => on() && newOn(), tempMinutes, folders: newFolders, commandsOn: commandsOffered,
+    wakeOn: () => commandsOffered() && Array.isArray(list.wakes) && list.wakes.includes('conversation'),
+    wakeNewOn: () => commandsOffered() && on() && newOn() && Array.isArray(list.wakes) && list.wakes.includes('new'), platform, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
     newAgentsValue: () => vscode.workspace.getConfiguration('agentTower.sessions').get('newConversationAgents', {}),
     newBarAgent: () => (deps.newAgent ? engineOf(deps.newAgent()) : ''),
     missingAgents: () => (deps.missingAgents ? deps.missingAgents() : []),
@@ -265,8 +309,35 @@ function create(deps) {
     if (r && r.temporary && r.temporary.state === 'deleted') { noticeTime.info(vscode, 'The temporary conversation this run started was deleted.'); return; }
     if (r) await openKey(r.conversationKey);
   };
-  const history = historyPart.createHistory({ vscode, client: { history: (...a) => ask().history(...a), markSeen: (...a) => ask().markSeen(...a) }, now, say, openKey, openRun,
-    nameOf: (task) => (task && task.target && task.target.kind === 'conversation' ? nameOf(task.target) : '') });
+  /* Opens the log of run `run` of task `id`, as the latest list has the run, else as it was drawn; says when it was
+     deleted. */
+  const openLog = async (id, run) => {
+    const item = itemOf(id);
+    const latest = item && Array.isArray(item.lastRuns) && run ? item.lastRuns.find((r) => r && r.runId === run.runId) : null;
+    const c = ((latest || run) && (latest || run).command) || {};
+    const file = !c.logGone && typeof c.log === 'string' && path.isAbsolute(c.log) ? c.log : '';
+    if (!file || !require('fs').existsSync(file)) { noticeTime.info(vscode, 'The log of this run was deleted.'); return; }
+    try { await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.file(file)), { preview: true }); }
+    catch (e) { noticeTime.warning(vscode, `The log was not opened: ${String((e && e.message) || e).slice(0, 200)}.`); }
+  };
+  /* The window action `notice` (src/agent-host/schedules.js noticeFor): shown at once, its buttons heard after it
+     answered. */
+  const notice = (args) => {
+    const a = args && typeof args === 'object' ? args : {};
+    const text = typeof a.text === 'string' ? a.text.slice(0, 600) : '';
+    if (closed || !on() || !text) return { outcome: 'notHere' };
+    const taskId = typeof a.taskId === 'string' ? a.taskId : '';
+    const log = typeof a.log === 'string' && path.isAbsolute(a.log) ? a.log : '';
+    Promise.resolve(noticeTime.warning(vscode, text, ...[SHOW_RUNS].concat(log ? [OPEN_LOG] : []))).then((pick) => {
+      if (closed) return undefined;
+      if (pick === SHOW_RUNS) { if (taskId) open.add(taskId); return showView(); }
+      if (pick === OPEN_LOG) return openLog(taskId, { runId: String(a.runId || ''), command: { log } });
+      return undefined;
+    }).catch((e) => say(`scheduled tasks: a notice: ${(e && e.message) || e}`));
+    return { outcome: 'shown' };
+  };
+  const history = historyPart.createHistory({ vscode, client: { history: (...a) => ask().history(...a), markSeen: (...a) => ask().markSeen(...a) }, now, say, openKey, openRun, openLog,
+    nameOf: (task) => (task && task.target && task.target.kind === 'conversation' ? nameOf(task.target) : task && task.target && task.target.kind === 'new' ? targetName(task.target) : '') });
 
   /* ── Renamed conversations ── */
   /* The names of the tasks' conversations when what shows them was last drawn, and the title this window last had
@@ -301,16 +372,23 @@ function create(deps) {
 
   /* ── The alarm clocks ── */
   let alarmKeys = Object.freeze([]);
+  /* Those only command tasks wake. */
+  let commandKeys = [];
   const alarmHeard = new Set();
   function noteAlarms() {
-    const next = closed ? [] : targetsOf(on() ? list : null, { on: on(), background: background(), now: now() });
-    if (next.join('\n') === alarmKeys.join('\n')) return;
+    const opts = { on: on(), background: background(), now: now() };
+    const next = closed ? [] : targetsOf(on() ? list : null, opts);
+    const byCommand = closed ? [] : byCommandOf(on() ? list : null, opts);
+    if (next.join('\n') === alarmKeys.join('\n') && byCommand.join('\n') === commandKeys.join('\n')) return;
     alarmKeys = Object.freeze(next);
+    commandKeys = byCommand;
     for (const fn of [...alarmHeard]) { try { fn(); } catch (e) { say(`scheduled tasks: the alarm clocks: ${(e && e.message) || e}`); } }
   }
   const alarms = Object.freeze({
     keys: () => alarmKeys,
     has: (sourceId, sessionId) => { const e = engineOf(sourceId); return !!e && typeof sessionId === 'string' && alarmKeys.includes(`${e}:${sessionId}`); },
+    /* The clock's hover for a conversation only command tasks wake, '' for another. */
+    wordsOf: (sourceId, sessionId) => { const e = engineOf(sourceId); return e && typeof sessionId === 'string' && commandKeys.includes(`${e}:${sessionId}`) ? COMMAND_WORDS : ''; },
     onDidChange(fn) {
       if (typeof fn !== 'function') return { dispose() {} };
       alarmHeard.add(fn);
@@ -366,14 +444,14 @@ function create(deps) {
   const writeEnabled = (always = false) => {
     if (!trusted()) return;
     if (!on() && !always && (enabledFile.read(...(deps.base ? [deps.base] : [])) || {}).enabled !== true) return;
-    const r = enabledFile.write(on(), { ...(deps.base ? { base: deps.base } : {}), now: now(), runInBackground: background(), autostart: consentOf(), newConversations: newOn(),
+    const r = enabledFile.write(on(), { ...(deps.base ? { base: deps.base } : {}), now: now(), runInBackground: background(), autostart: consentOf(), newConversations: newOn(), commands: cmdOn(),
       deleteAfterMinutes: tempMinutes(), removeOneTimeAfterDays: removeDays() });
     if (!r.written) say(`scheduled tasks: ${enabledFile.FILE} not written: ${r.reason}`);
     else entryDue = true;
   };
   function ask() {
     if (!client) {
-      const actions = { scheduleAsk: stopAsked };
+      const actions = { notice, scheduleAsk: stopAsked };
       link = deps.link ? deps.link({ actions }) : require('../agent-host/remote').connectWindow({ log: say, actions, shouldReconnect: () => !closed && on() });
       client = createClient({ link: () => link, log: say });
       subs.push(client.onConnect(() => { writeEnabled(); refresh(); }));
@@ -401,6 +479,7 @@ function create(deps) {
       const m = paint();
       if (host.state === 'ok') {
         keepTitles();
+        readViews();
         if (await markShown(m)) again = true;
         if (!told) { told = true; await tell(); }
         if (entryDue || (needed() && consentOf() === null && !asked)) reviewEntry();
@@ -503,6 +582,12 @@ function create(deps) {
       if (run) await openRun(msg.id, run);
       return;
     }
+    if (msg.type === 'openLog' && typeof msg.id === 'string' && typeof msg.runId === 'string') {
+      const item = itemOf(msg.id);
+      const run = item && Array.isArray(item.lastRuns) ? item.lastRuns.find((r) => r && r.runId === msg.runId) : null;
+      if (run) await openLog(msg.id, run);
+      return;
+    }
     if (msg.type === 'open' && typeof msg.id === 'string') {
       const item = itemOf(msg.id);
       const t = item ? titleOf(item.task.target) : null;
@@ -531,19 +616,24 @@ function create(deps) {
       const yes = 'Delete';
       const starts = item.task.target && item.task.target.kind === 'new';
       const temp = starts && item.task.target.temporary === true;
+      const command = item.task.kind === 'command';
+      /* A command that wakes a new conversation each time says what becomes of those as well. */
+      const theirs = temp ? ` ${TEMP_GONE_TEXT}` : starts ? ` ${ARCHIVED_TEXT}` : '';
       const pick = await vscode.window.showWarningMessage(`Delete the scheduled task ${name}?`, { modal: true,
-        detail: temp ? TEMP_DELETE_TEXT : starts ? 'It stops running. Each conversation it started is archived once nothing is running in it. You can find them under Archived in the Conversations list.'
-          : 'It stops running. Its conversation stays as it is.' }, yes);
+        detail: command ? `${COMMAND_DELETE_TEXT}${theirs}${item.running === true ? ` ${COMMAND_RUNNING_TEXT}` : ''}`
+          : temp ? TEMP_DELETE_TEXT : starts ? `It stops running. ${ARCHIVED_TEXT}`
+            : 'It stops running. Its conversation stays as it is.' }, yes);
       if (pick !== yes) return;
       r = await ask().remove(item.task.id);
     } else if (a === 'run') r = await ask().runNow(item.task.id);
+    else if (a === 'stop') r = await ask().stopRun(item.task.id);
     else if (a === 'pause') r = await ask().pause(item.task.id);
     else if (a === 'resume') {
       /* A task whose new conversation ran with more unasked than its runs found before runs so again once resumed. */
       const st = item.state || {};
       if (item.task.target && item.task.target.kind === 'new' && st.pausedReason === 'permission-widened') {
         const yes = 'Resume';
-        const pick = await vscode.window.showWarningMessage(`Resume ${name}?`, { modal: true, detail: `Its last new conversation started with more allowed without asking than before. ${UNASKED_TEXT}` }, yes);
+        const pick = await vscode.window.showWarningMessage(`Resume ${name}?`, { modal: true, detail: `Its last new conversation started with more allowed without asking than before. ${item.task.kind === 'command' ? WAKE_NEW_UNASKED_TEXT : UNASKED_TEXT}` }, yes);
         if (pick !== yes) return;
         const u = await ask().update(item.task.id, item.task.revision, { permission: { recorded: '', unasked: true } });
         if (u && u.refused) { noticeTime.warning(vscode, `${name} was not resumed: ${require('./words').reasonText(u.refused)}.`); await refresh(); return; }
@@ -553,24 +643,113 @@ function create(deps) {
     else return;
     const failed = !r ? 'no answer' : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background process is not running'
       : r.unsupported ? 'the background process runs an earlier build of Agent Tower' : r.failed || '';
-    if (failed) noticeTime.warning(vscode, `${name} was not ${{ remove: 'deleted', run: 'run', pause: 'paused', resume: 'resumed' }[a]}: ${failed}.`);
+    if (failed) noticeTime.warning(vscode, `${name} was not ${{ remove: 'deleted', run: 'run', pause: 'paused', resume: 'resumed', stop: 'stopped' }[a]}: ${failed}.`);
     await refresh();
   }
 
-  /* What the approval dialog says a task does. */
-  function approvalText(item) {
+  /* ── A command task's approval ── */
+  /* What its approval shows, by task: { revision, again, view }, read from the host (schedules.commandView) for each
+     command task that waits for approval, for its card and its dialog. */
+  const commandViews = new Map();
+  const viewing = new Set();
+  function readViews() {
+    if (!list || !Array.isArray(list.tasks)) return;
+    const waiting = new Set();
+    for (const x of list.tasks) {
+      const t = x && x.task;
+      if (!t || t.kind !== 'command' || !pagePart.waitsForApproval(t, x.state)) continue;
+      waiting.add(t.id);
+      const had = commandViews.get(t.id);
+      const again = !!(t.approval && t.approval.again === true);
+      if ((had && had.revision === t.revision && had.again === again) || viewing.has(t.id)) continue;
+      viewing.add(t.id);
+      Promise.resolve(ask().commandView(t.id)).then((v) => {
+        if (v && v.id === t.id) { commandViews.set(t.id, { revision: v.revision, again: v.again === true, view: v }); tellPages(); }
+      }).catch(() => {}).finally(() => viewing.delete(t.id));
+    }
+    for (const id of [...commandViews.keys()]) if (!waiting.has(id)) commandViews.delete(id);
+  }
+  /* What the window showed of command task `id` at `revision`, for its approval: { command, fingerprint }, or null. */
+  const shownOf = (id, revision) => {
+    const v = (commandViews.get(id) || {}).view;
+    if (!v || v.revision !== revision || v.error) return null;
+    return Object.assign({ command: v.hash }, v.key ? { fingerprint: v.key } : {});
+  };
+  /* Text a command's approval opens, read-only: its script, or what changed in it. */
+  const texts = new Map();
+  let provider = null;
+  const SCHEME = 'agent-tower-approval';
+  async function openText(name, text, language) {
+    try {
+      if (!provider && vscode.workspace && typeof vscode.workspace.registerTextDocumentContentProvider === 'function') {
+        provider = vscode.workspace.registerTextDocumentContentProvider(SCHEME, { provideTextDocumentContent: (uri) => texts.get(uri.toString()) || '' });
+      }
+      if (provider && vscode.Uri && typeof vscode.Uri.from === 'function') {
+        const uri = vscode.Uri.from({ scheme: SCHEME, path: `/${name}`, query: crypto.randomBytes(4).toString('hex') });
+        texts.set(uri.toString(), text);
+        const doc = await vscode.workspace.openTextDocument(uri);
+        await vscode.window.showTextDocument(doc, { preview: true });
+        return;
+      }
+      const doc = await vscode.workspace.openTextDocument(Object.assign({ content: text }, language ? { language } : {}));
+      await vscode.window.showTextDocument(doc, { preview: true });
+    } catch (e) { say(`scheduled tasks: opening ${name}: ${(e && e.message) || e}`); }
+  }
+
+  /* What the approval dialog says a task does: where it sends (view.js targetText), and for a task that starts a new
+     conversation each time what those run with and may run without asking (newRunText), its times, its end, the
+     conversation that asked for it (askerText), its revision and its prompt; first, apart from the rest, that its new
+     conversations run every tool without asking, where they do (unaskedWarning). */
+  function approvalText(item, facts) {
     const t = item.task || {}, s = t.schedule || {};
     const when = s.type === 'every' ? `every ${s.minutes} minutes` : s.type === 'cron' ? `cron "${s.cron}"` : s.type === 'at' ? `once, at ${s.at}` : String(s.type || '');
-    const by = t.createdBy && t.createdBy.kind === 'model' ? 'the model of the conversation it sends to' : 'you';
+    const k = t.createdBy && typeof t.createdBy.key === 'string' ? t.createdBy.key : '', i = k.indexOf(':');
+    const by = viewPart.askerText(t, i > 0 ? titleOf({ engine: k.slice(0, i), sessionId: k.slice(i + 1) }).title : '');
     const ends = t.expiresAt ? new Date(Number(t.expiresAt)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never';
-    return [`Sends to: ${t.target ? nameOf(t.target) : 'a conversation'}`, `When: ${when}, in ${t.tz || 'UTC'}`,
-      `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', 'Prompt:', String(t.prompt || '')].join('\n');
+    const fresh = !!t.target && t.target.kind === 'new';
+    const run = fresh ? viewPart.newRunText(t) : null;
+    const warning = viewPart.unaskedWarning(t);
+    /* A command task: what runs and its files first, then where its result goes, and its message before the result. */
+    const cmd = facts ? [...approvalPart.dialogLines(facts), ''] : [];
+    return [...(warning ? [warning, ''] : []), ...cmd, `${facts ? 'Its result goes to' : 'Sends to'}: ${t.target ? targetName(t.target) : 'a conversation'}`, ...(run ? [`Runs with: ${run.runsWith}`, `Allowed without asking: ${run.allowed}`] : []),
+      `When: ${when}, in ${t.tz || 'UTC'}`, `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', facts ? 'Message before the result:' : 'Prompt:', String(t.prompt || '')].join('\n');
+  }
+  /* The approval of a command task: the dialog shows what the host's command view says now, with its script and what
+     changed in it to open, and the approval names what it showed. */
+  async function decideCommand(item, name) {
+    const t = item.task;
+    for (let tries = 0; tries < 3; tries++) {
+      const v = await ask().commandView(t.id);
+      if (!v || !v.id) {
+        noticeTime.warning(vscode, `${name} was not approved: ${v && v.refused ? require('./words').reasonText(v.refused) : v && v.gone ? 'the background process is not running' : v && v.unsupported ? 'the background process runs an earlier build of Agent Tower' : (v && v.failed) || 'no answer'}.`);
+        return;
+      }
+      commandViews.set(t.id, { revision: v.revision, again: v.again === true, view: v });
+      const facts = approvalPart.factsOf(t, v, { platform });
+      if (facts.error) { noticeTime.warning(vscode, `${name} cannot be approved now: ${require('./words').reasonText(facts.error)}.`); return; }
+      const extra = [...(facts.script ? ['Show Script'] : []), ...(facts.changes.length ? ['Show Changes'] : [])];
+      const title = facts.again ? `Approve the scheduled task ${name} again? Its script changed.` : `Approve the scheduled task ${name}?`;
+      const pick = await vscode.window.showWarningMessage(title, { modal: true, detail: approvalText(item, facts) }, 'Approve', ...extra);
+      if (pick === 'Show Script') { await openText(require('path').basename(String((v.program && v.program.script) || 'script')), facts.script); continue; }
+      if (pick === 'Show Changes') { await openText('changes.diff', facts.changes.join('\n'), 'diff'); continue; }
+      if (pick !== 'Approve') return;
+      const r = await ask().approve(t.id, t.revision, Object.assign({ command: v.hash }, v.key ? { fingerprint: v.key } : {}));
+      if (r && Number.isInteger(r.conflict) && r.conflict === t.revision) { noticeTime.info(vscode, `${name}: its files changed while you looked at them; here they are again.`); continue; }
+      const failed = !r ? 'no answer' : r.conflict !== undefined ? 'it changed after the list was read; look at it again'
+        : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background process is not running'
+          : r.unsupported ? 'the background process runs an earlier build of Agent Tower' : r.failed || '';
+      if (failed) noticeTime.warning(vscode, `${name} was not approved: ${failed}.`);
+      return;
+    }
   }
   async function decide(item, approve) {
     const name = require('./words').labelOf(item.task.name, item.number);
+    if (approve && item.task.kind === 'command') { await decideCommand(item, name); await refresh(); return; }
     const yes = approve ? 'Approve' : 'Reject';
+    /* A task whose new conversations run every tool without asking is approved from a warning, which says so first. */
+    const shown = approve && viewPart.unaskedWarning(item.task) ? 'showWarningMessage' : 'showInformationMessage';
     const pick = approve
-      ? await vscode.window.showInformationMessage(`Approve the scheduled task ${name}?`, { modal: true, detail: approvalText(item) }, yes)
+      ? await vscode.window[shown](`Approve the scheduled task ${name}?`, { modal: true, detail: approvalText(item) }, yes)
       : await vscode.window.showWarningMessage(`Reject the scheduled task ${name}?`, { modal: true, detail: 'It will not run. The conversation that asked for it is not told.' }, yes);
     if (pick !== yes) return;
     const r = await (approve ? ask().approve(item.task.id, item.task.revision) : ask().reject(item.task.id, item.task.revision));
@@ -590,10 +769,14 @@ function create(deps) {
     if (!newOn() || typeof deps.lookForAgents !== 'function') { open(); return undefined; }
     return Promise.resolve().then(() => deps.lookForAgents()).catch(() => { /* the form opens with what is known */ }).then(() => { open(); return undefined; });
   };
+  /* What the form offers (Type among it) follows the host's list, so a form asked for before this window has read the
+     list opens once it has, this window's link connected first to a host that runs and has not been reached yet. */
+  const listFirst = (open) => (list || closed ? open() : Promise.resolve(refresh())
+    .then(async () => { if (!list && !closed && await ask().running()) await refresh(); }).catch(() => {}).then(() => open()));
   function newTask() {
     if (!on()) return offNotice();
     if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to make a scheduled task.');
-    return afterLook(() => forms.open(null));
+    return listFirst(() => afterLook(() => forms.open(null)));
   }
   async function pauseAll() {
     if (!on()) return offNotice();
@@ -608,7 +791,7 @@ function create(deps) {
 
   /* ── The chat pages ── */
   const pageOf = (key) => pagePart.pageOf(on() ? list : null, key, { on: on(), now: now(), machine, trusted: trusted(), background: background(), host, titleOf,
-    readerZone: readerZone(), lang: lang() });
+    readerZone: readerZone(), lang: lang(), views: (id) => (commandViews.get(id) || {}).view || null, platform });
   const ANSWERED = Object.freeze({ approve: 'approved', reject: 'rejected' });
   async function pageAct(id, action, revision) {
     if (closed || !on() || typeof id !== 'string' || !itemOf(id)) return false;
@@ -616,7 +799,12 @@ function create(deps) {
     if (Object.prototype.hasOwnProperty.call(ANSWERED, action)) {
       if (!Number.isInteger(revision)) return false;
       if (!trusted()) { noticeTime.info(vscode, 'Trust this workspace to approve or reject a scheduled task.'); return false; }
-      const r = await ask()[action](id, revision);
+      /* A command task's card shows what the host's command view said; its approval names that. */
+      const command = action === 'approve' && itemOf(id).task.kind === 'command';
+      const shown = command ? shownOf(id, revision) : null;
+      if (command && !shown) { noticeTime.warning(vscode, `${name} was not approved: its command and files have not been read yet; look at its card again.`); readViews(); return false; }
+      const r = await (command ? ask().approve(id, revision, shown) : ask()[action](id, revision));
+      if (command && r && r.conflict !== undefined) commandViews.delete(id);
       const done = !!r && !!r.state && typeof r.state === 'object';
       if (!done) {
         const why = !r ? 'no answer' : Number.isInteger(r.conflict) ? 'it changed after its card was drawn; look at its card again'
@@ -639,10 +827,10 @@ function create(deps) {
     if (!engine || !sessionId) return undefined;
     if (!on()) return offNotice();
     if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to make a scheduled task.');
-    return afterLook(() => {
+    return listFirst(() => afterLook(() => {
       const choice = formPart.choicesOf(allRows(), { folders: folders(), engineOf }).find((c) => c.engine === engine && c.sessionId === sessionId);
       forms.open(null, { target: choice ? choice.key : '' });
-    });
+    }));
   }
   const page = Object.freeze({
     of: pageOf, act: pageAct, schedule: scheduleFor, targets: () => alarms.keys(),
@@ -655,7 +843,7 @@ function create(deps) {
 
   /* ── The setting ── */
   const changes = vscode.workspace.onDidChangeConfiguration((e) => {
-    if ((e.affectsConfiguration(NEW_SETTING) || e.affectsConfiguration(TEMP_SETTING) || e.affectsConfiguration(REMOVE_SETTING)) && !e.affectsConfiguration(SETTING)) { writeEnabled(); refresh(); return; }
+    if ((e.affectsConfiguration(NEW_SETTING) || e.affectsConfiguration(TEMP_SETTING) || e.affectsConfiguration(REMOVE_SETTING) || e.affectsConfiguration(CMD_SETTING)) && !e.affectsConfiguration(SETTING)) { writeEnabled(); refresh(); return; }
     if (e.affectsConfiguration(SETTING)) {
       writeEnabled(true);
       if (on()) { told = false; ask(); refresh(); tellPages(); } else { stop(); forms.dispose(); paint(); }
@@ -692,4 +880,4 @@ function readerZoneOf({ file = path.join(require('../../chat/src/paths').plansDi
   try { const z = memo && memo.get(key, ''); return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
 }
 
-module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };
+module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, CMD_SETTING, COMMAND_DELETE_TEXT, COMMAND_RUNNING_TEXT, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, WAKE_UNASKED_TEXT, WAKE_NEW_UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };

@@ -153,6 +153,22 @@ function pruneRuntimes(d, own, log, opts = {}) {
   return pruneBoth(d, d.runtime, d.legacyRuntime, (own || []).filter(Boolean), NODE_NAME, log, opts);
 }
 
+/* How long a model's request for a task that starts new Codex conversations waits for the engine to say how they
+   start (codexStartsIn), which may first start Codex's app-server. */
+const STARTS_WAIT_MS = 20e3;
+
+/* Promise of the permission mode, in src/schedules/permission.js's words, that a new Codex conversation in folder
+   `cwd` starts in, from the approval settings Codex engine `e` says it starts with (newConversationPolicy); '' where
+   there is no engine, or it says none, fails or has not answered within `waitMs`. */
+async function codexStartsIn(e, cwd, { waitMs = STARTS_WAIT_MS } = {}) {
+  if (!e || typeof e.newConversationPolicy !== 'function') return '';
+  let timer = null;
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), waitMs); });
+  let p = null;
+  try { p = await Promise.race([Promise.resolve().then(() => e.newConversationPolicy({ cwd: String(cwd || '') })), late]); } catch (_) { p = null; } finally { clearTimeout(timer); }
+  return p ? require('../schedules/permission').READERS.codex({ policy: () => p }) : '';
+}
+
 function main(argv = process.argv.slice(2)) {
   const dirsOf = require('./dirs');
   const base = argOf(argv, '--home') ? path.resolve(argOf(argv, '--home')) : dirsOf.home();
@@ -186,6 +202,8 @@ function main(argv = process.argv.slice(2)) {
      (no-window.js). */
   const noWindow = require('./no-window');
   const keep = noWindow.createKeeper({ d, log, writer: () => require('../schedules/format').writerStamp({ build: copy ? copy[1] : '', version, installed }) });
+  /* The engines' backend makeBackend made, for the calls only one engine has (newConversationPolicy below). */
+  let engines = null;
   host = createHost({
     d,
     version,
@@ -198,7 +216,8 @@ function main(argv = process.argv.slice(2)) {
       const { createBackend } = require('../engines');
       /* The models and efforts used last, which the windows keep, for the new conversations the host starts itself. */
       const kept = require('../engines/start-choice').createKept({ log });
-      return require('../list-wanted').wanted(createBackend({ engines: contexts.contexts(), log, kept }));
+      engines = createBackend({ engines: contexts.contexts(), log, kept });
+      return require('../list-wanted').wanted(engines);
     },
     onConfigure: (params, previous, from, opts) => {
       contexts.update(params, previous, from, opts);
@@ -217,7 +236,23 @@ function main(argv = process.argv.slice(2)) {
          conversations, keep the system's entry that starts the host with VS Code closed, and run nothing once
          Agent Tower is uninstalled from a host no window reached. */
       require('./schedules').create({ base: d.base, dirs: d, info: { build: copy ? copy[1] : '', version, installed }, log,
-        deliver: true, autostart: require('./autostart'), uninstalled: true })],
+        deliver: true, autostart: require('./autostart'), uninstalled: true,
+        /* The permission mode a new conversation in folder `cwd` starts in, as its engine chooses it. Claude Code's
+           (src/engines/claude/index.js initialMode, then the folder's or the user's defaultMode): the window's initial
+           mode, else conversation.js settingsMode() of the folder and of the Claude Code folder of the machine's
+           environment. Codex's, as the Codex engine starts one (codexStartsIn). '' for another engine, or when none is
+           named. */
+        startsIn: (engine, cwd) => {
+          if (engine === 'codex') return codexStartsIn(engines && typeof engines.engine === 'function' ? engines.engine('codex') : null, cwd);
+          if (engine !== 'claude') return '';
+          try {
+            const c = contexts.contexts().claude;
+            const first = require('../engines/claude/launch').startingMode(c && typeof c.claudeSettings === 'function' ? c.claudeSettings() : null);
+            if (first) return first;
+            const home = require('../engines/claude/sessions').homeOf(contexts.engineEnv('claude', '', '') || process.env);
+            return require('../engines/claude/conversation').settingsMode(cwd, home);
+          } catch (_) { return ''; }
+        } })],
     /* Whether OpenCode's conversations run tools without asking, from the options the windows gave it; whether
        Antigravity's do, from whether its first channel, the one agy starts with, passes agy
        --dangerously-skip-permissions (chat/src/antigravity/index.js runner args). */
@@ -261,4 +296,4 @@ function main(argv = process.argv.slice(2)) {
 
 if (require.main === module) main();
 
-module.exports = { main, logTo, folderUnder, pruneHosts, pruneRuntimes, otherHostRuns, TIDY_RETRY_MS, YOUNG_MS, PART_OLD_MS };
+module.exports = { main, logTo, folderUnder, pruneHosts, pruneRuntimes, otherHostRuns, codexStartsIn, TIDY_RETRY_MS, YOUNG_MS, PART_OLD_MS };

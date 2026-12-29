@@ -36,7 +36,9 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 - [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
 - [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan and see the answers sent to it, or read the conversation's brief on where it stands.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
-- [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own; its badge counts the runs whose results you have not seen, each row starts with the task's number and says how often it runs, and a task's **Show All Runs** opens its whole run history. An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alarm-clock) marks conversations that will receive a prompt from a scheduled task. It appears before the conversation title in the **Conversations** sidebar and at the start of the chat tab's title. In the **Conversations** panel, it appears at the end of the row. Select **Scheduled** in the sidebar's filter menu to list only those conversations. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
+- [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): this separate tab lists the prompts Agent Tower sends to your conversations on a schedule. The tab also lists [tasks that run a command](docs/scheduled-tasks-commands.md) instead of sending a prompt. A model can [ask for a command task](docs/scheduled-tasks-models.md#a-command-the-model-asks-for). The task runs only after you approve its script. The tab's badge counts the runs whose results you have not seen, and each row starts with the task's number and shows how often it runs. To open a task's full run history, choose **Show All Runs** on its row. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
+
+An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alarm-clock) marks conversations that a scheduled task will send its prompt to or can wake with a command's result. It appears before the conversation title in the **Conversations** sidebar and at the start of the chat tab's title. In the **Conversations** panel, it appears at the end of the row. Select **Scheduled** in the sidebar's filter menu to list only those conversations.
 
 ### Status bar
 
@@ -110,6 +112,7 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 - [Run tasks while VS Code is closed](docs/scheduled-tasks-closed.md): the background process with no window open, and how macOS, Windows and Linux start it (Login Items, Task Scheduler or crontab)
 - [Tasks that start a new conversation](docs/scheduled-tasks-new-conversations.md): a new conversation, ordinary or temporary, in a folder you choose on each run
 - [Tasks a model asks for](docs/scheduled-tasks-models.md): approving or rejecting them
+- [Tasks that run a command](docs/scheduled-tasks-commands.md): a command run at set times instead of a prompt, with its output kept in a log
 - [Skill search](docs/skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](docs/request-limit.md): why a webview tab can stay blank, and the fix
 - [Settings and commands](docs/settings.md): every setting and command, with the chapter that explains it

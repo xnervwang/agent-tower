@@ -95,14 +95,26 @@ module.exports = async ({ eq, tmp, root }) => {
       { task: task('a00000000001'), rows: [], total: 0, anchor: 0, newer: 0, page: 1, pages: 1, size: 50 }, { gone: true }]) {
       pages.push(H.shell(H.pageHtml(H.pageModel(answer, { now: NOW, name: 'Task', number: 3 })), 'nonce', 'csp'));
     }
+    /* One that runs a command, its run with a log, and the form with Type and the command's fields. */
+    const cmdTask = task('f00000000009', { kind: 'command', target: { kind: 'none' }, prompt: '', command: { line: 'make check', cwd: '/w/ws', timeoutMinutes: 30, origin: 'user' } });
+    const cmdList = { machine: 'm-here', commands: true, kinds: ['prompt', 'command'], tasks: [{ task: cmdTask, state: { status: 'active' }, unseen: 0,
+      lastRuns: [{ runId: 'c-1', outcome: 'done', reason: null, summary: 'ok', seen: true, dispatchedAt: NOW - 60e3, endedAt: NOW - 30e3, command: { exitCode: 0, activeMs: 1200, log: '/w/c-1.log', logGone: false } }] }] };
+    pages.push(V.body(V.model(cmdList, { ...ctx, open: new Set(['f00000000009']) })));
+    pages.push(F.formShell(F.formHtml({ title: 'New Scheduled Task', editing: false, start: { ...start, kind: 'command', line: 'make check', cwd: '/w/ws', timeout: 30 }, choices: [choice], missing: null,
+      zones: ['UTC'], preview, error: '', commandsOn: true, folders: [{ path: '/w/ws', here: true }] }), 'nonce', 'csp'));
+    pages.push(H.shell(H.pageHtml(H.pageModel({ task: cmdTask, rows: cmdList.tasks[0].lastRuns, total: 1, anchor: 1, newer: 0, page: 1, pages: 1, size: 50 }, { now: NOW, name: 'Task', number: 4 })), 'nonce', 'csp'));
     const html = pages.join('\n');
     const classes = new Set([...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).filter(Boolean));
     const lineMsg = fs.readFileSync(path.join(root, 'chat', 'media', 'line-msg.js'), 'utf8');
     /* The session list's page, for a step that reads it: its classes are written as el('div', 'sl-a sl-b'). */
     const slPage = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
-    /* The card a chat page draws over its message box for a task waiting for approval, in the chat page's #dock. */
+    /* The card a chat page draws over its message box for a task waiting for approval, in the chat page's #dock, and its
+       cards in the Agent map's Scheduled tasks section (map-). */
     const askCard = fs.readFileSync(path.join(root, 'chat', 'media', 'scheduled-tasks.js'), 'utf8');
     const drawn = (text, c) => text.includes(`'${c}`) || text.includes(` ${c}`);
+    /* A conversation's request card on the chat page, which a step answers (scheduled-command-wake-held.js). */
+    const chatPage = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
+    const onCard = (sel) => /^#log \.permission\b/.test(sel);
 
     /* The steps that use the kit; scheduled-map.js reads the chat page's Agent map and approval card, which neither page
        here draws, and has checks of its own (chat/test/ui/scheduled-tasks-page.test.js). */
@@ -119,14 +131,15 @@ module.exports = async ({ eq, tmp, root }) => {
       const bare = sel.replace(/\$\{[^}]*\}/g, '');
       for (const m of bare.matchAll(/\.([A-Za-z][\w-]*)/g)) {
         const c = m[1];
-        if (c.startsWith('line-') ? !drawn(lineMsg, c) : c.startsWith('sl-') ? !drawn(slPage, c) : c.startsWith('task-ask') ? !drawn(askCard, c) : !classes.has(c)) missing.push(`${sel}: .${c}`);
+        if (onCard(sel) ? !drawn(chatPage, c) : c.startsWith('line-') ? !drawn(lineMsg, c) : c.startsWith('sl-') ? !drawn(slPage, c) : c.startsWith('task-ask') || c.startsWith('map-') ? !drawn(askCard, c) : !classes.has(c)) missing.push(`${sel}: .${c}`);
       }
       for (const m of bare.matchAll(/#([A-Za-z][\w-]*)/g)) if (!['log', 'dock'].includes(m[1]) && !html.includes(`id="${m[1]}"`)) missing.push(`${sel}: #${m[1]}`);
       for (const m of bare.matchAll(/\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]/g)) {
-        if (!(m[2] ? html.includes(`${m[1]}="${m[2]}"`) : html.includes(`${m[1]}="`))) missing.push(`${sel}: [${m[1]}${m[2] ? `=${m[2]}` : ''}]`);
+        const dataset = m[1].startsWith('data-') ? `dataset.${m[1].slice(5).replace(/-([a-z])/g, (_, x) => x.toUpperCase())}` : '';
+        if (onCard(sel) ? !(dataset && chatPage.includes(dataset)) : !(m[2] ? html.includes(`${m[1]}="${m[2]}"`) : html.includes(`${m[1]}="`))) missing.push(`${sel}: [${m[1]}${m[2] ? `=${m[2]}` : ''}]`);
       }
     }
-    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the history tab\'s, the folded line, the approval card and the session list\'s page is one that they draw');
+    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the history tab\'s, the folded line, the approval card, a conversation\'s request card and the session list\'s page is one that they draw');
     eq(selectors.size > 30, true, `and the steps look for many of them (${selectors.size} selectors read)`);
 
     /* scheduled-new's picture of the form: the form brought back to its heading after the last fill, with fields the

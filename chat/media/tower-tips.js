@@ -272,7 +272,7 @@
       en: ['A turn\'s rows name each skill it loads; its reply lists them too.'],
       zh: ['每一轮用到的 skill 写在它那一行上，回复下面的 Skills: 再列一遍。'],
       'zh-tw': ['每一輪用到的 skill 寫在它那一列上，回覆下面的 Skills: 再列一遍。'] }),
-    tip('scheduled-number', 'scheduled-tasks-manage.md#what-a-row-shows', ['scheduledTasks'], {
+    tip('scheduled-number', 'scheduled-tasks-manage.md#task-numbers', ['scheduledTasks'], {
       en: ['Scheduled tasks are numbered: ask the model to stop #3.'],
       zh: ['每个定时任务都有编号，比如 #3，可以直接让模型停掉 #3。'],
       'zh-tw': ['每個排程任務都有編號，例如 #3，可以直接請模型停止 #3。'] }),
@@ -288,6 +288,10 @@
       en: ['The model deletes its own tasks; yours await your Delete or Keep.'],
       zh: ['模型能直接删它建的定时任务；删你建的先暂停，问你 Delete 或 Keep。'],
       'zh-tw': ['模型能直接刪它建的排程任務；刪你建的先暫停，問你 Delete 或 Keep。'] }),
+    tip('model-target', 'scheduled-tasks-models.md#where-a-models-task-can-send', ['scheduledTasks'], {
+      en: ['A model\'s task can send to another conversation or a new one.'],
+      zh: ['模型能给别的对话建定时任务，也能让任务每次在指定文件夹新开对话。'],
+      'zh-tw': ['模型能幫別的對話建排程任務，也能讓任務每次在指定資料夾開新對話。'] }),
     tip('answer-log', 'conversations-panel.md#your-answers', ['workPlan', 'conversationsView'], {
       en: ['Answer lists each answer you sent and what became of it.'],
       zh: ['Answer 里列出你对这个问题发过的每条回答，以及它发没发出去。'],
@@ -300,6 +304,22 @@
       en: ['Codex\'s /status shows your provider\'s monthly spend.'],
       zh: ['Codex 的 /status 显示服务商报的本月花费。'],
       'zh-tw': ['Codex 的 /status 顯示服務商回報的本月花費。'] }),
+    tip('scheduled-command', 'scheduled-tasks-commands.md#make-a-command-task', ['scheduledTasks', 'scheduledCommands'], {
+      en: ['A scheduled task can run a command: pick Run a command.'],
+      zh: ['定时任务也能到点跑一个命令：在表单里选 Run a command。'],
+      'zh-tw': ['排程任務也能定時執行一個命令：在表單裡選 Run a command。'] }),
+    tip('command-wake', 'scheduled-tasks-commands.md#wake-a-conversation-with-the-result', ['scheduledTasks', 'scheduledCommands'], {
+      en: ['A scheduled command can wake a conversation with its result.'],
+      zh: ['定时任务的命令可以叫醒一个对话，把结果发给它。'],
+      'zh-tw': ['排程任務的命令可以喚醒一個對話，把結果傳給它。'] }),
+    tip('command-wake-new', 'scheduled-tasks-commands.md#wake-a-new-conversation-each-time', ['scheduledTasks', 'scheduledCommands', 'scheduledNewConversations'], {
+      en: ['A scheduled command can wake a new conversation each time.'],
+      zh: ['定时任务的命令可以每次新开一个对话，把结果发给它。'],
+      'zh-tw': ['排程任務的命令可以每次開一個新對話，把結果傳給它。'] }),
+    tip('model-command', 'scheduled-tasks-models.md#a-command-the-model-asks-for', ['scheduledTasks', 'scheduledCommands'], {
+      en: ['A model can ask to run a script; you read all of it to approve.'],
+      zh: ['模型能申请定时跑一个脚本；整份脚本给你看过、你批准了才会跑。'],
+      'zh-tw': ['模型能申請定時執行一個腳本；整份腳本給你看過、你核准了才會執行。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
