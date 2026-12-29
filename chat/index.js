@@ -801,6 +801,7 @@ function start(context, log, gate, channel, core) {
     locks,
     sameConversation: (a, b) => (innerOf.get(a) || a) === (innerOf.get(b) || b),
     goesOn: (id) => outlivesPage(id),
+    hosted: () => backend.usesHost,
     keepInterrupted: (id) => interrupted.save(id),
     keepUnsent: (id, items) => unsent.keep(id, items),
     makeConversation: async ({ id }) => {
