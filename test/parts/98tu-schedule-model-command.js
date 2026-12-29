@@ -104,9 +104,9 @@ module.exports = async ({ eq, tmp }) => {
     prompt: 'The check failed. Find the cause.', schedule: { type: 'every', minutes: 60 }, tz: 'UTC' }, over);
   const made = sched.create({ task: cmd() }, by);
   const task = store.task(made.id);
-  eq([typeof made.id, task.createdBy.kind, task.command.origin, task.needs, task.approval.state, store.state(made.id).status, task.expiresAt - NOW, task.trust.realPath, task.permission.recorded],
-    ['string', 'model', 'model', ['wake-conversation', 'model-command'], 'pending', 'pending', 7 * 24 * 3600e3, dir, 'auto'],
-    'a model\'s command task is the model\'s, waits for approval, ends in seven days, and needs a build that knows a model\'s command');
+  eq([typeof made.id, task.createdBy.kind, task.command.origin, task.needs, task.approval.state, store.state(made.id).status, task.expiresAt, task.trust.realPath, task.permission.recorded],
+    ['string', 'model', 'model', ['wake-conversation', 'model-command'], 'pending', 'pending', null, dir, 'auto'],
+    'a model\'s command task is the model\'s, waits for approval, has no end unless it names one, and needs a build that knows a model\'s command');
   const why = (src, b = by) => (sched.create({ task: cmd(src) }, b).refused || '').split(':')[0];
   eq([why({ target: { kind: 'none' }, prompt: '' }), why({ command: { line: 'python3 x.py', cwd: dir } }), why({ schedule: { type: 'every', minutes: 2 } }), why({ permission: { recorded: 'x' } })],
     ['wake', 'command-shape', 'too-often', 'not-yours'], 'it wakes a conversation, has the one shape, runs at most every five minutes, and sets no field only the user sets');

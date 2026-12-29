@@ -7,7 +7,7 @@
  * What a model may do with the scheduled tasks (src/schedules/scheduler.js, requests made `by` { kind: 'model', key }):
  * its task is made by the conversation that asked; it waits for the user's approval of that revision, and no run
  * comes before it; it runs no more often than every five minutes; a conversation has at most five of its own that may
- * still run; it ends after seven days unless it says when, and never "never"; the fields of permission, trust and running
+ * still run; it has no end unless it names one (98te-schedules-model-expiry.js); the fields of permission, trust and running
  * with VS Code closed are the user's; a model sees and changes only its conversation's tasks; and its delete removes a task
  * its conversation made and stops one the user made for it. The user's own requests are held to none of this.
  */
@@ -139,20 +139,18 @@ module.exports = async ({ eq, tmp }) => {
     m.sched.stop();
   }
 
-  /* ── Seven days unless it says otherwise ── */
+  /* ── No end unless it names one (the rest in 98te-schedules-model-expiry.js) ── */
   {
     const m = await started(make());
     const { id } = m.sched.create({ task: spec() }, by(1));
-    eq(m.store.task(id).expiresAt, START + 7 * DAY, 'a model\'s task ends seven days after it was made');
-    eq(word(m.sched.create({ task: spec({ expiresAt: null }) }, by(1))), 'expiry', 'one that never ends is refused');
-    eq(word(m.sched.create({ task: spec({ expiresAt: START - 1 }) }, by(1))), 'expiry', 'and one that ended already');
+    eq(m.store.task(id).expiresAt, null, 'a model\'s task that names no end has none');
+    eq(word(m.sched.create({ task: spec({ expiresAt: START - 1 }) }, by(1))), 'expiry', 'one that ended already is refused');
     const later = m.sched.create({ task: spec({ expiresAt: START + 2 * DAY }) }, by(1)).id;
     eq(m.store.task(later).expiresAt, START + 2 * DAY, 'one that says when it ends ends then');
-    eq(word(m.sched.update({ id, revision: 1, patch: { expiresAt: null } }, by(1))), 'expiry', 'a model cannot change its task to never end');
-    m.sched.approve({ id, revision: 1 });
+    m.sched.approve({ id: later, revision: 1 });
     await flush();
-    await m.clock.advance(7 * DAY + MIN);
-    eq(m.store.state(id).status, 'expired', 'after seven days it has expired');
+    await m.clock.advance(2 * DAY + MIN);
+    eq(m.store.state(later).status, 'expired', 'after that it has expired');
     eq(m.store.task(m.sched.create({ task: spec() }).id).expiresAt, null, 'the user\'s task does not end by itself');
     m.sched.stop();
   }

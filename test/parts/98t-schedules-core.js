@@ -377,8 +377,8 @@ module.exports = async ({ eq, tmp }) => {
     const model = { kind: 'model', key: `claude:${sid(1)}` };
     const { id } = m.sched.create({ task: spec() }, model);
     const t0 = m.store.task(id);
-    eq([stateOf(m, id).status, stateOf(m, id).pausedReason, t0.approval.state, t0.createdBy, t0.expiresAt], ['pending', 'approval-needed', 'pending', model, START + 7 * DAY],
-      'a model\'s task waits for approval, and lasts seven days');
+    eq([stateOf(m, id).status, stateOf(m, id).pausedReason, t0.approval.state, t0.createdBy, t0.expiresAt], ['pending', 'approval-needed', 'pending', model, null],
+      'a model\'s task waits for approval, and has no end unless it names one');
     eq(m.sched.holdsHost(), false, 'it does not hold the host');
     await m.clock.advance(25 * MIN);
     eq([m.calls.length, m.sched.runNow({ id }).refused.split(':')[0]], [0, 'approval-needed'], 'it does not run, not even when asked to now');

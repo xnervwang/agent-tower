@@ -38,7 +38,8 @@
  * Rewinding (2.x, experimental /api) stages the revert, which puts the files back at once and lists them; the caller
  * then commits it or clears it, which puts them back again. A shell command the model moved to the background is
  * reported as a `background` event while its process runs; OpenCode says nothing over ACP when it ends, so
- * checkBackground() looks for the process when a turn starts or ends and when the chat page asks.
+ * checkBackground() looks for the process when a turn starts or ends, when the chat page asks, and every QUIET_CHECK_MS
+ * while the conversation counts as busy.
  *
  * In the conversation host (src/agent-host/) OpenCode runs in a runner, which outlives the host. This module then keeps
  * a checkpoint with the runner (opts.spawn's child.checkpoint()) each time a turn starts or ends, a request is asked or
@@ -121,6 +122,24 @@ const KINDS_KEPT = 5000;
 /* How long a choice OpenCode 1 has not recorded is kept (opencode-choices.json). */
 const CHOICES_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
 const LOOKUP_ROWS = 200;
+/*
+ * A conversation counts as busy here (a turn of the user's or one OpenCode began itself, a subagent, a command in the
+ * background) until OpenCode says it is over: the answer to the turn's prompt, a quiet spell with no tool call open,
+ * the subagent's last status, the command's process gone. A word that never comes would keep it busy for good, and
+ * hold every restart of OpenCode back. So while a conversation is busy, every QUIET_CHECK_MS its commands' processes
+ * are looked for, and once it has heard nothing from OpenCode for QUIET_STALL_MS, OpenCode's own record of its sessions
+ * is read (OpenCode 2's /api session.list, whose time.busy and time.idle each turn moves): a turn or subagent whose
+ * session the record has gone idle since it began ends here as over. Nothing ends for a record that says the session
+ * is busy, that does not list it, or that went idle before the turn began, nor while the conversation waits on a
+ * permission request or a question of the user's; OpenCode 1 has no such record. RECORD_ROWS rows are read, the
+ * sessions changed last first.
+ */
+const QUIET_CHECK_MS = 60000;
+const QUIET_STALL_MS = 5 * 60 * 1000;
+const RECORD_ROWS = 1000;
+/* How much earlier than the turn's start, by this process's clock, the record may say the session went idle: the record
+   is written by OpenCode's process. */
+const RECORD_SLACK_MS = 2000;
 /* How many folders' listings are kept for the listings that start no OpenCode. */
 const LISTED_KEPT = 20;
 const MAX_TITLE = 200;
@@ -340,6 +359,7 @@ function bedrockHelp(major) {
  *   exportWaitMs   overrides EXPORT_WAIT_MS
  *   ownQuietMs, ownAfterTextMs   override OWN_QUIET_MS and OWN_AFTER_TEXT_MS
  *   stopWaitMs     overrides STOP_WAIT_MS
+ *   quietCheckMs, quietStallMs   override QUIET_CHECK_MS and QUIET_STALL_MS
  *   exitWaitMs     overrides EXIT_WAIT_MS
  *   spawn          what starts `opencode acp`, in place of child_process.spawn (the conversation host's runners)
  *   baseEnv()      the environment OpenCode starts from, in place of the extension host's own
@@ -358,6 +378,8 @@ function createOpenCode(opts = {}) {
   const ownQuietMs = opts.ownQuietMs > 0 ? opts.ownQuietMs : OWN_QUIET_MS;
   const ownAfterTextMs = opts.ownAfterTextMs > 0 ? opts.ownAfterTextMs : OWN_AFTER_TEXT_MS;
   const stopWaitMs = opts.stopWaitMs > 0 ? opts.stopWaitMs : STOP_WAIT_MS;
+  const quietCheckMs = opts.quietCheckMs > 0 ? opts.quietCheckMs : QUIET_CHECK_MS;
+  const quietStallMs = opts.quietStallMs > 0 ? opts.quietStallMs : QUIET_STALL_MS;
   const exitWaitMs = opts.exitWaitMs > 0 ? opts.exitWaitMs : EXIT_WAIT_MS;
   const initializeTimeoutMs = opts.initializeTimeoutMs > 0 ? opts.initializeTimeoutMs : INITIALIZE_TIMEOUT_MS;
   const restartFirstMs = opts.restartFirstMs > 0 ? opts.restartFirstMs : RESTART_FIRST_MS;
@@ -526,6 +548,56 @@ function createOpenCode(opts = {}) {
       });
     }).finally(() => { lookingUp = null; });
     return lookingUp;
+  }
+
+  /* OpenCode 2's record of its sessions (QUIET_STALL_MS): session id -> { busy, idleAt }, empty when it could not be
+     read. */
+  function sessionRecords(p) {
+    return new Promise((resolve) => {
+      const out = new Map();
+      const args = server.subcommandArgs(p.found.version, ['api', 'session.list', '--param', `limit=${RECORD_ROWS}`]);
+      execFile(p.found.path, args, { timeout: 30000, maxBuffer: 64 * 1024 * 1024, env: server.subcommandEnv(settings.env, baseEnv()), windowsHide: true }, (err, stdout) => {
+        if (err) { log(`reading OpenCode's record of its sessions failed: ${String(err.message).slice(0, 300)}`); resolve(out); return; }
+        try {
+          const v = JSON.parse(String(stdout));
+          for (const s of (v && Array.isArray(v.data) ? v.data : [])) {
+            if (!s || typeof s.id !== 'string' || !s.time || typeof s.time !== 'object') continue;
+            const busyAt = Number(s.time.busy) > 0 ? Number(s.time.busy) : 0;
+            const idleAt = Number(s.time.idle) > 0 ? Number(s.time.idle) : 0;
+            out.set(s.id, { busy: busyAt > idleAt, idleAt });
+          }
+        } catch (e) { log(`OpenCode's session.list was not JSON: ${e.message}`); }
+        resolve(out);
+      });
+    });
+  }
+  /* Looks at the busy conversations every quietCheckMs while there are any (QUIET_STALL_MS). */
+  let quietTimer = null;
+  let lookingQuiet = false;
+  function watchQuiet() {
+    if (quietTimer || disposed || suspended) return;
+    quietTimer = setInterval(() => { lookQuiet().catch((e) => log(`looking at the busy conversations failed: ${(e && e.message) || e}`)); }, quietCheckMs);
+    if (typeof quietTimer.unref === 'function') quietTimer.unref();
+  }
+  function unwatchQuiet() {
+    if (quietTimer) clearInterval(quietTimer);
+    quietTimer = null;
+  }
+  async function lookQuiet() {
+    if (lookingQuiet) return;
+    const busy = [...handles.values()].filter((x) => !x.disposed && busyHandle(x));
+    if (!busy.length || disposed || suspended) { unwatchQuiet(); return; }
+    lookingQuiet = true;
+    try {
+      for (const x of busy) x.checkBackground();
+      const p = proc;
+      if (!p || p.conn.closed || lineOf(p) < 2) return;
+      const quiet = busy.filter((x) => !x.disposed && busyHandle(x) && x.endsByRecord() && !x.waitsOnUser() && x.quietFor() >= quietStallMs);
+      if (!quiet.length) return;
+      const rows = await sessionRecords(p);
+      if (proc !== p) return;
+      for (const x of quiet) if (!x.disposed) x.takeRecord(rows);
+    } finally { lookingQuiet = false; }
   }
 
   /* ---------- the checkpoint a later host takes OpenCode on from ---------- */
@@ -1042,6 +1114,9 @@ function createOpenCode(opts = {}) {
       /* A turn OpenCode began on its own: { turnId, timer, afterText, tools, retrying }. */
       own: null,
       worksNow: () => pendingNow().length > 0,
+      /* When OpenCode last said something of the conversation, or its turn or a look at OpenCode's record began
+         (QUIET_STALL_MS). */
+      heardAt: now(),
       /* The shown config options as OpenCode last reported them, and values chosen here not yet sent. */
       config: [],
       pendingOptions: new Map(),
@@ -1100,7 +1175,7 @@ function createOpenCode(opts = {}) {
         if (ev.type === 'background' || ev.type === 'subagent') moved = true;
         for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
       }
-      if (moved) notePending();
+      if (moved) { notePending(); if (h.worksNow()) watchQuiet(); }
       if (evs.length && !h.running && !h.own) saveSoon();
     }
     /* What a later host needs to start the conversation again from here. */
@@ -1164,6 +1239,7 @@ function createOpenCode(opts = {}) {
       h.status = status;
       h.waitingTool = waitingTool;
       h.waitingKind = waitingKind;
+      if (status !== 'idle') { h.heardAt = now(); watchQuiet(); }
       fireChanged(id);
     }
     /* The status once an answer has come: waiting on the newest request still open, otherwise working or idle. */
@@ -1581,9 +1657,12 @@ function createOpenCode(opts = {}) {
           const choiceAt = h.choiceSeq;
           const conn = p.conn;
           const prompting = conn.request('session/prompt', { sessionId: id, prompt: item.prompt }, { timeoutMs: 0, onId: (rid) => { item.promptId = rid; h.turnFrom = conn.offset; } });
+          /* The answer the turn takes when OpenCode's record says it is over with none come (takeRecord()). */
+          const endedThere = new Promise((r) => { item.endAs = r; });
           save();
           let failed = null;
-          try { result = await Promise.race([prompting, item.givenUp]); } catch (e) { failed = e; result = undefined; }
+          try { result = await Promise.race([prompting, item.givenUp, endedThere]); } catch (e) { failed = e; result = undefined; }
+          item.endAs = null;
           if (!item.aborted && !item.began && await wentAway(p, result, failed)) {
             item.sent = false;
             item.promptId = undefined;
@@ -2121,8 +2200,10 @@ function createOpenCode(opts = {}) {
           h.running = item;
           setStatus('working');
           emit(m.begin(item.turnId, item.text, item.sentAt, item.model, item.effort, item.attachments, item.mode));
-          Promise.race([p.conn.expect(t.promptId, 'session/prompt'), givenUp]).then((result) => finish(item, p, result, undefined),
-            (e) => withProviderWords(foundNow(), id, e).then((x) => finish(item, p, undefined, x)))
+          /* As a turn begun here: the record may end it (takeRecord()). */
+          const endedThere = new Promise((r) => { item.endAs = r; });
+          Promise.race([p.conn.expect(t.promptId, 'session/prompt'), givenUp, endedThere]).then((result) => { item.endAs = null; return finish(item, p, result, undefined); },
+            (e) => { item.endAs = null; return withProviderWords(foundNow(), id, e).then((x) => finish(item, p, undefined, x)); })
             .then(() => drain());
           if (item.aborted) watchStop(item);
         } else {
@@ -2133,6 +2214,7 @@ function createOpenCode(opts = {}) {
         }
       },
       onUpdate(u) {
+        h.heardAt = now();
         if (u && u.sessionUpdate === 'config_option_update') noteConfig(u.configOptions);
         if (u && u.sessionUpdate === 'available_commands_update') {
           h.commandList = commandList(u.availableCommands);
@@ -2178,9 +2260,10 @@ function createOpenCode(opts = {}) {
       childUpdate(params) {
         const cid = typeof params.childSessionId === 'string' ? params.childSessionId : '';
         if (!cid || h.replay) return;
+        h.heardAt = now();
         let c = children.get(cid);
         if (!c) {
-          c = { title: '', status: 'running', mapper: mapper.createMapper({ now }), toolId: '' };
+          c = { title: '', status: 'running', mapper: mapper.createMapper({ now }), toolId: '', at: now() };
           children.set(cid, c);
         }
         if (typeof params.title === 'string' && params.title) c.title = params.title;
@@ -2193,6 +2276,32 @@ function createOpenCode(opts = {}) {
         } else if (params.type === 'update' && params.update) {
           for (const e of c.mapper.update(params.update)) if (CHILD_EVENTS.has(e.type)) emit([{ ...subagentEvent(cid, c), event: e }]);
         }
+      },
+      /* For the looks at the busy conversations (lookQuiet()): whether the record can end something of it (a turn or a
+         subagent; a command in the background is looked for by its process instead); whether it waits on the user; how
+         long OpenCode has said nothing of it; and OpenCode's record of its sessions, `rows` (sessionRecords()). */
+      endsByRecord: () => !!(h.running || h.own) || [...children.values()].some((c) => c.status === 'running'),
+      waitsOnUser: () => asks.size > 0 || questions.size > 0,
+      quietFor: () => now() - h.heardAt,
+      takeRecord(rows) {
+        if (asks.size || questions.size) return;
+        h.heardAt = now();
+        const over = (sid, from) => { const r = rows.get(sid); return !!r && !r.busy && r.idleAt >= (Number(from) || 0) - RECORD_SLACK_MS; };
+        if (h.own && over(id, h.own.at)) {
+          log(`OpenCode's record says the turn it began itself in ${id} is over, with no word of it here: it ends here`);
+          ownEnd();
+        }
+        const r = h.running;
+        if (r && r.sent && !r.aborted && typeof r.endAs === 'function' && over(id, r.sentAt)) {
+          log(`OpenCode's record says the turn of ${id} is over, with no answer to its prompt here: it ends here`);
+          r.endAs({ stopReason: 'end_turn' });
+        }
+        const ended = [...children].filter(([cid, c]) => c.status === 'running' && over(cid, c.at));
+        for (const [cid, c] of ended) {
+          log(`OpenCode's record says subagent ${cid} of ${id} is over, with no word of it here`);
+          c.status = 'done';
+        }
+        if (ended.length) emit(ended.map(([cid, c]) => subagentEvent(cid, c)));
       },
       processGone() {
         cancelAsks();
@@ -2968,6 +3077,7 @@ function createOpenCode(opts = {}) {
       if (idleTimer) clearTimeout(idleTimer);
       if (saveTimer) clearTimeout(saveTimer);
       if (restartTimer) clearTimeout(restartTimer);
+      unwatchQuiet();
       changed.clear();
       restartChanged.clear();
       const p = proc;
@@ -2988,6 +3098,7 @@ function createOpenCode(opts = {}) {
       disposed = true;
       if (idleTimer) clearTimeout(idleTimer);
       if (restartTimer) clearTimeout(restartTimer);
+      unwatchQuiet();
       changed.clear();
       userTimes.close();
       const p = proc;

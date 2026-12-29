@@ -26,8 +26,8 @@
  *
  * What a task may be is the host's to decide: it sends its prompt to a conversation the host finds, or to a new one in a
  * folder the user trusts, waits for the user's approval in Agent Tower before it ever runs, runs at most every five
- * minutes, ends after seven days unless expires_in_days says otherwise, and a conversation has at most five that may
- * still run. describe() puts the answer in the words the model is given.
+ * minutes, has no end unless expires_in_days gives one, and a conversation has at most five that may still run.
+ * describe() puts the answer in the words the model is given.
  *
  * The tools are offered only while the plugin's config.json says scheduleTools is true (on(), from Agent Tower's token
  * mode and its scheduled-tasks switch); request() refuses while it is not.
