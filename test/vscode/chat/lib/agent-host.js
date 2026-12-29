@@ -12,7 +12,9 @@
  * whole, each word once. Through both reloads one host process runs, and it holds the conversation once; the session
  * list has one row of it and the host's state file one entry. Restart Background Process with nothing busy asks nothing;
  * another host process takes over and the open page goes on with it, and Show Logs brings in the host's lines for the
- * message the page sent it, its length and not its words, and when the conversation took it. With the conversation's tab closed, after a
+ * message the page sent it, its length and not its words, and when the conversation took it. Restarted while a turn runs
+ * with a message held behind it, the command asks first, and afterwards the page shows nothing Queued and its message
+ * box holds that message's words again, this backend's program having stopped with the host. With the conversation's tab closed, after a
  * reload the same host still holds it once with no window on it, and the list still has one row of it besides Recently
  * closed. Last, Stop Background Conversations asks, names the conversation, and stops the host, and the window starts
  * no other by itself; nor does another window on the same home, opened and reloaded since, until a message sent there
@@ -30,6 +32,8 @@ const WORDS = Array.from({ length: 24 }, (_, i) => `w${i + 1}`);
 const SLOW = `Slowly: ${WORDS.join(' ')}`;
 const ASK = 'Use the question tool to ask me whether I prefer red or blue (two options).';
 const EDITOR = '#workbench\\.parts\\.editor';
+/* The message held behind a turn as Restart Background Process restarts the host (H3b3). */
+const RESTART_HELD = 'Say: held across the restart';
 
 /* The processes that run src/agent-host/main.js for the folder `base`: [{ pid, args }]. */
 function hostProcesses(base) {
@@ -253,6 +257,32 @@ async function run(t) {
     expect: `The Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding ${key.slice(0, 16)}…, and only lines naming that conversation, each with a time and [info]. Among them, one ending "message … from a window, 22 characters" and, after it, one ending "the conversation took a message (sent) … ms after it was handed". No line shows the words "after the restart".` });
   await filter.fill('').catch(() => {});
   await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
+
+  // H3b3. Restart Background Process while a turn runs with a message held behind it: the command asks first, and
+  //       once another host process runs, the page shows nothing Queued and its message box holds the message's words
+  //       again: this backend's program stops with the host that goes, and nothing sends the message.
+  const shownDialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
+  if (f) {
+    await f.fill('#input', 'Wait 60 seconds, then reply with only the word restartheld.');
+    await f.press('#input', 'Enter');
+  }
+  const waits = f ? await until(() => f.evaluate(() => document.body.dataset.status === 'working' || null).catch(() => null), 20000) : null;
+  if (f && waits) {
+    await f.fill('#input', RESTART_HELD);
+    await f.press('#input', 'Enter');
+  }
+  const queuedThen = f && waits ? await until(() => f.evaluate(() => document.querySelectorAll('.queued-state').length > 0 || null).catch(() => null), 20000) : null;
+  check(!!queuedThen, 'a message sent while a turn runs is shown Queued behind it');
+  const hostThen = hostProcesses(base);
+  call('return vscode.commands.executeCommand("agentTower.chat.restartBackgroundHost");', undefined, 60000).catch(() => {});
+  const askedRestart = await until(async () => { const x = await shownDialog(); return /Restart the background process/.test(x) ? x : null; }, 15000);
+  await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Restart$/ }).first().click().catch(() => {});
+  const newHost = await until(() => { const now = hostProcesses(base); return now.length === 1 && hostThen.length === 1 && now[0].pid !== hostThen[0].pid ? now : null; }, 30000);
+  const heldNow = () => (f ? f.evaluate(() => ({ queued: document.querySelectorAll('.queued-state').length, input: document.getElementById('input').value })).catch(() => null) : Promise.resolve(null));
+  const backInBox = await until(async () => { const s = await heldNow(); return s && s.queued === 0 && s.input.includes(RESTART_HELD) ? s : null; }, 20000);
+  check(!!askedRestart && !!newHost && !!backInBox, 'Restart Background Process asks first while that turn runs; after it, the page shows nothing Queued, and its message box holds the held message\'s words again',
+    { askedRestart, hosts: hostProcesses(base), page: await heldNow() });
+  if (f) await f.fill('#input', '').catch(() => {});
 
   // H3c. Its tab closed and the window reloaded: the host still holds it once and no window shows it, and the list
   //      has one row of it besides Recently closed.
