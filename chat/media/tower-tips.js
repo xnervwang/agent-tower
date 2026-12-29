@@ -320,6 +320,10 @@
       en: ['A model can ask to run a script; you read all of it to approve.'],
       zh: ['模型能申请定时跑一个脚本；整份脚本给你看过、你批准了才会跑。'],
       'zh-tw': ['模型能申請定時執行一個腳本；整份腳本給你看過、你核准了才會執行。'] }),
+    tip('scheduled-fold', 'scheduled-tasks-manage.md#fold-a-folders-tasks', ['scheduledTasks'], {
+      en: ['Click a folder\'s name in Scheduled tasks to fold its tasks away.'],
+      zh: ['在 Scheduled tasks 里点文件夹名，把它的任务折叠起来。'],
+      'zh-tw': ['在 Scheduled tasks 裡點資料夾名稱，把它的任務摺疊起來。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
