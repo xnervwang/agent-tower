@@ -294,12 +294,13 @@ function create(opts = {}) {
       const label = `${Number(task.number) > 0 ? `#${task.number} ` : ''}"${String(task.name || '').slice(0, 100)}"`;
       const word = String(doc.reason || '').split(':')[0].trim();
       const detail = String(doc.reason || '').split(':').slice(1).join(':').trim();
-      /* One that wakes a conversation: a result given up, or the first failure no longer sent for being the same. */
-      if (task.target.kind === 'conversation') {
+      /* One that wakes a conversation, or a new one each time: a result given up, or the first failure no longer sent for
+         being the same. */
+      if (task.target.kind === 'conversation' || task.target.kind === 'new') {
         const w = doc.wake && typeof doc.wake === 'object' ? doc.wake : null;
         const prev = before.filter((r) => r.wake && typeof r.wake === 'object' && r.wake.state !== 'none').pop();
         const was = prev ? prev.wake.state : '';
-        const title = `"${String(task.target.title || 'its conversation').slice(0, 100)}"`;
+        const title = task.target.kind === 'new' ? `a new ${task.target.temporary === true ? 'temporary ' : ''}conversation` : `"${String(task.target.title || 'its conversation').slice(0, 100)}"`;
         const why = w ? String(w.reason || '').split(':').slice(1).join(':').trim() : '';
         if (w && w.state === 'given-up' && was !== 'given-up') text = `The result of scheduled task ${label} did not reach ${title}: ${why || 'it could not be delivered'}.`;
         else if (w && w.state === 'suppressed' && was !== 'suppressed') text = `Scheduled task ${label} failed again with the same result, so it no longer wakes ${title} until the result changes.`;
@@ -369,6 +370,11 @@ function create(opts = {}) {
       }
       return '';
     }
+    /* The permission a command task that wakes new conversations keeps: none recorded yet, and whether the user confirmed
+       that they run every tool unasked. */
+    const freshPermission = (given) => Object.assign({ recorded: '' }, given && given.unasked === true ? { unasked: true } : {});
+    /* Whether two targets of a new conversation start the same one: agent, folder, settings and being temporary. */
+    const sameNew = (x, y) => JSON.stringify([x.engine, x.cwd, x.settings || null, x.temporary === true]) === JSON.stringify([y.engine, y.cwd, y.settings || null, y.temporary === true]);
     /* Why a command task in folder `cwd` is not made or changed so, or '': its folder is not trusted. */
     function commandFault(cwd) {
       const tr = cwd && path.isAbsolute(cwd) ? safe(() => trustOf(cwd)) : null;
@@ -396,6 +402,13 @@ function create(opts = {}) {
           const p = await wakePermission(t, src.permission);
           if (p.refused) return p;
           task.permission = p.permission;
+        }
+        /* One that wakes a new conversation each time is held to what a new one is, as a task that starts one is; the
+           task's folder stays its command's. */
+        if (src.target && src.target.kind === 'new') {
+          const nw = newFault(src.target, src.permission);
+          if (nw) return { refused: nw };
+          task.permission = freshPermission(src.permission);
         }
         return Object.assign({}, a, { task });
       }
@@ -440,6 +453,15 @@ function create(opts = {}) {
           const p = await wakePermission(t || was, patch.permission);
           if (p.refused) return p;
           next.permission = p.permission;
+        }
+        /* One that comes to wake new conversations, or new ones of other settings, is held to what a new one is, and takes
+           the mode the next one finds. */
+        const nt = 'target' in patch ? patch.target : before.target;
+        const wasNew = before.target && before.target.kind === 'new' ? before.target : null;
+        if (nt && nt.kind === 'new' && ('target' in patch || 'permission' in patch)) {
+          const nw = newFault(nt, 'permission' in patch ? patch.permission : before.permission);
+          if (nw) return { refused: nw };
+          if ('target' in patch && !(wasNew && sameNew(wasNew, nt))) next.permission = freshPermission(patch.permission);
         }
         return Object.assign({}, a, { patch: next });
       }

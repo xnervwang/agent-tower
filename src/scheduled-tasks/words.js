@@ -423,7 +423,8 @@ function wakeRowText(item) {
   const runs = item && Array.isArray(item.lastRuns) ? item.lastRuns : [];
   const last = runs.find((r) => r && r.wake && typeof r.wake === 'object' && r.wake.state !== 'none');
   if (last && last.wake.state === 'given-up') return { text: 'Result not delivered', tone: 'bad' };
-  if (last && last.wake.state === 'suppressed') return { text: 'The same failure no longer wakes the conversation until the result changes', tone: 'warn' };
+  const whom = item && item.task && item.task.target && item.task.target.kind === 'new' ? 'a new conversation' : 'the conversation';
+  if (last && last.wake.state === 'suppressed') return { text: `The same failure no longer wakes ${whom} until the result changes`, tone: 'warn' };
   return null;
 }
 

@@ -129,8 +129,11 @@ const OPEN_LOG = 'Open Log';
    turn has ended. */
 const TEMP_SETTING = 'agentTower.temporaryConversations.deleteAfterMinutes';
 /* What Delete says of a task whose new conversations are temporary (src/agent-host/schedule-temps.js taskDeleted). */
-const TEMP_DELETE_TEXT = 'It stops running. Its temporary conversations are deleted now, except one still in its turn, which is deleted when that turn ends. '
+/* What becomes of the conversations a task started, once it is deleted: temporary ones, and the others. */
+const TEMP_GONE_TEXT = 'Its temporary conversations are deleted now, except one still in its turn, which is deleted when that turn ends. '
   + 'One you opened from a run is deleted after you close it, like any other temporary conversation, unless you keep it.';
+const ARCHIVED_TEXT = 'Each conversation it started is archived once nothing is running in it. You can find them under Archived in the Conversations list.';
+const TEMP_DELETE_TEXT = `It stops running. ${TEMP_GONE_TEXT}`;
 /* The days a one-time task stays once it has run or was missed; 0 keeps them. */
 const REMOVE_SETTING = viewPart.REMOVE_SETTING;
 const REMOVE_DAYS = 3;
@@ -140,6 +143,9 @@ const UNASKED_TEXT = 'Its new conversations run every tool without asking: with 
 /* The same for a command whose result wakes a conversation that runs every tool without asking. */
 const WAKE_UNASKED_TEXT = 'The conversation it wakes runs every tool without asking: what the command prints goes to its agent, and can steer what the agent '
   + 'does with nobody watching. Make the task only if you trust that output.';
+/* And for one whose result starts new conversations that do. */
+const WAKE_NEW_UNASKED_TEXT = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files '
+  + 'and reaches the network as it sees fit, and what the command prints goes to it and can steer what it does. Make the task only if that is what you want.';
 const POLL_MS = 30000;
 const SHOW = 'Show Scheduled Tasks';
 /* The user's answer about the entry that starts the host while VS Code is closed: true, false, or none yet. */
@@ -266,15 +272,18 @@ function create(deps) {
   const confirmUnasked = async (task) => {
     const yes = 'Create Anyway';
     const command = !!task && task.kind === 'command';
-    const pick = await vscode.window.showWarningMessage(command ? `"${String(task.name || 'This task')}" wakes a conversation that runs without asking`
-      : `"${String((task && task.name) || 'This task')}" runs its conversations without asking`, { modal: true, detail: command ? WAKE_UNASKED_TEXT : UNASKED_TEXT }, command ? 'Save Anyway' : yes);
+    const fresh = command && !!task.target && task.target.kind === 'new';
+    const name = `"${String((task && task.name) || 'This task')}"`;
+    const pick = await vscode.window.showWarningMessage(fresh ? `${name} wakes new conversations that run without asking` : command ? `${name} wakes a conversation that runs without asking`
+      : `${name} runs its conversations without asking`, { modal: true, detail: fresh ? WAKE_NEW_UNASKED_TEXT : command ? WAKE_UNASKED_TEXT : UNASKED_TEXT }, command ? 'Save Anyway' : yes);
     if (command) return pick === 'Save Anyway';
     return pick === yes;
   };
   const forms = formPart.createForms({ vscode, client: { create: (t) => ask().create(t), update: (...a) => ask().update(...a) },
     choices: () => formPart.choicesOf(allRows(), { folders: folders(), engineOf }), readerZone, now, say,
     newOn: () => on() && newOn(), tempMinutes, folders: newFolders, commandsOn: commandsOffered,
-    wakeOn: () => commandsOffered() && Array.isArray(list.wakes) && list.wakes.includes('conversation'), platform, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
+    wakeOn: () => commandsOffered() && Array.isArray(list.wakes) && list.wakes.includes('conversation'),
+    wakeNewOn: () => commandsOffered() && on() && newOn() && Array.isArray(list.wakes) && list.wakes.includes('new'), platform, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
     newAgentsValue: () => vscode.workspace.getConfiguration('agentTower.sessions').get('newConversationAgents', {}),
     newBarAgent: () => (deps.newAgent ? engineOf(deps.newAgent()) : ''),
     missingAgents: () => (deps.missingAgents ? deps.missingAgents() : []),
@@ -605,9 +614,11 @@ function create(deps) {
       const starts = item.task.target && item.task.target.kind === 'new';
       const temp = starts && item.task.target.temporary === true;
       const command = item.task.kind === 'command';
+      /* A command that wakes a new conversation each time says what becomes of those as well. */
+      const theirs = temp ? ` ${TEMP_GONE_TEXT}` : starts ? ` ${ARCHIVED_TEXT}` : '';
       const pick = await vscode.window.showWarningMessage(`Delete the scheduled task ${name}?`, { modal: true,
-        detail: command ? (item.running === true ? `${COMMAND_DELETE_TEXT} ${COMMAND_RUNNING_TEXT}` : COMMAND_DELETE_TEXT)
-          : temp ? TEMP_DELETE_TEXT : starts ? 'It stops running. Each conversation it started is archived once nothing is running in it. You can find them under Archived in the Conversations list.'
+        detail: command ? `${COMMAND_DELETE_TEXT}${theirs}${item.running === true ? ` ${COMMAND_RUNNING_TEXT}` : ''}`
+          : temp ? TEMP_DELETE_TEXT : starts ? `It stops running. ${ARCHIVED_TEXT}`
             : 'It stops running. Its conversation stays as it is.' }, yes);
       if (pick !== yes) return;
       r = await ask().remove(item.task.id);
@@ -619,7 +630,7 @@ function create(deps) {
       const st = item.state || {};
       if (item.task.target && item.task.target.kind === 'new' && st.pausedReason === 'permission-widened') {
         const yes = 'Resume';
-        const pick = await vscode.window.showWarningMessage(`Resume ${name}?`, { modal: true, detail: `Its last new conversation started with more allowed without asking than before. ${UNASKED_TEXT}` }, yes);
+        const pick = await vscode.window.showWarningMessage(`Resume ${name}?`, { modal: true, detail: `Its last new conversation started with more allowed without asking than before. ${item.task.kind === 'command' ? WAKE_NEW_UNASKED_TEXT : UNASKED_TEXT}` }, yes);
         if (pick !== yes) return;
         const u = await ask().update(item.task.id, item.task.revision, { permission: { recorded: '', unasked: true } });
         if (u && u.refused) { noticeTime.warning(vscode, `${name} was not resumed: ${require('./words').reasonText(u.refused)}.`); await refresh(); return; }
@@ -781,4 +792,4 @@ function readerZoneOf({ file = path.join(require('../../chat/src/paths').plansDi
   try { const z = memo && memo.get(key, ''); return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
 }
 
-module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, CMD_SETTING, COMMAND_DELETE_TEXT, COMMAND_RUNNING_TEXT, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };
+module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, CMD_SETTING, COMMAND_DELETE_TEXT, COMMAND_RUNNING_TEXT, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, WAKE_UNASKED_TEXT, WAKE_NEW_UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };

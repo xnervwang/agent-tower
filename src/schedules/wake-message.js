@@ -20,7 +20,9 @@
  * first, up to SHOWN of them, then how many earlier ones there were, and the tail of the newest alone.
  *
  *   payloadOf(task, doc, { platform })  { revision, target, name, note, at, when, phrase, span, line, cwd, error, log,
- *                                       bytes, tail, cut, resultKey }
+ *                                       bytes, tail, cut, resultKey }, `target` targetIdOf() the task's target
+ *   targetIdOf(target)                  what a wake goes to: an existing conversation's key; for a new conversation each
+ *                                       time, its agent, folder and whether it is temporary ("new:codex:/w/proj:temp")
  *   phraseOf(doc, task, platform)       how the run ended, as the message says it: "failed: exit code 2"
  *   resultKeyOf(doc)                    the run's result, exit code (or signal, or reason's word) and a hash of its tail
  *   messageOf(items)                    the message after the first line, for items [{ payload, logGone }], oldest first
@@ -103,6 +105,13 @@ function resultKeyOf(doc) {
   return `${String((doc && doc.outcome) || '')}:${how}:${hash}`;
 }
 
+/* What a wake of target `target` goes to, by which a wake made for one target is told from one for another. */
+function targetIdOf(target) {
+  const t = target && typeof target === 'object' ? target : {};
+  if (t.kind === 'new') return `new:${String(t.engine || '')}:${String(t.cwd || '')}${t.temporary === true ? ':temp' : ''}`;
+  return String(t.key || '');
+}
+
 /* The fixed part of run `doc`'s result, for the message that wakes task `task`'s conversation. */
 function payloadOf(task, doc, { platform = process.platform } = {}) {
   const c = doc && doc.command && typeof doc.command === 'object' ? doc.command : {};
@@ -111,7 +120,7 @@ function payloadOf(task, doc, { platform = process.platform } = {}) {
   const error = ['cannot-start', 'env-failed', 'registry-failed'].includes(word) ? redact(detailOf(doc.reason)).slice(0, 1000) : '';
   return {
     revision: Number(task.revision) || 0,
-    target: String((task.target && task.target.key) || ''),
+    target: targetIdOf(task.target),
     name: String(task.name || ''),
     note: String(task.prompt || ''),
     at,
@@ -177,4 +186,4 @@ function messageOf(items) {
   return parts.join('\n');
 }
 
-module.exports = { payloadOf, phraseOf, resultKeyOf, messageOf, fence, whenText, spanText, SHOWN };
+module.exports = { payloadOf, phraseOf, resultKeyOf, messageOf, fence, whenText, spanText, targetIdOf, SHOWN };

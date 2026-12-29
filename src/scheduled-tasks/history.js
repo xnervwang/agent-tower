@@ -53,10 +53,14 @@ function pageModel(answer, { now = Date.now(), name = '', number = 0, sendsTo = 
   const a = answer && typeof answer === 'object' ? answer : null;
   const task = a && a.task && typeof a.task === 'object' ? a.task : null;
   const named = String((task && task.name) || name || '').trim() || 'Untitled task';
+  /* A command that wakes a new conversation each time: `sendsTo` says where it starts, and its runs name it so. */
+  const wakesNew = !!task && task.kind === 'command' && !!task.target && task.target.kind === 'new';
+  const where = String(sendsTo || '') || (wakesNew ? viewPart.targetText(task.target) : '');
   const base = { name: named, number: a && Number.isInteger(a.number) ? numbered(a.number) : numbered(number), sendsTo: String(sendsTo || ''), page: 1, pages: 1, total: 0, newer: 0, rows: [],
     taskId: task ? String(task.id || '') : '', runs: task && task.kind === 'command' && task.command ? String(task.command.line || '') : '',
     /* Whom a command wakes, and when. */
-    wakes: task && task.kind === 'command' && task.target && task.target.kind === 'conversation' ? `${String(sendsTo || '') || viewPart.conversationName(task.target)}, ${words.wakeWhenText(task.wake && task.wake.when)}` : '' };
+    wakes: wakesNew ? `${where.charAt(0).toLowerCase()}${where.slice(1)}, ${words.wakeWhenText(task.wake && task.wake.when)}`
+      : task && task.kind === 'command' && task.target && task.target.kind === 'conversation' ? `${String(sendsTo || '') || viewPart.conversationName(task.target)}, ${words.wakeWhenText(task.wake && task.wake.when)}` : '' };
   if (!a) return Object.assign(base, { state: 'loading', text: 'Reading the runs…' });
   if (!Array.isArray(a.rows)) {
     if (a.gone) return Object.assign(base, { state: 'gone', text: 'The background process is not running, so the runs cannot be read. It starts when a conversation opens.' });
@@ -66,7 +70,7 @@ function pageModel(answer, { now = Date.now(), name = '', number = 0, sendsTo = 
   }
   const pages = Math.max(1, Number(a.pages) || 1);
   return Object.assign(base, { state: 'ok', text: '', page: Math.min(pages, Math.max(1, Number(a.page) || 1)), pages, total: Number(a.anchor) || Number(a.total) || 0,
-    newer: Math.max(0, Number(a.newer) || 0), rows: a.rows.filter((r) => r && typeof r === 'object').map((r) => viewPart.runOf(r, task || {}, now, String(sendsTo || ''))) });
+    newer: Math.max(0, Number(a.newer) || 0), rows: a.rows.filter((r) => r && typeof r === 'object').map((r) => viewPart.runOf(r, task || {}, now, wakesNew ? '' : String(sendsTo || ''))) });
 }
 
 function pageHtml(m) {
