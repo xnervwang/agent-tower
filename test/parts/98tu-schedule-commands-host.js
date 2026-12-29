@@ -24,6 +24,9 @@ module.exports = async ({ eq, tmp }) => {
   const C = require(path.join(__dirname, '..', '..', 'src', 'agent-host', 'schedule-commands.js'));
   const { createStore, writeJson, readJson } = require(path.join(__dirname, '..', '..', 'src', 'schedules', 'store.js'));
   const flush = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r)); };
+  /* Until run() of `s` has started its keeper: it reads the files the command names first (src/schedules/file-hash.js),
+     whose reads end as the file system answers, not in a number of turns; at most 10 seconds. */
+  const started = async (s) => { const end = Date.now() + 10e3; while (!s.spawned.length && Date.now() < end) await new Promise((r) => setImmediate(r)); await flush(); };
   function fakeClock(start = 1e12) {
     let t = start, seq = 0;
     const timers = new Map();
@@ -138,7 +141,7 @@ module.exports = async ({ eq, tmp }) => {
   {
     const s = setup();
     const p = s.cmds.run(s.task, s.run);
-    await flush();
+    await started(s);
     const sp = s.spawned[0];
     const spec = sp.spec();
     const own = readJson(path.join(s.dir, 'owner.json'));
@@ -156,7 +159,7 @@ module.exports = async ({ eq, tmp }) => {
   {
     const s = setup({ groupAlive: () => true });
     const p = s.cmds.run(s.task, s.run);
-    await flush();
+    await started(s);
     const sp = s.spawned[0];
     writeJson(path.join(s.dir, 'keeper.json'), { format: 1, runId: s.runId, pid: sp.pid, procStart: `s${sp.pid}`, childPid: 7000, pgid: 7000, childStart: 's7000' });
     s.live.delete(sp.pid);
@@ -168,7 +171,7 @@ module.exports = async ({ eq, tmp }) => {
   {
     const s = setup({ groupAlive: () => true, alive: (p, st) => (p === 7000 ? st === null || st === 'someone-else' : false) });
     const p = s.cmds.run(s.task, s.run);
-    await flush();
+    await started(s);
     writeJson(path.join(s.dir, 'keeper.json'), { format: 1, runId: s.runId, pid: s.spawned[0].pid, childPid: 7000, pgid: 7000, childStart: 's7000' });
     await s.clock.advance(11000);
     await p;
@@ -177,7 +180,7 @@ module.exports = async ({ eq, tmp }) => {
   {
     const s = setup({ groupAlive: () => true, alive: () => false });
     const p = s.cmds.run(s.task, s.run);
-    await flush();
+    await started(s);
     writeJson(path.join(s.dir, 'keeper.json'), { format: 1, runId: s.runId, pid: s.spawned[0].pid, childPid: 7000, pgid: 7000, childStart: 's7000' });
     await s.clock.advance(11000);
     await p;
@@ -187,7 +190,7 @@ module.exports = async ({ eq, tmp }) => {
     const s = setup({ platform: 'win32', alive: () => false, task: { command: { line: 'dir', cwd: tmp('cmd-win'), timeoutMinutes: 30 } } });
     s.task.trust = { trusted: true, realPath: s.task.command.cwd, at: 1 };
     const p = s.cmds.run(s.task, s.run);
-    await flush();
+    await started(s);
     writeJson(path.join(s.dir, 'keeper.json'), { format: 1, runId: s.runId, pid: s.spawned[0].pid, childPid: 7000 });
     await s.clock.advance(11000);
     const r = await p;
@@ -196,7 +199,7 @@ module.exports = async ({ eq, tmp }) => {
   {
     const s = setup();
     const p = s.cmds.run(s.task, s.run);
-    await flush();
+    await started(s);
     const own = readJson(path.join(s.dir, 'owner.json'));
     writeJson(path.join(s.dir, 'owner.json'), Object.assign({}, own, { pid: 999, gen: 2 }));
     await s.clock.advance(6000);
@@ -205,7 +208,7 @@ module.exports = async ({ eq, tmp }) => {
   {
     const s = setup();
     const p = s.cmds.run(s.task, s.run);
-    await flush();
+    await started(s);
     const sp = s.spawned[0];
     writeJson(path.join(s.dir, 'keeper.json'), { format: 1, runId: s.runId, pid: sp.pid, procStart: `s${sp.pid}` });
     writeJson(path.join(s.dir, 'beat.json'), { runId: s.runId, at: s.clock.now(), activeMs: 5, bytes: 3 });
@@ -277,7 +280,7 @@ module.exports = async ({ eq, tmp }) => {
   {
     const s = setup();
     const p = s.cmds.run(s.task, s.run);
-    await flush();
+    await started(s);
     eq([s.cmds.stop(s.task.id, 'stop-run'), readJson(path.join(s.dir, 'stop.json')).reason, s.cmds.stop(s.task.id, 'explode'), s.cmds.stop('ffffffffffff', 'delete')], [s.runId, 'stop-run', '', ''],
       'a stop is written for the run watched, for a reason it knows');
     s.result({ stopped: 'stop-run' });

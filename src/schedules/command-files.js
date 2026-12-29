@@ -15,17 +15,19 @@
  *                    the regular files the line names: each simple command's program, found through PATH (and PATHEXT on
  *                    Windows) when its name has no folder in it, and each other word that is the path of a file,
  *                    relative to `cwd`, `~` the home folder; each once, by its real path
- *   fingerprintOf(files)  [{ path, real, size, sha256 }], the SHA-256 of a file up to HASH_MAX, its size and change time
- *                    in place of it for a larger one
+ *   fingerprintOf(files, { known })   a Promise of [{ path, real, size, sha256, stamp }], the SHA-256 of a file up to
+ *                    HASH_MAX, its size and change time in place of it for a larger one, a size of -1 for one that is
+ *                    not there; read as file-hash.js reads a command's files, in chunks between turns of the event loop,
+ *                    a file whose identity (stamp) is that of a `known` entry { real, stamp, sha256 } keeping its hash
  *   sameFingerprint(a, b)  whether two fingerprints name the same files with the same contents
  *
  * No editor API here.
  */
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { realPath } = require('../folders');
+const fileHash = require('./file-hash');
 
 const HASH_MAX = 16 * 1024 * 1024;
 const OPERATORS = /^(?:;|&&|\|\||\||&|\(|\)|<|>|>>|<&|>&|2>|2>>|2>&1|&>)$/;
@@ -82,15 +84,17 @@ function filesOf(line, { cwd = process.cwd(), env = process.env, platform = proc
   return [...out.values()];
 }
 
-function fingerprintOf(files) {
-  return (Array.isArray(files) ? files : []).map((f) => {
-    let st = null;
-    try { st = fs.statSync(f.real || f.path); } catch (_) { return { path: f.path, real: f.real || f.path, size: -1, sha256: '' }; }
-    if (st.size > HASH_MAX) return { path: f.path, real: f.real || f.path, size: st.size, mtimeMs: st.mtimeMs, sha256: '' };
-    let sha256 = '';
-    try { sha256 = crypto.createHash('sha256').update(fs.readFileSync(f.real || f.path)).digest('hex'); } catch (_) { sha256 = ''; }
-    return { path: f.path, real: f.real || f.path, size: st.size, sha256 };
-  });
+async function fingerprintOf(files, { known } = {}) {
+  const k = fileHash.knownOf(known);
+  const out = [];
+  for (const f of Array.isArray(files) ? files : []) {
+    const real = f.real || f.path;
+    let r;
+    try { r = await fileHash.hashFile(real, { max: HASH_MAX, known: k }); } catch (_) { out.push({ path: f.path, real, size: -1, sha256: '' }); continue; }
+    if (r.why === 'too-large') { out.push({ path: f.path, real, size: r.size, mtimeMs: r.mtimeMs, sha256: '', stamp: r.stamp }); continue; }
+    out.push({ path: f.path, real, size: r.size, sha256: r.why ? '' : r.sha256, ...(r.why ? {} : { stamp: r.stamp }) });
+  }
+  return out;
 }
 
 const keyOf = (fp) => JSON.stringify((Array.isArray(fp) ? fp : []).map((f) => [f.real, f.size, f.sha256 || '', f.sha256 ? 0 : f.mtimeMs || 0]).sort());

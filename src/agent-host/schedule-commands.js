@@ -203,10 +203,15 @@ function createCommands(deps = {}) {
     if (e.error) return { refused: e.error };
     return modelCommand.proposalOf(command, { platform, env: e.env, envFrom: e.from });
   }
-  /* The hashes of model commands' files this host read, with the identity each file had then, by real path: a file whose
-     identity is still one of these, or the one its approval took, is not read again (model-command.js fingerprintOf). */
+  /* The hashes of commands' files this host read, with the identity each file had then, by real path: a file whose
+     identity is still one of these, or the one its approval or the run before took, is not read again
+     (src/schedules/file-hash.js). */
   const hashes = new Map();
   const HASHES_MAX = 1000;
+  const remember = (entries) => {
+    if (hashes.size > HASHES_MAX) hashes.clear();
+    for (const x of entries || []) if (x && x.stamp && x.sha256) hashes.set(x.real, { real: x.real, stamp: x.stamp, sha256: x.sha256 });
+  };
   /* For a model's command `t`, how its files differ from those its approval named, '' when they do not, `program` and
      `args` what it runs; for another, null. A Promise, the files read in chunks between turns of the event loop. */
   async function filesNow(task) {
@@ -218,10 +223,7 @@ function createCommands(deps = {}) {
     const files = modelCommand.filesOf(t.program, shape.args, t.cwd, { platform });
     const known = [...was, ...files.map((real) => hashes.get(real)).filter(Boolean)];
     const f = await modelCommand.fingerprintOf(files, { platform, known });
-    if (!f.refused) {
-      if (hashes.size > HASHES_MAX) hashes.clear();
-      for (const x of f.fingerprint) if (x.stamp && x.sha256) hashes.set(x.real, { real: x.real, stamp: x.stamp, sha256: x.sha256 });
-    }
+    if (!f.refused) remember(f.fingerprint);
     if (f.refused) return { change: String(f.refused).replace(/^command-files: /, ''), program: t.program, args: shape.args };
     return { change: modelCommand.changeOf(was, f.fingerprint), program: t.program, args: shape.args, fingerprint: f.fingerprint };
   }
@@ -348,7 +350,14 @@ function createCommands(deps = {}) {
     if (held && held.change) return { outcome: 'skipped', reason: `script-changed: ${held.change}`.slice(0, 300) };
     let fingerprint = null;
     if (held) fingerprint = held.fingerprint.map((f) => ({ path: f.real, real: f.real, size: f.size, sha256: f.sha256 }));
-    else { try { fingerprint = commandFiles.fingerprintOf(commandFiles.filesOf(t.line, { cwd, env: e.env, platform })); } catch (_) { fingerprint = null; } }
+    else {
+      try {
+        const files = commandFiles.filesOf(t.line, { cwd, env: e.env, platform });
+        const known = [...(Array.isArray(run.previousFingerprint) ? run.previousFingerprint : []), ...files.map((x) => hashes.get(x.real)).filter(Boolean)];
+        fingerprint = await commandFiles.fingerprintOf(files, { known });
+        remember(fingerprint);
+      } catch (_) { fingerprint = null; }
+    }
     const fp = fingerprint ? { files: fingerprint, changed: !!run.previousFingerprint && !commandFiles.sameFingerprint(run.previousFingerprint, fingerprint) } : null;
     Object.assign(owner, { kind: 'command', nonce: crypto.randomBytes(12).toString('hex'), gen: 1, log, env: e.source });
     store.heartbeat(task.id, owner);

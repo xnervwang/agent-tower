@@ -56,9 +56,9 @@ module.exports = async ({ eq, tmp }) => {
     fs.writeFileSync(path.join(dir, 'conf.ini'), 'a=1\n');
     const files = F.filesOf('tool --config=conf.ini ./check.sh missing.txt | ./check.sh', { cwd: dir, env: { PATH: bin }, platform: 'linux', home: dir });
     eq(files.map((f) => path.relative(dir, f.path)).sort(), ['bin/tool', 'check.sh', 'conf.ini'], 'the program through PATH and the files the words name, each once');
-    const a = F.fingerprintOf(files);
-    eq([a.every((f) => /^[0-9a-f]{64}$/.test(f.sha256)), F.sameFingerprint(a, F.fingerprintOf(files))], [true, true], 'each file\'s content is hashed, and the same files give the same fingerprint');
+    const a = await F.fingerprintOf(files);
+    eq([a.every((f) => /^[0-9a-f]{64}$/.test(f.sha256)), F.sameFingerprint(a, await F.fingerprintOf(files))], [true, true], 'each file\'s content is hashed, and the same files give the same fingerprint');
     fs.writeFileSync(path.join(dir, 'check.sh'), 'echo changed\n');
-    eq(F.sameFingerprint(a, F.fingerprintOf(files)), false, 'a change of content is told');
+    eq(F.sameFingerprint(a, await F.fingerprintOf(files)), false, 'a change of content is told');
   }
 };
