@@ -3355,19 +3355,23 @@ async function main() {
             await shot('17a-rewind-menu', { features: ['rewind menu'],
               expect: 'Under the user message "Use the write tool to create a file named rewind-me.txt…" its Fork or rewind menu is open: Rewind to here, then Rewind session to here, with Fork session from here and a line over them where the conversation forks from a message.',
               part: '#workbench\\.parts\\.editor' });
+            /* When each file was last written: listing them must not write them, as a staging and its undoing would. */
+            const written = () => [rewound, notes].map((f) => { try { return fs.statSync(f).mtimeMs; } catch (_) { return null; } });
+            const writtenBefore = written();
             await pickRow('rewind');
             const asking = await until(dialog, 30000);
             const choices = asking ? await askedChoices() : [];
-            const midway = { rewound: read(rewound), notes: read(notes) };
-            check(!!asking && /^Rewind/.test(asking) && JSON.stringify(choices) === '["Code and conversation (picked)","Conversation only"]' && /across 2 files/.test(asking) && /rewind-me\.txt/.test(asking) && /notes\.txt/.test(asking),
+            const midway = { rewound: read(rewound), notes: read(notes), written: written(), writtenBefore };
+            check(!!asking && /^Rewind/.test(asking) && JSON.stringify(choices) === '["Code and conversation (picked)","Conversation only"]' && /2 files will go back to how they were before this message/.test(asking) && /rewind-me\.txt/.test(asking) && /notes\.txt/.test(asking),
               'Rewind to here asks first, with the choices Code and conversation (picked) and Conversation only, listing the files that go back', { asking, choices, midway });
-            check(asTheTurnLeftThem(), 'while it asks the files stay as the turn left them', midway);
+            check(asTheTurnLeftThem() && JSON.stringify(midway.written) === JSON.stringify(writtenBefore), 'while it asks nothing writes the files: they are as the turn left them, last written when it wrote them', midway);
             await shot('17-rewind-confirm', { features: ['rewind confirmation'],
-              expect: 'A raised box at the top of the chat page, over the log: "Rewind" in bold and the message it is about quoted under it; a list of two choices, "Code and conversation" (picked, with a check) and "Conversation only", each with its words under it; then a block saying how many lines will be removed and added across 2 files, listing rewind-me.txt and notes.txt and saying that these files are replaced or deleted; then the numbered rows 1 Rewind (filled) and 2 Cancel.' });
+              expect: 'A raised box at the top of the chat page, over the log: "Rewind" in bold and the message it is about quoted under it; a list of two choices, "Code and conversation" (picked, with a check) and "Conversation only", each with its words under it; then the line "2 files will go back to how they were before this message:", rewind-me.txt and notes.txt in a block under it, and a warning that these files are replaced or deleted; then the numbered rows 1 Rewind (filled) and 2 Cancel.' });
             if (asking) await clickDialog('Cancel');
             const closed = await until(async () => !(await dialog()), 10000);
             const stillThere = await chat.evaluate((t) => [...document.querySelectorAll('#log .msg.user .bubble')].some((b) => b.textContent === t), REWIND_TEXT);
-            check(closed && asTheTurnLeftThem() && stillThere, 'Cancel leaves the files as the turn left them, and the conversation is unchanged', { closed, stillThere, files: { rewound: read(rewound), notes: read(notes) } });
+            check(closed && asTheTurnLeftThem() && JSON.stringify(written()) === JSON.stringify(writtenBefore) && stillThere, 'Cancel leaves the files as the turn left them, unwritten, and the conversation is unchanged',
+              { closed, stillThere, files: { rewound: read(rewound), notes: read(notes), written: written(), writtenBefore } });
             await sleep(1000);
             await rewindOn('rewind');
             const again = await until(dialog, 30000);
