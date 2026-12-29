@@ -199,3 +199,14 @@ test('the question tool is turned off unless the OpenCode found is 2.4.1 or late
   assert.ok(launched(at('2.3.0')).permissions.some((r) => r.action === 'shell' && r.effect === 'ask'), 'the 2.x dialect still');
   assert.equal(launched(v1).permission.question, 'deny');
 });
+
+test('calls to OpenCode\'s own API ask first on every OpenCode 2', () => {
+  const { permissionConfig } = require('../../src/opencode/server');
+  const asks = (cfg) => cfg.permissions.some((r) => r.action === 'opencode_api' && r.resource === '*' && r.effect === 'ask');
+  for (const t of ['2.7.0', '2.7.1', '2.10.0', '3.0.0']) assert.equal(asks(permissionConfig(parseVersion(t))), true, `${t} checks opencode:// fetches against this rule`);
+  for (const t of ['2.0.0', '2.6.7']) assert.equal(asks(permissionConfig(parseVersion(t))), true, `${t} takes the rule and never asks for it`);
+  assert.equal(asks(permissionConfig(2)), true);
+  const launched = JSON.parse(acpLaunch({ bin: 'b', version: parseVersion('2.7.0'), baseEnv: {} }).env.OPENCODE_CONFIG_CONTENT);
+  assert.equal(asks(launched), true, 'it reaches OpenCode');
+  assert.equal('opencode_api' in permissionConfig(parseVersion('1.19.6')).permission, false, '1.x keeps its own dialect');
+});
