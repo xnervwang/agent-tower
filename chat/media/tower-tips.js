@@ -340,6 +340,10 @@
       en: ['A supervisor hears what an update or restart stopped.'],
       zh: ['更新或重启停掉了哪些对话，主管下一轮开头就会看到。'],
       'zh-tw': ['更新或重新開機停掉了哪些對話，主管下一輪開頭就會看到。'] }),
+    tip('temporary-button', 'temporary-conversations.md#from-the-editor-title-bar', ['tabBarButton'], {
+      en: ['Each editor\'s hourglass button starts a temporary conversation.'],
+      zh: ['每个编辑器右上角还有沙漏按钮，点一下就开一个临时对话。'],
+      'zh-tw': ['每個編輯器右上角還有沙漏按鈕，點一下就開一個臨時對話。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

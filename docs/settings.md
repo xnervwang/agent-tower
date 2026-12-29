@@ -186,6 +186,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **New Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open Walkthrough** | no | VS Code's Welcome page, under Walkthroughs | [Getting started](getting-started.md#start-your-first-conversation) |
 | **Agent Tower: Open** | no | The button with Agent Tower's logo, three panels joined by lines, in an editor's title bar | [Chat pages](chat.md#commands) |
+| **Agent Tower: Open Temporary Conversation** | yes, in a trusted workspace | The hourglass button right after the Agent Tower button in an editor's title bar | [Temporary conversations](temporary-conversations.md#from-the-editor-title-bar) |
 | **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's, while `agentTower.chat.enableNewConversationShortcut` is on; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | no | The **New** bar in the Conversations sidebar with Claude Code chosen; `/new` in a Claude Code conversation | [Claude Code](claude.md#start-a-claude-code-conversation) |
 | **New Codex Conversation in a Tab** | no | The button with Codex's logo in an editor's title bar, once Codex's program has been found | [Codex](codex.md#start-a-codex-conversation) |
