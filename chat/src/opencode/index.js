@@ -38,7 +38,8 @@
  * Rewinding (2.x, experimental /api) stages the revert, which puts the files back at once and lists them; the caller
  * then commits it or clears it, which puts them back again. A shell command the model moved to the background is
  * reported as a `background` event while its process runs; OpenCode says nothing over ACP when it ends, so
- * checkBackground() looks for the process when a turn starts or ends and when the chat page asks.
+ * checkBackground() looks for the process when a turn starts or ends, when the chat page asks, and every QUIET_CHECK_MS
+ * while the conversation counts as busy.
  *
  * In the conversation host (src/agent-host/) OpenCode runs in a runner, which outlives the host. This module then keeps
  * a checkpoint with the runner (opts.spawn's child.checkpoint()) each time a turn starts or ends, a request is asked or
@@ -587,7 +588,7 @@ function createOpenCode(opts = {}) {
     if (!busy.length || disposed || suspended) { unwatchQuiet(); return; }
     lookingQuiet = true;
     try {
-      for (const x of busy) x.lookBackground();
+      for (const x of busy) x.checkBackground();
       const p = proc;
       if (!p || p.conn.closed || lineOf(p) < 2) return;
       const quiet = busy.filter((x) => !x.disposed && busyHandle(x) && !x.waitsOnUser() && x.quietFor() >= quietStallMs);
@@ -2226,9 +2227,8 @@ function createOpenCode(opts = {}) {
           for (const e of c.mapper.update(params.update)) if (CHILD_EVENTS.has(e.type)) emit([{ ...subagentEvent(cid, c), event: e }]);
         }
       },
-      /* For the looks at the busy conversations (lookQuiet()): its commands' processes; whether it waits on the user;
-         how long OpenCode has said nothing of it; and OpenCode's record of its sessions, `rows` (sessionRecords()). */
-      lookBackground() { checkBackground(); },
+      /* For the looks at the busy conversations (lookQuiet()): whether it waits on the user; how long OpenCode has said
+         nothing of it; and OpenCode's record of its sessions, `rows` (sessionRecords()). */
       waitsOnUser: () => asks.size > 0 || questions.size > 0,
       quietFor: () => now() - h.heardAt,
       takeRecord(rows) {

@@ -10,7 +10,8 @@
  * record of its sessions (`opencode api session.list`, here the stand-in's answer to execFile) says whether the turn or
  * subagent is over, and it ends here when so; a command's process gone is found without a turn. A record that says the
  * session is busy, or one that went idle before the turn began, ends nothing, nor does anything end while a permission
- * request waits for the user. The stand-in `opencode acp` runs in this process; ids are made up.
+ * request waits for the user; OpenCode 1, which keeps no such record, is not asked for one. A turn taken on from an
+ * earlier host ends the same way. The stand-in `opencode acp` runs in this process; ids are made up.
  */
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 15000 }, fn);
@@ -24,6 +25,7 @@ const opencode = require('../../src/opencode');
 const { fakePid } = require('../../../test/lib/fake-pids');
 
 const V2 = { major: 2, minor: 4, patch: 1, text: '2.4.1' };
+const V1 = { major: 1, minor: 14, patch: 0, text: '1.14.0' };
 const CWD = '/work/project';
 const SID = 'ses_quietBusyTest01';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -78,8 +80,8 @@ function fakeAcp(n, { hold = false, reply = null } = {}) {
 }
 
 /* An engine on the stand-in, whose record of the sessions (execFile `api session.list`) is what `records()` gives:
-   [{ id, busy, idle }] with times in ms. */
-function setup(t, { plan = {}, records = () => [], alive = new Set() } = {}) {
+   [{ id, busy, idle }] with times in ms; `version` the OpenCode it is. */
+function setup(t, { plan = {}, records = () => [], alive = new Set(), version = V2 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-quiet-busy-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const agents = [];
@@ -99,7 +101,7 @@ function setup(t, { plan = {}, records = () => [], alive = new Set() } = {}) {
     }
     setImmediate(() => cb(new Error('not here')));
   };
-  const oc = opencode.createOpenCode({ root, findOpenCode: () => ({ path: '/fake/bin/opencode', version: V2 }), startAcp, idleStopMs: 0, baseEnv: () => ({ PATH: '/usr/bin' }),
+  const oc = opencode.createOpenCode({ root, findOpenCode: () => ({ path: '/fake/bin/opencode', version }), startAcp, idleStopMs: 0, baseEnv: () => ({ PATH: '/usr/bin' }),
     execFile, isAlive: (pid) => alive.has(pid), log: (l) => lines.push(l), quietCheckMs: 30, quietStallMs: 150, ownQuietMs: 60000, ownAfterTextMs: 60000 });
   t.after(() => oc.dispose());
   return { oc, agents, lines, reads };
@@ -133,6 +135,17 @@ test('a tool call the record says still runs keeps the turn going', async (t) =>
   await until(() => reads.length >= 2, 'two looks at the record');
   assert.equal(busyNow(conv), true);
   assert.equal(conv.status, 'working');
+});
+
+test('OpenCode 1, which keeps no such record, is not asked for one: its turn goes on as before', async (t) => {
+  const { oc, agents, reads, lines } = setup(t, { version: V1, records: () => [{ id: SID, busy: 1000, idle: Date.now() }] });
+  const conv = await oc.createSession(CWD);
+  agents[0].push(openTool('call_on_one'));
+  await until(() => conv.own, 'the turn OpenCode began');
+  await sleep(500);
+  assert.equal(reads.length, 0, 'no `api session.list` on OpenCode 1');
+  assert.equal(busyNow(conv), true);
+  assert.ok(!lines.some((l) => /record of its sessions/.test(l)), lines.join('\n'));
 });
 
 test('a permission request waiting for the user keeps the turn going, whatever the record says', async (t) => {
