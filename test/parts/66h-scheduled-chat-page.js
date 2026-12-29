@@ -75,7 +75,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(made, { id: 'a7a7a7a7a7a7', revision: 1, name: 'From the model', prompt: 'Read the build log\nand say what broke', made: 'made', by: { title: 'Budget desk', self: true },
     schedule: 'Weekdays at 09:03', zone: NY, next: ['Mon, Dec 21, 09:03 EST', 'Tue, Dec 22, 09:03 EST', 'Wed, Dec 23, 09:03 EST'],
     local: ['Mon, Dec 21, 06:03 PST', 'Tue, Dec 22, 06:03 PST', 'Wed, Dec 23, 06:03 PST'], localZone: LA, target: 'Budget desk', catchUp: true, whenClosed: true,
-    expires: 'Sat, Dec 26, 15:00 EST', permission: 'default', mode: { value: 'default', skip: false }, runsWith: '', allowed: '' },
+    expires: 'Sat, Dec 26, 15:00 EST', permission: 'default', mode: { value: 'default', skip: false }, runsWith: '', allowed: '', warning: '' },
   'a card: the whole prompt, the schedule with its next three times in both zones, the conversation, catch-up, running while closed, when it expires, '
     + 'and the permission mode kept, with the value of the mode menu it stands for');
   eq([changed.made, changed.by, changed.revision, changed.schedule, changed.catchUp, changed.whenClosed, changed.expires, changed.permission, changed.mode, changed.next.length],

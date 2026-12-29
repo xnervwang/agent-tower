@@ -1928,6 +1928,30 @@ function createEngine(ctx = {}) {
       return [...servers].filter(([, e]) => e.handle && !e.handle.exited).map(([channel, e]) => ({ channel, pid: e.handle.pid, usedAt: e.usedAt }));
     },
     onDidChangeSessions(fn) { sessionListeners.add(fn); return { dispose: () => sessionListeners.delete(fn) }; },
+    /*
+     * The approval settings a new conversation in folder `cwd` starts with when no mode is asked for, as createSession()
+     * starts one on the first channel: those of the mode startUnder() picks (the mode picked last, else Ask for
+     * approval, as the requirements for the folder allow), else, where it leaves them to config.toml, config.toml's own
+     * approval policy and sandbox, as Codex applies them (permission-picks.js configSettings): { approvalPolicy,
+     * approvalsReviewer, sandbox, profile? }, as a conversation's policy() gives them. Null with no folder, and where
+     * config.toml gives neither an approval policy nor a sandbox (only a permission profile, whose settings only the
+     * thread Codex starts reports). The conversation host reads it for a scheduled task that starts such conversations
+     * (src/agent-host/main.js codexStartsIn); no window calls it.
+     */
+    async newConversationPolicy({ cwd: folder = '' } = {}) {
+      const cwd = String(folder || '');
+      if (!cwd || cwd === '/') return null;
+      const channel = pick();
+      const s = await server(channel.name);
+      const [, picks] = await Promise.all([modelList(s).catch((e) => log(`model/list: ${e.message}`)), readPicks(s, cwd)]);
+      const own = (await folderConfig(s, cwd)) || {};
+      const choice = await startChoice(s, channel.name, own, {});
+      const approval = startUnder(await startSettings(s, cwd), picks, choice.model);
+      if (approval) return { approvalPolicy: approval.approvalPolicy, approvalsReviewer: approval.approvalsReviewer, sandbox: null, profile: approval.permissions };
+      if (own.approval_policy == null && own.sandbox_mode == null) return null;
+      const c = configSettings(own);
+      return { approvalPolicy: c.approvalPolicy, approvalsReviewer: c.approvalsReviewer, sandbox: c.sandbox };
+    },
     /* With no folder, as when the window has none open, the conversation is one whose messages are refused, as Codex's
        panel refuses them ("Please open a folder or workspace to continue"), and no thread is started for it: Codex
        would run it in the app-server's own working folder, which is the extension host's (no-folder.js). With

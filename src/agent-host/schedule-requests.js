@@ -205,8 +205,9 @@ function listedTasks(items, caller) {
  *   confirm(caller, op, call, { at, via })     Promise of whether conversation `caller` made the call
  *   conversationOf(caller)   { cwd, title, permission, trust } of that conversation as the host knows it, or null
  *   targetFor(aim, caller, conversation)   Promise of the target aimOf() result `aim` names for a task conversation
- *                        `caller` asks for: { target, permission, trust } (the target as the task keeps it, and the
- *                        permission mode and folder trust it keeps for it), or { refused }
+ *                        `caller` asks for: { target, permission, trust, unasked? } (the target as the task keeps it,
+ *                        the permission mode and folder trust it keeps for it, and `unasked` true for new conversations
+ *                        that would run every tool without asking), or { refused }
  *   enabled()            whether the windows' switch of the scheduled tasks is on
  *   now(), log(line), pollMs, sweepMs
  */
@@ -256,7 +257,7 @@ function createScheduleRequests(deps) {
       try { found = typeof deps.targetFor === 'function' ? await deps.targetFor(aim, caller, conv) : { refused: 'target: this host sends a task only to the conversation that asked' }; } catch (e) { found = { refused: `target: ${(e && e.message) || e}` }; }
       if (!found || found.refused) return refused((found && found.refused) || 'target: the host found none');
     }
-    const at = found ? Object.assign({}, by, { permission: String(found.permission || '') }, found.trust ? { trust: found.trust } : {}) : by;
+    const at = found ? Object.assign({}, by, { permission: String(found.permission || '') }, found.trust ? { trust: found.trust } : {}, found.unasked === true ? { unasked: true } : {}) : by;
     if (op === 'create') {
       const [engine, sessionId] = [caller.slice(0, caller.indexOf(':')), caller.slice(caller.indexOf(':') + 1)];
       const target = found ? found.target : { kind: 'conversation', key: caller, engine, sessionId, cwd: String(conv.cwd || ''), ...(conv.title ? { title: String(conv.title) } : {}) };
