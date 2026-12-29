@@ -70,7 +70,7 @@ async function stopBackground({ confirm, tell, askHost, markStopped = () => {}, 
   mark();
   try { await askHost('module', { name: 'schedules.stopCommands', args: { reason: 'user-stop' } }); } catch (e) { log(`stopping the scheduled commands under way: ${(e && e.message) || e}`); }
   let r;
-  try { r = await askHost('stop'); } catch (e) {
+  try { r = await askHost('stop', { by: 'user' }); } catch (e) {
     try { unmark(); } catch (_) { /* left */ }
     log(`stopping the background conversations: ${(e && e.message) || e}`);
     tell(unreachedNotice(e) || `The background conversations could not be stopped: ${(e && e.message) || e}`);
@@ -108,7 +108,7 @@ async function restartBackground({ confirm, tell, askHost, log = () => {} }) {
     if (!e || e.code !== 'unsupported') { log(`restarting the background process: ${(e && e.message) || e}`); tell(unreachedNotice(e) || `The background process could not be restarted: ${(e && e.message) || e}`); return false; }
     const all = busy.filter((c) => !stops.includes(c));
     if (all.length) { const c = restartConfirmation(all); if (!(await confirm(c.message, c.detail))) return false; }
-    try { await askHost('stop'); } catch (err) { log(`stopping the background process to restart it: ${(err && err.message) || err}`); tell(unreachedNotice(err) || `The background process could not be restarted: ${(err && err.message) || err}`); return false; }
+    try { await askHost('stop', { by: 'user' }); } catch (err) { log(`stopping the background process to restart it: ${(err && err.message) || err}`); tell(unreachedNotice(err) || `The background process could not be restarted: ${(err && err.message) || err}`); return false; }
   }
   log(`restarted the conversation host (${list.length} conversation(s) open, ${busy.length} busy)`);
   tell('The background process is restarting. Conversations go on, and open chat tabs connect to the new one by themselves.');

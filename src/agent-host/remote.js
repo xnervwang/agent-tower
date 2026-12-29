@@ -451,7 +451,7 @@ function connectHost(options = {}) {
       if (!Array.isArray(list) || list.some((c) => c && c.state !== 'stopped')) { notice(HANDOVER_NOTICE.noneBusy); again(); return; }
       handingOver = true;
       log('stopping the older conversation host, which cannot hand over, while no conversation is busy');
-      try { await client.request('stop'); } catch (e) { log(`stopping the older conversation host: ${(e && e.message) || e}`); }
+      try { await client.request('stop', { by: 'update' }); } catch (e) { log(`stopping the older conversation host: ${(e && e.message) || e}`); }
       await gone(20000);
       handingOver = false;
       stoppedByUser = false;
@@ -1296,8 +1296,8 @@ function connectHost(options = {}) {
     /* The conversations the host has open: [{ key, id, engine, title, state, waitingFor, attached }], or null when no
        host runs. Neither this nor stop() starts one. */
     conversations: () => whenRunning('conversations'),
-    /* Closes every conversation of the host and stops it; null when no host runs. */
-    stop: () => whenRunning('stop'),
+    /* Closes every conversation of the host and stops it, as the user's stop; null when no host runs. */
+    stop: () => whenRunning('stop', { by: 'user' }),
     /* Ends the earlier host a leaseHeld error named ({ instanceId, pid }), once the user confirmed it (host.js endHeld):
        { ended, pid, reason? }, or null when no host runs. */
     endHeldHost: (p) => whenRunning('endHeld', { instanceId: String((p && p.instanceId) || ''), pid: Number(p && p.pid) || 0 }),
