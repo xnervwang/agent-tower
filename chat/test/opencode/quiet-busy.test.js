@@ -192,7 +192,7 @@ test('a subagent whose last status never came is done once the record says its s
 
 test('a command in the background whose process ended while no turn runs is found done', async (t) => {
   const alive = new Set([4321]);
-  const { oc } = setup(t, { alive, plan: { reply: () => [
+  const { oc, reads } = setup(t, { alive, plan: { reply: () => [
     { sessionUpdate: 'tool_call', toolCallId: 'call_bg', title: 'bash', kind: 'execute', status: 'in_progress', rawInput: { command: 'sleep 600' } },
     { sessionUpdate: 'tool_call_update', toolCallId: 'call_bg', status: 'completed', rawOutput: { output: '', metadata: { shellID: 'shell_1', pid: 4321, status: 'running' } } },
   ] } });
@@ -200,6 +200,9 @@ test('a command in the background whose process ended while no turn runs is foun
   const end = await conv.send('Start it in the background');
   assert.equal(end && end.reason, 'endTurn');
   assert.equal(conv.worksNow(), true, 'the command runs after the turn');
+  await sleep(400);
+  assert.equal(conv.worksNow(), true, 'while its process runs, it runs');
+  assert.equal(reads.length, 0, 'a command in the background is looked for by its process: the record is not read for it');
   alive.delete(4321);
   await until(() => !conv.worksNow(), 'the command found done');
 });

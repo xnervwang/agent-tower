@@ -591,7 +591,7 @@ function createOpenCode(opts = {}) {
       for (const x of busy) x.checkBackground();
       const p = proc;
       if (!p || p.conn.closed || lineOf(p) < 2) return;
-      const quiet = busy.filter((x) => !x.disposed && busyHandle(x) && !x.waitsOnUser() && x.quietFor() >= quietStallMs);
+      const quiet = busy.filter((x) => !x.disposed && busyHandle(x) && x.endsByRecord() && !x.waitsOnUser() && x.quietFor() >= quietStallMs);
       if (!quiet.length) return;
       const rows = await sessionRecords(p);
       if (proc !== p) return;
@@ -2227,8 +2227,10 @@ function createOpenCode(opts = {}) {
           for (const e of c.mapper.update(params.update)) if (CHILD_EVENTS.has(e.type)) emit([{ ...subagentEvent(cid, c), event: e }]);
         }
       },
-      /* For the looks at the busy conversations (lookQuiet()): whether it waits on the user; how long OpenCode has said
-         nothing of it; and OpenCode's record of its sessions, `rows` (sessionRecords()). */
+      /* For the looks at the busy conversations (lookQuiet()): whether the record can end something of it (a turn or a
+         subagent; a command in the background is looked for by its process instead); whether it waits on the user; how
+         long OpenCode has said nothing of it; and OpenCode's record of its sessions, `rows` (sessionRecords()). */
+      endsByRecord: () => !!(h.running || h.own) || [...children.values()].some((c) => c.status === 'running'),
       waitsOnUser: () => asks.size > 0 || questions.size > 0,
       quietFor: () => now() - h.heardAt,
       takeRecord(rows) {
