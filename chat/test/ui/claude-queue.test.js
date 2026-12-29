@@ -297,9 +297,9 @@ test('the page draws each held message as your message\'s box with Queued, and i
     "remove: 'Removing…', edit: 'Moving…', send: 'Sending…'", 'const row = queuedBox(it);',
     "if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';",
     "api.postMessage({ type: 'heldAction', action, id: it.messageId })", "if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
-    'if (h.heldActions.sendNow && it === changeable[changeable.length - 1]) {', "m.type === 'heldSettled'",
-    'const rows = [...heldRows(h), ...(h.queued || []).map(queuedBox)];',
-    "rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });",
+    'const last = acts && !!h.heldActions.sendNow && it === changeable[changeable.length - 1];', "m.type === 'heldSettled'",
+    'const rows = [...heldRows({ ...h, held }), ...queued.map((q) => ({ key: queuedRowKey(\'queued\', q, q.at ? stamp(q.at) : \'\'), said: true, draw: () => queuedBox(q) }))];',
+    "said.forEach((row, i) => { if (i < said.length - 1 && !said[i + 1].dataset.busy) row.dataset.saidBelow = ''; else delete row.dataset.saidBelow; });",
     "showNote(many ? `Your ${what} weren’t sent. They’re back in the message box.` : `Your ${what} wasn’t sent. It’s back in the message box.`);",
     "showNote(many ? `These ${what} weren’t sent. Press Up in the empty message box to bring them back.` : `This ${what} wasn’t sent. Press Up in the empty message box to bring it back.`);",
     ".map((u) => String(u.item.text || '')).concat(unsentTexts).filter((t) => t.trim()).slice(-200);"]) {
@@ -319,7 +319,7 @@ test('on a page in the Claude Code panel\'s look the queue is the log\'s last ro
     "if (LOOK === 'codex') {\n      if (queuedEl.parentNode !== dock) dock.insertBefore(queuedEl, noteEl);\n      if (log.lastElementChild !== statusEl) log.append(statusEl);\n      return;\n    }",
     'if (agentQueueNow) { keepQueuedLast(); return; }',
     "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) { keepQueuedLast(); packSoon(); }",
-    '        log.replaceChildren();\n        if (loadBar && !loadBar.hidden) log.prepend(loadBar);\n        keepQueuedLast();', '(h.queued || []).map(queuedBox)',
+    '        log.replaceChildren();\n        if (loadBar && !loadBar.hidden) log.prepend(loadBar);\n        keepQueuedLast();', 'draw: () => queuedBox(q)',
     "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "const by = el('div', 'relay-by queued-from', w.full);", "row.append(el('span', 'queued-state', 'Queued'));",
     "queuedFold(row, box, clip, q.messageId || q.id);\n      box.append(el('span', 'queued-state', 'Queued'));",
     "clip.append(meta, el('div', 'bubble', cards.length && !String(q.text || '').trim() ? '' : C.queuedText(q)));", "time.textContent = q.at ? stamp(q.at) : '';"]) {

@@ -74,7 +74,7 @@ function queuePage({ agent = 'Claude Code' } = {}) {
     function paintFolds(entries) { folded.push(entries); for (const e of entries) paintFold(e); }
     ${constLine('queuedShown')}${cut('queuedRowKey', false)}
     ${cut('foldButton')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('heldRows')}${cut('queuedBox')}${cut('paintQueued')}
+    ${cut('heldRows')}${cut('heldButtons', false)}${cut('queuedBox')}${cut('paintQueued')}
     return { paintQueued, queuedEl, queuedOpen };`;
   const page = new Function('document', 'P', 'C', 'api', 'AGENT', 'watched', 'folded', body)(doc, P, C, { postMessage: (m) => posted.push(m) }, agent, watched, folded);
   return { ...page, doc, posted, watched, folded };
@@ -96,10 +96,11 @@ function press(page, find, head) {
   return true;
 }
 
-/* Two messages Claude holds for the turn running, the first long, both of which it can take back or send now. */
+/* The messages Claude holds for the turn running, by their ids (u1, a long one, and u2 by default), each of which it
+   can take back, the last of them sent now. */
 const held = (ids = ['u1', 'u2']) => ({
   status: 'running', queued: [], heldActions: { ids, sendNow: true },
-  held: ids.map((id, i) => ({ messageId: id, text: i ? `Message ${id}.` : LONG, typed: true, at: T + i })),
+  held: ids.map((id) => ({ messageId: id, text: id === 'u1' ? LONG : `Message ${id}.`, typed: true, at: T + Number(id.slice(1)) })),
 });
 
 test('while heads come every 16 ms with the same queue, a press held 100 ms on Show more, Send now or Remove from queue clicks it', () => {
@@ -142,18 +143,29 @@ test('a message joining the queue, or leaving it, leaves the other rows as they 
   assert.equal(page.queuedEl.children.length, 1);
 });
 
-test('a row whose own state changes is drawn again alone, and Queued moves off a row once the one under it is busy', () => {
+test('a row whose buttons change keeps its box and has its buttons alone put anew, and Queued moves off a row once the one under it is busy', () => {
   const page = queuePage();
   page.paintQueued(held());
   const first = rowOf(page, 'u1');
   const second = rowOf(page, 'u2');
-  actOf(page, 'u2', 'send').click();
+  const box = second.querySelector('.user-box');
+  const send = actOf(page, 'u2', 'send');
+  send.click();
   assert.strictEqual(rowOf(page, 'u1'), first, 'the other row is the same element');
-  assert.notStrictEqual(rowOf(page, 'u2'), second, 'the one pressed is drawn again');
-  assert.equal(rowOf(page, 'u2').dataset.busy, 'send');
+  assert.strictEqual(rowOf(page, 'u2'), second, 'the one pressed is the same row');
+  assert.strictEqual(second.querySelector('.user-box'), box, 'with the same box');
+  assert.equal(second.dataset.busy, 'send');
+  assert.equal(second.querySelector('.queued-state').textContent, 'Sending…', 'saying what it does');
+  assert.equal(second.querySelectorAll('.queued-actions').length, 1, 'one group of buttons');
+  assert.ok(!send.isConnected, 'the buttons pressed are put anew');
+  assert.ok(!('canChange' in second.dataset));
   assert.ok(!('saidBelow' in first.dataset), 'Queued shows on the row over a busy one');
   page.paintQueued({ ...held(), status: 'waiting' });
   assert.strictEqual(rowOf(page, 'u1'), first, 'a row whose buttons do not change with the status stays');
+  page.paintQueued(held(['u1']));
+  assert.strictEqual(rowOf(page, 'u1'), first, 'the row left alone is the same element');
+  assert.ok(actOf(page, 'u1', 'send'), 'with Send now, now the last of them');
+  assert.equal(first.querySelectorAll('.queued-actions').length, 1);
 });
 
 /* paintAgentQueue on a page in `look`, as in codex-queue-dock.test.js. */
@@ -181,6 +193,7 @@ function codexQueue(look) {
     const relayLang = () => 'en';
     function queuedBox() { throw new Error('a box of the log'); }
     ${constLine('supervises')}${constLine('senderTitle')}${constLine('CX_QUEUED_PICTURES')}
+    ${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
     function keepQueuedLast() {}
     const queuedOpen = new Set();
     const queuedFolds = { next: [], shown: [] };

@@ -110,7 +110,7 @@ function codexQueue(look) {
     const supLang = () => 'en';
     const relayLang = () => 'en';
     function queuedBox() { throw new Error('a box of the log'); }
-    ${constLine('supervises')}${constLine('senderTitle')}${constLine('CX_QUEUED_PICTURES')}
+    ${constLine('supervises')}${constLine('senderTitle')}${constLine('CX_QUEUED_PICTURES')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
     function keepQueuedLast() {}
     /* The queue's folds (queuedFold, showQueue), with stand-ins for what measures them and for their buttons. */
     const queuedOpen = new Set();
@@ -119,7 +119,7 @@ function codexQueue(look) {
     const foldWatch = { observe() {}, unobserve() {} };
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
-    ${cut('showQueue')}${cut('queuedFold')}
+    ${constLine('queuedShown')}${cut('queuedRowKey')}${cut('showQueue')}${cut('queuedFold')}
     ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('markSender')}${cut('codexQueuedThumbs')}${cut('queueGlyph')}${cut('cxQueuedRow')}${cut('paintAgentQueue')}
     const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
     return { paintAgentQueue, queuedEl };`;
