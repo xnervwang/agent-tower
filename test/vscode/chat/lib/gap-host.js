@@ -244,7 +244,7 @@ async function steps(ctx) {
     });
     check(!!shown && /Fork session from here/.test(shown[0] || ''), "hovering a message shows its Fork or rewind button, whose menu starts with Fork session from here", shown);
     await shot('host-03-fork-button', { features: ['fork from here'], part: '#workbench\\.parts\\.editor',
-      expect: 'The second user message has a small button at its right, and a small menu open under it: "Fork session from here", a thin line, then "Rewind to here".' });
+      expect: 'The second user message has a small button at its right, and a small menu open under it: "Fork session from here", a thin line, then "Rewind to here" and "Rewind session to here".' });
     await f.evaluate(() => [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')].find((r) => r.dataset.act === 'fork').click());
     const forkId = await until(async () => { const a = await activeChat(); return a && a !== autoId ? a : null; }, 60000);
     const g = forkId ? await chatPage() : null;

@@ -2116,10 +2116,11 @@ function start(context, log, gate, channel, core) {
   /*
    * Rewinds conversation `id` to before the user message `target` points to (src/host/rewind.js), taking back what
    * its engine's rewindModes() offer (src/engines/contract.js). One mode: the engine stages it, the user confirms, and
-   * the page is redrawn from the history the engine then returns; OpenCode's staging has put the files back already,
-   * which Cancel undoes. More than one (Claude Code's): the user picks Code and conversation, Conversation only or Code
-   * only, as in Claude Code's panel. `how.mode` 'code' is Rewind code to here, which leaves the conversation as it is,
-   * and 'conversation' Rewind session to here, which asks nothing. Resolves whether something was rewound.
+   * the page is redrawn from the history the engine then returns; a staging that has put the files back already (an
+   * OpenCode's of a host of an earlier build) Cancel undoes. More than one (Claude Code's, OpenCode's): the user picks
+   * Code and conversation, Conversation only or Code only, of those offered, as in Claude Code's panel. `how.mode`
+   * 'code' is Rewind code to here, which leaves the conversation as it is, and 'conversation' Rewind session to here,
+   * which asks nothing. Resolves whether something was rewound.
    */
   const rewindsRunning = new Set();
   async function rewindTo(id, chat, target, how = {}) {

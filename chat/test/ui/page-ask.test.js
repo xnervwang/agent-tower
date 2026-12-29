@@ -59,7 +59,7 @@ test('while a turn runs the Fork or rewind button stays, its menu the forks and 
   assert.match(rows, /const idle = !!head && head\.status === 'idle';/);
   assert.match(rows, /if \(caps\.rewind && caps\.codeRewind === 'menu'\) \{\n\s*rewinds\.push\(\{ act: 'rewind-code'/, 'Rewind code to here and the fork with the code whatever the turn');
   assert.match(rows, /if \(caps\.rewind && idle && modes\.includes\('conversation'\)/, 'Rewind session to here only once the turn ends');
-  assert.match(rows, /if \(caps\.rewind && idle && !rewinds\.length && NEW_LOOK\) rewinds\.push\(\{ act: 'rewind'/, "and OpenCode's rewind of the files and the conversation too");
+  assert.match(rows, /if \(caps\.rewind && idle && NEW_LOOK && \(both \|\| !rewinds\.length\)\) rewinds\.unshift\(\{ act: 'rewind'/, "and OpenCode's rewind of the files and the conversation too");
   assert.match(rows, /const rows = caps\.forkFrom \? \[\{ act: 'fork', label: 'Fork session from here' \}\] : \[\];/, 'Fork session from here whatever the turn');
   assert.match(PAGE, /if \(msgMenu && !msgMenu\.hidden && \(NEW_LOOK \? menuActs\(msgMenu\.entry\) !== msgMenu\.acts : /, 'an open menu closes once what it offers changes');
   assert.match(PANEL, /if \(this\.state\.status !== 'idle' && !\(how && how\.mode === 'code' && this\.busyRewinds\(\)\)\)/, 'the panel takes Rewind code to here during a turn');

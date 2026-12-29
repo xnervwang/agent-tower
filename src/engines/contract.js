@@ -311,27 +311,30 @@
  *                              and the conversation), 'code' (the files only; the conversation stays) and
  *                              'conversation' (the messages only; the files stay), or a Promise of one. An engine
  *                              without it that canRewind() rewinds the conversation only, as ['conversation']. OpenCode's
- *                              is ['both'].
+ *                              is ['both', 'conversation'].
  *   rewindStage(id, messageId, { mode }), rewindCommit(id, { mode }?), rewindClear(id)   optional, with canRewind():
  *                              rewinds the conversation to before a typed message, taking back what `mode` (one of
  *                              rewindModes(), 'conversation' when not given) names. Staging resolves { messageId,
  *                              tracked, files: [{ file, status, additions, deletions, patch }], insertions?, deletions?,
- *                              modes?, error?, restored?, forks?, conversationOnly?, skippedForFailedBackup? }: `files`
- *                              the files the rewind lists, a status of 'added', 'deleted' or 'modified' saying what it
- *                              does to the file, and
+ *                              modes?, error?, restored?, counted?, forks?, conversationOnly?,
+ *                              skippedForFailedBackup? }: `files` the files the rewind lists, a status of 'added',
+ *                              'deleted' or 'modified' saying what it does to the file, and
  *                              'skipped' (one it will not write: a link, a second hard link, a file whose folder moved)
  *                              or 'unknown' (one whose copy it cannot read) one it leaves as it is; `insertions` and
  *                              `deletions` the lines it adds and removes across the files it changes; `modes` the modes
  *                              commit can then take (Claude Code's: the code ones only where files differ from the
  *                              engine's copy); `error` the engine's reason for having no copy of the files; `tracked`
  *                              false where the engine keeps no copies of the folder's files (then only the conversation
- *                              goes back); `restored` true when staging has already put them back (OpenCode's does;
- *                              Claude Code's only works out what commit will do, which can take a few seconds when the
- *                              conversation's program has to start first); `forks` true when commit will go on in a new
- *                              conversation (below); `skippedForFailedBackup` (Claude Code's, only when above 0) the
- *                              number of files the rewind will not restore or delete because their backup failed, which
- *                              the page says before the files ("N file(s) won’t be restored or deleted, because a backup
- *                              failed."); and for 'conversation' `files` empty with `conversationOnly: true`.
+ *                              goes back); `restored` true when staging has already put them back (neither
+ *                              OpenCode's nor Claude Code's does: OpenCode's lists the files from what OpenCode
+ *                              recorded and stages only on commit, and Claude Code's only works out what commit will
+ *                              do, which can take a few seconds when the conversation's program has to start first);
+ *                              `counted` false where the files are listed without their lines or a status
+ *                              (OpenCode's); `forks` true when commit will go on in a new conversation (below);
+ *                              `skippedForFailedBackup` (Claude Code's, only when above 0) the number of files the
+ *                              rewind will not restore or delete because their backup failed, which the page says before
+ *                              the files ("N file(s) won’t be restored or deleted, because a backup failed."); and for
+ *                              'conversation' `files` empty with `conversationOnly: true`.
  *                              Commit carries it out, in its `mode` when given (one of the staging's `modes`): 'both'
  *                              and 'conversation' remove the messages, 'code' leaves them and puts the files back. It
  *                              resolves undefined when the conversation goes on in place, or { id, cwd?, warning? } when
