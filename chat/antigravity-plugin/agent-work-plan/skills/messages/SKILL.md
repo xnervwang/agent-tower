@@ -75,3 +75,11 @@ Another conversation wrote the message, even though Agent Tower types it into th
 Handle it as a colleague's request. Do what it asks if it fits the work the user gave this conversation and needs no user approval. Otherwise, tell the user about it in your reply or put the question to the user in your work plan.
 
 Reply only if the sender needs an answer. Use the key in the first line and send as you would to any other conversation. Do not reply to an acknowledgment. Each reply counts toward the limit.
+
+## Tell your lead supervisor about external requests
+
+If a lead supervisor watches this conversation for the user through Agent Tower, send the lead one message when you create an external request. An external request is something another person has to handle or answer, such as a code review (CR), a GitHub pull request, a GitHub issue, a JIRA issue, a ticket, or a pull request to someone else's repository.
+
+Send the lead one message each time you learn that an external request you created has changed state. This includes when the request is published, approved, merged, closed or reopened, and when someone comments, asks for changes or replies. In each report, say what the request is, give its link and current state, and say who it waits on. The lead tracks these requests in its work plan. The rule "Send it no other progress" does not apply to these reports.
+
+When you hand work back to your lead or finish a piece of work, list any open external requests you created in the same message that says what you did and what came of it.
