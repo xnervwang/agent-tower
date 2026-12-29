@@ -22,7 +22,8 @@ const DECISIONS = 'Release, push a tag, approve, merge or speak for the user in 
 /* The one line repeats how to hand work back while the lead is open (steward.js HAND_BACK). */
 const HAND_BACK = 'When you have done what a message of its asked, send it one message between conversations through Agent '
   + 'Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands '
-  + 'the work back. Send it no other progress.';
+  + 'the work back. Send it no other progress, apart from the reports on external requests (code reviews, pull requests, '
+  + 'issues, tickets) that the messages skill asks for.';
 const NO_LEAD = 'No supervisor watches this conversation now; put questions for the user in your plan.';
 
 module.exports = async ({ eq, tmp, root }) => {

@@ -203,7 +203,8 @@ const DECISIONS = 'Release, push a tag, approve, merge or speak for the user in 
 // the one-line note (still_led()).
 const HAND_BACK = 'When you have done what a message of its asked, send it one message between conversations through Agent '
   + 'Tower (the agent-work-plan messages skill, or your message tool) saying what you did and what came of it: that hands '
-  + 'the work back. Send it no other progress.';
+  + 'the work back. Send it no other progress, apart from the reports on external requests (code reviews, pull requests, '
+  + 'issues, tickets) that the messages skill asks for.';
 const FIRST_LINE ='`Sent by the supervisor "<title>" (<session id>) for the user:`';
 const FIRST_LINE_KEY = '`Sent by the supervisor "<title>" (<source id>:<session id>) for the user:`';
 const TOLD_NOTE = 'This note was left for you while no window had this conversation open:';
