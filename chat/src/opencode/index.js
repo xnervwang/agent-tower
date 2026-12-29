@@ -632,17 +632,20 @@ function createOpenCode(opts = {}) {
     fireRestart();
   }
 
-  /* What a start of OpenCode from environment `base` would be started with: the settings, and what it reads of `base`
-     (server.envPrint), each value as a digest, so that no value is kept. */
-  function launchPrint(base) {
+  /* What a start of OpenCode from environment `base` with inline configuration `config` (inlineConfig()) would be
+     started with: the settings, and what it reads of `base` (server.envPrint), each value as a digest, so that no value
+     is kept. */
+  function launchPrint(base, config) {
     const digest = (v) => crypto.createHash('sha256').update(String(v)).digest('hex').slice(0, 16);
     const env = {};
     for (const k of Object.keys(settings.env || {}).sort()) env[k] = digest(settings.env[k]);
     return JSON.stringify({ binaryPath: settings.binaryPath, permissions: settings.permissions, quiet: !!settings.quietFolder,
-      disabledProviders: settings.disabledProviders, config: digest(JSON.stringify([1, 2].map((line) => inlineConfig(line)))), env, base: server.envPrint(base) });
+      disabledProviders: settings.disabledProviders, config: digest(JSON.stringify(config === undefined ? null : config)), env, base: server.envPrint(base) });
   }
-  /* Whether process `p` was started as OpenCode would be started now; not known of one taken on from an earlier host. */
-  const startsAsNow = (p) => !!(p && p.launch) && p.launch === launchPrint(envGiven || baseEnv());
+  /* Whether process `p` was started as OpenCode would be started now, on its version line; not known of one taken on
+     from an earlier host. */
+  const startsAsNow = (p) => !!(p && p.launch)
+    && p.launch === launchPrint(envGiven || baseEnv(), inlineConfig((p.found && p.found.version && p.found.version.major) || 1));
   /* Waits for the turns running to end before OpenCode starts again: settled once the process has stopped, or at once
      when the settings are back to those it was started with before it stopped. */
   function deferRestart() {
@@ -795,7 +798,7 @@ function createOpenCode(opts = {}) {
     const gone = new Promise((r) => { exited = r; });
     const conn = createConnection(started.child, { log, onRequest, onNotification, onExit: (info) => { exited(); onExit(g, info); } });
     const p = { gen: g, conn, child: started.child, stderrTail: started.stderrTail, found, info: null, ready: null, gone, restarted, readyAt: 0,
-      envPrint: server.envPrint({ ...base, ...settings.env }), launch: launchPrint(base) };
+      envPrint: server.envPrint({ ...base, ...settings.env }), launch: launchPrint(base, config) };
     p.ready = conn.request('initialize', {
       protocolVersion: PROTOCOL_VERSION,
       /* Child updates also keep a subagent's output out of its parent's stream, where 2.x puts it otherwise. */
