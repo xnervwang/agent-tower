@@ -20,7 +20,9 @@
  *   - each conversation answers a message there;
  *   - each message reached a claude program once (the stand-in's log of what it read), the one queued behind the
  *     stopped turn a program of the newer host (the earlier program read it as it queued it, and was stopped with it),
- *     and each was answered once on its page, counted again a few seconds on.
+ *     and each was answered once on its page, counted again a few seconds on;
+ *   - the busy conversation's page then shows none of its messages Queued: the row the earlier host's page drew for the
+ *     message queued behind the stopped turn went as the newer host sent it again.
  *
  * Before and after the update it prints the hosts', runners' and claude programs' count and resident memory (on Linux,
  * from /proc). It takes the picture he1-after-handover of the busy conversation's page once the newer host runs alone.
@@ -176,10 +178,16 @@ async function run(t) {
       `${label}: each message reached a claude program once, the one queued behind the stopped turn a program of the newer host`, counts);
     const repliesOnce = { idle: await replied(idle.id, 'idlenew', 1, 15000), busy: await replied(busy.id, 'busyqueued', 1, 15000), after: await replied(busy.id, 'busyafter', 1, 15000) };
     check(repliesOnce.idle === 1 && repliesOnce.busy === 1 && repliesOnce.after === 1, `${label}: and each was answered once on its page`, repliesOnce);
+    /* The row the earlier host's page drew for the message queued behind the stopped turn goes once the newer host
+       sends that message again (host.js goOnTaken()): none of the busy conversation's messages is shown Queued. */
+    const bf = await front(busy.id);
+    const queuedRows = () => (bf ? bf.evaluate(() => [...document.querySelectorAll('.queued-state')].map((x) => (x.closest('[data-queued]') || x.parentElement || x).textContent.trim().slice(0, 120))).catch(() => null) : Promise.resolve(null));
+    const noneQueued = await until(async () => { const rows = await queuedRows(); return Array.isArray(rows) && !rows.length ? true : null; }, 15000);
+    check(!!noneQueued, `${label}: once those messages are answered, the busy conversation's page shows none of them Queued`, { queued: await queuedRows() });
     await front(busy.id);
     await w.page.mouse.move(2, 450);
     await t.shot('he1-after-handover', { on: w.page, part: EDITOR, features: ['host handover each'],
-      expect: `A Claude Code chat tab in front: its page has the message "[turn:host-mix] hold" and a path, the reply "Running a long command.", a Bash call of "${HOLD.command}" that did not finish, no reply "${HOLD.done}", then the message "Say the single word busyqueued" with the reply "busyqueued", then "Say the single word busyafter" with the reply "busyafter", each reply once; its message box at the foot is empty and idle. No blank page, no error notice.` });
+      expect: `A Claude Code chat tab in front: its page has the message "[turn:host-mix] hold" and a path, the reply "Running a long command.", a Bash call of "${HOLD.command}" that did not finish, no reply "${HOLD.done}", then the message "Say the single word busyqueued" with the reply "busyqueued", then "Say the single word busyafter" with the reply "busyafter", each reply once; no message marked Queued at the end of the log; its message box at the foot is empty and idle. No blank page, no error notice.` });
     out = { before, after, counts };
   } finally {
     const lines = hostLogLines();
