@@ -94,7 +94,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const mtime = mtimeOf(dir, CC_SUP);
     const told = turn(dir, CC_SUP);
     const again = turn(dir, CC_SUP);
-    eq([STOP_LINE.test(firstLine(first)), mtime], [false, now - 30 * MIN], 'a supervisor\'s first turn says nothing of a move; the session start records nothing');
+    /* Within a second: a file system may keep the time it was given in units that round it (APFS, NTFS). */
+    eq([STOP_LINE.test(firstLine(first)), Math.abs(mtime - (now - 30 * MIN)) < 1000], [false, true], 'a supervisor\'s first turn says nothing of a move; the session start records nothing');
     eq(STOP_LINE.test(firstLine(told)), true, `the turn after the move starts with the line that says so: ${firstLine(told)}`);
     eq([firstLine(told).includes(utc(at)), /"Job 1", "Job 3" and 2 conversations not on your list/.test(firstLine(told)),
       /This conversation was stopped too\./.test(firstLine(told)), /"Job 2"/.test(firstLine(told))], [true, true, true, false],
