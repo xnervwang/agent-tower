@@ -399,6 +399,10 @@ function pendingItems(ev) {
  *                          its engine and the work plan keep its files. Without them, this process's own
  *   onRestart(opencode)    optional: the packed OpenCode options of a window's restart(); returns the options for the
  *                          backend's restart()
+ *   openCodeChanged()      optional: after a window's configure (onConfigure), { options, packed } when its OpenCode
+ *                          options differ from the ones kept and it may set the machine's values (context.js
+ *                          takeOpenCode()): `options` for the backend's restart(), `packed` as they crossed the line;
+ *                          null otherwise
  *   runners                optional: runners.js createRunners(), whose leftovers are offered to the engines or
  *                          stopped at the start, and whose count keeps the host up
  *   modules                optional: [(api) => ({ dispose, holdsHost }?)]
@@ -1957,6 +1961,13 @@ function createHost(deps) {
     try { e.restartForEnv(env); } catch (err) { log(`OpenCode: comparing a window's environment: ${(err && err.message) || err}`); }
   }
 
+  /* The earlier host whose conversations this one relays runs its own OpenCode for them, which starts again with the
+     new OpenCode options (`packed`, as a window's restart() gives them) too. */
+  function restartEarlier(packed) {
+    if (!relay || !relay.alive || !packed) return;
+    relay.request('restart', { opencode: packed }).catch((e) => log(`OpenCode: the earlier host taking the new options: ${(e && e.message) || e}`));
+  }
+
   /* `alone`: the configure noWindowConfigure() gave, with no window. */
   function configure(params, c, { alone = false } = {}) {
     const fromWindow = !alone;
@@ -1970,6 +1981,15 @@ function createHost(deps) {
     /* The window's environment of its configure before, by which the window's own settings follow it (context.js). */
     if (deps.onConfigure) deps.onConfigure(params || {}, (c && c.env) || null, c ? { pid: c.pid, build: c.build, installed: c.installed, version: c.version } : null, { alone });
     if (c && typeof deps.currentEnv === 'function') c.env = deps.currentEnv() || null;
+    /* A window that may set the machine's values configures with other OpenCode options than the ones kept, as after
+       the settings changed while no window was connected or a window's restart() did not reach the host: OpenCode takes
+       them up as it takes a restart()'s, before the window's environment is compared with what it started from. */
+    const newer = backend && !takesOver && typeof deps.openCodeChanged === 'function' ? deps.openCodeChanged() : null;
+    if (newer && typeof backend.restart === 'function') {
+      log('a window configures with other OpenCode options than the kept ones: OpenCode takes them up');
+      Promise.resolve(backend.restart(newer.options)).catch((e) => log(`OpenCode: taking the window's options: ${(e && e.message) || e}`));
+      restartEarlier(newer.packed);
+    }
     if (backend && takesOver) {
       const oc = params && params.engines && params.engines.opencode ? params.engines.opencode.opencode : null;
       log('a window configures the host that loaded the engines without one: its channels and settings replace the kept ones');
@@ -1996,6 +2016,13 @@ function createHost(deps) {
         if (typeof e[name] !== 'function') continue;
         try { e[name]((...args) => broadcast('engineEvent', { engine: x.id, name, args })); } catch (err) { log(`${x.id} ${name}: ${err.message}`); }
       }
+    }
+    /* An engine starts waiting to start its program again with new settings, or stops waiting: the windows read it in
+       the meta (restartPending). */
+    for (const x of backend && typeof backend.engines === 'function' ? backend.engines() : []) {
+      const e = typeof backend.engine === 'function' ? backend.engine(x.id) : null;
+      if (!e || typeof e.onDidChangeRestart !== 'function') continue;
+      try { e.onDidChangeRestart(() => pushMeta()); } catch (_) { /* no change events */ }
     }
     /* An engine's part of Account & usage changed: the windows ask again (accountInfo). */
     for (const x of backend && typeof backend.engines === 'function' ? backend.engines() : []) {
@@ -2223,7 +2250,9 @@ function createHost(deps) {
     return '';
   }
 
-  /* What a window reads without asking: each engine's abilities, OpenCode's running program, the engines loaded. */
+  /* What a window reads without asking: each engine's abilities and whether it waits for the turns running to end
+     before it starts its program again with new settings (`restartPending`, its restartState()), OpenCode's running
+     program, the engines loaded. */
   function metaOf() {
     if (!backend) return { engines: [], caps: {}, info: null, fallback: '' };
     const engines = typeof backend.engines === 'function' ? backend.engines() : [];
@@ -2232,8 +2261,11 @@ function createHost(deps) {
       const e = typeof backend.engine === 'function' ? backend.engine(x.id) : null;
       const ask = (name, method) => { try { return !!e && (typeof e[name] === 'function' ? e[name]() === true : typeof e[method] === 'function'); } catch (_) { return false; } };
       const names = (list) => (e && Array.isArray(e[list]) ? e[list].filter((n) => typeof n === 'string' && typeof e[n] === 'function') : []);
+      let restartPending = false;
+      try { restartPending = !!e && typeof e.restartState === 'function' && !!(e.restartState() || {}).pending; } catch (_) { restartPending = false; }
       caps[x.id] = { canRename: ask('canRename', 'renameSession'), canFork: ask('canFork', 'forkSession'), canForkBefore: ask('canForkBefore', 'forkBefore'), canRewind: ask('canRewind', 'rewindStage'),
-        rewindModes: !!e && typeof e.rewindModes === 'function', canTemporary: ask('canTemporary', 'deleteTemporary'), remoteCalls: names('remoteCalls'), remoteEvents: names('remoteEvents') };
+        rewindModes: !!e && typeof e.rewindModes === 'function', canTemporary: ask('canTemporary', 'deleteTemporary'), remoteCalls: names('remoteCalls'), remoteEvents: names('remoteEvents'),
+        restartPending };
     }
     let info = null;
     try { info = typeof backend.info === 'function' ? backend.info() : null; } catch (_) { info = null; }
@@ -2555,6 +2587,7 @@ function createHost(deps) {
     async restart(p) {
       const b = backendOrThrow();
       const next = deps.onRestart ? deps.onRestart(p && p.opencode) : (p && p.opencode) || {};
+      restartEarlier(p && p.opencode);
       if (typeof b.restart === 'function') await b.restart(next);
       return true;
     },

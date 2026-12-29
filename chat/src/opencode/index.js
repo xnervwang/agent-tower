@@ -56,6 +56,7 @@ const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const childProcess = require('child_process');
+const crypto = require('crypto');
 const { notAsked } = require('../../../src/list-wanted');
 const paths = require('../paths');
 const brand = require('../brand');
@@ -602,13 +603,59 @@ function createOpenCode(opts = {}) {
     if (typeof restartTimer.unref === 'function') restartTimer.unref();
   }
 
-  /* A restart() for new settings that came while a turn ran: { done, resolve }, settled once the process it waits to
-     stop has stopped, whatever stopped it. The next process starts with the settings restart() was given. */
+  /* A restart() that came while a turn ran: { done, resolve, forced }, settled once the process it waits to stop has
+     stopped, whatever stopped it. The next process starts with the settings as they are when it starts (ensure()),
+     those of the latest restart(). `forced` marks one asked for with the settings the process runs with, as after a
+     sign-in or a lost event stream, which the windows are not told of (restartState()). */
   let restartPending = null;
+  const restartChanged = emitter();
+  /* Tells restartState() when it changed. */
+  let toldPending = false;
+  const fireRestart = () => {
+    const st = api.restartState();
+    if (st.pending === toldPending) return;
+    toldPending = st.pending;
+    restartChanged.fire(st);
+  };
   function settleRestart(stopped) {
     const r = restartPending;
     restartPending = null;
-    if (r) stopped.then(r.resolve, r.resolve);
+    if (r) { stopped.then(r.resolve, r.resolve); fireRestart(); }
+  }
+  /* The restart that waits drops, the settings being back to those the running process started with. */
+  function dropRestart(why) {
+    const r = restartPending;
+    if (!r) return;
+    restartPending = null;
+    log(`OpenCode does not start again after the running turn: ${why}`);
+    r.resolve();
+    fireRestart();
+  }
+
+  /* What a start of OpenCode from environment `base` would be started with: the settings, and what it reads of `base`
+     (server.envPrint), each value as a digest, so that no value is kept. */
+  function launchPrint(base) {
+    const digest = (v) => crypto.createHash('sha256').update(String(v)).digest('hex').slice(0, 16);
+    const env = {};
+    for (const k of Object.keys(settings.env || {}).sort()) env[k] = digest(settings.env[k]);
+    return JSON.stringify({ binaryPath: settings.binaryPath, permissions: settings.permissions, quiet: !!settings.quietFolder,
+      disabledProviders: settings.disabledProviders, config: digest(JSON.stringify([1, 2].map((line) => inlineConfig(line)))), env, base: server.envPrint(base) });
+  }
+  /* Whether process `p` was started as OpenCode would be started now; not known of one taken on from an earlier host. */
+  const startsAsNow = (p) => !!(p && p.launch) && p.launch === launchPrint(envGiven || baseEnv());
+  /* Waits for the turns running to end before OpenCode starts again: settled once the process has stopped, or at once
+     when the settings are back to those it was started with before it stopped. */
+  function deferRestart() {
+    const same = startsAsNow(proc);
+    if (restartPending) {
+      if (!restartPending.forced && same) { dropRestart('the settings are back to those it runs with'); return Promise.resolve(); }
+      return restartPending.done;
+    }
+    let resolve;
+    restartPending = { done: new Promise((r) => { resolve = r; }), resolve, forced: same };
+    log('OpenCode settings changed while a turn runs: OpenCode starts again with them once no conversation has a turn running or work in the background');
+    fireRestart();
+    return restartPending.done;
   }
 
   function stopProcess() {
@@ -748,7 +795,7 @@ function createOpenCode(opts = {}) {
     const gone = new Promise((r) => { exited = r; });
     const conn = createConnection(started.child, { log, onRequest, onNotification, onExit: (info) => { exited(); onExit(g, info); } });
     const p = { gen: g, conn, child: started.child, stderrTail: started.stderrTail, found, info: null, ready: null, gone, restarted, readyAt: 0,
-      envPrint: server.envPrint({ ...base, ...settings.env }) };
+      envPrint: server.envPrint({ ...base, ...settings.env }), launch: launchPrint(base) };
     p.ready = conn.request('initialize', {
       protocolVersion: PROTOCOL_VERSION,
       /* Child updates also keep a subagent's output out of its parent's stream, where 2.x puts it otherwise. */
@@ -2805,13 +2852,36 @@ function createOpenCode(opts = {}) {
       };
       lastAuthError = null;
       if (!proc || !anyBusy()) { await stopProcess(); return; }
-      if (!restartPending) {
-        let resolve;
-        restartPending = { done: new Promise((r) => { resolve = r; }), resolve };
-        log('OpenCode settings changed while a turn runs: OpenCode starts again with them once no conversation has a turn running or work in the background');
-      }
-      await restartPending.done;
+      await deferRestart();
     },
+
+    /* Whether OpenCode waits for the turns running to end before it starts again with settings other than those it runs
+       with: { pending }. A restart asked for with the same settings is not counted. */
+    restartState() {
+      return { pending: !!restartPending && !restartPending.forced };
+    },
+    /* fn(restartState()) whenever that changes; returns { dispose }. */
+    onDidChangeRestart: (fn) => restartChanged.event(fn),
+    /* Starts OpenCode again at once for the settings it waits to start with (restartState()): the turns running are
+       stopped as the page's Stop stops them, the messages queued behind them staying queued, and what runs in OpenCode's
+       process in the background stops with it. OpenCode then starts again with the settings as they are now, for the
+       conversations open here. Resolves true once it has, false when it was not waiting. */
+    async restartNow() {
+      if (!restartPending || restartPending.forced || disposed) return false;
+      const p = proc;
+      log('restarting OpenCode now for the settings that changed, as asked: the turns running are stopped');
+      for (const h of handles.values()) {
+        if (h.disposed || !busyHandle(h)) continue;
+        try { h.stopTurn(); } catch (e) { log(`stopping the turn of ${h.id}: ${(e && e.message) || e}`); }
+      }
+      const stuck = p && p.stuck;
+      if (p) p.restarting = true;
+      await stopProcess().catch(() => {});
+      if (stuck) stuck.resolve();
+      if (openHere() && !suspended) await ensure().catch((e) => log(`starting OpenCode again failed: ${(e && e.message) || e}`));
+      return true;
+    },
+    remoteCalls: ['restartNow'],
 
     /*
      * Starts OpenCode again, as restart() does once no conversation runs a turn, when `env`, the environment of a window
@@ -2826,7 +2896,10 @@ function createOpenCode(opts = {}) {
       if (!p || !p.envPrint) { if (envGiven) envGiven = { ...env }; return []; }
       const names = server.envDiffer(p.envPrint, server.envPrint({ ...env, ...settings.env }));
       if (envGiven || names.length) envGiven = { ...env };
-      if (!names.length) return [];
+      if (!names.length) {
+        if (restartPending && !restartPending.forced && startsAsNow(p)) dropRestart('the environment and the settings are back to those it runs with');
+        return [];
+      }
       log(`a window connected with other values of ${names.join(', ')} than OpenCode started with: it starts again with them${anyBusy() ? ' once no conversation runs a turn or has work in the background' : ''}`);
       api.restart({}).catch((e) => log(`restarting OpenCode for that environment failed: ${(e && e.message) || e}`));
       return names;
@@ -2893,6 +2966,7 @@ function createOpenCode(opts = {}) {
       if (saveTimer) clearTimeout(saveTimer);
       if (restartTimer) clearTimeout(restartTimer);
       changed.clear();
+      restartChanged.clear();
       const p = proc;
       proc = null;
       settleRestart(Promise.resolve());
@@ -2916,6 +2990,7 @@ function createOpenCode(opts = {}) {
       const p = proc;
       proc = null;
       settleRestart(Promise.resolve());
+      restartChanged.clear();
       if (p) await server.stopAcp(p.child);
     },
   };

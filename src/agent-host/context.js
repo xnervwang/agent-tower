@@ -132,6 +132,13 @@ function unpackOpenCode(o, { log = () => {}, scratchDir } = {}) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/* What of packed OpenCode options `o` OpenCode starts with: not `root`, which only the first configure gives. */
+function openCodeKey(o) {
+  if (!o || typeof o !== 'object') return '';
+  return JSON.stringify({ binaryPath: String(o.binaryPath || ''), env: o.env || {}, permissions: o.permissions !== false, configs: o.configs || null,
+    config: o.config || null, scratch: o.scratch === true, disabledProviders: Array.isArray(o.disabledProviders) ? o.disabledProviders : [] });
+}
+
 /* The window a configure came from, as the host names it: { pid, build, installed, version } of its hello. */
 function senderOf(from) {
   const f = from && typeof from === 'object' ? from : {};
@@ -173,9 +180,10 @@ function relink(link, target) {
  * The contexts the host's engines get. The first configure decides which engines load and their storage folders;
  * later ones replace the configuring window's channels, and the machine's when that window may set them, and an engine
  * hears of a change of either through onDidChangeChannels; Claude Code's and Codex's own settings (claudeSettings,
- * codexSettings) likewise, through onDidChangeSettings. The OpenCode options of a later configure are kept for
- * nothing: changing them restarts OpenCode, which only a window's restart() asks. Each window's launch of Claude Code
- * goes to the log when it differs from the last one that window sent.
+ * codexSettings) likewise, through onDidChangeSettings. The OpenCode options of a later configure replace the kept ones
+ * when that window may set the machine's values and they differ from them in what OpenCode starts with (openCodeKey()):
+ * takeOpenCode() then gives them once, for the host to restart OpenCode with, as a window's restart() asks. Each
+ * window's launch of Claude Code goes to the log when it differs from the last one that window sent.
  *
  * deps: log; spawn (runners.js), given to the engines as ctx.spawn; d (dirs.js dirs()), for the agent link and each
  * engine's own folder (ctx.dataDir); envOf(engine, id), the environment the host keeps for that engine's conversation
@@ -185,6 +193,8 @@ function relink(link, target) {
 function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } = {}) {
   let packed = null;
   let openCode = null;
+  /* Whether a configure replaced openCode since takeOpenCode() last gave it. */
+  let openCodeNew = false;
   let env = null;
   const scope = new AsyncLocalStorage();
   const listeners = new Map();
@@ -299,6 +309,8 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
         if (next.opencode) openCode = next.opencode.opencode || null;
       }
       const sets = maySet(setter, who);
+      const oc = next.opencode && next.opencode.opencode;
+      if (sets && w && oc && openCodeKey(oc) !== openCodeKey(openCode)) { openCode = oc; openCodeNew = true; }
       if (sets) { setter = who; if (w) w.left = null; } else if (w && w.left !== setter.build) {
         w.left = setter.build;
         log(`${named(who)} keeps its channels and settings for its own conversations: the machine's are those of build ${setter.build} (version ${setter.version || 'unknown'}), which it is not newer than`);
@@ -327,7 +339,14 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
       return [...moved];
     },
     /* The packed OpenCode options of a window's restart(), kept for the next start. */
-    setOpenCode(o) { openCode = o || null; return unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir }); },
+    setOpenCode(o) { openCode = o || null; openCodeNew = false; return unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir }); },
+    /* Once after a configure replaced the kept OpenCode options (update()): { options, packed }, `options` for
+       chat/src/opencode restart(); null otherwise. */
+    takeOpenCode() {
+      if (!openCodeNew) return null;
+      openCodeNew = false;
+      return { options: unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir }), packed: openCode };
+    },
     contexts() {
       const out = {};
       const self = this;
@@ -361,4 +380,4 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
   };
 }
 
-module.exports = { pack, packOpenCode, unpackOpenCode, createContexts, windowEnv, LABELS };
+module.exports = { pack, packOpenCode, unpackOpenCode, openCodeKey, createContexts, windowEnv, LABELS };

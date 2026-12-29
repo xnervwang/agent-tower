@@ -229,6 +229,9 @@ function connectHost(options = {}) {
   const engineEvents = new Map();
   /* Each host engine's part of Account & usage as this window last heard it (accountView). */
   const accountViews = new Map();
+  /* The listeners of each host engine's onDidChangeRestart() (engineView), by engine id, with what they last heard:
+     { fns, told }. */
+  const restartHeard = new Map();
   /* The operation ids of the messages a host said it took, each until its send() is over. */
   const taken = new Set();
   /* The resolvers waiting for a host's `received` for a message, by the message's operation id. */
@@ -313,6 +316,7 @@ function connectHost(options = {}) {
     shouldReconnect: () => !disposed && (typeof relay.reconnect !== 'function' || relay.reconnect() === true),
     init: async (hello, direct) => {
       if (hello && hello.meta) meta = hello.meta;
+      tellRestart();
       const answer = await direct('successor', { build, installed, version });
       if (typeof relay.onSuccessor === 'function') relay.onSuccessor(answer);
     },
@@ -331,6 +335,7 @@ function connectHost(options = {}) {
       stoppedByUser = false;
       dropStoppedPlaces();
       if (hello && hello.meta) meta = hello.meta;
+      tellRestart();
       if (hello && hello.hostVersion && hello.hostVersion !== version) log(`the conversation host runs version ${hello.hostVersion}; this window is ${version}`);
       await direct('configure', configuration());
       considerHandover(hello, direct);
@@ -346,6 +351,8 @@ function connectHost(options = {}) {
       if (connected === 1) setTimeout(fireReached, 0);
     },
   });
+  /* With no connection the engines' waits to start again are not known: what the meta said of them no longer holds. */
+  if (typeof client.onDisconnect === 'function') client.onDisconnect(() => tellRestart());
 
   /* Asks a host of an older build to hand over to this window's (handoff.js). A host that cannot `yield` is from
      before builds were compared, so older than any window that runs this. */
@@ -530,12 +537,24 @@ function connectHost(options = {}) {
   if (typeof options.onDidChangeFolders === 'function') { try { subs.push(options.onDidChangeFolders(reconfigure)); } catch (_) { /* no folder events */ } }
 
   function fireSessions(e) { for (const fn of [...sessionListeners]) { try { fn(e); } catch (_) { /* the others still run */ } } }
+  /* Whether the host's engine `eid` waits for the turns running to end before it starts its program again with new
+     settings, as the meta says while this window is connected; not while it is not, as no host may run then. */
+  const restartPendingOf = (eid) => !!client.connected && !!(meta.caps && meta.caps[eid] && meta.caps[eid].restartPending === true);
+  /* Tells each listener of onDidChangeRestart() what changed for its engine since it last heard. */
+  function tellRestart() {
+    for (const [eid, h] of restartHeard) {
+      const pending = restartPendingOf(eid);
+      if (pending === h.told) continue;
+      h.told = pending;
+      for (const fn of [...h.fns]) { try { fn({ pending }); } catch (_) { /* the others still run */ } }
+    }
+  }
   function fireReached() { if (disposed) return; for (const fn of [...reachListeners]) { try { fn(); } catch (_) { /* the others still run */ } } }
 
   function onNote(c, method, params) {
     if (relay && typeof relay.onNote === 'function') { try { relay.onNote(method, params || {}); } catch (e) { log(`a notification of the earlier host: ${(e && e.message) || e}`); } }
     if (relay && method === 'stopping') { leaving = true; return; }
-    if (method === 'meta') { meta = params; for (const v of accountViews.values()) v.changed(); return; }
+    if (method === 'meta') { meta = params; for (const v of accountViews.values()) v.changed(); tellRestart(); return; }
     if (method === 'sessionsChanged') { fireSessions(params && params.sessionId ? { sessionId: params.sessionId, ...(params.released === true ? { released: true } : {}) } : {}); return; }
     if (method === 'engineEvent') {
       const set = engineEvents.get(`${String((params && params.engine) || '')}:${String((params && params.name) || '')}`);
@@ -1384,6 +1403,17 @@ function connectHost(options = {}) {
       accountInfo: (sessionId) => accountView(eid).get(sessionId),
       onDidChangeAccountInfo: (fn) => accountView(eid).onChange(fn),
       restart: backend.restart,
+      /* Whether the host's engine waits for the turns running to end before it starts its program again with new
+         settings ({ pending }, its restartState() in the meta), fn({ pending }) on each change, the connection's coming
+         and going included, and the engine's restartNow() (chat/src/opencode). */
+      restartState: () => ({ pending: restartPendingOf(eid) }),
+      onDidChangeRestart: (fn) => {
+        if (!restartHeard.has(eid)) restartHeard.set(eid, { fns: new Set(), told: restartPendingOf(eid) });
+        const h = restartHeard.get(eid);
+        h.fns.add(fn);
+        return { dispose: () => { h.fns.delete(fn); } };
+      },
+      restartNow: () => request('engineCall', { engine: eid, name: 'restartNow', args: [] }).then((r) => r === true),
       listModels: async () => (await backend.listModels()).filter((m) => engineOfModel(m) === eid),
       refreshModels: async () => (await backend.refreshModels()).filter((m) => engineOfModel(m) === eid),
       /* Connects to the host as the user's actions do (createSession, open), starting one, also after the user stopped

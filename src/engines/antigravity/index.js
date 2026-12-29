@@ -52,9 +52,10 @@ function createEngine(ctx = {}) {
        as with OpenCode (src/agent-host/host.js leavesNow()). */
     sharedProgram: true,
     /* The engine's own calls a window reaches through the conversation host (src/engines/contract.js): Show Status's
-       lines about agy (src/engine-status.js), Show MCP Servers' `agy mcp list` (chat/src/host/mcp-servers.js), and
-       Sign In to an Agent's `agy login --status` (chat/src/host/sign-in.js). */
-    remoteCalls: ['statusRows', 'mcpListing', 'signedIn'],
+       lines about agy (src/engine-status.js), Show MCP Servers' `agy mcp list` (chat/src/host/mcp-servers.js), Sign In
+       to an Agent's `agy login --status` (chat/src/host/sign-in.js), and a page's Restart now while agy waits to start
+       again with new channels (chat/src/host/engine-restart.js). */
+    remoteCalls: ['statusRows', 'mcpListing', 'signedIn', 'restartNow'],
     loginArgs: ['acp', '--login'],
     program: async () => {
       try { const found = ag.programFound(); return (found && found.path) || ''; } catch (_) { return ''; }
