@@ -52,6 +52,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const fileHash = require('./file-hash');
+const { writeAtomic } = require('../files');
 
 const SCRIPT_MAX = 256 * 1024;
 const HASH_MAX = 256 * 1024 * 1024;
@@ -264,14 +265,10 @@ function saveCopies(dir, proposal) {
   for (const [real, text] of Object.entries(proposal.texts || {})) {
     const name = `${n++}.txt`;
     names[real] = name;
-    const tmp = path.join(dir, `${name}.${process.pid}.tmp`);
-    fs.writeFileSync(tmp, text, { mode: 0o600 });
-    fs.renameSync(tmp, path.join(dir, name));
+    writeAtomic(path.join(dir, name), text, 0o600);
   }
   const meta = { format: 1, program: proposal.program, args: proposal.args || [], fingerprint: proposal.fingerprint, names };
-  const tmp = path.join(dir, `meta.json.${process.pid}.tmp`);
-  fs.writeFileSync(tmp, `${JSON.stringify(meta)}\n`, { mode: 0o600 });
-  fs.renameSync(tmp, path.join(dir, 'meta.json'));
+  writeAtomic(path.join(dir, 'meta.json'), `${JSON.stringify(meta)}\n`, 0o600);
   for (const x of fs.readdirSync(dir)) if (/^\d+\.txt$/.test(x) && !Object.values(names).includes(x)) { try { fs.unlinkSync(path.join(dir, x)); } catch (_) { /* left */ } }
 }
 
