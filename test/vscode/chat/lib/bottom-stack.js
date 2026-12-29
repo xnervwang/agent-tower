@@ -32,10 +32,13 @@
  *       the other, neither over the other's part, the queued message over both. A page that shows one request at a
  *       time, as the Codex page holds the next one back (media/codex-timeline.js holdAsk), shows one, the message
  *       under it in the bar.
- * The agent behind the page can send it a view of its own while a step's view is up (the Codex page's stand-in
- * app-server, which then has no queue): a view that is not drawn within its time is sent again, at most UPDATES times,
+ * The extension sends a page its conversation's own head with each post of what changed (src/ui/chat-panel.js flush),
+ * whatever view a step has put up; on a Codex page the engine's first look at what its idle conversation still waits
+ * for brings one about ten seconds after the page opens (src/engines/codex/pending.js). That head has no queue, so the
+ * view it comes over loses its queued messages: a view not drawn within its time is sent again, at most UPDATES times,
  * and how many times it took is noted; so are the places read again on a view sent again where the queue changed
- * between two of their reads.
+ * between two of their reads. At each width BS6 sends such a head itself once its view is drawn (ownHead), so that the
+ * reading again is done on every run, not only where the engine's look comes at that moment.
  * Where each part stood is noted with the numbers it was read at. Pictures: the Claude Code page with its approval and
  * three messages queued, 200px short of the log's end, at each width. The layout is put back as it was.
  */
@@ -116,6 +119,10 @@ function eventsOf(engine, ask, queued, now, more = 0) {
 }
 function viewOf(engine, ask, queued, now, more = 0) {
   return vm.toView(vm.reduceAll(eventsOf(engine, ask, queued, now, more), vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), now));
+}
+/* The head the extension sends with a post of what changed on a new conversation of `engine`: idle, nothing queued. */
+function ownHead(engine) {
+  return vm.toView(vm.reduce(vm.initialState(), { type: 'ui.agent', engine })).head;
 }
 
 /* In the page: scrolls the log to `where` ('end', 'middle', or a number of pixels short of its end; null leaves it),
@@ -244,12 +251,19 @@ async function run(t) {
             return same || null;
           }, 10000, 250);
         };
-        const post = async (ask, queued) => {
+        /* Puts up the view of `ask` with `queued` messages and the plan bar, sent again while it is not drawn in time. */
+        const post = async (ask, queued, at) => {
           const v = viewOf(p.engine, ask, queued, Date.now());
-          await again();
-          await f.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
-          await f.evaluate((s) => window.postMessage({ type: 'planBar', summary: s }, '*'), PLAN_BAR);
-          return drawn(queued);
+          for (let sent = 1; sent <= UPDATES; sent++) {
+            await again();
+            await f.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
+            await f.evaluate((s) => window.postMessage({ type: 'planBar', summary: s }, '*'), PLAN_BAR);
+            if (await drawn(queued)) {
+              if (sent > 1) console.log(`  note  bottom stack, ${at}: the view was drawn after being sent ${sent} times`);
+              return true;
+            }
+          }
+          return false;
         };
         for (const want of WIDTHS) {
           const vw = await widthOf(want);
@@ -257,25 +271,21 @@ async function run(t) {
           for (const ask of ASKS) {
             for (const queued of QUEUES) {
               const at = `${p.agent}, ${vw}px wide, ${ask} waiting, ${queued} queued`;
-              if (!(await post(ask, queued))) {
-                const r = await read(null);
-                console.log(`  note  bottom stack, ${at}: the page draws no request with ${queued} queued (${JSON.stringify(r && { card: r.card, queued: r.queued.length })})`);
-                continue;
-              }
-              /* The places are read on one view: where the agent's own view comes between two reads and takes the queue
-                 away, the bar loses its height and a request in the log moves with it, which is that view's doing and
-                 not the page's. So the step's view is sent again and the places read again, at most UPDATES times. */
+              if (!check(await post(ask, queued, at), `${at}: the page draws the view, its request and the ${queued} queued`, await read(null))) continue;
+              /* The places are read on one view: where the conversation's own head comes between two reads and takes the
+                 queue away, the bar loses its height and a request in the log moves with it, which is that head's doing
+                 and not the page's. So the step's view is sent again and the places read again, at most UPDATES times. */
               let reads = {};
               for (let tries = 0; tries < UPDATES; tries++) {
                 reads = {};
                 for (const where of PLACES) reads[where] = await read(where);
-                const n = reads.end ? reads.end.queued.length : -1;
-                if (n > 0 && PLACES.every((w) => reads[w] && reads[w].queued.length === n)) break;
+                if (PLACES.every((w) => reads[w] && reads[w].queued.length === queued)) break;
                 console.log(`  note  bottom stack, ${at}: the queue changed between the reads (${PLACES.map((w) => (reads[w] ? reads[w].queued.length : '-')).join(', ')}), read again on the view sent again`);
-                if (!(await post(ask, queued))) break;
+                if (!(await post(ask, queued, at))) break;
               }
               const end = reads.end;
-              if (!check(!!end && !!end.card && end.away < 2, `${at}: the page reads at the log's end with its request shown`, end && { away: end.away, card: end.card })) continue;
+              if (!check(!!end && !!end.card && end.away < 2 && end.queued.length === queued, `${at}: the page reads at the log's end with its request and the ${queued} queued shown`,
+                end && { away: end.away, card: end.card, queued: end.queued.length })) continue;
               console.log(`  note  bottom stack, ${at}: request ${span(end.card)} (in #${end.card.in}), queued ${end.queued.map(span).join(' ')}, working line ${span(end.status)}, plan bar ${span(end.plan)}, box ${span(end.box || end.where)}, bar ${end.bar.t}, log ${end.log.t}-${end.log.b}; `
                 + PLACES.slice(1).map((w) => `${w === 'middle' ? 'middle' : `${w}px short`}: request ${span(reads[w] && reads[w].card)}, queued ${(reads[w] ? reads[w].queued : []).map(span).join(' ')}`).join('; '));
               // BS1.
@@ -336,17 +346,30 @@ async function run(t) {
           }
           // BS6.
           const at6 = `${p.agent}, ${vw}px wide, two approvals waiting, 1 queued`;
-          if (await post('two', 1)) {
-            const r = await read('end');
-            const shown = r ? r.cards.slice().sort((a, b) => a.t - b.t) : [];
-            /* The Codex page shows one request at a time. */
-            const want = p.engine === 'codex' ? 1 : 2;
-            if (r) console.log(`  note  bottom stack, ${at6}: requests ${shown.map(span).join(' ')}, queued ${r.queued.map(span).join(' ')}, bar ${r.bar.t}`);
-            check(shown.length === want && (want === 1 || (shown[0].b <= shown[1].t + NEAR && !meets(shown[0], shown[1])))
+          /* The Codex page shows one request at a time. */
+          const want = p.engine === 'codex' ? 1 : 2;
+          let r = null;
+          let shown6 = false;
+          for (let tries = 0; tries < UPDATES; tries++) {
+            shown6 = await post('two', 1, at6);
+            if (!shown6) break;
+            if (tries === 0) {
+              await f.evaluate((h) => window.postMessage({ type: 'update', items: [], head: h, now: Date.now() }, '*'), ownHead(p.engine));
+              const gone = await until(() => f.evaluate(() => (document.querySelectorAll('#queued > .queued-msg').length === 0 ? true : null)).catch(() => null), 5000, 100);
+              check(!!gone, `${at6}, BS6: a head of the conversation's own that comes over the view takes its queued message away`);
+            }
+            r = await read('end');
+            if (r && r.queued.length === 1) break;
+            console.log(`  note  bottom stack, ${at6}: the queue was gone when read (${r ? r.queued.length : '-'}), read again on the view sent again`);
+          }
+          if (shown6 && r) {
+            const shown = r.cards.slice().sort((a, b) => a.t - b.t);
+            console.log(`  note  bottom stack, ${at6}: requests ${shown.map(span).join(' ')}, queued ${r.queued.map(span).join(' ')}, bar ${r.bar.t}`);
+            check(shown.length === want && r.queued.length === 1 && (want === 1 || (shown[0].b <= shown[1].t + NEAR && !meets(shown[0], shown[1])))
               && (docked ? underCard(r, shown[shown.length - 1]) : r.queued.every((x) => x.b <= shown[0].t + NEAR)),
               `${at6}, BS6: at the log's end ${want === 2 ? 'the two requests stand one over the other, neither over the other\'s part, the queued message over both' : 'the request shown first stands alone, the next held back, the queued message under it in the bar'}`,
-              r && { cards: r.cards, queued: r.queued, queuedIn: r.queuedIn, bar: r.bar.t, away: r.away });
-          } else check(false, `${at6}, BS6: the page draws both requests`, await read(null));
+              { cards: r.cards, queued: r.queued, queuedIn: r.queuedIn, bar: r.bar.t, away: r.away });
+          } else check(false, `${at6}, BS6: the page draws the view, ${want === 2 ? 'both requests' : 'the request shown first'} and the queued message`, await read(null));
         }
       } finally {
         await layout(0).catch(() => {});
