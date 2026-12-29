@@ -83,6 +83,13 @@
  * A declined call's result, alone in its user message, goes with the program's word for why the call did not run
  * (withDenialKind), as the program sends it and writes it in the transcript, unless the turn gives its own.
  *
+ * A message whose words begin with the slash command of a skill of its working folder (/<skill>, a folder of
+ * .claude/skills with a SKILL.md) is taken as the program takes such a command (typedSkillOf()): each turn's init
+ * lists the folder's skills (`skills`), the message is replayed and recorded as the command (<command-message>,
+ * <command-name>, <command-args>), its record under the message's uuid, and the transcript then gets the model-only
+ * record that gives the skill's folder and its SKILL.md's words, which the program does not print; the words after the
+ * command are the turn's, a `[turn:<name>]` tag among them.
+ *
  * Each call a subagent makes (a turn's answer with its `parent`) comes after the task_progress message the program
  * sends as the call begins: its words as the program writes them (activityWords), its tool and the count of the
  * subagent's calls so far. The message gives the task from the turn's task_started, or failing that a task named after
@@ -389,6 +396,16 @@ function main() {
     asked.set(requestId, resolve);
     out({ type: 'control_request', request_id: requestId, request: withSuggestions(request) });
   });
+  /* The skills of the working folder: the folders of .claude/skills that have a SKILL.md. */
+  const skillsHere = () => {
+    const dir = path.join(process.cwd(), '.claude', 'skills');
+    try { return fs.readdirSync(dir).filter((n) => NAME.test(n) && fs.existsSync(path.join(dir, n, 'SKILL.md'))); } catch (_) { return []; }
+  };
+  /* The skill whose slash command words `words` begin with, { name, args, dir }, or null. */
+  const typedSkillOf = (words) => {
+    const m = /^\/([a-z0-9][a-z0-9-]*)(?:\s+([\s\S]*))?$/.exec(String(words || '').trim());
+    return m && skillsHere().includes(m[1]) ? { name: m[1], args: (m[2] || '').trim(), dir: path.join(process.cwd(), '.claude', 'skills', m[1]) } : null;
+  };
   /* The turn a message names, `[turn:<name>] words`, or null for TURN. */
   const named = (words) => {
     const m = /^\[turn:([^\]]+)\]\s*/.exec(words);
@@ -465,19 +482,31 @@ function main() {
   const pump = async () => {
     running = true;
     while (waiting.length) {
-      const m = waiting.shift();
+      const sent = waiting.shift();
+      const skills = skillsHere();
       /* A profile that sets `productFeedbackDisabled: true` says on each turn that the organization refuses feedback. */
       out({ type: 'system', subtype: 'init', model: modelNow(), permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION,
+        ...(skills.length ? { skills } : {}),
         ...(lifecycle() ? { capabilities: ['lifecycle_idle_v1', 'interrupt_send_now_v1'] } : {}),
         ...(profile && profile.productFeedbackDisabled === true ? { product_feedback_disabled: true } : {}), ...base() });
-      said(m, 'started');
+      said(sent, 'started');
+      /* A skill's slash command is replayed and recorded as the command, then the record of the skill's folder; the
+         turn plays the words after it. */
+      const typed = typedSkillOf(textOf(sent));
+      const content = typed ? `<command-message>${typed.name}</command-message>\n<command-name>/${typed.name}</command-name>${typed.args ? `\n<command-args>${typed.args}</command-args>` : ''}` : sent.message.content;
+      const m = typed ? { ...sent, message: { ...sent.message, content: [{ type: 'text', text: typed.args }] } } : sent;
       /* The replay carries the time the message is recorded at, the one its transcript record keeps, as the program's does. */
       const recordedAt = new Date().toISOString();
-      out({ type: 'user', message: { role: 'user', content: m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), timestamp: recordedAt, isReplay: true });
-      keep({ type: 'user', message: { role: 'user', content: m.message.content }, timestamp: recordedAt, ...(process.env.CLAUDE_STAND_IN_CHAIN === '1' && m.uuid ? { uuid: m.uuid } : {}) });
+      out({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, ...base(), ...(sent.uuid ? { uuid: sent.uuid } : {}), timestamp: recordedAt, isReplay: true });
+      keep({ type: 'user', message: { role: 'user', content }, timestamp: recordedAt, ...((process.env.CLAUDE_STAND_IN_CHAIN === '1' || typed) && sent.uuid ? { uuid: sent.uuid } : {}) });
+      if (typed) {
+        let body = '';
+        try { body = fs.readFileSync(path.join(typed.dir, 'SKILL.md'), 'utf8'); } catch (_) { body = ''; }
+        keep({ type: 'user', isMeta: true, message: { role: 'user', content: [{ type: 'text', text: `Base directory for this skill: ${typed.dir}\n\n${body}${typed.args ? `\n\nARGUMENTS: ${typed.args}` : ''}` }] } });
+      }
       const reply = named(textOf(m)) ? null : shortReply(textOf(m));
       if (reply === null) await play(m); else await short(reply);
-      said(m, 'completed');
+      said(sent, 'completed');
     }
     running = false;
     if (ended) process.exit(0);
