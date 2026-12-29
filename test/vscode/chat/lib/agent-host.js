@@ -14,7 +14,8 @@
  * another host process takes over and the open page goes on with it, and Show Logs brings in the host's lines for the
  * message the page sent it, its length and not its words, and when the conversation took it. Restarted while a turn runs
  * with a message held behind it, the command asks first, and afterwards the page shows nothing Queued and its message
- * box holds that message's words again, this backend's program having stopped with the host. With the conversation's tab closed, after a
+ * box holds that message's words again, this backend's program having stopped with the host; a message sent then is
+ * answered by the new host. With the conversation's tab closed, after a
  * reload the same host still holds it once with no window on it, and the list still has one row of it besides Recently
  * closed. Last, Stop Background Conversations asks, names the conversation, and stops the host, and the window starts
  * no other by itself; nor does another window on the same home, opened and reloaded since, until a message sent there
@@ -283,7 +284,14 @@ async function run(t) {
   const backInBox = await until(async () => { const s = await heldNow(); return s && s.queued === 0 && s.input.includes(RESTART_HELD) ? s : null; }, 20000);
   check(!!askedRestart && !!newHost && !!backInBox, 'Restart Background Process asks first while that turn runs; after it, the page shows nothing Queued, and its message box holds the held message\'s words again',
     { askedRestart, hosts: hostProcesses(base), page: await heldNow() });
-  if (f) await f.fill('#input', '').catch(() => {});
+  /* With nothing of its own left to send, the page reaches the new host once it sends something, as after H3b's restart:
+     H3c needs that host to have the conversation. */
+  if (f) {
+    await f.fill('#input', 'Say: back after the restart').catch(() => {});
+    await f.press('#input', 'Enter').catch(() => {});
+  }
+  const backAgain = f ? await until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && /back after the restart/.test([...document.querySelectorAll('#log .msg.reply')].map((r) => r.textContent).join('\n'))) || null), 40000) : null;
+  check(!!backAgain && (await held(id)).length === 1, 'and a message sent then reaches the new host and is answered, the host holding the conversation once');
 
   // H3c. Its tab closed and the window reloaded: the host still holds it once and no window shows it, and the list
   //      has one row of it besides Recently closed.
