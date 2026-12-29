@@ -687,12 +687,13 @@ function createScheduler(deps = {}) {
     }
     soonest = next;
     /* A wake that can go with no window keeps the host up until it goes or is given up; one that waits for a window
-       does not: a window brings the host. */
+       does not: a window brings the host. Nor one to a new conversation while those are off. */
     let wakeHold = false;
     for (const id of cmdOn ? wakeTasks : []) {
       const task = store.task(id);
       const s = task ? store.state(id) : null;
-      if (!task || !s || readOnlyOf(task, s) || s.status === 'paused' || s.status === 'pending' || !approvedNow(task) || task.whenClosed === false || !closedOk(task.target)) continue;
+      if (!task || !s || readOnlyOf(task, s) || s.status === 'paused' || s.status === 'pending' || !approvedNow(task) || task.whenClosed === false || !closedOk(task.target)
+        || (startsNew(task.target) && !newOn)) continue;
       wakeHold = true;
       break;
     }

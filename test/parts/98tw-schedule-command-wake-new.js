@@ -182,13 +182,15 @@ module.exports = async ({ eq, tmp }) => {
     await m.clock.advance(1 * MIN);
     m.d.always = { outcome: 'skipped', reason: 'no-window: Claude Code cannot start a conversation while no VS Code window is open' };
     await runOnce(m, result(2));
+    const held = m.sched.holdsHost();
     writeJson(path.join(m.store.root, 'enabled.json'), { format: 1, writer: {}, enabled: true, runInBackground: true, commands: true, newConversations: false });
     await m.sched.tick();
     await m.clock.advance(1 * MIN);
     m.d.always = null;
     const calls = m.d.calls.length;
     await m.clock.advance(3 * MIN);
-    eq([wakes(m, id), m.d.calls.length - calls], [['pending'], 0], 'turned off while a wake waits, it starts no conversation for it');
+    eq([wakes(m, id), m.d.calls.length - calls, held, m.sched.holdsHost()], [['pending'], 0, true, false],
+      'turned off while a wake waits, it starts no conversation for it, and the wake no longer keeps the host up');
     m.sched.stop();
   }
 
