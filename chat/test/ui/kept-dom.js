@@ -8,7 +8,8 @@
  * and comments with their children, attributes (data-* through `dataset`, the class through `classList` and
  * `className`, and hidden, title, id, type, disabled, open, tabIndex), a style whose properties are written into its
  * attribute, insertion and removal as the DOM does them, `contains`, `isConnected`, and a querySelector for tags,
- * classes, attributes, the descendant combinator and `:scope >`.
+ * classes, attributes, the descendant combinator and `:scope >`, and click(), which runs the click listeners of the
+ * element and of those around it.
  *
  * A node keeps its own state out of sight, so that Object.keys(node) gives only what the page put on it, as a
  * browser's element does. `detached(node)` says whether the node, or one of its ancestors, was ever taken out of its
@@ -144,6 +145,11 @@ class Element extends Node {
   }
   addEventListener(type, fn) { of(this).listeners.push({ type, fn }); }
   removeEventListener() {}
+  /* A click on the element, its own listeners and then those of the elements around it, as one that bubbles. */
+  click() {
+    const ev = { type: 'click', target: this, stopped: false, stopPropagation() { this.stopped = true; }, preventDefault() {} };
+    for (let n = this; n && n.nodeType === 1 && !ev.stopped; n = n.parentNode) for (const l of of(n).listeners) if (l.type === 'click') l.fn(ev);
+  }
   focus() { of(this).doc.activeElement = this; }
   matches(sel) { return matcher(sel)(this); }
   closest(sel) { const t = matcher(sel); for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (t(n)) return n; return null; }

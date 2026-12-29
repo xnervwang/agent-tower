@@ -120,3 +120,47 @@ test('a child passed back as it is stays as it is, the nodes after it kept aroun
   assert.equal(detached(row), false, 'and never left the page');
   assert.equal(box.textContent, 'head 2tail 2');
 });
+
+test('a property that names a node of the new drawing names the node kept in its place', () => {
+  const doc = new Document();
+  const box = doc.createElement('div');
+  doc.body.append(box);
+  const draw = () => {
+    const b = doc.createElement('button');
+    b.className = 'stop-all';
+    b.dataset.key = 'all';
+    b.glyph = doc.createElement('i');
+    b.parts = [b.glyph, 'words'];
+    b.append(b.glyph);
+    return b;
+  };
+  const first = draw();
+  box.append(first);
+  const shown = first.glyph;
+  KD.keep(box, [draw()]);
+  assert.equal(box.firstChild, first, 'the button is the one drawn first');
+  assert.equal(first.glyph, shown, 'its icon property names the icon shown in it');
+  assert.equal(first.parts[0], shown, 'so does a list of its parts');
+  assert.equal(first.parts[1], 'words', 'and the rest of the list stays as drawn');
+});
+
+test('keepNode puts a node in the place of another, keeping that one when it is the same kind', () => {
+  const doc = new Document();
+  const box = doc.createElement('div');
+  doc.body.append(box);
+  const card = (key, words) => { const g = doc.createElement('g'); g.dataset.key = key; const t = doc.createElement('text'); t.textContent = words; g.append(t); return g; };
+  const old = card('sub:1', '2m');
+  const other = card('sub:2', '5m');
+  box.append(old, other);
+  watch(old);
+  watch(other);
+  assert.equal(KD.keepNode(old, card('sub:1', '3m')), true, 'something changed');
+  assert.equal(box.firstChild, old, 'the card is the one it was');
+  assert.equal(old.textContent, '3m', 'with its new words');
+  assert.equal(detached(old), false, 'never taken out of the page');
+  assert.equal(detached(other), false, 'and the card beside it untouched');
+  assert.equal(KD.keepNode(old, card('sub:1', '3m')), false, 'drawn the same, nothing changes');
+  const fresh = card('sub:9', 'now');
+  KD.keepNode(old, fresh);
+  assert.equal(box.firstChild, fresh, 'a card of another key takes the place of the old one');
+});

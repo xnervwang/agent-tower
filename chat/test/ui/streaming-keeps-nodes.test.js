@@ -204,3 +204,55 @@ test('a running command\'s output folded over its middle keeps the row\'s count 
   assert.equal(pre.querySelector(':scope > .out-fold').outRest, lines(44).slice(3, -5).join('\n'), 'the row holds the lines the last update leaves out');
   assert.match(pre.textContent, /out 44$/, 'the box ends with the last line printed');
 });
+
+/* ---------- a Codex page's Stop all background terminals ---------- */
+
+/* codex-composer.js's Stop all buttons (the state they share, the set of them it keeps, withStopAll()) run on a list of
+   the stand-in DOM, and the card of one terminal drawn `updates` times as the map draws it for each update, its Stop
+   all put on it, and drawn in place as paintMap draws the map: { list, kept() (the set's size), posted }. */
+async function stopAllAfter(updates) {
+  const KD = keepDrawn();
+  assert.ok(KD, 'media/keep-drawn.js');
+  const src = require('fs').readFileSync(path.join(MEDIA, 'codex-composer.js'), 'utf8');
+  const from = src.indexOf("    let stoppingAll = '';");
+  const end = '      return item;\n    }\n';
+  const to = src.indexOf(end, from);
+  assert.ok(from > 0 && to > from, 'codex-composer.js draws its Stop all buttons');
+  const doc = new Document();
+  const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const icon = (name) => { const i = el('i', `codicon codicon-${name}`); i.setAttribute('aria-hidden', 'true'); return i; };
+  const posted = [];
+  const ctx = { el, icon, api: { postMessage: (m) => posted.push(m) }, queueMicrotask, setTimeout };
+  vm.runInNewContext(`${src.slice(from, to + end.length)}\nthis.withStopAll = withStopAll; this.kept = () => stopAllButtons.size;`, ctx);
+  const list = el('div', 'bg-list');
+  doc.body.append(list);
+  for (let n = 0; n < updates; n++) {
+    const card = el('div', 'map-card bg-command');
+    card.dataset.key = 'command:4242:t1';
+    const acts = el('div', 'map-acts');
+    acts.append(el('button', 'map-act map-stop', 'Stop'));
+    card.append(el('span', 'map-name', 'npm run watch'), el('span', 'map-meta', `${n}s`), acts);
+    ctx.withStopAll(card, 'command:4242:t1');
+    KD.keep(list, [card]);
+    if (n % 50 === 49) await new Promise((r) => setTimeout(r, 0));
+  }
+  await new Promise((r) => setTimeout(r, 0));
+  return { list, kept: ctx.kept, posted };
+}
+
+test('a Codex page\'s map drawn again for each update of a long turn shows one Stop all background terminals and holds no more of them', async () => {
+  const UPDATES = 300;
+  const p = await stopAllAfter(UPDATES);
+  assert.equal(p.list.querySelectorAll('.cx-stop-all').length, 1, 'the page shows one Stop all on the card');
+  assert.ok(p.kept() <= 2, `after ${UPDATES} updates the page keeps ${p.kept()} Stop all buttons, not one for each update`);
+});
+
+test('the Stop all background terminals kept through the updates turns its own icon when pressed', async () => {
+  const p = await stopAllAfter(20);
+  const b = p.list.querySelector('.cx-stop-all');
+  assert.equal(b.glyph && b.glyph.parentNode, b, 'the icon the button turns is the one shown in it');
+  b.click();
+  assert.match(b.querySelector('i').className, /codicon-loading/, 'pressed, the icon shown turns');
+  assert.equal(b.disabled, true, 'and the button waits');
+  assert.deepEqual(JSON.parse(JSON.stringify(p.posted)), [{ type: 'codexStopAll' }], 'Codex is asked to stop them all');
+});

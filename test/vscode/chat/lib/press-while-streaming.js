@@ -7,11 +7,12 @@
  * Presses with the window's own mouse, held 100 ms as a hand holds it, on the parts of a Claude Code page that each
  * update draws again, while updates come once a frame as a streaming turn's do (src/ui/chat-panel.js FLUSH_MS): from
  * inside the page, an update every 16 ms grows the output of a running command, folded over its middle, and the tokens
- * of a running subagent on the agent map. A button taken out of the page between the press and the release, or moved,
- * gets no click; each press here must click what it is on:
+ * of a running subagent on the agent map, the age on its card a minute more each time. A button taken out of the page
+ * between the press and the release, or moved, gets no click; each press here must click what it is on:
  *   - the count of more lines and Open in editor in the row of the command's fold;
  *   - the background pill's words;
- *   - in the agent map's details of that subagent (opened with /tasks), its back arrow and Close.
+ *   - in the agent map's details of that subagent (opened with /tasks), its back arrow and Close;
+ *   - in the map view the pill turns to, that subagent's card, whose words change with each update.
  * The clicks are taken in the capture phase and go no further, so that the page does nothing with them. What it posts
  * stays on the page until its conversation's tab closes, so a step runs it last. For lib/claude-map-look.js.
  */
@@ -45,8 +46,8 @@ function made(now) {
   return { row, map };
 }
 
-/* In the page: from now on an update every TICK_MS, the command's output one line longer and the subagent's tokens
-   higher each time; and the clicks taken while a press is marked. */
+/* In the page: from now on an update every TICK_MS, the command's output one line longer, the subagent's tokens higher
+   and its age on its card a minute more each time; and the clicks taken while a press is marked. */
 function start({ row, map, tick }) {
   const w = window;
   if (w.__pws) clearInterval(w.__pws.timer);
@@ -66,7 +67,7 @@ function start({ row, map, tick }) {
   const post = () => {
     st.n++;
     st.updates++;
-    const subs = map.subagents.map((x) => ({ ...x, tokens: 1000 + 37 * st.n }));
+    const subs = map.subagents.map((x) => ({ ...x, tokens: 1000 + 37 * st.n, startMs: Date.now() - 60000 * (1 + (st.n % 40)) }));
     w.postMessage({ type: 'update', items: [{ ...row, result: lines(st.n) }], agentMap: { ...map, subagents: subs }, now: Date.now() }, '*');
   };
   post();
@@ -75,9 +76,11 @@ function start({ row, map, tick }) {
   return true;
 }
 function stop() { const p = window.__pws; if (p) clearInterval(p.timer); return p ? p.updates : 0; }
-/* In the page: where the press on `sel` goes (its middle), in the frame, or null; and marks the press. */
-function aim(sel) {
-  const e = document.querySelector(sel);
+/* In the page: where the press on `sel` goes (its middle), in the frame, or null; and marks the press. With `text`, the
+   first `sel` whose card or row says it. */
+function aim(arg) {
+  const [sel, text] = Array.isArray(arg) ? arg : [arg, ''];
+  const e = [...document.querySelectorAll(sel)].find((x) => !text || (x.closest('tr, [data-key]') || x).textContent.includes(text)) || null;
   if (!e) return null;
   e.scrollIntoView({ block: 'nearest' });
   const b = e.getBoundingClientRect();
@@ -101,12 +104,12 @@ async function run(t, c) {
     return fb && p ? { x: fb.x + p.x, y: fb.y + p.y } : null;
   };
   /* PRESSES presses on `sel` while the updates come: how many clicked it, and how many updates came meanwhile. */
-  const press = async (sel) => {
+  const press = async (sel, text = '') => {
     let on = 0;
     let clicks = 0;
     const from = (await f.evaluate(() => window.__pws.updates).catch(() => 0)) || 0;
     for (let i = 0; i < PRESSES; i++) {
-      const at = await onPage(await f.evaluate(aim, sel).catch(() => null));
+      const at = await onPage(await f.evaluate(aim, [sel, text]).catch(() => null));
       if (!at) continue;
       await page.mouse.move(at.x, at.y);
       await page.mouse.down();
@@ -142,6 +145,14 @@ async function run(t, c) {
       const r = await press(sel);
       check(r.on === PRESSES && r.updates >= PRESSES * 10, `streaming: each of ${PRESSES} presses on the details' ${what} clicks it, the map drawn again with each update`, r);
     }
+    await f.evaluate(() => { const b = document.getElementById('background'); if (b) b.open = false; });
+    await f.evaluate(() => { if (!document.body.classList.contains('map-view')) document.querySelector('#background > summary').click(); });
+    const card = '.mv-canvas .gc-card .gc-frame';
+    const shown = await until(() => f.evaluate(([sel, w]) => ([...document.querySelectorAll(sel)].some((x) => x.closest('[data-key]').textContent.includes(w)) ? true : null), [card, SUB_TITLE]), 10000, 100);
+    check(!!shown, 'streaming: the pill turns the page to the map view, with the running subagent\'s card');
+    const r = await press(card, SUB_TITLE);
+    check(r.on === PRESSES && r.updates >= PRESSES * 10, `streaming: each of ${PRESSES} presses on the running subagent's card in the map view clicks it, its words changing with each update`, r);
+    await f.evaluate(() => { if (document.body.classList.contains('map-view')) document.querySelector('#background > summary').click(); });
   } finally {
     const n = await f.evaluate(stop).catch(() => 0);
     console.log(`  note  ${n} updates posted while pressing`);
