@@ -1,6 +1,8 @@
 # Tasks that start a new conversation
 
-If your work doesn't need the history of earlier runs, set your scheduled task to start a new conversation each time. A [task that runs a command](scheduled-tasks-commands.md#wake-a-new-conversation-each-time) can also start a new conversation each time its result wakes one. When you make the task, you choose an ordinary or [temporary](#temporary-conversations) conversation and set the agent, model, effort and mode. The model can specify the folder and agent when it asks for a task that starts either kind of conversation. You must approve the request before the task can run. Each new conversation the task starts uses the agent's own default model, effort and permission mode. See [Tasks a model asks for](scheduled-tasks-models.md).
+If your work doesn't need the history of earlier runs, set your scheduled task to start a new conversation each time. You can also set a [task that runs a command](scheduled-tasks-commands.md#wake-a-new-conversation-each-time) to start a new conversation each time it sends the command's result.
+
+When you make the task, you choose an ordinary or [temporary](#temporary-conversations) conversation and set the agent, model, effort and mode. The model can specify the folder and agent when it asks for a task that starts either kind of conversation. You must approve the request before the task can run. Each new conversation the task starts uses the agent's own default model, effort and permission mode. See [Tasks a model asks for](scheduled-tasks-models.md).
 
 Choose a temporary conversation if you only read the result in the **Scheduled tasks** view. The conversation stays out of the **Conversations** list. Unless you open it, Agent Tower deletes it a few minutes after its turn ends. See [Temporary conversations](#temporary-conversations).
 
