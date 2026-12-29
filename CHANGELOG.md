@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.23.1 - 2026-12-29
+
+### Fixes
+
+- In the **Scheduled tasks** tab in VS Code's bottom panel on Windows and macOS, a task used to get its own group without `this window` when its conversation and VS Code used different capitalization for the same folder path. The task now appears in that folder's group, marked `this window` and listed first, and the new task form lists its conversation with the others from this window.
+- Closing a temporary Claude Code conversation while it waits for your answer now stops its turn. Before, the **Conversations** list showed it waiting until it was deleted.
+- When a conversation stops or removes its own `claude --bg` session, Agent Tower marks the session as ended as soon as `claude stop` or `claude rm` returns. Its lead no longer gets a notice that the background work ended and the conversation hasn't checked the result.
+
 ## 2.23.0 - 2026-12-29
 
 ### New
