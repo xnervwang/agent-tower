@@ -18,6 +18,13 @@
  * skipped or whose end is not known, or a task the scheduler paused by itself, is drawn in the theme's warning or error
  * colour.
  *
+ * Each folder's group folds. Its head is one button, the arrow of the Conversations list's sections before the folder's
+ * name (src/page/session-list-page.js), which a click, Enter or Space turns: folded, the group's tasks are not drawn,
+ * and the head says how many tasks it has and, drawn as a task's count of unseen results is, how many things in it wait
+ * to be looked at (lookOf: run results not seen, a task the scheduler paused by itself that has none, a task waiting for
+ * approval), with no count when nothing does; open, the head is as it was. Which groups are folded is the window's
+ * (window.js keeps them by folder); every group starts open.
+ *
  * A task that runs a command (kind 'command') names its command in place of a conversation, a terminal's mark before
  * its first COMMAND_SHOWN characters (the whole line and its folder in the hover text), and whom it wakes: nobody, or
  * the conversation it wakes, which a click opens, or the folder and agent of the new conversation it starts each time,
@@ -82,6 +89,32 @@ function agoOf(ms, at) {
 
 const realish = (p) => path.resolve(String(p || ''));
 const inside = (child, parent) => { const c = realish(child), p = realish(parent); return c === p || c.startsWith(p.endsWith(path.sep) ? p : p + path.sep); };
+/* The folder task `task` is grouped by (its command's for one that runs a command, else its conversation's), as the
+   group's key: '' for one with no folder. The window keeps a group's fold by this key. */
+function groupKeyOf(task) {
+  const t = task || {};
+  const folder = String((t.kind === 'command' ? (t.command && typeof t.command === 'object' ? t.command.cwd : '') : (t.target && t.target.cwd)) || '');
+  return folder ? realish(folder) : '';
+}
+/* What a folded group's head counts as waiting to be looked at, from its tasks, each { unseen (its runs not seen),
+   waits (it waits for approval), readOnly, auto (the scheduler paused it by itself) }: { count, title }, `title` its
+   hover text naming each kind, '' with nothing. A run result not seen counts, as the task's own count of them does; a
+   task the scheduler paused by itself counts once when it has none, as its warning bar marks it; a task waiting for
+   approval counts too, unless it is one this window leaves alone (of another machine or a newer build), which no
+   Approve here answers. */
+function lookOf(tasks) {
+  let results = 0, approvals = 0, paused = 0;
+  for (const t of tasks) {
+    results += t.unseen;
+    if (t.waits && !t.readOnly) approvals++;
+    if (t.auto && !t.unseen) paused++;
+  }
+  const count = results + approvals + paused;
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  const kinds = [results ? n(results, 'run result not seen yet', 'run results not seen yet') : '', approvals ? n(approvals, 'task waiting for your approval', 'tasks waiting for your approval') : '',
+    paused ? n(paused, 'task the scheduler paused', 'tasks the scheduler paused') : ''].filter(Boolean);
+  return { count, title: count ? `${count} to look at: ${kinds.join(', ')}` : '' };
+}
 /* How many of a task's runs are not seen: the scheduler's count, else the latest runs it gave that are not. */
 const unseenOf = (item, runs) => (Number.isInteger(item.unseen) && item.unseen >= 0 ? item.unseen
   : item.unseen === true ? Math.max(1, runs.filter((r) => r.seen === false).length) : runs.filter((r) => r && r.seen === false && r.outcome !== 'dispatched').length);
@@ -213,13 +246,14 @@ function runOf(r, task, now, title = '') {
  *   host: { state, reason }, state one of 'ok', 'loading', 'gone', 'stopped', 'unsupported', 'failed'
  *   titleOf(target) -> { title, sourceId, sessionId } of the conversation a task sends to ('' title when not known)
  *   open: the ids of the tasks whose runs are shown
+ *   folded: the keys of the groups folded in this window (groupKeyOf)
  *   platform: the system the window runs on, which says when the host is started (entryLine)
  *   entry: the system's entry as it was last made ({ state, reason, needed, consent }: autostart.js reconcile's state and
  *          reason, whether a task wants it, the user's answer), or null
  *   consent: the user's answer about that entry (true, false, or null before one), else the entry's
  *   lang: VS Code's display language as text.js langOf() gives it ('en' when not given)
  * Returns { host, background, trusted, loaded, active, unseen, attention, entry, closed, groups: [{ key, name, folder, here,
- * rows }] }, `entry` the line about an entry that failed ({ tone, text, act, label }) or null, `closed` the toggle button
+ * folded, look, rows }] }, `look` what the group's head says waits to be looked at while folded (lookOf), `entry` the line about an entry that failed ({ tone, text, act, label }) or null, `closed` the toggle button
  * ({ pressed, act, label, title }).
  * A row: { id, number (0 for none), name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, freq: { text, title },
  * removal: { text, title } or null, last: { text, tone, why, ago } or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove, approve, reject, history }, open,
@@ -273,6 +307,7 @@ function model(list, ctx = {}) {
   const here = (list && typeof list.machine === 'string' && list.machine) || ctx.machine || '';
   const folders = (Array.isArray(ctx.folders) ? ctx.folders : []).filter(Boolean);
   const open = ctx.open instanceof Set ? ctx.open : new Set(ctx.open || []);
+  const folded = ctx.folded instanceof Set ? ctx.folded : new Set(ctx.folded || []);
   const titleOf = typeof ctx.titleOf === 'function' ? ctx.titleOf : () => ({ title: '', sourceId: '', sessionId: '' });
   const live = host.state === 'ok' && out.trusted;
   /* Whether the tasks that start a new conversation run. */
@@ -346,14 +381,16 @@ function model(list, ctx = {}) {
       status, unseen, attention, readOnly, can, open: open.has(task.id), due,
       runs: runs.map((r) => runOf(r, task, now, command && target.kind === 'conversation' ? conversationName(target, named.title) : '')),
     };
-    const folder = String((command ? command.cwd : target.cwd) || '');
-    const key = folder ? realish(folder) : '';
-    if (!groups.has(key)) groups.set(key, { key, name: folder ? path.basename(key) || key : 'No folder', folder: key, here: !!folder && folders.some((f) => inside(key, f)), rows: [] });
+    const key = groupKeyOf(task);
+    if (!groups.has(key)) groups.set(key, { key, name: key ? path.basename(key) || key : 'No folder', folder: key, here: !!key && folders.some((f) => inside(key, f)), folded: folded.has(key), rows: [], marks: [] });
     groups.get(key).rows.push(row);
+    groups.get(key).marks.push({ unseen, waits: st === 'pending', readOnly: !!readOnly, auto: status.auto === true });
   }
   for (const g of groups.values()) {
     g.rows.sort((a, b) => (!!b.due - !!a.due) || (a.due - b.due) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     for (const r of g.rows) delete r.due;
+    g.look = lookOf(g.marks);
+    delete g.marks;
     out.groups.push(g);
   }
   out.groups.sort((a, b) => (b.here - a.here) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
@@ -481,8 +518,19 @@ function body(m) {
   if (!m.groups.length) {
     return `${head}${banners(m)}<p class="empty">No scheduled tasks yet. A task sends a prompt to one of your conversations${m.commands ? ', or runs a command,' : ''} at the times you choose, also while no VS Code window is open.</p>`;
   }
-  const group = (g) => `<div class="group"><div class="ghead" title="${esc(g.folder || 'Tasks whose conversation has no folder')}"><span class="gname">${esc(g.name)}</span>`
-    + `${g.here ? '<span class="here">this window</span>' : ''}<span class="count">${g.rows.length}</span></div><ul>${g.rows.map((r) => row(m, r)).join('')}</ul></div>`;
+  /* A group's head is one button, its arrow before the folder's name. Folded, it says how many tasks the group has and
+     how many things in it wait to be looked at, and no task is drawn under it; open, it has the group's count as
+     before. Its accessible name says the same in words. */
+  const group = (g) => {
+    const n = g.rows.length, tasks = `${n} task${n === 1 ? '' : 's'}`;
+    const look = g.folded && g.look && g.look.count ? g.look : null;
+    const count = g.folded ? `<span class="count">${tasks}</span>${look ? `<span class="new" title="${esc(look.title)}">${look.count > 99 ? '99+' : look.count}</span>` : ''}`
+      : `<span class="count">${n}</span>`;
+    const said = `${g.name}${g.here ? ', this window' : ''}: ${tasks}${look ? `, ${look.count} to look at` : ''}`;
+    return `<div class="group${g.folded ? ' folded' : ''}"><button class="ghead" data-fold="${esc(g.key)}" aria-expanded="${!g.folded}" aria-label="${esc(said)}" `
+      + `title="${esc(g.folder || 'Tasks whose conversation has no folder')}">${icon('arrow')}<span class="gname">${esc(g.name)}</span>`
+      + `${g.here ? '<span class="here">this window</span>' : ''}${count}</button>${g.folded ? '' : `<ul>${g.rows.map((r) => row(m, r)).join('')}</ul>`}</div>`;
+  };
   return head + banners(m) + m.groups.map(group).join('');
 }
 
@@ -493,7 +541,9 @@ function body(m) {
    focus, as a tree row's actions do; a narrow view keeps them on the name's line, which gives way first. The toggle
    button is drawn as VS Code draws a toggle that is on (its input option colours) while pressed; in a view narrower than
    the top row needs with its words, about 25 times the font size, it shows its icon alone, and its hover text and
-   accessible name stay. */
+   accessible name stay. A group's head is a button drawn as the Conversations list draws a section's head: no button
+   colours of its own, the list's hover colour under the pointer, the focus outline inside its edge, and the arrow at
+   12px, turned down while the group is open; the folder's name gives way first in a narrow view. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px 8px;container-type:inline-size}
 p{margin:.3em 0}ul,ol{list-style:none;margin:0;padding:0}code{font-family:var(--vscode-editor-font-family);font-size:.92em}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:1px solid var(--vscode-button-secondaryBorder,var(--vscode-button-border,transparent));padding:1px 7px;cursor:pointer;border-radius:2px}
@@ -509,8 +559,12 @@ button.toggle{display:inline-flex;align-items:center;gap:4px;margin-left:auto;wh
 .banner.warn{background:var(--vscode-inputValidation-warningBackground,var(--vscode-editorWidget-background));border-color:var(--vscode-inputValidation-warningBorder,var(--vscode-editorWarning-foreground,#cca700))}
 .banner.bad{background:var(--vscode-inputValidation-errorBackground,var(--vscode-editorWidget-background));border-color:var(--vscode-inputValidation-errorBorder,var(--vscode-errorForeground,#f14c4c))}
 .banner button{margin-left:6px}
-.group{margin-bottom:8px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600;font-size:.92em;text-transform:none;opacity:.85}
-.ghead .gname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ghead .here{font-weight:normal;opacity:.7;font-size:.92em}.ghead .count{margin-left:auto;font-weight:normal;opacity:.6}
+.group{margin-bottom:8px}.group.folded{margin-bottom:2px}
+button.ghead{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;margin:0;padding:2px 4px 2px 2px;border:none;border-radius:0;background:transparent;color:inherit;font-weight:600;font-size:.92em;text-align:left;cursor:pointer}
+button.ghead:hover{background:var(--vscode-list-hoverBackground)}button.ghead:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:-1px}
+.ghead svg{flex:0 0 auto;width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round;opacity:.85;transition:transform .1s}.ghead[aria-expanded="true"] svg{transform:rotate(90deg)}
+.ghead .gname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}.ghead .here{flex:0 0 auto;white-space:nowrap;font-weight:normal;opacity:.6;font-size:.92em}
+.ghead .count{flex:0 0 auto;margin-left:auto;white-space:nowrap;font-weight:normal;opacity:.5}.ghead .new{font-weight:normal}
 .task{padding:3px 0 4px 2px;border-left:2px solid transparent}.task.attention{border-left-color:var(--vscode-editorWarning-foreground,#cca700)}
 .task:hover,.task:focus-within{background:var(--vscode-list-hoverBackground)}
 .l1{display:flex;align-items:center;gap:4px;min-width:0}.l2,.l3{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding-left:22px;min-width:0;font-size:.92em}
@@ -557,7 +611,7 @@ function shell(content, nonce, cspSource) {
 const vscode = acquireVsCodeApi();
 /* The button or link that has the focus is found again in a new body by what it is for, and given the focus back, so
    that a body drawn while one goes through it with the keyboard does not send the focus to the page. */
-const FOCUS_KEYS = [['data-toggle'], ['data-open'], ['data-run', 'data-id'], ['data-log', 'data-id'], ['data-act', 'data-id']];
+const FOCUS_KEYS = [['data-fold'], ['data-toggle'], ['data-open'], ['data-run', 'data-id'], ['data-log', 'data-id'], ['data-act', 'data-id']];
 const focusOf = () => { const a = document.activeElement, b = document.getElementById('body'); if (!a || !b || a === b || !b.contains(a)) return null; for (const ks of FOCUS_KEYS) if (a.hasAttribute(ks[0])) return [a.tagName.toLowerCase(), ks, ks.map((k) => a.getAttribute(k))]; return null; };
 const refocus = (f) => { if (!f) return; for (const n of document.getElementById('body').querySelectorAll(f[0] + '[' + f[1][0] + ']')) if (f[1].every((k, i) => n.getAttribute(k) === f[2][i])) { n.focus({ preventScroll: true }); return; } };
 const apply = (html) => { const f = focusOf(); document.getElementById('body').innerHTML = html; refocus(f); };
@@ -581,6 +635,7 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t || t.disabled) return;
   if (t.dataset.toggle) vscode.postMessage({ type: 'toggle', id: t.dataset.toggle });
+  else if ('fold' in t.dataset) vscode.postMessage({ type: 'fold', key: t.dataset.fold });
   else if (t.dataset.act === 'log') vscode.postMessage({ type: 'openLog', id: t.dataset.id || '', runId: t.dataset.run || '' });
   else if (t.dataset.act) vscode.postMessage({ type: 'act', act: t.dataset.act, id: t.dataset.id || '' });
 });
@@ -629,4 +684,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { PAUSE_COMMAND, entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, targetText, newRunText, askerText, unaskedWarning, UNASKED_APPROVE, WAKE_UNASKED_APPROVE, WAKE_NEW_UNASKED_APPROVE, esc, VIEW, RUNS_SHOWN, COMMAND_SHOWN, STYLE, REMOVE_SETTING };
+module.exports = { PAUSE_COMMAND, entryLine, closedToggle, create, model, body, shell, groupKeyOf, lookOf, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, targetText, newRunText, askerText, unaskedWarning, UNASKED_APPROVE, WAKE_UNASKED_APPROVE, WAKE_NEW_UNASKED_APPROVE, esc, VIEW, RUNS_SHOWN, COMMAND_SHOWN, STYLE, REMOVE_SETTING };

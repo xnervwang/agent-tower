@@ -100,7 +100,7 @@ module.exports = async ({ eq, root }) => {
   const h = V.body(m);
   eq([/<button class="primary" data-act="new" title="New Scheduled Task">New Task<\/button>/.test(h), /<button data-act="pauseAll" title="Pause every active task">Pause All<\/button>/.test(h)], [true, true],
     'New Task and Pause All at the top');
-  eq([/<span class="gname">budget<\/span><span class="here">this window<\/span><span class="count">2<\/span>/.test(h), /title="\/w\/other"><span class="gname">other<\/span><span class="count">1<\/span>/.test(h)], [true, true],
+  eq([/<span class="gname">budget<\/span><span class="here">this window<\/span><span class="count">2<\/span>/.test(h), /title="\/w\/other"><svg [^>]*>.*?<\/svg><span class="gname">other<\/span><span class="count">1<\/span>/.test(h)], [true, true],
     'each group with its folder\'s name, its path on hover and its count, this window\'s marked');
   eq([/<li class="task attention unseen" data-task="aaaaaaaaaaa1">/.test(h), /<span class="new" title="1 run result not seen yet">1<\/span>/.test(h),
     /<a href="#" class="target" data-open="aaaaaaaaaaa1" title="Go to the conversation">Budget desk<\/a><span class="sep">·<\/span><span class="next" title="Next run, in America\/Los_Angeles">Mon, Dec 21, 09:03 PST<\/span>/.test(h),

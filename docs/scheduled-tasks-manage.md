@@ -6,6 +6,14 @@ You can see your [scheduled tasks](scheduled-tasks.md) and their latest runs in 
 
 Select the **Scheduled tasks** tab in VS Code's bottom panel. It lists tasks from every project on this machine, grouped by the folder of each task's conversation or the folder its command runs in. This window's folders come first.
 
+### Fold a folder's tasks
+
+Each folder header shows an arrow, the folder name and the task count at the right end. For folders in this window, `this window` follows the name. Choose the header to hide the tasks or show them again. With the header focused, Enter or Space does the same. The arrow points right when the group is folded and down when it is open. The view does not mark runs in a folded group as seen, even if a task's arrow was open. Its badge keeps counting the unseen results.
+
+A folded header shows a task count such as `3 tasks`. A second count follows in the badge's colour only when something in the group is waiting for you. It includes each unseen run result. A task the scheduler paused automatically also counts if it has no unseen result. Tasks waiting for your approval count unless they come from another machine or a newer version of Agent Tower. Point at the second count for details such as `3 to look at: 2 run results not seen yet, 1 task waiting for your approval`.
+
+All groups start open and fold the same way, including **No folder**, the group for tasks whose conversation has no folder. Folding a group affects only this VS Code window. The window remembers your choice for each folder when you reload it. If a folder loses its last task, the next task there appears in an open group. Choose **Show Runs** on a task notification or **Show Scheduled Tasks** on the summary of what ran while you were away to open the group for each task shown.
+
 ### What a row shows
 
 Each row shows the task's number, its name and the count of unseen run results. If the task starts a new conversation each time, the row shows `New conversation in <folder> — <agent>`. If it sends its prompt to one conversation, you see that conversation's current title from the Conversations list. When you rename the conversation, the task's row shows the new title immediately. The task stores that title so you can see it even in a window whose Conversations list doesn't include the conversation. Click the title to open the conversation.

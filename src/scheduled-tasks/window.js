@@ -36,7 +36,14 @@
  *
  * The list is read again when the host says a task changed (schedules.changed), when this window reaches a host, after
  * each change made here, and every POLL_MS while the view is shown. The runs of a task whose arrow is open are marked
- * seen once the view has shown them. A task's Show All Runs opens the tab of its whole history (history.js), in a
+ * seen once the view has shown them, which it does not while the task's group is folded.
+ *
+ * Which of the view's groups are folded is this window's own, as the Conversations list keeps its sections' folds for
+ * each window: a folder is "this window" in one window and another project in the next, and folding the others away
+ * in one leaves them open in theirs. The window keeps them by folder (view.js groupKeyOf) in its workspace state
+ * (FOLDED_KEY), which outlasts a reload, so that the first drawing after one has them folded; every group starts open.
+ * A group whose folder has no task left in a list the host gave loses its fold, so that a task made there later shows.
+ * Show Runs of a notice and the summary's button open the group of each task they show. A task's Show All Runs opens the tab of its whole history (history.js), in a
  * window that is not trusted too, which hears the same schedules.changed and closes when the link does.
  *
  * A task's conversation is named by its session id as this window's lists name it now, else by the title the task
@@ -90,7 +97,7 @@
  * task made, paused, resumed, deleted or run now here or anywhere else (the host's schedules.changed), and the settings
  * turned off or on, at once.
  *
- * deps: vscode, context (its globalState keeps what the summary told), say(line), trusted(), folders() (this window's
+ * deps: vscode, context (its globalState keeps what the summary told, its workspaceState the folded groups), say(line), trusted(), folders() (this window's
  * folders), rows() (the session list's rows), others() (the core's allConversations()), onRowsChange(fn) (the session
  * list's onDidChange: { dispose }), isTemporary(sourceId, sessionId), front() -> { sourceId, sessionId }, readerZone() ('' when not known), newAgent() (the source id of the
  * New bar's agent, which a new conversation's agent falls back to while agentTower.sessions.newConversationAgents
@@ -154,6 +161,8 @@ const SHOW = 'Show Scheduled Tasks';
 const CONSENT_KEY = 'agentTower.scheduledTasks.autostart';
 /* When the summary last looked at launcher.log. */
 const LAUNCHER_SEEN_KEY = 'agentTower.scheduledTasks.launcherSeen';
+/* The keys of the view's groups folded in this window (view.js groupKeyOf), in its workspace state. */
+const FOLDED_KEY = 'agentTower.scheduledTasks.folded';
 const ALLOW = 'Allow';
 const ONLY_OPEN = 'Only While VS Code Is Open';
 const ASK_TEXT = 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds two lines to your crontab that start its '
@@ -220,6 +229,14 @@ function create(deps) {
   const extensionDirs = () => { const p = deps.context && deps.context.extensionPath; return typeof p === 'string' && p ? [path.dirname(p)] : []; };
   const consentOf = () => { try { const v = memo && memo.get(CONSENT_KEY); return typeof v === 'boolean' ? v : null; } catch (_) { return null; } };
   const open = new Set();
+  /* The view's groups folded in this window, as its workspace state keeps them (FOLDED_KEY); for this window's life
+     alone when it has none. */
+  const workspaceState = deps.context && deps.context.workspaceState;
+  const folded = new Set((() => { try { const v = workspaceState && workspaceState.get(FOLDED_KEY); return Array.isArray(v) ? v.filter((k) => typeof k === 'string') : []; } catch (_) { return []; } })());
+  const keepFolded = () => {
+    if (!workspaceState || typeof workspaceState.update !== 'function') return;
+    Promise.resolve(workspaceState.update(FOLDED_KEY, folded.size ? [...folded].sort() : undefined)).catch(() => {});
+  };
   /* The runs this window has marked seen, so that a task left open does not ask again for the same ones. */
   const marked = new Set();
   /* The chat pages that follow what page.of() gives. */
@@ -251,7 +268,7 @@ function create(deps) {
     const e = entry || (list && list.autostart) || null;
     return e ? Object.assign({}, e, { needed: needed(), consent: consentOf() }) : (needed() ? { state: 'absent', reason: null, needed: true, consent: consentOf() } : null);
   };
-  const model = () => viewPart.model(list, { now: now(), folders: folders(), machine, trusted: trusted(), background: background(), host, titleOf, open, entry: entryShown(),
+  const model = () => viewPart.model(list, { now: now(), folders: folders(), machine, trusted: trusted(), background: background(), host, titleOf, open, folded, entry: entryShown(),
     consent: consentOf(), platform, lang: lang() });
   const view = viewPart.create({ vscode, model, say, onMessage: (msg) => act(msg) });
   view.onDidShow(() => { refresh(); });
@@ -330,7 +347,7 @@ function create(deps) {
     const log = typeof a.log === 'string' && path.isAbsolute(a.log) ? a.log : '';
     Promise.resolve(noticeTime.warning(vscode, text, ...[SHOW_RUNS].concat(log ? [OPEN_LOG] : []))).then((pick) => {
       if (closed) return undefined;
-      if (pick === SHOW_RUNS) { if (taskId) open.add(taskId); return showView(); }
+      if (pick === SHOW_RUNS) { if (taskId) { open.add(taskId); reveal([taskId]); } return showView(); }
       if (pick === OPEN_LOG) return openLog(taskId, { runId: String(a.runId || ''), command: { log } });
       return undefined;
     }).catch((e) => say(`scheduled tasks: a notice: ${(e && e.message) || e}`));
@@ -406,6 +423,32 @@ function create(deps) {
     return m;
   };
   const itemOf = (id) => (list && Array.isArray(list.tasks) ? list.tasks.find((x) => x && x.task && x.task.id === id) || null : null);
+  /* The keys of the groups the latest list has. */
+  const groupKeys = () => new Set(list && Array.isArray(list.tasks) ? list.tasks.filter((x) => x && x.task && typeof x.task.id === 'string').map((x) => viewPart.groupKeyOf(x.task)) : []);
+
+  /* ── Folded groups ── */
+  /* The tasks whose group opens for what shows their runs, once the list has them. */
+  const revealing = new Set();
+  function unfoldRevealed() {
+    if (!revealing.size || !list || !Array.isArray(list.tasks)) return;
+    let changed = false;
+    for (const id of [...revealing]) {
+      const item = itemOf(id);
+      if (!item) continue;
+      revealing.delete(id);
+      if (folded.delete(viewPart.groupKeyOf(item.task))) changed = true;
+    }
+    if (changed) keepFolded();
+  }
+  const reveal = (ids) => { for (const id of ids || []) if (typeof id === 'string' && id) revealing.add(id); unfoldRevealed(); };
+  /* A fold whose folder has no task in the list the host gave goes. */
+  function pruneFolded() {
+    if (!folded.size || !list || !Array.isArray(list.tasks)) return;
+    const keys = groupKeys();
+    let changed = false;
+    for (const k of [...folded]) if (!keys.has(k)) { folded.delete(k); changed = true; }
+    if (changed) keepFolded();
+  }
 
   /* ── A conversation asked to delete a task it did not make ── */
   /* What the notification says: the conversation that asked by the name the lists give it (else the title the host
@@ -472,7 +515,7 @@ function create(deps) {
     if (reading) { again = true; return reading; }
     reading = (async () => {
       const r = await ask().list();
-      if (r && Array.isArray(r.tasks)) { list = r; host = { state: 'ok', reason: '' }; }
+      if (r && Array.isArray(r.tasks)) { list = r; host = { state: 'ok', reason: '' }; pruneFolded(); unfoldRevealed(); }
       else if (r && r.gone) host = { state: stopped() ? 'stopped' : 'gone', reason: '' };
       else if (r && r.unsupported) host = { state: 'unsupported', reason: '' };
       else host = { state: 'failed', reason: (r && r.failed) || 'no answer' };
@@ -490,11 +533,13 @@ function create(deps) {
     });
     return reading;
   }
-  /* The unseen runs of the open tasks, once the view shows them; whether it marked any. */
+  /* The unseen runs of the open tasks, once the view shows them, which it does not in a folded group; whether it marked
+     any. */
   async function markShown(m) {
     if (!view.visible()) return false;
     let any = false;
     for (const g of m.groups) {
+      if (g.folded) continue;
       for (const r of g.rows) {
         if (!r.open) continue;
         const ids = r.runs.filter((x) => x.unseen && x.runId && !marked.has(x.runId)).map((x) => x.runId);
@@ -562,6 +607,7 @@ function create(deps) {
     Promise.resolve(noticeTime.info(vscode, text, SHOW)).then((pick) => {
       if (pick !== SHOW || closed) return undefined;
       for (const id of s ? s.ids : []) open.add(id);
+      reveal(s ? s.ids : []);
       return showView();
     }).catch((e) => say(`scheduled tasks: ${(e && e.message) || e}`));
   }
@@ -573,6 +619,15 @@ function create(deps) {
     if (!msg || typeof msg !== 'object' || closed) return;
     if (msg.type === 'toggle' && typeof msg.id === 'string') {
       if (open.has(msg.id)) open.delete(msg.id); else open.add(msg.id);
+      if (await markShown(paint())) await refresh();
+      return;
+    }
+    /* A group's head: folds it, or opens it again; only a group the list has is folded. */
+    if (msg.type === 'fold' && typeof msg.key === 'string') {
+      if (folded.has(msg.key)) folded.delete(msg.key);
+      else if (groupKeys().has(msg.key)) folded.add(msg.key);
+      else return;
+      keepFolded();
       if (await markShown(paint())) await refresh();
       return;
     }
@@ -880,4 +935,4 @@ function readerZoneOf({ file = path.join(require('../../chat/src/paths').plansDi
   try { const z = memo && memo.get(key, ''); return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
 }
 
-module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, CMD_SETTING, COMMAND_DELETE_TEXT, COMMAND_RUNNING_TEXT, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, WAKE_UNASKED_TEXT, WAKE_NEW_UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };
+module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, CMD_SETTING, COMMAND_DELETE_TEXT, COMMAND_RUNNING_TEXT, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, WAKE_UNASKED_TEXT, WAKE_NEW_UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, FOLDED_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };
