@@ -30,11 +30,15 @@ const LONG_VERB = 'Reconciling the October ledgers against the totals';
 function readTree() {
   const bar = document.getElementById('worktreeBar');
   const name = bar && bar.querySelector('.worktree-name'), open = bar && bar.querySelector('.worktree-open');
+  const label = bar && bar.querySelector('.worktree-words');
+  /* How many lines an element's words take: the distinct tops of their line boxes. */
+  const lineCount = (e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].filter((x) => x.width > 0.5).map((x) => Math.round(x.top))).size; };
   if (!bar || bar.hidden || !name || !open) return null;
   const rect = (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, height: b.height, width: b.width }; };
   const line = parseFloat(getComputedStyle(name).lineHeight) || parseFloat(getComputedStyle(name).fontSize) * 1.4;
   return { text: name.textContent, whole: name.scrollWidth <= name.clientWidth + 1 && name.scrollHeight <= name.clientHeight + 1,
-    lines: Math.round(name.getBoundingClientRect().height / line), bar: rect(bar), name: rect(name), open: rect(open) };
+    lines: Math.round(name.getBoundingClientRect().height / line), bar: rect(bar), name: rect(name), open: rect(open),
+    labelLines: label ? lineCount(label) : 0 };
 }
 
 /* In the page: the working line's word and time, as rectangles, and whether the word's letters are all in sight. */
@@ -91,6 +95,7 @@ async function run(t) {
           check(w.whole && w.lines >= 2, `${at}: the long worktree name wraps, all of it shown (${w.lines} lines)`, w);
           check(w.open.left >= w.name.right - 0.5 && w.open.right <= w.bar.right + 0.5 && w.name.left >= w.bar.left - 0.5,
             `${at}: Open stays in the bar, clear of the name`, w);
+          check(w.labelLines === 1, `${at}: "In worktree" before the name keeps its one line`, w);
         }
 
         // On the Claude Code page, a long word of the settings' shows whole, the time after it.

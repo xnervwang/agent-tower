@@ -102,6 +102,7 @@ test("on a page in the Claude Code panel's look the worktree's name wraps whole,
   assert.match(r, /white-space: normal;/);
   assert.match(r, /overflow-wrap: anywhere;/);
   assert.match(r, /text-overflow: clip;/, 'no ellipsis left from the bar\'s own rule');
+  assert.match(rule(read('claude-log-gaps.css'), 'body[data-look="panel"] #worktreeBar .worktree-words'), /white-space: nowrap;/, '"In worktree" before it keeps its one line');
 });
 
 test("a subagent's step that is not on a file wraps to three lines, five for the calls the panel gives five, with its words on hover", () => {
