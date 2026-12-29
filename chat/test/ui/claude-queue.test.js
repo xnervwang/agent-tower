@@ -321,7 +321,7 @@ test('on a page in the Claude Code panel\'s look the queue is the log\'s last ro
     "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) { keepQueuedLast(); packSoon(); }",
     '        log.replaceChildren();\n        if (loadBar && !loadBar.hidden) log.prepend(loadBar);\n        keepQueuedLast();', '(h.queued || []).map(queuedBox)',
     "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "const by = el('div', 'relay-by queued-from', w.full);", "row.append(el('span', 'queued-state', 'Queued'));",
-    "box.append(clip, el('span', 'queued-state', 'Queued'));",
+    "queuedFold(row, box, clip, q.messageId || q.id);\n      box.append(el('span', 'queued-state', 'Queued'));",
     "clip.append(meta, el('div', 'bubble', cards.length && !String(q.text || '').trim() ? '' : C.queuedText(q)));", "time.textContent = q.at ? stamp(q.at) : '';"]) {
     assert.ok(PAGE.includes(words), words);
   }

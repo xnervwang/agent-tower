@@ -14341,7 +14341,7 @@
      folding box as one it has taken up. Drawn open when the message of id `id` was open before. */
   function queuedFold(row, box, clip, id) {
     const key = String(id || '');
-    const entry = { el: row, box, clip, body: clip.querySelector(':scope > .bubble'), key, unfolded: !!key && queuedOpen.has(key) };
+    const entry = { el: row, box, clip, body: [...clip.children].find((c) => c.classList.contains('bubble')), key, unfolded: !!key && queuedOpen.has(key) };
     entry.keep = (open) => { if (!key) return; if (open) queuedOpen.add(key); else queuedOpen.delete(key); };
     entry.more = foldButton(entry, 'fold-more', 'Show more');
     entry.less = foldButton(entry, 'fold-less', 'Show less');
