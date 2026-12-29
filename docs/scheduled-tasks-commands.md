@@ -121,7 +121,7 @@ When you stop a run, its entry says `Stopped` followed by the reason.
 | Choose **Stop** on the task's row in the **Scheduled tasks** view. The button appears while the command runs. | `you stopped it` |
 | Choose **Delete** while the command runs. | `the task was deleted` |
 | [Turn off `agentTower.chat.scheduledCommands`](#turn-command-tasks-off). | `command tasks were turned off` |
-| Choose **Stop Background Conversations**. | `the background process was stopped` |
+| Run [**Agent Tower: Stop Background Conversations**](background.md#stop-the-background-conversations). | `the background process was stopped` |
 | Uninstall Agent Tower. It asks each running command to stop. | `Agent Tower was uninstalled` |
 
 If you choose **Delete** while the command runs, the dialog says `Its command is running now; deleting the task stops it.` Agent Tower waits up to 20 seconds for the command to end before deleting the task.
@@ -198,7 +198,7 @@ In the run list on the task's row and in the **Show All Runs** tab, each entry s
 
 When a run fails, times out or ends as `Result unknown`, an open VS Code window shows a warning such as `Scheduled task #4 "Nightly build" failed: exit code 2.` If the task's previous run also failed, timed out or ended as `Result unknown`, you see the result on the row without another warning.
 
-Skips count toward a warning when the previous run was still running or a run waited more than 30 minutes for [its turn](#busy-and-missed-runs). You get one warning on the third skip in a row for that task, for example `Scheduled task #4 "Nightly build" has not run 3 times in a row: the run before it is still running.`
+Skips count toward a warning when the previous run was still running or a run waited more than 30 minutes [to start](#busy-and-missed-runs). You get one warning on the third skip in a row for that task, for example `Scheduled task #4 "Nightly build" has not run 3 times in a row: the run before it is still running.`
 
 Only one window shows each warning. Choose **Show Runs** in the warning to see the task's runs in the **Scheduled tasks** view. If the run has a log, you can also choose **Open Log**.
 
@@ -312,7 +312,7 @@ That text can steer the agent in [the existing conversation the task wakes](#a-c
 
 ## Wake a new conversation each time
 
-If you don't need the history of earlier results, the task can start a new conversation each time it sends a result. Under **Each time** at the end of the **Wake** list, choose **Start a new conversation**. If you only read the reply in the **Scheduled tasks** view, choose **Start a new temporary conversation** instead: Agent Tower deletes it soon after its turn unless you open it.
+If you don't need the history of earlier results, the task can start a new conversation each time it sends a result. Under **Each time** at the end of the **Wake** list, choose **Start a new conversation**. If you only read the reply in the **Scheduled tasks** view, choose **Start a new temporary conversation** instead: Agent Tower deletes it soon after its turn unless you open it (see [Kept and temporary conversations](#kept-and-temporary-conversations)).
 
 Either choice shows **Conversation folder**, **Agent**, **Model**, **Effort** and **Mode** below the list, before **Wake when** and **Message before the result**. Set them as for [a task that sends a prompt to a new conversation](scheduled-tasks-new-conversations.md#make-one).
 
@@ -391,7 +391,7 @@ If you turn off `agentTower.chat.scheduledNewConversations`, these tasks do not 
 
 ## Busy and missed runs
 
-Up to three commands can run at once across all tasks. The same limit applies separately to runs that send prompts. A command runs without using a conversation turn, but sending its result takes one and counts toward that limit. If a command run waits more than 30 minutes for its turn, its result is `Skipped` with the reason `it waited over 30 minutes for its turn`.
+Up to three commands can run at once across all tasks. The same limit applies separately to runs that send prompts. A command runs without using a conversation turn, but sending its result takes one and counts toward that limit. If a command run waits more than 30 minutes to start, its result is `Skipped` with the reason `it waited over 30 minutes for its turn`.
 
 If a task is due while its previous run is still running, Agent Tower skips the scheduled run without queuing it. The reason is `the run before it was still running`.
 
