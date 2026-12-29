@@ -22,8 +22,9 @@
 const fs = require('fs');
 const path = require('path');
 const { fakePid } = require('../lib/fake-pids');
+const { withScansHere } = require('../lib/scan-here');
 
-module.exports = async ({ eq, tmp, root }) => {
+const checks = async ({ eq, tmp, root }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const bg = require(path.join(dir, 'background.js'));
   const claude = require(path.join(dir, 'claude-left.js'));
@@ -155,3 +156,5 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([own([stop('claude stop 0b2c3d4e')]), own([ended(clock, clock + 500, 'claude stop 0b2c3d4e').trim()]), own([stop('claude logs 0b2c3d4e')])], [true, true, false],
   'a session stopped by a script\'s command, or by a command a CommandExecution records, counts as stopped by the conversation; one whose output a script only read does not');
 };
+
+module.exports = withScansHere(checks, ['codexThreads']);

@@ -12,8 +12,9 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { withScansHere } = require('../lib/scan-here');
 
-module.exports = async ({ eq, tmp, root }) => {
+const checks = async ({ eq, tmp, root }) => {
   const C = path.join(root, 'src', 'engines', 'claude');
   const L = require(path.join(C, 'left-running.js'));
   const B = require(path.join(C, 'background.js'));
@@ -381,3 +382,5 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(followers.size, 1, 'a tab that takes the conversation up again keeps its follower');
   }
 };
+
+module.exports = withScansHere(checks, ['claudeLeftRunning']);

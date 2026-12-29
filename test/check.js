@@ -15,7 +15,9 @@
  *
  * Each file in test/parts/ is one subject and runs in file-name order. A part exports a function taking the shared
  * harness (ok, bad, note, eq, tmp, root, wait, claudeData); a part that cannot run here says so with note() rather than passing
- * silently, and the count of those is printed with the total.
+ * silently, and the count of those is printed with the total. The parts' readings of made-up /proc folders
+ * (src/proc-scan.js) run in the process that runs the parts, not in a child with a time limit (test/lib/scan-here.js);
+ * a part that sets `realScans` on the function it exports has them run as they are.
  *
  * A run of every part splits them by the time each took in the last such run, which it records in
  * test/.check-times.json (or the file --times names), each part at the longest first into the shard that ends soonest
@@ -192,13 +194,20 @@ function resources() {
   return [...n];
 }
 
+/* test/lib/scan-here.js, where this repository has src/proc-scan.js (the stand-in repositories of the checks of this
+   file have none), for runHere() to run the parts' readings of made-up /proc folders in this process: a child that a
+   machine busy with the whole suite keeps past its time limit fails a check that is not about it. A part that checks the child
+   itself sets `realScans` on the function it exports, and runs with src/proc-scan.js runner() as it is. */
+const scans = fs.existsSync(path.join(root, 'src', 'proc-scan.js')) ? require('./lib/scan-here') : null;
+
 /* Runs part `name` with the harness `api`. Resolves to true once it ends (a throw is a FAIL line), false when it has
    not ended within PART_SECONDS; what it does after that prints nothing. */
 function runPart(name, api) {
   let timer = null;
   let late = false;
   const limit = new Promise((resolve) => { timer = setTimeout(() => { late = true; resolve(false); }, PART_SECONDS * 1000); });
-  const run = Promise.resolve().then(() => require(path.join(dir, `${name}.js`))(api))
+  const start = (part) => (scans && part.realScans ? scans.realScans(() => part(api)) : part(api));
+  const run = Promise.resolve().then(() => start(require(path.join(dir, `${name}.js`))))
     .then(() => true, (e) => { if (!late) api.bad(`${name}.js threw: ${e && e.stack || e}`); return true; });
   return Promise.race([run, limit]).finally(() => clearTimeout(timer));
 }
@@ -207,6 +216,9 @@ function runPart(name, api) {
    the times of the parts. */
 async function runHere(names, { whole, record }) {
   const h = harness();
+  /* Once, before any part loads the modules that read other processes, for every part after it: a part's readers and
+     the copies of src/proc-scan.js it loads may outlast it, and a part that has not ended in time is the last to run. */
+  if (scans) scans.scanHere();
   const realBefore = whole ? realHome.snapshot() : null;
   const times = {};
   const sourceIds = path.join(process.env.AGENT_WORK_PLAN_HOME, 'source-ids.json');

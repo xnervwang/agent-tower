@@ -13,8 +13,9 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { withScansHere } = require('../lib/scan-here');
 
-module.exports = async ({ eq, tmp, root }) => {
+const checks = async ({ eq, tmp, root }) => {
   const L = require(path.join(root, 'src', 'engines', 'claude', 'left-running.js'));
   const S = '6e5d4c3b-2a1f-4e0d-9c8b-7a6f5e4d3c2b';
   const BOOT = 1797000000;
@@ -117,3 +118,5 @@ module.exports = async ({ eq, tmp, root }) => {
     + 'one piped into a shell and a here-string are kept');
   }
 };
+
+module.exports = withScansHere(checks, ['claudeLeftRunning']);
