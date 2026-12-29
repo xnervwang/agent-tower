@@ -10,8 +10,8 @@
  * in a folder not marked untrusted; `new_in`, a folder, starts a new conversation there each time, of the agent that
  * asked unless `agent` names another, temporary with `temporary`, only in a folder the windows trust, with the agent's
  * own model, effort and mode, recording the asking conversation's mode where the agent is its own; one whose new
- * conversations would run every tool without asking (OpenCode with its permission prompts off, or Claude Code starting
- * in Bypass permissions, opts.startsIn) is made too, kept as such (permission.unasked, no mode recorded) for the
+ * conversations would run every tool without asking (OpenCode with its permission prompts off, Claude Code starting in
+ * Bypass permissions, or Codex in Full access, opts.startsIn) is made too, kept as such (permission.unasked, no mode recorded) for the
  * approval to say so; refused where the agent's program is not here, and while the windows' switch for such tasks is
  * off. Neither given, the task sends to the conversation that asked, as before. The
  * tools' list says where each task sends and who made it.
@@ -50,9 +50,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const ARCHIVED = '00000000-0000-7000-8000-0000000000d2';
   const SHUT = '00000000-0000-7000-8000-0000000000d3';
   const P = tmp('target-project'), O = tmp('target-other'), U = tmp('target-untrusted');
-  /* A folder where Claude Code's new conversations start in Bypass permissions. */
+  /* A folder where Claude Code's new conversations start in Bypass permissions, and one where Codex's start in Full
+     access, which the engine says only once it has asked Codex (main.js codexStartsIn). */
   const B = path.join(P, 'bypass');
+  const F = path.join(P, 'full');
   fs.mkdirSync(B, { recursive: true });
+  fs.mkdirSync(F, { recursive: true });
+  const startsIn = (engine, cwd) => {
+    if (engine === 'claude') return cwd === B ? 'bypassPermissions' : '';
+    if (engine === 'codex') return new Promise((resolve) => setTimeout(() => resolve(cwd === F ? 'approval=never sandbox=dangerFullAccess reviewer=user' : 'approval=on-request sandbox=workspaceWrite reviewer=user'), 10));
+    return '';
+  };
   const base = tmp('target-host');
   const listeners = new Set();
   const api = {
@@ -76,7 +84,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const trustOf = (p) => (p.startsWith(U) ? { state: 'untrusted', of: p } : p.startsWith(P) || p.startsWith(O) ? { state: 'trusted', of: p } : { state: 'unknown', of: p });
   const part = schedules.create({ base, info: { build: 'b0123456789a', version: '9.9.9', installed: 1 }, log: () => {}, confirmMs: 300, pollMs: 20, requestPollMs: 50,
     trustOf, permissionOf: (key) => ({ [`claude:${CLAUDE}`]: 'acceptEdits', [`codex:${CODEX}`]: 'on-request/workspaceWrite/user' }[key] || ''),
-    archived: (sourceId, id) => id === ARCHIVED, closedTemporary: () => false, startsIn: (engine, cwd) => (engine === 'claude' && cwd === B ? 'bypassPermissions' : '') })(api);
+    archived: (sourceId, id) => id === ARCHIVED, closedTemporary: () => false, startsIn })(api);
   const dir = path.join(base, 'schedules', 'requests');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const switches = (newConversations) => writeJson(path.join(base, 'schedules', 'enabled.json'), { format: 1, writer: {}, enabled: true, runInBackground: true, newConversations });
@@ -137,6 +145,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([ou && ou.permission, ou && ou.approval.state, cb && cb.permission, cb && cb.target.engine],
     [{ recorded: '', unasked: true }, 'pending', { recorded: '', unasked: true }, 'claude'],
     'it is kept as running every tool unasked, with no mode recorded, and waits for the user\'s approval');
+  const cxFull = await ask('codex', 'create', Object.assign({ thread: CODEX, name: 'Codex look', new_in: F }, base1));
+  const cf = cxFull && taskOf(cxFull.id);
+  eq([cxFull && cxFull.outcome, cf && cf.target.engine, cf && cf.permission, cf && cf.approval.state], ['submitted', 'codex', { recorded: '', unasked: true }, 'pending'],
+    'so is one of the asking Codex conversation\'s own agent whose new conversations start in Full access, as the engine answers once it has asked Codex');
   eq(ft && ft.permission, { recorded: 'acceptEdits' }, 'one that would not is kept as before, held to the asking conversation\'s mode');
   switches(false);
   eq(word(await ask('claude', 'create', Object.assign({ name: 'X', new_in: P }, base1))), 'new-off', 'with the switch for new conversations off it is refused');
