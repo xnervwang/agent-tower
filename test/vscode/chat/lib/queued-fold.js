@@ -80,7 +80,9 @@ function readRow({ sel, start, mark = false, foot = false }) {
     return { rect: rect(e), text: e.textContent.trim(),
       look: [s.position, s.fontSize, s.fontWeight, s.minHeight, s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft, s.borderTopLeftRadius, s.color].join(' ') };
   };
-  if (foot && box) box.scrollTop = box.scrollHeight;
+  /* An opened box at the end of the log grows under the bottom bar, where the log follows it with its next update;
+     the row is brought into view as a reader scrolls to it. */
+  if (foot && box) { box.scrollTop = box.scrollHeight; m.scrollIntoView({ block: 'center' }); }
   let lastSeen = null;
   if (bubble && box) {
     const range = document.createRange();
