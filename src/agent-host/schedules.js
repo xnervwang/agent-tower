@@ -83,6 +83,15 @@
  * the user at once in one window (the window action 'notice', window-actions.js), the record marked as told; with no
  * window it waits for the summary of the next one that opens.
  *
+ * One that wakes an existing conversation with its result keeps that conversation's permission mode as a prompt task
+ * does, read now (the conversation opened in the host for it when it is not); where that mode runs every tool without
+ * asking, it is made or moved to that conversation only with the user's confirmation (permission.unasked true): a request
+ * without it is refused, unasked-unconfirmed, for the window to ask the user and send it again. Its wakes that wait for a
+ * conversation's turn to end are tried again once that turn has ended and SETTLE_MS more have passed (the core's
+ * onIdle), and every wake that waits when more windows are connected than before (wakeWindows). A wake given up, and the
+ * first of a failure no longer sent because the same result woke the conversation three times in a row, are told to the
+ * user at once in one window as a failure that wakes nobody is.
+ *
  * A run is handed to dispatch(task, run, api), which opts.dispatch or setDispatch() replace. With opts.deliver (main.js
  * gives it) the dispatch is schedule-dispatch.js's, which sends the prompt to the conversation; without, the default
  * records the run as done (reason dispatch-stub) and touches no conversation, as the checks of the core want it.
@@ -221,10 +230,11 @@ function create(opts = {}) {
     /* The last list of a profile that could not be read, said once while it lasts. */
     let unsureSaid = '';
 
-    async function targetGone(task) {
+    /* opts.fresh false: the session table as it was last read, as it is for each command's run. */
+    async function targetGone(task, o = {}) {
       const t = task.target || {};
       if (t.kind !== 'conversation') return null;
-      try { if (typeof api.relist === 'function') await api.relist(); } catch (_) { /* the rows listed before */ }
+      if (o.fresh !== false) { try { if (typeof api.relist === 'function') await api.relist(); } catch (_) { /* the rows listed before */ } }
       let rows = [];
       try { rows = api.sessions() || []; } catch (_) { return null; }
       const mine = rows.filter((r) => r && r.engine === t.engine);
@@ -252,6 +262,7 @@ function create(opts = {}) {
          as a one-time task days after it ran. */
       onRemoved: (task) => { if (task && task.target && task.target.temporary === true) temps.taskDeleted(task.id); },
       onAsk: () => { askSoon(); },
+      onIdle: (key, fn) => whenIdle(key, fn),
       onRetire: (task, keys) => {
         try { store.addArchive(task.id, keys); } catch (e) { say(`scheduled tasks: keeping the conversations of task ${task.id} to archive: ${(e && e.message) || e}`); return; }
         say(`scheduled tasks: ${keys.length} conversation${keys.length === 1 ? '' : 's'} of task ${task.id} to archive`);
@@ -275,7 +286,7 @@ function create(opts = {}) {
     /* A run `doc` of command task `task` that wakes nobody, told once in one window: a failure after a run that did not
        fail, or the third run in a row that did not run. */
     async function noticeFor(task, doc) {
-      if (!task || task.kind !== 'command' || !doc || doc.told === true || (task.target && task.target.kind !== 'none')) return;
+      if (!task || task.kind !== 'command' || !doc || doc.told === true || !task.target) return;
       const recs = store.runs(task.id).map((x) => x.doc).filter((r) => r.outcome !== 'dispatched');
       const i = recs.findIndex((r) => r.runId === doc.runId && r.slot === doc.slot);
       const before = i > 0 ? recs.slice(0, i) : [];
@@ -283,7 +294,17 @@ function create(opts = {}) {
       const label = `${Number(task.number) > 0 ? `#${task.number} ` : ''}"${String(task.name || '').slice(0, 100)}"`;
       const word = String(doc.reason || '').split(':')[0].trim();
       const detail = String(doc.reason || '').split(':').slice(1).join(':').trim();
-      if (failedRun(doc) && !failedRun(before[before.length - 1])) {
+      /* One that wakes a conversation: a result given up, or the first failure no longer sent for being the same. */
+      if (task.target.kind === 'conversation') {
+        const w = doc.wake && typeof doc.wake === 'object' ? doc.wake : null;
+        const prev = before.filter((r) => r.wake && typeof r.wake === 'object' && r.wake.state !== 'none').pop();
+        const was = prev ? prev.wake.state : '';
+        const title = `"${String(task.target.title || 'its conversation').slice(0, 100)}"`;
+        const why = w ? String(w.reason || '').split(':').slice(1).join(':').trim() : '';
+        if (w && w.state === 'given-up' && was !== 'given-up') text = `The result of scheduled task ${label} did not reach ${title}: ${why || 'it could not be delivered'}.`;
+        else if (w && w.state === 'suppressed' && was !== 'suppressed') text = `Scheduled task ${label} failed again with the same result, so it no longer wakes ${title} until the result changes.`;
+      }
+      else if (failedRun(doc) && !failedRun(before[before.length - 1])) {
         text = `Scheduled task ${label} ${doc.outcome === 'timeout' ? 'timed out' : doc.outcome === 'unknown' ? 'ended in a way Agent Tower does not know' : 'failed'}: ${word === 'exit' ? `exit ${detail}` : detail || doc.outcome}.`;
       }
       else if (notRun(doc)) {
@@ -353,13 +374,30 @@ function create(opts = {}) {
       const tr = cwd && path.isAbsolute(cwd) ? safe(() => trustOf(cwd)) : null;
       return !tr || tr.state !== 'trusted' ? `untrusted: VS Code has not trusted ${cwd || 'its folder'} in a window of this machine, so no command runs there` : '';
     }
-    function filled(a) {
+    /* The permission a command task that wakes conversation `t` keeps: `given`, else the mode the conversation is in now;
+       refused where that mode runs every tool without asking and the user has not confirmed it. */
+    async function wakePermission(t, given) {
+      const recorded = given && typeof given.recorded === 'string' && given.recorded ? given.recorded : await modeNow(t);
+      const unasked = !!(given && given.unasked === true);
+      if (recorded && permissionModes.wider(String(t.engine || ''), recorded, '') && !unasked) {
+        return { refused: 'unasked-unconfirmed: its conversation runs every tool without asking, which the user has to confirm for a command\'s output to wake it' };
+      }
+      return { permission: Object.assign({ recorded }, unasked ? { unasked: true } : {}) };
+    }
+    async function filled(a) {
       const src = a && a.task && typeof a.task === 'object' ? a.task : null;
       if (src && src.kind === 'command') {
         const cwd = String((src.command && src.command.cwd) || '');
         const why = commandFault(cwd);
         if (why) return { refused: why };
-        return Object.assign({}, a, { task: Object.assign({}, src, { trust: trustNow(cwd) }) });
+        const task = Object.assign({}, src, { trust: trustNow(cwd) });
+        const t = src.target && src.target.kind === 'conversation' ? src.target : null;
+        if (t) {
+          const p = await wakePermission(t, src.permission);
+          if (p.refused) return p;
+          task.permission = p.permission;
+        }
+        return Object.assign({}, a, { task });
       }
       if (src && src.target && src.target.kind === 'new') {
         const why = newFault(src.target, src.permission);
@@ -383,15 +421,27 @@ function create(opts = {}) {
       return (rec && rec.permission && rec.permission.mode) || '';
     }
     /* A change that makes a task start new conversations, or changes how, is held to what a new one is. */
-    function changed(a) {
+    async function changed(a) {
       const id = String((a && a.id) || '');
       const before = store.task(id);
       const patch = a && a.patch && typeof a.patch === 'object' ? a.patch : {};
-      /* A command moved to another folder is held to that folder's trust, and keeps its real path. */
-      if (before && before.kind === 'command' && patch.command && patch.command.cwd && patch.command.cwd !== (before.command && before.command.cwd)) {
-        const why = commandFault(String(patch.command.cwd));
-        if (why) return { refused: why };
-        return Object.assign({}, a, { patch: Object.assign({}, patch, { trust: trustNow(String(patch.command.cwd)) }) });
+      if (before && before.kind === 'command') {
+        const next = Object.assign({}, patch);
+        /* A command moved to another folder is held to that folder's trust, and keeps its real path. */
+        if (patch.command && patch.command.cwd && patch.command.cwd !== (before.command && before.command.cwd)) {
+          const why = commandFault(String(patch.command.cwd));
+          if (why) return { refused: why };
+          next.trust = trustNow(String(patch.command.cwd));
+        }
+        /* One that comes to wake another conversation, or is confirmed for its mode, keeps that conversation's mode. */
+        const t = patch.target && patch.target.kind === 'conversation' ? patch.target : null;
+        const was = before.target && before.target.kind === 'conversation' ? before.target : null;
+        if ((t && !(was && was.key === t.key)) || (!('target' in patch) && was && 'permission' in patch)) {
+          const p = await wakePermission(t || was, patch.permission);
+          if (p.refused) return p;
+          next.permission = p.permission;
+        }
+        return Object.assign({}, a, { patch: next });
       }
       const t = 'target' in patch ? patch.target : before && before.target;
       if (!t || t.kind !== 'new' || !before || (!('target' in patch) && !('permission' in patch))) return a;
@@ -419,7 +469,7 @@ function create(opts = {}) {
           const mode = await modeNow(t);
           const r = scheduler.update({ id, revision: task.revision, patch: { permission: { recorded: mode } } }, user);
           if (r && r.revision) say(`scheduled tasks: task ${id} resumed by the user with its conversation in ${mode || 'a mode that cannot be read now'}`);
-        } else if (s.pausedReason === 'folder-changed') {
+        } else if (s.pausedReason === 'folder-changed' && task.kind !== 'command') {
           const tr = trustNow(String(t.cwd || ''));
           if (tr) scheduler.update({ id, revision: task.revision, patch: { trust: tr } }, user);
         }
@@ -458,8 +508,8 @@ function create(opts = {}) {
     };
     const subs = [
       api.handle('schedules.list', (a) => Object.assign(withTemps(scheduler.list(a || {})), { autostart: entryOut() })),
-      api.handle('schedules.create', changing((a) => { const f = filled(a || {}); return f && f.refused ? f : scheduler.create(f, user); })),
-      api.handle('schedules.update', changing((a) => { const f = changed(a || {}); return f && f.refused ? f : scheduler.update(f, user); })),
+      api.handle('schedules.create', changing(async (a) => { const f = await filled(a || {}); return f && f.refused ? f : scheduler.create(f, user); })),
+      api.handle('schedules.update', changing(async (a) => { const f = await changed(a || {}); return f && f.refused ? f : scheduler.update(f, user); })),
       api.handle('schedules.delete', changing((a) => removed(a))),
       api.handle('schedules.pause', changing((a) => scheduler.pause(a || {}))),
       api.handle('schedules.resume', changing((a) => resumed(a || {}))),
@@ -584,6 +634,39 @@ function create(opts = {}) {
     }, Number(opts.askMs) > 0 ? Number(opts.askMs) : ASK_MS);
     if (typeof askTimer.unref === 'function') askTimer.unref();
 
+    /* ---------- the wakes that wait for a turn or a window ---------- */
+    const settleMs = Number.isFinite(opts.settleMs) ? opts.settleMs : opts.deliver && typeof opts.deliver === 'object' && Number.isFinite(opts.deliver.settleMs) ? opts.deliver.settleMs
+      : require('../engines/codex/wakeup').SETTLE_MS;
+    const idleWaits = new Set();
+    /* Calls fn once conversation `key` runs no turn and waits for nobody, and settleMs more have passed. */
+    function whenIdle(key, fn) {
+      let done = false;
+      const busy = () => { const r = safe(() => api.record(key)); return !!r && (r.status === 'working' || r.status === 'waiting'); };
+      const fire = () => {
+        if (done) return;
+        done = true;
+        idleWaits.delete(entry);
+        try { if (sub) sub.dispose(); } catch (_) { /* gone */ }
+        clearInterval(poll);
+        const t = setTimeout(() => { try { fn(); } catch (e) { say(`scheduled tasks: after the turn of ${key}: ${(e && e.message) || e}`); } }, settleMs);
+        if (typeof t.unref === 'function') t.unref();
+      };
+      const sub = typeof api.onEvent === 'function' ? api.onEvent((x) => { if (x && x.key === key && x.ev && x.ev.type === 'turnEnd') fire(); }) : null;
+      const poll = setInterval(() => { if (!busy()) fire(); }, Number(opts.pollMs) > 0 ? Number(opts.pollMs) : 5000);
+      if (typeof poll.unref === 'function') poll.unref();
+      const entry = { stop: () => { done = true; try { if (sub) sub.dispose(); } catch (_) { /* gone */ } clearInterval(poll); } };
+      idleWaits.add(entry);
+      if (!busy()) fire();
+    }
+    /* More windows than before: the wakes that wait are tried now. */
+    let windowsWere = Number(safe(() => api.windows())) || 0;
+    const windowTimer = setInterval(() => {
+      const n = Number(safe(() => api.windows())) || 0;
+      if (n > windowsWere) scheduler.wakeWindows();
+      windowsWere = n;
+    }, Number(opts.askMs) > 0 ? Number(opts.askMs) : ASK_MS);
+    if (typeof windowTimer.unref === 'function') windowTimer.unref();
+
     /* What the host knows of the conversation behind a model's request. */
     function conversationOf(key) {
       let rec = null;
@@ -698,6 +781,9 @@ function create(opts = {}) {
       dispose() {
         clearInterval(archiveTimer);
         clearInterval(askTimer);
+        clearInterval(windowTimer);
+        for (const w of [...idleWaits]) w.stop();
+        idleWaits.clear();
         tempHold.dispose();
         temps.dispose();
         for (const s of subs) s.dispose();

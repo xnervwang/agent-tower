@@ -11,9 +11,11 @@
  * last two, and only once for each such run or pause on this machine: the keys of what it told are kept in the
  * editor's global state, the latest TOLD_MAX of them. A run a window already warned of as it ended (`told`, a scheduled
  * command's failure that woke no conversation: src/agent-host/schedules.js noticeFor) is counted among the runs and
- * not again among those that did not succeed.
+ * not again among those that did not succeed. It counts apart the runs whose result was to wake a conversation and was
+ * given up (the record's wake.state given-up), not told already: a run both failed and not delivered is in both counts,
+ * and once among the runs.
  *
- *   summaryOf(list, told)   null, or { runs, unsuccessful, paused: [label], ids, keys }: `paused` each such task as
+ *   summaryOf(list, told)   null, or { runs, unsuccessful, undelivered, paused: [label], ids, keys }: `paused` each such task as
  *                           words.js labelOf names it (#3 "Morning triage"), `ids` the tasks it is about,
  *                           `keys` what it tells that `told` (a Set) does not have yet
  *   textOf(s)               its sentence
@@ -47,7 +49,7 @@ const TOLD_MAX = 500;
 
 function summaryOf(list, told = new Set()) {
   const items = list && Array.isArray(list.tasks) ? list.tasks.filter((x) => x && x.task && typeof x.task.id === 'string') : [];
-  let runs = 0, unsuccessful = 0;
+  let runs = 0, unsuccessful = 0, undelivered = 0;
   const paused = [], ids = new Set(), keys = [];
   for (const item of items) {
     const lastRuns = Array.isArray(item.lastRuns) ? item.lastRuns.filter(Boolean) : [];
@@ -58,6 +60,10 @@ function summaryOf(list, told = new Set()) {
     runs += Math.max(unseen, counted + warned);
     unsuccessful += counted;
     for (const r of bad) { const k = `run:${String(r.runId || '')}`; if (r.runId && !told.has(k)) { keys.push(k); ids.add(item.task.id); } }
+    /* Results that did not reach their conversation. */
+    const lost = lastRuns.filter((r) => r.seen === false && r.told !== true && r.wake && typeof r.wake === 'object' && r.wake.state === 'given-up');
+    undelivered += lost.length;
+    for (const r of lost) { const k = `wake:${String(r.runId || '')}`; if (r.runId && !told.has(k)) { keys.push(k); ids.add(item.task.id); } }
     const st = item.state || {};
     if (words.statusOf(item.task, st).auto) {
       const k = `paused:${item.task.id}:${String(st.pausedReason || '')}`;
@@ -65,13 +71,15 @@ function summaryOf(list, told = new Set()) {
       if (!told.has(k)) { keys.push(k); ids.add(item.task.id); }
     }
   }
-  return keys.length ? { runs, unsuccessful, paused, ids: [...ids], keys } : null;
+  return keys.length ? { runs, unsuccessful, undelivered, paused, ids: [...ids], keys } : null;
 }
 
 function textOf(s) {
   const parts = [];
   if (s.runs > 0) {
-    parts.push(`While you were away, scheduled tasks ran ${s.runs} time${s.runs === 1 ? '' : 's'}${s.unsuccessful ? ` and ${s.unsuccessful} did not succeed` : ''}.`);
+    const lost = Number(s.undelivered) > 0 ? `the result${s.undelivered === 1 ? ' of 1 run' : `s of ${s.undelivered} runs`} did not reach ${s.undelivered === 1 ? 'its' : 'their'} conversation` : '';
+    const after = s.unsuccessful && lost ? `; ${s.unsuccessful} did not succeed, and ${lost}` : s.unsuccessful ? ` and ${s.unsuccessful} did not succeed` : lost ? `; ${lost}` : '';
+    parts.push(`While you were away, scheduled tasks ran ${s.runs} time${s.runs === 1 ? '' : 's'}${after}.`);
   }
   if (s.paused.length === 1) parts.push(`${s.paused[0]} paused itself.`);
   else if (s.paused.length > 1) parts.push(`${s.paused.length} tasks paused themselves.`);

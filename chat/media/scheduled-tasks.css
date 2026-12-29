@@ -24,6 +24,11 @@
   color: var(--vscode-descriptionForeground);
   font-variant-numeric: tabular-nums;
 }
+/* A command's first characters, in the editor's font. */
+.map-sched-line {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.95em;
+}
 .map-sched-status.tone-warn, .map-sched-out.tone-warn {
   color: var(--vscode-editorWarning-foreground);
 }

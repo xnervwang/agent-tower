@@ -92,6 +92,8 @@ const FORM_LOOK = Object.freeze({
    (src/scheduled-tasks/window.js confirmUnasked), as OpenCode's do while agentTower.chat.opencode.askPermissions is off,
    as it is by default: its words, as dialog() reads them, and the button that makes the task. */
 const UNASKED = Object.freeze({ message: /^".+" runs its conversations without asking$/, detail: /^Its new conversations run every tool without asking: /, button: 'Create Anyway' });
+/* The same for a command whose result wakes a conversation that runs every tool without asking. */
+const WAKE_UNASKED = Object.freeze({ message: /^".+" wakes a conversation that runs without asking$/, detail: /^The conversation it wakes runs every tool without asking: /, button: 'Save Anyway' });
 
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -191,6 +193,7 @@ function readView() {
         id: r.dataset.task || '', number: text(r.querySelector('.num')), numberFirst: !!r.querySelector('.l1 .num + .name'), name: text(r.querySelector('.name')), unseen: text(r.querySelector('.new')), attention: r.classList.contains('attention'),
         target: text(r.querySelector('.l2 .target')), link: !!r.querySelector('.l2 a.target'), next: text(next), nextTitle: next ? next.title : '',
         cmd: text(r.querySelector('.l2 .cmd .line')), cmdTitle: (r.querySelector('.l2 .cmd') || {}).title || '', took: text(r.querySelector('.l3 .last + .sep + .took')),
+        wakes: text(r.querySelector('.l2 .wakes')), wakeRow: text(r.querySelector('.wake-row')), wakeTone: tone(r.querySelector('.wake-row')),
         freq: text(r.querySelector('.freq')), freqTitle: (r.querySelector('.freq') || {}).title || '',
         removal: text(r.querySelector('.removal')), removalTitle: (r.querySelector('.removal') || {}).title || '',
         status: text(r.querySelector('.status')), statusTone: tone(r.querySelector('.status')), last: text(last), lastTone: tone(last),
@@ -198,7 +201,8 @@ function readView() {
         actsShown: !!acts && getComputedStyle(acts).visibility === 'visible', open: !!r.querySelector('.twist.open'),
         runs: [...r.querySelectorAll('.runs li.run')].map((x) => ({ what: text(x.querySelector('.what')), why: text(x.querySelector('.why')),
           summary: text(x.querySelector('.summary')), unseen: x.classList.contains('unseen'), took: text(x.querySelector('.took')), log: (x.querySelector('a.open-log') || {}).dataset ? x.querySelector('a.open-log').dataset.log : '',
-          logGone: !!x.querySelector('.gone') && /The log was deleted/.test(text(x)), notes: [...x.querySelectorAll('.note')].map(text), mono: !!x.querySelector('.summary.mono') })),
+          logGone: !!x.querySelector('.gone') && /The log was deleted/.test(text(x)), notes: [...x.querySelectorAll('.note')].map(text), mono: !!x.querySelector('.summary.mono'),
+          wake: text(x.querySelector('.wake')), wakeTone: tone(x.querySelector('.wake')) })),
         noRuns: !!r.querySelector('.runs.none'),
       };
     }),
@@ -400,6 +404,20 @@ function kit(w, t, prof) {
     if (d.line !== undefined) await f.fill('#line', d.line);
     if (d.cwd !== undefined) await f.fill('#cwd', d.cwd);
     if (d.timeout !== undefined) await f.fill('#timeout', String(d.timeout));
+    /* Whom its result wakes: the conversation of session id `wake`, when, and the message before the result. */
+    if (d.wake) {
+      const woke = await f.evaluate((id) => {
+        const s = document.getElementById('wake');
+        const o = [...s.options].find((x) => x.value.endsWith(`\n${id}`));
+        if (!o) return false;
+        s.value = o.value;
+        s.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      }, d.wake);
+      check(woke, `${t.name}: Wake offers the conversation`, d.wake);
+    }
+    if (d.wakeWhen) await f.selectOption('#wakeWhen', d.wakeWhen);
+    if (d.note !== undefined) await f.fill('#note', d.note);
     if (d.prompt !== undefined) await f.fill('#prompt', d.prompt);
     if (d.preset) await f.selectOption('#preset', d.preset);
     if (d.weekday !== undefined) await f.selectOption('select[name=weekday]', String(d.weekday));
@@ -421,7 +439,8 @@ function kit(w, t, prof) {
       lists: [...p.querySelectorAll('ol')].map((o) => [...o.querySelectorAll('li')].map(text)), none: text(p.querySelector('.none')),
       error: text(document.getElementById('error')), name: v('name'), prompt: v('prompt'), preset: v('preset'), tz: v('tz'), target: v('target'),
       kind: (document.getElementById('form') || { dataset: {} }).dataset.kind || '', kinds: [...document.querySelectorAll('input[name=kind]')].map((x) => ({ value: x.value, checked: x.checked, disabled: x.disabled, title: (x.closest('label') || {}).title || '' })),
-      line: v('line'), cwd: v('cwd'), timeout: v('timeout'), wake: [...document.querySelectorAll('#wake option')].map(text),
+      line: v('line'), cwd: v('cwd'), timeout: v('timeout'), wake: [...document.querySelectorAll('#wake option')].map(text), wakeValue: v('wake'), wakeWhen: v('wakeWhen'), note: v('note'),
+      wakeWhy: (() => { const x = document.getElementById('wake-why'); return x && !x.hidden ? text(x) : ''; })(),
       hints: [...document.querySelectorAll('.field.p-command .hint')].filter((x) => x.getClientRects().length).map(text),
       shown: [...document.querySelectorAll('.field')].filter((x) => x.getClientRects().length).map((x) => text(x.querySelector('label, .label'))),
       whenClosed: document.querySelector('input[name=whenClosed]').checked, catchUp: document.querySelector('input[name=catchUp]').checked,
@@ -444,6 +463,19 @@ function kit(w, t, prof) {
       if (!(await k.tabs()).includes(label)) return true;
       const d = asked ? null : await k.dialog();
       if (d && d.buttons.includes(UNASKED.button)) { asked = d; await k.pressDialog(UNASKED.button); }
+      return null;
+    }, 30000, 250);
+    return { asked, closed };
+  };
+  /* Presses Create or Save, and answers Save Anyway when VS Code asks to confirm that the conversation a command wakes
+     runs every tool without asking (WAKE_UNASKED): { asked, closed } as saveAsked() gives them. */
+  k.saveWake = async (f, label) => {
+    await f.click('#save');
+    let asked = null;
+    const closed = !!await until(async () => {
+      if (!(await k.tabs()).includes(label)) return true;
+      const d = asked ? null : await k.dialog();
+      if (d && d.buttons.includes(WAKE_UNASKED.button)) { asked = d; await k.pressDialog(WAKE_UNASKED.button); }
       return null;
     }, 30000, 250);
     return { asked, closed };
@@ -508,4 +540,4 @@ function kit(w, t, prof) {
   return k;
 }
 
-module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, CONTAINER, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, UNASKED, ROOT };
+module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, CONTAINER, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, UNASKED, WAKE_UNASKED, ROOT };

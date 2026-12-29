@@ -113,7 +113,7 @@ const { langOf } = require('./text');
 const historyPart = require('./history');
 const noticeTime = require('../notice-time');
 const { withoutMarks } = require('../title-marks');
-const { targetsOf } = require('./alarms');
+const { targetsOf, byCommandOf, COMMAND_WORDS } = require('./alarms');
 
 const SETTING = 'agentTower.chat.scheduledTasks';
 /* Whether a task may start a new conversation each time; used only while SETTING is on. */
@@ -137,6 +137,9 @@ const REMOVE_DAYS = 3;
 /* What the user confirms for a task whose new conversations run every tool without asking. */
 const UNASKED_TEXT = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files '
   + 'and reaches the network as it sees fit, as soon as the task runs. Make the task only if that is what you want.';
+/* The same for a command whose result wakes a conversation that runs every tool without asking. */
+const WAKE_UNASKED_TEXT = 'The conversation it wakes runs every tool without asking: what the command prints goes to its agent, and can steer what the agent '
+  + 'does with nobody watching. Make the task only if you trust that output.';
 const POLL_MS = 30000;
 const SHOW = 'Show Scheduled Tasks';
 /* The user's answer about the entry that starts the host while VS Code is closed: true, false, or none yet. */
@@ -262,12 +265,16 @@ function create(deps) {
   };
   const confirmUnasked = async (task) => {
     const yes = 'Create Anyway';
-    const pick = await vscode.window.showWarningMessage(`"${String((task && task.name) || 'This task')}" runs its conversations without asking`, { modal: true, detail: UNASKED_TEXT }, yes);
+    const command = !!task && task.kind === 'command';
+    const pick = await vscode.window.showWarningMessage(command ? `"${String(task.name || 'This task')}" wakes a conversation that runs without asking`
+      : `"${String((task && task.name) || 'This task')}" runs its conversations without asking`, { modal: true, detail: command ? WAKE_UNASKED_TEXT : UNASKED_TEXT }, command ? 'Save Anyway' : yes);
+    if (command) return pick === 'Save Anyway';
     return pick === yes;
   };
   const forms = formPart.createForms({ vscode, client: { create: (t) => ask().create(t), update: (...a) => ask().update(...a) },
     choices: () => formPart.choicesOf(allRows(), { folders: folders(), engineOf }), readerZone, now, say,
-    newOn: () => on() && newOn(), tempMinutes, folders: newFolders, commandsOn: commandsOffered, platform, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
+    newOn: () => on() && newOn(), tempMinutes, folders: newFolders, commandsOn: commandsOffered,
+    wakeOn: () => commandsOffered() && Array.isArray(list.wakes) && list.wakes.includes('conversation'), platform, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
     newAgentsValue: () => vscode.workspace.getConfiguration('agentTower.sessions').get('newConversationAgents', {}),
     newBarAgent: () => (deps.newAgent ? engineOf(deps.newAgent()) : ''),
     missingAgents: () => (deps.missingAgents ? deps.missingAgents() : []),
@@ -354,16 +361,23 @@ function create(deps) {
 
   /* ── The alarm clocks ── */
   let alarmKeys = Object.freeze([]);
+  /* Those only command tasks wake. */
+  let commandKeys = [];
   const alarmHeard = new Set();
   function noteAlarms() {
-    const next = closed ? [] : targetsOf(on() ? list : null, { on: on(), background: background(), now: now() });
-    if (next.join('\n') === alarmKeys.join('\n')) return;
+    const opts = { on: on(), background: background(), now: now() };
+    const next = closed ? [] : targetsOf(on() ? list : null, opts);
+    const byCommand = closed ? [] : byCommandOf(on() ? list : null, opts);
+    if (next.join('\n') === alarmKeys.join('\n') && byCommand.join('\n') === commandKeys.join('\n')) return;
     alarmKeys = Object.freeze(next);
+    commandKeys = byCommand;
     for (const fn of [...alarmHeard]) { try { fn(); } catch (e) { say(`scheduled tasks: the alarm clocks: ${(e && e.message) || e}`); } }
   }
   const alarms = Object.freeze({
     keys: () => alarmKeys,
     has: (sourceId, sessionId) => { const e = engineOf(sourceId); return !!e && typeof sessionId === 'string' && alarmKeys.includes(`${e}:${sessionId}`); },
+    /* The clock's hover for a conversation only command tasks wake, '' for another. */
+    wordsOf: (sourceId, sessionId) => { const e = engineOf(sourceId); return e && typeof sessionId === 'string' && commandKeys.includes(`${e}:${sessionId}`) ? COMMAND_WORDS : ''; },
     onDidChange(fn) {
       if (typeof fn !== 'function') return { dispose() {} };
       alarmHeard.add(fn);

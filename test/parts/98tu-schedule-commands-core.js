@@ -81,9 +81,9 @@ module.exports = async ({ eq, tmp }) => {
     const m = make();
     m.sched.start();
     const refused = (task, by) => (m.sched.create({ task }, by) || {}).refused || '';
-    eq([refused(cmd(), { kind: 'model', key: 'claude:abc' }).split(':')[0], refused(cmd({ target: { kind: 'conversation', key: 'claude:x', engine: 'claude', sessionId: 'x', cwd: '/w' } })).split(':')[0],
+    eq([refused(cmd(), { kind: 'model', key: 'claude:abc' }).split(':')[0], refused(cmd({ target: { kind: 'new', engine: 'claude', cwd: '/w' } })).split(':')[0],
       refused(cmd({ prompt: 'Look' })).split(':')[0], refused(cmd({ kind: 'job' })).split(':')[0]],
-    ['command-unsupported', 'wake-unsupported', 'prompt', 'kind'], 'a model cannot ask for one, it wakes no conversation and has no message, and there is no other kind');
+    ['command-unsupported', 'wake-unsupported', 'prompt', 'kind'], 'a model cannot ask for one, it starts no new conversation, one that wakes nobody has no message, and there is no other kind');
     eq([refused(cmd({ command: { line: ' ', cwd: '/w' } })), refused(cmd({ command: { line: 'x'.repeat(4001), cwd: '/w' } })), refused(cmd({ command: { line: 'ls', cwd: 'rel' } })),
       refused(cmd({ command: { line: 'ls', cwd: '/w', timeoutMinutes: 0 } })), refused(cmd({ command: { line: 'ls', cwd: '/w', timeoutMinutes: 1441 } }))].map((r) => r.split(':')[0]),
     ['command', 'command', 'command', 'command', 'command'], 'its line, folder and time limit are checked');

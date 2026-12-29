@@ -58,6 +58,13 @@
  *      with nobody at the screen, the agent's own wait for its program runs out first, and that alone would read as
  *      the agent not answering.
  *
+ * The message of a task that runs a command, to the conversation it wakes (run.wake true, src/schedules/scheduler.js),
+ * goes as a prompt run's does, with three differences: it does not wait for a turn to end (3), but answers skipped,
+ * turn-running, for the core to try again once the turn has ended and so give its place to another run meanwhile; it
+ * calls run.onHanding() just before the message is handed over (5), which writes that down so that it goes at most once,
+ * and does not hand it over when that answers false; and run.onSubmitted() once the conversation has taken it. The
+ * folder of the task (its trust) is its command's, so the conversation's is only looked at for being there and trusted.
+ *
  * A task that starts a new conversation each time (target kind 'new', SPEC) runs so, each run starting one:
  *   0. Is skipped, no-window, when no VS Code window is open and the task is kept to one being open, as above, or the
  *      host cannot start a conversation of its engine without one; agent-unknown as above.
@@ -221,6 +228,15 @@ function create(opts = {}) {
     return out('failed', 'not-received: the conversation never stopped its turns long enough');
   }
 
+  /* 3, for a command's wake: the record once no turn runs, else a run's answer at once. */
+  function idleNow(key) {
+    const rec = api.record(key);
+    if (!rec) return out('failed', 'not-received: the conversation host let go of the conversation');
+    if (rec.status === 'waiting') return out('waiting-approval', `waiting-approval: ${rec.waitingKind === 'question' ? 'it waits for the user to answer its question' : `it waits for the user to approve ${rec.waitingTool || 'a tool'}`}`);
+    if (rec.status === 'working') return out('skipped', 'turn-running: its conversation is in a turn');
+    return { rec };
+  }
+
   /* 4. The folder and the permission mode: a run's answer when it is not to be sent, else ''. */
   function folderWhy(task, rec) {
     const cwd = String((task.target && task.target.cwd) || rec.cwd || '');
@@ -266,7 +282,8 @@ function create(opts = {}) {
     try { opts.onRecorded(task, rec.permission.mode); } catch (err) { say(`keeping the permission mode of task ${task.id}: ${said(err)}`); }
   }
 
-  /* 5 and 6. `desc` the engine's description; hooks.submitted() once the conversation has taken the message. */
+  /* 5 and 6. `desc` the engine's description; hooks.handing() just before the message is handed over (false keeps it),
+     hooks.submitted() once the conversation has taken it. */
   async function send(task, run, rec, desc, hooks = {}) {
     const key = rec.key;
     /* A turn begun since the wait ended: the message would go into it, or wait behind it. */
@@ -299,6 +316,11 @@ function create(opts = {}) {
     /* Whether a window is there to answer what macOS asks as the program starts, and when it was asked to. */
     const alone = windowsNow() === 0;
     const sentAt = clock();
+    if (typeof hooks.handing === 'function') {
+      let go = true;
+      try { go = hooks.handing() !== false; } catch (_) { go = false; }
+      if (!go) { ended.cancel(); return out('skipped', 'host-stopped: it was not to be sent any more', { conversationKey: key }); }
+    }
     let got;
     try { got = await api.deliver(key, text); } catch (e) { got = { outcome: 'failed', reason: said(e) }; }
     const r = got && typeof got === 'object' ? got : {};
@@ -454,14 +476,16 @@ function create(opts = {}) {
     const key = o.key;
     const lacking = (e.channels || []).find((x) => x.channel && x.channel === o.channel);
     if (lacking) return out('failed', `env-incomplete: ${lackOf(lacking)}`, { conversationKey: key });
+    /* A command's wake writes down when it hands the message over, and when the conversation took it. */
+    const hooks = run.wake === true ? { handing: run.onHanding, submitted: run.onSubmitted } : {};
     for (let i = 0; i < TRIES; i++) {
-      const w = await idle(key);
+      const w = run.wake === true ? idleNow(key) : await idle(key);
       if (w.outcome) return Object.assign(w, { conversationKey: key });
       const rec = w.rec;
       const why = folderWhy(task, rec) || permissionWhy(task, rec);
       if (why) return Object.assign(why, { conversationKey: key });
       keep(task, rec);
-      const r = await send(task, run, rec, desc);
+      const r = await send(task, run, rec, desc, hooks);
       if (r !== AGAIN) return r;
     }
     return out('failed', 'not-received: the conversation never stopped its turns long enough', { conversationKey: key });

@@ -220,6 +220,9 @@
       r.classList.toggle('sl-needs-input', !!row.needs);
       r.style.paddingLeft = row.depth ? `${8 + Math.min(row.depth, 3) * 16}px` : '';
       if (r._p.alarm.hidden !== !row.alarm) r._p.alarm.hidden = !row.alarm;
+      /* A conversation only a command's result wakes says so. */
+      const alarmWords = (row.alarm && typeof row.alarmWords === 'string' && row.alarmWords) || ALARM_WORDS;
+      if (r._p.alarm.title !== alarmWords) r._p.alarm.title = alarmWords;
       if (!r._editing) markTitle(r);
       r._p.title.style.color = o.themeColor(row.color);
       r._p.title.classList.toggle('sl-tinted', !!row.color);

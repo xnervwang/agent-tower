@@ -2159,6 +2159,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
      temporary conversations, and the ids of the groups not deleted. */
   const depsOf = (r) => { try { return typeof host.depCounts === 'function' ? host.depCounts(r.sourceId, r.sessionId) || null : null; } catch (_) { return null; } };
   const alarmOf = (r) => { try { return typeof host.alarmed === 'function' && host.alarmed(r.sourceId, r.sessionId) === true; } catch (_) { return false; } };
+  /* The clock's hover where it is not a prompt's (src/scheduled-tasks/alarms.js COMMAND_WORDS), '' else. */
+  const alarmWordsOf = (r) => { try { return typeof host.alarmWords === 'function' ? String(host.alarmWords(r.sourceId, r.sessionId) || '') : ''; } catch (_) { return ''; } };
   /* The hover's lines for the counts the row shows at its right (src/page/session-row.js), each named by the count and
      in the words of the count's own tooltip, and none for a count the row does not show. The count of rows waiting on
      you takes every such row however long ago it was asked, where Needs input (session-rules.js needsYou) is only a
@@ -2203,7 +2205,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return {
       key: r.key, s: r.sourceId, id: r.sessionId, title: withoutMarks(r.title) || '(untitled)', time: span, detail: r.detail, dot, stripe: rules.stripeOf(r),
       due: !!(deletion && deletion.left), dueSoon: !!(deletion && deletion.left && deletion.soon),
-      color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward, ...(alarmOf(r) ? { alarm: true } : {}),
+      color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward, ...(alarmOf(r) ? Object.assign({ alarm: true }, alarmWordsOf(r) ? { alarmWords: alarmWordsOf(r) } : {}) : {}),
       /* Rows of its plan that wait on the user and on other conversations, and rows of others that wait on it (src/dep-graph.js countsOf). */
       deps,
       badges: r.badges, branch: r.branch, worktree: r.worktree, project: r.project, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),

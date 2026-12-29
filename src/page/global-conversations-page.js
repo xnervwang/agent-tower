@@ -231,7 +231,9 @@
     folded.delete(`project:${id}`);
     draw();
     const box = [...list.querySelectorAll('.group')].find((b) => b.dataset.id === `project:${id}`);
-    if (box) { box.scrollIntoView({ block: 'start' }); box.classList.add('flash'); setTimeout(() => box.classList.remove('flash'), 1200); }
+    /* The group's heading brought to the top of the list by scrolling the list alone: a scrollIntoView() that puts it at
+       the top would scroll VS Code's holder of the page too. */
+    if (box) { list.scrollTop += box.getBoundingClientRect().top - list.getBoundingClientRect().top; box.classList.add('flash'); setTimeout(() => box.classList.remove('flash'), 1200); }
   }
   list.addEventListener('keydown', (e) => {
     if (!model) return;

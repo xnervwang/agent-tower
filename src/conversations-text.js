@@ -16,6 +16,8 @@ const TEXT = {
     unseen: 'Has a reply you have not read',
     /* The alarm clock of a conversation a scheduled task will send to (src/scheduled-tasks/alarms.js). */
     alarm: 'A scheduled task sends its prompt to this conversation',
+    /* One only a command task's result wakes. */
+    alarmCommand: "A scheduled task's command can wake this conversation",
     questions: (n) => (n === 1 ? '1 question' : `${n} questions`),
     open: (n) => `${n} open`,
     noPlan: 'no work plan',

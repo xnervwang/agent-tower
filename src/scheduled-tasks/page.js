@@ -19,7 +19,11 @@
  *           agentTower.chat.scheduledTasks is on, `readerZone` the reader's zone ('' when not known), `lang` VS Code's
  *           display language (text.js), the rest as the view's model() takes them
  *   A task: { id, number?, name, revision, dot, status: { text, tone }, readOnly, next: { text, zone, local, localZone },
- *     freq: { text, title }, last: { text, tone, why, ago } or null, actions, off }. `dot` is 'timer' while it will
+ *     freq: { text, title }, last: { text, tone, why, ago } or null, command, wake, actions, off }. `command` is, for a
+ *     task that runs a command and wakes this conversation with its result, { line, title, when }: the command's first
+ *     characters as the view's row shows them, the whole command and its folder, and when it wakes the conversation
+ *     (words.js wakeWhenText); null for a prompt task. `wake` is { text, tone } of its results that wait to reach the
+ *     conversation, are held or were not delivered (words.js wakeRowText), null for none. `dot` is 'timer' while it will
  *     run, 'failed' once the scheduler paused it, 'idle' otherwise; `next` is its next run in its own zone and, where
  *     the reader's zone reads otherwise, in the reader's; `freq` how often it runs, as the view's rows say it
  *     (words.js frequencyOf), in `lang`; `actions` are its buttons in order (run, pause or resume, edit, remove), and `off`
@@ -117,6 +121,8 @@ function taskOf(r, item, { now, zone, lock }) {
     next: { text: r.next.text, zone: r.next.zone, local, localZone: local ? zone : '' },
     freq: { text: r.freq.text, title: r.freq.title },
     last: r.last ? { text: r.last.text, tone: r.last.tone, why: r.last.why, ago: r.last.ago } : null,
+    command: r.command && r.command.when ? { line: r.command.preview, title: r.command.title, when: r.command.when } : null,
+    wake: r.wake ? { text: r.wake.text, tone: r.wake.tone } : null,
     actions, off,
   };
 }

@@ -170,7 +170,8 @@ function targetText(t, caller) {
 }
 
 /* A task of the scheduler's list as the tools give it to conversation `caller`: `number` the one the Scheduled tasks view
-   shows, by which the user may name it, absent for a task that holds none. */
+   shows, by which the user may name it, absent for a task that holds none. A task that runs a command and wakes the
+   conversation with its result says so (`kind` command, `wakeWhen`), its `prompt` the message the result comes after. */
 function shownTask(item, caller) {
   const t = item.task || {}, s = item.state || {};
   const by = t.createdBy || {};
@@ -181,6 +182,7 @@ function shownTask(item, caller) {
     approval: approved ? 'approved' : String((t.approval && t.approval.state) || 'pending'),
     madeBy: by.kind === 'model' ? conversationText(by.key, by.title, caller) : 'the user',
     sendsTo: targetText(t.target, caller),
+    ...(t.kind === 'command' ? { kind: 'command', wakeWhen: String((t.wake && t.wake.when) || '') } : {}),
     schedule: scheduleText(t.schedule), tz: t.tz || '', catchUp: t.catchUp !== false,
     prompt: String(t.prompt || '').length > PROMPT_SHOWN ? `${String(t.prompt).slice(0, PROMPT_SHOWN - 1)}…` : String(t.prompt || ''),
     next: Array.isArray(item.next) && item.next[0] ? iso(item.next[0].at) : null,

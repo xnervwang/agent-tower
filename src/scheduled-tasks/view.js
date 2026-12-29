@@ -19,8 +19,10 @@
  * colour.
  *
  * A task that runs a command (kind 'command') names its command in place of a conversation, a terminal's mark before
- * its first COMMAND_SHOWN characters (the whole line and its folder in the hover text), and that it wakes nobody; it is
- * grouped by its command's folder. While its command runs, its row says for how long, with Stop; its last run says how
+ * its first COMMAND_SHOWN characters (the whole line and its folder in the hover text), and whom it wakes: nobody, or
+ * the conversation it wakes, which a click opens, and when (words.js wakeWhenText); it is grouped by its command's
+ * folder. Under it, results that wait to reach the conversation, are held, or were not delivered say so
+ * (words.js wakeRowText), and each run says what became of its wake (words.js wakeRunText). While its command runs, its row says for how long, with Stop; its last run says how
  * the command ended and how long it ran (words.js outcomeOf, durationText), and Open Log opens the latest log there is.
  * Each run says the same, with Open Log, or that its log was deleted, and when its command left processes running, the
  * files its command names changed since the run before, or its log could not be written. While the host says command
@@ -165,7 +167,7 @@ function conversationOf(key) {
    Open Conversation opens, else null; `temporary` what became of it when it is temporary (words.js tempRunText of the
    run's `temporary`), '' else, and `gone` whether it was deleted, which leaves no conversation to open. The runs under a
    task's arrow and those of its history's tab (history.js) are drawn so alike. */
-function runOf(r, task, now) {
+function runOf(r, task, now, title = '') {
   const o = words.outcomeOf(r);
   const at = Number(r.dispatchedAt || r.claimedAt || r.endedAt || 0);
   const fresh = !!task.target && task.target.kind === 'new';
@@ -182,7 +184,8 @@ function runOf(r, task, now) {
     summary: String(r.summary || '').slice(0, 300), catchUp: r.catchUp === true, unseen: r.seen === false,
     conversation: fresh && !gone ? conversationOf(r.conversationKey) : null,
     temporary: fresh ? words.tempRunText(r.temporary, now) : '', gone,
-    command: !!c, took: c && r.outcome !== 'skipped' ? words.durationText(c.activeMs) : '', log: !!(c && c.log && !c.logGone), logGone: !!(c && c.logGone && r.outcome !== 'skipped'), notes };
+    command: !!c, took: c && r.outcome !== 'skipped' ? words.durationText(c.activeMs) : '', log: !!(c && c.log && !c.logGone), logGone: !!(c && c.logGone && r.outcome !== 'skipped'), notes,
+    wake: c ? words.wakeRunText(r, { title: title || conversationName(task.target), tz: task.tz, now }) : null };
 }
 
 /*
@@ -314,11 +317,13 @@ function model(list, ctx = {}) {
       last: lastOut ? { ...lastOut, took: command && last.command && last.outcome !== 'skipped' ? words.durationText(last.command.activeMs) : '',
         ago: agoOf(now - Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0), Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0)) } : null,
       command: command ? { preview: String(command.line || '').length > COMMAND_SHOWN ? `${String(command.line).slice(0, COMMAND_SHOWN - 1)}…` : String(command.line || ''),
-        title: `${String(command.line || '')}\nin ${String(command.cwd || '')}`, wakes: 'wakes nobody' } : null,
+        title: `${String(command.line || '')}\nin ${String(command.cwd || '')}`, wakes: target.kind === 'conversation' ? '' : 'wakes nobody',
+        when: target.kind === 'conversation' ? words.wakeWhenText(task.wake && task.wake.when) : '' } : null,
+      wake: command && target.kind === 'conversation' ? words.wakeRowText(item) : null,
       running: command && item.running === true ? { text: `Running for ${words.durationText(Math.max(60e3, now - (Number(item.runningSince) || now))).replace(/ \d+ s$/, '')}` } : null,
       log: logRun ? String(logRun.runId || '') : '',
       status, unseen, attention, readOnly, can, open: open.has(task.id), due,
-      runs: runs.map((r) => runOf(r, task, now)),
+      runs: runs.map((r) => runOf(r, task, now, command && target.kind === 'conversation' ? conversationName(target, named.title) : '')),
     };
     const folder = String((command ? command.cwd : target.cwd) || '');
     const key = folder ? realish(folder) : '';
@@ -392,7 +397,8 @@ const runHtml = (x, id) => `<li class="run${x.unseen ? ' unseen' : ''}"><span cl
   + `${x.temporary ? `${x.gone ? '<span class="temp gone">' : '<span class="temp">'}${esc(x.temporary)}</span>` : ''}`
   + `${x.conversation ? `<a href="#" class="open-run" data-run="${esc(x.runId)}" data-id="${esc(id)}" title="Open the conversation this run started">Open Conversation</a>` : ''}`
   + `${x.log ? `<a href="#" class="open-log" data-log="${esc(x.runId)}" data-id="${esc(id)}" title="Open the whole output of this run">Open Log</a>` : x.logGone ? '<span class="temp gone">The log was deleted</span>' : ''}`
-  + `${x.summary ? `<div class="summary${x.command ? ' mono' : ''}">${esc(x.summary)}</div>` : ''}${(x.notes || []).map((n) => `<div class="note">${esc(n)}</div>`).join('')}</li>`;
+  + `${x.summary ? `<div class="summary${x.command ? ' mono' : ''}">${esc(x.summary)}</div>` : ''}${x.wake ? `<div class="wake ${x.wake.tone}">${esc(x.wake.text)}</div>` : ''}`
+  + `${(x.notes || []).map((n) => `<div class="note">${esc(n)}</div>`).join('')}</li>`;
 
 const PAUSE_COMMAND = 'Pause: a command already running goes on until it ends; Stop ends it';
 /* Why Show All Runs cannot be used: only while no host answers, as it changes nothing. */
@@ -412,7 +418,10 @@ function row(m, r) {
     btn('edit'), btn('remove')].join('');
   const unseen = r.unseen ? `<span class="new" title="${r.unseen} run result${r.unseen === 1 ? '' : 's'} not seen yet">${r.unseen > 99 ? '99+' : r.unseen}</span>` : '';
   const next = r.next.text ? `<span class="next" title="Next run, in ${esc(r.next.zone)}">${esc(r.next.text)}</span>` : '';
-  const target = r.command ? `<span class="cmd" title="${esc(r.command.title)}">${icon('terminal')}<span class="line">${esc(r.command.preview)}</span></span><span class="wakes"><span class="sep">→</span><span class="target">${esc(r.command.wakes)}</span></span>`
+  /* Whom a command wakes: the conversation, which a click opens as a prompt task's does, and when. */
+  const woken = r.command && r.command.when ? `${r.target.sourceId && r.target.sessionId ? `<a href="#" class="target" data-open="${esc(r.id)}" title="Go to the conversation">${esc(r.target.title)}</a>`
+    : `<span class="target">${esc(r.target.title)}</span>`}<span class="when-wake">, ${esc(r.command.when)}</span>` : r.command ? `<span class="target">${esc(r.command.wakes)}</span>` : '';
+  const target = r.command ? `<span class="cmd" title="${esc(r.command.title)}">${icon('terminal')}<span class="line">${esc(r.command.preview)}</span></span><span class="wakes"><span class="sep">→</span>${woken}</span>`
     : r.target.sourceId && r.target.sessionId
       ? `<a href="#" class="target" data-open="${esc(r.id)}" title="Go to the conversation">${esc(r.target.title)}</a>` : `<span class="target">${esc(r.target.title)}</span>`;
   const last = r.running ? `<span class="last busy">${esc(r.running.text)}</span>`
@@ -429,7 +438,8 @@ function row(m, r) {
     + `<div class="l1"><button class="twist${r.open ? ' open' : ''}" data-toggle="${esc(r.id)}" aria-expanded="${r.open}" title="${r.open ? 'Hide' : 'Show'} the latest runs">${icon('arrow')}</button>`
     + `${r.number ? `<span class="num" title="Task #${r.number}">#${r.number}</span>` : ''}<span class="name" title="${esc(r.name)}">${esc(r.name)}</span>${unseen}<span class="acts">${acts}</span></div>`
     + `<div class="l2">${target}${next ? '<span class="sep">·</span>' : ''}${next}</div>${freq}`
-    + `<div class="l3">${status || last}${status && r.last ? `<span class="sep">·</span>${last}` : ''}${removal}</div>${ro ? `<div class="l3">${ro}</div>` : ''}${decide}${runs}</li>`;
+    + `<div class="l3">${status || last}${status && r.last ? `<span class="sep">·</span>${last}` : ''}${removal}</div>${r.wake ? `<div class="l3"><span class="wake-row ${r.wake.tone}">${esc(r.wake.text)}</span></div>` : ''}`
+    + `${ro ? `<div class="l3">${ro}</div>` : ''}${decide}${runs}</li>`;
 }
 
 /* The toggle's icon: a clock, the tasks' times kept with no window open. */
@@ -508,7 +518,8 @@ a.target:hover{text-decoration:underline}span.target{color:inherit}
 .run.unseen .when::before{content:'';display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;vertical-align:.1em;background:var(--vscode-badge-background)}
 .run .summary{flex-basis:100%;opacity:.85;white-space:pre-wrap;overflow-wrap:anywhere}
 .run .summary.mono,.cmd .line{font-family:var(--vscode-editor-font-family);font-size:.95em}.run .note{flex-basis:100%;opacity:.75;font-style:italic}.took{opacity:.8;white-space:nowrap}
-.cmd{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%}.wakes{white-space:nowrap;display:inline-flex;align-items:baseline;gap:0 6px}.cmd .line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmd{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%}.wakes{white-space:nowrap;display:inline-flex;align-items:baseline;gap:0 6px;min-width:0;max-width:100%}.cmd .line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wakes .target{min-width:0}.when-wake{white-space:nowrap;margin-left:-6px}.run .wake{flex-basis:100%;overflow-wrap:anywhere}.wake-row{overflow-wrap:anywhere}
 .cmd svg{flex:0 0 auto;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round;opacity:.8}
 .open-log{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-log:hover{text-decoration:underline}
 .open-run{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-run:hover{text-decoration:underline}

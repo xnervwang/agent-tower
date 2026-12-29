@@ -8,7 +8,7 @@ Select the **Scheduled tasks** tab in VS Code's bottom panel. It lists tasks fro
 
 ### What a row shows
 
-Each row shows the task's number, its name and the count of unseen run results. If the task starts a new conversation each time, the row shows `New conversation in <folder> — <agent>`. If it sends its prompt to one conversation, you see that conversation's current title from the Conversations list. When you rename the conversation, the task's row shows the new title immediately. The task stores that title so you can see it even in a window whose Conversations list doesn't include the conversation. Click the title to open the conversation. If the task runs a command, you see a terminal icon, the first 60 characters of the command and `→ wakes nobody`. Point at the command to see all of it and the folder it runs in.
+Each row shows the task's number, its name and the count of unseen run results. If the task starts a new conversation each time, the row shows `New conversation in <folder> — <agent>`. If it sends its prompt to one conversation, you see that conversation's current title from the Conversations list. When you rename the conversation, the task's row shows the new title immediately. The task stores that title so you can see it even in a window whose Conversations list doesn't include the conversation. Click the title to open the conversation. If the task runs a command, you see a terminal icon and the first 60 characters of the command. Point at the command to see all of it and the folder it runs in. If the task wakes nobody, `→ wakes nobody` follows the command. If it can wake an existing conversation with the result, you see the title and condition after the command, as in `→ <the conversation's title>, when it fails`. The other conditions are `when it prints something` and `every time`. Click the title to open the conversation.
 
 Each task shows its number (such as `#3`) before its name. When a narrow view cuts the name short, you still see the full number. The runs tab and edit form use it in their titles: `Runs of #3 "Morning triage"` and `Edit #3 "Morning triage"`. On chat pages, task cards in the **Agent map** show the number. The **Delete**, **Resume**, **Approve** and **Reject** dialogs show the number (`Delete the scheduled task #3 "Morning triage"?`). If one of those actions fails, its notice includes the number.
 
@@ -101,13 +101,13 @@ The tab keeps your page and scroll position while you look at another tab.
 
 ## Conversations with an alarm clock
 
-As long as at least one scheduled task will send its prompt to a conversation, you see an alarm clock (⏰) before its title in the **Conversations** sidebar. The clock also appears at the start of the chat tab's title and at the end of the conversation's row in the **Conversations** view of the bottom panel. You see one clock even if several tasks send to the same conversation. This applies to Claude Code, Codex, Antigravity and OpenCode conversations.
+As long as at least one scheduled task will send its prompt to a conversation or can wake it with a command's result, you see an alarm clock (⏰) before its title in the **Conversations** sidebar. The clock also appears at the start of the chat tab's title and at the end of the conversation's row in the **Conversations** view of the bottom panel. You see one clock even if several tasks send to the same conversation. This applies to Claude Code, Codex, Antigravity and OpenCode conversations.
 
-Point at the clock in the sidebar to see `A scheduled task sends its prompt to this conversation`. To list only conversations with a clock, tick **Scheduled** in the sidebar's filter menu. See [Narrow the list](conversations.md#narrow-the-list).
+Point at the clock in the sidebar. If any scheduled task sends its prompt to the conversation, you see `A scheduled task sends its prompt to this conversation`. If only command tasks can wake it, you see `A scheduled task's command can wake this conversation`. To list only conversations with a clock, tick **Scheduled** in the sidebar's filter menu. See [Narrow the list](conversations.md#narrow-the-list).
 
 ### When the clock appears
 
-A task gives its conversation a clock when it sends its prompt to that existing conversation, is active, has not passed its end date and still has a run to come. You must have made the task yourself or approved its current version.
+To give an existing conversation a clock, a task must be active and approved, have a run to come and not be past its end date. The clock appears if the task sends its prompt there or can wake the conversation with a command's result on its next run, whichever condition you choose for waking it. You must have made the task yourself or approved its current version.
 
 A task does not add a clock to its conversation in these cases:
 
@@ -117,6 +117,8 @@ A task does not add a clock to its conversation in these cases:
 - You chose **Run now** on a one-time task, so it has no runs left.
 - The task was made on another machine that shares your home folder.
 - The task starts a new conversation each time, so it has no conversation of its own.
+- The task runs a command that wakes nobody.
+- The task cannot run its command because `agentTower.chat.scheduledCommands` is off.
 
 If either `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off, no tasks run and no conversations show a clock.
 
@@ -128,7 +130,7 @@ An hourglass (⏳) at the start of a chat tab's title marks a [temporary convers
 
 The clock is separate from the conversation's title, so you won't see it in the rename box. When you type a title or the agent gives the conversation one, Agent Tower removes ⏰, ⏳ and 🔔 wherever they appear before saving it.
 
-In the **Conversations** view of the bottom panel, the clock comes before the bell (🔔) that marks an unread reply. As in the sidebar, point at the clock to see `A scheduled task sends its prompt to this conversation`.
+In the **Conversations** view of the bottom panel, the clock comes before the bell (🔔) that marks an unread reply. As in the sidebar, point at the clock to see `A scheduled task's command can wake this conversation` if only command tasks can wake the conversation. If any scheduled task sends its prompt there, you see `A scheduled task sends its prompt to this conversation`.
 
 The sidebar draws the clock as an icon. The chat tab and the **Conversations** view use the ⏰ character, which needs an emoji font on Linux. See [Marks drawn as text](known-limits.md#marks-drawn-as-text).
 

@@ -23,8 +23,8 @@ module.exports = async ({ eq, tmp }) => {
   eq([format.FORMAT, format.BASE_FORMAT, format.COMMAND_FORMAT], [2, 1, 2], 'this build reads format 2, writes prompt tasks in 1 and command tasks in 2');
   eq([format.formatOf({ kind: 'command' }), format.formatOf({ kind: 'prompt' }), format.formatOf({}), format.formatOf(null)], [2, 1, 1, 1], 'the format a task\'s files are written in');
   eq([format.tooNew({ format: 2 }), format.tooNew({ format: 3 })], [false, true], 'format 2 is understood here, 3 is not');
-  eq([format.unknownNeeds({ needs: ['wake-conversation'] }), format.unknownNeeds({ needs: [] }), format.unknownNeeds({}), format.unknownNeeds({ needs: 'x' })],
-    [['wake-conversation'], [], [], ['x']], 'a need this build does not know is named; needs that are not a list are not understood');
+  eq([format.unknownNeeds({ needs: ['wake-new'] }), format.unknownNeeds({ needs: ['wake-conversation'] }), format.unknownNeeds({ needs: [] }), format.unknownNeeds({}), format.unknownNeeds({ needs: 'x' })],
+    [['wake-new'], [], [], [], ['x']], 'a need this build does not know is named, waking an existing conversation is known; needs that are not a list are not understood');
 
   const base = tmp('cmd-format');
   const store = createStore({ base, info: { build: 'b0123456789a', version: '9.9.9', installed: 1 }, now: () => 1000 });
