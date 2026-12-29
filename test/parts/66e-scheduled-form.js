@@ -69,16 +69,16 @@ module.exports = async ({ eq, root }) => {
   ];
   const engineOf = (s) => ({ 'claude-code': 'claude', codex: 'codex' })[s] || '';
   eq(F.choicesOf(rows, { folders: ['/w/budget'], engineOf }).map((c) => [c.title, c.engine, c.here]),
-    [['Budget desk', 'claude', true], ['Older here', 'claude', true], ['Conversation x1', 'codex', false]],
-    'it offers the conversations of an agent the host runs, not a sub-agent\'s, archived, temporary or another extension\'s, each once, this window\'s first');
+    [['Budget desk', 'claude', true], ['Older here', 'claude', true], ['Archived', 'claude', true], ['Conversation x1', 'codex', false]],
+    'it offers the conversations of an agent the host runs, archived ones as the others, not a sub-agent\'s, temporary or another extension\'s, each once, this window\'s first');
   /* The other windows' rows of the same conversations come after the session list's and carry none of its marks. */
   const others = [
     { sourceId: 'claude-code', sessionId: 'c2', title: 'A sub-agent', cwd: '/w/budget', label: 'Claude Code' },
     { sourceId: 'claude-code', sessionId: 'c3', title: 'Archived', cwd: '/w/budget', label: 'Claude Code' },
     { sourceId: 'claude-code', sessionId: 'c4', title: 'Temporary', cwd: '/w/budget', label: 'Claude Code' },
   ];
-  eq(F.choicesOf(rows.concat(others), { folders: ['/w/budget'], engineOf }).map((c) => c.title), ['Budget desk', 'Older here', 'Conversation x1'],
-    'a conversation the session list has as archived, temporary or a sub-agent\'s is not offered by another window\'s row of it');
+  eq(F.choicesOf(rows.concat(others), { folders: ['/w/budget'], engineOf }).map((c) => c.title), ['Budget desk', 'Older here', 'Archived', 'Conversation x1'],
+    'a conversation the session list has as temporary or a sub-agent\'s is not offered by another window\'s row of it, and an archived one is offered once');
 
   /* ── The next three times ── */
   const p = F.previewOf(d({}), { now: NOW, readerZone: 'Asia/Shanghai' });

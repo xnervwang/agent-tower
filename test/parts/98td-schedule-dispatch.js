@@ -14,8 +14,8 @@
  *     the user's own message, also once the engine's list gives the row again (Claude Code);
  *   - a Codex turn begins with turnTrigger agent_tower_schedule;
  *   - a conversation that waits for an approval is not sent to (waiting-approval);
- *   - a conversation whose permission mode grew wider, a folder whose real path changed, one the windows do not
- *     trust, and an archived conversation pause the task, with nothing sent;
+ *   - a conversation whose permission mode grew wider, a folder whose real path changed, and one the windows do not
+ *     trust pause the task, with nothing sent; an archived conversation is sent to as any other;
  *   - a host whose engines could not be loaded with no window, or loaded without what the conversation's engine needs,
  *     fails the run.
  */
@@ -238,15 +238,16 @@ module.exports = async ({ eq, tmp, root, wait, bad }) => {
       eq([ut.run && ut.run.outcome, String((ut.run && ut.run.reason) || '').split(':')[0], ut.state && ut.state.pausedReason], ['skipped', 'untrusted', 'untrusted'],
         'Codex: a folder VS Code does not trust pauses the task');
 
-      /* An archived conversation: paused. */
+      /* An archived conversation: sent to, as archiving only moves it in the session list. */
       const sessionStore = require(path.join(root, 'src', 'session-store.js'));
       const st = sessionStore.createStore({ key: '0123456789abcdef' });
       st.archive([['codex', id]], true);
       const marked = await until(() => { st.flush(); return sessionStore.archivedIn().has(sessionStore.storeKey('codex', id)); }, 5000);
       eq(!!marked, true, 'Codex: (a window\'s session list marks the conversation archived)');
+      const sentBefore = starts().filter((x) => textOf(x).includes('Scheduled task')).length;
       const ar = await runTask(s, 'codex', id, dirA, { name: 'Archived' });
-      eq([ar.run && ar.run.outcome, String((ar.run && ar.run.reason) || '').split(':')[0], ar.state && ar.state.pausedReason], ['skipped', 'target-gone', 'target-gone'],
-        'Codex: an archived conversation pauses the task');
+      eq([ar.run && ar.run.outcome, ar.run && ar.run.conversationKey, ar.state && ar.state.status, starts().filter((x) => textOf(x).includes('Scheduled task')).length - sentBefore],
+        ['done', key, 'active', 1], `Codex: an archived conversation is sent the prompt as any other, and the task goes on${ar.run && ar.run.outcome !== 'done' ? ` (${ar.run.reason})` : ''}`);
       st.archive([['codex', id]], false);
       st.flush();
     } catch (e) { bad(`Codex: ${(e && e.stack) || e}`); }

@@ -6,8 +6,8 @@
 /*
  * Where a model's scheduled task sends, on the host's side (src/agent-host/schedule-requests.js aimOf, and the target
  * the host's schedules module makes of it, src/agent-host/schedules.js): `to`, the key of a conversation as the messages
- * list gives it, sends to that one, which the host finds in its session table, not archived nor a closed temporary one,
- * in a folder not marked untrusted; `new_in`, a folder, starts a new conversation there each time, of the agent that
+ * list gives it, sends to that one, which the host finds in its session table, not a closed temporary one (an archived
+ * one is sent to as any other), in a folder not marked untrusted; `new_in`, a folder, starts a new conversation there each time, of the agent that
  * asked unless `agent` names another, temporary with `temporary`, only in a folder the windows trust, with the agent's
  * own model, effort and mode, recording the asking conversation's mode where the agent is its own; one whose new
  * conversations would run every tool without asking (OpenCode with its permission prompts off, Claude Code starting in
@@ -84,7 +84,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const trustOf = (p) => (p.startsWith(U) ? { state: 'untrusted', of: p } : p.startsWith(P) || p.startsWith(O) ? { state: 'trusted', of: p } : { state: 'unknown', of: p });
   const part = schedules.create({ base, info: { build: 'b0123456789a', version: '9.9.9', installed: 1 }, log: () => {}, confirmMs: 300, pollMs: 20, requestPollMs: 50,
     trustOf, permissionOf: (key) => ({ [`claude:${CLAUDE}`]: 'acceptEdits', [`codex:${CODEX}`]: 'on-request/workspaceWrite/user' }[key] || ''),
-    archived: (sourceId, id) => id === ARCHIVED, closedTemporary: () => false, startsIn })(api);
+    closedTemporary: () => false, startsIn })(api);
   const dir = path.join(base, 'schedules', 'requests');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const switches = (newConversations) => writeJson(path.join(base, 'schedules', 'enabled.json'), { format: 1, writer: {}, enabled: true, runInBackground: true, newConversations });
@@ -114,11 +114,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const self = await ask('claude', 'create', Object.assign({ name: 'Mine', to: `claude-code:${CLAUDE}` }, base1));
   eq(self && taskOf(self.id).target.key, `claude:${CLAUDE}`, 'its own key in the messages list\'s form sends to itself');
   eq([word(await ask('claude', 'create', Object.assign({ name: 'X', to: 'codex:00000000-0000-7000-8000-0000000000ff' }, base1))),
-    word(await ask('claude', 'create', Object.assign({ name: 'X', to: `codex:${ARCHIVED}` }, base1))),
     word(await ask('claude', 'create', Object.assign({ name: 'X', to: `codex:${SHUT}` }, base1))),
     word(await ask('claude', 'create', Object.assign({ name: 'X', to: 'nobody:abc' }, base1)))],
-  ['target-unknown', 'target-gone', 'untrusted', 'target-unknown'],
-  'a conversation the host does not list, an archived one, one in a folder marked untrusted and a key of no agent are refused');
+  ['target-unknown', 'untrusted', 'target-unknown'],
+  'a conversation the host does not list, one in a folder marked untrusted and a key of no agent are refused');
+  /* Archived in a window's session list (a project's record in the shared folder, which the host reads for every
+     project): archiving only moves it in the list, so a task for it is made as for any other. */
+  const sessionStore = require(path.join(root, 'src', 'session-store.js'));
+  const marks = sessionStore.createStore({ key: '98f9a7c0a7c0a7c0' });
+  const markArchived = async (on) => {
+    marks.archive([['codex', ARCHIVED]], on);
+    await until(() => { marks.flush(); return sessionStore.archivedIn().has(sessionStore.storeKey('codex', ARCHIVED)) === on; }, 5000);
+  };
+  await markArchived(true);
+  let shelved = null;
+  try { shelved = await ask('claude', 'create', Object.assign({ name: 'Old work check', to: `codex:${ARCHIVED}` }, base1)); } finally { await markArchived(false); marks.dispose(); }
+  eq([shelved && shelved.outcome, shelved && shelved.id && (taskOf(shelved.id) || {}).target], ['submitted',
+    { kind: 'conversation', key: `codex:${ARCHIVED}`, engine: 'codex', sessionId: ARCHIVED, cwd: O, title: 'Old work' }],
+    'a task for an archived conversation is made, sending to it, as for one not archived');
 
   const fresh = await ask('claude', 'create', Object.assign({ name: 'Daily check', new_in: P }, base1));
   eq(fresh && fresh.outcome, 'submitted', 'a task that starts a new conversation in a folder each time is submitted');
