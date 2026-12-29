@@ -706,7 +706,7 @@ async function narrowFoot(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-narrow', { features: ['codex-narrow-footer'], part: '#workbench\\.parts\\.editor',
-    expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box's field, inside its rounded border, two lines. The first: +, /, the model's whole name, the Plan switch as a lightbulb with its word or alone, the IDE context switch as its icon with its whole words or alone where it is on, a pill "Agents · 1", then the approval mode as a small hand icon alone, with no words after it, and the round send button at the right end. The second: the information, Focus view and sound buttons at its left and the round context ring at its right end. No word is cut short, nothing of the rows is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
+    expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box's field, inside its rounded border, two lines. The first: +, /, the model's whole name, the Plan switch as a lightbulb with its word or alone, the IDE context switch as its icon with its whole words or alone where it is on, a pill "Agents · 1", then the approval mode as a small hand icon alone, with no words after it, and the round send button at the right end. The second: the information, Focus view and sound buttons at its left, then the round context ring after them. No word is cut short, nothing of the rows is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
   /* Each side of MODE_ICON_ROW, about where the approval mode switches to its icon. Each row width is reached by
      setting the page to that width plus `aside`, which is the same at any width. */
   const aside = foot ? foot.page - foot.tools : 0;
@@ -1043,6 +1043,12 @@ async function sideFoot(t) {
       if (m) console.log(`  note  side bar ${m.page}px: approval menu ${m.w}px wide, ${m.left}px from the left and ${m.right}px from the right, rows ${JSON.stringify(m.rows.map((x) => [x.name, x.h, x.descLines]))}`);
       await page.keyboard.press('Escape');
       await until(() => f.evaluate(() => (document.querySelector('.cx-pop.cx-modes') ? null : true)), 3000);
+      /* Escape gives the approval mode the focus back, and its hover box comes up again over the line above it: the
+         focus and the pointer off it, so that the picture has the whole row. */
+      await f.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && typeof a.blur === 'function') a.blur(); });
+      await pointerAway(f);
+      const bare = await until(async () => { const x = await f.evaluate(readSideRow); return x && !x.tip ? true : null; }, 3000);
+      check(!!bare, `${want} pixels wide, once its menu is closed no hover box of the approval mode is left over the row for the picture`);
       await quiet(call);
       if (want === SIDE_WIDE) {
         await shot('cx-tl-plan-side-289', { features: ['codex-narrow-approval-icon'], part: AUX,
