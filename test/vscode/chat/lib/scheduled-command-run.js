@@ -8,8 +8,9 @@
  * and run from the Scheduled tasks view, in a window of its own (lib/scheduled-kit.js) with agentTower.chat.scheduledTasks
  * on and agentTower.chat.scheduledCommands at its default (on).
  *
- * - The form offers Type; Run a command shows Command, Folder, Time limit (30) and Wake (only Don't wake a
- *   conversation) in place of Conversation and Prompt, with the two sentences on how it runs; a folder that is not
+ * - The form offers Type; Run a command shows Command, Folder, Time limit (30) and Wake (Don't wake a conversation,
+ *   then, with no conversation of its own, the two choices of a new one under Each time) in place of Conversation and
+ *   Prompt, with the two sentences on how it runs; a folder that is not
  *   there is not saved ("That folder does not exist."). Create makes a task of kind command that wakes nobody, its
  *   folder this window's.
  * - Its row shows the command and "wakes nobody"; Open Log is greyed out before it ran.
@@ -67,9 +68,9 @@ async function run(t) {
     await k.fill(form, { kind: 'command' });
     const cmdForm = await until(async () => { const r = await k.readForm(form); return r && r.kind === 'command' ? r : null; }, 10000);
     check(!!cmdForm && cmdForm.shown.includes('Command') && cmdForm.shown.includes('Folder') && cmdForm.shown.includes('Time limit') && cmdForm.shown.includes('Wake')
-      && !cmdForm.shown.includes('Conversation') && !cmdForm.shown.includes('Prompt') && cmdForm.timeout === '30' && cmdForm.wake.join() === "Don't wake a conversation"
+      && !cmdForm.shown.includes('Conversation') && !cmdForm.shown.includes('Prompt') && cmdForm.timeout === '30' && cmdForm.wake.join() === "Don't wake a conversation,Start a new conversation,Start a new temporary conversation"
       && cmdForm.cwd === fs.realpathSync(cwd) && cmdForm.hints.some((h) => h.startsWith('Runs as you, with your permissions, in a shell')) && cmdForm.hints.some((h) => h.startsWith('While a VS Code window has its folder open')),
-    `${NAME}: Run a command shows Command, Folder (this window's), Time limit (30) and Wake (only Don't wake a conversation) in place of Conversation and Prompt, with how it runs`, cmdForm);
+    `${NAME}: Run a command shows Command, Folder (this window's), Time limit (30) and Wake (Don't wake a conversation, then a new one each time) in place of Conversation and Prompt, with how it runs`, cmdForm);
     await k.fill(form, { name: OK_TASK, line: OK_LINE, cwd: path.join(cwd, 'not-there'), preset: 'daily', time: '06:00', tz: 'UTC', whenClosed: false });
     await form.click('#save');
     const refused = await until(async () => { const r = await k.readForm(form); return r && r.error ? r : null; }, 10000);
