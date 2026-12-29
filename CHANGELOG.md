@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.22.0 - 2026-12-28
+
+### New
+
+- In the **Scheduled tasks** view, a task can now [run a shell command](docs/scheduled-tasks-commands.md) instead of sending a prompt. The command runs with your permissions in a folder VS Code trusts. By default it also runs while VS Code is closed.
+- A command task can [wake a conversation](docs/scheduled-tasks-commands.md#wake-a-conversation-with-the-result) with its result. Under **Wake when**, you choose whether that happens when the command fails, when it prints something, or after every run. The conversation gets your message, the command's result and the last 40 lines of output.
+- Under **Wake**, a command task can [start a new conversation](docs/scheduled-tasks-commands.md#wake-a-new-conversation-each-time) for each result instead of waking an existing one. **Start a new temporary conversation** keeps those conversations out of the **Conversations** list.
+- On Claude Code, Codex and OpenCode chat pages, a model can ask for a [scheduled prompt](docs/scheduled-tasks-models.md#where-a-models-task-can-send) that goes to another conversation on this machine or starts a new one on each run. The approval dialog names the destination under **Sends to**, and warns you if those new conversations would run every tool without asking.
+- On Claude Code, Codex and OpenCode chat pages, a model can now ask to [schedule a command](docs/scheduled-tasks-models.md#a-command-the-model-asks-for) that wakes a conversation with its result. The command runs one script file directly, with plain arguments. You see the whole script before you approve the task, and if the script changes later, the task stops until you approve it again.
+
 ## 2.21.0 - 2026-12-28
 
 ### New
