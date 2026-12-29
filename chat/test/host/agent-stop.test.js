@@ -10,6 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { stopEntry, stopProcess, stopSession, ownedTree } = require('../../src/host/agent-stop');
+const { JOBS } = require('../../../src/proc-scan-child');
 
 const SESSION = 'ses_dedf90000ffeFakeSession008';
 const BTIME = 1795590000;
@@ -57,6 +58,10 @@ function killer(proc, { stubborn = [], forbidden = [] } = {}) {
   return { kill, calls };
 }
 const noWait = async () => {};
+/* The scans run in this process. Stopping reads the processes in a child process (src/proc-scan.js) that has a few
+   seconds to answer, which a loaded machine can take, and then nothing is stopped; what is tested here is what a Stop
+   takes, and proc-reads.test.js tests the child. */
+const here = { jobs: [], run: async (job, args) => { here.jobs.push(job); return { ok: true, value: JOBS[job](args, {}) }; } };
 
 test('a Stop takes the process and those under it that carry this conversation\'s id, and nothing else', (t) => {
   const proc = fakeProc(t);
@@ -89,14 +94,14 @@ test('the extension host, its parent and the processes it is told to protect are
 test('SIGTERM to each, and SIGKILL only for what is still running after the grace time', async (t) => {
   const proc = fakeProc(t);
   const quiet = killer(proc);
-  const r = await stopProcess({ proc, sessionId: SESSION, pid: 777, startMs: startOf(12345), kill: quiet.kill, wait: noWait, graceMs: 300 });
+  const r = await stopProcess({ proc, sessionId: SESSION, pid: 777, startMs: startOf(12345), kill: quiet.kill, wait: noWait, runner: here, graceMs: 300 });
   assert.deepEqual(r, { ok: true, signalled: [777, 781], killed: [], said: '' });
   assert.deepEqual(quiet.calls, [[777, 'SIGTERM'], [781, 'SIGTERM']]);
   assert.ok(fs.existsSync(path.join(proc, '779')) && fs.existsSync(path.join(proc, '778')), 'the other conversation\'s processes still run');
 
   let waits = 0;
   const hard = killer(proc, { stubborn: [502] });
-  const r2 = await stopProcess({ proc, sessionId: SESSION, pid: 501, kill: hard.kill, wait: async () => { waits++; }, graceMs: 300 });
+  const r2 = await stopProcess({ proc, sessionId: SESSION, pid: 501, kill: hard.kill, wait: async () => { waits++; }, graceMs: 300, runner: here });
   assert.deepEqual(r2, { ok: true, signalled: [501, 502, 504], killed: [502], said: '' });
   assert.deepEqual(hard.calls, [[501, 'SIGTERM'], [502, 'SIGTERM'], [504, 'SIGTERM'], [502, 'SIGKILL']]);
   assert.equal(waits, 3, 'it waits out the grace time while one is left');
@@ -106,12 +111,12 @@ test('SIGTERM to each, and SIGKILL only for what is still running after the grac
 test('a refused Stop, or one that finds nothing, signals nothing and says why', async (t) => {
   const proc = fakeProc(t);
   const none = killer(proc);
-  const r = await stopProcess({ proc, sessionId: SESSION, pid: 778, kill: none.kill, wait: noWait });
+  const r = await stopProcess({ proc, sessionId: SESSION, pid: 778, kill: none.kill, wait: noWait, runner: here });
   assert.equal(r.ok, false);
   assert.match(r.said, /no longer a process of this conversation/);
   assert.deepEqual(none.calls, []);
   const denied = killer(proc, { forbidden: [777] });
-  const r2 = await stopProcess({ proc, sessionId: SESSION, pid: 777, kill: denied.kill, wait: noWait });
+  const r2 = await stopProcess({ proc, sessionId: SESSION, pid: 777, kill: denied.kill, wait: noWait, runner: here });
   assert.equal(r2.ok, false);
   assert.match(r2.said, /Process 777 could not be stopped: kill EPERM/);
   assert.deepEqual(denied.calls, []);
@@ -120,7 +125,7 @@ test('a refused Stop, or one that finds nothing, signals nothing and says why', 
 test('how each kind of entry is stopped', async (t) => {
   const proc = fakeProc(t);
   const k = killer(proc);
-  const opts = { sessionId: SESSION, proc, kill: k.kill, wait: noWait };
+  const opts = { sessionId: SESSION, proc, kill: k.kill, wait: noWait, runner: here };
   const sub = await stopEntry({ kind: 'subagent', id: 'ses_child', pid: 0, startMs: 1 }, opts);
   assert.equal(sub.ok, false);
   assert.match(sub.said, /cannot stop one subagent on its own/);
@@ -150,7 +155,7 @@ test('an opencode run stops by signal too', async (t) => {
   fs.writeFileSync(path.join(proc, '800', 'stat'), `800 (opencode) S 1 800 800 0 -1 4194560 0 0 0 0 0 0 0 0 20 0 1 0 400 0 0`);
   fs.writeFileSync(path.join(proc, '800', 'environ'), `OPENCODE_SESSION_ID=${SESSION}\0`);
   const k = killer(proc);
-  const r = await stopEntry({ kind: 'run', pid: 800, startMs: startOf(400), sessionId: 'ses_run' }, { sessionId: SESSION, proc, kill: k.kill, wait: noWait });
+  const r = await stopEntry({ kind: 'run', pid: 800, startMs: startOf(400), sessionId: 'ses_run' }, { sessionId: SESSION, proc, kill: k.kill, wait: noWait, runner: here });
   assert.equal(r.ok, true);
   assert.deepEqual(k.calls, [[800, 'SIGTERM']]);
 });
@@ -158,14 +163,18 @@ test('an opencode run stops by signal too', async (t) => {
 test('stopping a whole conversation signals every process that carries its id, wherever it sits, and kills what stays', async (t) => {
   const proc = fakeProc(t);
   const k = killer(proc, { stubborn: [777] });
-  const r = await stopSession({ sessionId: SESSION, proc, kill: k.kill, wait: noWait, graceMs: 300, protect: [502] });
+  const r = await stopSession({ sessionId: SESSION, proc, kill: k.kill, wait: noWait, runner: here, graceMs: 300, protect: [502] });
   assert.equal(r.ok, true);
   assert.deepEqual([...r.signalled].sort((a, b) => a - b), [501, 504, 777, 781],
     'the shell OpenCode runs for it and what that started, and the command it detached with its child; not one in `protect`');
   assert.deepEqual(r.killed, [777], 'one still there after the grace gets SIGKILL');
   for (const pid of [1, 500, 502, 503, 778, 779, 780]) assert.ok(fs.existsSync(path.join(proc, String(pid))), `${pid} is not this conversation's to stop`);
 
-  const none = await stopSession({ sessionId: SESSION, proc, kill: k.kill, wait: noWait, protect: [502] });
+  const none = await stopSession({ sessionId: SESSION, proc, kill: k.kill, wait: noWait, runner: here, protect: [502] });
   assert.deepEqual([none.ok, none.signalled], [true, []], 'with nothing of it left, there is nothing to stop and nothing went wrong');
-  assert.equal((await stopSession({ sessionId: '', proc, kill: k.kill, wait: noWait })).ok, false, 'no conversation, nothing stopped');
+  assert.equal((await stopSession({ sessionId: '', proc, kill: k.kill, wait: noWait, runner: here })).ok, false, 'no conversation, nothing stopped');
+});
+
+test('the stops above read the processes in this process, not in a child that a loaded machine can keep past its time', () => {
+  assert.ok(here.jobs.includes('ownedTree') && here.jobs.includes('sessionProcesses'), `scans run here: ${here.jobs.join(', ')}`);
 });
