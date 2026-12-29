@@ -124,7 +124,7 @@ async function run(t) {
     const lines = {}, icons = {};
     /* The icon of the dialog shown: a warning's or an information's. */
     const icon = () => w.page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); const i = b && b.querySelector('.dialog-icon');
-      return i ? (i.classList.contains('codicon-warning') ? 'warning' : i.classList.contains('codicon-info') ? 'info' : i.className) : ''; }).catch(() => '');
+      return i ? (i.classList.contains('codicon-dialog-warning') ? 'warning' : i.classList.contains('codicon-dialog-info') ? 'info' : i.className) : ''; }).catch(() => '');
     for (const x of [toB, fresh, temp]) {
       await k.act(f, x.id, 'approve');
       const d = await until(() => k.dialog(), 10000);
