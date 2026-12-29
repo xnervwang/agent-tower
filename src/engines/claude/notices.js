@@ -25,8 +25,8 @@
  * CLI's line in its output says (own-stops.js), whether it ended done, stopped or with its process gone (a removed
  * session's record is gone, so it ends as one whose process died); this is looked at again as the notice goes, since
  * the conversation may stop a session after its end was queued, as one that finished and whose report it then read.
- * What it heard is kept in OWN_DIR of `toldDir` too, so that the follower of a window reloaded or of another process
- * knows it. A session that failed is told all the same, and so is one stopped from the agent map or by another
+ * What it heard is kept in `toldDir` too (own-stops.js OWN_DIR), so that the follower of a window reloaded or of another
+ * process knows it. A session that failed is told all the same, and so is one stopped from the agent map or by another
  * conversation.
  *
  * Each change is told once to a conversation, whichever window or process sees it: its key is first claimed with a file

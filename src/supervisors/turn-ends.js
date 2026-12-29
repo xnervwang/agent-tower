@@ -48,7 +48,7 @@
  * No editor API here.
  */
 const { shellCommand } = require('../../chat/src/host/shell-calls');
-const { createOwnStops, createTracker } = require('../engines/claude/own-stops');
+const { createOwnStops, createTracker, mayStop } = require('../engines/claude/own-stops');
 
 const MAX_KEPT = 1000;
 const MAX_ENDED = 20;
@@ -112,7 +112,7 @@ function createEndedWork({ dir = '' } = {}) {
       if (!ev || typeof k !== 'string' || !k) return;
       const command = ev.type === 'toolCall' ? shellCommand('claude', ev.name, ev.input) : null;
       if (command !== null) {
-        bgOf(k).own.call(ev.id, command, { background: !!(ev.input && ev.input.run_in_background === true) });
+        if (mayStop(command)) bgOf(k).own.call(ev.id, command, { background: !!(ev.input && ev.input.run_in_background === true) });
         return;
       }
       if (ev.type === 'toolResult') { const b = bg.get(k); if (b) b.own.result(ev.id, ev.content); return; }
