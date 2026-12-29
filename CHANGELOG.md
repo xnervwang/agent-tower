@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.24.0 - 2026-12-29
+
+### New
+
+- Managed conversations now tell their lead supervisor about the pull requests, code reviews, issues and tickets they open and how each one changes, and the supervisor tracks each one in its work plan until it is merged, closed or withdrawn.
+
+### Changes
+
+- On Claude Code pages, the `Skills:` line under a turn's last reply also lists a skill when you load it by starting your message with its slash command or when the agent opens its `SKILL.md` with `Read`.
+
+### Fixes
+
+- With `agentTower.chat.opencode.askPermissions` on, OpenCode 2.7.0 and later ask again before Code Mode calls OpenCode's own API. From 2.7.0 those calls skipped the shell rules, so OpenCode ran them without asking.
+
 ## 2.23.1 - 2026-12-29
 
 ### Fixes

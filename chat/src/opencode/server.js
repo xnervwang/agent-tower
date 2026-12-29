@@ -221,9 +221,12 @@ function tooOldError(version) {
   return new OpenCodeError('tooOld', `OpenCode ${v} is too old: Agent Tower needs ${OLDEST.text} or later. ${UPDATE_HINT}`);
 }
 
-/* Default rules: ask before edits, commands, web fetches and paths outside the project. From QUESTIONS_FROM on, the
- * question tool asks through forms the chat page answers; before it (1.x has no way to ask over ACP at all) the tool
- * is off. `version` is the one findOpenCode() read, or just its major. */
+/* Default rules: ask before edits, commands, web fetches, paths outside the project and calls to OpenCode's own API.
+ * From 2.7.0 on, a Code Mode fetch("opencode:///api/...") is checked against `opencode_api` rather than the shell
+ * rules; a 2.x OpenCode before that takes any action name in a rule and simply never asks for this one, so the rule
+ * goes in on every 2.x. From QUESTIONS_FROM on, the question tool asks through forms the chat page answers; before it
+ * (1.x has no way to ask over ACP at all) the tool is off. `version` is the one findOpenCode() read, or just its
+ * major. */
 function permissionConfig(version) {
   const major = typeof version === 'number' ? version : (version && version.major) || 1;
   const questions = asksQuestions(version);
@@ -233,6 +236,7 @@ function permissionConfig(version) {
       { action: 'shell', resource: '*', effect: 'ask' },
       { action: 'webfetch', resource: '*', effect: 'ask' },
       { action: 'external_directory', resource: '*', effect: 'ask' },
+      { action: 'opencode_api', resource: '*', effect: 'ask' },
     ];
     if (!questions) rules.push({ action: 'question', resource: '*', effect: 'deny' });
     return { permissions: rules };

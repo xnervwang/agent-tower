@@ -10000,8 +10000,8 @@
    * turn's last reply: each skill once, in the order the turn first read it, its name a link to its SKILL.md where the
    * page knows that file, the names going on onto more lines where the row is narrow, none cut. The line stays in sight
    * while the buttons before it are hidden. A turn that read none, and one with no such row, has none. Drawn once the
-   * turn has ended (its figures) and again as a call of an ended turn changes (paintSkillsOf), so a turn read back from
-   * the conversation's record has it too.
+   * turn has ended (its figures) and again as a call or a message of yours of an ended turn changes (paintSkillsOf), so
+   * a turn read back from the conversation's record has it too.
    */
   function paintSkills(turn) {
     const old = skillLines.get(turn);
@@ -10033,9 +10033,10 @@
     if (line.parentNode !== host.acts) host.acts.append(line);
     skillLines.set(turn, line);
   }
-  /* The lines of the ended turns whose calls are among `items`, an update's, drawn again. */
+  /* The lines of the ended turns whose calls or messages of yours (which a skill you loaded with its slash command is
+     on) are among `items`, an update's, drawn again. */
   function paintSkillsOf(items) {
-    const turns = new Set((items || []).filter((it) => it && it.kind === 'tool' && endedTurns.has(it.turn)).map((it) => it.turn));
+    const turns = new Set((items || []).filter((it) => it && (it.kind === 'tool' || it.kind === 'user') && endedTurns.has(it.turn)).map((it) => it.turn));
     for (const turn of turns) paintSkills(turn);
   }
   /* "Goal achieved in <time>" at the end of the action row under the reply of the turn that achieved a Codex goal (the

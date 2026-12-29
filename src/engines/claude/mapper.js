@@ -201,17 +201,29 @@ function userText(content) {
   return content.filter((p) => p && p.type === 'text' && !IDE_BLOCK.test(String(p.text || ''))).map((p) => String(p.text || '')).join('\n');
 }
 
-/* The words the program's message after a Skill call's result starts with, before the folder of the skill it loaded. */
+/* The words the program's message after a Skill call's result starts with, before the folder of the skill it loaded;
+   the record it writes after a slash command you typed that loads a skill starts with them too. */
 const SKILL_BASE = 'Base directory for this skill: ';
-/* The SKILL.md of the skill such a message (`content`) gives the folder of, the folder's own separator before the file's
-   name; '' for any other message, and for a folder the message gives as none. */
-function skillFileOf(content) {
+/* What such a message (`content`) says of the skill it loaded: { file }, its SKILL.md, the folder's own separator
+   before the file's name, '' for a folder the message gives as none; null for any other message. */
+function skillLoadOf(content) {
   const first = Array.isArray(content) ? content.find((p) => p && p.type === 'text') : null;
   const text = typeof content === 'string' ? content : first ? String(first.text || '') : '';
-  if (!text.startsWith(SKILL_BASE)) return '';
+  if (!text.startsWith(SKILL_BASE)) return null;
   const dir = text.slice(SKILL_BASE.length).split('\n')[0].trim().replace(/[\\/]+$/, '');
-  if (!dir || dir === 'none' || dir.startsWith('none ')) return '';
-  return `${dir}${dir.includes('\\') && !dir.includes('/') ? '\\' : '/'}SKILL.md`;
+  if (!dir || dir === 'none' || dir.startsWith('none ')) return { file: '' };
+  return { file: `${dir}${dir.includes('\\') && !dir.includes('/') ? '\\' : '/'}SKILL.md` };
+}
+/* The SKILL.md of the skill such a message gives the folder of (skillLoadOf), '' for any other message and for one
+   with no folder. */
+const skillFileOf = (content) => (skillLoadOf(content) || {}).file || '';
+/* The slash command a message you sent is, as the program records one and replays it (<command-message>,
+   <command-name>, <command-args>): its name without the slash; '' for any other message. */
+function commandNameOf(text) {
+  const t = String(text || '');
+  if (!/^\s*<command-(?:name|message)>/.test(t)) return '';
+  const name = /<command-name>\/?([^<]*)<\/command-name>/.exec(t);
+  return name ? name[1].trim() : '';
 }
 
 /* An <ide_selection> block `text` without its tags, as Claude Code's panel shows the text that was sent for a
@@ -924,6 +936,31 @@ const FIRED_BEFORE = 128 << 10;
 const FIRED_AFTER = 1 << 20;
 const FIRED_TRIES = 6;
 const FIRED_STALE_MS = 60000;
+
+/*
+ * The record the program writes after slash command `uuid` you typed, in `buf`, a part of the transcript: a
+ * model-only user record of the conversation's own whose parent is the command's record, which gives the skill's
+ * folder for a skill's command (skillLoadOf) and holds the command's words for one of a commands folder; null when
+ * the part has none. Found by the parent the program writes it with, a record a line.
+ */
+function typedRecordIn(buf, uuid) {
+  const needle = Buffer.from(`"parentUuid":${JSON.stringify(uuid)}`);
+  for (let at = buf.indexOf(needle); at >= 0; at = buf.indexOf(needle, at + needle.length)) {
+    const start = buf.lastIndexOf(10, at) + 1;
+    const nl = buf.indexOf(10, at);
+    let r;
+    try { r = JSON.parse(buf.toString('utf8', start, nl < 0 ? buf.length : nl)); } catch (_) { continue; }
+    if (r && r.type === 'user' && r.isMeta === true && r.isSidechain !== true && r.parentUuid === uuid && !r.sourceToolUseID) return r;
+  }
+  return null;
+}
+/* Where that record is looked for: from TYPED_BEFORE bytes before the point where the transcript ended as the command
+   was replayed to TYPED_AFTER bytes past it, the record holding a skill's whole SKILL.md; at most TYPED_TRIES times,
+   for at most TYPED_AWAITED commands at once. */
+const TYPED_BEFORE = 1 << 20;
+const TYPED_AFTER = 4 << 20;
+const TYPED_TRIES = 10;
+const TYPED_AWAITED = 20;
 
 /* How a task's end is told in its notice. */
 const ENDED = Object.freeze({ completed: 'finished', failed: 'failed', killed: 'was stopped', stopped: 'was stopped' });
@@ -1640,6 +1677,66 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     unread = unread.filter((p) => !refill(p, out, ended));
   };
 
+  /*
+   * A slash command you typed that loads a skill is the message's skill, a userSkill under the message's id: named
+   * as the program replays the command when its init message lists a skill of that name (`skills`), and with its
+   * SKILL.md once the transcript holds the record the program writes after the command (typedRecordIn()), which says
+   * whether it loaded a skill and which; the program sends that record only to its transcript. A command of a
+   * commands folder, or one the program runs itself, loads none. The record is looked for as the command is replayed,
+   * then after each message of the program's once the transcript has grown, and no longer once the turn has ended.
+   */
+  let skillNames = new Set();
+  /* The commands whose record is not read yet: { messageId, name, named, from, size, tries }, `named` once their
+     userSkill was given without the file, `from` the transcript's length as the command was replayed. */
+  let typedAwaited = [];
+  const typedRecord = (file, p) => {
+    let fd;
+    try {
+      fd = fs.openSync(file, 'r');
+      const size = fs.fstatSync(fd).size;
+      p.size = size;
+      const start = Math.max(0, p.from - TYPED_BEFORE);
+      const buf = Buffer.alloc(Math.max(0, Math.min(size, p.from + TYPED_AFTER) - start));
+      const n = buf.length ? fs.readSync(fd, buf, 0, buf.length, start) : 0;
+      return typedRecordIn(buf.subarray(0, n), p.messageId);
+    } catch (_) { return null; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
+  };
+  const typedSkill = (p, file, out, at) => out.push({ type: 'userSkill', messageId: p.messageId, name: p.name, file, at });
+  /* What record `rec` after command `p` says: the skill's SKILL.md, given unless its name went without a file before
+     and it has none; nothing for another command's. */
+  const typedRead = (rec, p, out, at) => {
+    const load = skillLoadOf(rec.message ? rec.message.content : undefined);
+    if (load && (load.file || !p.named)) typedSkill(p, load.file, out, at);
+  };
+  const noteTyped = (msg, text, out, at) => {
+    const name = commandNameOf(text);
+    if (!name || typeof msg.uuid !== 'string' || !msg.uuid) return;
+    const file = ownTranscript();
+    let size = -1;
+    try { size = file ? fs.statSync(file).size : -1; } catch (_) { size = -1; }
+    const p = { messageId: msg.uuid, name, named: false, from: Math.max(0, size), tries: 1, size: -1 };
+    const rec = size >= 0 ? typedRecord(file, p) : null;
+    if (rec) { typedRead(rec, p, out, at); return; }
+    if (skillNames.has(name)) { typedSkill(p, '', out, at); p.named = true; }
+    typedAwaited.push(p);
+    if (typedAwaited.length > TYPED_AWAITED) typedAwaited.shift();
+  };
+  /* Looks again for the records of the commands still waiting, after a message of the program's (`ended`: the result
+     that ends a turn); the transcript is looked for again while there is none, each time a try. */
+  const typedAgain = (out, at, ended = false) => {
+    if (!typedAwaited.length) return;
+    const file = ownTranscript();
+    let size = -1;
+    try { size = file ? fs.statSync(file).size : -1; } catch (_) { size = -1; }
+    typedAwaited = typedAwaited.filter((p) => {
+      if (size >= 0 && size === p.size) return !ended;
+      p.tries += 1;
+      const rec = size >= 0 ? typedRecord(file, p) : null;
+      if (rec) { typedRead(rec, p, out, at); return false; }
+      return !ended && p.tries < TYPED_TRIES;
+    });
+  };
+
   /* A message of a subagent that ended, which the program may still send (the result of a call it refused once the
      subagent was stopped), carries the status of its end rather than running; so does one of a subagent the turn waits
      for whose task was stopped, before its call's result comes. */
@@ -1779,6 +1876,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const content = m.content;
     if (msg.isReplay) {
       const text = userText(content);
+      /* A slash command you typed, which may load a skill (noteTyped()). */
+      if (!msg.parent_tool_use_id && msg.isSynthetic !== true) noteTyped(msg, text, out, at);
       if (!text || text.startsWith(INTERRUPTED)) return;
       /* A local command's output, and a model change the program carried out for the chat page as if /model had been
          typed, are not messages of the user's (history.js leaves them out of a replay too). */
@@ -2150,6 +2249,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (typeof msg.model === 'string') { state.model = msg.model; switched = ''; }
       if (Array.isArray(msg.tools)) state.tools = msg.tools.slice();
       if (typeof msg.cwd === 'string') state.cwd = msg.cwd;
+      if (Array.isArray(msg.skills)) skillNames = new Set(msg.skills.filter((n) => typeof n === 'string' && n));
       seed(state.cwd, state.sessionId);
     } else if (s === 'task_started' || s === 'task_updated' || s === 'task_notification' || s === 'background_tasks_changed') {
       /* A command or a subagent that has run in the foreground for a few seconds becomes a task the program can move
@@ -2316,7 +2416,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       else if (msg.type === 'result') onResult(msg, out, at, aside === true);
       else if (msg.type === 'system') onSystem(msg, out, at);
       else if (msg.type === 'command_lifecycle' && msg.state === 'started') onStarted(msg, out, at);
-      if (msg.type !== 'command_lifecycle') refillAll(out, msg.type === 'result' && aside !== true);
+      if (msg.type !== 'command_lifecycle') { refillAll(out, msg.type === 'result' && aside !== true); typedAgain(out, at, msg.type === 'result' && aside !== true); }
       noteSubagents(out, changed, at);
       notePending(out);
       return out;
@@ -2364,6 +2464,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       /* The notices it did not take up were never given to the model. */
       notices = [];
       unread = [];
+      typedAwaited = [];
       opening = 0;
       noteSubagents(out);
       notePending(out);
@@ -2409,4 +2510,4 @@ function commandsOf(list) {
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
   thoughtOf, thoughtMarkOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason,
-  rowEndOf, unansweredEntry, ranOutcome, skillFileOf, SKILL_BASE };
+  rowEndOf, unansweredEntry, ranOutcome, skillFileOf, skillLoadOf, commandNameOf, SKILL_BASE };

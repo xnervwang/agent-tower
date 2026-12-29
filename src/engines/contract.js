@@ -883,6 +883,10 @@
  *                    given; the time its transcript keeps, so a replay of the transcript gives the message that time.
  *                    The page gives the message's row that time, and measures the delays of its turn's rows from it,
  *                    as the Claude Code panel takes the time of the message's replay.
+ *   userSkill        (Claude Code) { messageId, name, file, at }: the message `messageId`, a slash command you typed,
+ *                    loaded skill `name` (the command without its slash), `file` its SKILL.md, '' until the program's
+ *                    record after the command gives its folder and for a skill with none; given again once the file
+ *                    is known. The page names it among the skills the message's turn read.
  *   userMessageRecorded   (Codex) { clientId, messageId }: Codex recorded the message sent under `clientId` as
  *                    `messageId`, once for each. The page gives that id to the message's row (bookmarks and rewinding
  *                    go by it) and adds no row. Live only.
@@ -1235,6 +1239,7 @@
  *   { type: 'userMessageTaken', messageId: string } |
  *   { type: 'userMessageTaken', clientId: string } |
  *   { type: 'userMessageTime', messageId: string, at: number } |
+ *   { type: 'userSkill', messageId: string, name: string, file: string, at: number } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
  *   { type: 'sendWait', reason: 'stale' | 'elsewhere' | 'left' | '', waitsFor?: 'turn' | 'answer' | '', canSwitch?: boolean, where?: string, at?: number } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
