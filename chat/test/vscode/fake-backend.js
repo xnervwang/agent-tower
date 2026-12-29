@@ -877,15 +877,16 @@ function createOpenCode(opts = {}) {
   }
 
   const putBack = (file, text) => { if (text === null) fs.rmSync(file, { force: true }); else fs.writeFileSync(file, text); };
+  /* The lines of a file's text, 0 for none: what putting it back adds, or what taking it away removes. */
+  const lineCount = (text) => (text == null ? 0 : String(text).split('\n').filter((l, i, a) => l || i < a.length - 1).length);
 
   /* AGENT_TOWER_CHAT_FAKE_REWIND's engine (see the top of this file): its rewind and fork calls, in place of OpenCode's. */
   function choosingRewind() {
-    const lines = (text) => (text == null ? 0 : String(text).split('\n').filter((l, i, a) => l || i < a.length - 1).length);
     const isLink = (file) => { try { return fs.lstatSync(file).isSymbolicLink(); } catch (_) { return false; } };
     const listed = (s, pairs) => pairs.map(([file, before]) => {
       if (isLink(file)) return { file: path.relative(s.cwd, file), status: 'skipped', additions: 0, deletions: 0, patch: '' };
       const now = readText(file);
-      return { file: path.relative(s.cwd, file), status: before === null ? 'deleted' : now === null ? 'added' : 'modified', additions: lines(before), deletions: lines(now), patch: '' };
+      return { file: path.relative(s.cwd, file), status: before === null ? 'deleted' : now === null ? 'added' : 'modified', additions: lineCount(before), deletions: lineCount(now), patch: '' };
     });
     /* Claude Code's engine's order of its modes, and its line once the files are back (src/engines/claude/rewind.js). */
     const ENGINE_ORDER = ['both', 'code', 'conversation'];
@@ -1328,12 +1329,19 @@ function createOpenCode(opts = {}) {
     },
     canRewind: () => DEMO,
     /* Restores each file that the turns from `messageId` onward wrote to its state before the first of them, and keeps
-       what they left, for rewindClear. */
-    async rewindStage(id, messageId) {
+       what they left, for rewindClear; with `files: false` it leaves the files and lists none, as OpenCode does then.
+       Either way it first puts back what a staging before it restored, as OpenCode's does. */
+    async rewindStage(id, messageId, { files: withFiles = true } = {}) {
       const { db, s } = session(id);
       const order = s.events.filter((e) => e.type === 'userMessage' && e.messageId).map((e) => e.messageId);
       const at = order.indexOf(messageId);
       if (at < 0) throw new Error(`no message ${messageId} in ${id}`);
+      if (s.staged) for (const [file, text] of Object.entries(s.staged.left || {})) putBack(file, text);
+      if (withFiles === false) {
+        s.staged = { messageId, left: {} };
+        write(db);
+        return { messageId, tracked: false, files: [] };
+      }
       const later = new Set(order.slice(at));
       const first = new Map();
       for (const w of s.writes || []) if (later.has(w.msg) && !first.has(w.file)) first.set(w.file, w.before);
@@ -1343,7 +1351,7 @@ function createOpenCode(opts = {}) {
         const now = readText(file);
         left[file] = now;
         putBack(file, before);
-        files.push({ file: path.relative(s.cwd, file), status: before === null ? 'deleted' : now === null ? 'added' : 'modified', additions: 0, deletions: 0 });
+        files.push({ file: path.relative(s.cwd, file), status: before === null ? 'deleted' : now === null ? 'added' : 'modified', additions: lineCount(before), deletions: lineCount(now) });
       }
       s.staged = { messageId, left };
       write(db);

@@ -6,10 +6,11 @@
 /*
  * Rewinding a conversation to before one of the user's messages (OpenCode 2's /api, which OpenCode calls
  * experimental, and the engines of Claude Code and Codex): which message the engine means, and what the confirmations
- * say. OpenCode takes back the files and the conversation together; an engine whose rewindModes() offers more
- * (src/engines/contract.js) gets the choices of Claude Code's panel, in its words: Code and conversation, Conversation
- * only and Code only, Rewind code to here and Fork session and rewind code. The steps themselves are the backend's
- * (src/host/backend.js rewindStage, rewindCommit, rewindClear).
+ * say. An engine whose rewindModes() offers one confirms it (OpenCode's, in a host of an earlier build, takes back the
+ * files and the conversation together); one that offers more (src/engines/contract.js) gets the choices of Claude
+ * Code's panel, in its words: Code and conversation, Conversation only and Code only, Rewind code to here and Fork
+ * session and rewind code. The steps themselves are the backend's (src/host/backend.js rewindStage, rewindCommit,
+ * rewindClear).
  */
 
 const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim();

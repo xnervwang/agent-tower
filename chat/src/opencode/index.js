@@ -35,9 +35,10 @@
  *
  * Opening a conversation also runs OpenCode's export of it (`session export` on 2.x, `export` on 1.x), alongside
  * session/load, for the times the replay lacks (src/opencode/times.js); when it fails the replay is shown as it is.
- * Rewinding (2.x, experimental /api) stages the revert, which puts the files back at once and lists them; the caller
- * then commits it or clears it, which puts them back again. A shell command the model moved to the background is
- * reported as a `background` event while its process runs; OpenCode says nothing over ACP when it ends, so
+ * Rewinding (2.x, experimental /api) stages the revert, which puts the files back at once and lists them, or with
+ * `files: false` leaves them as they are; the caller then commits it, or clears it, which undoes what the staging put
+ * back. A shell command the model moved to the background is reported as a `background` event while its process runs;
+ * OpenCode says nothing over ACP when it ends, so
  * checkBackground() looks for the process when a turn starts or ends, when the chat page asks, and every QUIET_CHECK_MS
  * while the conversation counts as busy.
  *
@@ -2739,12 +2740,15 @@ function createOpenCode(opts = {}) {
      * Stages the rewind of `id` to before its user message `messageId` (see the top of this file). Resolves
      * { messageId, tracked, files: [{ file, status, additions, deletions, patch }] }; `tracked` is false where OpenCode
      * keeps no snapshots of the folder (no git repository), and then only the conversation goes back. rewindCommit()
-     * removes the messages, rewindClear() puts the files back again.
+     * removes the messages, rewindClear() puts the files back again. With `files: false` OpenCode leaves the files as
+     * they are, as its Revert (keep files) does: it lists none and keeps no snapshot, and puts back the files a staging
+     * before it restored. Every 2.x takes it.
      */
-    async rewindStage(id, messageId) {
+    async rewindStage(id, messageId, { files: withFiles = true } = {}) {
       const found = rewindable(id);
       if (!/^msg_[0-9A-Za-z]{8,64}$/.test(String(messageId || ''))) throw new server.OpenCodeError('badRequest', 'That message cannot be rewound to: it has no OpenCode message id.');
-      const r = await runSub(found, ['api', 'session.revert.stage', '--param', `sessionID=${id}`, '-d', JSON.stringify({ messageID: messageId })], 'rewindFailed');
+      const body = withFiles === false ? { messageID: messageId, files: false } : { messageID: messageId };
+      const r = await runSub(found, ['api', 'session.revert.stage', '--param', `sessionID=${id}`, '-d', JSON.stringify(body)], 'rewindFailed');
       let v;
       try { v = JSON.parse(r.stdout); } catch (_) { throw new server.OpenCodeError('rewindFailed', 'OpenCode\'s reply to the rewind could not be read.'); }
       const d = (v && v.data) || {};
