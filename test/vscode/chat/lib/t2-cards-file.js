@@ -37,11 +37,12 @@
  * empty one, so that only the changed lines are marked; on the first Write's row, whose change was partly rejected,
  * it shows what was written, as Claude Code's panel shows the change a call made.
  */
-const { NEW_IN_SIDEBAR } = require('./window');
+const { NEW_IN_SIDEBAR, pendingFrame } = require('./window');
 const path = require('path');
 const C = require('./t2-cards');
 const { sideLeftAsFound } = require('./editor-room');
 
+const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const MESSAGE = '[turn:t2-cards-file] Update the settings, the list and the notes.';
 const MINUS = '−';
 const near = (a, b, d) => Math.abs(a - b) <= d;
@@ -87,6 +88,31 @@ function readFocus() {
   return { box: document.activeElement === input, page: document.hasFocus(), value: input ? input.value : null, active: document.activeElement ? document.activeElement.tagName : '' };
 }
 
+/* t: { page, until }. The frame of the Claude Code page of conversation `id` that VS Code shows over the secondary side
+   bar, or null after `ms`. Only that conversation's page counts: as the side bar opens it shows a page for a new
+   conversation of its own, and a conversation opened there afterwards takes the view's webview from it, VS Code
+   keeping that page on the screen until the next one has loaded and then removing its frame. A frame VS Code is still
+   loading a page into (pending-frame) is passed over as well. */
+function sidePage({ page, until }, id, ms = 30000) {
+  return until(async () => {
+    const area = await page.locator(SIDE).first().boundingBox().catch(() => null);
+    if (!area || !id) return null;
+    for (const fr of page.frames()) {
+      try {
+        if (!(await fr.$('#input'))) continue;
+        const own = await fr.evaluate(() => ({ id: document.body.dataset.conversation || '', agent: document.body.dataset.agent || '' }));
+        if (own.id !== id || own.agent !== 'Claude Code' || (await pendingFrame(fr))) continue;
+        let top = fr;
+        while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+        const el = top.parentFrame() ? await top.frameElement() : null;
+        const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+        if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width) return fr;
+      } catch (_) { /* detached */ }
+    }
+    return null;
+  }, ms);
+}
+
 /*
  * The diffs of a conversation in the secondary side bar on the stand-in's claude-card-diff turn, an Edit then a Write
  * of the folder's files, each answered No with 3 in the message box: each opens by itself in the active editor group,
@@ -101,31 +127,16 @@ async function sideBar(t) {
   const engineWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("engine").globalValue;');
   const channelsWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;');
   const log = path.join(root, 't2-cards-side-bar.jsonl');
-  /* The frame of the Claude Code page whose webview lies over the secondary side bar. */
-  const inSide = () => until(async () => {
-    const area = await page.locator('#workbench\\.parts\\.auxiliarybar').first().boundingBox().catch(() => null);
-    if (!area) return null;
-    for (const fr of page.frames()) {
-      try {
-        if (!(await fr.$('#input')) || (await fr.evaluate(() => document.body.dataset.agent || '')) !== 'Claude Code') continue;
-        let top = fr;
-        while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
-        const el = top.parentFrame() ? await top.frameElement() : null;
-        const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
-        if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width) return fr;
-      } catch (_) { /* detached */ }
-    }
-    return null;
-  }, 30000);
   try {
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
     await setting('agentTower.chat.engine', 'claude');
     await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in side bar cards', program: process.execPath, args: [C.STAND_IN], env: { CLAUDE_STAND_IN_LOG: log } }]);
     await call('await vscode.commands.executeCommand("agentTower.chat.sidebarSecondary.focus"); return true;').catch(() => {});
-    await call(NEW_IN_SIDEBAR);
-    const f = await inSide();
-    if (!check(!!f, 'New Conversation in Side Bar shows a Claude Code conversation in the secondary side bar', !!f)) return;
-    await C.send(f, '[turn:claude-card-diff] Raise the version and count the items.');
+    const id = (await call(NEW_IN_SIDEBAR)) || '';
+    const f = id ? await sidePage(t, id) : null;
+    if (!check(!!f, 'New Conversation in Side Bar shows a Claude Code conversation in the secondary side bar', { id, found: !!f })) return;
+    const went = await C.send(f, '[turn:claude-card-diff] Raise the version and count the items.');
+    if (!check(went, "the message is sent from that conversation's page in the side bar", { id, went })) return;
     /* Each request in turn: its diff open by itself, where it is, the focus and the title bar. */
     for (const [file, name] of [[EDIT.file, 'Edit'], [WRITE.file, 'Write']]) {
       const label = `${path.basename(file)}${C.CLAUDE_TAB}`;
@@ -389,4 +400,4 @@ async function run(t) {
   await sideLeftAsFound(sideBar)(t);
 }
 
-module.exports = { run };
+module.exports = { run, sidePage };
