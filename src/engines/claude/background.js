@@ -46,7 +46,11 @@
  * { result }, sessionId, linkScanPath (its transcript), createdAt, updatedAt, firstTerminalAt, lastTerminalAt }, and
  * while its process runs ~/.claude/sessions/<pid>.json says { kind: 'bg', jobId, status }. Its cost is the last
  * cost-state row ({ totalCostUSD }) of its transcript, written as its process ends. A session whose record says it
- * still works but that has no process and has not been updated for DEAD_AFTER_MS has died.
+ * still works but that has no process and has not been updated for DEAD_AFTER_MS has died. One the conversation's own
+ * Bash or PowerShell call stopped or removed (own-stops.js) is looked at again as that call's result comes, and ends
+ * then if the CLI's output says it was stopped or removed, whatever its record or process says yet (createJobs
+ * ownStop()): the next look may come only after the turn has ended, and until then the conversation would count as
+ * running background work.
  *
  * A subagent the program runs in the background can end twice: it hands back while a command it moved to the background
  * still runs (its task_notification, the program listing that command with the subagent's task as its
@@ -86,6 +90,7 @@ const path = require('path');
 const { claudeRecordElsewhere } = require('./machine');
 const { createTracker } = require('./left-running');
 const { shellCommand } = require('../../../chat/src/host/shell-calls');
+const { doneIn, stopsSaid, stopsInCommand } = require('./own-stops');
 
 /* How early the program may run a one-shot prompt, and how long after its time one that did not show is dropped. */
 const EARLY_MS = 90000;
@@ -446,7 +451,7 @@ const CREATED_AFTER_MS = 2000;
  * it works, `needs` when it waits for an answer or for a permission, and the `tokens` it has used) until it has ended, then 'done' with
  * `outcome` ('done', 'failed', 'stopped' or 'died'), its `result`, `endedAt`, and `costUsd` once its transcript has it.
  * Every event has `startedAt` (when the session was created) and `task`, its prompt, and `sessionId`, the session's own
- * id, once its record gives it.
+ * id, once its record gives it. ownStop(id, said) reads one again that the conversation stopped or removed itself.
  *
  * `onProcess({ jobId, pid, procStart, sessionId })`, optional, hears the process of this machine that runs a watched
  * session, once for each process its record names: the messages that session sends name only their process, whose record
@@ -615,6 +620,22 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
         if (changed) out.push(eventOf(j));
       }
       return out;
+    },
+    /* Session `id`, which a command of the conversation's own stopped or removed: its record is read again at once, and
+       one the CLI's output says it stopped or removed (`said`, 'stopped' or 'removed'; '' when only the command named
+       it) ends now, though its record or process lags behind, as stopped or, removed, as a session whose process died
+       (its record is gone). Its event when that changed it, else null; null too for a session not watched here. */
+    ownStop(id, said = '') {
+      const j = watched.get(String(id || ''));
+      if (!j || j.ended) return null;
+      const live = liveJobs();
+      let changed = look(j, live);
+      if (!j.ended && (said === 'stopped' || said === 'removed')) {
+        j.ended = true; j.outcome = said === 'stopped' ? 'stopped' : 'died'; j.state = j.outcome; j.needs = ''; j.endedAt = now();
+        changed = true;
+      }
+      heard(j, live);
+      return changed ? eventOf(j) : null;
     },
     /* The sessions that have not ended. */
     running: () => [...watched.values()].filter((j) => !j.ended),
@@ -1089,6 +1110,17 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     if (!jobs) return;
     for (const id of launchesIn(text, { known: jobs.known })) { const ev = jobs.add(id, { toolId }); if (ev) out.push(ev); }
   };
+  /* The sessions a command of the conversation's stopped or removed, as own-stops.js reads its command and output: each
+     looked at again now (createJobs ownStop()), so that one the CLI said it stopped ends before the turn does, not at
+     the next look, which can come after the turn's end and leave the conversation with background work running for
+     that while. */
+  const ownStops = (command, text, out) => {
+    if (!jobs || typeof jobs.ownStop !== 'function') return;
+    const done = doneIn(command, text);
+    const { refused } = stopsSaid(command, text);
+    const ids = new Set([...done.keys(), ...stopsInCommand(command).filter((j) => !refused.includes(j))]);
+    for (const id of ids) { const ev = jobs.ownStop(id, done.get(id) || ''); if (ev) out.push(ev); }
+  };
   /* The workers a Bash command started, for the follower of the conversation's detached work where it goes by their
      session ids (left-running.js createTracker named()). */
   const wantsNames = () => !!left && typeof left.named === 'function' && left.needsNames === true;
@@ -1133,6 +1165,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       /* A command may have left something running outside the program, finished or not. */
       if (shell && left) left.kick();
       if (shell) nameWorkers(workerIdsIn(str(call.input.command), text));
+      if (shell) ownStops(str(call.input.command), text, out);
       if (!call || isError) return out;
       const r = meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {};
       const input = call.input;

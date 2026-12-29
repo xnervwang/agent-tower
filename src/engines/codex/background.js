@@ -18,7 +18,8 @@
  *   codexExec     a `codex exec` outside every codex and claude process.
  *   claudeWorker  a `claude -p` whose Claude Code record says it is not idle (src/engines/codex/claude-left.js).
  *   claudeBg      a `claude --bg` session whose record says it is busy, launched by one of the conversation's commands,
- *                 as its rollout shows (claude-left.js launches()).
+ *                 as its rollout shows (claude-left.js launches()), unless another of them stopped or removed it
+ *                 (claude-left.js ownStopsIn()), as its record may say busy for a while after the CLI said it stopped.
  *
  * A command Codex itself still runs after its turn is a child of this window's app-server, and the conversation has it
  * from Codex (backgroundWork() in src/engines/codex/conversation.js). Codex does not say which process runs such a
@@ -706,6 +707,17 @@ function create(api) {
   /* Whether the change `kind` of session `job` is of one conversation `thread` stopped or removed itself: any but a
      failure. */
   const ownStopped = (thread, job, kind) => OWN_KINDS.has(kind) && ownOf(thread).has(job);
+  /* Reading `r` without the busy claude --bg sessions each conversation stopped or removed itself, as its rollout says:
+     the record of such a session can say it is busy for a while after the CLI said it was stopped, and until then the
+     conversation would have work running, as the host's pending list and the rows of the session list count it. */
+  function dropOwn(r) {
+    if (!r || !(r.found instanceof Map)) return;
+    for (const [thread, b] of r.found) {
+      if (!b || !Array.isArray(b.sessions) || !b.sessions.length) continue;
+      const own = ownOf(thread);
+      if (own.size) b.sessions = b.sessions.filter((s) => !own.has(s.job));
+    }
+  }
 
   /* The detached leaders found not to be their conversation's work, each logged once while a reading lists it. */
   const foreignLogged = new Set();
@@ -816,6 +828,7 @@ function create(api) {
       lockDirs: lockDirs() }).then((r) => {
       reading = null;
       if (!r || disposed) return null;
+      dropOwn(r);
       last = { ...r, at: now() };
       writeShared(last);
       apply(last);

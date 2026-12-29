@@ -12,7 +12,8 @@
  *
  *   the output    the line Claude Code's CLI prints once its daemon has stopped or removed the session, `stopped <id>` or
  *                 `removed <id>`, alone on its line, in the output of a command that names `stop` or `rm` as a word
- *                 (stopsInOutput()). It finds an id the command took from a variable or read from a file as well. The
+ *                 (stopsInOutput(); doneIn() also says which of the two). It finds an id the command took from a
+ *                 variable or read from a file as well. The
  *                 output of a command that only shows a file (`cat`, `grep stopped`, `claude logs`) does not count:
  *                 its command names neither word.
  *   the command   `claude stop <id>`, `"$CC" rm <id>`, or a loop over the ids, `for j in <id> …; do "$CC" rm $j; done`
@@ -51,7 +52,7 @@ const JOB = /^[0-9a-f]{8}$/;
 /* A command that may stop or remove a session. */
 const MAY_STOP = /\b(?:stop|rm)\b/;
 /* The CLI's line once a session is stopped or removed, colour codes allowed around it. */
-const DONE_LINE = /^[ \t]*(?:\x1b\[[0-9;]*m)*(?:stopped|removed) ([0-9a-f]{8})(?:\x1b\[[0-9;]*m)*[ \t]*\r?$/gm;
+const DONE_LINE = /^[ \t]*(?:\x1b\[[0-9;]*m)*(stopped|removed) ([0-9a-f]{8})(?:\x1b\[[0-9;]*m)*[ \t]*\r?$/gm;
 const COLOUR = /\x1b\[[0-9;]*m/g;
 /* What Claude Code's tools give for a command that printed nothing. */
 const NOTHING = /^\((?:[A-Za-z]+ completed with no output|no content|no output)\)$/;
@@ -75,9 +76,14 @@ const mayStop = (command) => MAY_STOP.test(String(command || ''));
 
 /* The ids of the sessions the output `output` of command `command` says were stopped or removed. */
 function stopsInOutput(command, output) {
-  if (!mayStop(command)) return [];
-  const out = [];
-  for (const m of String(output || '').matchAll(DONE_LINE)) if (!out.includes(m[1])) out.push(m[1]);
+  return [...doneIn(command, output).keys()];
+}
+
+/* The same as a Map of job id -> what the CLI did to it, 'stopped' or 'removed' (the latest line for it). */
+function doneIn(command, output) {
+  const out = new Map();
+  if (!mayStop(command)) return out;
+  for (const m of String(output || '').matchAll(DONE_LINE)) { out.delete(m[2]); out.set(m[2], m[1]); }
   return out;
 }
 
@@ -192,4 +198,4 @@ function createTracker({ store = createOwnStops(), conversation = () => '' } = {
   };
 }
 
-module.exports = { stopsInCommand, stopsInOutput, stopsSaid, saidOf, mayStop, createOwnStops, createTracker, conversationOf, OWN_DIR, KEEP_MS };
+module.exports = { stopsInCommand, stopsInOutput, doneIn, stopsSaid, saidOf, mayStop, createOwnStops, createTracker, conversationOf, OWN_DIR, KEEP_MS };
