@@ -151,7 +151,7 @@ module.exports = async ({ eq, tmp, root }) => {
 
   /* ── a session a script stopped ── */
   const stop = (cmd) => script(clock, 's1', exec(cmd)).trim();
-  eq([claude.stoppedBy([stop('claude stop 0b2c3d4e')], '0b2c3d4e'), claude.stoppedBy([ended(clock, clock + 500, 'claude stop 0b2c3d4e').trim()], '0b2c3d4e'),
-    claude.stoppedBy([stop('claude logs 0b2c3d4e')], '0b2c3d4e')], [true, true, false],
+  const own = (lines) => claude.ownStopsIn(lines).has('0b2c3d4e');
+  eq([own([stop('claude stop 0b2c3d4e')]), own([ended(clock, clock + 500, 'claude stop 0b2c3d4e').trim()]), own([stop('claude logs 0b2c3d4e')])], [true, true, false],
   'a session stopped by a script\'s command, or by a command a CommandExecution records, counts as stopped by the conversation; one whose output a script only read does not');
 };
