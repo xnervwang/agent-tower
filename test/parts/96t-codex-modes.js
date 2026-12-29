@@ -6,8 +6,8 @@
 /*
  * The modes and per-turn settings of a Codex conversation, against the stand-in app-server with
  * test/fake-codex/modes.js: the context window the meter and the information box give, the approval modes and the
- * sandbox a conversation opened again runs with, plan mode, the IDE's context with a message, forking from a turn and
- * rewinding to before a message.
+ * sandbox a conversation opened again runs with, the approval settings a new conversation starts with as a scheduled
+ * task reads them, plan mode, the IDE's context with a message, forking from a turn and rewinding to before a message.
  */
 const fs = require('fs');
 const path = require('path');
@@ -254,6 +254,51 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([JSON.parse(fs.readFileSync(path.join(dataDir, 'codex-mode.json'), 'utf8')), JSON.parse(fs.readFileSync(path.join(storageDir, 'codex-mode.json'), 'utf8'))],
         [{ mode: 'full-access' }, { mode: 'auto-review' }], 'a later choice is saved in the engine\'s own folder only');
     } finally { await engine.dispose(); }
+  });
+
+  /* What a scheduled task a model asks for reads of the new Codex conversations it would start, before the user
+     approves it (src/agent-host/main.js codexStartsIn): the approval settings createSession starts one with, in the
+     words src/schedules/permission.js keeps. */
+  await section('the approval settings a new conversation starts with', async () => {
+    const { codexStartsIn } = require(path.join(root, 'src', 'agent-host', 'main.js'));
+    const { wider } = require(path.join(root, 'src', 'schedules', 'permission.js'));
+    const keys = (params) => [params.permissions, params.approvalPolicy, params.approvalsReviewer];
+    const unasked = (words) => wider('codex', words, '');
+    const ASKS = 'approval=on-request sandbox=workspaceWrite reviewer=user';
+    const FULL = 'approval=never sandbox=dangerFullAccess reviewer=user';
+    const storageDir = tmp('codex-modes-starts');
+    let engine = engineWith({ storageDir });
+    try {
+      const asks = await codexStartsIn(engine, '/w');
+      eq([asks, unasked(asks)], [ASKS, false], 'with no mode picked and none in config.toml, a new conversation starts in Ask for approval, which does not run every tool unasked');
+      fs.writeFileSync(path.join(storageDir, 'codex-mode.json'), JSON.stringify({ mode: 'full-access' }));
+      const full = await codexStartsIn(engine, '/w');
+      eq([full, unasked(full)], [FULL, true], 'with Full access the mode picked last, the next new conversation runs every tool without asking');
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      eq(keys(sent('thread/start').pop() || {}), [':danger-full-access', 'never', 'user'], 'as the one createSession then starts does');
+      await conv.setOption('mode', 'auto-review');
+      conv.dispose();
+      eq(await codexStartsIn(engine, '/w'), 'approval=on-request sandbox=workspaceWrite reviewer=auto_review', 'with Approve for me picked last, its settings');
+    } finally { await engine.dispose(); }
+
+    /* No mode picked, config.toml saying how Codex asks: Codex applies it, as permission-picks.js configSettings reads it. */
+    const byConfig = [
+      [{ sandbox_mode: 'danger-full-access' }, FULL, true],
+      [{ approval_policy: 'never', sandbox_mode: 'danger-full-access' }, FULL, true],
+      [{ approval_policy: 'on-request', sandbox_mode: 'danger-full-access' }, 'approval=on-request sandbox=dangerFullAccess reviewer=user', false],
+      [{ approval_policy: 'never', sandbox_mode: 'workspace-write' }, 'approval=never sandbox=workspaceWrite reviewer=user', false],
+      [{ default_permissions: 'locked' }, '', false],
+    ];
+    const got = [];
+    for (const [config] of byConfig) {
+      engine = engineWith({ storageDir: tmp('codex-modes-starts-config'), env: { FAKE_MODES_CONFIG: JSON.stringify(config) } });
+      try { const w = await codexStartsIn(engine, '/w'); got.push([w, unasked(w)]); } finally { await engine.dispose(); }
+    }
+    eq(got, byConfig.map(([, w, u]) => [w, u]),
+      'with no mode picked, config.toml\'s own approval policy and sandbox, full access never asking only with sandbox_mode danger-full-access and approval_policy unset or never; none said where config.toml names only a permission profile');
+    eq([await codexStartsIn(null, '/w'), await codexStartsIn({}, '/w'), await codexStartsIn({ newConversationPolicy: async () => { throw new Error('no app-server'); } }, '/w'),
+      await codexStartsIn({ newConversationPolicy: () => new Promise(() => {}) }, '/w', { waitMs: 50 })], ['', '', '', ''],
+    'no Codex engine, one without the call, one whose call fails and one that does not answer in time say nothing');
   });
 
   await section('plan mode', async () => {
