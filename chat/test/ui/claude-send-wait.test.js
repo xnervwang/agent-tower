@@ -61,7 +61,7 @@ test('the page draws the line above the held rows like the queue-paused line', (
   assert.match(fn, /el\('div', 'queue-paused send-wait'\)/, 'drawn like the line of Codex\'s paused queue');
   assert.match(fn, /if \(w\.canSwitch\)/, 'Switch now only while the agent can switch');
   assert.match(fn, /api\.postMessage\(\{ type: 'switchNow' \}\)/);
-  assert.match(PAGE, /h\.sendWait && \(h\.held \|\| \[\]\)\.length \? \[sendWaitLine\(h\.sendWait\)\] : \[\]/, 'over the held rows, while there are any');
+  assert.match(PAGE, /h\.sendWait && held\.length \? \[\{ key: queuedRowKey\('wait', h\.sendWait\), draw: \(\) => sendWaitLine\(h\.sendWait\) \}\] : \[\]/, 'over the held rows, while there are any');
   assert.match(PAGE, /elsewhere: \(where\) => `This conversation is open in \$\{where\}\. These messages go once you close it there\.`/, 'says where it is open and what to do');
 });
 

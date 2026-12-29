@@ -38,9 +38,11 @@ test('Remove from queue appears on any row in the queue, waiting or not, but Sen
   const at = PAGE.indexOf('function heldRows(h)');
   assert.ok(at > 0);
   const fn = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
-  assert.match(fn, /if \(!state \|\| !ids\.includes\(it\.messageId\)\) return row;/, 'the queue buttons appear on every row the queue lists');
+  const buttons = PAGE.slice(PAGE.indexOf('function heldButtons('), PAGE.indexOf('\n  }\n', PAGE.indexOf('function heldButtons(')));
+  assert.match(fn, /const acts = ids\.includes\(it\.messageId\);/, 'the queue buttons appear on every row the queue lists');
+  assert.match(buttons, /if \(!state \|\| !buttons\) return;/);
   assert.match(fn, /const changeable = held\.filter\(\(it\) => ids\.includes\(it\.messageId\) && !it\.waiting\);/, 'Send now considers only rows the program already holds');
-  assert.match(fn, /if \(h\.heldActions\.sendNow && it === changeable\[changeable\.length - 1\]\) \{/, 'and the button goes on the last of those rows');
+  assert.match(fn, /const last = acts && !!h\.heldActions\.sendNow && it === changeable\[changeable\.length - 1\];/, 'and the button goes on the last of those rows');
 });
 
 test('the panel passes Remove from queue on a waiting message to the agent, and the message is not restored', async () => {
