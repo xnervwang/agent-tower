@@ -63,7 +63,7 @@ test('the tips of a feature that is off are left out', () => {
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.scheduledCommands': false } }), ['scheduled-command', 'command-wake', 'command-wake-new', 'model-command'], 'no command tasks, so no tip about them');
   assert.deepEqual(skipOf({ set: { 'agentTower.sessions.newConversationAgents': { claude: true, codex: true, antigravity: false, opencode: true } } }), ['antigravity'],
     'Antigravity turned off for new conversations');
-  assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'off' } }), ['editor-graph'], 'no buttons in the editors\' title bar');
+  assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'off' } }), ['editor-graph', 'temporary-button'], 'no buttons in the editors\' title bar');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'sidebar' } }), [], 'the buttons are there with the sidebar setting too');
   assert.deepEqual(skipOf({ set: { 'agentTower.notifications.enabled': false } }), ['system-notifications'], 'no notifications at all, so none from the operating system either');
   assert.deepEqual(skipOf({ set: { 'agentTower.sessions.newConversationAgents': { claude: false } } }), [], 'another agent turned off leaves the Antigravity tip in');
