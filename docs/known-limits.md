@@ -78,7 +78,7 @@ VS Code marks Agent Tower's extension folder for removal within a few seconds of
 
 ### Tasks that run a command
 
-Agent Tower does not stop [processes that a scheduled command starts in the background](scheduled-tasks-commands.md#time-limit-and-stopping). On Windows, `taskkill`, which Agent Tower uses to stop a command, cannot reach a process whose parent has already exited. **Stop Background Conversations** stops the background process but leaves scheduled commands running if your window uses a build of Agent Tower from before scheduled tasks could run a command, and a newer one runs the background process.
+When a scheduled command's shell exits on its own, Agent Tower leaves running [the processes it started in the background](scheduled-tasks-commands.md#time-limit-and-stopping). On Windows, `taskkill`, which Agent Tower uses to stop a command, cannot reach a process whose parent has already exited. **Stop Background Conversations** stops the background process but leaves scheduled commands running if your window uses a build of Agent Tower from before scheduled tasks could run a command, and a newer one runs the background process.
 
 Agent Tower guesses the encoding when it displays [a command's output](scheduled-tasks-commands.md#output-and-logs) in the run list. If the program writes in a different encoding, you see the wrong characters there, but the log keeps the original bytes.
 

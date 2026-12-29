@@ -41,7 +41,7 @@ Turn off **Catch up on a missed time** if your prompt makes sense only at its sc
 
 ## When a task pauses itself
 
-If the scheduler detects any of the changes to a task's conversation or folder in the table below, it pauses the task before sending its prompt. An exit code other than 0 doesn't pause a task that runs a command. See [Results, warnings and pauses](scheduled-tasks-commands.md#results-warnings-and-pauses).
+If the scheduler detects any of the changes to a task's conversation or folder in the table below, it pauses the task before sending its prompt. An exit code other than 0 doesn't pause a task that runs a command, but some failures in a row do, such as three runs whose program was not found. See [Results, warnings and pauses](scheduled-tasks-commands.md#results-warnings-and-pauses).
 
 Three matching results in a row pause the task: **Failed** with the same reason, **Timed out**, or **Skipped** because the conversation was waiting for your approval or answer. To see each failed run's reason, choose the arrow at the left of the task's row in the **Scheduled tasks** view. A switch between these results or a change in failure reason starts a new count at one. Other **Skipped** runs, **Not run** and **Result unknown** don't affect the count. A successful run, one that ends **Done**, resets it to zero.
 
