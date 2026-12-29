@@ -1497,7 +1497,6 @@ exports.handle = (method, p, fake) => {
         view: [Math.round(v.top), Math.round(v.bottom)], at: hit ? `${hit.tagName.toLowerCase()}.${[...hit.classList].join('.')}` : null, scroll: [log.scrollTop, log.scrollHeight, log.clientHeight] };
     }, words).catch((e) => ({ error: String(e) }));
     const dialogPress = (label) => page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: new RegExp(`^${escapeRe(label)}$`) }).first().click({ timeout: 10000 });
-    const dialogWith = (text, ms = 15000) => until(async () => { const d = await dialog(); return d && d.text.includes(text) ? d : null; }, ms, 250);
     const wakeupFile = (id, suffix = wakeups.SUFFIX) => path.join(WAKEUPS, `${id}${suffix}`);
     /* A wake-up as the work plan's set_wakeup tool writes it, times in epoch seconds. */
     const setWakeup = (id, everyMinutes, setAt) => {
@@ -1571,11 +1570,10 @@ exports.handle = (method, p, fake) => {
       get cxNotes() { return cxNotes; }, get cxRows() { return cxRows; }, get cxRow() { return cxRow; },
       get cxRowWait() { return cxRowWait; }, get cxRest() { return cxRest; },
       get cxScrollToAside() { return cxScrollToAside; }, get cxRowAtFoot() { return cxRowAtFoot; },
-      get dialogPress() { return dialogPress; }, get dialogWith() { return dialogWith; },
-      get wakeupFile() { return wakeupFile; }, get setWakeup() { return setWakeup; },
-      get dropWakeup() { return dropWakeup; }, get TAB_OF() { return TAB_OF; }, get cxTabs() { return cxTabs; },
-      get cxTab() { return cxTab; }, get cxBehind() { return cxBehind; }, get cxClear() { return cxClear; },
-      get cxReload() { return cxReload; } };
+      get dialogPress() { return dialogPress; }, get wakeupFile() { return wakeupFile; },
+      get setWakeup() { return setWakeup; }, get dropWakeup() { return dropWakeup; }, get TAB_OF() { return TAB_OF; },
+      get cxTabs() { return cxTabs; }, get cxTab() { return cxTab; }, get cxBehind() { return cxBehind; },
+      get cxClear() { return cxClear; }, get cxReload() { return cxReload; } };
     await stepFiles.window('codex', blockContext);
   }
   await agentHostWatch.stop();
