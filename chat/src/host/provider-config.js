@@ -8,7 +8,9 @@
  * Bedrock the settings agentTower.chat.bedrock.profile and .region plus an API key kept only in VS Code's secret
  * storage. OpenCode gets these three as AWS_PROFILE, AWS_REGION and AWS_BEARER_TOKEN_BEDROCK in its environment, over the
  * same names in .environment. An empty setting adds nothing, so what the user set up in OpenCode or in the environment
- * stays in force. A change restarts OpenCode (backend.restart).
+ * stays in force. A change restarts OpenCode (backend.restart). The key is read once, as the extension starts (`ready`):
+ * options handed to the backend before then (handOut()) lack it, and the backend gets them again with it once it is
+ * read; options not handed out by then carry it when they are, and the read restarts nothing.
  *
  * agentTower.chat.todoList adds `todo` to OPENCODE_FLAGS, which turns on OpenCode 2's experimental todowrite tool.
  * OpenCode reads that variable as names separated by commas, `-name` turning one off; a list that already names todo
@@ -101,10 +103,19 @@ function createProviderConfig({ vscode, secrets, restart, log = () => {}, baseEn
     Promise.resolve().then(() => restart(next)).catch((e) => log(`restarting OpenCode failed: ${(e && e.message) || e}`));
   }
 
+  /* Whether the key has been read, and whether options went to the backend (handOut()) before it was. */
+  let keyRead = false;
+  let handedEarly = false;
   /* The key is read once at activation; `ready` settles then. */
   const ready = Promise.resolve().then(() => secrets.get(SECRET_KEY)).then((v) => { key = v || ''; }, () => { key = ''; })
-    .then(() => { const was = last; last = shape(options()); if (was !== null && was !== last) changed('API key read'); });
+    .then(() => {
+      keyRead = true;
+      if (handedEarly) changed('API key read');
+      else last = shape(options());
+    });
   last = shape(options());
+  /* options() for the backend to start OpenCode with (the window's configure, its own OpenCode). */
+  const handOut = () => { if (!keyRead) handedEarly = true; return options(); };
 
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(`${SECTION}.bedrock`) || e.affectsConfiguration(`${SECTION}.opencode`) || e.affectsConfiguration(`${SECTION}.todoList`)
@@ -161,6 +172,7 @@ function createProviderConfig({ vscode, secrets, restart, log = () => {}, baseEn
 
   return {
     options,
+    handOut,
     ready,
     setApiKey,
     clearApiKey,

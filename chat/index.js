@@ -513,7 +513,7 @@ function start(context, log, gate, channel, core) {
      (src/agent-host/opencode-ends.js), as this window's pages tell those they show (ocEnds below). */
   const OPENCODE_ENDS = `${brand.prefix}.opencode.detachedEndNotices`;
   const OWN_CONTEXT = {
-    opencode: () => ({ opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }),
+    opencode: () => ({ opencode: () => ({ ...plan.launch(settings.handOut()), root: paths.root(), log }),
       opencodeSettings: () => ({ detachedEndNotices: vscode.workspace.isTrusted !== false && tokenMode.effective(vscode, OPENCODE_ENDS) !== false,
         ...newSettings.newSettings(vscode, 'opencode') }),
       onDidChangeSettings: (fn) => {
@@ -543,6 +543,9 @@ function start(context, log, gate, channel, core) {
       /* The window's first folder, for which the host keeps the settings below (src/agent-host/engines-config.js). */
       folder: () => { const f = (vscode.workspace.workspaceFolders || [])[0]; return f && f.uri && f.uri.scheme === 'file' ? f.uri.fsPath : ''; },
       onDidChangeFolders: (fn) => vscode.workspace.onDidChangeWorkspaceFolders(() => fn()),
+      /* Settles once the stored Bedrock API key has been read, which the window's configure waits for, so that the
+         OpenCode options it gives the host have it (src/agent-host/remote.js READY_WAIT_MS). */
+      ready: settings.ready,
       /* The engines package.json declares (src/engines/registry.js settingsDeclared), each with its context and the
          fields of its own (OWN_CONTEXT). */
       engines: Object.fromEntries(engineRegistry.ENGINE_IDS.filter((id) => engineRegistry.byId(id).settingsDeclared).map((id) => [id, { ...engineContext(id), ...(OWN_CONTEXT[id] ? OWN_CONTEXT[id]() : {}) }])),
