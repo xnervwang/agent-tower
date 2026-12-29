@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.23.0 - 2026-12-29
+
+### New
+
+- In the **Scheduled tasks** tab of VS Code's bottom panel, select a header to [fold a folder's tasks](docs/scheduled-tasks-manage.md#fold-a-folders-tasks). A folded header shows the task count and, when the group has unseen results, tasks the scheduler paused or tasks waiting for your approval, a second count you can hover over for a breakdown. Groups stay folded when you reload the window.
+
+### Changes
+
+- Scheduled tasks that a model asks for no longer expire after 7 days: they have no end date unless one is set with `expires_in_days` ([What a model can ask for](docs/scheduled-tasks-models.md#what-a-model-can-ask-for)). That setting has no 30-day limit any more, and `0` removes an end date. Tasks that already have one keep it.
+
+### Fixes
+
+- On OpenCode and Antigravity pages, a notice above the message box now says when a running turn holds up the restart a settings change needs, with **Restart now** to stop the turn and apply the latest settings at once. Changing the settings back clears the notice.
+- On OpenCode pages, a background command shows as finished once its process ends, even when no turn is running. With OpenCode 2, a turn or subagent that OpenCode has said nothing about for five minutes ends once OpenCode's own session record shows it idle.
+- In the background process, OpenCode now uses your saved Amazon Bedrock API key even when a window connects to it before that window has read the key.
+- When a conversation ends its own `claude --bg` session with `claude stop` or `claude rm`, neither it nor its lead is notified. You still hear about a session that fails, or that another conversation or the Agent map stops.
+
 ## 2.22.0 - 2026-12-28
 
 ### New
