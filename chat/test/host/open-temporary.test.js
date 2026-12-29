@@ -127,6 +127,11 @@ test('it starts a temporary conversation where and with the agent Open starts a 
   };
   const tabOf = (id) => opened.filter((o) => o.id === id);
   const sidebarNow = () => (api.test.sidebar() || {}).current || '';
+  /* VS Code builds the chat sidebar's view when it is first shown. */
+  const viewId = api.test.sidebar().viewId;
+  const side = control.view();
+  let built = false;
+  control.state.handlers[`${viewId}.focus`] = () => { if (!built) { built = true; control.state.views[viewId].provider.resolveWebviewView(side); } side.show(); };
 
   /* A file in front, as from its title bar: Open, with no chat tab, starts a conversation in a new tab. */
   control.setConfig(PLACE, 'panel');
@@ -144,12 +149,13 @@ test('it starts a temporary conversation where and with the agent Open starts a 
   const temp = await startedBy(() => run(COMMAND, vscode.Uri.file('/w/notes.txt')));
   assert.ok(temp.id, 'the button starts a conversation');
   assert.strictEqual(temp.r, true, 'and says it did');
-  const made = fakeDb().sessions[temp.id];
-  assert.strictEqual(made.temporary, true, 'the engine is told it is temporary');
-  assert.strictEqual(made.engine, ordinary.engine, 'with the agent Open starts');
+  assert.strictEqual(fakeDb().sessions[temp.id].temporary, true, 'the engine is told it is temporary');
   assert.deepStrictEqual(tabOf(temp.id).map((o) => o.viewColumn), tabOf(plain.id).map((o) => o.viewColumn), "in a tab of the group Open's went to");
+  /* The fake backend holds OpenCode's conversations alone, and Agent Tower keeps a temporary one under its agent's
+     source: OpenCode's, the agent the New bar shows, which Open's conversation is in as well. */
   await until(() => core.added.some((a) => a[1] === temp.id));
-  assert.deepStrictEqual(core.added.find((a) => a[1] === temp.id), [SOURCE, temp.id, { by: 'source' }], 'its source registers it with Agent Tower at once');
+  assert.deepStrictEqual(core.added.find((a) => a[1] === temp.id), [core.listed, temp.id, { by: 'source' }],
+    'its source, that of the agent Open starts, registers it with Agent Tower at once');
   assert.deepStrictEqual(api.test.temporary(temp.id), { supported: true, marked: true, registered: true }, 'its tab gets the hourglass');
   assert.deepStrictEqual([core.armed, core.asked], [true, []], "the New bar's hourglass is left on, not asked for");
   core.armed = false;
@@ -158,23 +164,24 @@ test('it starts a temporary conversation where and with the agent Open starts a 
   for (const [place, button] of [['sidebar', 'tab'], ['panel', 'sidebar']]) {
     control.setConfig(PLACE, place);
     control.setConfig(BUTTON, button);
-    const side = await startedBy(() => run(COMMAND));
-    assert.ok(side.id, `${PLACE} ${place}, ${BUTTON} ${button}: a conversation starts`);
-    assert.strictEqual(fakeDb().sessions[side.id].temporary, true, `${place}/${button}: temporary`);
-    assert.ok(await until(() => sidebarNow() === side.id), `${place}/${button}: in the chat sidebar`);
-    assert.deepStrictEqual(tabOf(side.id), [], `${place}/${button}: and in no tab`);
-    await until(() => core.added.some((a) => a[1] === side.id));
-    assert.deepStrictEqual(api.test.temporary(side.id), { supported: true, marked: true, registered: true }, `${place}/${button}: registered and marked`);
+    const there = await startedBy(() => run(COMMAND));
+    assert.ok(there.id, `${PLACE} ${place}, ${BUTTON} ${button}: a conversation starts`);
+    assert.strictEqual(fakeDb().sessions[there.id].temporary, true, `${place}/${button}: temporary`);
+    assert.ok(await until(() => sidebarNow() === there.id), `${place}/${button}: in the chat sidebar`);
+    assert.deepStrictEqual(tabOf(there.id), [], `${place}/${button}: and in no tab`);
+    await until(() => core.added.some((a) => a[1] === there.id));
+    assert.deepStrictEqual(api.test.temporary(there.id), { supported: true, marked: true, registered: true }, `${place}/${button}: registered and marked`);
   }
   control.setConfig(PLACE, 'panel');
   control.setConfig(BUTTON, 'tab');
 
   /* The New bar shows an agent that has no temporary conversations: the button starts one with an agent that has them
-     and whose program is here. */
+     and whose program is here, OpenCode, Claude Code's and Codex's programs not being found. */
   core.listed = newEngine.sourceOf('antigravity');
   const other = await startedBy(() => run(COMMAND));
   assert.ok(other.id, 'with Antigravity in the New bar, a conversation still starts');
-  assert.deepStrictEqual([fakeDb().sessions[other.id].temporary, fakeDb().sessions[other.id].engine], [true, 'opencode'],
-    'a temporary one, with OpenCode, the agent here that has them');
+  assert.strictEqual(fakeDb().sessions[other.id].temporary, true, 'a temporary one');
+  await until(() => core.added.some((a) => a[1] === other.id));
+  assert.deepStrictEqual(core.added.find((a) => a[1] === other.id), [SOURCE, other.id, { by: 'source' }], "OpenCode's, the agent here that has them");
   core.listed = SOURCE;
 });

@@ -336,6 +336,10 @@
       en: ['On OpenCode pages, Rewind session to here keeps your files.'],
       zh: ['OpenCode 页里 Rewind session to here 只退对话，文件保持原样。'],
       'zh-tw': ['OpenCode 頁裡 Rewind session to here 只退對話，檔案保持原樣。'] }),
+    tip('temporary-button', 'temporary-conversations.md#from-the-editor-title-bar', ['tabBarButton'], {
+      en: ['Each editor\'s hourglass button starts a temporary conversation.'],
+      zh: ['每个编辑器右上角还有沙漏按钮，点一下就开一个临时对话。'],
+      'zh-tw': ['每個編輯器右上角還有沙漏按鈕，點一下就開一個臨時對話。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

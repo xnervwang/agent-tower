@@ -2915,11 +2915,30 @@ function start(context, log, gate, channel, core) {
       return t.supported() === true && newAgentOf.takeTemporary(t.sourceId) === true;
     } catch (_) { return false; }
   };
+  /* Where `engine`'s agent starts temporary conversations in this window: none while Agent Tower keeps none, or for an
+     agent that has none (Antigravity). */
+  const temporaryPlacesOf = (engine) => {
+    try {
+      if (temporaries.of(engine).supported() !== true) return [];
+      return engineAgents.temporaryPlaces(engineAgents.AGENTS.find((a) => a.engine === engine) || { engine });
+    } catch (_) { return []; }
+  };
+  /* The agent of a temporary conversation that names none (Open Temporary Conversation): `engine`, the one New
+     Conversation starts, when it has temporary conversations; else the first agent of the New bar's order that has
+     them, one whose program a look finds here first; '' when none has them. */
+  async function temporaryEngine(engine) {
+    if (temporaryPlacesOf(engine).length) return engine;
+    const can = newEnginePick.ORDER.filter((e) => temporaryPlacesOf(e).length);
+    if (can.length > 1) await installs.look(can);
+    return can.find((e) => !installs.missing(e)) || can[0] || '';
+  }
   /* `user`: one the user starts from a New Conversation entry of this window (a command, Ctrl+N, a page's /new), not one
      the window starts on its own or for the session list; only such a conversation can be made temporary here
-     (takeTemporary). */
+     (takeTemporary). `asTemporary`: one the user starts as temporary (Open Temporary Conversation), made temporary here
+     as the hourglass would make it, the hourglass left as it is. */
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
-    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false, background = false, unshown = false, goal = false } = {}) {
+    threadSource = '', channel = '', standby = false, title: givenTitle = '', waits = false, viewColumn = 0, replaces = '', user = false, keepsOwn = false, background = false, unshown = false, goal = false,
+    asTemporary = false } = {}) {
     let s;
     /* `pickedModel` and `pickedEffort`, what a page that starts it picked, such as Codex's home page in the sidebar, or a
        supervisor named: that conversation's alone. Otherwise the router gives it the model and effort of the agent's
@@ -2934,9 +2953,9 @@ function start(context, log, gate, channel, core) {
        and is not started unless the program is found then. Not one made for a page to show later, nor one opened
        for a supervisor with no tab or behind the tab in front, nor one started in place of another. */
     if (where !== 'none' && !standby && !unshown && !background && !replaces && !(await installs.ready(engine))) return '';
-    /* A conversation the hourglass makes temporary is registered here, since the session list's create did not start
-       it. Where its agent starts no temporary conversation in the sidebar, it opens in a tab. */
-    const armed = user === true && !temp && !standby && where !== 'none' && takeTemporary(engine);
+    /* A conversation the hourglass or `asTemporary` makes temporary is registered here, since the session list's create
+       did not start it. Where its agent starts no temporary conversation in the sidebar, it opens in a tab. */
+    const armed = user === true && !temp && !standby && where !== 'none' && (asTemporary === true || takeTemporary(engine));
     if (armed) {
       temp = true;
       if (!engineAgents.temporaryPlaces({ engine }).includes(where === 'sidebar' ? 'sidebar' : 'tab')) where = 'tab';
@@ -3862,6 +3881,16 @@ function start(context, log, gate, channel, core) {
       const tab = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((t) => ap.isChatTab(t));
       if (tab) { await vscode.commands.executeCommand('vscode.openWith', tab.input.uri, ap.VIEW_TYPE, { preview: false, viewColumn: tab.group.viewColumn }); return true; }
       return newConversation();
+    }),
+    /* The hourglass button after Open in the editor title bar: a temporary conversation started where Open starts a new
+       one, in the chat sidebar while agentTower.chat.tabBarButton or agentTower.chat.preferredLocation says sidebar and
+       else in a new tab, with the agent New Conversation starts (temporaryEngine). */
+    vscode.commands.registerCommand(`${brand.prefix}.openTemporaryConversation`, async () => {
+      await lookAuto();
+      const engine = await temporaryEngine(newEngine());
+      if (!engine) { tell('None of the agents in this window can start temporary conversations.'); return false; }
+      const inSidebar = vscode.workspace.getConfiguration(brand.prefix).get('tabBarButton') === 'sidebar' || preferredLocation.get() === 'sidebar';
+      return newConversationId({ engine, where: inSidebar ? 'sidebar' : 'tab', waits: true, user: true, asTemporary: true }).then((id) => !!id);
     }),
     vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode', user: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude', user: true }).then((id) => inNewTab(!!id))),
