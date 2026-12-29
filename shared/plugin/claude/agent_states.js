@@ -14,6 +14,10 @@
  * closed, is in no window's file: the host's state file says what it does (in_host(), hosted()), and read() takes it
  * from there. A conversation that neither lists is stopped, or no window has it open and its agent does not run in the
  * host.
+ *
+ * For what stopped a supervisor's conversations since its previous turn (steward.js), it also gives what that state
+ * file says the host stopped as it took over from an earlier build (stopped_earlier()), when that host started
+ * (host_started()) and when this machine started (boot_at()).
  */
 const fs = require('fs');
 const os = require('os');
@@ -253,15 +257,14 @@ function hostName() {
 
 const HOST_SOURCE = { claude: steward_table.CLAUDE, codex: 'codex', opencode: 'opencode', antigravity: 'antigravity' };
 
-/* key -> its record in the state.json of the running conversation host's newest instance whose process runs, for each
-   conversation that instance has open (hosted()). */
-function host_records(home) {
+/* The state.json of the running conversation host's newest instance whose process runs, or null. */
+function live_state(home) {
   const folder = pjoin(home || host_home(), 'run', hostName(), 'instances');
   let names;
   try {
     names = listdir(folder);
   } catch (e) {
-    if (isOSError(e)) return {};
+    if (isOSError(e)) return null;
     throw e;
   }
   const states = [];
@@ -278,17 +281,80 @@ function host_records(home) {
     const y = startedAt(b);
     return x > y ? -1 : x < y ? 1 : 0;
   });
-  const live = states.find((d) => alive(d.pid)) || null;
+  return states.find((d) => alive(d.pid)) || null;
+}
+
+/* The key steward_table names the host's conversation of `engine` and `id` by, or '' for none it names. */
+function host_key(engine, id) {
+  if (typeof id !== 'string' || typeof engine !== 'string' || !own(HOST_SOURCE, engine)) return '';
+  const source = HOST_SOURCE[engine];
+  const key = source === steward_table.CLAUDE ? id.toLowerCase() : source_ids.canonical_key(`${source}:${id}`);
+  return steward_table.parse(key) ? key : '';
+}
+
+/* key -> its record in the state.json of the running conversation host's newest instance whose process runs, for each
+   conversation that instance has open (hosted()). */
+function host_records(home) {
+  const live = live_state(home);
   const convs = live ? live.conversations : null;
   const out = {};
   for (const c of (isDict(convs) ? Object.values(convs) : [])) {
     if (!isDict(c) || typeof c.id !== 'string' || !has(HOST_SOURCE, c.engine)) continue;
-    const source = HOST_SOURCE[c.engine];
-    const key = source === steward_table.CLAUDE ? c.id.toLowerCase() : source_ids.canonical_key(`${source}:${c.id}`);
-    if (!steward_table.parse(key)) continue;
+    const key = host_key(c.engine, c.id);
+    if (!key) continue;
     out[key] = c;
   }
   return out;
+}
+
+/*
+ * stopped_earlier(home=None): what the running conversation host stopped as it took over from the host of an earlier
+ * build (its state.json `stoppedEarlier`, src/agent-host/state.js), { at, from: { build, version }, to: { build, version },
+ * keys }, the keys named as steward_table names them; null when it stopped none, or the record cannot be read.
+ */
+function stopped_earlier(...rest) {
+  const [home] = argsOf(rest, ['home']);
+  let live = null;
+  try { live = live_state(home); } catch (_) { return null; }
+  const r = live && isDict(live.stoppedEarlier) ? live.stoppedEarlier : null;
+  const at = r && isNumber(r.at) ? Number(r.at) : 0;
+  if (!r || !(at > 0) || !Array.isArray(r.keys)) return null;
+  const side = (s) => ({ build: isDict(s) && typeof s.build === 'string' ? s.build : '', version: isDict(s) && typeof s.version === 'string' ? s.version : '' });
+  const keys = [];
+  for (const k of r.keys) {
+    const i = typeof k === 'string' ? k.indexOf(':') : -1;
+    const key = i > 0 ? host_key(k.slice(0, i), k.slice(i + 1)) : '';
+    if (key && !keys.includes(key)) keys.push(key);
+  }
+  return { at, from: side(r.from), to: side(r.to), keys };
+}
+
+/* host_started(home=None): when the running conversation host started (its state.json `startedAt`), 0 when none runs. */
+function host_started(...rest) {
+  const [home] = argsOf(rest, ['home']);
+  let live = null;
+  try { live = live_state(home); } catch (_) { return 0; }
+  const at = live && isNumber(live.startedAt) ? Number(live.startedAt) : 0;
+  return at > 0 ? at : 0;
+}
+
+/* The environment variable that gives boot_at() in place of the system's answer, in milliseconds since the epoch: a
+   test seam. */
+const BOOT_ENV = 'AGENT_WORK_PLAN_BOOT_AT';
+
+/*
+ * When this machine started, in milliseconds since the epoch, 0 when it cannot be told: now less os.uptime(), which
+ * libuv reads from a count that starts at boot and goes on while the system sleeps (Linux /proc/uptime, else
+ * CLOCK_BOOTTIME; macOS CLOCK_MONOTONIC; Windows GetTickCount64()). So it moves only as the system clock is set. A
+ * Windows shut down with Fast Startup on hibernates its kernel and keeps that count, so starting it again does not
+ * count as a restart here.
+ */
+function boot_at() {
+  const given = process.env[BOOT_ENV];
+  if (given) return Number.isFinite(Number(given)) && Number(given) > 0 ? Number(given) : 0;
+  let up = 0;
+  try { up = os.uptime(); } catch (_) { return 0; }
+  return Number.isFinite(up) && up > 0 ? Date.now() - Math.round(up * 1000) : 0;
 }
 
 /*
@@ -385,6 +451,7 @@ function words(st) {
 }
 
 module.exports = {
-  ATTENTION_DIR, FORMAT, STALE_SECONDS, MAX_ITEMS, MAX_TOOL, WINDOW, RANK, OF_STATE, KINDS, HOST_SOURCE,
-  shared_home, reason_of, shown, windows_of, host_home, hosted, in_host, open_now, read, words, folder_of,
+  ATTENTION_DIR, FORMAT, STALE_SECONDS, MAX_ITEMS, MAX_TOOL, WINDOW, RANK, OF_STATE, KINDS, HOST_SOURCE, BOOT_ENV,
+  shared_home, reason_of, shown, windows_of, host_home, hosted, in_host, open_now, read, words, folder_of, stopped_earlier,
+  host_started, boot_at,
 };
