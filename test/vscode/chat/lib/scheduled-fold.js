@@ -5,10 +5,11 @@
 'use strict';
 /*
  * Step scheduled-fold of test/vscode/chat/run.js: each folder's group in the Scheduled tasks view folds, in a window of
- * its own (lib/scheduled-kit.js) whose host's files hold seven tasks the step puts there before the window starts, in
+ * its own (lib/scheduled-kit.js) whose host's files hold seven tasks the step puts there once the window has started, in
  * four groups: this window's folder (two tasks), "alpha" (one with two failed runs nobody has seen, one waiting for
  * approval, one the scheduler paused by itself), "beta" (one) and the tasks whose conversation has no folder (one).
- * Every task is paused or waits for approval, so that none runs while the step looks at it.
+ * Every task is paused or waits for approval, so that none runs while the step looks at it. This window's two name its
+ * folder as VS Code gives it (on Windows with a lower-case drive letter), as a task made from the form does.
  *
  * - Every group starts open, its head a button whose arrow points down, with its count; every task is listed.
  * - A click on alpha's head folds it: no task under it, its arrow pointing right, its head saying "3 tasks" and, in a
@@ -76,23 +77,24 @@ async function run(t) {
       }
     }
   };
-  const here = prof.folder;
   const alpha = path.join(T.root, 'sched-fold', 'alpha'), beta = path.join(T.root, 'sched-fold', 'beta');
   for (const d of [alpha, beta]) fs.mkdirSync(d, { recursive: true });
   const ra = fs.realpathSync(alpha), rb = fs.realpathSync(beta);
-  put('here1', 'Here first', here);
-  put('here2', 'Here second', here);
-  put('a1', 'Alpha unseen', ra, { runs: [at - 7200e3, at - 3600e3] });
-  put('a2', 'Alpha asked', ra, { state: { status: 'pending' }, model: true });
-  put('a3', 'Alpha stopped', ra, { state: { status: 'paused', pausedReason: 'failures: credentials', failures: { class: 'credentials', count: 3 } } });
-  put('b1', 'Beta only', rb);
-  put('n1', 'Nowhere', '');
-  const ALL = Object.values(made).sort();
 
   let w = null;
   try {
     w = await prof.start();
     const k = kit(w, T, prof);
+    const here = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;').catch(() => '');
+    if (!check(!!here, `${NAME}: the window has a folder`, here)) return;
+    put('here1', 'Here first', here);
+    put('here2', 'Here second', here);
+    put('a1', 'Alpha unseen', ra, { runs: [at - 7200e3, at - 3600e3] });
+    put('a2', 'Alpha asked', ra, { state: { status: 'pending' }, model: true });
+    put('a3', 'Alpha stopped', ra, { state: { status: 'paused', pausedReason: 'failures: credentials', failures: { class: 'credentials', count: 3 } } });
+    put('b1', 'Beta only', rb);
+    put('n1', 'Nowhere', '');
+    const ALL = Object.values(made).sort();
     const theme = (id, cls) => w.call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id)
       .then(() => until(() => w.page.evaluate((c) => { const wb = document.querySelector('.monaco-workbench'); return !!wb && wb.classList.contains(c); }, cls), 20000)).catch(() => false);
     const heads = (f) => f.evaluate(readHeads).catch(() => null);
@@ -105,7 +107,13 @@ async function run(t) {
     // P0. Every group starts open.
     let f = await k.hostReady(90000);
     if (!check(!!f, `${NAME}: the view reads the list from the conversation host`)) return;
-    const first = await waitHeads(f, listed, 45000);
+    /* The tasks went into the host's files after the window first read the list: the view reads it again when it is shown again. */
+    const first = await until(async () => {
+      const hs = await heads(f);
+      if (hs && listed(hs)) return hs;
+      f = (await k.again()) || f;
+      return null;
+    }, 60000, 1000);
     check(!!first && first.every((g) => g.button && g.expanded === 'true' && !g.folded && g.turned === true && /^\d+$/.test(g.count) && !g.look),
       `${NAME}: every group starts open, its head a button with aria-expanded true and the arrow turned down, its count a bare number and no badge`, first || await heads(f));
     check(!!first && first[0].name === HERE && first[0].here && ['alpha', 'beta', 'No folder'].every((n) => byName(first, n))
