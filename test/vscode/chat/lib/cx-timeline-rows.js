@@ -1857,7 +1857,7 @@ const FOOT_GAP = 40;
 
 /* Where the open request's card ends over Work locally: the card's bottom, the strip's top and the room between them
    (`gap`), with the message's bottom for the picture. Null without both. */
-function readFoot() {
+function readCardFoot() {
   const cards = [...document.querySelectorAll('#log > .permission')].filter((c) => !c.hidden && !c.classList.contains('settled') && c.getBoundingClientRect().height > 0);
   const card = cards.pop(), where = document.querySelector('.cx-where');
   if (!card || !where || !where.getClientRects().length) return null;
@@ -1906,7 +1906,7 @@ async function requests(t) {
     'a request for permissions asks its question once, with Codex\'s reason in grey under it and no box of it', p1);
   /* In the message box's place: in a conversation of one message the card still ends right over Work locally, with
      the log's spare room above it, not under the message with that room between it and Work locally. */
-  const foot = await chat.evaluate(readFoot);
+  const foot = await chat.evaluate(readCardFoot);
   check(!!foot && foot.gap >= -1 && foot.gap <= FOOT_GAP, `in a short conversation the card ends right over Work locally, at most ${FOOT_GAP}px above it, the log's spare room over the card`, foot);
   await pointerAway(chat);
   await quiet(call);
