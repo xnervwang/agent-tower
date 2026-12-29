@@ -272,7 +272,7 @@
       en: ['A turn\'s rows name each skill it loads; its reply lists them too.'],
       zh: ['每一轮用到的 skill 写在它那一行上，回复下面的 Skills: 再列一遍。'],
       'zh-tw': ['每一輪用到的 skill 寫在它那一列上，回覆下面的 Skills: 再列一遍。'] }),
-    tip('scheduled-number', 'scheduled-tasks-manage.md#what-a-row-shows', ['scheduledTasks'], {
+    tip('scheduled-number', 'scheduled-tasks-manage.md#task-numbers', ['scheduledTasks'], {
       en: ['Scheduled tasks are numbered: ask the model to stop #3.'],
       zh: ['每个定时任务都有编号，比如 #3，可以直接让模型停掉 #3。'],
       'zh-tw': ['每個排程任務都有編號，例如 #3，可以直接請模型停止 #3。'] }),

@@ -1,8 +1,8 @@
 # Scheduled tasks
 
-Use a scheduled task to send your prompt to a conversation at the times you set. To have the task run a command in a folder you trust instead, see [Tasks that run a command](scheduled-tasks-commands.md). You can set the task to [wake one existing conversation with the result](scheduled-tasks-commands.md#wake-a-conversation-with-the-result) when the command fails, when it prints something or every time it runs.
+Use a scheduled task to send your prompt to a conversation at the times you set. [Tasks that run a command](scheduled-tasks-commands.md) are another option for work in a folder you trust. You can choose one existing conversation and set the task to [wake it with the result](scheduled-tasks-commands.md#wake-a-conversation-with-the-result) when the command fails, when it prints something or every time it runs.
 
-Agent Tower's background process runs your tasks (see [Conversations in the background](background.md)). Tasks for Antigravity conversations run only while VS Code is open.
+Agent Tower's background process runs your tasks (see [Conversations in the background](background.md)). Tasks that send a prompt to an Antigravity conversation run only while VS Code is open; a command task that wakes one still runs its command, and the result waits for a window.
 
 ## More about scheduled tasks
 
@@ -35,7 +35,7 @@ Choose **New Task** at the top of the **Scheduled tasks** view. The form opens i
 
 ### Name the task and write the prompt
 
-Enter a **Name**, required and up to 100 characters. It appears in the task list and in the first line of each scheduled message. When you save a new task, Agent Tower gives it a number, which the list shows before the name: see [What a row shows](scheduled-tasks-manage.md#what-a-row-shows).
+Enter a **Name**, required and up to 100 characters. It appears in the task list and in the first line of each scheduled message. When you save a new task, Agent Tower gives it a number, which the list shows before the name: see [Task numbers](scheduled-tasks-manage.md#task-numbers).
 
 Under **Conversation**, choose where to send the prompt. The form starts with the conversation you have in front of you. You can choose a Claude Code, Codex, Antigravity or OpenCode conversation on this machine, from the **Conversations** list or from your other VS Code windows. The form groups them by folder. This window's folders come first and are marked "(this window)"; the form leaves out archived and temporary conversations, [sub-agents and background runs](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations).
 
@@ -51,7 +51,7 @@ Choose a schedule under **When**. A new task starts with **Weekdays** at 09:00 i
 | **Every day** | The time | `0 9 * * *` for 09:00 |
 | **Weekdays** | The time, Monday to Friday | `0 9 * * 1-5` |
 | **Every week** | The day and the time | `30 17 * * 5` for Friday at 17:30 |
-| **Once** | The date and the time | One run, then the task is finished; it is deleted 3 days later: [What a row shows](scheduled-tasks-manage.md#what-a-row-shows) |
+| **Once** | The date and the time | One run, then the task is finished; it is deleted 3 days later: [Automatic deletion of one-time tasks](scheduled-tasks-manage.md#automatic-deletion-of-one-time-tasks) |
 | **Custom (cron)** | A cron line | Any five-field line, such as `0 8,13 * * *` |
 | **Every N minutes** | The number of minutes | Available only when you edit a task that already uses this schedule. A model can request this schedule. See [Tasks a model asks for](scheduled-tasks-models.md). |
 
@@ -77,7 +77,7 @@ Choose **Create**. The form flags missing or invalid values. A blank name gives 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentTower.chat.scheduledTasks` | `true` | Shows the **Scheduled tasks** view and its commands, and lets tasks run: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
-| `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` | `3` | Deletes a one-time task and its run history this many days after it ran or was missed; `0` keeps them: [What a row shows](scheduled-tasks-manage.md#what-a-row-shows) |
+| `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` | `3` | Deletes a one-time task and its run history this many days after it ran or was missed; `0` keeps them: [Automatic deletion of one-time tasks](scheduled-tasks-manage.md#automatic-deletion-of-one-time-tasks) |
 | `agentTower.chat.scheduledNewConversations` | `true` | Lets a task start a new conversation, ordinary or temporary, each time it runs: [Tasks that start a new conversation](scheduled-tasks-new-conversations.md) |
 | `agentTower.chat.scheduledCommands` | `true` | Lets a task run a command instead of sending a prompt: [Tasks that run a command](scheduled-tasks-commands.md) |
 | `agentTower.chat.runInBackground` | `true` | Runs conversations in the background process, which alone runs the tasks: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
@@ -104,8 +104,8 @@ These commands aren't in the **Command Palette**. [Commands](settings.md#command
 - If a task starts a new conversation each time, its older conversations are archived only while a VS Code window has their folder open. See [Kept and archived conversations](scheduled-tasks-new-conversations.md#kept-and-archived-conversations).
 - If several machines share your home folder, a task runs only on the machine where you created it. On the other machines, you can see the task but cannot change or delete it.
 - Up to three commands of [tasks that run a command](scheduled-tasks-commands.md) run at once, apart from the three runs that send prompts. Each one stops at its time limit, 30 minutes unless you set another.
-- Agent Tower does not stop the processes a command starts in the background, and on Windows it cannot reach a process whose parent has already exited. See [Time limit and stopping](scheduled-tasks-commands.md#time-limit-and-stopping).
-- A command's log keeps the bytes it wrote, keys and passwords included; only the run list removes what looks like one. See [Output and logs](scheduled-tasks-commands.md#output-and-logs).
+- When a command's shell exits on its own, Agent Tower leaves running the processes it started in the background. Stopping a run ends them too, except on Windows for a process whose parent has already exited. See [Time limit and stopping](scheduled-tasks-commands.md#time-limit-and-stopping).
+- A command's log keeps the bytes it wrote, keys and passwords included; the run list and the message that wakes a conversation replace what looks like one with `[redacted]`. See [Output and logs](scheduled-tasks-commands.md#output-and-logs).
 
 ## See also
 
