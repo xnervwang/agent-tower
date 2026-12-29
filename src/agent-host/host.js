@@ -3533,7 +3533,8 @@ function createHost(deps) {
     log(`${rec.key}: ${list.length} message(s) waited behind its turn in the earlier host as it stopped; each is sent here once it opens`);
   }
   /* The messages kept for `rec` as the earlier host stopped (takenOver), now that it is open here: each one its record
-     does not have (carried.js fateOf(): missing, or begun and stopped with nothing said) is sent once. Its queue, where
+     does not have (carried.js fateOf(): missing, or begun and stopped with nothing said) is sent once, and the row a page
+     drew for each while it waited there goes, whatever its fate (withdrawHeldThere()). Its queue, where
      the earlier host's stop may have paused it (queuesCut), and those messages go on in the order the user sent them.
      Where the earlier host's conversation said how many messages in the queue were sent before the first message taken
      back from it (`back`, `ahead`), that decides, whether or not the events showed messages in the queue: the queue
@@ -3565,6 +3566,7 @@ function createHost(deps) {
     const queued = rec.engine === 'codex' && list.some((m) => m.back !== true) ? await queueOf(rec) : [];
     if (records.get(rec.key) !== rec) { takenOver.set(rec.key, list); if (queueAfter) queuesCut.set(rec.key, cut); return; }
     const events = rec.ring.all();
+    for (const m of list) withdrawHeldThere(rec, m);
     let first = null;
     for (const m of list) {
       const fate = carried.fateOf(events, m, { queued: m.back === true ? [] : queued });
@@ -3577,6 +3579,16 @@ function createHost(deps) {
     if (!queueAfter) return;
     if (first) await Promise.resolve(first.result).catch(() => null);
     await goOnStoppedQueue(rec, cut.at);
+  }
+  /* The row a page drew for message `m` of `rec` while it waited in the earlier host, under the id that host's
+     conversation gave it (`id`), goes as taken back, whatever became of the message: sent again here, answered or cut
+     off there, or still in its program's queue, which the conversation here shows in its own events. A page keeps the
+     rows of the messages held as it draws a conversation again (chat/src/ui/chat-panel.js bareView()), so only an event
+     that names that id takes the row away, and no event of the earlier host does: its program stopped with the
+     message. Taken back, not unsent: the page gives no words back to its message box. */
+  function withdrawHeldThere(rec, m) {
+    if (typeof m.id !== 'string' || !m.id) return;
+    onEvent(rec, { type: 'userMessageWithdrawn', messageId: m.id, reason: 'takenBack' });
   }
   /* The queue of `rec`, a conversation whose program keeps its own (Codex's), now that it is open here: a turn the
      earlier host stopped as it was asked to (stopEarlier(), at `stopAt`) left it paused, as a stopped turn does (Codex's
