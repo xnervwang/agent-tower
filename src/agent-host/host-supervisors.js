@@ -437,8 +437,9 @@ function createHostSupervisors(api, deps) {
     return out;
   }
 
-  /* Archived in the session list, as the windows' tables give it (src/supervisors/window.js): a supervisor that is gives
-     up its leads at once (service.js). The host has no session list, so it reads every project's record. */
+  /* Archived in the session list, as the windows' tables give it (src/supervisors/window.js), for an archive request,
+     which answers one archived already so (service.js archiveAll). The host has no session list, so it reads every
+     project's record. */
   const storeDir = path.join(deps.shared || sharedHome(), sessionStore.STORE_DIR);
   const archivedOn = (rows) => {
     let marked = new Set();

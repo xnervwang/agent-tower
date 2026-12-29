@@ -1968,9 +1968,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     try { noticeTime.error(vscode, text); } catch (_) { /* nothing to show it in */ }
   }
 
-  /* Make Temporary on open, ordinary conversations: once the user confirms, they leave the list. */
+  /* Make Temporary on open, ordinary conversations, archived or not: once the user confirms, they leave the list. */
   async function makeTemp(keys) {
-    const go = keys.map((k) => rows.get(k)).filter((r) => r && r.here && !r.temp && !r.archived && canTemp(r.sourceId));
+    const go = keys.map((k) => rows.get(k)).filter((r) => r && r.here && !r.temp && canTemp(r.sourceId));
     if (!go.length) return 'nothing';
     const mins = Math.round(graceMs() / 60e3);
     let pick;
@@ -2214,11 +2214,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       /* The panel that has it, as its source names it, for the hover of the icon at the row's end. */
       ...(awayOf(r.elsewhere) === 'panel' ? { awayWhere: panelHere(r.elsewhere).label } : {}),
       ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
-        archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
+        archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && src.temp,
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'), chatOpen: CHAT_SOURCES.includes(r.sourceId),
         stoppable: !!caps.stop && r.stoppable === true,
         ...Object.fromEntries(r.actions.map((a) => [`own_${a}`, true])) },
-      copyable: true, archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && !r.archived && src.temp,
+      copyable: true, archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && src.temp,
       /* One that something has open keeps Delete..., which then says why it waits (remove()), as in the Claude Code panel. */
       deletable: caps.delete && !r.pinned, deleteWhy: why,
     };

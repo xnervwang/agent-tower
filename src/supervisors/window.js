@@ -216,7 +216,8 @@ function create(deps) {
         procs: (had.procs && had.procs.length ? had.procs : null) || (() => { const p = procsOf(sourceId, sessionId); return p.length ? p : (facts.get(attention.keyOf(sourceId, sessionId)) || {}).procs || []; })(),
         /* The background work its engine follows, as the session list has it (src/session-list.js). */
         work: had.work || workOf(sourceId, sessionId),
-        /* Archived in the session list: a supervisor that is gives up its leads at once (service.js). */
+        /* Archived in the session list, for an archive request, which answers one archived already so (service.js
+           archiveAll). */
         archived: had.archived === true || archivedOf(sourceId, sessionId) || (facts.get(attention.keyOf(sourceId, sessionId)) || {}).archived === true,
         /* A new conversation: the host says it has had no message yet (src/agent-host/state.js `empty`). */
         empty: (c && c.empty === true) || had.empty === true,

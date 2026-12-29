@@ -1289,8 +1289,6 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const WAKEUPS = path.join(CODEX_HOME, 'plugins', 'data', wakeups.PLAN_FOLDER);
     const NEW_PAGE = 'Ask Codex about this project, or tell it what to change.';
     const NUDGE = 'Want fewer approval prompts?';
-    const ARCHIVE_ASK = 'Archive chat and remove scheduled task?';
-    const ARCHIVE_DETAIL = 'This chat has an active scheduled task. Archiving the chat will also remove it and stop future runs.';
     /* The default turn of the stand-in app-server ends with this reply, after a command and a file change. */
     const REPLIED = 'Running it.';
     const COLOURED = '01a2c0c0-0000-7000-8000-0000000000c1', DASHED = '01a2c0c0-0000-7000-8000-0000000000c2', WORDED = '01a2c0c0-0000-7000-8000-0000000000c3';
@@ -1562,7 +1560,6 @@ exports.handle = (method, p, fake) => {
       get CX_DEFAULT_MODE() { return CX_DEFAULT_MODE; }, get REPO() { return REPO; },
       get CODEX_HOME() { return CODEX_HOME; }, get wakeups() { return wakeups; },
       get NOTICE_HEAD() { return NOTICE_HEAD; }, get NEW_PAGE() { return NEW_PAGE; }, get NUDGE() { return NUDGE; },
-      get ARCHIVE_ASK() { return ARCHIVE_ASK; }, get ARCHIVE_DETAIL() { return ARCHIVE_DETAIL; },
       get REPLIED() { return REPLIED; }, get COLOURED() { return COLOURED; }, get DASHED() { return DASHED; },
       get WORDED() { return WORDED; }, get cxThread() { return cxThread; }, get cxTurn() { return cxTurn; },
       get writeThreads() { return writeThreads; }, get COLOURED_THREAD() { return COLOURED_THREAD; },

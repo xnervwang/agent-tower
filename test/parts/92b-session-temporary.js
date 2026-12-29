@@ -209,7 +209,7 @@ module.exports = async ({ eq, tmp, root }) => {
     list.dispose();
   }
 
-  /* ── An archived conversation, made temporary as one not archived is: archiving only moves it in the list ── */
+  /* ── An archived conversation, made temporary as one not archived is ── */
   {
     const t = setup();
     const codex = source('codex', [conv('shelf', { title: 'Shelved one', lastUserAt: now0 - DAY })]);

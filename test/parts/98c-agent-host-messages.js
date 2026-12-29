@@ -174,8 +174,8 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
     const plain = await outcome('plain');
     eq(plain, { listed: [['s:off', true]], sent: ['submitted', ''], opened: [['off', 'claude']] },
       'the list names one active in the last day that does not run, not one idle for two days; a message to it opens it, then reaches it');
-    /* Archiving moves a conversation in the session list and nothing else: one archived is opened and reached as the
-       others are. */
+    /* Archiving changes only a conversation's place in the session list and when the list deletes it: one archived is
+       opened and reached as the others are. */
     await markArchived([['s', 'off']], true);
     let archivedOne = null;
     try { archivedOne = await outcome('archived'); } finally { await markArchived([['s', 'off']], false); }

@@ -298,8 +298,8 @@ const sorted = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]])
 
 /*
  * How the windows learn who is alive (src/supervisors/index.js sets it): alive(id) whether a live window shows supervisor
- * `id` now, gone(id) "dead" once it has not been for DEAD_AFTER_MS, "archived" once it is archived, else false. Until a
- * window sets it, every supervisor counts as alive, so nothing is reassigned on a guess.
+ * `id` now, gone(id) "dead" once it has not been for DEAD_AFTER_MS, else false. Until a window sets it, every
+ * supervisor counts as alive, so nothing is reassigned on a guess.
  */
 let liveness = { alive: () => true, gone: () => false };
 function setLiveness(l) { liveness = Object.assign({ alive: () => true, gone: () => false }, l || {}); }

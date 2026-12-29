@@ -119,7 +119,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   ['target-unknown', 'untrusted', 'target-unknown'],
   'a conversation the host does not list, one in a folder marked untrusted and a key of no agent are refused');
   /* Archived in a window's session list (a project's record in the shared folder, which the host reads for every
-     project): archiving only moves it in the list, so a task for it is made as for any other. */
+     project): archiving changes only its place in the list and when the list deletes it, so a task for it is made as
+     for any other. */
   const sessionStore = require(path.join(root, 'src', 'session-store.js'));
   const marks = sessionStore.createStore({ key: '98f9a7c0a7c0a7c0' });
   const markArchived = async (on) => {

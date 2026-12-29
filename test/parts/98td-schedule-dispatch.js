@@ -238,7 +238,7 @@ module.exports = async ({ eq, tmp, root, wait, bad }) => {
       eq([ut.run && ut.run.outcome, String((ut.run && ut.run.reason) || '').split(':')[0], ut.state && ut.state.pausedReason], ['skipped', 'untrusted', 'untrusted'],
         'Codex: a folder VS Code does not trust pauses the task');
 
-      /* An archived conversation: sent to, as archiving only moves it in the session list. */
+      /* An archived conversation: sent to, as archiving changes only its place in the session list and when the list deletes it. */
       const sessionStore = require(path.join(root, 'src', 'session-store.js'));
       const st = sessionStore.createStore({ key: '0123456789abcdef' });
       st.archive([['codex', id]], true);

@@ -6,8 +6,9 @@
 /*
  * Archive of an idle Codex conversation that has a wake-up, the counterpart of a Codex chat's scheduled task, through
  * extension.js with the Codex engine and the stand-in app-server (test/fake-codex-app-server.js). Agent Tower's archive
- * only moves the conversation in its session list, and does not write Codex's own archive: the conversation is archived
- * at once, with nothing asked, and its wake-up stays, as for any agent's conversation archived from the session list.
+ * changes only the conversation's place in its session list and when the list deletes it, and does not write Codex's
+ * own archive: the conversation is archived at once, with nothing asked, and its wake-up stays, as for any agent's
+ * conversation archived from the session list.
  * Here the wake-up is the file the work plan plugin's set_wakeup writes (src/engines/codex/wakeup.js), in the Codex home
  * of the channel.
  */

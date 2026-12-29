@@ -7,9 +7,9 @@
  * Which supervisor leads, by whether the lead is open (src/supervisors/service.js): a conversation whose agent goes on
  * in the conversation host counts as open though no window shows it (src/host.js openAnywhere; the host's session
  * table and a window's both give it `open`), so a lead whose tab was closed keeps its leads while its agent lives; one
- * that is not open any more gives them up after 10 minutes to a supervisor that is. Archiving only moves a supervisor in
- * the session list: an archived one keeps its leads while it is open, gives them up as one not archived does, and can
- * be given a lead.
+ * that is not open any more gives them up after 10 minutes to a supervisor that is. Archiving changes only a
+ * supervisor's place in the session list and when the list deletes it: an archived one keeps its leads while it is
+ * open, gives them up as one not archived does, and can be given a lead.
  */
 const path = require('path');
 

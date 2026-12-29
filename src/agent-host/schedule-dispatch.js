@@ -26,10 +26,11 @@
  *      (`incomplete`, engines-config.js loadable()) fails a run of a conversation of that engine or on that channel,
  *      env-incomplete, naming what it lacks.
  *   2. Has the conversation open in the host, opened with the task's engine alone (host.js open() `engine`), so that an
- *      id the router would give another engine, its default among them, is not opened (open-failed): one archived in a
- *      window's session list, or temporary with its tab closed and its deletion counting down (closed-temps.js), is
- *      gone (skipped, target-gone, which pauses the task); one another process has open (a terminal, Claude Code's own
- *      panel) is skipped, target-busy-elsewhere; with no engines it is failed, engines-not-loaded.
+ *      id the router would give another engine, its default among them, is not opened (open-failed): one temporary
+ *      with its tab closed and its deletion counting down (closed-temps.js) is gone (skipped, target-gone, which pauses
+ *      the task), and one archived in a window's session list is opened and sent to as any other; one another process
+ *      has open (a terminal, Claude Code's own panel) is skipped, target-busy-elsewhere; with no engines it is failed,
+ *      engines-not-loaded.
  *   3. Waits while a turn runs, and SETTLE_MS more once it ends, as a wake-up does (src/engines/codex/wakeup.js); one
  *      that waits for the user to approve or answer something is not sent to (waiting-approval).
  *   4. Looks at the folder and the permission mode: a folder whose real path is not there, or is not the one the task
@@ -99,7 +100,7 @@
  *      at once; one sent to is counted down from the end of its turn.
  *
  * opts: api (the module API), temps (schedule-temps.js), settleMs, pollMs (how often a wait looks again at what no event tells), now(), trustOf,
- * archived(engine, sessionId), closedTemporary(engine, sessionId), realpath(path), onRecorded(task, mode), log,
+ * closedTemporary(engine, sessionId), realpath(path), onRecorded(task, mode), log,
  * platform and home (the system and the user's home folder, which say whether macOS asks about a folder),
  * onlyWhileOpen() (true once the user chose to run the tasks only while VS Code is open).
  *
@@ -107,7 +108,6 @@
  */
 const fs = require('fs');
 const os = require('os');
-const path = require('path');
 const { scheduledPrefix } = require('../../chat/src/timer-line');
 const permissionModes = require('../schedules/permission');
 const registry = require('../engines/registry');
@@ -143,15 +143,6 @@ function titleOf(task, at) {
 const out = (outcome, reason, more = {}) => Object.assign({ outcome, reason: reason || null }, more);
 const said = (e) => String((e && e.message) || e || '').replace(/\s+/g, ' ').slice(0, 200);
 
-/* Archived in a window's session list, as the host reads every project's record (host-supervisors.js archivedOn). */
-function archivedIn(sourceId, sessionId) {
-  try {
-    const sessionStore = require('../session-store');
-    const { sharedHome } = require('../files');
-    return sessionStore.archivedIn(path.join(sharedHome(), sessionStore.STORE_DIR)).has(sessionStore.storeKey(sourceId, sessionId));
-  } catch (_) { return false; }
-}
-
 function create(opts = {}) {
   const api = opts.api;
   const now = opts.now || Date.now;
@@ -161,7 +152,6 @@ function create(opts = {}) {
   const pollMs = Number.isFinite(opts.pollMs) && opts.pollMs > 0 ? opts.pollMs : POLL_MS;
   const say = (l) => { try { if (opts.log) opts.log(`scheduled tasks: ${l}`); } catch (_) { /* not logged */ } };
   const trustOf = opts.trustOf || ((p) => require('./trust').trustOf(p, opts.base ? { base: opts.base } : {}));
-  const archived = opts.archived || ((engine, id) => archivedIn(api.sourceIdOf(engine), id));
   const closedTemporary = opts.closedTemporary || ((engine, id) => require('./closed-temps').closedTemporary(engine, id));
   const realpath = opts.realpath || ((p) => fs.realpathSync.native(p));
   const where = { platform: opts.platform || process.platform, home: opts.home === undefined ? os.homedir() : opts.home };
@@ -198,7 +188,6 @@ function create(opts = {}) {
 
   /* 2. The conversation, opened in the host when it is not: its record, or a run's answer. */
   async function opened(t) {
-    if (archived(t.engine, t.sessionId)) return out('skipped', 'target-gone: its conversation was archived');
     if (closedTemporary(t.engine, t.sessionId)) return out('skipped', 'target-gone: its conversation is temporary and waits to be deleted');
     let rec = api.record(t.key);
     if (rec) return rec;
