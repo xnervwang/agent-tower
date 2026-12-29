@@ -27,8 +27,8 @@
  *                                its engine cannot rewind or the call fails
  *   rewindStage(id, messageId, opts?), rewindCommit(id, opts?), rewindClear(id), canRewind(id)
  *                                rewinding to before a user message, opts.mode saying what goes back (contract.js):
- *                                stage lists the files ({ messageId, tracked, files, restored?, modes? }, OpenCode's
- *                                having put them back already), commit carries it out, in opts.mode when given, and
+ *                                stage lists the files ({ messageId, tracked, files, restored?, modes? }, `restored`
+ *                                when they are back already), commit carries it out, in opts.mode when given, and
  *                                resolves undefined or the new conversation it goes on in ({ id, warning? }), clear
  *                                undoes stage
  *                                Codex's options also take scope: 'turn' (only that turn's files) and reapply: true

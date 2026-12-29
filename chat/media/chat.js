@@ -11880,9 +11880,10 @@
     if (msgMenu && !msgMenu.hidden && (NEW_LOOK ? menuActs(msgMenu.entry) !== msgMenu.acts : !(caps.codeRewind === 'menu' && !!head && head.status === 'idle'))) closeMsgMenu();
   }
 
-  /* What Rewind to here does, by what the agent's rewind takes back (caps.rewindModes): OpenCode's puts the files back as
-     soon as it is clicked, an agent with a choice asks first (Claude Code's panel's words for its Rewind), and one that
-     rewinds the conversation alone leaves the files. */
+  /* What Rewind to here does, by what the agent's rewind takes back (caps.rewindModes): an agent with a choice asks
+     first (Claude Code's panel's words for its Rewind), one that rewinds the conversation alone leaves the files, and an
+     OpenCode of a host of an earlier build, which takes back both together, puts the files back as soon as it is
+     clicked. */
   function rewindTitle() {
     const modes = caps.rewindModes || [];
     if (modes.length > 1) return 'Restore code and conversation to an earlier point';
@@ -11961,8 +11962,11 @@
     }
     const first = userEntries[0] === entry && !(head && head.earlier === true);
     if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
-    /* An agent whose rewind takes back the files and the conversation at once (OpenCode's) has that one. */
-    if (caps.rewind && idle && !rewinds.length && NEW_LOOK) rewinds.push({ act: 'rewind', label: 'Rewind to here', title: rewindTitle() });
+    /* An agent whose rewind takes back the files and the conversation at once and has no Rewind code to here
+       (OpenCode's) has that one first, as OpenCode lists its Revert before Revert (keep files); so does one with no
+       other rewind. */
+    const both = modes.includes('both') && !modes.includes('code');
+    if (caps.rewind && idle && NEW_LOOK && (both || !rewinds.length)) rewinds.unshift({ act: 'rewind', label: 'Rewind to here', title: rewindTitle() });
     const rows = caps.forkFrom ? [{ act: 'fork', label: 'Fork session from here' }] : [];
     if (rows.length && rewinds.length) rows.push({ line: true });
     return rows.concat(rewinds);

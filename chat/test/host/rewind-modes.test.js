@@ -201,14 +201,26 @@ test('the router: an engine\'s rewindModes(), or the conversation alone from one
   assert.equal(await router.rewindCommit('opencode-1'), undefined);
 });
 
-test('OpenCode\'s engine: both together where it can rewind, staged files already back, and the other two refused; a module that says its own is taken at its word', async (t) => {
+test('OpenCode\'s engine: the files and the conversation, or the conversation alone with files false; the files listed and left as they are until Code and conversation is committed; a module that says its own is taken at its word', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'at-rewind-oc-'));
   t.after(() => { fs.rmSync(dir, { recursive: true, force: true }); delete process.env.AGENT_TOWER_CHAT_TEST_BACKEND; });
-  const write = (name, own) => {
+  /* The module's calls, and a file a staging of 'm1' puts back as OpenCode does: a staging with the files restores it,
+     one with files false (or a clear) puts back what the staging before it restored. */
+  const write = (name, { own = false, can = true, failKeep = false } = {}) => {
     const file = path.join(dir, `${name}.js`);
-    fs.writeFileSync(file, `'use strict';\nconst calls = [];\nmodule.exports = { calls, createOpenCode: () => ({
-      canRewind: () => true,
-      rewindStage: async (...a) => { calls.push(a); return { messageId: a[1], tracked: a[1] !== 'untracked', files: [] }; },
+    fs.writeFileSync(file, `'use strict';\nconst calls = [];\nconst disk = { file: 'new' };\nmodule.exports = { calls, disk, createOpenCode: () => ({
+      canRewind: () => ${can},
+      rewindStage: async (...a) => {
+        calls.push(['stage', ...a]);
+        disk.file = 'new';
+        const keep = !!a[2] && a[2].files === false;
+        if (keep && ${failKeep}) throw new Error('OpenCode refused it');
+        if (keep || a[1] === 'untracked') return { messageId: a[1], tracked: false, files: [] };
+        if (a[1] === 'm1') disk.file = 'old';
+        return { messageId: a[1], tracked: true, files: a[1] === 'm1' ? [{ file: 'a.txt', status: 'modified', additions: 1, deletions: 1, patch: '' }] : [] };
+      },
+      rewindCommit: async (...a) => { calls.push(['commit', ...a]); },
+      rewindClear: async (...a) => { calls.push(['clear', ...a]); disk.file = 'new'; },
       ${own ? "rewindModes: () => ['conversation', 'code']," : ''}
     }) };\n`);
     return file;
@@ -216,18 +228,64 @@ test('OpenCode\'s engine: both together where it can rewind, staged files alread
   const load = (file) => {
     process.env.AGENT_TOWER_CHAT_TEST_BACKEND = file;
     delete require.cache[require.resolve('../../../src/engines/opencode')];
-    return { engine: require('../../../src/engines/opencode').createEngine({}), calls: require(file).calls };
+    delete require.cache[require.resolve(file)];
+    const engine = require('../../../src/engines/opencode').createEngine({});
+    return { engine, calls: require(file).calls, disk: require(file).disk };
   };
-  const plain = load(write('plain', false));
-  assert.deepEqual(plain.engine.rewindModes('s'), ['both']);
-  assert.deepEqual(await plain.engine.rewindStage('s', 'm1', { mode: 'both' }), { messageId: 'm1', tracked: true, files: [], restored: true });
-  assert.deepEqual(await plain.engine.rewindStage('s', 'untracked'), { messageId: 'untracked', tracked: false, files: [], restored: false }, 'outside git nothing was restored');
+  const plain = load(write('plain'));
+  assert.deepEqual(plain.engine.rewindModes('s'), ['both', 'conversation'], 'OpenCode 2 rewinds the conversation alone too');
+  const fresh = () => plain.calls.splice(0);
+
+  /* The conversation alone: files false, and the file never put back. */
+  assert.deepEqual(await plain.engine.rewindStage('s', 'm1', { mode: 'conversation' }), { messageId: 'm1', tracked: false, files: [], conversationOnly: true });
+  assert.equal(plain.disk.file, 'new');
+  await plain.engine.rewindCommit('s');
+  assert.deepEqual(fresh(), [['stage', 's', 'm1', { files: false }], ['commit', 's']], 'staged with files false and committed as it is');
+  assert.equal(plain.disk.file, 'new', 'the files stay as they are');
+
+  /* The files and the conversation: listed, then left as they are while the user chooses. */
+  const both = await plain.engine.rewindStage('s', 'm1', { mode: 'both' });
+  assert.deepEqual(both, { messageId: 'm1', tracked: true, files: [{ file: 'a.txt', status: 'modified', additions: 1, deletions: 1, patch: '' }], restored: false, modes: ['both', 'conversation'] });
+  assert.deepEqual([fresh(), plain.disk.file], [[['stage', 's', 'm1'], ['stage', 's', 'm1', { files: false }]], 'new'],
+    'staged with the files for the list, then again with files false, which puts them back');
+  await plain.engine.rewindCommit('s');
+  assert.deepEqual([fresh(), plain.disk.file], [[['stage', 's', 'm1'], ['commit', 's']], 'old'], 'Code and conversation stages with the files again, then commits');
+
+  /* Conversation only from that choice: committed as staged, the files left. */
+  await plain.engine.rewindStage('s', 'm1');
+  fresh();
+  await plain.engine.rewindCommit('s', { mode: 'conversation' });
+  assert.deepEqual([fresh(), plain.disk.file], [[['commit', 's']], 'new']);
+
+  /* Cancel, and then nothing staged to commit. */
+  await plain.engine.rewindStage('s', 'm1', { mode: 'both' });
+  fresh();
+  await plain.engine.rewindClear('s');
+  assert.deepEqual(fresh(), [['clear', 's']]);
+  await assert.rejects(plain.engine.rewindCommit('s'), (e) => e.code === 'badRequest');
+  assert.deepEqual(fresh(), [], 'nothing reaches OpenCode');
+
+  /* Nothing to put back, and a folder OpenCode keeps no snapshots of: the conversation alone, said why. */
+  assert.deepEqual(await plain.engine.rewindStage('s', 'm2', { mode: 'both' }), { messageId: 'm2', tracked: true, files: [], restored: false, modes: ['conversation'] });
+  const untracked = await plain.engine.rewindStage('s', 'untracked', { mode: 'both' });
+  assert.deepEqual([untracked.tracked, untracked.files, untracked.modes], [false, [], ['conversation']]);
+  assert.match(untracked.error, /not a git repository, so OpenCode keeps no snapshots of its files/);
+  assert.deepEqual(fresh(), [['stage', 's', 'm2'], ['stage', 's', 'untracked']], 'nothing changed on disk, so no staging again');
+  await assert.rejects(plain.engine.rewindCommit('s', { mode: 'both' }), (e) => e.code === 'unsupported', 'not offered, so refused');
   await assert.rejects(plain.engine.rewindStage('s', 'm1', { mode: 'code' }), (e) => e.code === 'unsupported' && /cannot rewind the code alone/.test(e.message));
-  assert.deepEqual(plain.calls, [['s', 'm1'], ['s', 'untracked']], 'OpenCode gets no mode');
-  const own = load(write('own', true));
+  assert.deepEqual(fresh(), [], 'neither reaches OpenCode');
+
+  /* A staging with files false that fails: the files are put back by a clear, and the staging is refused. */
+  const failing = load(write('failing', { failKeep: true }));
+  await assert.rejects(failing.engine.rewindStage('s', 'm1', { mode: 'both' }), (e) => /OpenCode refused it/.test(e.message));
+  assert.deepEqual([failing.calls.map((c) => c[0]), failing.disk.file], [['stage', 'stage', 'clear'], 'new']);
+
+  /* OpenCode 1 rewinds nothing; a module that says its own is taken at its word. */
+  assert.deepEqual(load(write('old', { can: false })).engine.rewindModes('s'), []);
+  const own = load(write('own', { own: true }));
   assert.deepEqual(own.engine.rewindModes('s'), ['conversation', 'code']);
   await own.engine.rewindStage('s', 'm1', { mode: 'code' });
-  assert.deepEqual(own.calls, [['s', 'm1', { mode: 'code' }]]);
+  assert.deepEqual(own.calls, [['stage', 's', 'm1', { mode: 'code' }]]);
 });
 
 test('the chat\'s backend: the router\'s modes, what canRewind() implies without the call, and none when it fails', async () => {
