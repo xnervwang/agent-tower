@@ -538,8 +538,10 @@ function createHost(deps) {
   const opening = new Map();
   const eventListeners = new Set();
   /* The background work each conversation started that ended without finishing (src/supervisors/turn-ends.js), for the
-     state file, from which a window that carries the supervisors out tells their leads of it. */
-  const unfinished = createEndedWork();
+     state file, from which a window that carries the supervisors out tells their leads of it. The sessions a
+     conversation stopped itself are kept in the Claude engine's folder (the engines' ctx.dataDir, context.js), so that
+     the next host knows them. */
+  const unfinished = createEndedWork({ dir: d && d.base ? path.join(d.base, 'engines', 'claude') : '' });
   /* And whether each one's latest turn ended with an error, for the same notices. */
   const failedTurns = createFailedTurns({ now: () => now() });
   let backendSub = null;

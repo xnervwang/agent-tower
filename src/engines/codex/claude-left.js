@@ -21,13 +21,14 @@
  *
  * A session the conversation started is told to it when it finishes, fails, is stopped, dies (its record says it runs
  * and no process has been behind it for DEAD_AFTER_MS) or stops to wait for an answer (signature()); one the
- * conversation stopped itself is not (stoppedBy()). noticeText() is the notice's text.
+ * conversation stopped or removed itself is not, unless it failed (ownStopsIn()). noticeText() is the notice's text.
  */
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
 const os = require('os');
 const { commandOf, callOf, mayBeCall, SCRIPT_TOOL } = require('./detached-owner');
+const ownStops = require('../claude/own-stops');
 
 const JOB_ID = /^[0-9a-f]{8}$/;
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -52,6 +53,9 @@ const STILL_RUNNING = /Process running with session ID (\d+)/g;
    read the rest of its output. A script that polls a command still running names its session id in a write_stdin
    call. */
 const SCRIPT_RUNNING = /Script running with cell ID (\d+)/g;
+/* The same words, tested once. */
+const STILL_RUNNING_ANY = /Process running with session ID \d+/;
+const SCRIPT_RUNNING_ANY = /Script running with cell ID \d+/;
 const SESSION_IN_SCRIPT = /\bsession_id["']?\s*:\s*["']?(\d+)/g;
 /* How long a record may say "working" or "blocked" with no process behind it before the session counts as dead: the
    daemon writes the record and its process record separately. */
@@ -259,20 +263,57 @@ function changedAt(e, { first = false, since = 0 } = {}) {
   return first ? e.startedAt || 0 : since || 0;
 }
 
-/* Whether one of the conversation's commands, in `lines` from the end of its rollout, stopped or removed session
-   `id`. */
-function stoppedBy(lines, id) {
-  const direct = new RegExp(`\\b(?:stop|rm)\\s+["']?${id}\\b`);
-  const loop = new RegExp(`\\bfor\\s+(\\w+)\\s+in\\s+[^;\\n]*\\b${id}\\b[\\s\\S]*?\\b(?:stop|rm)\\s+["']?\\$\\{?\\1\\b`);
+/*
+ * The sessions the conversation's commands, in `lines` from the end of its rollout, stopped or removed, as a Set of
+ * job ids, read as src/engines/claude/own-stops.js reads a Claude Code conversation's calls. The CLI's `stopped <id>` or
+ * `removed <id>` line in the output of a command that names `stop` or `rm` counts wherever it is: the answer to its
+ * call, the CommandExecution item a rollout records as the command ends, or a script's output. A command that names a
+ * session counts once its output settles it (an answer that is not that the command still runs, or such an item): unless
+ * that output has text but not the line for it; and, while no output has settled it, from when the command was called.
+ * The latest output to settle it decides.
+ */
+function ownStopsIn(lines) {
+  /* The calls whose answer is still to come, by call id; the sessions the CLI's line names; the latest settled word on
+     each session a command named; and those named by a command no output has settled. */
+  const calls = new Map();
+  const confirmed = new Set();
+  const word = new Map();
+  const open = new Set();
+  const settle = (command, text) => {
+    const { stopped, refused } = ownStops.stopsSaid(command, text);
+    for (const j of stopped) confirmed.add(j);
+    for (const j of ownStops.stopsInCommand(command)) { word.set(j, !refused.includes(j)); open.delete(j); }
+  };
+  const unsettled = (command, text) => {
+    for (const j of ownStops.stopsInOutput(command, text)) confirmed.add(j);
+    for (const j of ownStops.stopsInCommand(command)) open.add(j);
+  };
   for (const line of lines || []) {
-    if (!mayBeCall(line) || line.indexOf(id) === -1) continue;
+    const isOut = line.includes('_call_output"');
+    if (isOut ? !calls.size : !mayBeCall(line) || !/\b(?:stop|rm)\b/.test(line)) continue;
     let row;
     try { row = JSON.parse(line); } catch (_) { continue; }
+    const p = row && row.payload;
+    if (!p || typeof p !== 'object') continue;
+    if (isOut) {
+      if ((p.type !== 'function_call_output' && p.type !== 'custom_tool_call_output') || !calls.has(p.call_id)) continue;
+      const command = calls.get(p.call_id);
+      calls.delete(p.call_id);
+      const { text } = answerOf(p.output);
+      if (STILL_RUNNING_ANY.test(text) || SCRIPT_RUNNING_ANY.test(text)) unsettled(command, text);
+      else settle(command, text);
+      continue;
+    }
     const k = callOf(row);
-    const c = k ? k.text : '';
-    if (c.includes(id) && (direct.test(c) || loop.test(c))) return true;
+    if (!k || !ownStops.mayStop(k.text)) continue;
+    if (p.type === 'function_call' || p.type === 'custom_tool_call') { if (p.call_id) calls.set(p.call_id, k.text); continue; }
+    /* A command that ended, with its own output. */
+    settle(k.text, p.item && typeof p.item.aggregated_output === 'string' ? p.item.aggregated_output : '');
   }
-  return false;
+  for (const command of calls.values()) unsettled(command, '');
+  const own = new Set([...confirmed, ...open]);
+  for (const [j, yes] of word) if (yes) own.add(j);
+  return own;
 }
 
 /* The lines of the last STOP_BYTES of `file`, from a line's start, or []. */
@@ -352,5 +393,5 @@ function stopConfirmed(r, job) {
   return !!m && m[1] === job;
 }
 
-module.exports = { claudeHomeOf, readRecords, isWorker, isBusyBg, liveJobs, launches, jobIds, jobState, signature, changedAt, stoppedBy, tailLines, noticeText,
+module.exports = { claudeHomeOf, readRecords, isWorker, isBusyBg, liveJobs, launches, jobIds, jobState, signature, changedAt, ownStopsIn, tailLines, noticeText,
   isClaude, runFile, stopConfirmed, JOB_ID, DEAD_AFTER_MS, SEEN_SLACK_MS, ENDED, LAUNCH_TAIL, STOP_MS };
