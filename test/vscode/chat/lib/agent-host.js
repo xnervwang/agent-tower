@@ -296,7 +296,8 @@ async function run(t) {
   const afterHosts = hostProcesses(base);
   check(!!away && closedRows.rows === 1 && stated(id) === 1 && afterHosts.length === 1 && hostNow.length === 1 && afterHosts[0].pid === hostNow[0].pid,
     'with its tab closed, after a reload the same host holds the conversation once with no window on it, its state file has one entry, and the list one row besides Recently closed',
-    { away: away || await held(id), closedRows, stated: stated(id), before: hostNow, after: afterHosts });
+    { away: away || await held(id), closedRows, stated: stated(id), before: hostNow, after: afterHosts,
+      hostLog: away ? [] : hostLines(path.join(d.run, 'host.log'), 0).filter((l) => l.text.includes(id)).slice(-20).map((l) => `${l.pid}: ${l.text}`) });
   /* The host keeps it idle, so the list counts it closed from when its tab closed, as the Claude Code panel's
      conversation is once its process leaves with the tab (src/session-list.js closedAt). */
   const liveRows = await list.wait((r) => r.some((x) => x.id === id && x.section === 'closed') && r.some((x) => x.id === id && x.section !== 'closed' && x.stripe === 'closed'), 20000);
