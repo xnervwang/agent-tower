@@ -1,0 +1,20 @@
+{
+  "id": "queued-message-fold",
+  "what": "A long message waiting in the queue on a Claude Code and an OpenCode page, yours, one a supervisor passed on and one from another conversation, folds as your sent messages do: as many lines as a sent one at agentTower.chat.foldedMessageLines, with Show more at the same place and in the same style, Show more showing all its words and Show less folding it again; one opened stays open as a new message joins the queue and the queue is drawn anew, and one folded again stays folded; a short queued message has neither button",
+  "steps": [
+    "queued-fold"
+  ],
+  "looks": [
+    "queued-fold-01-claude-folded",
+    "queued-fold-01-claude-opened",
+    "queued-fold-01-claude-relayed",
+    "queued-fold-02-opencode-folded",
+    "queued-fold-02-opencode-opened",
+    "queued-fold-02-opencode-relayed"
+  ],
+  "settings": [
+    "agentTower.chat.foldedMessageLines"
+  ],
+  "commands": [],
+  "views": []
+}

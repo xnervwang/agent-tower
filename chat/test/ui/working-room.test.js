@@ -40,7 +40,8 @@ test('widest() measures the words and keep() sets --st-word-room', () => {
 });
 
 test('chat.js and chat.css put the room to use on a Claude Code page', () => {
-  assert.match(PAGE, /if \(AGENT === 'Claude Code' && window\.WorkingRoom\) window\.WorkingRoom\.keep\(w\.word, CLAUDE_VERBS\.map\(\(v\) => `\$\{v\}…`\)\);/);
+  assert.match(PAGE, /if \(AGENT === 'Claude Code' && window\.WorkingRoom\) \{\n\s*const room = verbRoomWords\(\);[\s\S]{0,200}window\.WorkingRoom\.keep\(w\.word, room\.map\(\(v\) => `\$\{v\}…`\)\);/,
+    'the room of every word the line can show, the settings\' among them');
   assert.match(CSS, /body\[data-agent="Claude Code"\] #status:not\(\[data-retry\]\) > \.st-word \{[^}]*width: var\(--st-word-room, auto\);[^}]*text-overflow: ellipsis;/);
   assert.ok(pageAt('working-room.js') > pageAt('chat.js'), 'the page loads it after chat.js, which calls it only while a turn is working');
 });

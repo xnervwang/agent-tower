@@ -125,7 +125,16 @@ body[data-look="panel"] #worktreeBar > .codicon-git-branch::before {
 body.vscode-high-contrast[data-look="panel"] #worktreeBar {
   color: color-mix(in oklab, var(--at-ink-quiet) 65%, var(--at-ink-strong));
 }
+/* The name wraps where it is long, all of it shown, as the panel's new look draws it; "In worktree" before it keeps its
+   one line. */
+body[data-look="panel"] #worktreeBar .worktree-words {
+  flex: none;
+  white-space: nowrap;
+}
 body[data-look="panel"] #worktreeBar .worktree-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
   padding: 1px 3px;
   border-radius: 4px;
   background: color-mix(in srgb, currentColor 8%, transparent);

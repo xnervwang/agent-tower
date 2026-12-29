@@ -412,8 +412,10 @@ test("a plan kept with comments lists them on its call's row, as the new look re
   assert.match(CHAT, /const fed = own && 'planLink' in own && declined && item\.outcome === 'kept' \? P\.planFeedbackParts\(declined\.reason \|\| item\.result \|\| ''\) : null;/);
   assert.match(CHAT, /const feedback = fed && fed\.comments\.length \? \{ said: declined\.reason \? fed\.said : '', comments: fed\.comments \} : null;/, "the program's own sentence is not shown");
   assert.match(CHAT, /else if \(feedback\) showPlanFeedback\(entry, feedback\);/);
-  assert.match(CHAT, /list\.append\(el\('div', 'plan-notes-title', `Comments \(\$\{parts\.comments\.length\}\)`\)/);
-  assert.match(CHAT, /`“\$\{quote\.length > 80 \? `\$\{quote\.slice\(0, 80\)\.join\(''\)\.trimEnd\(\)\}…` : c\.quote\}”`/, 'each quote in curly quotes, cut to 80 characters');
+  const shown = /function showPlanFeedback\(entry, parts\) \{([\s\S]*?)\n  \}/.exec(CHAT)[1];
+  assert.match(shown, /entry\.outPre\.replaceChildren\(\.\.\.\(parts\.said \? \[el\('div', 'plan-reason', parts\.said\)\] : \[\]\), \.\.\.planFeedbackList\(entry, parts\.comments\)\);/,
+    'listed as the new look reads them back (planFeedbackList), each quote cut to 80 characters with all of it on hover');
+  assert.doesNotMatch(shown, /NEW_LOOK/, 'only the new look has a plan kept with comments');
   assert.match(CSS, /\.tool-out \.plan-reason, \.tool-out \.plan-feedback \{\n\s*font-family: var\(--at-page-font\);/);
 });
 
@@ -453,8 +455,8 @@ function feedbackOf(comments) {
 }
 
 test('comments sent with keep planning read back as in the Claude Code panel\'s new look: "Comments (N)", a numbered pill for each, Show more past four', () => {
-  assert.match(FB_PAGE, /if \(NEW_LOOK\) \{\n\s*entry\.outPre\.replaceChildren\(\.\.\.\(parts\.said \? \[el\('div', 'plan-reason', parts\.said\)\] : \[\]\), \.\.\.planFeedbackList\(entry, parts\.comments\)\);/,
-    'this list is drawn on a Claude Code or OpenCode page; a Codex page keeps its own');
+  assert.match(FB_PAGE, /function showPlanFeedback\(entry, parts\) \{[^}]*\n\s*entry\.outPre\.replaceChildren\(\.\.\.\(parts\.said \? \[el\('div', 'plan-reason', parts\.said\)\] : \[\]\), \.\.\.planFeedbackList\(entry, parts\.comments\)\);/,
+    'this list is drawn on a Claude Code or OpenCode page, the pages whose plan calls read their comments back (fill: own, fed)');
   const two = feedbackOf([{ quote: 'Step one', comment: 'Smaller' }, { quote: 'x'.repeat(90), comment: 'Why?' }]);
   assert.equal(two.length, 1, 'two short comments show in full, with no Show more');
   const [list] = two;

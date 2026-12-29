@@ -111,6 +111,15 @@ function codexQueue(look) {
     const relayLang = () => 'en';
     function queuedBox() { throw new Error('a box of the log'); }
     ${constLine('supervises')}${constLine('senderTitle')}${constLine('CX_QUEUED_PICTURES')}
+    function keepQueuedLast() {}
+    /* The queue's folds (queuedFold, showQueue), with stand-ins for what measures them and for their buttons. */
+    const queuedOpen = new Set();
+    const queuedFolds = { next: [], shown: [] };
+    const foldOf = new Map();
+    const foldWatch = { observe() {}, unobserve() {} };
+    function paintFolds() {}
+    function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
+    ${cut('showQueue')}${cut('queuedFold')}
     ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('markSender')}${cut('codexQueuedThumbs')}${cut('queueGlyph')}${cut('cxQueuedRow')}${cut('paintAgentQueue')}
     const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
     return { paintAgentQueue, queuedEl };`;
@@ -196,6 +205,8 @@ test("a page of Codex in the Claude Code panel's look keeps your message's box w
   page.paintAgentQueue({ paused: false, items: [{ id: 'q1', text: 'next', mine: true }] });
   const [row] = page.queuedEl.children;
   assert.ok(row.classList.contains('msg') && row.querySelector('.user-box .bubble') && row.querySelector('.queued-state'), 'the box of the log');
+  assert.ok(row.querySelector('.user-box .fold .fold-clip .bubble') && row.querySelector('.user-box .fold .fold-more') && row.querySelector('.user-box .fold-less'),
+    'its words in the fold of a sent message, with Show more and Show less');
   assert.ok(!row.classList.contains('cx-queued'));
 });
 

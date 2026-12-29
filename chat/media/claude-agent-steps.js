@@ -182,7 +182,9 @@
     return node;
   }
 
-  function headInto(head, h, make) {
+  /* A row's head: its name, then its file with what follows it, or its words, which wrap as the panel's do
+     (claude-agent-steps.css), all of them on hover; `tool`, the call's name, picks how many lines they keep. */
+  function headInto(head, h, make, tool = '') {
     head.append(make('span', h.mcp && h.words ? 'step-name step-mcp' : 'step-name', h.name));
     if (h.file) {
       const link = make('span', 'step-words step-file file-link', h.label);
@@ -191,7 +193,12 @@
       head.append(link);
       if (h.after) head.append(make('span', 'step-after', h.after));
       if (h.dir) head.append(make('span', 'step-dir', h.dir));
-    } else if (h.words) head.append(make('span', 'step-words', h.words));
+    } else if (h.words) {
+      const words = make('span', 'step-words', h.words);
+      words.title = h.words;
+      if (tool) words.dataset.tool = tool;
+      head.append(words);
+    }
   }
 
   /* End words that mean the call failed, drawn in the error ink (claude-agent-steps.css step-end). */
@@ -210,7 +217,7 @@
       if (h) {
         const row = make('div', `agent-step step-call step-whole ${state}`);
         const head = make('div', 'step-head');
-        headInto(head, h, make);
+        headInto(head, h, make, String(e.name || ''));
         const body = bodyOf(e, d);
         /* A command with an exit code shows exit.word in place of Failed: in the error pill of the main conversation's
            command rows (chat.css .exit-code) when the code names a failure, as plain words otherwise. */

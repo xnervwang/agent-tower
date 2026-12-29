@@ -1877,12 +1877,11 @@ body.vscode-high-contrast .page-ask {
 .side-q-exchange + .side-q-exchange {
   margin-top: 8px;
 }
+/* The question asked, all of it, as the panel shows it. */
 .side-q-question {
   font-weight: 600;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 4.5em;
-  overflow: hidden;
 }
 .side-q-field {
   display: flex;

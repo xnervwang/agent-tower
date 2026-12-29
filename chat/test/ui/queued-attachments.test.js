@@ -170,6 +170,14 @@ function queuePage({ agent = 'Claude Code' } = {}) {
     let entriesDrawn = 0;
     ${constLine('HELD_BUSY')}${constLine('heldBusy')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
     ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('keepSentPictures')}${cut('attachmentEl')}${cut('queuedCardEl', false)}
+    /* The queue's folds (queuedFold, showQueue), with stand-ins for what measures them and for their buttons. */
+    const queuedOpen = new Set();
+    const queuedFolds = { next: [], shown: [] };
+    const foldOf = new Map();
+    const foldWatch = { observe() {}, unobserve() {} };
+    function paintFolds() {}
+    function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
+    ${cut('showQueue')}${cut('queuedFold')}
     ${cut('heldRows')}${cut('queuedBox')}${cut('paintQueued')}
     return { paintQueued, keepSentPictures, queuedEl, log };`;
   const make = new Function('document', 'P', 'C', 'api', 'AGENT', 'asked', body);
@@ -191,7 +199,8 @@ test("a held row draws what went with its message as the message's chips above i
   assert.deepEqual(cards.map((c) => c.querySelector('.att-name').textContent), ['Image', 'spec.pdf', 'Pasted text', 'a.js#3-4']);
   assert.equal(imgOf(row).src, URL1, 'the picture from the data: URL the agent gave');
   const box = row.querySelector('.user-box');
-  assert.deepEqual(box.children.map((c) => c.className), ['user-att', 'fold-clip'], 'the chips come first in the box, above the time and the words');
+  assert.deepEqual(box.children.map((c) => c.className), ['user-att', 'fold', 'fold-less'],
+    'the chips come first in the box, above the fold of the time and the words, as on a sent message');
   assert.equal(row.querySelector('.bubble').textContent, 'what colours?');
   assert.ok('chips' in row.dataset, 'the row says it has chips, for Queued to stand level with them');
 });
@@ -263,6 +272,15 @@ function codexQueue() {
     function openQueueMenu() {}
     const SVG_NS = 'http://www.w3.org/2000/svg';
     ${constLine('CX_QUEUED_PICTURES')}
+    function keepQueuedLast() {}
+    /* The queue's folds (queuedFold, showQueue), with stand-ins for what measures them and for their buttons. */
+    const queuedOpen = new Set();
+    const queuedFolds = { next: [], shown: [] };
+    const foldOf = new Map();
+    const foldWatch = { observe() {}, unobserve() {} };
+    function paintFolds() {}
+    function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
+    ${cut('showQueue')}${cut('queuedFold')}
     ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('codexQueuedThumbs', false)}${cut('queueGlyph')}${cut('cxQueuedRow')}${cut('paintAgentQueue')}
     /* codex-chat.js gives the page its pictures (codexQueuedThumbs) through hook() and its words (CXP). */
     const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
