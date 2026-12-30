@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+### New
+
+- An idle conversation that's open in the background process but not in a tab now has a terminal icon at the end of its row in the **Conversations** sidebar. Hover over the row in **Recently closed** or in its group to see where the conversation is open, when it stops and what starts it again.
+
 ### Fixes
 
+- If you close an Antigravity tab during a turn, the conversation now stays with the open rows while the turn runs in the background. Previously, the **Conversations** sidebar moved it to **Recently closed** as soon as you closed the tab.
 - When the **Conversations** view doesn't list the current conversation, the **Work plan** view keeps showing the last plan it could read while the agent writes an update and skips rereading the file if it hasn't changed. Previously, the view could briefly show "This work plan could not be read" during an update or reread an unchanged plan file in full.
 
 ## 2.26.4 - 2026-12-30
