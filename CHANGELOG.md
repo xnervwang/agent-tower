@@ -8,7 +8,7 @@
 
 ### Fixes
 
-- Supervisors no longer get a notice or a mark in the **Supervisor** panel just because two conversations touched files in the same working tree without changing them, or when a command-line tool put a temporary file in an untracked folder and removed it. A file created or deleted there now shows under its own path; a folder with more than 1,000 files or 16 MB still counts as one entry.
+- Supervisors no longer see a notice or a mark in the **Supervisor** panel when two conversations touch files in the same working tree without changing them or when a command-line tool cleans up its temporary file in an untracked folder. Created and deleted files there appear under their own paths, except in folders over 1,000 files or 16 MB.
 
 ## 2.26.3 - 2026-12-30
 
