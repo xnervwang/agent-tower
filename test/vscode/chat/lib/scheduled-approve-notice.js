@@ -22,7 +22,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { windowFor, storeOf, kit, NOTICES, PANEL, ROOT } = require('./scheduled-kit');
+const { windowFor, storeOf, kit, NOTICES, PANEL, ACTIVITYBAR, ROOT } = require('./scheduled-kit');
 const { front } = require('./window-front');
 
 const NAME = 'scheduled-approve-notice';
@@ -92,7 +92,7 @@ async function run(t) {
     check(!!bar && /1 scheduled task waits for your approval/.test(bar.label), `${NAME}: and its hover says a scheduled task waits for approval`, bar);
     await shot('scheduled-approve-notice-00-notice', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: NOTICES,
       expect: `A notification at the bottom right with an information icon: "[<time>] The conversation "<its title>" asked for the scheduled task #${num || '<n>'} "Daily digest". It does not run until you approve it." with the button Show Task. Nothing is cut off.` });
-    await shot('scheduled-approve-notice-01-bar', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: '#workbench\\.parts\\.activitybar',
+    await shot('scheduled-approve-notice-01-bar', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: ACTIVITYBAR,
       expect: `The activity bar on the left; the Agent Tower - Conversations icon (a speech bubble) carries a round badge with the number ${bar ? bar.value : '<n>'}. Nothing is cut off.` });
 
     // N2. Show Task.
@@ -109,6 +109,7 @@ async function run(t) {
     }, id).catch(() => null), 15000, 300) : null;
     check(!!sight && sight.scrolled > 0, `${NAME}: the view is scrolled so that the task's row, below its fold, is in sight`, sight);
     await k.away();
+    await k.toastsAway();
     await shot('scheduled-approve-notice-02-shown', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, the view scrolled down its list of "Report" tasks so that "Daily digest", with its arrow open and "No runs yet." under it, is in sight, with "Waiting for your approval" in yellow and Approve… (filled) and Reject under it. Nothing cut off or overlapping.' });
 
