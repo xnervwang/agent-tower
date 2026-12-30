@@ -14,9 +14,10 @@
  *     both changed something within the hour;
  *   - there, a file counts only when its content changed: not when it is written again as it was or only touched, nor
  *     an untracked folder in which a file was made and deleted again; a file made in or deleted from an untracked
- *     folder counts as that file, a file past the digest limit by its modification time, and the files listed under
- *     an untracked folder are cut at the limit of a list; a file deleted in a turn counts for it even when another
- *     conversation of that working tree is read first;
+ *     folder counts as that file, a file past the digest limit by its modification time; a file deleted in a turn
+ *     counts for it even when another conversation of that working tree is read first; an untracked folder of 50k
+ *     files, or one holding more bytes than its limit, is one entry by its own time, with nothing under it listed or
+ *     read and no git command run into the first, and the time a turn end takes there is printed;
  *   - each pair and file is told once to each lead; files that overlap later are told alone, and a restart does not
  *     tell again what was told;
  *   - when the two have different leads, each lead is told, with the other conversation's lead named; a conversation
@@ -292,7 +293,8 @@ module.exports = async ({ eq, tmp, root, wait, note }) => {
       eq([wv && wv.status, wv && wv.inside.length, wv && wv.whole, vastRuns], [['deps/'], 0, ['deps/'], plainRuns],
         'a folder of 50k files is one entry, with none of its files listed and no git command run into it');
       fs.mkdirSync(path.join(vast, 'blob'));
-      fs.writeFileSync(path.join(vast, 'blob', 'data.bin'), Buffer.alloc(overlap.UNDER_BYTES + 4 * 1024 * 1024, 7));
+      /* 20 MiB, past the folder's limit of 16 MiB. */
+      fs.writeFileSync(path.join(vast, 'blob', 'data.bin'), Buffer.alloc(20 * 1024 * 1024, 7));
       /* In each repository E changes a.js in a turn, then D's turn touches only the folders' own times. */
       const D = '64e3eeee-0000-4000-8000-0000000000d1', E = '64e3eeee-0000-4000-8000-0000000000d2';
       const stampIn = (d, f, ms) => fs.utimesSync(path.join(d, f), ms / 1000, ms / 1000);
@@ -316,10 +318,10 @@ module.exports = async ({ eq, tmp, root, wait, note }) => {
         await turnIn(tracker, d, E, (t) => { fs.writeFileSync(path.join(d, 'a.js'), 'a by E\n'); stampIn(d, 'a.js', t); });
         cost[name] = await turnIn(tracker, d, D, (t) => { if (d === vast) { stampIn(d, 'deps', t); stampIn(d, 'blob', t); } });
       }
-      eq([cost.vast.files, cost.vast.bytes <= 64], [['blob/', 'deps/'], true],
+      eq([cost.vast.files, cost.vast.bytes <= 64, overlap.UNDER_BYTES < 20 * 1024 * 1024], [['blob/', 'deps/'], true, true],
         'a folder past either limit counts as one entry by its own time, and nothing under it is read: only the small tracked file is', cost.vast);
       /* A record of the time, not a limit: a wall-clock limit fails now and then under load. */
-      console.log(`  time  a turn end read a working tree with an untracked folder of 50k files and one holding a ${overlap.UNDER_BYTES / 1048576 + 4} MiB file in ${cost.vast.ms.toFixed(1)} ms, `
+      console.log(`  time  a turn end read a working tree with an untracked folder of 50k files and one holding a 20 MiB file in ${cost.vast.ms.toFixed(1)} ms, `
         + `the same working tree without them in ${cost.plain.ms.toFixed(1)} ms`);
     }
 
