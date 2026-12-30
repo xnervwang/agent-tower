@@ -6,6 +6,10 @@
 
 - Turn on `agentTower.chat.resumeInterruptedTurns` to notify agents if an Agent Tower update or a machine restart interrupts their conversations. When the background process reopens a conversation that had a turn or background work in progress, it sends one notice asking the agent to check what finished and continue its task. The setting is off by default and works only when `agentTower.chat.runInBackground` is on. Supervisors still resume the conversations they lead.
 
+### Changes
+
+- When you open or start an Antigravity conversation with `agy` older than 1.5.15, Agent Tower now warns that `agy` deletes all but your 500 most recent saved conversations at startup. The warning appears once per affected version and has a [**How to Update**](docs/antigravity-setup.md#update-antigravity-cli) button.
+
 ### Fixes
 
 - When the **Conversations** view doesn't list the current conversation, the **Work plan** view keeps showing the last plan it could read while the agent writes an update, instead of briefly showing "This work plan could not be read".

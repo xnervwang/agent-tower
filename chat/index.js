@@ -649,6 +649,9 @@ function start(context, log, gate, channel, core) {
     versionKnown = true;
     Promise.resolve().then(() => backend.detect()).then((found) => plan.checkVersion(found.version), () => { versionKnown = false; });
   };
+  /* An agy older than 1.5.15 deletes all but its 500 most recent saved conversations each time it starts: an Antigravity
+     conversation that opens here on one says so once for each such version (src/host/agy-prune-notice.js). */
+  const agyPrune = require('./src/host/agy-prune-notice').createAgyPruneNotice({ vscode, memo: context.globalState, log });
   /* Set once the session list's source exists (sessionSource below). */
   let sessionListChanged = () => {};
   async function refound(r) {
@@ -881,6 +884,8 @@ function start(context, log, gate, channel, core) {
       });
       innerOf.set(conv, inner);
       if (inner.engine === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
+      /* The version of the agy it runs on, read when agy started; a notice about it waits for nothing. */
+      if (inner.engine === 'antigravity') agyPrune.watch(conv);
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
          in Claude Code (src/host/claude-settings.js noteChoice, which a mode reached by Shift+Tab tells when its run of
          presses began: `cycle`); a change with `keep: false`, which the user did not choose, is not kept. `o` goes on
