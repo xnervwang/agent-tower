@@ -38,7 +38,9 @@ module.exports = async ({ eq, tmp, root }) => {
   }
   fs.copyFileSync(path.join(root, 'shared', 'host', 'text-width.js'), path.join(hooks, 'text-width.js'));
   const config = tmp('told-config');
-  const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
+  /* The machine started long before any time these checks set a seen file back to, so that steward.js does not take a
+     machine started a few minutes ago for a restart since the supervisor's previous turn and write the seen file again. */
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_BOOT_AT: String(Date.now() - 30 * 86400000) };
 
   /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.js
      active_of); with `since` hours ago, nothing else here makes them active, and the lists leave them out. */
