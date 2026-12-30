@@ -137,7 +137,9 @@ If the task's new conversations would run every tool without asking, **Approveâ€
 | **Ends** | The end date and time in UTC, or `never` |
 | **Asked for by** | The conversation that asked, such as `the model of "Supervisor" (Claude Code)`, followed by `, the conversation it sends to` if the task sends to the conversation that asked |
 | **Revision** | The version number |
-| **Prompt** | The full prompt |
+| **Prompt** | The prompt |
+
+If the dialog text is longer than about 18 lines, you see the opening lines followed by a line such as `â€¦ and 296 more lines`. Choose **Show Details** next to **Approve** to open a read-only editor tab with the full text of every field and the full prompt; for a command task, the tab also shows the command, its files and what changed. The same dialog then reappears, and **Approve**, **Cancel** and the Escape key work as before.
 
 Choose **Approve** to approve only the version shown. If the task has changed since the view loaded the list, it stays unapproved and Agent Tower asks you to review it again. For a new revision, you see the warning again if its new conversations would run every tool without asking.
 
