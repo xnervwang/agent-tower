@@ -192,7 +192,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     /* Two sources that both answer for one tab: the one registered first keeps it, and when it goes away the other
        takes it rather than the tab going back to the source on its way out. */
     const three = { protocol: 1, id: 'three', label: 'Three', planPath: () => file, planDir: () => dir,
-      sessionForTab: (t) => (t.input === tab.input ? S : null), listConversations: async () => [] };
+      sessionForTab: (t) => (t.input === tab.input ? S : null),
+      listConversations: async () => [{ sessionId: S, title: 'Three task', cwd: ws, state: 'idle', running: true }] };
     b.api.registerSource(three);
     control.setTabs([tab]);
     control.fireTabs();
@@ -241,7 +242,11 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     eq([beforeItKnew, view.description, titleNow()], [['Six', 'none'], 'Six', 'other'],
       'a source saying its front tab now has a conversation gets the tab claimed again, with no tab event');
 
-    /* Plans are read again only when their file has changed. */
+    /* Plans are read again only when their file has changed. Three lists the conversation in its tab, as a source
+       lists the conversations of its own tabs, so every pass of the Conversations tree reads this plan through the
+       cache too. A plan no pass reads is let go after two passes, and a busy machine can run two between any of the
+       steps below; the next step would then read the file afresh, and a half-written file would have no last good
+       parse to fall back on. */
     control.setTabs([tab]);
     control.fireTabs();
     await wait(40);
