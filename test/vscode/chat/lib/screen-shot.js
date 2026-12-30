@@ -8,9 +8,16 @@
  * screenshot cannot hold: a dialog the system draws itself, such as VS Code's modal messages while
  * window.dialogStyle is "native", which is outside every page.
  *
- *   screenShot(file, { display })   writes a PNG of the screen to `file`; resolves to { ok: true, width, height } or
- *                                   { ok: false, why }. `display` is the X display of the window on Linux, where each
- *                                   window of the test draws on a screen of its own (lib/window.js open()).
+ *   screenShot(file, { display, xauthority })   writes a PNG of the screen to `file`; resolves to
+ *                                   { ok: true, width, height } or { ok: false, why }. On Linux `display` is the window's X
+ *                                   display and `xauthority` the authority file of that display's server: a run with no
+ *                                   display of its own starts each window under an xvfb-run of its own
+ *                                   (lib/window.js open()), whose server refuses a client without the cookie in the file
+ *                                   xvfb-run made for it.
+ *   screenOf(call)                  { display, xauthority } of the window whose extension host `call` runs in
+ *                                   (lib/window.js), as screenShot() takes them; {} on macOS and Windows.
+ *   xEnv(screen)                    the variables screenShot() adds to the environment of the program that takes the
+ *                                   picture on Linux.
  *
  * macOS: screencapture. Windows: .NET's Graphics.CopyFromScreen through PowerShell, in the session the window shows
  * in. Linux: the screen's root window read with libX11's XGetImage through Python's ctypes and written out with zlib,
@@ -81,12 +88,22 @@ function run(prog, args, env) {
   return '';
 }
 
-async function screenShot(file, { display = '' } = {}) {
+function xEnv({ display = '', xauthority = '' } = {}) {
+  return { ...(display ? { DISPLAY: display } : {}), ...(xauthority ? { XAUTHORITY: xauthority } : {}) };
+}
+
+async function screenOf(call) {
+  if (process.platform !== 'linux') return {};
+  const shown = await call('return { display: process.env.DISPLAY || "", xauthority: process.env.XAUTHORITY || "" };').catch(() => null);
+  return shown && typeof shown === 'object' ? shown : {};
+}
+
+async function screenShot(file, screen = {}) {
   fs.rmSync(file, { force: true });
   let why;
   if (process.platform === 'darwin') why = run('screencapture', ['-x', file]);
   else if (process.platform === 'win32') why = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WINDOWS], { SHOT_FILE: file });
-  else why = run('python3', ['-c', X11, file], display ? { DISPLAY: display } : {});
+  else why = run('python3', ['-c', X11, file], xEnv(screen));
   if (why) return { ok: false, why };
   let head;
   try { head = fs.readFileSync(file); } catch (e) { return { ok: false, why: `no picture was written: ${e.message}` }; }
@@ -94,4 +111,4 @@ async function screenShot(file, { display = '' } = {}) {
   return { ok: true, width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
 }
 
-module.exports = { screenShot };
+module.exports = { screenShot, screenOf, xEnv };
