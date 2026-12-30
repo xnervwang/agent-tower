@@ -487,12 +487,12 @@ body.vscode-high-contrast #homeNote { background: transparent; }
 .home-mcp-state { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .home-mcp-auth { padding-top: 2px; font-size: 11px; line-height: 1.33333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Status's box over the message box, as Codex's /status draws it there: its rows in the editor's font, one under the
-   other, its foot on the message box's edge. */
-.home-status { position: absolute; left: 13px; right: 13px; bottom: 100%; box-sizing: border-box; container-type: inline-size; padding: 8px 12px 10px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 5%, transparent); border-bottom: none; border-radius: 12px 12px 0 0; background: var(--vscode-input-background); color: var(--vscode-foreground); }
-.home-status-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; color: var(--vscode-descriptionForeground); }
+   other, its foot on the message box's edge; however long an error it says, its rows scroll and Close stays in view. */
+.home-status { position: absolute; left: 13px; right: 13px; bottom: 100%; box-sizing: border-box; display: flex; flex-direction: column; max-height: 60vh; container-type: inline-size; padding: 8px 12px 10px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 5%, transparent); border-bottom: none; border-radius: 12px 12px 0 0; background: var(--vscode-input-background); color: var(--vscode-foreground); }
+.home-status-head { display: flex; flex: none; justify-content: space-between; align-items: center; margin-bottom: 6px; color: var(--vscode-descriptionForeground); }
 .home-status-close { border: none; background: none; padding: 0; font: inherit; color: var(--vscode-descriptionForeground); cursor: pointer; }
 .home-status-close:hover { color: var(--vscode-foreground); }
-.home-status-rows { display: grid; grid-template-columns: 1fr; row-gap: 4px; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; line-height: 1.625; }
+.home-status-rows { display: grid; grid-template-columns: 1fr; row-gap: 4px; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; line-height: 1.625; }
 /* Wide enough, its labels and values in two columns, as Codex's. */
 @container (min-width: 384px) { .home-status-rows { grid-template-columns: max-content minmax(0, 1fr); column-gap: 16px; } .home-status-section, .home-status-rows > .home-status-value:only-child { grid-column: 1 / -1; } }
 .home-status-label { color: var(--vscode-descriptionForeground); }

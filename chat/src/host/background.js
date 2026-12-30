@@ -26,6 +26,7 @@
  */
 
 const { unreached } = require('../../../src/agent-host/client');
+const longDialog = require('../../../src/long-dialog');
 
 const STATES = Object.freeze({ working: 'working', waiting: 'waiting for you', background: 'running in the background' });
 const STOP = 'Stop';
@@ -126,4 +127,14 @@ async function restartBackground({ confirm, tell, askHost, log = () => {} }) {
   return true;
 }
 
-module.exports = { stopBackground, confirmation, restartBackground, restartConfirmation, unreachedNotice, STOP, RESTART };
+/* The confirm() of the two commands: a modal dialog with button `button`, resolving whether it was chosen, its words
+   kept to what fits on the screen however many conversations it names (src/long-dialog.js). `said(message)` hears
+   each message it shows. */
+function confirmer(vscode, button, said = () => {}) {
+  return (message, detail) => {
+    try { said(message); } catch (_) { /* not kept */ }
+    return Promise.resolve(longDialog.ask(vscode, { message, detail, buttons: [button] })).then((pick) => pick === button, () => false);
+  };
+}
+
+module.exports = { stopBackground, confirmation, confirmer, restartBackground, restartConfirmation, unreachedNotice, STOP, RESTART };

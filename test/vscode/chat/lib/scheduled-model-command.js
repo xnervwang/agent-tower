@@ -18,16 +18,17 @@
  *   the program the script's #! names first (cmd.exe on Windows), then the script and its arguments; its folder, time
  *   limit and files; where its result goes; Expires Never; the script whole; the notes on what an approval holds;
  *   Approve live once those were read. Pictures of the card.
- * - Approve… in the view shows a warning's dialog naming the task, with the warning first, what runs, its folder and
- *   files, the notes and `Ends: never`, and the buttons Approve and Show Script; Show Script opens the script whole in an editor, and
- *   the dialog comes back; Approve makes the task active, the host keeping the program by its real path, the files'
+ * - Approve… in the view shows a warning's dialog naming the task, with the warning first and what runs, its words kept
+ *   to a few lines (src/long-dialog.js), and the buttons Approve, Show Script and Show Details; Show Details opens the
+ *   whole of it (its folder and files, the notes and `Ends: never`) in an editor and the dialog comes back; Show Script
+ *   opens the script whole in an editor, and the dialog comes back; Approve makes the task active, the host keeping the program by its real path, the files'
  *   fingerprint (the script by its SHA-256, the program as a file of the system) and the command's hash, and a copy of
  *   the script beside the task.
  * - Run now runs the script through no shell: the run ends done with its output, and B gets it under the task's line.
  * - The script changed, Run now runs nothing: the run is skipped as the script changed, and the task waits for the
  *   approval again, its row saying which file changed. A's page shows the card again, saying the script changed, with the
- *   lines that changed. Approve… shows the dialog asking again, with what changed and the buttons Show Script and Show
- *   Changes; Show Changes opens the changed lines, and Approve makes it active again with the new script's fingerprint.
+ *   lines that changed. Approve… shows the dialog asking again, with the buttons Show Script, Show Changes and Show
+ *   Details, whose whole text says what changed; Show Changes opens the changed lines, and Approve makes it active again with the new script's fingerprint.
  *   Run now then runs the changed script, and B gets its new output.
  */
 const crypto = require('crypto');
@@ -153,18 +154,23 @@ async function run(t) {
     const lines = d1 ? d1.detail.split('\n') : [];
     /* The dialog's buttons, Cancel left out, in no order: VS Code puts the first last on Linux. */
     const buttons = (d) => JSON.stringify(d.buttons.filter((x) => x !== 'Cancel').sort());
-    check(!!d1 && d1.message === `Approve the scheduled task ${label}?` && buttons(d1) === '["Approve","Show Script"]'
-      && lines[0] === WAKE_UNASKED_APPROVE && lines.includes('Runs, each part as given, through no shell:') && lines.includes(`  4. ${JSON.stringify(WIN ? '/c' : '1d')}`)
-      && lines.includes(`  ${WIN ? 5 : 2}. "${real}"`) && lines.includes(`In: ${task.command.cwd}`) && lines.includes('Its files:') && lines.some((l) => l.startsWith(`  ${real}: `)) && lines.includes(NOTES.limits)
-      && lines.includes('Message before the result:') && lines.includes(NOTE) && lines.includes('Ends: never'),
-    `${NAME}: Approve… shows a dialog naming the task, the warning first, what runs, each part as given, its folder, files and notes, that it never ends, with Approve and Show Script`, d1);
+    check(!!d1 && d1.message === `Approve the scheduled task ${label}?` && buttons(d1) === '["Approve","Show Details","Show Script"]'
+      && lines[0] === WAKE_UNASKED_APPROVE && lines.includes('Runs, each part as given, through no shell:') && /^… and \d+ more lines$/.test(lines[lines.length - 1]),
+    `${NAME}: Approve… shows a dialog naming the task, the warning first and what runs, each part as given, kept to a few lines, with Approve, Show Script and Show Details`, d1);
     if (d1) {
       await shot('scheduled-model-command-02-dialog', { on: w.page, features: FEATURES,
         expect: `A modal dialog over the window with a warning icon: "Approve the scheduled task ${label}?", then "The conversation it wakes runs every tool without asking: ...", `
-          + '"Runs, each part as given, through no shell:" with the numbered parts in quotes, "In: <the folder>", "Time limit: 30 minutes", "Wakes every time", "Its files:" with the script and the program, '
-          + 'the notes, "Its result goes to: <B\'s title> (OpenCode)", When, "Ends: never", Asked for by, Revision, "Message before the result:" and the message; the buttons Approve, Show Script and Cancel. Nothing cut off.' });
-      await k.pressDialog('Show Script');
+          + '"Runs, each part as given, through no shell:" with the numbered parts in quotes, then the first lines of the rest and a last line "… and <n> more lines"; the buttons Approve, Show Script, Show Details and Cancel. Nothing cut off.' });
+      await k.pressDialog('Show Details');
     }
+    const whole = await until(async () => { const e = await editor(); return e && e.uri.startsWith('agent-tower-content:') ? e : null; }, 15000, 300);
+    const all = whole ? whole.text.split('\n') : [];
+    check(!!whole && all.includes(`  4. ${JSON.stringify(WIN ? '/c' : '1d')}`) && all.includes(`  ${WIN ? 5 : 2}. "${real}"`) && all.includes(`In: ${task.command.cwd}`) && all.includes('Its files:') && all.some((l) => l.startsWith(`  ${real}: `))
+      && all.includes(NOTES.limits) && all.includes('Message before the result:') && all.includes(NOTE) && all.includes('Ends: never'),
+    `${NAME}: Show Details opens the whole of it in an editor: each part as given, its folder, files and notes, that it never ends, and the message`, whole);
+    const d1b = await until(async () => { const d = await k.dialog(); return d && d.message === `Approve the scheduled task ${label}?` ? d : null; }, 15000);
+    check(!!d1b && !!d1 && d1b.detail === d1.detail, `${NAME}: and the same dialog comes back`, d1b);
+    if (d1b) await k.pressDialog('Show Script');
     const doc = await shownDoc((e) => e.text.replace(/\r\n/g, '\n') === SCRIPT.replace(/\r\n/g, '\n'));
     /* What the dialog showed of it, which a Windows script's CR LF line ends leave free of escapes. */
     check(!!doc && !doc.text.includes('\\u000d'), `${NAME}: with no escapes for its line ends`, doc);
@@ -219,15 +225,19 @@ async function run(t) {
     await k.act(f2, id, 'approve');
     const d3 = await until(() => k.dialog(), 15000);
     const lines3 = d3 ? d3.detail.split('\n') : [];
-    check(!!d3 && d3.message === `Approve the scheduled task ${label} again? Its script changed.` && buttons(d3) === '["Approve","Show Changes","Show Script"]'
-      && lines3.includes('Changed since you approved it:') && lines3.includes(`  ${plus}`),
-    `${NAME}: Approve… asks again, with what changed, and the buttons Show Script and Show Changes`, d3);
+    check(!!d3 && d3.message === `Approve the scheduled task ${label} again? Its script changed.` && buttons(d3) === '["Approve","Show Changes","Show Details","Show Script"]'
+      && lines3[0] === WAKE_UNASKED_APPROVE && /^… and \d+ more lines$/.test(lines3[lines3.length - 1]),
+    `${NAME}: Approve… asks again, kept to a few lines, with the buttons Show Script, Show Changes and Show Details`, d3);
     if (d3) {
       await shot('scheduled-model-command-04-again', { on: w.page, features: FEATURES,
-        expect: `A modal dialog over the window with a warning icon: "Approve the scheduled task ${label} again? Its script changed.", the warning, what runs and its files, then `
-          + `"Changed since you approved it:" with the file and the line "${plus}", the notes and the rest; the buttons Approve, Show Script, Show Changes and Cancel. Nothing cut off.` });
-      await k.pressDialog('Show Changes');
+        expect: `A modal dialog over the window with a warning icon: "Approve the scheduled task ${label} again? Its script changed.", the warning, what runs and the first lines of the rest, `
+          + 'then a last line "… and <n> more lines"; the buttons Approve, Show Script, Show Changes, Show Details and Cancel. Nothing cut off.' });
+      await k.pressDialog('Show Details');
     }
+    const whole3 = await until(async () => { const e = await editor(); return e && e.uri.startsWith('agent-tower-content:') && e.text.includes('Changed since you approved it:') ? e : null; }, 15000, 300);
+    check(!!whole3 && whole3.text.split('\n').includes(`  ${plus}`), `${NAME}: and its whole text says what changed, with the line "${plus}"`, whole3);
+    const d3b = await until(async () => { const d = await k.dialog(); return d && d.message.endsWith('again? Its script changed.') ? d : null; }, 15000);
+    if (d3b) await k.pressDialog('Show Changes');
     const diff = await shownDoc((e) => e.text.includes(plus));
     check(!!diff, `${NAME}: Show Changes opens the lines that changed`, await editor());
     const d4 = await until(async () => { const d = await k.dialog(); return d && d.message.endsWith('again? Its script changed.') ? d : null; }, 15000);

@@ -961,8 +961,10 @@ async function main() {
   const logSince = stepLog({ page, call, logs: path.join(p.user, 'logs'), id: ID });
   /* A screenshot of the window and of one part of it, recorded in look.json with what was logged and shown since the
      one before. `settle` is the wait before it, for a state that lasts only a moment, and is not waited in a run
-     without pictures (NO_SHOTS); `on`, the page of another window a step opened, to shoot that one. */
-  const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600, on = null } = {}) => {
+     without pictures (NO_SHOTS); `on`, the page of another window a step opened, to shoot that one. `screen`
+     ({ display }, lib/screen-shot.js) takes the whole screen instead, for a dialog the system draws outside every
+     page; then { ok: false, why } when no picture could be taken. */
+  const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600, on = null, screen = null } = {}) => {
     const pg = on || page;
     if (!NO_SHOTS) await sleep(settle);
     if (!on) await clearAgentHostNotice().catch(() => {});
@@ -977,7 +979,10 @@ async function main() {
     }
     if (NO_SHOTS) return;
     const full = path.join(shots, `${name}-full.png`);
-    await shotPlace.windowShot(pg, full, baseRatio);
+    if (screen) {
+      const took = await require('./lib/screen-shot').screenShot(full, screen);
+      if (!took.ok) { console.log(`  note  ${name}: no picture of the screen: ${took.why}`); return took; }
+    } else await shotPlace.windowShot(pg, full, baseRatio);
     let image = full;
     if (part) {
       const el = await pg.$(part);

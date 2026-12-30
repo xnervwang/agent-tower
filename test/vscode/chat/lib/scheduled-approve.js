@@ -18,6 +18,9 @@
  *   zone, when it ends, the conversation that asked for it, its revision and its prompt); approved, the task is active, with its next run and its buttons live,
  *   and the host keeps the approval of that revision.
  * - Reject asks too; rejected, the task is cancelled and its buttons to decide go.
+ * - A task whose prompt has 500 lines of 200 characters: its dialog keeps to what fits on the screen, with Show Details,
+ *   which opens the whole of it in a read-only editor and shows the same dialog again, its buttons in the window;
+ *   Approve there approves it (src/long-dialog.js).
  */
 const crypto = require('crypto');
 const path = require('path');
@@ -55,6 +58,7 @@ async function run(t) {
     };
     const yes = asked('Review watch');
     const no = asked('Nightly sweep');
+
     const f = await k.again();
     const listed = f ? await k.until(f, (r) => !!k.row(r, yes) && !!k.row(r, no), 45000) : null;
     if (!check(!!listed, `${NAME}: the view lists both tasks the conversation's model asked for`, listed || (f && await k.read(f)))) return;
@@ -92,12 +96,37 @@ async function run(t) {
     check(!!approved && kept.approval && kept.approval.state === 'approved' && kept.approval.revision === 1 && (store.state(yes) || {}).status === 'active',
       `${NAME}: approved, it is active, with its next run and its buttons live, and the host keeps the approval of revision 1`, { row: approved && k.row(approved, yes), task: kept.approval });
 
+    // A2b. A long prompt.
+    const LONG = Array.from({ length: 500 }, (_, i) => `Step ${i + 1}: ${'upload the probe file and read it back, then compare what came back with what went up; '.repeat(3)}`.slice(0, 200)).join('\n');
+    const big = asked('Upload probe');
+    store.put(Object.assign(store.task(big), { prompt: LONG }));
+    const f2 = await k.again();
+    const bigListed = f2 ? await k.until(f2, (r) => !!k.row(r, big), 45000) : null;
+    check(!!bigListed, `${NAME}: the view lists a task with a prompt of 500 lines`, bigListed || (f2 && await k.read(f2)));
+    await k.act(f2, big, 'approve');
+    const cut = await until(() => k.dialog(), 10000);
+    const fits = (d) => !!d && d.detail.split('\n').length <= 18 && d.detail.length <= 1000;
+    check(fits(cut) && cut.buttons.includes('Show Details') && /… and \d+ more lines$/.test(cut.detail),
+      `${NAME}: a prompt of 500 lines: the dialog keeps to a few lines, says how many more there are, and has Show Details`, cut && { lines: cut.detail.split('\n').length, chars: cut.detail.length, buttons: cut.buttons });
+    const room = await w.page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); if (!b) return null;
+      return [...b.querySelectorAll('.dialog-buttons .monaco-button')].map((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth; }); }).catch(() => null);
+    check(!!room && room.length >= 3 && room.every(Boolean), `${NAME}: and its buttons are all in the window`, room);
+    if (cut) await k.pressDialog('Show Details');
+    const doc = await until(() => w.call('const e = vscode.window.activeTextEditor; return e ? { scheme: e.document.uri.scheme, text: e.document.getText() } : null;').catch(() => null)
+      .then((d) => (d && d.scheme === 'agent-tower-content' ? d : null)), 15000);
+    check(!!doc && doc.text.includes(LONG), `${NAME}: Show Details opens the whole of it in a read-only editor`, doc && { scheme: doc.scheme, chars: doc.text.length });
+    const again = await until(() => k.dialog(), 10000);
+    check(!!again && !!cut && again.message === cut.message && again.detail === cut.detail, `${NAME}: then the same dialog is shown again`, again);
+    if (again) await k.pressDialog('Approve');
+    const bigDone = await k.until(f2, (r) => { const x = k.row(r, big); return !!x && !x.status && !x.decide.length; }, 30000);
+    check(!!bigDone && (store.task(big) || { approval: {} }).approval.state === 'approved', `${NAME}: and Approve there approves it`, store.task(big) && store.task(big).approval);
+
     // A3. Reject.
-    await k.act(f, no, 'reject');
+    await k.act(f2, no, 'reject');
     const sure = await until(() => k.dialog(), 10000);
     check(!!sure && sure.message === `Reject the scheduled task ${label(no, 'Nightly sweep')}?` && sure.buttons.includes('Reject'), `${NAME}: Reject asks first, naming the task by its number and name`, sure);
     if (sure) await k.pressDialog('Reject');
-    const rejected = await k.until(f, (r) => { const x = k.row(r, no); return !!x && x.status === 'Cancelled' && !x.decide.length; }, 30000);
+    const rejected = await k.until(f2, (r) => { const x = k.row(r, no); return !!x && x.status === 'Cancelled' && !x.decide.length; }, 30000);
     check(!!rejected && (store.task(no) || { approval: {} }).approval.state === 'rejected' && (store.state(no) || {}).status === 'cancelled',
       `${NAME}: rejected, it is cancelled and its buttons to decide go`, rejected ? k.row(rejected, no) : { task: store.task(no), state: store.state(no) });
     await c.close();

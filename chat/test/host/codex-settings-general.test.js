@@ -243,3 +243,39 @@ test('a use of a reset that did not happen says why in Codex\'s words', () => {
   assert.deepEqual(RESET_WORDS, { reset: 'Usage limits reset', nothingToReset: 'Your usage does not need a reset right now', noCredit: 'No resets are available',
     alreadyRedeemed: 'This reset was already used' });
 });
+
+test('Remove of a marketplace with many plugins and Trust of hooks with long commands keep to the screen; their buttons on the dialog asked again do what they did', async () => {
+  const { MORE } = require('../../../src/long-dialog');
+  const { probe, problems } = require('../../../test/lib/long-dialog-probe');
+  const plugins = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}@m`, name: `plugin-${i}-${'with-a-long-name-'.repeat(4)}`, installed: true, marketplace: 'm' }));
+  const hooks = Array.from({ length: 20 }, (_, i) => ({ key: `k${i}`, eventName: 'PreToolUse', command: `node /opt/hooks/check-${i}.js ${'--flag value '.repeat(30)}end${i}`,
+    trustStatus: 'untrusted', currentHash: `h${i}` }));
+  const e = engineOf({ removeMarketplace: true, uninstallCodexPlugin: true, setHookState: true,
+    pluginList: async () => ({ plugins, featureEnabled: true }), hookList: async () => ({ hooks, errors: [], warnings: [] }) });
+  const t = make({}, e);
+  const p = probe(t.vscode);
+  const asked = (label, whole) => {
+    const [first, again] = p.calls;
+    assert.deepEqual(first ? problems(first) : ['no dialog'], [], `${label}: the dialog keeps to what fits on the screen`);
+    assert.ok(first.buttons.includes(MORE), `${label}: and has ${MORE}`);
+    const doc = p.docs[p.docs.length - 1];
+    assert.ok(doc && whole.every((x) => doc.text.includes(x)), `${label}: ${MORE} opens the whole text`);
+    assert.deepEqual(again && [again.message, again.detail, again.buttons], [first.message, first.detail, first.buttons], `${label}: then the same dialog is asked again`);
+  };
+  await t.s.onMessage({ type: 'read', section: 'plugins' });
+  p.script(MORE);
+  await t.s.onMessage({ type: 'removeMarketplace', name: 'm' });
+  assert.deepEqual([p.calls.length, e.calls.filter((c) => c[0] === 'removeMarketplace').length], [2, 0], 'Remove: Show Details then Cancel removes nothing');
+  p.calls.length = 0;
+  p.script(MORE, 'Uninstall & remove');
+  await t.s.onMessage({ type: 'removeMarketplace', name: 'm' });
+  asked('Remove of a marketplace with 40 plugins', [plugins[0].name, plugins[39].name]);
+  assert.deepEqual([e.calls.filter((c) => c[0] === 'uninstallCodexPlugin').length, e.calls.filter((c) => c[0] === 'removeMarketplace').length], [40, 1],
+    'Uninstall & remove on the dialog asked again uninstalls every plugin and removes the marketplace');
+  await t.s.onMessage({ type: 'read', section: 'hooks' });
+  p.calls.length = 0;
+  p.script(MORE, 'Trust');
+  await t.s.onMessage({ type: 'trustHooks', keys: hooks.map((h) => h.key) });
+  asked('Trust of 20 hooks', [hooks[0].command, hooks[19].command]);
+  assert.equal(e.calls.filter((c) => c[0] === 'setHookState').pop()[1].hooks.length, 20, 'Trust on the dialog asked again trusts all 20');
+});

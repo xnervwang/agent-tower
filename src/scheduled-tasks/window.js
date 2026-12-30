@@ -121,6 +121,7 @@ const approvalPart = require('./approval');
 const { langOf } = require('./text');
 const historyPart = require('./history');
 const noticeTime = require('../notice-time');
+const longDialog = require('../long-dialog');
 const { withoutMarks } = require('../title-marks');
 const { targetsOf, byCommandOf, COMMAND_WORDS } = require('./alarms');
 
@@ -784,7 +785,8 @@ function create(deps) {
       if (facts.error) { noticeTime.warning(vscode, `${name} cannot be approved now: ${require('./words').reasonText(facts.error)}.`); return; }
       const extra = [...(facts.script ? ['Show Script'] : []), ...(facts.changes.length ? ['Show Changes'] : [])];
       const title = facts.again ? `Approve the scheduled task ${name} again? Its script changed.` : `Approve the scheduled task ${name}?`;
-      const pick = await vscode.window.showWarningMessage(title, { modal: true, detail: approvalText(item, facts) }, 'Approve', ...extra);
+      /* Its whole text, kept to what fits on the screen, opens with Show Details (src/long-dialog.js). */
+      const pick = await longDialog.ask(vscode, { message: title, detail: approvalText(item, facts), buttons: ['Approve', ...extra] });
       if (pick === 'Show Script') { await openText(require('path').basename(String((v.program && v.program.script) || 'script')), facts.script); continue; }
       if (pick === 'Show Changes') { await openText('changes.diff', facts.changes.join('\n'), 'diff'); continue; }
       if (pick !== 'Approve') return;
@@ -802,9 +804,11 @@ function create(deps) {
     if (approve && item.task.kind === 'command') { await decideCommand(item, name); await refresh(); return; }
     const yes = approve ? 'Approve' : 'Reject';
     /* A task whose new conversations run every tool without asking is approved from a warning, which says so first. */
-    const shown = approve && viewPart.unaskedWarning(item.task) ? 'showWarningMessage' : 'showInformationMessage';
+    const kind = approve && viewPart.unaskedWarning(item.task) ? 'warning' : 'info';
+    /* The prompt can be of any length: the dialog keeps what fits on the screen, and Show Details opens the rest
+       (src/long-dialog.js). */
     const pick = approve
-      ? await vscode.window[shown](`Approve the scheduled task ${name}?`, { modal: true, detail: approvalText(item) }, yes)
+      ? await longDialog.ask(vscode, { kind, message: `Approve the scheduled task ${name}?`, detail: approvalText(item), buttons: [yes] })
       : await vscode.window.showWarningMessage(`Reject the scheduled task ${name}?`, { modal: true, detail: 'It will not run. The conversation that asked for it is not told.' }, yes);
     if (pick !== yes) return;
     const r = await (approve ? ask().approve(item.task.id, item.task.revision) : ask().reject(item.task.id, item.task.revision));

@@ -1,0 +1,14 @@
+{
+  "id": "page-dialog-room",
+  "what": "The boxes a chat page draws over itself whose words can be long (Unable to send message, Hook stats, Edit goal, a Codex reply's Auto-review stats and Memories cited, Export's failed save, a Claude Code dialog's confirmation box, the image view's description, Codex's /status card) stay inside the page: the part that grows scrolls, and the title and the buttons stay in view. The words of VS Code's own modal dialogs are kept to what fits on the screen in src/long-dialog.js, checked in test/parts/66hl-long-dialogs.js and the parts and tests that load test/lib/long-dialog-probe.js, and the system's approval dialog is photographed by step scheduled-approve-native",
+  "steps": [
+    "page-dialogs-long"
+  ],
+  "looks": [
+    "page-dialogs-long-00-send-blocked",
+    "page-dialogs-long-01-cites"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

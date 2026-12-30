@@ -274,6 +274,23 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
 .goal-edit.goal-edit-goal {
   box-sizing: border-box;
 }
+/* However much a box of these shows (a goal, the runs of the hooks and what they said, a reply's reviews or
+   citations), it stays inside the cover: its padding and border outside its 100% where it is content-box, its part
+   that grows scrolling, and its title and buttons in view. */
+.goal-edit {
+  max-height: calc(100% - 42px);
+}
+.goal-edit.goal-edit-goal {
+  max-height: 100%;
+}
+.goal-edit > * {
+  flex: none;
+}
+.goal-edit > :is(.goal-edit-text, .hook-list, .cx-turn-body) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
 .goal-edit-mark {
   align-self: flex-start;
   display: inline-flex;
