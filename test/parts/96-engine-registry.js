@@ -16,6 +16,12 @@
  * from the registry. The plugins' scripts (under shared/plugin/ and shared/vendor/, and in each plugin's hooks/ and
  * vendor/ under chat/<agent>-plugin/agent-work-plan/) run where the registry is not loaded, so the scan leaves them,
  * and their tables are compared with the registry below.
+ *
+ * A second scan of the same files finds how the work plan's requests are made written out instead of read from the
+ * registry's planCalls and planToolPrefix: the work plan's MCP server's name or its prefix as a string, and a list of
+ * engines of any length given a name about commands or tools. What it leaves is in PLAN_CALLS_KEPT. Each engine's
+ * plugin is then held to the two fields: the request scripts are in its hooks/ only where it makes its requests with a
+ * command, and the server its prefix names is the one its .mcp.json declares and its plan_agent.js names.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -47,14 +53,46 @@ const KEPT = Object.freeze({
   'chat/opencode-plugin/agent-work-plan/index.js OPEN_AGENTS': "the agents supervise_open takes, in the plugin's entry, which OpenCode loads without the registry or the shared scripts; the plugin's tests compare it with its hooks' supervising.js AGENTS, which this part compares with the registry",
   'src/uninstall.js (unnamed)': "what run() gives for the work plan plugin of Codex, Claude Code and Antigravity, which it removes one by one, each in code of its own (fromCodex, fromClaude, fromAntigravity), and for the entry that starts the conversation host with no window: code, not facts",
 });
+/* The literals the scan for how the work plan's requests are made leaves, by file and the name they are given, each with
+   why it is not the registry's planCalls or planToolPrefix. */
+const PLAN_CALLS_KEPT = Object.freeze({
+  'chat/src/claude-workplan/injections.js id': "the id of the work plan's part in a Claude Code conversation's context, not the name of an MCP server",
+  'chat/src/ui/chat-panel.js EDIT_COMMAND_ENGINES': "the engines whose permission prompt can send back an edited command: a capability of the program's prompt, not how the plan's requests are made",
+});
 
-/* The text with its comments blanked out, the strings and template literals kept, each line where it was. */
+/* Where the regular expression literal that starts at `i` in `t` ends (past its flags), or -1 when the / there is not
+   one: a / starts one after nothing, an operator, an opening bracket, a comma, a semicolon or one of the words a value
+   follows, and not after a name, a number or a closing bracket, where it divides. */
+function regexEnd(t, i, before) {
+  const prev = before.trimEnd();
+  const last = prev.slice(-1);
+  if (prev && !/[(,=:[!&|?{};+\-*%<>~^]/.test(last) && !/(?:^|[^\w$])(?:return|typeof|case|in|of|delete|void|throw|new|yield|await)$/.test(prev)) return -1;
+  let j = i + 1, inClass = false;
+  for (; j < t.length && t[j] !== '\n'; j++) {
+    if (t[j] === '\\') { j++; continue; }
+    if (t[j] === '[') inClass = true;
+    else if (t[j] === ']') inClass = false;
+    else if (t[j] === '/' && !inClass) break;
+  }
+  if (j >= t.length || t[j] !== '/') return -1;
+  j++;
+  while (j < t.length && /[a-z]/i.test(t[j])) j++;
+  return j;
+}
+
+/* The text with its comments and regular expression literals blanked out, the strings and template literals kept, each
+   line where it was. A quote inside a regular expression would otherwise read as the start of a string. */
 function blankComments(t) {
   let out = '', i = 0;
   while (i < t.length) {
     const c = t[i], n = t[i + 1];
     if (c === '/' && n === '*') { const j = t.indexOf('*/', i + 2); const end = j < 0 ? t.length : j + 2; out += t.slice(i, end).replace(/[^\n]/g, ' '); i = end; continue; }
     if (c === '/' && n === '/') { let j = t.indexOf('\n', i); if (j < 0) j = t.length; out += ' '.repeat(j - i); i = j; continue; }
+    if (c === '/') {
+      const tail = out.slice(-40).trim() ? out.slice(-40) : out.trimEnd().slice(-40);
+      const j = regexEnd(t, i, tail);
+      if (j > 0) { out += ' '.repeat(j - i); i = j; continue; }
+    }
     if (c === '\'' || c === '"' || c === '`') { let j = i + 1; while (j < t.length && t[j] !== c) { if (t[j] === '\\') j++; j++; } out += t.slice(i, j + 1); i = j + 1; continue; }
     out += c; i++;
   }
@@ -123,6 +161,34 @@ function shapeOf(t, lit, { label, engineOf }) {
   const labels = Object.values(label).map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const described = parts.filter((p) => p.startsWith('{') && labels.some((l) => new RegExp(`\\blabel\\s*:\\s*'${l}'`).test(p))).length;
   return described >= 2 ? 'a list of engine descriptions' : '';
+}
+
+/*
+ * Why a literal says by itself how the work plan's requests are made, or '' when it does not: a string or template
+ * literal of the work plan's MCP server's name (work_plan) or one that starts with its prefix (work_plan_), which the
+ * registry's planToolPrefix gives, or a list of engines, any number of them, given a name about commands or tools, which
+ * its planCalls gives. The list of three engines or more the scan above finds too; this one also finds one of one or two.
+ */
+function planCallOf(t, lit, { engineOf }) {
+  if (lit.open === 'string') {
+    const body = t.slice(lit.start + 1, lit.end);
+    return /^work_plan(?:_|$)/.test(body) ? `the work plan's MCP server's name or prefix (${t.slice(lit.start, lit.end + 1)})` : '';
+  }
+  if (lit.open !== '[') return '';
+  const parts = entriesOf(t, lit);
+  const strs = parts.map(unquoted);
+  if (!parts.length || !parts.every((p, i) => strs[i] !== null && engineOf[strs[i]])) return '';
+  return /command|tool/i.test(nameOf(t, lit)) ? `a list of the engines that make the requests one way (${parts.join(', ')})` : '';
+}
+/* Every string and template literal of `t` (comments blanked) as { open: 'string', start, end }, `end` at its closing
+   quote. */
+function strings(t) {
+  const out = [];
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '\'' || c === '"' || c === '`') { const j = quoted(t, i); out.push({ open: 'string', start: i, end: j }); i = j; }
+  }
+  return out;
 }
 
 /* [{ at: 'file:line', key: 'file name', shape }] of the tables written out by engine in the JavaScript files `files`
@@ -239,6 +305,70 @@ module.exports = async ({ eq, ok, bad, note, root }) => {
       eq(literals(sample).map((lit) => [nameOf(sample, lit), shapeOf(sample, lit, known)]).filter(([, s]) => s),
         [['A', 'an object of display names by engine id'], ['B', 'an object between engine ids and source ids'], ['C', 'an object keyed by 3 engine ids'],
           ['D', 'a list of 3 engines'], ['E', 'a list of engine descriptions']], 'the scan finds each shape, and none in a comment or in a list of two');
+
+      /* How the work plan's requests are made, which the registry's planCalls and planToolPrefix give. */
+      const planCalls = [];
+      for (const f of files) {
+        const t = blankComments(fs.readFileSync(path.join(root, f), 'utf8'));
+        for (const lit of [...strings(t), ...literals(t)]) {
+          const shape = planCallOf(t, lit, known);
+          if (shape) planCalls.push({ at: `${f}:${t.slice(0, lit.start).split('\n').length}`, key: `${f} ${nameOf(t, lit) || '(unnamed)'}`, shape });
+        }
+      }
+      const strayCalls = planCalls.filter((h) => !PLAN_CALLS_KEPT[h.key]);
+      if (strayCalls.length) {
+        bad(`how the work plan's requests are made, written out outside src/engines/registry.js; read planCalls (callsByCommand()) or planToolPrefix (planToolPrefixOf()) there, or add it to PLAN_CALLS_KEPT with the reason: ${strayCalls.map((h) => `${h.at} ${h.key.split(' ')[1]} (${h.shape})`).join('; ')}`);
+      } else ok(`how the work plan's requests are made is written out nowhere outside the registry, in ${files.length} files (${planCalls.length} kept on purpose)`);
+      eq(Object.keys(PLAN_CALLS_KEPT).filter((k) => !planCalls.some((h) => h.key === k)), [], 'every literal PLAN_CALLS_KEPT names is still there');
+      const callSample = blankComments([
+        "const A = 'work_plan';",
+        "const B = `work_plan_${tool}`;",
+        "const C = Object.freeze(['claude']);",
+        "const D = new Set(['claude', 'antigravity']);",
+        "const E = ['claude'];",
+        "// const F = 'work_plan_set_title';",
+        "const G = `${prefix}set_title`;",
+        "const R = x ? /[`']/.test(y) : n / 2 / 3;",
+        "const H = 'work_plan_set_title';",
+      ].join('\n'));
+      eq([...strings(callSample), ...literals(callSample)].map((lit) => [nameOf(callSample, lit), planCallOf(callSample, lit, known)]).filter(([, s]) => s).map(([n]) => n).sort(),
+        ['A', 'B', 'H'], 'the scan finds the server\'s name and prefix written out, after a regular expression with a quote in it too, and none in a comment or made from the prefix');
+      const named = blankComments("const BY_COMMAND = Object.freeze(['claude']);\nconst TOOL_ENGINES = new Set(['claude', 'antigravity']);\nconst E = ['claude'];");
+      eq(literals(named).map((lit) => nameOf(named, lit) && planCallOf(named, lit, known)).filter(Boolean).length, 2,
+        'and a list of one or two engines named for commands or tools, but not one named otherwise');
+    }
+  }
+
+  /* ── How each engine's conversations make the work plan's requests, against its plugin ── */
+  {
+    eq(Object.fromEntries(ENGINES.map((d) => [d.id, [d.planCalls, d.planToolPrefix]])),
+      { claude: ['command', ''], codex: ['tool', 'work_plan_'], antigravity: ['command', ''], opencode: ['tool', ''] },
+      'Claude Code and Antigravity make the work plan\'s requests with a command, Codex and OpenCode with a tool, Codex\'s named after its MCP server');
+    eq([registry.callsByCommand('antigravity'), registry.callsByCommand('codex'), registry.callsByCommand('nope'), registry.planToolPrefixOf('codex'), registry.planToolPrefixOf('nope')],
+      [true, false, false, 'work_plan_', ''], 'callsByCommand() and planToolPrefixOf() read them, and say a tool and no prefix for what is no engine');
+    const given = () => ENGINES.map((d) => ({ ...d, sourceIds: [...d.sourceIds] }));
+    const fails = (change, msg, pattern) => {
+      const list = given();
+      change(list);
+      try { check(list); bad(`${msg}: the registry loaded`); } catch (e) { if (pattern.test(e.message)) ok(`${msg} (${e.message})`); else bad(`${msg}: ${e.message}`); }
+    };
+    fails((l) => { l[3].planCalls = 'mcp'; }, 'a planCalls other than command or tool does not load', /the planCalls of engine opencode is neither "command" nor "tool"/);
+    fails((l) => { l[1].planToolPrefix = 'work_plan'; }, 'nor a planToolPrefix that does not end with _', /the planToolPrefix of engine codex is not a lower-case name ending with _/);
+    fails((l) => { l[0].planToolPrefix = 'work_plan_'; }, 'nor one given to an engine that runs commands', /engine claude has a planToolPrefix, but its conversations do not call the plan's tools/);
+    for (const d of ENGINES) {
+      const dir = path.join(root, 'chat', `${d.id}-plugin`, 'agent-work-plan');
+      if (!fs.existsSync(dir)) { note(`no work plan plugin for ${d.label} in chat/${d.id}-plugin: how its requests are made was not compared with it`); continue; }
+      const scripts = fs.existsSync(path.join(dir, 'hooks', 'steward-relay.js'));
+      eq(scripts, d.planCalls === 'command', `${d.label}'s plugin ${d.planCalls === 'command' ? 'has the request scripts' : 'has none of the request scripts'} (hooks/steward-relay.js), as planCalls ${d.planCalls} says`);
+      if (!d.planToolPrefix) continue;
+      const server = d.planToolPrefix.slice(0, -1);
+      let declared = [];
+      try { declared = Object.keys(JSON.parse(fs.readFileSync(path.join(dir, '.mcp.json'), 'utf8')).mcpServers || {}); } catch (_) { declared = []; }
+      eq(declared.includes(server), true, `${d.label}'s plugin's .mcp.json declares the MCP server ${server} its planToolPrefix names (${declared.join(', ') || 'none'})`);
+      let agent = '';
+      try { agent = fs.readFileSync(path.join(dir, 'hooks', 'plan_agent.js'), 'utf8'); } catch (_) { agent = ''; }
+      const m = /\bconst MCP_SERVER = '([^']*)'/.exec(agent);
+      eq(m ? m[1] : null, server, `${d.label}'s plugin's plan_agent.js MCP_SERVER is the server its planToolPrefix names`);
     }
   }
 
