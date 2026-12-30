@@ -146,6 +146,19 @@ test('after the wait the newer window reinstalls its copy and keeps it; if the c
   newer.plan.dispose();
 });
 
+test('when the wait is over before the pass that began it ends, the newer window still reinstalls its copy after that pass', async () => {
+  const r = room();
+  const newer = windowOf(r, { build: NEW, backOffMs: [1, 3000] });
+  await newer.plan.sync();
+  await olderPutsBack(r);
+  await newer.plan.sync();
+  assert.equal(newer.waits().length, 1, 'it waits');
+  assert.equal(await until(() => newer.installs() === 2), true, 'the copy is reinstalled after the pass that began the wait');
+  await newer.plan.whenIdle();
+  assert.deepEqual([r.held(), stamp(r)], [r.ours, NEW]);
+  newer.plan.dispose();
+});
+
 test('with one build, a copy left by an earlier build is replaced at once, and two windows install it only once', async () => {
   const r = room();
   await olderPutsBack(r);
