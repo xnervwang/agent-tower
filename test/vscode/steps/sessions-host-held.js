@@ -48,8 +48,8 @@ module.exports = {
         'one held there that runs a turn and the one open in a tab here have no icon at their end, and the one open in another window keeps the window icon', drawn);
       const section = async () => {
         const b = await sl.locator('.sl-section[data-key="ungrouped"]').boundingBox().catch(() => null);
-        const side = await sidebarBox();
-        return b ? { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, side.y + side.height - b.y) } : side;
+        const side = await sidebarBox().boundingBox().catch(() => null);
+        return b && side ? { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, side.y + side.height - b.y) } : sidebarBox();
       };
       const rowsSaid = `Nothing going on (Codex), Claude Code, stopped and An OpenCode conversation each end in a small terminal icon (a box with a prompt and a line) just before their time, their titles not dimmed and no stripe at their start. Open in another window has the hollow blue stripe, a dimmed title and a window icon at its end; Fix the sessions page filter, open here, has the solid blue stripe; A Claude Code conversation, whose turn runs, has a green dot and no icon at its end.`;
       await look('sessions-host-held', { expect: `A close view of the UNGROUPED band and its rows in a dark theme. ${rowsSaid} Nothing covers the rows and no row is cut.` }, await section());
