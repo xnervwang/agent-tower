@@ -364,6 +364,20 @@ function shortOff(v) {
   return off;
 }
 
+/*
+ * The share of the left column of editor groups for the chat's group, to make its page `want` pixels high, after the
+ * share `part` made it `page` high, the groups then at `groups` ([x, y, width, height] each, left to right then top to
+ * bottom, the chat's first). The page is its group less the header over it, so the group is given the pixels the page
+ * lacks, out of the column's height. Scaling the share by `want` over `page` would scale that header too, and with the
+ * column cut into whole pixels it can send the page back and forth past `want` without ever coming within a pixel.
+ */
+function groupShare(part, want, page, groups) {
+  const column = Array.isArray(groups) && groups.length ? groups.filter((b) => Math.abs(b[0] - groups[0][0]) < 1) : [];
+  const high = column.reduce((s, b) => s + b[3], 0);
+  const next = high > 0 ? (column[0][3] + want - page) / high : part * want / page;
+  return Math.min(0.98, Math.max(0.05, next));
+}
+
 /* How a look's colours, sizes and boxes differ from the Claude Code panel's, as lines; none when they do not. */
 function lookOff(v, which) {
   if (!v || !v.name || !v.head || !v.row || !v.row.title || !v.row.meta || !v.list || !v.welcome || v.rows.length < 2) return ['no wordmark, or no Recent sessions with two rows'];
@@ -963,20 +977,21 @@ async function run(t) {
       /* The editor groups' boxes in the workbench, left to right then top to bottom. */
       const groupBoxes = () => page.evaluate(() => [...document.querySelectorAll('#workbench\\.parts\\.editor .editor-group-container')]
         .map((g) => g.getBoundingClientRect()).sort((a, b) => a.x - b.x || a.y - b.y).map((r) => [r.x, r.y, r.width, r.height])).catch(() => null);
-      /* The chat's group `wantW` by `wantH` pixels of page, the share of the editor area for each set again from what it took.
-         `tried` gets each try's shares, the page's width and height and the groups' boxes, for the check to show when no
-         try comes close enough. */
+      /* The chat's group `wantW` by `wantH` pixels of page, the share of the editor area for each set again from what it
+         took, its height's from the groups' pixels (groupShare). `tried` gets each try's shares, the page's width and
+         height and the groups' boxes, for the check to show when no try comes close enough. */
       const fit = async (wantW, wantH, tried) => {
         let left = await share(wantW), part = Math.min(0.95, wantH / 900);
         for (let tries = 0; tries < 10; tries++) {
           await split(left, part);
           const g = await pageOf(id);
           const d = g ? await until(() => g.evaluate(() => [document.documentElement.clientWidth, window.innerHeight]).catch(() => null), 5000) : null;
-          tried.push({ left: Math.round(left * 1e4) / 1e4, part: Math.round(part * 1e4) / 1e4, page: d, groups: await groupBoxes() });
+          const groups = await groupBoxes();
+          tried.push({ left: Math.round(left * 1e4) / 1e4, part: Math.round(part * 1e4) / 1e4, page: d, groups });
           if (!d) return null;
           if (Math.abs(d[0] - wantW) <= LOOK_SLACK && Math.abs(d[1] - wantH) <= 1) return g;
           left = Math.min(0.8, Math.max(0.1, left * wantW / d[0]));
-          part = Math.min(0.98, Math.max(0.05, part * wantH / d[1]));
+          part = groupShare(part, wantH, d[1], groups);
         }
         return null;
       };
@@ -1207,4 +1222,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, settings, WANT, panelInks, panelShortLayout };
+module.exports = { run, settings, WANT, panelInks, panelShortLayout, groupShare };
