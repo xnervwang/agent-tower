@@ -27,8 +27,17 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const loop = ['-c', 'while :; do sleep 0.1; done'];
   /* A process that has ended, whose number a stamp names as a host that is gone. */
   const deadPid = cp.spawnSync('true').pid;
+  const exited = (c) => c.exitCode !== null || !!c.signalCode;
+  /* Waits for `children`, asked to stop, to exit; one that has not by then is killed with the process group it leads
+     (runner.js), and waited for until its process is gone, so that neither it nor its runner, which leaves once its
+     programs have, runs on after the check. */
+  const settle = async (children) => {
+    if (await until(() => children.every(exited), 30000)) return;
+    for (const c of children) if (!exited(c) && c.pid > 0) { try { process.kill(-c.pid, 'SIGKILL'); } catch (_) { /* gone */ } }
+    await until(() => children.every((c) => !(c.pid > 0) || gone(c.pid)), 10000);
+  };
   /* Ends the programs a check took on, and waits for each. */
-  const end = async (children) => { for (const c of children) { try { c.stop(300); } catch (_) { /* gone */ } } await until(() => children.every((c) => c.exitCode !== null || !!c.signalCode), 8000); };
+  const end = async (children) => { for (const c of children) { try { c.stop(300); } catch (_) { /* gone */ } } await settle(children); };
 
   /* ── The writer stamp, a stop, and a signal ── */
   {
@@ -50,7 +59,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     eq([readCp(rd, b), b.checkpoint({ engine: 'check', again: true }), readCp(rd, b)], [null, false, null], 'killing it with SIGTERM removes its checkpoint, and none is written after');
     a.stop(300);
     eq([readCp(rd, a), a.checkpoint({ engine: 'check', n: 3 })], [null, false], 'a program asked to stop has its checkpoint removed, and checkpoint() is false from then on');
-    await until(() => (a.exitCode !== null || !!a.signalCode) && (b.exitCode !== null || !!b.signalCode), 8000);
+    await settle([a, b]);
   }
 
   /* ── Handed over or not, and a writer that still runs ── */
