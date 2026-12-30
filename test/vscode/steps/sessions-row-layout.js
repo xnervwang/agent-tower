@@ -66,15 +66,16 @@ module.exports = {
         const box = (e, name) => { const b = e.getBoundingClientRect(); return { name, l: b.left, r: b.right, t: b.top, b: b.bottom }; };
         return [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].filter(shown).map((r) => {
           const line = r.querySelector('.sl-name').getBoundingClientRect();
+          /* On the row's own line: a part its box wrapped onto the line under it is out of view, left out whole. */
           const on = (e) => { const b = e.getBoundingClientRect(); return b.top < line.bottom - 0.5 && b.bottom > line.top + 0.5; };
-          const one = (sel, name) => { const e = r.querySelector(sel); return shown(e) ? box(e, name) : null; };
+          const one = (sel, name) => { const e = r.querySelector(sel); return shown(e) && on(e) ? box(e, name) : null; };
           const marks = [...r.querySelectorAll('.sl-marks > *')].filter((m) => shown(m) && on(m)).map((m) => box(m, `mark "${m.textContent}"`));
           const ends = { away: one('.sl-away svg', 'window or terminal icon'), pin: one('.sl-pinned svg', 'pin'), mail: one('.sl-mail svg', 'bell'),
             time: one('.sl-time', 'time'), needs: one('.sl-needs', 'Needs input') };
           const parts = [one('.sl-logo', 'icon'), one('.sl-alarm', 'alarm clock'), one('.sl-title', 'title'), ...marks, one('.sl-procs', 'processes'),
             ends.away, ends.pin, ends.mail, ends.time, ends.needs].filter(Boolean);
           const title = r.querySelector('.sl-title'), text = r.querySelector('.sl-title-main') || title, time = r.querySelector('.sl-time');
-          return { title: title.textContent, row: box(r, 'row'), parts, ends, timeWhole: shown(time) ? time.scrollWidth <= time.clientWidth + 1 : null,
+          return { title: title.textContent, row: box(r, 'row'), parts, ends, timeWhole: shown(time) && on(time) ? time.scrollWidth <= time.clientWidth + 1 : null,
             titleCut: text.scrollWidth > text.clientWidth + 1 };
         });
       });
@@ -115,7 +116,9 @@ module.exports = {
           const rows = await measure();
           const narrow = name === 'narrow';
           const bad = faults(rows, narrow);
-          const marks = narrow ? slMarkFaults(await slMarkStates()) : [];
+          /* A badge cut, one left out though it fitted, or a title cut short beside room left unused; the count of
+             processes, words rather than an icon, may end in an ellipsis at the narrowest, as the row has it. */
+          const marks = narrow ? (await slMarkStates()).filter((s) => s.badges.some((b) => b[1] === 'cut') || s.outFor === false || (s.titleCut && s.unused > 1)) : [];
           console.log(`  layout ${themeName} ${name} ${await widthNow()}px: ${JSON.stringify(rows.filter((x) => all.includes(x.title) || x.ends.away).map((x) => [x.title.slice(0, 24),
             ...['away', 'pin', 'mail', 'time', 'needs'].map((k) => (x.ends[k] ? Math.round(x.ends[k].r) : '-'))]))}`);
           check(!bad.length && !marks.length, `${themeName}, ${name} side bar: no part of a row overlaps another or reaches past the row, each kind of icon at the rows' end stands in one column, each row shows its time whole or Needs input${narrow ? ', and the long title is cut short while every badge on its line is whole' : ''}`,

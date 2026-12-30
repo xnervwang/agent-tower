@@ -126,7 +126,32 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-pinned svg.sl-icon { width: 14px; height: 14px; }
 .sl-pinned svg.sl-icon path:nth-child(2) { fill: currentColor; }
 .sl-act[data-act="unpin"] { color: var(--vscode-charts-purple, #b180d7); }
-.sl-meta { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
+/* The row's end, laid out from the right: its buttons while it is hovered, the time or Needs input (.sl-end), the bell,
+   the pin, and the window or terminal icon. In a row too narrow for all of them beside the shortest title, the box
+   wraps from its right, so those farthest from the time go first, each one whole, onto a second line out of view, as
+   the marks after the title do; its first line is as tall as the row, and the time or Needs input always stays. Its
+   ::before, which sets that height, takes no room: its margin takes back the gap after it. */
+.sl-meta {
+  display: flex; flex: 0 1 auto; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; align-content: flex-start; align-self: stretch;
+  overflow: visible clip; gap: 4px; margin-left: auto;
+}
+.sl-meta::before { content: ''; order: -1; height: 100%; margin-left: -4px; }
+.sl-meta > .sl-actions { order: 0; }
+.sl-meta > .sl-end { order: 1; }
+.sl-meta > .sl-mail { order: 2; }
+.sl-meta > .sl-pinned { order: 3; }
+.sl-meta > .sl-away { order: 4; }
+/* The time and Needs input share one place, as wide as the one that shows. While a row with an icon at its end waits
+   for you, every row with one there keeps the room of Needs input in that place, the pill there but not drawn, so that
+   the icons before it stand in the same columns on every row (sl-end-needs, set by the page). */
+.sl-end { display: inline-grid; align-items: center; justify-items: end; }
+.sl-end > * { grid-area: 1 / 1; }
+.sl-end-needs .sl-row:not(:hover):not(.sl-hl):is(:not(.sl-needs-input), .sl-current):is(:not([data-away=""]), [data-pinned="1"], [data-unread="1"]) .sl-needs {
+  display: inline-block; visibility: hidden;
+}
+/* While a row with a window or terminal icon is pinned, every row with such an icon keeps the room of the pin, so that
+   the icons stand in one column (sl-away-pinned, set by the page). */
+.sl-away-pinned .sl-row:not([data-away=""]) .sl-pinned.sl-hidden { display: flex !important; visibility: hidden; }
 /* The time keeps the width of its longest form (11mo) and sits at the right, so the pin and the envelope before it stay
    in one column whatever the time says. In Recently closed the word "closed" before it adds the same width to every
    row. */

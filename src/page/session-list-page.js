@@ -580,6 +580,11 @@ function noteParts(text) {
     for (const se of [account, ...sectionEls.values()]) se.classList.toggle('sl-open', !ui.collapsed[se.dataset.key]);
     root.classList.toggle('sl-away-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.away && row.unread)));
     root.classList.toggle('sl-pinned-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.pinned && row.unread)));
+    /* So that the icons at the rows' end stand in columns (session-row.css): rows with a window or terminal icon keep the
+       pin's room while one of them is pinned, and rows with an icon there keep the room of Needs input while one of them
+       waits for you. */
+    root.classList.toggle('sl-away-pinned', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.away && row.pinned)));
+    root.classList.toggle('sl-end-needs', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.needs && (row.away || row.pinned || row.unread))));
     filter();
     front();
     selection = new Set([...selection].filter((k) => rowsOf(k).length));

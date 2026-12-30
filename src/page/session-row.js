@@ -192,7 +192,10 @@
         box.appendChild(b);
         parts[act === 'unarchive' ? 'restore' : act] = b;
       }
-      meta.append(away, pinned, mail, time, needs, box);
+      /* The time and Needs input share one place at the row's end (session-row.css .sl-end). */
+      const end = el('span', 'sl-end');
+      end.append(time, needs);
+      meta.append(away, pinned, mail, end, box);
       r.append(stripe, logo, name, procs, meta);
       r._p = parts;
       r._sig = '';
@@ -250,6 +253,7 @@
       }
       if (row.project) { const p = el('span', 'sl-badge sl-project', row.project); p.title = `Belongs to ${row.project}, which is not this window's project`; marks.push(p); }
       r._p.marks.replaceChildren(...marks);
+      r.dataset.unread = row.unread ? '1' : '';
       if (!!row.unread !== !!r._p.mail.firstChild) {
         if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
         else r._p.mail.replaceChildren();
