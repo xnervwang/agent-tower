@@ -76,11 +76,12 @@ function stepped(model, dir, { front = model ? model.front : '', skip = null } =
 
 /*
  * `host` is { vscode, context, registry, say, trusted(), shared(name), planOf(sourceId, sessionId), waits(),
- * openElsewhere(target), sendHome(target), newDefault(), lookForAgents(), resources, viewFailed(id, error) } from
- * src/views.js; `planOf` gives { plan }, and `waits`, `openElsewhere`, `sendHome`, `newDefault` and `lookForAgents` become
- * the list's `waits`, `open`, `sendHome`, `newDefault` and `lookForAgents` (src/session-list.js), and `resources`
- * (src/resources.js) its own. `viewFailed` hears of the count view failing to be made, which leaves the list without
- * the count on the activity bar (src/view-check.js).
+ * openElsewhere(target), sendHome(target), newDefault(), lookForAgents(), resources, swept(data), viewFailed(id, error) }
+ * from src/views.js; `planOf` gives { plan }, and `waits`, `openElsewhere`, `sendHome`, `newDefault`, `lookForAgents` and
+ * `swept` become the list's `waits`, `open`, `sendHome`, `newDefault`, `lookForAgents` and `swept` (src/session-list.js),
+ * and `resources` (src/resources.js) its own. `viewFailed` hears of the count view failing to be made, which leaves the
+ * list without the count on the activity bar (src/view-check.js). showArchived() of what this returns brings the list
+ * into view with its Archived sessions open, for the notification of what the list archived on its own.
  */
 function startSessionList(host, opts = {}) {
   const { vscode, context, registry, say } = host;
@@ -115,6 +116,7 @@ function startSessionList(host, opts = {}) {
     storageDir: context.storageUri && context.storageUri.scheme === 'file' ? context.storageUri.fsPath : '',
     asksOf, waits: host.waits, open: host.openElsewhere, sendHome: host.sendHome, shared: host.shared, closed: () => setClosed(true),
     stewards: host.stewards, depCounts: host.depCounts, alarmed: host.alarmed, alarmWords: host.alarmWords, language: () => vscode.env.language, newDefault: host.newDefault, lookForAgents: host.lookForAgents, resources: host.resources,
+    swept: host.swept,
   }, opts.list || {});
   /* A conversation in the agent and place the New bar would use, started here rather than by the page (newSession
      below). Temporary while the bar's hourglass is on, as from the page. */
@@ -238,6 +240,7 @@ function startSessionList(host, opts = {}) {
 
   return {
     list, view, commands,
+    showArchived: async () => { view.showSection('archived'); if (!view.visible) await reveal(); },
     attach: () => list.schedule(),
     detach: (entry) => list.detach(entry),
     statusLines: () => {
