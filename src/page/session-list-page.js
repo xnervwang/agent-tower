@@ -595,8 +595,12 @@ function noteParts(text) {
     root.classList.toggle('sl-pinned-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.pinned && row.unread)));
     filter();
     front();
+    /* Its last row shown, then its header, each brought in with the block nearest: the header ends at the top of the list
+       with as many of the rows as fit under it. */
     if (asked) {
-      sectionEls.get(asked.key)._p.head.scrollIntoView({ block: 'start' });
+      const se = sectionEls.get(asked.key), shownRows = [...se._p.list.children].filter((r) => !r.classList.contains('sl-hidden'));
+      if (shownRows.length) shownRows[shownRows.length - 1].scrollIntoView({ block: 'nearest' });
+      se._p.head.scrollIntoView({ block: 'nearest' });
       send({ kind: 'sectionShown', token: asked.token });
     }
     selection = new Set([...selection].filter((k) => rowsOf(k).length));

@@ -216,7 +216,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       search: '', searchOpen: false }, 'the section opens, and the filter and the search that would hide its rows go off; the agents hidden stay hidden');
     const src = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     eq([/const ask = model\.showSection;/.test(src), /Object\.assign\(ui, showingSection\(ui, asked\.key\)\); keep\(\);/.test(src),
-      /sectionEls\.get\(asked\.key\)\._p\.head\.scrollIntoView\(\{ block: 'start' \}\);\s*send\(\{ kind: 'sectionShown', token: asked\.token \}\);/.test(src)],
+      /se\._p\.head\.scrollIntoView\(\{ block: 'nearest' \}\);\s*send\(\{ kind: 'sectionShown', token: asked\.token \}\);/.test(src)],
     [true, true, true], 'the page does so once for each request the model carries, scrolls to the section and says it did');
   });
 
