@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 2.26.4 - 2026-12-30
+
+### Changes
+
+- The temporary conversation button in each editor's title bar now shows just an hourglass, like the one in the **Conversations** sidebar.
 
 ### Fixes
 
-- When two conversations have changed files in the same git working tree within the past hour, the notice to a conversation's supervisor lists the files each changed; a file created in or deleted from an untracked folder now appears with its own path instead of the folder's. For both the notice and the mark in the Supervisor panel, Agent Tower now compares each file's content with what it last read in that working tree before the turn began and does not count the file as changed if the content matches. Previously, a file counted if its modification time fell within a turn, even if it was only touched or rewritten with the same content. Because git lists an untracked folder as one entry, Agent Tower used the folder's own modification time, which changes when anything inside is created, deleted or renamed. Two conversations could trigger a notice just by starting a command-line tool that created and deleted a temporary file there, even when neither left any changes.
+- Supervisors no longer see a notice or a mark in the **Supervisor** panel when two conversations touch files in the same working tree without changing them or when a command-line tool cleans up its temporary file in an untracked folder. Created and deleted files there appear under their own paths, except in folders over 1,000 files or 16 MB.
 
 ## 2.26.3 - 2026-12-30
 
