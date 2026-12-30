@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.26.3 - 2026-12-30
+
+### Fixes
+
+- For Codex conversations, when a window running an older Agent Tower version replaces the plugin all VS Code windows share to run Agent Tower's work plan, a newer window waits before reinstalling its copy. If its plugin check outlasts the wait, the window reinstalls its copy as soon as the check finishes; it used to skip the reinstall and leave Codex on the older copy until a later check.
+
 ## 2.26.2 - 2026-12-30
 
 ### Fixes
