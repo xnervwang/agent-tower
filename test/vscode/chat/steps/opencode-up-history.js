@@ -7,5 +7,5 @@ module.exports = {
   order: 3540,
   needs: [],
   runs: ['fake'],
-  run: ({ page, call, check, shot, until, sleep, p, root }) => require('../lib/up-history').run({ page, call, check, shot, until, sleep, folder: p.folder, root }, 'opencode'),
+  run: ({ page, call, ext, check, shot, until, sleep, w, p, root }) => require('../lib/up-history').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root }, 'opencode'),
 };
