@@ -36,15 +36,22 @@
  *   record(kind, text, folder)  keeps a message typed in a conversation of `kind` working in `folder`
  *   recordEvent(kind, ev, folder)  the same for a conversation's event, when it is a message the user typed
  *   list(kind, folder)          Promise of the texts a page of `kind` in `folder` goes through, oldest first
- *   flush()                     writes what was recorded since the last write; Promise
+ *   flush({ closing? })         writes what was recorded since the last write; Promise. As the window closes VS Code
+ *                               has already stopped taking what the extension writes to its global state, so with
+ *                               `closing`, a file's path (src/host/closing-writes.js), those messages are also written
+ *                               there at once
  *   writes()                    how many times the global state has been written
  * `memo` is the global state, or null to keep nothing; `file` the path of OpenCode's prompt history (openCodeFile()).
+ *
+ * foldClosingPrompts(memo, dir), as a window opens, puts into the global state the messages such files in `dir` hold
+ * that it does not hold, after what it holds, as flush() would have; every such file is taken out. Promise.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const brand = require('../brand');
 const { realPath } = require('../../../src/folders');
+const { keepClosing, takeClosing } = require('./closing-writes');
 const KEYS = Object.freeze({ claude: `${brand.prefix}.claudePromptHistory`, opencode: `${brand.prefix}.openCodePromptHistory`,
   codex: `${brand.prefix}.codexPromptRecall` });
 const OLD_KEYS = Object.freeze({ codex: `${brand.prefix}.codexPromptHistory` });
@@ -212,11 +219,13 @@ function createPromptRecall({ memo = null, file = openCodeFile(), timers = { set
     return reading;
   }
 
-  function flush() {
+  function flush({ closing = '' } = {}) {
     if (timer) { timers.clearTimeout(timer); timer = null; }
     const writes = [];
+    const waiting = {};
     for (const kind of Object.keys(pending)) {
       if (!pending[kind].length) continue;
+      waiting[kind] = pending[kind];
       const before = read(kind);
       const next = pending[kind].reduce((l, e) => withEntry(kind, l, e), before);
       sent[kind] = { entries: [...sent[kind].entries, ...pending[kind]], at: now() };
@@ -224,6 +233,7 @@ function createPromptRecall({ memo = null, file = openCodeFile(), timers = { set
       if (!memo || typeof memo.update !== 'function' || JSON.stringify(next) === JSON.stringify(before)) continue;
       writes.push(write(KEYS[kind], next));
     }
+    if (closing && memo && Object.keys(waiting).length) keepClosing(closing, { pending: waiting });
     return Promise.all(writes).then(() => undefined);
   }
 
@@ -260,4 +270,22 @@ function createPromptRecall({ memo = null, file = openCodeFile(), timers = { set
   };
 }
 
-module.exports = { createPromptRecall, openCodeFile, openCodePrompts, promptOf, withEntry, typed, ownWords, KEYS, OLD_KEYS, MAX, SHOWN, FLUSH_MS, SENT_MS, OPENCODE_KEPT, TAIL };
+function foldClosingPrompts(memo, dir) {
+  if (!memo || typeof memo.get !== 'function' || typeof memo.update !== 'function' || !dir) return Promise.resolve();
+  const writes = [];
+  for (const d of takeClosing(dir)) {
+    const kept = d.pending && typeof d.pending === 'object' ? d.pending : {};
+    for (const kind of Object.keys(KEYS)) {
+      const entries = (Array.isArray(kept[kind]) ? kept[kind] : []).map((e) => entryOf(kind, e)).filter(Boolean);
+      if (!entries.length) continue;
+      let held = [];
+      try { const v = memo.get(KEYS[kind], []); held = (Array.isArray(v) ? v : []).map((x) => entryOf(kind, x)).filter(Boolean); } catch (_) { held = []; }
+      const missing = entries.filter((e) => !held.some((x) => same(kind, x, e)));
+      if (!missing.length) continue;
+      try { writes.push(Promise.resolve(memo.update(KEYS[kind], missing.reduce((l, e) => withEntry(kind, l, e), held))).catch(() => {})); } catch (_) { /* not kept */ }
+    }
+  }
+  return Promise.all(writes).then(() => undefined);
+}
+
+module.exports = { createPromptRecall, foldClosingPrompts, openCodeFile, openCodePrompts, promptOf, withEntry, typed, ownWords, KEYS, OLD_KEYS, MAX, SHOWN, FLUSH_MS, SENT_MS, OPENCODE_KEPT, TAIL };
