@@ -14,6 +14,8 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
 .sl-row {
   position: relative; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 8px; box-sizing: border-box; border-radius: 6px;
   cursor: pointer; min-width: 0; outline: none;
+  /* Its width decides how much its end may keep for alignment (the narrow row, at the end of this file). */
+  container-type: inline-size;
 }
 .sl-row:hover, .sl-row.sl-hl { --sl-row-bg: var(--vscode-list-hoverBackground); background: var(--sl-row-bg); }
 .sl-row.sl-current { --sl-row-bg: color-mix(in srgb, var(--sl-here) 24%, transparent); background: var(--sl-row-bg); }
@@ -191,3 +193,15 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-act:hover { background: var(--vscode-toolbar-hoverBackground); }
 .sl-mark { background: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, .33)); color: inherit; border-radius: 2px; }
 .sl-editing { outline: 1px solid var(--vscode-focusBorder); border-radius: 3px; padding: 0 2px; min-width: 20px; cursor: text; user-select: text; text-overflow: clip; }
+/* A narrow row, as in the side bar at its narrowest: what it shows comes before keeping the columns. Its end keeps no
+   room for Needs input, and a row that waits for you shows its time there, its red dot saying it waits, since the pill
+   would push the time past the row's edge; the title gives way down to a letter, so that the icons at the end fit
+   beside it. Those that still do not fit go whole, farthest from the time first (.sl-meta). */
+@container (max-width: 259px) {
+  .sl-title { flex-basis: 1.5em; min-width: 1.5em; }
+  .sl-name { min-width: 1.5em; }
+  .sl-name:has(> .sl-alarm:not([hidden])) { min-width: calc(1.5em + 20px); }
+  .sl-end-needs .sl-row:not(:hover):not(.sl-hl):is(:not(.sl-needs-input), .sl-current):is(:not([data-away=""]), [data-pinned="1"], [data-unread="1"]) .sl-needs { display: none; }
+  .sl-row.sl-needs-input:not(.sl-current) .sl-needs { display: none; }
+  .sl-row.sl-needs-input:not(.sl-current):not(:hover):not(.sl-hl) .sl-time { display: inline; }
+}
