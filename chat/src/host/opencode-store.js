@@ -29,6 +29,7 @@
  */
 const os = require('os');
 const path = require('path');
+const longDialog = require('../../../src/long-dialog');
 
 const COMMANDS = Object.freeze([
   { name: 'mcp', description: 'List and add MCP servers', icon: 'server', two: true },
@@ -171,8 +172,9 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
       const chosen = await pick({ title: `Permission rules saved for ${scope}`, placeholder: 'Allow in this project saved these. Pick one to remove it; OpenCode then asks again.', items });
       if (!chosen) return true;
       const r = chosen.item.rule;
-      const sure = await w.showWarningMessage(`Remove the rule "${r.action}: ${r.resource}"?`,
-        { modal: true, detail: `It allows this in ${scope}. Once it is removed, OpenCode asks before doing it again, in the conversations open now too.` }, 'Remove');
+      /* A rule is a command or a path of any length: the dialog keeps what fits on the screen (src/long-dialog.js). */
+      const sure = await longDialog.ask(vscode, { message: `Remove the rule "${r.action}: ${r.resource}"?`,
+        detail: `It allows this in ${scope}. Once it is removed, OpenCode asks before doing it again, in the conversations open now too.`, buttons: ['Remove'] });
       if (sure !== 'Remove') continue;
       try { await read('removePermission', { id: r.id }); } catch (e) { fail('The rule could not be removed', e); return false; }
       note(`Removed the permission rule "${r.action}: ${r.resource}". OpenCode asks again before doing that.`);

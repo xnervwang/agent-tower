@@ -121,6 +121,7 @@ const approvalPart = require('./approval');
 const { langOf } = require('./text');
 const historyPart = require('./history');
 const noticeTime = require('../notice-time');
+const longDialog = require('../long-dialog');
 const { withoutMarks } = require('../title-marks');
 const { targetsOf, byCommandOf, COMMAND_WORDS } = require('./alarms');
 
@@ -293,8 +294,8 @@ function create(deps) {
     const command = !!task && task.kind === 'command';
     const fresh = command && !!task.target && task.target.kind === 'new';
     const name = `"${String((task && task.name) || 'This task')}"`;
-    const pick = await vscode.window.showWarningMessage(fresh ? `${name} wakes new conversations that run without asking` : command ? `${name} wakes a conversation that runs without asking`
-      : `${name} runs its conversations without asking`, { modal: true, detail: fresh ? WAKE_NEW_UNASKED_TEXT : command ? WAKE_UNASKED_TEXT : UNASKED_TEXT }, command ? 'Save Anyway' : yes);
+    const pick = await longDialog.ask(vscode, { message: fresh ? `${name} wakes new conversations that run without asking` : command ? `${name} wakes a conversation that runs without asking`
+      : `${name} runs its conversations without asking`, detail: fresh ? WAKE_NEW_UNASKED_TEXT : command ? WAKE_UNASKED_TEXT : UNASKED_TEXT, buttons: [command ? 'Save Anyway' : yes] });
     if (command) return pick === 'Save Anyway';
     return pick === yes;
   };
@@ -674,10 +675,10 @@ function create(deps) {
       const command = item.task.kind === 'command';
       /* A command that wakes a new conversation each time says what becomes of those as well. */
       const theirs = temp ? ` ${TEMP_GONE_TEXT}` : starts ? ` ${ARCHIVED_TEXT}` : '';
-      const pick = await vscode.window.showWarningMessage(`Delete the scheduled task ${name}?`, { modal: true,
+      const pick = await longDialog.ask(vscode, { message: `Delete the scheduled task ${name}?`,
         detail: command ? `${COMMAND_DELETE_TEXT}${theirs}${item.running === true ? ` ${COMMAND_RUNNING_TEXT}` : ''}`
           : temp ? TEMP_DELETE_TEXT : starts ? `It stops running. ${ARCHIVED_TEXT}`
-            : 'It stops running. Its conversation stays as it is.' }, yes);
+            : 'It stops running. Its conversation stays as it is.', buttons: [yes] });
       if (pick !== yes) return;
       r = await ask().remove(item.task.id);
     } else if (a === 'run') r = await ask().runNow(item.task.id);
@@ -688,7 +689,7 @@ function create(deps) {
       const st = item.state || {};
       if (item.task.target && item.task.target.kind === 'new' && st.pausedReason === 'permission-widened') {
         const yes = 'Resume';
-        const pick = await vscode.window.showWarningMessage(`Resume ${name}?`, { modal: true, detail: `Its last new conversation started with more allowed without asking than before. ${item.task.kind === 'command' ? WAKE_NEW_UNASKED_TEXT : UNASKED_TEXT}` }, yes);
+        const pick = await longDialog.ask(vscode, { message: `Resume ${name}?`, detail: `Its last new conversation started with more allowed without asking than before. ${item.task.kind === 'command' ? WAKE_NEW_UNASKED_TEXT : UNASKED_TEXT}`, buttons: [yes] });
         if (pick !== yes) return;
         const u = await ask().update(item.task.id, item.task.revision, { permission: { recorded: '', unasked: true } });
         if (u && u.refused) { noticeTime.warning(vscode, `${name} was not resumed: ${require('./words').reasonText(u.refused)}.`); await refresh(); return; }
@@ -784,7 +785,8 @@ function create(deps) {
       if (facts.error) { noticeTime.warning(vscode, `${name} cannot be approved now: ${require('./words').reasonText(facts.error)}.`); return; }
       const extra = [...(facts.script ? ['Show Script'] : []), ...(facts.changes.length ? ['Show Changes'] : [])];
       const title = facts.again ? `Approve the scheduled task ${name} again? Its script changed.` : `Approve the scheduled task ${name}?`;
-      const pick = await vscode.window.showWarningMessage(title, { modal: true, detail: approvalText(item, facts) }, 'Approve', ...extra);
+      /* Its whole text, kept to what fits on the screen, opens with Show Details (src/long-dialog.js). */
+      const pick = await longDialog.ask(vscode, { message: title, detail: approvalText(item, facts), buttons: ['Approve', ...extra] });
       if (pick === 'Show Script') { await openText(require('path').basename(String((v.program && v.program.script) || 'script')), facts.script); continue; }
       if (pick === 'Show Changes') { await openText('changes.diff', facts.changes.join('\n'), 'diff'); continue; }
       if (pick !== 'Approve') return;
@@ -802,10 +804,11 @@ function create(deps) {
     if (approve && item.task.kind === 'command') { await decideCommand(item, name); await refresh(); return; }
     const yes = approve ? 'Approve' : 'Reject';
     /* A task whose new conversations run every tool without asking is approved from a warning, which says so first. */
-    const shown = approve && viewPart.unaskedWarning(item.task) ? 'showWarningMessage' : 'showInformationMessage';
-    const pick = approve
-      ? await vscode.window[shown](`Approve the scheduled task ${name}?`, { modal: true, detail: approvalText(item) }, yes)
-      : await vscode.window.showWarningMessage(`Reject the scheduled task ${name}?`, { modal: true, detail: 'It will not run. The conversation that asked for it is not told.' }, yes);
+    const kind = approve && viewPart.unaskedWarning(item.task) ? 'warning' : approve ? 'info' : 'warning';
+    /* The prompt can be of any length: the dialog keeps what fits on the screen, and Show Details opens the rest
+       (src/long-dialog.js). */
+    const pick = await longDialog.ask(vscode, approve ? { kind, message: `Approve the scheduled task ${name}?`, detail: approvalText(item), buttons: [yes] }
+      : { kind, message: `Reject the scheduled task ${name}?`, detail: 'It will not run. The conversation that asked for it is not told.', buttons: [yes] });
     if (pick !== yes) return;
     const r = await (approve ? ask().approve(item.task.id, item.task.revision) : ask().reject(item.task.id, item.task.revision));
     const failed = !r ? 'no answer' : r.conflict !== undefined ? 'it changed after the list was read; look at it again'

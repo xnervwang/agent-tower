@@ -22,6 +22,7 @@
  */
 const brand = require('../brand');
 const noticeTime = require('../../../src/notice-time');
+const longDialog = require('../../../src/long-dialog');
 
 const SECRET_KEY = `${brand.prefix}.bedrock.apiKey`;
 const OPENCODE_PROVIDER = 'opencode';
@@ -167,7 +168,8 @@ function createProviderConfig({ vscode, secrets, restart, log = () => {}, baseEn
     const how = 'How to fix';
     const say = d.level === 'error' ? vscode.window.showErrorMessage : d.level === 'warning' ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
     const pick = await say(d.text, ...(d.detail ? [how] : []));
-    if (pick === how) await vscode.window.showInformationMessage(d.text, { modal: true, detail: d.detail });
+    /* `d.text` can hold Amazon Bedrock's own error: the dialog keeps what fits on the screen (src/long-dialog.js). */
+    if (pick === how) await longDialog.ask(vscode, { kind: 'info', message: d.text, detail: d.detail });
   }
 
   return {

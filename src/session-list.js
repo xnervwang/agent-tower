@@ -70,6 +70,7 @@ const processLines = require('./process-lines');
 const { sharedHome, writeAtomic } = require('./files');
 const { withoutMarks } = require('./title-marks');
 const noticeTime = require('./notice-time');
+const longDialog = require('./long-dialog');
 const supervisorLabel = require('./supervisor-label');
 const { createTempRetry, waitText } = require('./temp-retry');
 const tempWords = require('./temp-words');
@@ -1746,8 +1747,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (blocked.length) lines2.push('', ...blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`));
       let pick;
       try {
-        pick = await vscode.window.showWarningMessage(one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
-          { modal: true, detail: lines2.join('\n') }, 'Delete');
+        /* A line for each conversation: the dialog keeps what fits on the screen (src/long-dialog.js). */
+        pick = await longDialog.ask(vscode, { message: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`, detail: lines2.join('\n'), buttons: ['Delete'] });
       } catch (_) { pick = undefined; }
       if (pick !== 'Delete') return 'cancelled';
     }
@@ -1828,7 +1829,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     let pick;
     try {
       /* Keep comes first, as the button Enter presses: messages discarded cannot be had back. */
-      pick = await vscode.window.showWarningMessage(`Stop ${quoted(r)}?`, { modal: true, detail: detail.join('\n') }, ...(n ? [KEEP_HELD, DISCARD_HELD] : ['Stop']));
+      pick = await longDialog.ask(vscode, { message: `Stop ${quoted(r)}?`, detail: detail.join('\n'), buttons: n ? [KEEP_HELD, DISCARD_HELD] : ['Stop'] });
     } catch (_) { pick = undefined; }
     if (pick !== 'Stop' && pick !== DISCARD_HELD && pick !== KEEP_HELD) return 'cancelled';
     const [res] = await runAction(e, 'stop', [r.sessionId], { discardHeld: pick === DISCARD_HELD });
@@ -1975,9 +1976,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const mins = Math.round(graceMs() / 60e3);
     let pick;
     try {
-      pick = await vscode.window.showWarningMessage(go.length === 1 ? `Make "${withoutMarks(go[0].title) || go[0].sessionId}" temporary?` : `Make ${go.length} conversations temporary?`,
-        { modal: true, detail: `${go.length === 1 ? 'It leaves' : 'They leave'} the Conversations list and ${go.length === 1 ? 'is' : 'are'} deleted from disk ${mins} minute${mins === 1 ? '' : 's'} after ${go.length === 1 ? 'it is' : 'they are'} closed, unless you choose Keep in the notification.` },
-        'Make Temporary');
+      pick = await longDialog.ask(vscode, { message: go.length === 1 ? `Make "${withoutMarks(go[0].title) || go[0].sessionId}" temporary?` : `Make ${go.length} conversations temporary?`,
+        detail: `${go.length === 1 ? 'It leaves' : 'They leave'} the Conversations list and ${go.length === 1 ? 'is' : 'are'} deleted from disk ${mins} minute${mins === 1 ? '' : 's'} after ${go.length === 1 ? 'it is' : 'they are'} closed, unless you choose Keep in the notification.`,
+        buttons: ['Make Temporary'] });
     } catch (_) { pick = undefined; }
     if (pick !== 'Make Temporary') return 'cancelled';
     setTemp(go.map((r) => [r.sourceId, r.sessionId]), { by: 'convert', addedAt: now() });

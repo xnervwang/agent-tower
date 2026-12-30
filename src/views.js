@@ -41,6 +41,7 @@ const { startSessionList } = require('./session-list-host');
 const sessionStore = require('./session-store');
 const sessionRules = require('./session-rules');
 const noticeTime = require('./notice-time');
+const longDialog = require('./long-dialog');
 const routeText = require('./open-route-text');
 const { createUnshown } = require('./unshown-runs');
 const { createEndedWork, createFailedTurns } = require('./supervisors/turn-ends');
@@ -2024,7 +2025,7 @@ function create(host, opts = {}) {
       .concat(due.length > MAX_ARCHIVE_LISTED ? [`and ${due.length - MAX_ARCHIVE_LISTED} more conversations`] : [], ['']);
     const detail = listed.concat([where, 'The Work plan view still shows them in their places, and no row number changes.']).join('\n');
     let pick;
-    try { pick = await vscode.window.showWarningMessage(message, { modal: true, detail }, ARCHIVE_BUTTON); } catch (_) { pick = undefined; }
+    try { pick = await longDialog.ask(vscode, { message, detail, buttons: [ARCHIVE_BUTTON] }); } catch (_) { pick = undefined; }
     return pick === ARCHIVE_BUTTON;
   };
   /* Why a plan was not archived, in words that follow "not archived: ". */
@@ -2084,8 +2085,9 @@ function create(host, opts = {}) {
       if (row.unknown) head.push('This version of Agent Tower does not know this state.');
       const body = row.detail || 'No description was written for this one.';
       const go = !a ? '' : a.kind === 'row' ? t.openRow(a.row) : t.openConversation(cutTitle(a.title || a.sessionId));
-      const pick = await vscode.window.showInformationMessage(row.title, { modal: true, detail: head.concat(['', body]).join('\n') },
-        ...(go ? [go] : []));
+      /* A row's description can be of any length: the dialog keeps what fits on the screen, and Show Details opens
+         the whole of it (src/long-dialog.js). */
+      const pick = await longDialog.ask(vscode, { kind: 'info', message: row.title, detail: head.concat(['', body]).join('\n'), buttons: go ? [go] : [] });
       if (!go || pick !== go) return;
       if (a.kind === 'session') {
         await commands.openConversation({ sourceId: a.sourceId, sessionId: a.sessionId, title: a.title });

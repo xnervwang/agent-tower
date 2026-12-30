@@ -228,6 +228,8 @@ const KNOWN_COMMANDS = 300;
 /* The type a folder named in a message goes with (FileRef.mimeType), as OpenCode lists a folder link of it. */
 const FOLDER_TYPE = 'application/x-directory';
 const crypto = require('crypto');
+/* A modal message that keeps what fits on the screen of a long text, such as the composer's (src/long-dialog.js). */
+const longDialog = require('../../../src/long-dialog');
 const vm = require('./view-model');
 const engineRegistry = require('../../../src/engines/registry');
 const pageRebuild = require('./page-rebuild');
@@ -4510,7 +4512,7 @@ ${files.scripts}
     if (now && typeof now.objective === 'string' && now.objective.trim() && now.objective.trim() !== text && now.status !== 'complete') {
       const w = this.vscode.window;
       const pick = w && typeof w.showWarningMessage === 'function'
-        ? await Promise.resolve(w.showWarningMessage(GOAL_ASKS.replace, { modal: true, detail: `${GOAL_ASKS.replaceSays}\n\n${text}` }, GOAL_ASKS.replaceGo)).catch(() => undefined)
+        ? await Promise.resolve(longDialog.ask(this.vscode, { message: GOAL_ASKS.replace, detail: `${GOAL_ASKS.replaceSays}\n\n${text}`, buttons: [GOAL_ASKS.replaceGo] })).catch(() => undefined)
         : GOAL_ASKS.replaceGo;
       if (pick !== GOAL_ASKS.replaceGo) { this.post({ type: 'draft', text }); return; }
     }

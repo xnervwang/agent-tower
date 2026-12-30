@@ -74,6 +74,7 @@ const { placeChat, lockChatGroup: lockGroupOf, primaryColumn, chatColumn } = req
 const { createPageKeys } = require('./src/host/page-keys');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
+const longDialog = require('../src/long-dialog');
 const { createChannels } = require('../src/engines/channels');
 const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
@@ -2090,8 +2091,8 @@ function start(context, log, gate, channel, core) {
   const showModal = (kind, message, detail, ...buttons) => {
     told.push(String(message));
     if (told.length > 50) told.shift();
-    const show = kind === 'info' ? vscode.window.showInformationMessage : vscode.window.showWarningMessage;
-    return Promise.resolve(show.call(vscode.window, message, { modal: true, detail }, ...buttons)).catch(() => undefined);
+    /* A rewind's files and the program's words can be long: the dialog keeps what fits on the screen (src/long-dialog.js). */
+    return Promise.resolve(longDialog.ask(vscode, { kind: kind === 'info' ? 'info' : 'warning', message, detail, buttons })).catch(() => undefined);
   };
   /* The question of Rewind code to here or Fork session and rewind code (`fork`): on the page (rewind.js codePage),
      where a staging that cannot put the files back shows the program's words and a greyed Rewind; in a modal of the
@@ -4119,13 +4120,13 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.moveOfficialTabs`, () => offerOfficialTabs(true)),
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
       confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
-        return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.STOP)).then((pick) => pick === background.STOP, () => false); },
+        return Promise.resolve(longDialog.ask(vscode, { message: text, detail, buttons: [background.STOP] })).then((pick) => pick === background.STOP, () => false); },
       tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
       markStopped: () => require('../src/agent-host/remote').markStopped(), unmark: () => require('../src/agent-host/remote').unmarkStopped(),
     })),
     vscode.commands.registerCommand(`${brand.prefix}.restartBackgroundHost`, () => background.restartBackground({
       confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
-        return Promise.resolve(vscode.window.showWarningMessage(text, { modal: true, detail }, background.RESTART)).then((pick) => pick === background.RESTART, () => false); },
+        return Promise.resolve(longDialog.ask(vscode, { message: text, detail, buttons: [background.RESTART] })).then((pick) => pick === background.RESTART, () => false); },
       tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
     })),
     /* Go to Next and Previous Prompt (Ctrl+Alt+Down and Up, Cmd+Alt on macOS), as the Claude Code panel's: the page goes

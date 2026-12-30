@@ -32,6 +32,9 @@
  *   onTrusted(fn)   fn() whenever a folder becomes trusted in this window; returns a disposable
  */
 
+/* The box keeps what fits on the screen of a long folder path (src/long-dialog.js). */
+const longDialog = require('../../../src/long-dialog');
+
 /* The answer to the box: the label of the button picked, or undefined when it was closed. */
 function answerOf(picked, dialog) {
   return picked !== undefined && picked === dialog.trust ? 'trusted' : 'declined';
@@ -70,7 +73,7 @@ function createTrustGate({ vscode, log = () => {} } = {}) {
     const dialog = { title: String(d.title || 'Trust this folder in Claude Code?'), detail: String(d.detail || detailOf(t)),
       trust: String(d.trust || 'Trust folder'), dontTrust: String(d.dontTrust || 'Don’t trust') };
     const p = Promise.resolve()
-      .then(() => vscode.window.showWarningMessage(dialog.title, { modal: true, detail: dialog.detail }, dialog.dontTrust, dialog.trust))
+      .then(() => longDialog.ask(vscode, { message: dialog.title, detail: dialog.detail, buttons: [dialog.dontTrust, dialog.trust] }))
       .then(async (picked) => {
         const answer = answerOf(picked, dialog);
         if (answer === 'trusted' && typeof conv.trustFolder === 'function') {
