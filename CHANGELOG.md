@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.26.1 - 2026-12-29
+
+### Fixes
+
+- When Agent Tower moves conversations to a new background process after an update or restart, it returns a message you queued behind a running turn to its message box without resending it if the process starts more than two minutes later; previously, only the message's **Queued** row remained on the page. The **Restart Background Process** confirmation now says that a message queued behind an OpenCode turn is sent again.
+
 ## 2.26.0 - 2026-12-29
 
 ### New
