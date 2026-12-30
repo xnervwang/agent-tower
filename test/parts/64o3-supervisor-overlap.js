@@ -259,9 +259,68 @@ module.exports = async ({ eq, tmp, root, wait, note }) => {
       fs.mkdirSync(path.join(crowd, 'new'), { recursive: true });
       git(crowd, 'init', '-q');
       for (let i = 0; i < 8; i++) fs.writeFileSync(path.join(crowd, 'new', `f${i}.txt`), 'x');
-      const inside = await overlap.filesOf(crowd, { maxFiles: 5 });
-      eq([inside && inside.status, inside && (inside.inside || []).length, inside && inside.insideTruncated], [['new/'], 5, true],
-        'the files under an untracked folder are listed, cut at the same limit');
+      const listed = await overlap.filesOf(crowd, { underFiles: 8 });
+      const many = await overlap.filesOf(crowd, { underFiles: 7 });
+      eq([listed && (listed.inside || []).length, listed && listed.whole, many && many.status, many && (many.inside || []).length, many && many.whole], [8, [], ['new/'], 0, ['new/']],
+        'the files under an untracked folder are listed up to the limit; past it the folder is one entry and none of its files is listed');
+
+      /* An untracked folder of 50k small files, one holding a file past the folder's byte limit, and the same
+         repository without them, with the limits as shipped. */
+      const shaped = (name) => {
+        const d = path.join(base, name);
+        fs.mkdirSync(d);
+        git(d, 'init', '-q');
+        git(d, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+        fs.writeFileSync(path.join(d, 'a.js'), 'a\n');
+        git(d, 'add', '-A');
+        git(d, 'commit', '-q', '-m', 'start');
+        return d;
+      };
+      const vast = shaped('vast'), plain = shaped('plain');
+      for (let i = 0; i < 50000; i++) {
+        const sub = path.join(vast, 'deps', `p${Math.floor(i / 100)}`);
+        if (i % 100 === 0) fs.mkdirSync(sub, { recursive: true });
+        fs.writeFileSync(path.join(sub, `f${i}.js`), `module.exports = ${i};\n`);
+      }
+      const runsAt = () => solo.stats().runs;
+      let r0 = runsAt();
+      const wv = await overlap.filesOf(vast);
+      const vastRuns = runsAt() - r0;
+      r0 = runsAt();
+      await overlap.filesOf(plain);
+      const plainRuns = runsAt() - r0;
+      eq([wv && wv.status, wv && wv.inside.length, wv && wv.whole, vastRuns], [['deps/'], 0, ['deps/'], plainRuns],
+        'a folder of 50k files is one entry, with none of its files listed and no git command run into it');
+      fs.mkdirSync(path.join(vast, 'blob'));
+      fs.writeFileSync(path.join(vast, 'blob', 'data.bin'), Buffer.alloc(overlap.UNDER_BYTES + 4 * 1024 * 1024, 7));
+      /* In each repository E changes a.js in a turn, then D's turn touches only the folders' own times. */
+      const D = '64e3eeee-0000-4000-8000-0000000000d1', E = '64e3eeee-0000-4000-8000-0000000000d2';
+      const stampIn = (d, f, ms) => fs.utimesSync(path.join(d, f), ms / 1000, ms / 1000);
+      const turnIn = async (tracker, d, k, work) => {
+        const from = clock.t;
+        clock.t += 20000;
+        work(clock.t - 1000);
+        const end = clock.t;
+        clock.t += 1000;
+        const h0 = tracker.stats().hashed, t0 = process.hrtime.bigint();
+        tracker.ended({ key: k, cwd: d }, { from, at: end }, [{ key: D, cwd: d, lastActiveAt: end }, { key: E, cwd: d, lastActiveAt: end }]);
+        await tracker.idle();
+        const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+        clock.t += 5 * MIN;
+        const f = tracker.take().find((x) => x.kind === 'tree');
+        return { ms, bytes: tracker.stats().hashed - h0, files: f ? f.files[k] : [] };
+      };
+      const cost = {};
+      for (const [name, d] of [['vast', vast], ['plain', plain]]) {
+        const tracker = overlap.create({ now: () => clock.t });
+        await turnIn(tracker, d, E, (t) => { fs.writeFileSync(path.join(d, 'a.js'), 'a by E\n'); stampIn(d, 'a.js', t); });
+        cost[name] = await turnIn(tracker, d, D, (t) => { if (d === vast) { stampIn(d, 'deps', t); stampIn(d, 'blob', t); } });
+      }
+      eq([cost.vast.files, cost.vast.bytes <= 64], [['blob/', 'deps/'], true],
+        'a folder past either limit counts as one entry by its own time, and nothing under it is read: only the small tracked file is', cost.vast);
+      /* A record of the time, not a limit: a wall-clock limit fails now and then under load. */
+      console.log(`  time  a turn end read a working tree with an untracked folder of 50k files and one holding a ${overlap.UNDER_BYTES / 1048576 + 4} MiB file in ${cost.vast.ms.toFixed(1)} ms, `
+        + `the same working tree without them in ${cost.plain.ms.toFixed(1)} ms`);
     }
 
     /* ── What it costs ── */
