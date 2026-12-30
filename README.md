@@ -97,7 +97,7 @@ An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alar
 - [Conversations in the background](docs/background.md): why a turn keeps going when you close its tab, and resuming work after an update or machine restart
 - [Conversations sidebar](docs/conversations.md): one list of this workspace's conversations, and how to find and open them
 - [Organize conversations](docs/organize-conversations.md): pins, title colours, read marks and groups
-- [Archive and delete conversations](docs/archive-and-delete.md): archiving, restoring, and how conversations without a message for some days are archived and later deleted on their own
+- [Archive and delete conversations](docs/archive-and-delete.md): archiving, restoring, how the list archives conversations after days without a message and later deletes them on its own, and the notification you get for either change
 - [Temporary conversations](docs/temporary-conversations.md): conversations deleted a few minutes after you close them
 - [Resources](docs/resources.md): files, folders and worktrees a conversation registers, removed when you delete it, and the Resources view
 - [Work plan](docs/work-plan.md): the Work plan view, its rows and their states

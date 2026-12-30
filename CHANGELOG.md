@@ -4,6 +4,7 @@
 
 ### New
 
+- When conversations in the **Conversations** view are archived or deleted on their own, the focused window of the project [shows one notification](docs/archive-and-delete.md#get-notified-when-the-list-archives-or-deletes) with the counts and the first few titles. If any conversations were archived, select **Show Archived** to go to **Archived sessions**. If any were deleted, the notification says they're gone for good.
 - Turn on `agentTower.chat.resumeInterruptedTurns` to notify agents if an Agent Tower update or a machine restart interrupts their conversations. When the background process reopens a conversation that had a turn or background work in progress, it sends one notice asking the agent to check what finished and continue its task. The setting is off by default and works only when `agentTower.chat.runInBackground` is on. Supervisors still resume the conversations they lead.
 
 ### Fixes

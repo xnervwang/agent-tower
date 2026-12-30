@@ -358,7 +358,7 @@ Run **Agent Tower: Reopen Closed Conversation** from the view's **...** menu or 
 
 To pin, rename, colour or group conversations, or mark them read or unread, see [Organize conversations](organize-conversations.md).
 
-By default, the list archives a conversation after 14 days without a message. [Archive and delete conversations](archive-and-delete.md) explains which conversations the list skips when archiving, and how to archive or delete one yourself.
+By default, the list archives a conversation after 14 days without a message. When the list archives or deletes conversations on its own, you get a notification; it has a **Show Archived** button if any conversations were archived. [Archive and delete conversations](archive-and-delete.md) explains which conversations the list skips when archiving and how to archive or delete one yourself.
 
 ## Account & usage
 
