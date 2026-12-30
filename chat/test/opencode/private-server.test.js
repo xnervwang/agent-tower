@@ -13,6 +13,7 @@ const test = (name, fn) => nodeTest(name, { timeout: 30000 }, fn);
 const assert = require('node:assert/strict');
 const childProcess = require('child_process');
 const fs = require('fs');
+const { readJsonLines } = require('../../../test/lib/jsonl');
 const os = require('os');
 const path = require('path');
 const ps = require('../../src/opencode/private-server');
@@ -27,7 +28,7 @@ function setup(t, extra = {}) {
   fs.writeFileSync(data, JSON.stringify({ projectID: 'p', rules: [], skills: [{ id: 's', name: 's', path: '/x/SKILL.md', content: '' }], config: [] }));
   const spawn = (bin, args, opts) => childProcess.spawn(process.execPath, [FAKE, ...args], opts);
   const env = { PATH: process.env.PATH, FAKE_SERVE_DATA: data, FAKE_SERVE_LOG: log, ...extra(root) };
-  const lines = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const lines = () => (fs.existsSync(log) ? readJsonLines(log) : []);
   return { root, env, spawn, lines };
 }
 

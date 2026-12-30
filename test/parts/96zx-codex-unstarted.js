@@ -15,6 +15,7 @@
  * the stand-in app-server with test/fake-codex/unstarted.js, which answers as Codex 0.177.4 does.
  */
 const fs = require('fs');
+const { readJsonLines } = require('../lib/jsonl');
 const path = require('path');
 
 module.exports = async ({ eq, tmp, root }) => {
@@ -34,7 +35,7 @@ module.exports = async ({ eq, tmp, root }) => {
     pendingCheckMs: 3600000,
   });
   const READS = ['thread/backgroundTerminals/list', 'thread/goal/get', 'mcpServerStatus/list'];
-  const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const requests = () => (fs.existsSync(log) ? readJsonLines(log) : []);
   let mark = 0;
   /* The reads sent since the last call, each kind once, as [method, threadId or ''] in the order first sent. A turn's
      end and a reopened conversation's history also read the background terminals, at a moment of their own. */

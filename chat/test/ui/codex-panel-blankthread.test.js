@@ -25,6 +25,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const { readJsonLines } = require('../../../test/lib/jsonl');
 const os = require('os');
 const path = require('path');
 const { createBackend } = require('../../src/host/backend');
@@ -33,7 +34,7 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const H = (f) => require(path.join(ROOT, 'src', 'agent-host', f));
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cx-bt-')));
-const lines = (file) => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+const lines = (file) => { try { return readJsonLines(file); } catch (_) { return []; } };
 
 /* A window whose Codex conversations run on channel A: with `host`, in a conversation host started here. */
 async function windowWith(host) {

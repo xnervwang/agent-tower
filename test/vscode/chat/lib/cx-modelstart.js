@@ -39,6 +39,7 @@
  * left shown or closed as it was found, at its width.
  */
 const fs = require('fs');
+const { readJsonLines } = require('../../../lib/jsonl');
 const os = require('os');
 const path = require('path');
 const { sideLeftAsFound } = require('./editor-room');
@@ -164,7 +165,7 @@ async function run(t) {
     await setting('agentTower.chat.codex.channels', [{ name: `Model start ${n}`, program: process.execPath, args: [FAKE],
       env: { FAKE_CODEX_EXTRA: EXTRA, FAKE_CODEX_LOG: log, FAKE_CXMF_STATE: JSON.stringify(state), FAKE_CXMF_HOLD: holdFile } }]);
     await sleep(500);
-    const sent = (method) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+    const sent = (method) => (fs.existsSync(log) ? readJsonLines(log) : [])
       .filter((r) => r.method === method).map((r) => r.params || {});
     return { sent, release: () => fs.writeFileSync(holdFile, '') };
   };
