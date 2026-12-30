@@ -13,8 +13,9 @@
  * Checked with test/check.js copied into stand-in repositories whose parts start a program in a real runner: a run of
  * one part killed with SIGKILL, a whole run whose first process is killed with SIGKILL while its shards go on, and a
  * whole run whose process group is killed with SIGKILL; and a run whose parts end with the runner and its program
- * running, with them stopped, and with a process of their own that ends a moment after them. Linux only: the processes
- * are read from /proc.
+ * running, with them stopped, with a process of their own that ends a moment after them, and with a child of the run's
+ * process kept for the parts after, as esbuild keeps its service process. Linux only: the processes are read from
+ * /proc.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -114,13 +115,28 @@ module.exports = async ({ ok, tmp }) => {
       'c-after': "module.exports = ({ ok }) => { ok('c ran'); };",
       'd-tidies': inRunner('d-tidies', 'await runners.stopAll({ waitMs: 10000 });'),
       'e-brief': "module.exports = ({ ok }) => { require('child_process').spawn('sh', ['-c', 'sleep 1'], { detached: true, stdio: 'ignore' }).unref(); ok('e started a command that ends in a second'); };",
+      /* As esbuild's JavaScript API keeps its service process for later calls: a child of the run's process, which
+         ends once its standard input, a pipe from that process, closes. */
+      'f-keeps': `module.exports = ({ ok }) => {
+  const fs = require('fs');
+  const c = require('child_process').spawn(process.execPath, ['-e', "process.stdin.on('end', () => process.exit(0)); process.stdin.resume();"], { stdio: ['pipe', 'ignore', 'ignore'] });
+  c.unref();
+  c.stdin.unref();
+  global.keptService = c;
+  const s = fs.readFileSync('/proc/' + c.pid + '/stat', 'latin1');
+  fs.writeFileSync(process.env.STARTED_f_keeps, JSON.stringify({ procs: [{ pid: c.pid, start: s.slice(s.lastIndexOf(')') + 2).split(' ')[19] }] }));
+  ok('f started a service it keeps for the parts after it');
+};`,
+      'g-uses': "module.exports = ({ ok, bad }) => { const c = global.keptService; if (c && c.exitCode === null && !c.signalCode) ok('g finds that service running'); else bad('g finds that service gone'); };",
     });
-    const names = ['b-leaves', 'c-after', 'd-tidies', 'e-brief'];
+    const names = ['b-leaves', 'c-after', 'd-tidies', 'e-brief', 'f-keeps', 'g-uses'];
     for (const n of names) fs.rmSync(started(n), { force: true });
     const r = cp.spawnSync(process.execPath, [path.join(leaveRepo, 'test', 'check.js'), '--parts', names.join(',')], { encoding: 'utf8', env: envFor(names), timeout: 120000, killSignal: 'SIGKILL' });
     const b = readStarted('b-leaves');
     const d = readStarted('d-tidies');
+    const f = readStarted('f-keeps');
     for (const x of [b, d]) if (x) recorded.push(...x.procs.slice(1));
+    if (f) recorded.push(...f.procs);
     const blocks = {};
     let at = null;
     for (const line of String(r.stdout).split('\n')) {
@@ -132,9 +148,11 @@ module.exports = async ({ ok, tmp }) => {
     const named = b ? b.procs.slice(1).every((p) => new RegExp(`\\bpid ${p.pid} \\(`).test(leftLine)) : false;
     eq([fails('b-leaves').length, /^b-leaves left \d+ process(?:es)? running when it ended, which the run stopped: /.test(leftLine), named], [1, true, true],
       `a part that ends with a program running in a runner fails under its own name, which names the runner and the program (${leftLine.slice(0, 300) || 'no FAIL line'})`);
-    eq([fails('c-after'), fails('d-tidies'), fails('e-brief'), /^4 passed, 1 failed, 0 could not run here$/m.test(String(r.stdout))], [[], [], [], true],
+    eq([fails('c-after'), fails('d-tidies'), fails('e-brief'), /^6 passed, 1 failed, 0 could not run here$/m.test(String(r.stdout))], [[], [], [], true],
       'the part after it is not blamed for them, nor a part that stops its program, nor one whose own process ends a moment after it');
+    eq([fails('f-keeps'), fails('g-uses')], [[], []], 'a child of the run\'s process that it keeps for the parts after, as esbuild\'s service process, is neither taken as left running nor stopped');
     eq(b ? b.procs.slice(1).filter(running).map((p) => p.pid) : ['not started'], [], 'the processes the part left are stopped by the time the run ends');
+    eq(f && (await until(() => !f.procs.some(running), 10000)), true, 'and that kept child ends with the run');
   } finally {
     for (const p of recorded) if (running(p)) { try { process.kill(p.pid, 'SIGKILL'); } catch (_) { /* gone */ } }
     for (const top of tops) { try { process.kill(-top.pid, 'SIGKILL'); } catch (_) { /* gone */ } }

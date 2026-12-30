@@ -41,7 +41,9 @@
  * are still running once that process ends, however it ends, SIGKILL too, and removes its scratch folder: the
  * conversation host's runners and their programs are made to outlive what started them. A shard's watcher also ends
  * the shard once the run that started it has gone. A part that ends with processes of the run still running
- * LEFT_GRACE_MS later, which it started, fails under its own name, and they are stopped before the next part starts.
+ * LEFT_GRACE_MS later, which it started, fails under its own name, and they are stopped before the next part starts;
+ * this process's own children in its session, which it still holds for the parts after (esbuild's service process),
+ * are not counted.
  */
 const cp = require('child_process');
 const fs = require('fs');

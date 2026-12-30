@@ -28,8 +28,9 @@
  * While the run goes on, it asks the watcher before each part to note the processes there are (mark()), and after it
  * for the run's processes that came since (left(graceMs)): those still running `graceMs` later are stopped, and come
  * back as { procs: [{ pid, command }], stuck } with any still running after SIGKILL. sweep() does the same for every
- * process of the run. Each resolves to null when the watcher does not answer in time; elsewhere than on Linux watch()
- * gives a watcher that answers nothing.
+ * process of the run. Neither takes the run's own children in its session, which it still holds for the parts after
+ * (esbuild's service process); those are stopped once the run's process has gone. Each resolves to null when the
+ * watcher does not answer in time; elsewhere than on Linux watch() gives a watcher that answers nothing.
  *
  * Reading another process's command line or environment can sleep in the kernel for as long as that process's memory
  * map is held (src/proc-scan.js says when). The watcher reads them on its own thread; the run only waits for its
@@ -57,12 +58,13 @@ const PREFIX = 'agent-work-plan-check-';
 
 /* ── The watcher ── */
 
-/* State, process group and start time of process `pid` from /proc/<pid>/stat; null when it is not there. */
+/* State, parent, process group, session and start time of process `pid` from /proc/<pid>/stat; null when it is not
+   there. */
 function stat(pid) {
   try {
     const s = fs.readFileSync(`/proc/${pid}/stat`, 'latin1');
     const f = s.slice(s.lastIndexOf(')') + 2).split(' ');
-    return { state: f[0], pgrp: Number(f[2]), start: f[19] };
+    return { state: f[0], ppid: Number(f[1]), pgrp: Number(f[2]), session: Number(f[3]), start: f[19] };
   } catch (_) { return null; }
 }
 
@@ -72,9 +74,9 @@ const running = (p) => { const s = stat(p.pid); return !!s && s.start === p.star
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const pidsNow = () => { try { return fs.readdirSync('/proc').filter((n) => /^\d+$/.test(n)).map(Number); } catch (_) { return []; } };
 
-/* The processes among `pids`, other than those in `skip`, that are the run's of `scratch`, as [{ pid, start, pgrp,
-   command }]. */
-function runProcesses(scratch, pids, skip) {
+/* The processes among `pids`, other than those in `skip` and those `held(stat)` is true for, that are the run's of
+   `scratch`, as [{ pid, start, pgrp, command }]. */
+function runProcesses(scratch, pids, skip, held = () => false) {
   const uid = process.getuid();
   const named = new RegExp(`${scratch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.-])`);
   const inside = (dir) => dir === scratch || dir.startsWith(`${scratch}/`);
@@ -83,7 +85,7 @@ function runProcesses(scratch, pids, skip) {
     if (skip.has(pid)) continue;
     try { if (fs.statSync(`/proc/${pid}`).uid !== uid) continue; } catch (_) { continue; }
     const s = stat(pid);
-    if (!s || s.state === 'Z' || s.state === 'X') continue;
+    if (!s || s.state === 'Z' || s.state === 'X' || held(s)) continue;
     let cwd = '';
     try { cwd = fs.readlinkSync(`/proc/${pid}/cwd`).replace(/ \(deleted\)$/, ''); } catch (_) { /* gone, or not readable */ }
     const cmdline = read(`/proc/${pid}/cmdline`);
@@ -121,8 +123,13 @@ async function stop(procs) {
 
 function watcher(argv) {
   const scratch = argv[argv.indexOf(FLAG) + 1];
-  const run = { pid: process.ppid, start: (stat(process.ppid) || {}).start };
-  const find = (pids) => runProcesses(scratch, pids, new Set([process.pid, run.pid]));
+  const first = stat(process.ppid) || {};
+  const run = { pid: process.ppid, start: first.start, session: first.session };
+  /* While the run goes on, its own children in its session are left to it: it still holds them, as the service
+     process esbuild keeps for the parts after the one that started it, and they end with it. A program made to
+     outlive the run starts a session of its own, or its parent ends and leaves it to init. */
+  const held = (s) => s.ppid === run.pid && s.session === run.session && running(run);
+  const find = (pids) => runProcesses(scratch, pids, new Set([process.pid, run.pid]), held);
   let marked = new Set();
   const newPids = () => pidsNow().filter((p) => !marked.has(p));
   process.stdout.on('error', () => { /* the run is gone */ });
