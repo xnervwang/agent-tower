@@ -34,6 +34,7 @@ const fs = require('fs');
 const notices = require('./notices');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const noticeTime = require('../notice-time');
+const longDialog = require('../long-dialog');
 const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const processStop = require('./process-stop');
 const engineRegistry = require('../engines/registry');
@@ -760,8 +761,9 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
       if (!row || row.pending) return;
       const front2 = cur.front.title || UNTITLED, title = row.title;
       const take = 'Take over';
-      const pick = await vscode.window.showWarningMessage(`Have "${front2}" lead "${title}"? `
-        + (row.lead ? `It is led by "${row.lead.name}" now; that one becomes an observer.` : 'No supervisor leads it now.'), { modal: true }, take);
+      /* Titles of any length: the dialog keeps what fits on the screen (src/long-dialog.js). */
+      const pick = await longDialog.ask(vscode, { message: `Have "${front2}" lead "${title}"? `
+        + (row.lead ? `It is led by "${row.lead.name}" now; that one becomes an observer.` : 'No supervisor leads it now.'), buttons: [take] });
       if (pick === take) {
         const r = await svc.panel.leadFromHere(me, msg.key);
         if (r && r.outcome === 'pending') noticeTime.info(vscode, `"${row.lead ? row.lead.name : 'Its lead'}" hands "${title}" over first; the lead changes once its note is sent, or in 10 minutes.`);

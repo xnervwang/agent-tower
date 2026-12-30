@@ -117,7 +117,13 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   } catch (e) {
     bad(`the host's Claude Code notices of detached commands: ${(e && e.stack) || e}; host log: ${hostLog.slice(-6).join(' | ').slice(0, 800)}`);
   } finally {
-    for (const pid of kids) { try { if (pid > 0) process.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ } }
+    /* Each command leads the process group `setsid` gave it, with the `sleep` its script runs, which a signal to the
+       script's shell alone leaves running. */
+    const groupGone = (pid) => { try { process.kill(-pid, 0); return false; } catch (e) { return e.code !== 'EPERM'; } };
+    for (const pid of kids.filter((p) => p > 0)) {
+      try { process.kill(-pid, 'SIGKILL'); } catch (_) { try { process.kill(pid, 'SIGKILL'); } catch (__) { /* gone */ } }
+    }
+    await until(() => kids.filter((p) => p > 0).every(groupGone), 10000);
     await w.dispose();
     host.close({});
     await wait(300);

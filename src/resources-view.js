@@ -26,6 +26,7 @@
 const path = require('path');
 const { sizeLabel, keyOf } = require('./resources');
 const noticeTime = require('./notice-time');
+const longDialog = require('./long-dialog');
 
 const VIEW_ID = 'agentTower.resources';
 const REMOVE_NOW = 'agentTower.resources.removeNow';
@@ -183,7 +184,7 @@ function createResourcesView(host) {
     const detail = [it.kind === 'worktree' ? `git worktree remove takes it out of ${it.entry.repo}; a worktree with changes is kept.` : 'It goes to the trash.',
       ...(others.length ? [`${others.map((h) => provider.titleOf(h.sourceId, h.sessionId)).join(', ')} also ${others.length === 1 ? 'holds' : 'hold'} it, and will no longer.`] : [])].join(' ');
     let pick;
-    try { pick = await vscode.window.showWarningMessage(`Remove ${it.path} now?`, { modal: true, detail }, 'Remove'); } catch (_) { pick = undefined; }
+    try { pick = await longDialog.ask(vscode, { message: `Remove ${it.path} now?`, detail, buttons: ['Remove'] }); } catch (_) { pick = undefined; }
     if (pick !== 'Remove') return 'cancelled';
     const [r] = await resources.removeAll([Object.assign({}, it, { locked: false })]);
     if (!r || r.outcome !== 'removed') {

@@ -34,6 +34,7 @@ const path = require('path');
 const files = require('./agent-files');
 const registry = require('./engines/registry');
 const noticeTime = require('./notice-time');
+const longDialog = require('./long-dialog');
 
 const VIEW_ID = 'agentTower.agentFiles';
 const COMMANDS = Object.freeze({
@@ -336,8 +337,7 @@ function createAgentFilesView(host) {
     const what = it.dir ? `the skill ${it.name}` : it.name;
     let pick;
     try {
-      pick = await vscode.window.showWarningMessage(`Delete ${what}?`, { modal: true,
-        detail: `${target}${it.dir ? ' and everything in it' : ''} goes to the trash.` }, 'Move to Trash');
+      pick = await longDialog.ask(vscode, { message: `Delete ${what}?`, detail: `${target}${it.dir ? ' and everything in it' : ''} goes to the trash.`, buttons: ['Move to Trash'] });
     } catch (_) { pick = undefined; }
     if (pick !== 'Move to Trash') return 'cancelled';
     const r = await toTrash(target);

@@ -77,7 +77,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* An error of any length scrolls under the head, which keeps Close in view at the top of the card. */
 .cx-status-error {
+  max-height: 40vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   color: var(--vscode-errorForeground);
 }
 /* In a narrow card each label goes above its value, as on Codex's own card. */

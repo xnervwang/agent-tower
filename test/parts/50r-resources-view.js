@@ -128,6 +128,29 @@ module.exports = async ({ eq, tmp, root }) => {
     'Unregister takes it out of this conversation\'s registration and leaves it on disk');
   eq([await v.removeNow(item('gone')), JSON.parse(fs.readFileSync(fa, 'utf8')).resources.some((x) => x.path === gone)], ['missing', false],
     'Remove Now on one no longer there only takes it out of the registration');
+  /* A folder with a long path: the question keeps to what fits on the screen (src/long-dialog.js), Show Details opens it
+     whole and asks again, and Remove there removes it. */
+  {
+    const { MORE } = require(path.join(root, 'src', 'long-dialog.js'));
+    const { probe, longAsked } = require(path.join(root, 'test', 'lib', 'long-dialog-probe.js'));
+    const C = '5e000000-0000-0000-0000-0000000000e3';
+    const deepDir = path.join(temp, ...Array.from({ length: 30 }, (_, i) => `part-${i}-of-a-folder-with-a-long-name`));
+    fs.mkdirSync(deepDir, { recursive: true });
+    reg('claude-code', C, [[deepDir, 'dir']]);
+    p.setChosen('claude-code', C);
+    await p.refresh();
+    const deepItem = () => p.getChildren().find((it) => it.path === deepDir);
+    const pr = probe(vscode);
+    pr.script(MORE);
+    eq([await v.removeNow(deepItem()), fs.existsSync(deepDir), pr.calls.length], ['cancelled', true, 2], 'Remove Now of a folder with a long path: Show Details then Cancel removes nothing');
+    pr.calls.length = 0;
+    pr.script(MORE, 'Remove');
+    eq([await v.removeNow(deepItem()), fs.existsSync(deepDir)], ['removed', false], 'Remove Now of a folder with a long path: Remove on the question asked again removes it');
+    longAsked(eq, pr, { label: 'Remove Now of a folder with a long path', whole: [deepDir] });
+    pr.restore();
+    p.setChosen('claude-code', A);
+    await p.refresh();
+  }
   trusted = false;
   eq([await v.removeNow(item('big')), await v.unregister(item('big')), fs.existsSync(big)], ['restricted', 'restricted', true], 'in Restricted Mode neither does anything');
   v.dispose();

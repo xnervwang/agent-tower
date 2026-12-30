@@ -21,6 +21,7 @@
  * No editor API but deps.vscode.
  */
 const notices = require('../../../src/notice-time');
+const longDialog = require('../../../src/long-dialog');
 const { unreachedNotice } = require('./background');
 
 const LABEL = 'End the Earlier Background Process';
@@ -76,7 +77,7 @@ function actionFor(deps, id, r) {
     text: textOf(held.pid),
     async run() {
       const ask = `End the earlier Agent Tower background process (process ${held.pid})?`;
-      const pick = await vscode.window.showWarningMessage(ask, { modal: true, detail: detailOf(held, id, deps.titleOf) }, END);
+      const pick = await longDialog.ask(vscode, { message: ask, detail: detailOf(held, id, deps.titleOf), buttons: [END] });
       if (pick !== END) return;
       log(`ending the earlier background process ${held.pid}, which has ${id} open, as the user confirmed`);
       let out = null;

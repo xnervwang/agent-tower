@@ -48,6 +48,7 @@
 const path = require('path');
 const crypto = require('crypto');
 const brand = require('../brand');
+const longDialog = require('../../../src/long-dialog');
 const { pageUri } = require('../../../src/page-mark');
 const { HOOK_LAYERS } = require('../../media/codex-settings');
 
@@ -154,11 +155,11 @@ function trustEdits(hooks, keys) {
 }
 
 /* What the Trust confirmation lists: each hook's event and what it runs, at most `max`. */
-function trustDetail(hooks, edits, max = 8) {
+function trustDetail(hooks, edits, max = 8, chars = 160) {
   const keys = new Set(edits.map((e) => e.key));
   const lines = (Array.isArray(hooks) ? hooks : []).filter((h) => keys.has(h.key)).map((h) => {
     const what = h.command || (h.server ? `${h.server}${h.tool ? ` ${h.tool}` : ''}` : h.handlerType || 'a hook');
-    return `${h.eventName || 'Hook'}: ${String(what).replace(/\s+/g, ' ').slice(0, 160)}`;
+    return `${h.eventName || 'Hook'}: ${String(what).replace(/\s+/g, ' ').slice(0, chars)}`;
   });
   const more = lines.length > max ? [`and ${lines.length - max} more`] : [];
   return ['Hooks run outside of the sandbox and may be unsafe. Trust only hooks you know.', '', ...lines.slice(0, max), ...more].join('\n');
@@ -474,12 +475,14 @@ function createCodexSettings(deps) {
         if (!name) break;
         /* As Codex's page asks: the plugins of the marketplace that are installed are uninstalled with it. */
         const installed = pluginsRead.filter((p) => p && p.installed && p.marketplace === name);
+        /* Every plugin that goes: the dialog keeps what fits on the screen, and Show Details opens the whole list
+           (src/long-dialog.js). */
         const detail = installed.length
           ? ['The following plugins will be uninstalled, and can\'t be re-installed unless you add this marketplace again.', '',
-            ...installed.slice(0, 12).map((p) => p.displayName || p.name || p.id)].join('\n')
+            ...installed.map((p) => p.displayName || p.name || p.id)].join('\n')
           : 'Its plugins will not appear or be available for installation unless you add it again';
         const go = installed.length ? 'Uninstall & remove' : 'Remove';
-        const yes = await vscode.window.showWarningMessage(`Remove ${name}?`, { modal: true, detail }, go);
+        const yes = await longDialog.ask(vscode, { message: `Remove ${name}?`, detail, buttons: [go] });
         if (yes !== go) break;
         if (await write('plugins', async (e, o) => {
           for (const p of installed) await e.uninstallCodexPlugin({ ...o, id: p.id });
@@ -516,7 +519,7 @@ function createCodexSettings(deps) {
         const edits = trustEdits(hooksRead, msg.keys);
         if (!edits.length) { await read('hooks'); break; }
         const ask = edits.length === 1 ? 'Trust this hook?' : `Trust these ${edits.length} hooks?`;
-        const yes = await vscode.window.showWarningMessage(ask, { modal: true, detail: trustDetail(hooksRead, edits) }, TRUST);
+        const yes = await longDialog.ask(vscode, { message: ask, detail: trustDetail(hooksRead, edits), buttons: [TRUST], text: trustDetail(hooksRead, edits, Infinity, Infinity) });
         if (yes !== TRUST) break;
         await write('hooks', (e, o) => e.setHookState({ ...o, hooks: edits }));
         break;

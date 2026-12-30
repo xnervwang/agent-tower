@@ -140,6 +140,9 @@ button.iv-ctl:disabled {
   display: flex;
   gap: 8px;
   max-width: 100%;
+  /* A long description scrolls, and the zoom buttons under it stay in view. */
+  max-height: 25vh;
+  overflow-y: auto;
   font-size: var(--small);
   color: var(--vscode-foreground);
   overflow-wrap: anywhere;

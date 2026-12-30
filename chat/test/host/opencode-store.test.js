@@ -306,3 +306,27 @@ test('/instructions shows the file again, in the same column, when the focus wen
   assert.ok(shown.shows.every((o) => o.preserveFocus !== true), 'taking the focus each time');
   assert.equal(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath, claude, 'the file has the focus');
 });
+
+test('/permissions\' question for a rule with a long command keeps to the screen, and Remove on the question asked again removes it', async () => {
+  const { MORE } = require('../../../src/long-dialog');
+  const { probe, problems } = require('../../../test/lib/long-dialog-probe');
+  const resource = `node scripts/release.js ${'--channel stable --dry-run false --notes "a long note" '.repeat(20)}*`;
+  let rules = [{ id: 'psv_1', action: 'shell', resource, created: 0 }];
+  const backend = backendOf({
+    permissions: () => ({ project: { id: 'p1', directory: `/work/${'deep/'.repeat(80)}proj` }, rules: rules.slice() }),
+    removePermission: (a) => { rules = rules.filter((r) => r.id !== a.id); return true; },
+  });
+  const removeIt = (items) => ({ item: items[0], button: items[0].buttons[0] });
+  const { vscode } = fakeVscode({ picks: [removeIt, removeIt, () => null] });
+  vscode.Uri.from = (parts) => ({ ...parts, toString() { return `${parts.scheme}:${parts.path}?${parts.query}`; } });
+  const p = probe(vscode);
+  p.script(MORE, undefined, MORE, 'Remove');
+  const store = createOpenCodeStore({ vscode, backend, cwd: () => '/work/proj', twoHere: () => true, note: () => {} });
+  await store.run('permissions');
+  const [first, again, third, fourth] = p.calls;
+  assert.deepEqual(problems(first), [], 'the question keeps to what fits on the screen');
+  assert.ok(first.buttons.includes(MORE), `and has ${MORE}`);
+  assert.ok(p.docs[0] && p.docs[0].text.includes(resource), `${MORE} opens the whole rule`);
+  assert.deepEqual([again.message, again.buttons], [first.message, first.buttons], 'then the same question is asked again');
+  assert.deepEqual([third.message, fourth.message, rules.length], [first.message, first.message, 0], 'Cancel there leaves the rule; Remove on the question asked again removes it');
+});

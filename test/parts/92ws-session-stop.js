@@ -96,7 +96,9 @@ module.exports = async ({ eq, tmp, root }) => {
     const long = 'Please also update the README with the new flag, then run the whole test suite again';
     const held = [long, '', 'third', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
     const claude = source('claude-code', [conv('a', { title: 'Night desk', stoppable: true }), conv('b', { title: 'One', stoppable: true })],
-      { plans: { a: { ...PLAN, held }, b: { stops: ['its turn'], keeps: [], held: ['only this'], kept: 'Kept messages go in once its turn has stopped.' } } });
+      /* With nothing else to say than its turn, so that the twelve messages fit in the dialog, whose words are kept to a
+         few lines (src/long-dialog.js; test/parts/92wl-session-long-dialogs.js has a plan that does not fit). */
+      { plans: { a: { stops: ['its turn'], keeps: [], held, kept: PLAN.kept }, b: { stops: ['its turn'], keeps: [], held: ['only this'], kept: 'Kept messages go in once its turn has stopped.' } } });
     t.entries.push({ id: 'claude-code', source: claude });
     const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
     await list.refresh();
