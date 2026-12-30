@@ -11,7 +11,8 @@
  * told to scroll to it until it says it did. The same wait is told once on this machine: not again when the list is
  * read again, nor in another window, nor in a window that gets the focus later; a window without the focus tells it once
  * it gets the focus, unless one has told it since. A wait whose conversation the focused window shows in front, where
- * its card is, is not told. The view's badge and the window's approvals count those that wait, which an approval takes
+ * its card is, as its source says (shownInFront), is not told; one whose conversation was in front before its tab
+ * closed is. The view's badge and the window's approvals count those that wait, which an approval takes
  * away. Ids and titles are made up.
  */
 const path = require('path');
@@ -66,7 +67,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const W = require(path.join(root, 'src', 'scheduled-tasks', 'window.js'));
     if (o.pick) control.answer('asked for the scheduled task', o.pick);
     const w = W.create({ vscode, context: { globalState: memo, workspaceState: fake.memento() }, say: () => {}, trusted: () => o.trusted !== false, folders: () => ['/w/budget'],
-      rows: () => rows, others: () => [], front: () => o.front || ({}), link: h.link, base: tmp('sched-approval-notice'), now: () => NOW, machine: 'm-here',
+      rows: () => rows, others: () => [], front: () => o.front || o.lastFront || ({}),
+      shownInFront: (sourceId, sessionId) => !!o.front && o.front.sourceId === sourceId && o.front.sessionId === sessionId,
+      link: h.link, base: tmp('sched-approval-notice'), now: () => NOW, machine: 'm-here',
       stopped: () => false, pollMs: 3600e3, autostart: null });
     const setFocus = (on) => { vscode.window.state = { focused: on }; focus.fire({ focused: on }); };
     return { vscode, control, undo, w, setFocus };
@@ -196,6 +199,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await settle();
     eq(notices(b.control).length, 0, 'nor later in another window: the user saw it');
     b.w.dispose(); b.undo();
+    /* The conversation the window last had in front, whose tab has since closed: what the work plan view follows
+       (front()) still names it, and its source says it is not in front. */
+    const c = start(host([pending(ID, 3, 'Triage')]), fake.memento(), { lastFront: { sourceId: 'claude-code', sessionId: `${ID}-c` } });
+    await settle();
+    eq(notices(c.control).length, 1, 'a conversation that was in front before its tab closed is not in front: the wait is told');
+    c.w.dispose(); c.undo();
   }
 
   /* ── Not trusted ── */

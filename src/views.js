@@ -2352,6 +2352,10 @@ function create(host, opts = {}) {
         lookForAgents: () => (typeof host.lookForAgents === 'function' ? host.lookForAgents() : undefined),
         missingAgents: () => sessionList.list.missingAgents(),
         front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
+        /* For the notification of a task that waits for approval: whether this window has the focus, and whether it
+           shows a conversation in front, where the task's card is (lookedAt above). */
+        focused: windowFocused,
+        shownInFront: (sourceId, sessionId) => lookedAt({ sourceId, sessionId }),
         readerZone: () => scheduled.readerZoneOf() || readerZone() }));
       if (scheduledHere && scheduledHere.alarms) {
         alarms = scheduledHere.alarms;

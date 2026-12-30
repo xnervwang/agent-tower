@@ -112,7 +112,9 @@
  *
  * deps: vscode, context (its globalState keeps what the summary told, its workspaceState the folded groups), say(line), trusted(), folders() (this window's
  * folders), rows() (the session list's rows), others() (the core's allConversations()), onRowsChange(fn) (the session
- * list's onDidChange: { dispose }), isTemporary(sourceId, sessionId), front() -> { sourceId, sessionId }, readerZone() ('' when not known), newAgent() (the source id of the
+ * list's onDidChange: { dispose }), isTemporary(sourceId, sessionId), front() -> { sourceId, sessionId }, focused() (whether
+ * this window has the focus; VS Code's window state when not given), shownInFront(sourceId, sessionId) (whether this
+ * window shows that conversation in front, as its source says), readerZone() ('' when not known), newAgent() (the source id of the
  * New bar's agent, which a new conversation's agent falls back to while agentTower.sessions.newConversationAgents
  * leaves none on that is installed), lookForAgents() (the chat pages' look for the agents' programs, src/host.js, done
  * before a form opens), missingAgents() (the engines whose program the session list's sources say is not installed);
@@ -666,10 +668,14 @@ function create(deps) {
   const showView = () => Promise.resolve(vscode.commands.executeCommand(`${viewPart.VIEW}.focus`)).catch(() => {}).then(() => refresh());
 
   /* ── Telling of the tasks that wait for approval ── */
-  const focused = () => { try { return !!vscode.window.state && vscode.window.state.focused === true; } catch (_) { return false; } };
-  /* The host key of the conversation this window shows in front, '' for none. */
-  const frontKey = () => {
-    try { const f = deps.front(); const e = f && f.sourceId ? engineOf(f.sourceId) : ''; return e && f.sessionId ? `${e}:${f.sessionId}` : ''; } catch (_) { return ''; }
+  const focused = () => {
+    try { return typeof deps.focused === 'function' ? deps.focused() === true : !!vscode.window.state && vscode.window.state.focused === true; } catch (_) { return false; }
+  };
+  /* Whether this window shows the conversation of host key `key` in front, where its card is. */
+  const inFrontKey = (key) => {
+    const k = String(key || ''), i = k.indexOf(':');
+    const sourceId = i > 0 ? sourceOf(k.slice(0, i)) : '';
+    try { return !!sourceId && typeof deps.shownInFront === 'function' && deps.shownInFront(sourceId, k.slice(i + 1)) === true; } catch (_) { return false; }
   };
   /* What the notification says of one task that waits: what made it wait, and for a task a model asked for, the
      conversation that asked, by the name the lists give it, else the title the task keeps. */
@@ -698,8 +704,7 @@ function create(deps) {
     const fresh = waitingItems().filter((x) => !told.has(waitKeyOf(x.task)));
     if (!fresh.length) return;
     await summary.remember(memo, fresh.map((x) => waitKeyOf(x.task)));
-    const front = frontKey();
-    const inFront = (t) => !!front && ((!!t.createdBy && t.createdBy.key === front) || (!!t.target && t.target.kind === 'conversation' && t.target.key === front));
+    const inFront = (t) => (!!t.createdBy && t.createdBy.kind === 'model' && inFrontKey(t.createdBy.key)) || (!!t.target && t.target.kind === 'conversation' && inFrontKey(t.target.key));
     const shown = fresh.filter((x) => !inFront(x.task));
     if (!shown.length || closed) return;
     const ids = shown.map((x) => x.task.id);
