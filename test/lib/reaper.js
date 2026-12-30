@@ -209,9 +209,11 @@ function answersNothing(why) {
 async function watch(scratch, { parentFd = null, platform = process.platform } = {}) {
   if (platform !== 'linux') return answersNothing('');
   let child;
+  /* With no environment and the root folder for its own, the watcher shows nothing of the run that a part reading the
+     machine's processes for those of its home or folder could take for one of them. */
   try {
     child = cp.spawn(process.execPath, [__filename, FLAG, scratch, ...(parentFd !== null ? ['--parent-fd'] : [])],
-      { detached: true, stdio: ['pipe', 'pipe', 'ignore', ...(parentFd !== null ? [parentFd] : [])] });
+      { detached: true, env: {}, cwd: '/', stdio: ['pipe', 'pipe', 'ignore', ...(parentFd !== null ? [parentFd] : [])] });
   } catch (e) { return answersNothing((e && e.message) || String(e)); }
   const waiting = new Map();
   let started = null;
