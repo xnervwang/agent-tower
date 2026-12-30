@@ -13817,7 +13817,8 @@
   let subViews = [];
   let subOut = false;
   let subIndex = 0;
-  /* The pill's hover and name, whatever it shows, in the words of the Claude Code panel's own filter. */
+  /* What the pill's hover and name say the filter does, whatever it shows; paintSubFilter puts before it the whole
+     title of a subagent it shows, which the pill may cut. */
   const SUB_FILTER_NAME = 'Whose messages to show: the main conversation, or one of the subagents it ran';
   function markSubOut(e) {
     if (!e.item) return;
