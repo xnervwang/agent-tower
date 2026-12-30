@@ -169,6 +169,10 @@ left of `->` is the state then. Send only to conversations that were working, we
 work running in that list. A work plan row in progress does not count on its own here. The user often pauses a
 conversation on purpose with a row still in progress, and a message would start it again.
 
+Even with `agentTower.chat.resumeInterruptedTurns` on, the conversations you lead get no notice from Agent Tower asking
+them to continue. Resume the interrupted conversations from your last list whether or not you get a notice for your own
+work.
+
 Before you send, read the conversation once (see "Reading a conversation"). Check that its last turn was cut off and
 that no turn has started since. A message starts a conversation that is not running even if no tab is open.
 

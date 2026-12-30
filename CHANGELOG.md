@@ -6,6 +6,10 @@
 
 - The temporary conversation button in each editor's title bar now shows just an hourglass, like the one in the **Conversations** sidebar.
 
+### New
+
+- Turn on `agentTower.chat.resumeInterruptedTurns` to have the background process send a notice when an Agent Tower update or a machine restart interrupts a conversation's turn or background work. The notice asks the agent to check what finished and continue its task. The setting is off by default and works only when `agentTower.chat.runInBackground` is on. Supervisors still resume the conversations they lead.
+
 ### Fixes
 
 - Supervisors no longer see a notice or a mark in the **Supervisor** panel when two conversations touch files in the same working tree without changing them or when a command-line tool cleans up its temporary file in an untracked folder. Created and deleted files there appear under their own paths, except in folders over 1,000 files or 16 MB.

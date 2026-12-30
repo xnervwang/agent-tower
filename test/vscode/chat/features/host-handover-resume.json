@@ -1,0 +1,15 @@
+{
+  "id": "host-handover-resume",
+  "what": "With agentTower.chat.resumeInterruptedTurns on, a Claude Code conversation whose running turn an update stops (the newer background process has the earlier one stop all it runs, with only a reload of the window) is sent one Agent Tower notice in the newer host that says the update cut off its turn, which its page shows folded as Agent Tower's and its claude program reads once; an idle conversation gets none; with the setting off, a second update that stops the same conversation sends none",
+  "steps": [
+    "host-handover-resume"
+  ],
+  "looks": [
+    "hr1-resume-notice"
+  ],
+  "settings": [
+    "agentTower.chat.resumeInterruptedTurns"
+  ],
+  "commands": [],
+  "views": []
+}
