@@ -32,11 +32,14 @@ module.exports = ({ eq, tmp, root }) => {
   }
   fs.copyFileSync(path.join(root, 'shared', 'plugin', 'hooks', 'claude_data.js'), path.join(repo, 'shared', 'plugin', 'hooks', 'claude_data.js'));
   const holderFile = path.join(tmp('check-limits-holder'), 'pid');
+  /* The process c-holds starts gets neither the run's environment nor a folder in its scratch folder: a process that
+     shows those is the run's own, which the run stops once the part that started it ends (test/lib/reaper.js), and
+     this one stands for a process the run cannot tell for its own. */
   const parts = {
     'a-hangs': "module.exports = () => { setInterval(() => {}, 1000); setTimeout(() => process.exit(9), 60000); return new Promise(() => {}); };",
     'b-blocks': "module.exports = () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000); process.exit(9); };",
     'c-holds': "module.exports = ({ ok }) => {\n"
-      + "  const c = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: ['ignore', 'inherit', 'ignore'] });\n"
+      + "  const c = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: ['ignore', 'inherit', 'ignore'], env: {}, cwd: '/' });\n"
       + "  c.unref();\n  require('fs').writeFileSync(process.env.HOLDER_PID_FILE, String(c.pid));\n  ok('c is fine');\n};",
     'd-fine': "module.exports = ({ ok }) => { ok('d is fine'); };",
     'e-after': "module.exports = ({ ok }) => { ok('e ran'); };",

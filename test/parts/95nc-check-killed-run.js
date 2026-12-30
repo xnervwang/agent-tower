@@ -100,8 +100,8 @@ module.exports = async ({ ok, tmp }) => {
       scratches.push(at.scratch);
       kill(top);
       const t0 = Date.now();
-      const left = (await until(() => (at.procs.some(running) ? null : []), GONE_MS)) ? [] : at.procs.filter(running);
-      eq([left.map((p) => p.pid), fs.existsSync(at.scratch)], [[], false],
+      await until(() => !at.procs.some(running) && !fs.existsSync(at.scratch), GONE_MS);
+      eq([at.procs.filter(running).map((p) => p.pid), fs.existsSync(at.scratch)], [[], false],
         `${label}: within ${GONE_MS / 1000} s its part's process, the runner and the runner's program are gone (${Date.now() - t0} ms), and so is the run's scratch folder`);
     };
     await killed('a run of one part killed with SIGKILL', ['--parts', 'a-runs'], (top) => process.kill(top.pid, 'SIGKILL'));
@@ -130,7 +130,7 @@ module.exports = async ({ ok, tmp }) => {
     const fails = (n) => (blocks[n] || []).filter((l) => l.startsWith('FAIL')).map((l) => l.replace(/^FAIL\s+/, ''));
     const leftLine = fails('b-leaves')[0] || '';
     const named = b ? b.procs.slice(1).every((p) => new RegExp(`\\bpid ${p.pid} \\(`).test(leftLine)) : false;
-    eq([fails('b-leaves').length, /^b-leaves left \d+ processes running when it ended, which the run stopped: /.test(leftLine), named], [1, true, true],
+    eq([fails('b-leaves').length, /^b-leaves left \d+ process(?:es)? running when it ended, which the run stopped: /.test(leftLine), named], [1, true, true],
       `a part that ends with a program running in a runner fails under its own name, which names the runner and the program (${leftLine.slice(0, 300) || 'no FAIL line'})`);
     eq([fails('c-after'), fails('d-tidies'), fails('e-brief'), /^4 passed, 1 failed, 0 could not run here$/m.test(String(r.stdout))], [[], [], [], true],
       'the part after it is not blamed for them, nor a part that stops its program, nor one whose own process ends a moment after it');

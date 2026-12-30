@@ -36,6 +36,12 @@
  * for a shard whose output stays open after its process exited, as when a process the shard started still holds it: a
  * FAIL line under `shards` says so, on Linux with the processes that held it. A run in this process cannot end a part
  * that blocks its thread.
+ *
+ * On Linux each process that runs parts has a watcher (test/lib/reaper.js) that stops the processes of its run that
+ * are still running once that process ends, however it ends, SIGKILL too, and removes its scratch folder: the
+ * conversation host's runners and their programs are made to outlive what started them. A shard's watcher also ends
+ * the shard once the run that started it has gone. A part that ends with processes of the run still running
+ * LEFT_GRACE_MS later, which it started, fails under its own name, and they are stopped before the next part starts.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -44,6 +50,7 @@ const path = require('path');
 const realHome = require('./lib/real-home');
 const { pack, median, about } = require('./lib/shards');
 const { descriptorOf, holdersOf } = require('./lib/pipe-holders');
+const reaper = require('./lib/reaper');
 
 /* A signal sent to pid 0 goes to the whole process group of the process sending it: a part that does so, with a pid
    it meant to fill in, ends this run, the other shards and what started them. Such a call throws in a part instead.
@@ -70,6 +77,9 @@ const PART_SECONDS = Number(process.env.AGENT_TOWER_CHECK_PART_SECONDS) > 0 ? Nu
    shorter limit, as in the check of these limits. */
 const KILL_GRACE_SECONDS = Math.min(60, PART_SECONDS);
 const SETTLE_SECONDS = Math.min(10, PART_SECONDS);
+/* How long after a part ends the processes it started have to end before they are taken as left running: what a part
+   stops as it ends may take a moment to go. */
+const LEFT_GRACE_MS = Math.min(5000, PART_SECONDS * 250);
 
 const argv = process.argv.slice(2);
 const option = (name) => { const i = argv.indexOf(name); if (i < 0) return null; const v = argv[i + 1]; argv.splice(i, 2); return v === undefined ? '' : v; };
@@ -78,6 +88,8 @@ const PLAN = flag('--plan');
 const SHARDS = option('--shards');
 const SHARD = option('--shard');
 const PARTS = option('--parts');
+/* Given to a shard by the run that splits the suite: its standard input is a pipe from that run (runShard()). */
+const FROM_RUN = flag('--from-run');
 const TIMES = path.resolve(option('--times') || path.join(__dirname, '.check-times.json'));
 const only = argv[0] || '';
 const shown = (file) => path.relative(root, file).split(path.sep).join('/');
@@ -212,10 +224,18 @@ function runPart(name, api) {
   return Promise.race([run, limit]).finally(() => clearTimeout(timer));
 }
 
+/* The processes a watcher stopped (test/lib/reaper.js left() or sweep()), as a FAIL line says them. */
+function stoppedOf(r) {
+  const each = (procs) => procs.map((p) => `pid ${p.pid} (${p.command})`).join(', ');
+  return `${each(r.procs)}${r.stuck.length ? `; still running after SIGKILL: ${each(r.stuck)}` : ''}`;
+}
+
 /* Runs the parts `names` in this process, in that order. `whole`: compare the real home folder at the end, and record
-   the times of the parts. */
-async function runHere(names, { whole, record }) {
+   the times of the parts. `fromRun`: standard input is a pipe from the run that started this process. */
+async function runHere(names, { whole, record, fromRun = false }) {
   const h = harness();
+  const watcher = await reaper.watch(h.scratch, { parentFd: fromRun ? 0 : null });
+  if (watcher.why) h.api.bad(`the watcher that stops what this run leaves running did not start (${watcher.why}), so a run that is killed leaves its parts' processes running`);
   /* Once, before any part loads the modules that read other processes, for every part after it: a part's readers and
      the copies of src/proc-scan.js it loads may outlast it, and a part that has not ended in time is the last to run. */
   if (scans) scans.scanHere();
@@ -230,6 +250,7 @@ async function runHere(names, { whole, record }) {
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
     console.log(`\n── ${name}`);
+    const marked = await watcher.mark();
     const t0 = process.hrtime.bigint();
     if (!(await runPart(name, h.api))) {
       const going = resources().map(([k, c]) => [k, c - (own.get(k) || 0)]).filter(([, c]) => c > 0).map(([k, c]) => `${c} ${k}`);
@@ -245,7 +266,12 @@ async function runHere(names, { whole, record }) {
       fs.rmSync(sourceIds, { force: true });
     }
     times[name] = Number(process.hrtime.bigint() - t0) / 1e9;
+    const left = marked ? await watcher.left(LEFT_GRACE_MS) : null;
+    if (left && left.procs.length) h.api.bad(`${name} left ${plural(left.procs.length, 'process', 'processes')} running when it ended, which the run stopped: ${stoppedOf(left)}`);
   }
+  const rest = await watcher.sweep();
+  if (rest && rest.procs.length) h.api.bad(`after its last part the run still had ${plural(rest.procs.length, 'process', 'processes')} running, which it stopped: ${stoppedOf(rest)}`);
+  else if (!rest && watcher.pid) h.api.bad('the watcher that stops what this run leaves running did not answer at the end of the run');
   if (whole) {
     console.log('\n── the real home folder');
     const touched = realHome.changed(realBefore);
@@ -264,8 +290,11 @@ async function runHere(names, { whole, record }) {
 function runShard(shard, index, count, live) {
   const label = `shard ${index}/${count}`;
   const started = Date.now();
-  const child = cp.spawn(process.execPath, [...process.execArgv, __filename, '--parts', shard.ids.join(',')],
-    { env: startEnv, stdio: ['ignore', 'pipe', 'inherit'] });
+  /* Its standard input is a pipe from this process, which closes once this process has gone, however it went: the
+     shard's watcher then ends the shard (test/lib/reaper.js). */
+  const child = cp.spawn(process.execPath, [...process.execArgv, __filename, '--parts', shard.ids.join(','), '--from-run'],
+    { env: startEnv, stdio: ['pipe', 'pipe', 'inherit'] });
+  child.stdin.on('error', () => {});
   const state = { label, child, at: null, block: [], since: 0, summary: null, counted: { passed: 0, failed: 0, skipped: 0 }, times: {}, ran: [], failedIn: [],
     overdue: null, lingering: [], output: '' };
   live.add(state);
@@ -420,7 +449,7 @@ async function runSplit(names, count, { whole, record }) {
     const names = PARTS.split(',').filter(Boolean);
     const unknown = names.filter((p) => !all.includes(p));
     if (unknown.length) usage(`--parts names no part of test/parts/: ${unknown.join(', ')}`);
-    return runHere(names, { whole: false, record: null });
+    return runHere(names, { whole: false, record: null, fromRun: FROM_RUN });
   }
   const names = all.filter((p) => !only || `${p}.js`.includes(only));
   const given = SHARDS !== null ? SHARDS : (!only && process.env.AGENT_TOWER_CHECK_SHARDS) || '';
