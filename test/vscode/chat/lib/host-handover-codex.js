@@ -33,6 +33,7 @@
  * the window's logs into the run's folder.
  */
 const fs = require('fs');
+const { readJsonLines } = require('../../../lib/jsonl');
 const path = require('path');
 const { hostProcesses, processesWith, stopHostFirstOnWindows, soleHost } = require('./agent-host');
 const { hostLines, tabEndings } = require('./host-handover');
@@ -142,7 +143,7 @@ async function run(t) {
   const idleWith = (c, text, times = 1, ms = 30000, less = '') => until(async () => { const s = await look(c, text, less); return s && s.status === 'idle' && s.count >= times ? s.count : null; }, ms);
   /* The stand-in app-servers of this step that run now, by process id. */
   const appServers = () => processesWith(runMark).filter((p) => p.args.includes('fake-codex-app-server.js')).map((p) => p.pid).sort((a, b) => a - b);
-  const logged = () => { try { return fs.readFileSync(codexLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+  const logged = () => { try { return readJsonLines(codexLog); } catch (_) { return []; } };
   const hostLogLines = () => hostLines(hostLog, logFrom);
   const results = [];
   try {

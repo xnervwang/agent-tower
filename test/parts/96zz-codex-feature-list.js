@@ -12,6 +12,7 @@
  * does.
  */
 const fs = require('fs');
+const { readJsonLines } = require('../lib/jsonl');
 const path = require('path');
 
 module.exports = async ({ eq, tmp, root }) => {
@@ -26,7 +27,7 @@ module.exports = async ({ eq, tmp, root }) => {
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: extra } }],
     env: process.env, home: tmp('codex-feature-list-home'), storageDir: tmp('codex-feature-list-storage'), pendingCheckMs: 3600000,
   });
-  const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const requests = () => (fs.existsSync(log) ? readJsonLines(log) : []);
   let mark = 0;
   /* The feature list's requests sent since the last call, as [cursor, threadId or '(none)']. */
   const reads = () => {

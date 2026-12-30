@@ -18,6 +18,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const { readJsonLines } = require('../../../test/lib/jsonl');
 const os = require('os');
 const path = require('path');
 const fake = require('../host/fake-vscode');
@@ -53,7 +54,7 @@ const until = async (fn, ms = 10000) => {
     await new Promise((r) => setTimeout(r, 30));
   }
 };
-const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const requests = () => (fs.existsSync(LOG) ? readJsonLines(LOG) : []);
 const sent = (method) => requests().filter((r) => r.method === method).map((r) => r.params);
 
 test('a tab handed over names the conversation it was handed over to; its resource still names the one that waited', () => {

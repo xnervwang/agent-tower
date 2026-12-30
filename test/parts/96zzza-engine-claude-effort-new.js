@@ -20,6 +20,7 @@
  *                                        to the engine, and makes the changes of its own supervisors such changes
  */
 const fs = require('fs');
+const { readJsonLines } = require('../lib/jsonl');
 const path = require('path');
 
 module.exports = async ({ eq, tmp, root }) => {
@@ -55,7 +56,7 @@ module.exports = async ({ eq, tmp, root }) => {
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EFFORT_LEVEL']) delete env[k];
     const chan = { name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_CHANNEL: 'Fake', FAKE_CLAUDE_LOG: log, ...(takes ? { FAKE_UPDATE_SETTINGS: '1' } : {}) } };
     const engine = createEngine({ env, storageDir: path.join(dir, `${name}-storage`), channels: () => [chan], log: () => {}, ...(window ? { claudeSettings: window } : {}) });
-    const updates = () => fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.updated).map((r) => r.updated);
+    const updates = () => readJsonLines(log).filter((r) => r.updated).map((r) => r.updated);
     const settings = () => { try { return JSON.parse(fs.readFileSync(path.join(config, 'settings.json'), 'utf8')); } catch (_) { return {}; } };
     const choices = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, `${name}-storage`, 'claude-choices.json'), 'utf8')); } catch (_) { return {}; } };
     return { engine, updates, settings, choices, cwd: tmp(`claude-effort-new-${name}-cwd`) };

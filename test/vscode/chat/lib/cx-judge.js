@@ -26,6 +26,7 @@
  * The channel setting goes back as it was, and the tab closes.
  */
 const fs = require('fs');
+const { readJsonLines } = require('../../../lib/jsonl');
 const os = require('os');
 const path = require('path');
 const { readModel } = require('./cx-hiddenmodel');
@@ -73,7 +74,7 @@ async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith } = t;
   const { setting } = require('./window').helpers(call);
   const log = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cx-judge-')), 'app-server.jsonl');
-  const asked = () => { try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+  const asked = () => { try { return readJsonLines(log); } catch (_) { return []; } };
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   const clipboard = () => call('return vscode.env.clipboard.readText();');
   const slash = async (chat, q) => {

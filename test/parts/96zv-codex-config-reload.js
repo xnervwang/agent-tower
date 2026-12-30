@@ -10,6 +10,7 @@
  * it through the conversation host.
  */
 const fs = require('fs');
+const { readJsonLines } = require('../lib/jsonl');
 const path = require('path');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
@@ -19,7 +20,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const { createEngine } = require(path.join(dir, 'index.js'));
   const logDir = tmp('codex-config-reload-log');
   const logs = { A: path.join(logDir, 'a.jsonl'), B: path.join(logDir, 'b.jsonl') };
-  const requests = (ch) => (fs.existsSync(logs[ch]) ? fs.readFileSync(logs[ch], 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const requests = (ch) => (fs.existsSync(logs[ch]) ? readJsonLines(logs[ch]) : []);
   const sent = (ch, method) => requests(ch).filter((r) => r.method === method).map((r) => r.params);
   const fail = { A: '', B: '' };
   const channel = (name) => ({ name, program: process.execPath, args: [fake],

@@ -28,6 +28,7 @@
  */
 const cp = require('child_process');
 const fs = require('fs');
+const { readJsonLines } = require('../lib/jsonl');
 const net = require('net');
 const path = require('path');
 
@@ -72,7 +73,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     s.agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
       .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-opencode.js acp') && m[2].includes(mark)).map((m) => Number(m[1]));
     /* What OpenCode read: its prompts' texts and the answers to its permission requests. */
-    s.read = () => { let lines = []; try { lines = fs.readFileSync(agentLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { /* none yet */ } return lines; };
+    s.read = () => { let lines = []; try { lines = readJsonLines(agentLog); } catch (_) { /* none yet */ } return lines; };
     s.prompts = () => s.read().filter((m) => m.method === 'session/prompt').map((m) => ((m.params && m.params.prompt) || []).map((x) => x.text || '').join(''));
     s.answers = () => s.read().filter((m) => m.result && m.result.outcome);
     let wd = rd;

@@ -42,6 +42,7 @@
  *                      message box, which Dismiss puts away.
  */
 const fs = require('fs');
+const { readJsonLines } = require('../../../lib/jsonl');
 const os = require('os');
 const path = require('path');
 
@@ -114,7 +115,7 @@ function readSpendBanner() {
 
 /* The requests the stand-in was sent, { method, params } each. */
 function requests() {
-  try { return fs.readFileSync(standDir().log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; }
+  try { return readJsonLines(standDir().log); } catch (_) { return []; }
 }
 /* Codex for the window is the stand-in, from now until leave(): its conversations in Codex's Read only mode, or in the
    mode `mode` names (FAKE_CODEX_MODE), such as auto, Codex's default. In auto, Codex's panel counts approvals toward

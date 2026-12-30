@@ -13,6 +13,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
+const { readJsonLines } = require('../../../test/lib/jsonl');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
@@ -53,7 +54,7 @@ const until = async (fn, ms = 10000) => {
     await new Promise((r) => setTimeout(r, 30));
   }
 };
-const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const requests = () => (fs.existsSync(LOG) ? readJsonLines(LOG) : []);
 
 test("the sidebar's + on its own page for a new Codex conversation keeps the page, its draft and its box, and gives the box the keyboard", async () => {
   vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(HOME), name: 'home', index: 0 }];

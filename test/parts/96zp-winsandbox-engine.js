@@ -16,6 +16,7 @@
  * with automatic review.
  */
 const fs = require('fs');
+const { readJsonLines } = require('../lib/jsonl');
 const path = require('path');
 
 module.exports = async ({ eq, bad, tmp, root }) => {
@@ -379,7 +380,7 @@ module.exports = { handle(method, params, fake) {
   return false;
 } };
 `);
-    const requests = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const requests = () => (fs.existsSync(log) ? readJsonLines(log) : []);
     const sent = (method) => requests().filter((r) => r.method === method).map((r) => r.params);
     const engine = createEngine({ platform: 'win32', channels: () => [{ name: 'A', program: process.execPath, args: [fake], env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: extra } }],
       env: process.env, storageDir: tmp('winsandbox-engine-store') });
@@ -451,7 +452,7 @@ module.exports = { handle(method, params, fake) {
 } };
 `);
     const logOf = (name) => path.join(work, `${name}.jsonl`);
-    const sentOn = (name, method) => (fs.existsSync(logOf(name)) ? fs.readFileSync(logOf(name), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+    const sentOn = (name, method) => (fs.existsSync(logOf(name)) ? readJsonLines(logOf(name)) : [])
       .filter((r) => r.method === method).map((r) => r.params);
     const channel = (name, requirements) => ({ name, program: process.execPath, args: [fake],
       env: { FAKE_CODEX_LOG: logOf(name), FAKE_CODEX_EXTRA: extra, ...(requirements ? { FAKE_WIN_REQUIREMENTS: JSON.stringify(requirements) } : {}) } });

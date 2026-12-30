@@ -14,6 +14,7 @@ const test = (name, fn) => nodeTest(name, { timeout: 30000 }, fn);
 const assert = require('node:assert/strict');
 const childProcess = require('child_process');
 const fs = require('fs');
+const { readJsonLines } = require('../../../test/lib/jsonl');
 const os = require('os');
 const path = require('path');
 const { createOpenCode } = require('../../src/opencode');
@@ -41,7 +42,7 @@ function setup(t, { version = V2, data = {}, env = {} } = {}) {
   const oc = createOpenCode({ root, findOpenCode: () => ({ path: '/fake/bin/opencode', version }), execFile, spawnServer, idleStopMs: 0,
     env: { FAKE_GIVEN: 'from-settings', ...env }, config: (line) => ({ plugins: [`/tower/plugin-for-${line}`] }), baseEnv: () => ({ PATH: process.env.PATH, HOME: root }) });
   t.after(() => oc.dispose());
-  const served = () => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const served = () => (fs.existsSync(logFile) ? readJsonLines(logFile) : []);
   return { oc, folder, served, calls, dataFile, root };
 }
 

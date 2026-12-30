@@ -17,8 +17,8 @@ const path = require('path');
 
 /* The icons that draw the figure, under the repository root. */
 const MAGI_ICONS = ['images/sessions.svg', 'chat/images/open-light.svg', 'chat/images/open-dark.svg'];
-/* The icons that draw the figure with a badge: the hourglass button after Open in the editor title bar. */
-const BADGED_ICONS = ['chat/images/open-temporary-light.svg', 'chat/images/open-temporary-dark.svg'];
+/* The icons that draw the figure with a badge in a corner. */
+const BADGED_ICONS = [];
 /* The first command of the figure's path, which finds an icon drawing it. */
 const START = 'M6.6 2.7';
 const SOURCE = 'images/icon.svg';
