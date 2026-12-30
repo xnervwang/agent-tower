@@ -7,6 +7,7 @@
     "scheduled-run",
     "scheduled-host",
     "scheduled-approve",
+    "scheduled-approve-native",
     "scheduled-entry",
     "scheduled-summary"
   ],
@@ -23,6 +24,7 @@
     "scheduled-host-00-background-off",
     "scheduled-host-01-stopped",
     "scheduled-approve-00-pending",
+    "scheduled-approve-native-00-screen",
     "scheduled-entry-00-ask",
     "scheduled-entry-01-allowed",
     "scheduled-entry-02-narrow",
