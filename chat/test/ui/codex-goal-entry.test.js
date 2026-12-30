@@ -187,3 +187,25 @@ test('the goal mark is in the toolbar after the plan switch, its × is Clear goa
   assert.match(PAGE, /if \(goalMode && !was && !planBtn\.hidden && T\.planOn\(lastOptions\)\) planBtn\.click\(\);/);
   assert.doesNotMatch(PAGE, /Leave goal mode|inputWrap\.before\(goalChip\)/);
 });
+
+test('Replace current goal? of a long composer text keeps to the screen, and Replace goal on the question asked again replaces it', async () => {
+  const { MORE } = require('../../../src/long-dialog');
+  const { probe, lines, problems } = require('../../../test/lib/long-dialog-probe');
+  const s = setup(goal('active', 'Make every test pass'));
+  const p = probe(s.vscode);
+  const text = lines(300, 200, 'Goal step');
+  try {
+    s.panel.fromPage({ type: 'ready' });
+    await settle();
+    p.script(MORE, 'Replace goal');
+    s.panel.fromPage({ type: 'setGoal', objective: text });
+    await until(() => s.conv.calls.length);
+    const [first, again] = p.calls;
+    assert.deepEqual(problems(first), [], 'the question keeps to what fits on the screen');
+    assert.ok(first.buttons.includes(MORE), `and has ${MORE}`);
+    const set = (s.conv.calls[0] || [0, {}])[1].objective || '';
+    assert.ok(set.length > 10000 && text.startsWith(set) && p.docs[0] && p.docs[0].text.includes(set), `${MORE} opens the whole text the box sent`);
+    assert.deepEqual([again.message, again.detail, again.buttons], [first.message, first.detail, first.buttons], 'then the same question is asked again');
+    assert.deepEqual(s.conv.calls, [['setGoal', { objective: set, status: 'active' }]], 'Replace goal there replaces the goal with the whole text');
+  } finally { p.restore(); s.chat.dispose(); }
+});

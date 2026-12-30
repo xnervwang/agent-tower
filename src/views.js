@@ -2005,8 +2005,6 @@ function create(host, opts = {}) {
   const rowsWord = (n) => `${n} closed row${n === 1 ? '' : 's'}`;
   /* The button of the confirmation; VS Code adds Cancel. */
   const ARCHIVE_BUTTON = 'Archive';
-  /* The most conversations the confirmation lists by name; the rest are counted. */
-  const MAX_ARCHIVE_LISTED = 20;
   /*
    * Asks once, as a modal dialog in the way the other confirmations of these views do (Lead it from here, Remove,
    * Delete), before any plan is changed: how many rows go and where, the conversations one by one with their counts
@@ -2021,8 +2019,8 @@ function create(host, opts = {}) {
     const where = one
       ? `They move out of the plan file into ${path.join('closed', path.basename(due[0].file))}, the archive beside it.`
       : 'Each plan\'s rows move out of its plan file into the file of the same name in the closed folder beside it.';
-    const listed = one ? [] : due.slice(0, MAX_ARCHIVE_LISTED).map((d) => `${archivedName(d.t)}: ${rowsWord(d.count)}`)
-      .concat(due.length > MAX_ARCHIVE_LISTED ? [`and ${due.length - MAX_ARCHIVE_LISTED} more conversations`] : [], ['']);
+    /* Every conversation by name: the dialog keeps what fits on the screen, and Show Details opens the whole list. */
+    const listed = one ? [] : due.map((d) => `${archivedName(d.t)}: ${rowsWord(d.count)}`).concat(['']);
     const detail = listed.concat([where, 'The Work plan view still shows them in their places, and no row number changes.']).join('\n');
     let pick;
     try { pick = await longDialog.ask(vscode, { message, detail, buttons: [ARCHIVE_BUTTON] }); } catch (_) { pick = undefined; }

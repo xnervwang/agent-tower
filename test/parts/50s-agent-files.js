@@ -353,6 +353,30 @@ module.exports = async ({ eq, tmp, root }) => {
   ['ownTrash', false, true, true], 'in a window with no trash (a remote one), it goes to Agent Tower\'s trash on its file system, and the notice says where and for how long');
   trashDirFor = () => null;
   v.dispose();
+  /* A skill in a folder with a long path: the question keeps to what fits on the screen (src/long-dialog.js), Show
+     Details opens it whole and asks again, and Move to Trash there trashes it. */
+  {
+    const { MORE } = require(path.join(root, 'src', 'long-dialog.js'));
+    const { probe, longAsked } = require(path.join(root, 'test', 'lib', 'long-dialog-probe.js'));
+    const deepWs = path.join(base, ...Array.from({ length: 30 }, (_, i) => `part-${i}-of-a-folder-with-a-long-name`));
+    const deepSkill = path.join(deepWs, '.claude', 'skills', 'deep-one');
+    fs.mkdirSync(deepSkill, { recursive: true });
+    fs.writeFileSync(path.join(deepSkill, 'SKILL.md'), '---\nname: deep-one\ndescription: Lives deep\n---\nBody\n');
+    deleting = 'trash';
+    const v3 = V.createAgentFilesView({ vscode, trusted: () => true, home: vh, env: {}, folders: () => [deepWs], trashDirFor: () => own });
+    v3.provider.refresh();
+    const deepItem = () => v3.provider.getChildren().flatMap((g) => v3.provider.getChildren(g)).flatMap((f) => v3.provider.getChildren(f)).find((el) => el.type === 'item' && el.it.name === 'deep-one');
+    const pr = probe(vscode);
+    pr.script(MORE);
+    eq([await v3.run.remove(deepItem()), fs.existsSync(deepSkill), pr.calls.length], ['cancelled', true, 2], 'Delete of a skill with a long path: Show Details then Cancel trashes nothing');
+    pr.calls.length = 0;
+    pr.script(MORE, 'Move to Trash');
+    eq([await v3.run.remove(deepItem()), fs.existsSync(deepSkill)], ['trashed', false], 'Delete of a skill with a long path: Move to Trash on the question asked again trashes it');
+    longAsked(eq, pr, { label: 'Delete of a skill with a long path', whole: [deepSkill] });
+    pr.restore();
+    v3.dispose();
+    deleting = 'none';
+  }
   const v2 = V.createAgentFilesView({ vscode, trusted: () => trusted, home: vh, env: {}, folders: () => [vw], trashDirFor: null });
   v2.provider.refresh();
   const buildIt = () => v2.provider.getChildren().flatMap((g) => v2.provider.getChildren(g)).flatMap((f) => v2.provider.getChildren(f)).find((el) => el.type === 'item' && el.it.name === 'build-it');

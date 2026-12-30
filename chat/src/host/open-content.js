@@ -30,7 +30,8 @@ const KEPT = 200;
 const MAX = 2000000;
 
 const texts = new Map();
-let provider = null;
+/* The workspaces the documents' provider is registered with: one in a window; one for each stand-in of a test. */
+const registered = new WeakSet();
 
 /* Tools are matched by name without case, underscores or dashes, which covers the names of Claude Code, Codex and
    OpenCode. Calls whose output a shell printed: a command's (chat/media/chat.js isShell), or a background command's
@@ -197,8 +198,9 @@ async function openContent(vscode, { title, text, wraps: asked = false, subscrip
   const w = vscode && vscode.window;
   const body = typeof text === 'string' ? text.slice(0, MAX) : '';
   if (!body || !ws || !w || !vscode.Uri || typeof ws.openTextDocument !== 'function' || typeof w.showTextDocument !== 'function') return false;
-  if (!provider && typeof ws.registerTextDocumentContentProvider === 'function') {
-    provider = ws.registerTextDocumentContentProvider(SCHEME, { provideTextDocumentContent: (uri) => texts.get(uri.query) || '' });
+  if (!registered.has(ws) && typeof ws.registerTextDocumentContentProvider === 'function') {
+    const provider = ws.registerTextDocumentContentProvider(SCHEME, { provideTextDocumentContent: (uri) => texts.get(uri.query) || '' });
+    registered.add(ws);
     if (Array.isArray(subscriptions)) subscriptions.push(provider);
   }
   const id = Math.random().toString(36).slice(2, 8);

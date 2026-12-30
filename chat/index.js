@@ -4119,14 +4119,12 @@ function start(context, log, gate, channel, core) {
     /* Move Conversations from Claude Code's Panel and Codex's Page: the start's offer, asked now (src/host/official-tabs.js). */
     vscode.commands.registerCommand(`${brand.prefix}.moveOfficialTabs`, () => offerOfficialTabs(true)),
     vscode.commands.registerCommand(`${brand.prefix}.stopBackgroundConversations`, () => background.stopBackground({
-      confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
-        return Promise.resolve(longDialog.ask(vscode, { message: text, detail, buttons: [background.STOP] })).then((pick) => pick === background.STOP, () => false); },
+      confirm: background.confirmer(vscode, background.STOP, (text) => { told.push(String(text)); if (told.length > 50) told.shift(); }),
       tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
       markStopped: () => require('../src/agent-host/remote').markStopped(), unmark: () => require('../src/agent-host/remote').unmarkStopped(),
     })),
     vscode.commands.registerCommand(`${brand.prefix}.restartBackgroundHost`, () => background.restartBackground({
-      confirm: (text, detail) => { told.push(String(text)); if (told.length > 50) told.shift();
-        return Promise.resolve(longDialog.ask(vscode, { message: text, detail, buttons: [background.RESTART] })).then((pick) => pick === background.RESTART, () => false); },
+      confirm: background.confirmer(vscode, background.RESTART, (text) => { told.push(String(text)); if (told.length > 50) told.shift(); }),
       tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
     })),
     /* Go to Next and Previous Prompt (Ctrl+Alt+Down and Up, Cmd+Alt on macOS), as the Claude Code panel's: the page goes

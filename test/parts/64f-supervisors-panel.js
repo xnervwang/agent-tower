@@ -265,6 +265,29 @@ module.exports = async ({ eq, tmp, root }) => {
   await panel.act({ type: 'tick', key: 'codex:A1', on: true });
   eq([ticked, whose, panel.model().front.key], [[['codex:O2', 'codex:S1', true], ['codex:S1', 'codex:A1', true]], 'codex:O2', 'codex:S1'],
     'a tick goes to the supervisor chosen under Supervisor, and to the conversation in front once that is chosen again');
+  /* Lead it from here names conversations by their titles, of any length: the question keeps to what fits on the
+     screen (src/long-dialog.js), Show Details opens it whole and asks again, and Take over then takes the lead. */
+  {
+    const fake = require(path.join(root, 'test', 'fake-vscode.js'));
+    const { MORE } = require(path.join(root, 'src', 'long-dialog.js'));
+    const { probe, longAsked } = require(path.join(root, 'test', 'lib', 'long-dialog-probe.js'));
+    const longTitle = `Alpha open ${'with a very long title '.repeat(20)}`.trim();
+    list.push(conv('L9', longTitle, true, 2));
+    const { vscode: v2 } = fake.create();
+    const pr = probe(v2);
+    let led = 0;
+    const longPanel = view.create({ vscode: v2, front: () => front, service: () => ({ ...acting, panel: { ...acting.panel, leadFromHere: async () => { led++; return { outcome: 'taken' }; } } }) });
+    pr.script(MORE);
+    await longPanel.act({ type: 'lead', key: 'codex:L9' });
+    eq([pr.calls.length, led], [2, 0], 'Lead it from here of a long title: Show Details then Cancel takes nothing');
+    pr.calls.length = 0;
+    pr.script(MORE, 'Take over');
+    await longPanel.act({ type: 'lead', key: 'codex:L9' });
+    longAsked(eq, pr, { label: 'Lead it from here of a long title', whole: [longTitle] });
+    eq(led, 1, 'Lead it from here of a long title: Take over on the question asked again takes the lead');
+    pr.restore();
+    list.pop();
+  }
   const page = view.shell('', 'n0nce', 'csp');
   eq([/select\[data-subject\]'\)\) \{[^}]*vscode\.postMessage\(\{ type: 'subject', key: t\.value \}\)/.test(page), /if \(picking\(\)\) held = e\.data\.html/.test(page)], [true, true],
     'the page sends the choice, and keeps a new list back while the box is open so that it does not close under the pointer');
