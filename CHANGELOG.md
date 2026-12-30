@@ -2,19 +2,19 @@
 
 ## Unreleased
 
+### New
+
+- Turn on `agentTower.chat.resumeInterruptedTurns` to notify agents if an Agent Tower update or a machine restart interrupts their conversations. When the background process reopens a conversation that had a turn or background work in progress, it sends one notice asking the agent to check what finished and continue its task. The setting is off by default and works only when `agentTower.chat.runInBackground` is on. Supervisors still resume the conversations they lead.
+
 ### Fixes
 
-- When the **Conversations** view doesn't list the current conversation, the **Work plan** view keeps showing the last plan it could read while the agent writes an update and skips rereading the file if it hasn't changed. Previously, the view could briefly show "This work plan could not be read" during an update or reread an unchanged plan file in full.
+- When the **Conversations** view doesn't list the current conversation, the **Work plan** view keeps showing the last plan it could read while the agent writes an update, instead of briefly showing "This work plan could not be read".
 
 ## 2.26.4 - 2026-12-30
 
 ### Changes
 
 - The temporary conversation button in each editor's title bar now shows just an hourglass, like the one in the **Conversations** sidebar.
-
-### New
-
-- Turn on `agentTower.chat.resumeInterruptedTurns` to have the background process send a notice when an Agent Tower update or a machine restart interrupts a conversation's turn or background work. The notice asks the agent to check what finished and continue its task. The setting is off by default and works only when `agentTower.chat.runInBackground` is on. Supervisors still resume the conversations they lead.
 
 ### Fixes
 
