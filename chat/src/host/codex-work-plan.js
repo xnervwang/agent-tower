@@ -577,7 +577,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     const round = backOff && t - heldAt < backOffMs[last] ? Math.min(backOff.round + 1, last) : 0;
     const wait = backOffMs[round];
     if (backOff) clearTimeout(backOff.timer);
-    const timer = setTimeout(() => { if (!disposed) sync(); }, wait);
+    /* After the pass running then, as passSoon does: the pass that began the wait may not have ended yet, and a pass
+       joined to it would install nothing, leaving the copy to the older build until something else starts a pass. */
+    const timer = setTimeout(async () => { if (running) await running.catch(() => null); if (!disposed) sync(); }, wait);
     if (timer.unref) timer.unref();
     backOff = { round, at: t, until: t + wait, timer };
     leftAlone = true;
