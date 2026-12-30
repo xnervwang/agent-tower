@@ -190,6 +190,57 @@ test("an OpenCode page's list is written once a pick is set and nothing else has
   none.dispose();
 });
 
+test("the one who hears a pick kept gets what keepPicksIn's context() gave as the pick was made, however much later it is kept", async () => {
+  const memo = memoOf();
+  const t = timersOf();
+  let model = US;
+  let effort = 'default';
+  const conversation = { getModel: () => model, options: () => [{ id: 'effort', value: effort }] };
+  const heard = [];
+  let now = 'a';
+  recent.keepPicksIn((pick) => heard.push(pick), () => now);
+  try {
+    const p = recent.createRecentPicks({ memo, conversation, setTimer: t.setTimer, clearTimer: t.clearTimer });
+    model = DIRECT;
+    p.picked({ model: DIRECT });
+    now = 'b';
+    t.run();
+    assert.deepEqual(heard, [{ model: DIRECT, effort: 'default', context: 'a' }], 'what it gave as the model was picked, not as the pick was kept');
+
+    /* A drag across the effort slider is still one entry, the level it ends on, with what was read at that level. */
+    for (const [e, c] of [['low', 'c'], ['medium', 'd'], ['high', 'e']]) { now = c; effort = e; p.picked({ effort: e }); }
+    now = 'f';
+    t.run();
+    assert.deepEqual(heard.slice(1), [{ model: DIRECT, effort: 'high', context: 'e' }]);
+
+    /* An effort waiting for its model's entry as another model is picked: each entry with what was read as it was made. */
+    now = 'g';
+    effort = 'low';
+    p.picked({ effort: 'low' });
+    now = 'h';
+    model = PICKLE;
+    p.picked({ model: PICKLE });
+    now = 'i';
+    t.run();
+    assert.deepEqual(heard.slice(2).map((h) => `${h.model}:${h.effort}:${h.context}`), [`${DIRECT}:low:g`, `${PICKLE}:low:h`]);
+
+    /* Kept at once, as the window closes. */
+    now = 'j';
+    p.picked({ model: US, effort: 'high' });
+    now = 'k';
+    await recent.settleRecentPicks();
+    assert.deepEqual(heard.at(-1), { model: US, effort: 'high', context: 'j' });
+
+    /* A pick kept as it is made reads nothing. */
+    await recent.keepOpenCodePick(memo, { model: DIRECT, effort: 'low' });
+    assert.equal(heard.at(-1).model, DIRECT);
+    assert.equal(heard.at(-1).context, undefined);
+    p.dispose();
+  } finally {
+    recent.keepPicksIn(null);
+  }
+});
+
 /* An OpenCode conversation with its page, the page's Recent models a part that records what it is told. */
 async function oc() {
   const vscode = createFakeVscode();

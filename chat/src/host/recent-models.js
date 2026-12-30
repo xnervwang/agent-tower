@@ -25,10 +25,15 @@
  *   keepOpenCodePick(memo, { model, effort? })   puts `model` first, as a pick with the model picker does, with
  *                                    `effort`, else the one last picked with it; Promise
  *   settleRecentPicks()              keeps at once the picks of every OpenCode page still waiting out PICK_QUIET_MS,
- *                                    before a new conversation reads what was picked last; Promise
- *   keepPicksIn(fn)                  fn({ model, effort }) hears each pick kept, which the window keeps where every
- *                                    window and the conversation host read what a new conversation starts with
- *                                    (src/engines/start-choice.js); null stops it
+ *                                    before a new conversation reads what was picked last and as the window closes;
+ *                                    Promise
+ *   keepPicksIn(fn, context)         fn({ model, effort, context }) hears each pick kept, which the window keeps where
+ *                                    every window and the conversation host read what a new conversation starts with
+ *                                    (src/engines/start-choice.js); null stops it. `context()` is read as a pick is
+ *                                    made on a page, and its value goes with the pick to fn however much later the pick
+ *                                    is kept: the window's settings of new conversations at that moment. A pick that
+ *                                    makes a model's effort and the model one entry goes with the value of the last of
+ *                                    them; one kept at once (keepOpenCodePick) with none
  */
 const brand = require('../brand');
 const shared = require('../../media/recent-models.js');
@@ -41,9 +46,18 @@ const EFFORTS_KEPT = 100;
 const PICK_QUIET_MS = 1500;
 /* The OpenCode pages' lists whose picks may still be waiting (settleRecentPicks). */
 const waiting = new Set();
-/* Who hears each pick kept (keepPicksIn). */
+/* Who hears each pick kept, and what is read as a pick is made for it (keepPicksIn). */
 let picksKept = null;
-const keepPicksIn = (fn) => { picksKept = typeof fn === 'function' ? fn : null; };
+let pickContext = null;
+const keepPicksIn = (fn, context = null) => {
+  picksKept = typeof fn === 'function' ? fn : null;
+  pickContext = picksKept && typeof context === 'function' ? context : null;
+};
+/* What keepPicksIn's `context()` gives as a pick is made, or undefined. */
+function contextNow() {
+  if (!pickContext) return undefined;
+  try { return pickContext(); } catch (_) { return undefined; }
+}
 
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 /* The entries kept under `key` in `memo` (the extension's global state, or null, which keeps nothing). */
@@ -72,15 +86,16 @@ function withEffort(efforts, model, effort) {
   return Object.fromEntries(out.slice(-EFFORTS_KEPT));
 }
 /* Keeps `{ model, effort }` first in OpenCode's list and, with an effort, that effort for the model: { entries, done },
-   `done` a Promise that rejects when the global state does not take them. */
-function keepEntry(memo, { model, effort }) {
+   `done` a Promise that rejects when the global state does not take them. `context` is what keepPicksIn's context()
+   gave as the pick was made, given to the one who hears it. */
+function keepEntry(memo, { model, effort, context }) {
   if (!memo || typeof memo.update !== 'function') return { entries: null, done: Promise.resolve() };
   const m = str(model);
   if (!m) return { entries: null, done: Promise.resolve() };
   const e = typeof effort === 'string' ? str(effort, 40) : '';
   const entries = withRecent(readKept(memo, RECENT_KEYS.opencode), { model: m, effort: e }, 'opencode');
   const writes = [Promise.resolve(memo.update(RECENT_KEYS.opencode, entries))];
-  if (picksKept) { try { picksKept({ model: m, effort: e }); } catch (_) { /* the list is kept still */ } }
+  if (picksKept) { try { picksKept({ model: m, effort: e, context }); } catch (_) { /* the list is kept still */ } }
   if (e) writes.push(Promise.resolve(memo.update(EFFORTS_KEY, withEffort(readEfforts(memo), m, e))));
   return { entries, done: Promise.all(writes).then(() => {}) };
 }
@@ -135,9 +150,11 @@ function createRecentModels({ memo = null, conversation = null, engine = () => n
  *   picked({ model?, effort? })  the page's pick has been set on the conversation: a model ({ model }, with `effort`
  *                                when the pick named one too, a row of Recent models) or an effort ({ effort }). The
  *                                entry is the model picked last, else the conversation's, with the effort picked last,
- *                                else the conversation's as it is once nothing has been picked for `quietMs`. An
- *                                effort picked for one model and another model picked before `quietMs` has passed
- *                                makes an entry each: the effort stays the one last picked with the first model.
+ *                                else the conversation's as it is once nothing has been picked for `quietMs`, and
+ *                                goes to keepPicksIn's fn with what its context() gave at the last of the picks that
+ *                                make it. An effort picked for one model and another model picked before `quietMs`
+ *                                has passed makes an entry each: the effort stays the one last picked with the first
+ *                                model.
  *   onMessage(msg)               'recentModels' from the page asks for the entries; true when it took the message
  *   dispose()                    keeps a pick still waiting, and says nothing more
  *   effortFor(model)             the effort last picked with `model` on an OpenCode page (openCodeEffortOf), which
@@ -167,7 +184,7 @@ function createRecentPicks({ memo = null, conversation = null, post = () => {}, 
     if (!p || !memo || typeof memo.update !== 'function') return Promise.resolve();
     const model = p.model || modelNow();
     if (!model) return Promise.resolve();
-    const { entries, done } = keepEntry(memo, { model, effort: p.effort !== undefined ? p.effort : effortNow() });
+    const { entries, done } = keepEntry(memo, { model, effort: p.effort !== undefined ? p.effort : effortNow(), context: p.context });
     if (!disposed && entries) say({ type: 'recentModels', entries });
     return done.catch((err) => log(`recent models: ${(err && err.message) || err}`));
   }
@@ -179,8 +196,9 @@ function createRecentPicks({ memo = null, conversation = null, post = () => {}, 
       /* An effort waiting for another model's entry is kept for that model first. */
       if (m && pending && pending.model && pending.model !== m && pending.effort !== undefined) keep();
       /* A model picked takes the effort the conversation carries over to it, unless the pick named one. An effort is
-         for the model the conversation has as it is picked. */
-      pending = m ? { model: m, effort: e } : { model: pending && pending.model ? pending.model : modelNow(), effort: e };
+         for the model the conversation has as it is picked. Either goes with keepPicksIn's context() as it is picked. */
+      const context = contextNow();
+      pending = m ? { model: m, effort: e, context } : { model: pending && pending.model ? pending.model : modelNow(), effort: e, context };
       if (timer) clearTimer(timer);
       timer = setTimer(keep, quietMs);
       waiting.add(keep);
