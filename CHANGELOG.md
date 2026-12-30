@@ -1,14 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.26.2 - 2026-12-30
 
 ### Fixes
 
-- Long confirmations now show about the first 18 lines, followed by a line saying how many more there are. On macOS and Linux, the operating system dialogs VS Code uses by default grow with the text and don't scroll, so the buttons could end up below the screen. Windows dialogs already scroll the text and keep the buttons visible. Choose **Show Details** to open the full text in a read-only editor tab. The same dialog then reopens so you can use its action buttons, choose **Cancel**, or press Escape as before. Confirmations that fit still appear in full without **Show Details**.
-  - Before choosing **Approve** for a scheduled task, you can review its full prompt (or the command for a command task), its files, and what changed. **Show Details** also works for **Delete** and **Stop** in the **Conversations** list, work plan row details, **Lead it from here**, and rewind confirmations when the chat page can't ask. When you archive closed work plan rows across conversations, the full text now names every conversation; it used to name 20 and count the rest.
-  - You can open the full text when removing a registered folder or worktree, deleting a skill or rule file, or ending an earlier background process that stopped responding. The same applies to **Stop Background Conversations**, **Restart Background Process**, and **How to fix** after **Test Connection**.
-  - You can review Claude Code's question about trusting a folder and the prompts to replace a Codex goal with the text in the message box, trust Codex hooks, or remove an OpenCode permission rule. When you remove a Codex plugin marketplace, the full text now lists every plugin it will uninstall; the list used to stop at 12 without saying there were more.
-  - On chat pages, long text now scrolls inside the box so its buttons stay visible. This applies to **Unable to send message**, **Hook stats**, **Edit goal**, **Auto-review stats** and **Memories cited** on Codex replies, save errors in **Export**, confirmation boxes inside Claude Code dialogs, the description in the image view, and Codex's **Status**.
+- Long confirmations show about the first 18 lines, followed by a line saying how many more there are. Confirmations that fit still appear in full without **Show Details**. On macOS and Linux, VS Code's default system dialogs grow with the text and don't scroll, so their buttons could end up below the screen; Windows dialogs already scroll. Choose **Show Details** to open the full text in a read-only editor tab; the same dialog then reopens.
+- In the scheduled-task **Approve** dialog, you can review the task's full prompt (or the command for a command task), its files and what changed. **Show Details** also works for **Delete** and **Stop** in the **Conversations** list, **Lead it from here**, **Stop Background Conversations**, **Restart Background Process**, **How to fix** after **Test Connection** and other confirmations. Two lists in it are now complete: archiving closed work plan rows across conversations names every conversation, and removing a Codex plugin marketplace names every plugin it uninstalls; they used to stop at 20 and 12.
+- On chat pages, long text scrolls inside the page's own boxes so their buttons stay visible. This applies to **Unable to send message**, **Hook stats**, **Edit goal** and Codex's **Status**, as well as **Auto-review stats** and **Memories cited** on Codex replies. Save errors in **Export**, confirmations inside Claude Code dialogs and the description in the image view scroll the same way.
 
 ## 2.26.1 - 2026-12-29
 
