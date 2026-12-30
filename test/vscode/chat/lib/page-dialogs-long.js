@@ -45,7 +45,7 @@ function build(name) {
   if (name === 'hooks') {
     const cover = el('div', 'goal-edit-cover hook-cover');
     const box = el('div', 'goal-edit hook-box');
-    const list = el('ul', 'hook-list');
+    const list = el('ul', 'hook-list pdl-scroll');
     for (let i = 0; i < 80; i++) { const li = el('li'); li.append(el('p', 'hook-out-text', long(6, 200))); list.append(li); }
     const row = el('div', 'edit-actions');
     row.append(button('secondary hook-close pdl-button', 'Close'));
