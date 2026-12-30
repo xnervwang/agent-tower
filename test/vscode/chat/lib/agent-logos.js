@@ -960,13 +960,19 @@ async function run(t) {
       // dashed edge in the theme's contrast border and no fill on every agent's page, as on the panel.
       await lookTheme(LOOK_THEMES[0]);
       const split = (left, part) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg[0], groups: [{ size: arg[1] }, { size: 1 - arg[1] }] }, { size: 1 - arg[0] }] }); return true;', [left, part]);
-      /* The chat's group `wantW` by `wantH` pixels of page, the share of the editor area for each set again from what it took. */
-      const fit = async (wantW, wantH) => {
+      /* The editor groups' boxes in the workbench, left to right then top to bottom. */
+      const groupBoxes = () => page.evaluate(() => [...document.querySelectorAll('#workbench\\.parts\\.editor .editor-group-container')]
+        .map((g) => g.getBoundingClientRect()).sort((a, b) => a.x - b.x || a.y - b.y).map((r) => [r.x, r.y, r.width, r.height])).catch(() => null);
+      /* The chat's group `wantW` by `wantH` pixels of page, the share of the editor area for each set again from what it took.
+         `tried` gets each try's shares, the page's width and height and the groups' boxes, for the check to show when no
+         try comes close enough. */
+      const fit = async (wantW, wantH, tried) => {
         let left = await share(wantW), part = Math.min(0.95, wantH / 900);
         for (let tries = 0; tries < 10; tries++) {
           await split(left, part);
           const g = await pageOf(id);
           const d = g ? await until(() => g.evaluate(() => [document.documentElement.clientWidth, window.innerHeight]).catch(() => null), 5000) : null;
+          tried.push({ left: Math.round(left * 1e4) / 1e4, part: Math.round(part * 1e4) / 1e4, page: d, groups: await groupBoxes() });
           if (!d) return null;
           if (Math.abs(d[0] - wantW) <= LOOK_SLACK && Math.abs(d[1] - wantH) <= 1) return g;
           left = Math.min(0.8, Math.max(0.1, left * wantW / d[0]));
@@ -986,8 +992,9 @@ async function run(t) {
       const shortSay = (v) => v && `${v.vw}x${v.vh}px: log ${v.welcome && v.welcome.y} to ${v.welcome && v.welcome.bottom}, box at ${v.formTop}; wordmark at ${v.wordmark && v.wordmark.y}; `
         + `Recent sessions ${v.list ? `${v.list.h} high at ${v.list.x},${v.list.y}` : 'none'}, ${v.listShown ? 'drawn' : 'not drawn'}; words ${v.words && v.words.h} high; cell ${v.cell}px`;
       for (const [w0, h0] of [[LOOK_WIDTH, 425], [LOOK_WIDTH, 384], [LOOK_WIDTH, 300], [LOOK_WIDTH, 217], [541, 384]]) {
-        const g = await fit(w0, h0);
-        if (!check(!!g, `short empty page: the ${NAMES[agent]} page about ${w0} by ${h0} pixels`)) continue;
+        const tried = [];
+        const g = await fit(w0, h0, tried);
+        if (!check(!!g, `short empty page: the ${NAMES[agent]} page about ${w0} by ${h0} pixels`, { tried })) continue;
         const ready = await until(async () => { const v = await g.evaluate(readShort).catch(() => null); return v && !shortOff(v).length ? v : null; }, 8000);
         const seen = ready || await g.evaluate(readShort).catch(() => null);
         const off = shortOff(seen);
