@@ -18,8 +18,15 @@
 .cl-dialog-box.cl-export-box {
   width: min(426px, calc(100vw - 32px));
 }
+/* An error of any length scrolls in the lines; the head and Copy and Save stay in view. */
 .cl-export-lines {
+  min-height: 0;
   margin: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.cl-export-box > .cl-dialog-head {
+  flex: none;
 }
 .cl-export-status {
   margin: 0;
@@ -43,6 +50,7 @@
 }
 .cl-export-actions {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 16px;

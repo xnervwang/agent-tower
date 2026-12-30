@@ -1148,6 +1148,10 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 .cl-subbox {
   box-sizing: border-box;
+  /* A long message or name scrolls between the title and the answers, which stay in view. */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 59px - 16px);
   width: min(378px, calc(100% - 48px));
   margin: 59px clamp(24px, 8vw, 32px) 0;
   padding: 16px 8px 16px 16px;
@@ -1179,6 +1183,14 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 .cl-subbox:has(> .cl-subtitle > .cl-caution) > .cl-detail:not(.boxed) {
   padding-left: 22px;
+}
+.cl-subbox > * {
+  flex: none;
+}
+.cl-subbox > :is(.cl-submessage, .cl-detail) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .cl-subactions {
   display: flex;
