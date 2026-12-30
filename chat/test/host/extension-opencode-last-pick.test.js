@@ -20,7 +20,8 @@
  *   the settings as a pick is made                decide whether it is the last one used, though it is kept a moment
  *                                                later (src/host/recent-models.js PICK_QUIET_MS)
  *   a pick still waiting as the window closes     is kept, in Recent models and as the last one used, by the time
- *                                                deactivate() is done
+ *                                                deactivate() is done; when the global state no longer takes writes
+ *                                                then, as VS Code's does, the next window puts it into Recent models
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -40,7 +41,7 @@ process.env.AGENT_TOWER_CHAT_FAKE_DEMO = '1';
 process.env.AGENT_TOWER_CHAT_FAKE_PLAIN = '1';
 /* No agent program is found, so no real Claude Code or Codex runs. */
 process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'at-oc-last-pick-path-'));
-const { RECENT_KEYS, settleRecentPicks } = require('../../src/host/recent-models');
+const { RECENT_KEYS, EFFORTS_KEY, settleRecentPicks } = require('../../src/host/recent-models');
 const { KEPT_FILE } = require('../../../src/engines/start-choice');
 const extension = require('../../index');
 test.after(() => extension.deactivate());
@@ -294,4 +295,26 @@ test('a pick still waiting as the window closes is kept by the time deactivate i
   assert.strictEqual(lastUsed(), model, 'the model picked is the one used last');
   assert.strictEqual(lastEffortOf(model), effort, 'with the effort picked');
   assert.deepStrictEqual({ model: firstRecent().model, effort: firstRecent().effort }, { model, effort }, 'and first in Recent models');
+});
+
+test('a pick still waiting as the window closes, when the global state no longer takes writes then, is first in Recent models in the next window', async () => {
+  start();
+  control.state.pickAnswer = never;
+  await settleRecentPicks();
+  const c = await newOne();
+  const model = otherThan(lastUsed());
+  const first = firstRecent();
+  const effort = otherEffort(first.model === model ? first.effort : lastEffortOf(model));
+  await rowOn(c, model, effort);
+  /* As in VS Code, which calls deactivate() once it has stopped taking the extension's writes to its global state: what
+     is written to it from then on is gone in the next window. */
+  const stored = new Map(memo);
+  await extension.deactivate();
+  memo.clear();
+  for (const [k, v] of stored) memo.set(k, v);
+  assert.notDeepStrictEqual({ model: firstRecent().model, effort: firstRecent().effort }, { model, effort }, 'the global state the next window gets lacks the pick');
+  start();
+  assert.deepStrictEqual({ model: firstRecent().model, effort: firstRecent().effort }, { model, effort }, 'the next window puts it first in Recent models');
+  assert.strictEqual((memo.get(EFFORTS_KEY) || {})[model], effort, 'with its effort the one last picked with the model');
+  assert.strictEqual(lastUsed(), model, 'and new conversations start on it');
 });

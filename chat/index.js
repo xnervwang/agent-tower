@@ -185,6 +185,9 @@ const goals = require('./src/host/goal-set');
 const { createCodexComposer, NUDGE_OFF_KEY } = require('./src/host/codex-composer');
 const recentModelsHost = require('./src/host/recent-models');
 const { createRecentPicks, settleRecentPicks, openCodeEffortOf, lastOpenCodeModel, keepOpenCodePick } = recentModelsHost;
+/* Where a closing window writes the OpenCode picks it keeps as it goes, one file of its process's id, for the next
+   window that opens to put into Recent models (src/host/recent-models.js foldClosingPicks). */
+const closingPicksDir = () => path.join(paths.root(), 'opencode-picks-closing');
 const { createCodexCmds, droppedNote, enterBehavior } = require('./src/host/codex-cmds');
 const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
@@ -377,6 +380,8 @@ function start(context, log, gate, channel, core) {
   /* An OpenCode page's pick, kept in Recent models (src/host/recent-models.js) once nothing else has been picked for a
      moment, is the last one used too, as the settings of new conversations were when it was picked. */
   recentModelsHost.keepPicksIn((pick) => keepStartPick('opencode', { model: pick.model, effort: pick.effort, fixed: pick.context }), () => newOf('opencode'));
+  /* The picks a window kept as it closed, which its global state no longer took then. */
+  recentModelsHost.foldClosingPicks(context.globalState, closingPicksDir()).catch((e) => log(`recent models: ${(e && e.message) || e}`));
   /* The OpenCode model picked last before Agent Tower kept it there: the first of Recent models, with its efforts. */
   if (!startKept.read('opencode').model) {
     const was = lastOpenCodeModel(context.globalState);
@@ -5173,8 +5178,9 @@ function deactivate() {
   const { manager, backend, registration, recall, idleTurns } = running;
   running = null;
   /* The OpenCode pages' picks still waiting out their moment (src/host/recent-models.js PICK_QUIET_MS), before their
-     conversations are let go below: VS Code closes no page before the window goes. */
-  const picks = settleRecentPicks().catch(() => {});
+     conversations are let go below: as a window reloads or closes, VS Code calls this without closing its pages first,
+     and by then takes no more writes to the global state, so they also go to a file for the next window. */
+  const picks = settleRecentPicks({ closing: path.join(closingPicksDir(), `${process.pid}.json`) }).catch(() => {});
   /* The messages typed since the last write of the global state (src/host/prompt-recall.js). */
   const kept = recall ? recall.flush().catch(() => {}) : Promise.resolve();
   /* Before the turns stop below: a stop that the window's closing makes is not the user's, and pauses no wake-up. */

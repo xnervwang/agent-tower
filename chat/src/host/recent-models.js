@@ -24,9 +24,14 @@
  *                                    model under EFFORTS_KEY, 'default' included, at most EFFORTS_KEPT models
  *   keepOpenCodePick(memo, { model, effort? })   puts `model` first, as a pick with the model picker does, with
  *                                    `effort`, else the one last picked with it; Promise
- *   settleRecentPicks()              keeps at once the picks of every OpenCode page still waiting out PICK_QUIET_MS,
+ *   settleRecentPicks({ closing? })  keeps at once the picks of every OpenCode page still waiting out PICK_QUIET_MS,
  *                                    before a new conversation reads what was picked last and as the window closes;
- *                                    Promise
+ *                                    Promise. As the window closes VS Code has already stopped taking what the
+ *                                    extension writes to its global state, so with `closing`, a file's path, the picks
+ *                                    kept are also written there at once, with the list as it was before them
+ *   foldClosingPicks(memo, dir)      as a window opens: the picks such files in `dir` hold, put into the list if the
+ *                                    global state still has it as it was before them, which shows the writes were lost
+ *                                    and nothing has been picked since; every such file is taken out. Promise
  *   keepPicksIn(fn, context)         fn({ model, effort, context }) hears each pick kept, which the window keeps where
  *                                    every window and the conversation host read what a new conversation starts with
  *                                    (src/engines/start-choice.js); null stops it. `context()` is read as a pick is
@@ -35,8 +40,11 @@
  *                                    makes a model's effort and the model one entry goes with the value of the last of
  *                                    them; one kept at once (keepOpenCodePick) with none
  */
+const fs = require('fs');
+const path = require('path');
 const brand = require('../brand');
 const shared = require('../../media/recent-models.js');
+const { writeAtomic } = require('../../../src/files');
 
 const { MAX_RECENT, withRecent, recentRows } = shared;
 const OPENCODE_RECENT_KEY = `${brand.prefix}.openCodeRecentModels`;
@@ -58,6 +66,10 @@ function contextNow() {
   if (!pickContext) return undefined;
   try { return pickContext(); } catch (_) { return undefined; }
 }
+/* While settleRecentPicks({ closing }) keeps the picks still waiting: { before, picks }, OpenCode's list as it was
+   before the first of them and each pick kept, in order. */
+let closingPicks = null;
+const CLOSING_FORMAT = 1;
 
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 /* The entries kept under `key` in `memo` (the extension's global state, or null, which keeps nothing). */
@@ -93,7 +105,12 @@ function keepEntry(memo, { model, effort, context }) {
   const m = str(model);
   if (!m) return { entries: null, done: Promise.resolve() };
   const e = typeof effort === 'string' ? str(effort, 40) : '';
-  const entries = withRecent(readKept(memo, RECENT_KEYS.opencode), { model: m, effort: e }, 'opencode');
+  const was = readKept(memo, RECENT_KEYS.opencode);
+  const entries = withRecent(was, { model: m, effort: e }, 'opencode');
+  if (closingPicks) {
+    if (!closingPicks.picks.length) closingPicks.before = was;
+    closingPicks.picks.push({ model: m, effort: e });
+  }
   const writes = [Promise.resolve(memo.update(RECENT_KEYS.opencode, entries))];
   if (picksKept) { try { picksKept({ model: m, effort: e, context }); } catch (_) { /* the list is kept still */ } }
   if (e) writes.push(Promise.resolve(memo.update(EFFORTS_KEY, withEffort(readEfforts(memo), m, e))));
@@ -103,8 +120,50 @@ function keepOpenCodePick(memo, { model, effort } = {}) {
   const e = typeof effort === 'string' && effort ? effort : openCodeEffortOf(memo, model);
   return keepEntry(memo, { model, effort: e }).done;
 }
-function settleRecentPicks() {
-  return Promise.all([...waiting].map((w) => w())).then(() => {});
+function settleRecentPicks({ closing = '' } = {}) {
+  if (!closing) return Promise.all([...waiting].map((w) => w())).then(() => {});
+  closingPicks = { before: [], picks: [] };
+  let kept;
+  try {
+    kept = Promise.all([...waiting].map((w) => w()));
+  } finally {
+    const c = closingPicks;
+    closingPicks = null;
+    if (c.picks.length) {
+      try {
+        fs.mkdirSync(path.dirname(closing), { recursive: true });
+        writeAtomic(closing, JSON.stringify({ format: CLOSING_FORMAT, before: c.before, picks: c.picks }));
+      } catch (_) { /* the picks are kept in the global state alone */ }
+    }
+  }
+  return kept.then(() => {});
+}
+function foldClosingPicks(memo, dir) {
+  if (!memo || typeof memo.update !== 'function' || !dir) return Promise.resolve();
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return Promise.resolve(); }
+  const files = names.map((n) => {
+    const file = path.join(dir, n);
+    let d = null;
+    try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { d = null; }
+    try { fs.unlinkSync(file); } catch (_) { /* another window took it */ }
+    return d && d.format === CLOSING_FORMAT && Array.isArray(d.before) && Array.isArray(d.picks) ? d : null;
+  }).filter(Boolean);
+  const writes = [];
+  for (const d of files) {
+    let entries = readKept(memo, RECENT_KEYS.opencode);
+    if (JSON.stringify(entries) !== JSON.stringify(d.before)) continue;
+    let efforts = readEfforts(memo);
+    for (const p of d.picks) {
+      const m = p ? str(p.model) : '';
+      if (!m) continue;
+      const e = typeof p.effort === 'string' ? str(p.effort, 40) : '';
+      entries = withRecent(entries, { model: m, effort: e }, 'opencode');
+      if (e) efforts = withEffort(efforts, m, e);
+    }
+    writes.push(Promise.resolve(memo.update(RECENT_KEYS.opencode, entries)), Promise.resolve(memo.update(EFFORTS_KEY, efforts)));
+  }
+  return Promise.all(writes).then(() => {});
 }
 
 /*
@@ -218,4 +277,4 @@ function createRecentPicks({ memo = null, conversation = null, post = () => {}, 
 }
 
 module.exports = { createRecentModels, createRecentPicks, recentRows, withRecent, lastOpenCodeModel, openCodeEffortOf, keepOpenCodePick,
-  settleRecentPicks, keepPicksIn, RECENT_KEYS, OPENCODE_RECENT_KEY, EFFORTS_KEY, MAX_RECENT, PICK_QUIET_MS };
+  settleRecentPicks, foldClosingPicks, keepPicksIn, RECENT_KEYS, OPENCODE_RECENT_KEY, EFFORTS_KEY, MAX_RECENT, PICK_QUIET_MS };
