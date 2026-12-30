@@ -21,14 +21,14 @@ module.exports = {
     const bg = (running) => ({ kind: 'other', label: BG, detail: [], running, background: true });
     const held = (c) => Object.assign({}, c, { live: true, elsewhere: [bg(c.activity === 'working')] });
     otherWindow(['sl-other']);
-    await patch('sl-quiet', { live: true, elsewhere: [bg(false)] });
+    await patch('sl-month', { live: true, elsewhere: [bg(false)] });
     await src('return src.setOther(arg[0], arg[1]);', ['claude-code', slClaude(slAt).map(held)]);
     await src('return src.setOther(arg[0], arg[1]);', ['opencode', slOpenCode(slAt).map((c) => (c.sessionId === 'oc-1' ? held(c) : c))]);
     try {
       await showSessions('agentTower.sessions');
       await exec('notifications.clearAll');
       await slAway();
-      const HELD = [SLT.quiet, SLT.ccStop, SLT.oc];
+      const HELD = [SLT.month, SLT.ccStop, SLT.oc];
       const read = () => sl.evaluate((titles) => {
         const terminal = (window.agentTowerSessionRow && window.agentTowerSessionRow.ICONS.terminal) || [];
         const rows = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')];
@@ -51,7 +51,7 @@ module.exports = {
         const side = await sidebarBox().boundingBox().catch(() => null);
         return b && side ? { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, side.y + side.height - b.y) } : sidebarBox();
       };
-      const rowsSaid = `Nothing going on (Codex), Claude Code, stopped and An OpenCode conversation each end in a small terminal icon (a box with a prompt and a line) just before their time, their titles not dimmed and no stripe at their start. Open in another window has the hollow blue stripe, a dimmed title and a window icon at its end; Fix the sessions page filter, open here, has the solid blue stripe; A Claude Code conversation, whose turn runs, has a green dot and no icon at its end.`;
+      const rowsSaid = `Quiet for a month (Codex), Claude Code, stopped and An OpenCode conversation each end in a small terminal icon (a box with a prompt and a line) just before their time, their titles not dimmed and no stripe at their start. Open in another window has the hollow blue stripe, a dimmed title and a window icon at its end; Fix the sessions page filter, open here, has the solid blue stripe; A Claude Code conversation, whose turn runs, has a green dot and no icon at its end.`;
       await look('sessions-host-held', { expect: `A close view of the UNGROUPED band and its rows in a dark theme. ${rowsSaid} Nothing covers the rows and no row is cut.` }, await section());
       /* Its hover box says where it is and when it stops: Claude Code's after its program's 5 minutes, the others' after
          the background process's 30. */
@@ -66,7 +66,7 @@ module.exports = {
       await look('sessions-host-held-hover', { pointer: true, expect: `A hover box next to the row Claude Code, stopped, under it or above it, with the row's details; among its lines, ${WHERE} and on the next line ${STOPS(5)}, each line whole, none cut at the box's edge.` }, await sidebarBox());
       await page.mouse.move(5, 5);
       await sleep(300);
-      const cx = await hoverOf(SLT.quiet);
+      const cx = await hoverOf(SLT.month);
       check(!!cx && cx.split('\n').includes(WHERE) && cx.split('\n').includes(STOPS(30)), 'the Codex one\'s says it stops after the background process\'s 30 minutes', cx);
       await page.mouse.move(5, 5);
       await sleep(300);
@@ -77,7 +77,7 @@ module.exports = {
       await look('sessions-host-held-light', { expect: `The same close view in a light theme. ${rowsSaid} The terminal icons are dark on the light list and easy to see.` }, await section());
       await slTheme(THEMES.dark);
     } finally {
-      await patch('sl-quiet', { live: false, elsewhere: [] });
+      await patch('sl-month', { live: false, elsewhere: [] });
       await src('return src.setOther(arg[0], arg[1]);', ['claude-code', slClaude(slAt)]);
       await src('return src.setOther(arg[0], arg[1]);', ['opencode', slOpenCode(slAt)]);
       await exec('notifications.clearAll').catch(() => {});
