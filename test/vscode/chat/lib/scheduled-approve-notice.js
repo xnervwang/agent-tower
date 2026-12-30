@@ -17,7 +17,8 @@
  * - The activity bar's Agent Tower - Conversations entry counts it, and its hover says a scheduled task waits for
  *   approval.
  * - Show Task opens the view on the task: its arrow open, the view scrolled so that the task's row is in sight.
- * - Approve… there approves it; the activity bar's count goes, and the list read again tells it no more.
+ * - Approve… there approves it; the activity bar's count goes, and the list read again tells it no more: Show Task closed
+ *   the notification, and no other comes.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -123,11 +124,11 @@ async function run(t) {
     const after = await until(async () => { const b = await w.page.evaluate(barEntry, BAR).catch(() => null); return b && b.value === ((before && before.value) || 0) ? b : null; }, 30000, 300);
     check(!!after, `${NAME}: the activity bar's count goes back`, { before, now: await w.page.evaluate(barEntry, BAR).catch(() => null) });
 
-    // N4. Told once.
+    // N4. Told once. Show Task closed the notification, as a notification's button does, so none is left in the list.
     await k.again();
     await sleep(1500);
     const all = (await k.allNotices()).filter((n) => n.text.includes(ASKED));
-    check(all.length === 1, `${NAME}: the list read again tells it no more: one such notification`, all);
+    check(all.length === 0, `${NAME}: the list read again tells it no more: no such notification since the one Show Task closed`, all);
   } finally {
     for (const id of ids) store.drop(id);
     if (w) await w.close().catch(() => {});
