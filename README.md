@@ -94,7 +94,7 @@ An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alar
 - [Set up Antigravity](docs/antigravity-setup.md): installing `agy`, signing it in with a Google account or an API key, and its channels
 - [Work plans and supervisors in Antigravity](docs/antigravity-work-plan.md): the work plan plugin, how the model keeps the plan, and Antigravity supervisors
 - [OpenCode](docs/opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock
-- [Conversations in the background](docs/background.md): why a turn keeps going when you close its tab
+- [Conversations in the background](docs/background.md): why a turn keeps going when you close its tab and how to resume work after an update or machine restart
 - [Conversations sidebar](docs/conversations.md): one list of this workspace's conversations, and how to find and open them
 - [Organize conversations](docs/organize-conversations.md): pins, title colours, read marks and groups
 - [Archive and delete conversations](docs/archive-and-delete.md): archiving, restoring, and how conversations without a message for some days are archived and later deleted on their own

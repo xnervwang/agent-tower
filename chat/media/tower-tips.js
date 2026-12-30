@@ -340,6 +340,10 @@
       en: ['A supervisor hears what an update or restart stopped.'],
       zh: ['更新或重启停掉了哪些对话，主管下一轮开头就会看到。'],
       'zh-tw': ['更新或重新開機停掉了哪些對話，主管下一輪開頭就會看到。'] }),
+    tip('resume-stopped-turns', 'background.md#resume-stopped-turns', ['runInBackground'], {
+      en: ['Agents can get a notice to resume after an update or machine restart.'],
+      zh: ['更新或重启打断了对话，可以让 Agent Tower 发条通知请它接着做。'],
+      'zh-tw': ['更新或重新開機打斷了對話，可以讓 Agent Tower 傳個通知請它繼續做。'] }),
     tip('temporary-button', 'temporary-conversations.md#from-the-editor-title-bar', ['tabBarButton'], {
       en: ['Each editor\'s hourglass button starts a temporary conversation.'],
       zh: ['每个编辑器右上角还有沙漏按钮，点一下就开一个临时对话。'],

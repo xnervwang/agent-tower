@@ -227,6 +227,7 @@ const { PROTOCOLS, instanceDirs } = require('./dirs');
 const { handshake } = require('./client');
 const { createHandoff, newer, readClaim, takesOf } = require('./handoff');
 const carried = require('./carried');
+const resumeNotice = require('./resume-notice');
 const relays = require('./relay');
 const engineRegistry = require('../engines/registry');
 const { createModuleApi } = require('./module-api');
@@ -443,7 +444,11 @@ function pendingItems(ev) {
  *   keptSentMs (KEPT_SENT_MS)
  *   uninstallCheckMs       how often a host with no window looks whether the extension was uninstalled (30 s)
  *   shared                 optional: the shared folder whose session list records say which conversations are
- *                          temporary and closed (closed-temps.js); sharedHome() when not given
+ *                          temporary and closed (closed-temps.js), and whose supervisors' table says which a supervisor
+ *                          leads (resumeCut()); sharedHome() when not given
+ *   bootAt()               when this machine started (resume-notice.js bootAt(); test seam)
+ *   atWorkMs               how long after a change the record of the conversations at work is written
+ *                          (resume-notice.js WRITE_MS; test seam)
  *   onExit()               called once, after the host has closed
  *   pid, start             test seams: the process this host names itself by in its lock, leases, stamps and
  *                          retiring.json, and its start (proc-start.js startOf()); this process's by default
@@ -507,6 +512,10 @@ function createHost(deps) {
      while it still runs leaves them to it; null until it listens. */
   let stamp = null;
   const state = createState({ file: inst.state, self, now, log });
+  /* The conversations at work, kept beside this instance's folder so that a host that starts after a restart of the
+     machine knows which the restart cut off (resume-notice.js). */
+  const atWork = resumeNotice.createAtWork({ run: d.run, self: { instanceId, pid: myPid, start: myStart }, now, log, ...(deps.atWorkMs > 0 ? { writeMs: deps.atWorkMs } : {}) });
+  const bootOf = typeof deps.bootAt === 'function' ? deps.bootAt : () => resumeNotice.bootAt();
   const runners = deps.runners || null;
 
   let secret = '';
@@ -603,6 +612,13 @@ function createHost(deps) {
      program or held behind a turn, by key: [{ text, extra?, at }], sent to each once it is open here (goOnTaken()). */
   const listedEarlier = new Map();
   const takenOver = new Map();
+  /* Of those, the ones at work there as it listed them first (resume-notice.js AT_WORK), by key: { key, engine, id, cwd },
+     told once each is open here that the update cut off their turn (resumeCut()). */
+  const cutEarlier = new Map();
+  /* The conversations whose cut-off turn this host went on with (goOnCarried(), resumeInterrupted()): none is told. */
+  const resumedHere = new Set();
+  /* Each stop a conversation was told of, claimed once for every host (resume-notice.js createClaims()). */
+  const claimResume = resumeNotice.createClaims({ run: d.run, now });
   /* The conversations whose program may keep its own queue (Codex's) that the earlier host was asked to stop, not open
      here then, by key: { at, known }, `at` the time that host was asked (stopEarlier(), 0 when it never was), `known`
      whether its events showed messages in that queue. A turn that stop cut leaves the queue paused from then on, as a
@@ -894,6 +910,8 @@ function createHost(deps) {
     if (standsBy(rec)) row.standby = true;
     else if (unspoken(rec)) row.empty = true;
     state.set(rec.key, row);
+    /* One relayed from an earlier host is at work there, not here. */
+    if (!rec.relay) atWork.set(rec.key, row);
     review(rec);
     handoff.review();
     /* With no runner and no window, the host starts its wait to exit once a conversation's work ends. */
@@ -1386,7 +1404,15 @@ function createHost(deps) {
     else if (unread) rec.historyLost = true;
     if (from) takeOver(rec, from);
     records.set(key, rec);
-    if (!relayed) { unhomed.delete(key); if (takenOver.has(key) || queuesCut.has(key)) setImmediate(() => { if (records.get(key) === rec) goOnTaken(rec).catch((e) => log(`${key}: sending what waited in the earlier host: ${(e && e.message) || e}`)); }); }
+    /* What waited for it in the earlier host goes on once it is open here; resumeCut() waits for that (goingOn). */
+    if (!relayed) {
+      unhomed.delete(key);
+      if (takenOver.has(key) || queuesCut.has(key)) {
+        rec.goingOn = new Promise((resolve) => setImmediate(() => {
+          (records.get(key) === rec ? goOnTaken(rec) : Promise.resolve()).catch((e) => log(`${key}: sending what waited in the earlier host: ${(e && e.message) || e}`)).then(resolve);
+        }));
+      }
+    }
     /* Taken, listened to and played in one go, so that no event comes in between. */
     const gap = took();
     const off = conv.on((ev) => onEvent(rec, ev));
@@ -1526,6 +1552,7 @@ function createHost(deps) {
     for (const fn of rec.endWaiters.splice(0)) fn(null);
     leases.release(rec.engine, rec.id);
     state.drop(rec.key);
+    atWork.drop(rec.key);
     /* One kept goes on in the next host, where its windows catch up; one `moved` the newer host opens (retire()). */
     if (!keep) notify(rec, 'closed', { key: rec.key, epoch: rec.epoch, ...(moved ? { moved: true } : {}) });
     for (const c of rec.clients) c.records.delete(rec);
@@ -2206,6 +2233,8 @@ function createHost(deps) {
       return;
     }
     log(`an earlier host carried ${got.count} message(s) of ${got.conversations.length} conversation(s) over that no turn had answered`);
+    /* The conversations whose turn was cut off after it began to answer, left as they are: told so (resumeCut()). */
+    const cut = new Map();
     for (const c of got.conversations) {
       let rec = null;
       try { rec = await openRecord(c.id, c.cwd); } catch (e) { log(`${c.key || c.id}: opening it to go on with what an earlier host carried over: ${(e && e.message) || e}`); continue; }
@@ -2222,11 +2251,16 @@ function createHost(deps) {
           try { can = resumes && rec.conv.resumable() === true; } catch (_) { can = false; }
           if (can) {
             log(`${rec.key}: the turn of a message an earlier host carried over was cut off with its program; it goes on here`);
+            resumedHere.add(rec.key);
+            cut.delete(rec.key);
             end = Promise.resolve().then(() => rec.conv.resumeInterrupted()).catch((e) => { log(`${rec.key}: going on with the turn: ${(e && e.message) || e}`); return null; });
           } else if (fate === 'cut') {
             log(`${rec.key}: the turn of a message an earlier host carried over was cut off with its program before it answered; the message is sent again`);
             end = hand(rec, m.text, m.extra).end;
-          } else log(`${rec.key}: the turn of a message an earlier host carried over was cut off after it began to answer, and cannot be resumed here; it is left as it is`);
+          } else {
+            log(`${rec.key}: the turn of a message an earlier host carried over was cut off after it began to answer, and cannot be resumed here; it is left as it is`);
+            if (!resumedHere.has(rec.key)) cut.set(rec.key, { key: rec.key, engine: rec.engine, id: rec.id, cwd: String(rec.conv.cwd || c.cwd || '') });
+          }
         } else if (fate === 'missing') {
           log(`${rec.key}: a message an earlier host carried over never reached the conversation; it is sent again`);
           end = hand(rec, m.text, m.extra).end;
@@ -2234,6 +2268,7 @@ function createHost(deps) {
         if (end && m.op) rec.carriedOps.set(m.op, end.then((x) => ({ end: x || null, taken: true })));
       }
     }
+    if (cut.size) resumeCut([...cut.values()], { cause: 'update', at: got.at }).catch((e) => log(`telling the conversations an update cut off: ${(e && e.stack) || e}`));
   }
   /* Of a carried.json too old to go on with (carried.js take() `stale`), the messages an earlier host's conversation held
      behind its turn (`id`, heldAtClose()): no program has them, as its engine's suspend() dropped them, and none is sent
@@ -2249,6 +2284,61 @@ function createHost(deps) {
       try { rec = await openRecord(c.id, c.cwd); } catch (e) { log(`${c.key || c.id}: opening it to give back what an earlier host carried over: ${(e && e.message) || e}`); continue; }
       log(`${rec.key}: ${held.length} message(s) held behind its turn in an earlier host, carried over too long ago to be sent; each goes back to its page as not sent`);
       for (const m of held) onEvent(rec, { type: 'userMessageWithdrawn', messageId: m.id, reason: 'unsent' });
+    }
+  }
+
+  /*
+   * Tells each conversation of `list` ([{ key, engine, id, cwd }]) that stop `stop` cut off its turn: an update
+   * ({ cause: 'update', at, from?, to? }, `at` when the earlier host was asked to stop, or when it handed over) or a
+   * restart of the machine ({ cause: 'restart', at, stoppedAt, bootAt }, resume-notice.js takeLeft()). Only while
+   * agentTower.chat.resumeInterruptedTurns is on, as the windows last wrote it, and once for each conversation and stop
+   * (claimResume). Not one a supervisor of the supervisors' table manages: its lead resumes it, as the supervisor skill
+   * says. Not one whose turn this host went on with (resumedHere), nor one that has gone on since the stop: a turn runs,
+   * a message is on its way to it, or its record has a turn or a message after the stop (as what waited behind its turn
+   * in the earlier host, sent again here once it is open, goingOn). Each opens here first where it is not open. The
+   * notice goes as the conversation's own notices do (sendNotice(), where it has one), so that the page draws it as
+   * Agent Tower's and the turn it starts is not the user's.
+   */
+  async function resumeCut(list, stop) {
+    const items = (Array.isArray(list) ? list : []).filter((c) => c && c.key && c.id && c.engine);
+    if (!items.length || closing) return;
+    const what = stop.cause === 'restart' ? 'a restart of this machine' : 'an update of Agent Tower';
+    if (!resumeNotice.readSetting(d.base)) {
+      log(`${items.length} conversation(s) whose turn ${what} cut off are not told: ${resumeNotice.SETTING} is off`);
+      return;
+    }
+    /* After this, a turn or a message counts as the conversation going on. */
+    const since = stop.cause === 'restart' ? Number(stop.bootAt) || Number(stop.at) || 0 : Number(stop.at) || 0;
+    const name = `${stop.cause}-${Math.round(Number(stop.at) || 0)}`;
+    let table = null;
+    try { table = require('../supervisors/table').read(path.join(deps.shared || require('../files').sharedHome(), 'supervisors')); } catch (_) { table = null; }
+    const managed = (c) => {
+      if (!table) return false;
+      try {
+        const sk = require('../supervisors/keys').keyOf(engineRegistry.sourceIdOf(c.engine), c.id);
+        return !!sk && require('../supervisors/table').stewardsOf(table, sk).length > 0;
+      } catch (_) { return false; }
+    };
+    const wentOn = (rec) => !turnOver(rec.conv) || [...handedAt.values()].some((h) => h.rec === rec) || rec.receipts.size > 0
+      || rec.ring.all().some((ev) => !!ev && (ev.type === 'turnStart' || (ev.type === 'userMessage' && ev.held !== true)) && Number(ev.at) > since);
+    for (const c of items) {
+      if (closing) return;
+      if (resumedHere.has(c.key)) { log(`${c.key}: its turn went on here; it is not told that ${what} cut it off`); continue; }
+      if (managed(c)) { log(`${c.key}: a supervisor leads it, and resumes it; it is not told that ${what} cut off its turn`); continue; }
+      let rec = records.get(c.key);
+      if (!rec || rec.relay) {
+        try { rec = await openRecord(c.id, c.cwd, undefined, c.engine); } catch (e) { log(`${c.key}: opening it to tell it that ${what} cut off its turn: ${(e && e.message) || e}`); continue; }
+      }
+      if (rec.goingOn) await Promise.resolve(rec.goingOn).catch(() => {});
+      if (records.get(c.key) !== rec || closing) continue;
+      if (wentOn(rec)) { log(`${c.key}: it went on after ${what} cut off its turn; it is not told`); continue; }
+      if (!claimResume(c.key, name)) { log(`${c.key}: told already that ${what} cut off its turn`); continue; }
+      const text = resumeNotice.noticeText(stop);
+      log(`${c.key}: telling it that ${what} cut off its turn`);
+      try {
+        const sent = typeof rec.conv.sendNotice === 'function' ? rec.conv.sendNotice(text) : rec.conv.send(text);
+        Promise.resolve(sent).then((end) => { if (end === null) log(`${c.key}: it did not take the notice that ${what} cut off its turn`); }, (e) => log(`${c.key}: the notice that ${what} cut off its turn: ${(e && e.message) || e}`));
+      } catch (e) { log(`${c.key}: the notice that ${what} cut off its turn: ${(e && e.message) || e}`); }
     }
   }
   /* The texts in `rec`'s queue, read after its first `queue` event; [] for a conversation that keeps none, null for one
@@ -3206,6 +3296,17 @@ function createHost(deps) {
         reviewHost();
       });
     }
+    /* What a host that a restart of this machine stopped had at work, told once the engines are loaded and have taken on
+       what was left (resume-notice.js takeLeft(), resumeCut()). */
+    {
+      let left = [];
+      try { left = resumeNotice.takeLeft({ run: d.run, instanceId, alive: (pid, start) => procStart.alive(pid, start), boot: bootOf(), log }); } catch (e) { log(`reading what an earlier host had at work: ${(e && e.message) || e}`); }
+      if (left.length) {
+        const gate = leftStopped;
+        Promise.all([gate, configured]).then(async () => { for (const x of left) await resumeCut(x.conversations, x); })
+          .catch((e) => log(`telling the conversations a restart cut off: ${(e && e.stack) || e}`));
+      }
+    }
     /* The conversations another host that still runs holds (heldHosts). */
     scanHeld();
     /* An engine may learn that a background command ended only when asked (OpenCode looks for its process): with no
@@ -3550,7 +3651,13 @@ function createHost(deps) {
     /* The same, for a supervisor's list (state.js stoppedEarlier): the time it is first asked, and each conversation that
        host listed on any connection. */
     if (!rl.stoppedNote) rl.stoppedNote = { at: now(), from: { build: String(rl.info.build), version: String(rl.hostVersion || '') }, to: { build: self.build, version: self.version }, keys: [] };
-    for (const c of convs) { const key = keyOf(String(c.engine), String(c.id)); if (!rl.stoppedNote.keys.includes(key)) rl.stoppedNote.keys.push(key); }
+    /* And the ones at work as that host first listed them, before it was asked to stop (resumeCut()). */
+    for (const c of convs) {
+      const key = keyOf(String(c.engine), String(c.id));
+      if (rl.stoppedNote.keys.includes(key)) continue;
+      rl.stoppedNote.keys.push(key);
+      if (resumeNotice.AT_WORK.includes(String(c.state || ''))) cutEarlier.set(key, { key, engine: String(c.engine), id: String(c.id), cwd: String(c.cwd || '') });
+    }
     state.stoppedEarlier({ ...rl.stoppedNote, keys: rl.stoppedNote.keys.slice() });
     rl.stopAsked = true;
     for (const c of convs) {
@@ -3782,6 +3889,14 @@ function createHost(deps) {
       /* What it listed as it was asked to stop, not open here yet: each opens here now. */
       if (r.stopAsked) await Promise.all([...listedEarlier].map(([key, u]) => (records.has(key) ? null : openHere(key, u))));
       listedEarlier.clear();
+      /* Those it had at work are told that the update cut off their turn. */
+      if (r.stopAsked && cutEarlier.size) {
+        const cut = [...cutEarlier.values()];
+        cutEarlier.clear();
+        const note = r.stoppedNote || {};
+        resumeCut(cut, { cause: 'update', at: Number(note.at) || now(), from: String((note.from && note.from.version) || ''), to: self.version })
+          .catch((e) => log(`telling the conversations an update cut off: ${(e && e.stack) || e}`));
+      }
       /* Its folder, and that of any other instance whose process is gone, as at a host's start. */
       cleanupInstances();
     })();
@@ -3800,9 +3915,12 @@ function createHost(deps) {
   /* Closes every conversation (stopping what runs), the runners, the entry and this instance's files, then onExit.
      `restart`: the restart command's hand-over, which carries nothing but what heldAtClose() carries. `retired`: a host
      that handed its conversations over one at a time and has none left (retire()). `givesBack`: the user's own stop
-     (stop() with `by` 'user'), whose held messages heldAtClose() gives back. */
-  function close({ byUser = false, handoff: handingOver = false, restart = false, retired = false, givesBack = false } = {}) {
+     (stop() with `by` 'user'), whose held messages heldAtClose() gives back. `signal`: a signal stopped the process
+     (main.js), as a machine that shuts down stops it: the record of the conversations at work stays on disk, for a host
+     that starts after a restart (resume-notice.js); any other close removes it. */
+  function close({ byUser = false, handoff: handingOver = false, restart = false, retired = false, givesBack = false, signal = false } = {}) {
     if (closing) return closing;
+    if (signal) atWork.stopped(now()); else atWork.remove();
     const carry = handingOver && !restart ? carryNow() : [];
     closing = (async () => {
       if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
