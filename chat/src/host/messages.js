@@ -35,11 +35,12 @@
 const { messageSends, asksByCommand, shellCommand, shellDialect } = require('./shell-calls');
 const approvedCalls = require('./approved-calls');
 const { tailRecords } = require('./record-tail');
+const { planToolPrefixOf } = require('../../../src/engines/registry');
 
-/* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
+/* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. An agent
+   whose reports name the call after the MCP server it comes from (src/engines/registry.js planToolPrefix, Codex's
+   <server>_<tool>) has to name it exactly so. */
 const TOOL = /(?:^|[_.:/-])message_conversation$/;
-/* Codex reports an MCP tool's call as <server>_<tool>. */
-const CODEX_TOOL = 'work_plan_message_conversation';
 /* The tool starts Python, which writes the request a moment after the call begins; a slow machine may take seconds. A call
    can also wait for the user's approval before it runs, and Codex's approval of an MCP tool's call names no call to count
    it from (approved-calls.js), so a call counts from up to five minutes before its request. */
@@ -109,7 +110,8 @@ function createMessageChecks(deps = {}) {
         for (const m of messageSends(command, shellDialect(engine, name, platform))) saw(id, { to: m.to.trim(), text: m.text, via: 'command', command, toolId });
         return;
       }
-      if (engine === 'codex' ? name !== CODEX_TOOL : !TOOL.test(name)) return;
+      const prefix = planToolPrefixOf(engine);
+      if (prefix ? name !== `${prefix}message_conversation` : !TOOL.test(name)) return;
       if (typeof input.to === 'string' && typeof input.text === 'string') saw(id, { to: input.to.trim(), text: input.text, via: 'tool', toolId });
     };
     let off = null;
@@ -206,4 +208,4 @@ function createMessageChecks(deps = {}) {
   };
 }
 
-module.exports = { createMessageChecks, TOOL, CODEX_TOOL, CALL_BEFORE_MS, COMMAND_BEFORE_MS, CALL_AFTER_MS, CONFIRM_MS, RECORD_POLL_MS };
+module.exports = { createMessageChecks, TOOL, CALL_BEFORE_MS, COMMAND_BEFORE_MS, CALL_AFTER_MS, CONFIRM_MS, RECORD_POLL_MS };
