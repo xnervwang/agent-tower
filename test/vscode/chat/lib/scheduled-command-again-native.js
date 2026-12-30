@@ -92,8 +92,8 @@ async function run(t) {
     const own = await until(() => k.dialog(), 3000, 300);
     check(!own, `${NAME}: with window.dialogStyle "native", Approve… asks in the system's dialog and not in one of VS Code's own`, own);
     await sleep(DRAWN_MS);
-    const display = process.platform === 'linux' ? await w.call('return process.env.DISPLAY || "";').catch(() => '') : '';
-    const took = await shot('scheduled-command-again-native-00-screen', { screen: { display }, settle: 0, features: ['scheduled-commands'],
+    const screen = await require('./screen-shot').screenOf(w.call);
+    const took = await shot('scheduled-command-again-native-00-screen', { screen, settle: 0, features: ['scheduled-commands'],
       expect: `The whole screen: VS Code's window and over it the system's own warning dialog (on macOS an alert, on Windows a task dialog, on Linux a GTK dialog) "Approve the scheduled task #1 "${TASK}" again? Its script changed.", `
         + 'its detail the warning that the conversation it wakes runs every tool without asking, "Runs, each part as given, through no shell:" and the first lines of the rest, then a line "… and <n> more lines"; '
         + 'its five buttons Approve, Show Changes, Show Script, Show Details and Cancel all on the screen, none of them cut off by its edge or under the Dock.' });
