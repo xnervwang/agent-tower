@@ -45,7 +45,7 @@
 const fs = require('fs');
 const path = require('path');
 const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
-const { scriptRuns, shellCommand, shellDialect, programDialect, listScript, lineScript } = require('./shell-calls');
+const { scriptRuns, shellCommand, shellDialect, programDialect, listScript, lineScript, asksByCommand } = require('./shell-calls');
 const engineRegistry = require('../../../src/engines/registry');
 const { writeAtomic } = require('../../../src/files');
 const { tailRecords } = require('./record-tail');
@@ -64,8 +64,8 @@ const TOOL = /(?:^|[_.:/-])set_title$/;
 const OWN_SESSIONS = Object.freeze({ opencode: SESSION });
 /* Per engine: the agent's name in a request (plan_agent.AGENT, its display name), its conversation ids, and whether
    its program can rename one (src/engines/registry.js renames). A Claude Code conversation runs retitle.py from its
-   Bash or PowerShell tool; Codex reports the work plan server's tool as work_plan_set_title. Antigravity's agy cannot
-   rename a conversation (`renames` false): its watcher takes no request. */
+   Bash or PowerShell tool (registry.js planCalls); Codex reports the work plan server's tool as work_plan_set_title
+   (planToolPrefix). Antigravity's agy cannot rename a conversation (`renames` false): its watcher takes no request. */
 const ENGINES = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.map((d) => [d.id,
   Object.freeze({ agent: d.label, session: OWN_SESSIONS[d.id] || ANY_SESSION, ...(d.renames ? {} : { renames: false }) })])));
 
@@ -312,9 +312,9 @@ function createRetitles(deps) {
     if (!ev || typeof ev !== 'object' || ev.type !== 'toolCall') return [];
     const name = String(ev.name || '');
     const input = ev.input && typeof ev.input === 'object' ? ev.input : {};
-    if (engine === 'claude') {
-      const command = shellCommand('claude', name, input);
-      return command === null ? [] : commandCalls(command, shellDialect('claude', name));
+    if (asksByCommand(engine)) {
+      const command = shellCommand(engine, name, input);
+      return command === null ? [] : commandCalls(command, shellDialect(engine, name));
     }
     /* Codex reports a shell command as the shell tool's call, which may run retitle.py: its command is the line of
        words Codex started the shell with, the script among them (lineScript()). */
@@ -322,7 +322,8 @@ function createRetitles(deps) {
       const run = typeof input.command === 'string' ? lineScript(input.command) : null;
       return run ? commandCalls(run.text, run.dialect) : [];
     }
-    if (engine === 'codex' ? name !== 'work_plan_set_title' : !TOOL.test(name)) return [];
+    const prefix = engineRegistry.planToolPrefixOf(engine);
+    if (prefix ? name !== `${prefix}set_title` : !TOOL.test(name)) return [];
     return typeof input.title === 'string' ? [{ title: input.title, asked: input.asked === true, suggest: input.suggest === true }] : [];
   };
 

@@ -16,6 +16,9 @@
  *                string piped straight into the script (none for list); the command is read the way that tool's shell
  *                reads it (shell-calls.js shellDialect())
  *
+ * Which of the two an agent's conversations use is the registry's planCalls (src/engines/registry.js). Antigravity's
+ * are commands, but its plugin has no scheduled-task tool or script, so none of its conversations asks here.
+ *
  * A request is confirmed only by a call of its op in that conversation's own events, made the way `via` says ('tool'
  * or 'command', which must be its agent's way), whose parameters are those of the request (`call`) as JSON is compared:
  * keys in any order, a null the same as no key. The time this host saw the call stands for when it was made, and must
@@ -26,18 +29,17 @@
  *
  * No editor API here.
  */
-const { scriptRuns, shellCommand, shellDialect } = require('../../chat/src/host/shell-calls');
+const { scriptRuns, shellCommand, shellDialect, asksByCommand } = require('../../chat/src/host/shell-calls');
 const approvedCalls = require('../../chat/src/host/approved-calls');
+const { planToolPrefixOf } = require('../engines/registry');
 
 const OPS = Object.freeze(['create', 'list', 'update', 'delete']);
-/* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
+/* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. An agent
+   whose reports name the call after the MCP server it comes from (src/engines/registry.js planToolPrefix, Codex's
+   <server>_<tool>) has to name it exactly so. */
 const TOOL = /(?:^|[_.:/-])schedule_(create|list|update|delete)$/;
-/* Codex reports an MCP tool's call as <server>_<tool>. */
-const CODEX_SERVER = 'work_plan';
 /* The script as scriptRuns() names it: schedule-task.py run by Python, schedule-task.js by the launcher. */
 const SCRIPT = 'schedule-task';
-/* The agents that ask with a command rather than a tool. */
-const BY_COMMAND = Object.freeze(['claude']);
 const CALL_BEFORE_MS = 5 * 60 * 1000;
 const CALL_AFTER_MS = 8000;
 /* How long madeRequest() waits for the call. */
@@ -104,14 +106,15 @@ function createScheduleCalls(deps = {}) {
       const name = String(ev.name || '');
       const input = ev.input && typeof ev.input === 'object' && !Array.isArray(ev.input) ? ev.input : {};
       const toolId = String(ev.id || '');
-      if (BY_COMMAND.includes(engine)) {
+      if (asksByCommand(engine)) {
         const command = shellCommand(engine, name, input);
         if (command === null) return;
         for (const c of commandCalls(command, shellDialect(engine, name, platform))) saw(id, { op: c.op, call: canon(c.call), via: 'command', toolId });
         return;
       }
       const m = TOOL.exec(name);
-      if (!m || (engine === 'codex' && name !== `${CODEX_SERVER}_schedule_${m[1]}`)) return;
+      const prefix = planToolPrefixOf(engine);
+      if (!m || (prefix && name !== `${prefix}schedule_${m[1]}`)) return;
       saw(id, { op: m[1], call: canon(input), via: 'tool', toolId });
     };
     let off = null;
@@ -126,7 +129,7 @@ function createScheduleCalls(deps = {}) {
     if (!engines.has(id)) { log(`scheduled-task ${op} request from ${id}: the host has seen nothing of this conversation`); return false; }
     if (engines.get(id) !== engine) { log(`scheduled-task ${op} request from ${id}: it names ${engine}, but the conversation is ${engines.get(id)}'s`); return false; }
     const via = details.via, at = Number(details.at);
-    const want = BY_COMMAND.includes(engine) ? 'command' : 'tool';
+    const want = asksByCommand(engine) ? 'command' : 'tool';
     if (via !== want) { log(`scheduled-task ${op} request from ${id}: via ${JSON.stringify(via)}, but this conversation asks with a ${want}`); return false; }
     if (!Number.isFinite(at) || at <= 0) { log(`scheduled-task ${op} request from ${id}: no time`); return false; }
     const text = canon(call);
@@ -154,4 +157,4 @@ function createScheduleCalls(deps = {}) {
   };
 }
 
-module.exports = { createScheduleCalls, commandCalls, canon, OPS, TOOL, CODEX_SERVER, SCRIPT, BY_COMMAND, CALL_BEFORE_MS, CALL_AFTER_MS, CONFIRM_MS };
+module.exports = { createScheduleCalls, commandCalls, canon, OPS, TOOL, SCRIPT, CALL_BEFORE_MS, CALL_AFTER_MS, CONFIRM_MS };
