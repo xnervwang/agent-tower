@@ -149,6 +149,11 @@ const FIELDS = Object.freeze({
      effort): src/engines/start-choice.js. */
   keepsLastModel: 'boolean',
   keepsLastEffort: 'boolean',
+  /* Its engine stops the program of a conversation no window shows once that program has had nothing to do for a few
+     minutes, long before the conversation host would let the conversation go, and its rows' `live` ends with the
+     program: the session list's hover of a row the host holds with no tab gives that shorter time
+     (src/session-list.js HELD_MINUTES). */
+  stopsUnshownProgram: 'boolean',
 });
 /* The values of midTurnMessage. */
 const MID_TURN = Object.freeze(['steer', 'queue']);
@@ -200,6 +205,9 @@ const ENGINES_GIVEN = [
     settingsName: 'claude',
     keepsLastModel: false,
     keepsLastEffort: false,
+    /* Its claude program stops IDLE_STOP_MS after a window last showed the conversation, with nothing to do
+       (src/engines/claude/conversation.js setShown). */
+    stopsUnshownProgram: true,
   },
   {
     id: 'codex',
@@ -247,6 +255,7 @@ const ENGINES_GIVEN = [
     settingsName: 'codex',
     keepsLastModel: false,
     keepsLastEffort: true,
+    stopsUnshownProgram: false,
   },
   {
     id: 'antigravity',
@@ -295,6 +304,7 @@ const ENGINES_GIVEN = [
     settingsName: 'antigravity',
     keepsLastModel: true,
     keepsLastEffort: true,
+    stopsUnshownProgram: false,
   },
   {
     id: 'opencode',
@@ -342,6 +352,7 @@ const ENGINES_GIVEN = [
     settingsName: 'openCode',
     keepsLastModel: true,
     keepsLastEffort: true,
+    stopsUnshownProgram: false,
   },
 ];
 

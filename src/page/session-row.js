@@ -9,7 +9,8 @@
  * right, or its icon for its state, filled while its program runs and a frame otherwise, a supervisor's gold one for
  * a supervisor, the alarm clock of a conversation a scheduled task will send to (`alarm`), in an element of its own so
  * that the title, its search match and its rename in place never hold it, the title with its marks, and at its end a window or
- * terminal icon when it is open somewhere else, the pin, the envelope of an unread reply, the time, and the row's
+ * terminal icon when it is open somewhere else or Agent Tower's background process holds it with no tab open, the pin,
+ * the envelope of an unread reply, the time, and the row's
  * buttons, which take the place of the last three while the row is hovered. The row's data is what src/session-list.js
  * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row. The
  * row's name for a screen reader (rowName) says what it is doing before its title, as the Claude Code panel's session
@@ -74,7 +75,8 @@
   /* The stripe's hover, none where no stripe is drawn. */
   const stripeWords = (row) => STRIPE_WORDS[barOf(row)] || '';
   /* Where else a row is open, by the icon at its end (src/session-list.js awayOf); the background process's has the
-     terminal drawing. AWAY_WORDS is that icon's hover. */
+     terminal drawing, on a row only that process has open and on one it holds idle with no tab open, as the window
+     runs its conversations there (src/session-list.js rowView `held`). AWAY_WORDS is that icon's hover. */
   const AWAY_PLACES = { window: 'another VS Code window', terminal: 'a terminal or another program', background: 'the Agent Tower background process',
     panel: "its agent's own panel in this window" };
   const AWAY_WORDS = Object.fromEntries(Object.entries(AWAY_PLACES).map(([k, place]) => [k, `Open in ${place}`]));
