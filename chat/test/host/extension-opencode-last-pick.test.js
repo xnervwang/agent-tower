@@ -17,6 +17,10 @@
  *                                                neither and is not the last one used; one OpenCode no longer lists
  *                                                gives way to the last one used, and the page says so
  *   Choose Model for New Conversations            sets the model of new OpenCode conversations
+ *   the settings as a pick is made                decide whether it is the last one used, though it is kept a moment
+ *                                                later (src/host/recent-models.js PICK_QUIET_MS)
+ *   a pick still waiting as the window closes     is kept, in Recent models and as the last one used, by the time
+ *                                                deactivate() is done
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -36,7 +40,7 @@ process.env.AGENT_TOWER_CHAT_FAKE_DEMO = '1';
 process.env.AGENT_TOWER_CHAT_FAKE_PLAIN = '1';
 /* No agent program is found, so no real Claude Code or Codex runs. */
 process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'at-oc-last-pick-path-'));
-const { RECENT_KEYS } = require('../../src/host/recent-models');
+const { RECENT_KEYS, settleRecentPicks } = require('../../src/host/recent-models');
 const { KEPT_FILE } = require('../../../src/engines/start-choice');
 const extension = require('../../index');
 test.after(() => extension.deactivate());
@@ -58,6 +62,10 @@ const readDb = () => { try { return JSON.parse(fs.readFileSync(path.join(HOME, '
 const modelOf = (id) => (readDb().sessions[id] || {}).model;
 /* The OpenCode model kept as the last one used, which new OpenCode conversations start on (src/engines/start-choice.js). */
 const lastUsed = () => { try { return JSON.parse(fs.readFileSync(path.join(HOME, KEPT_FILE), 'utf8')).opencode.model || ''; } catch (_) { return ''; } };
+/* The effort kept there as the one last used with `model`. */
+const lastEffortOf = (model) => { try { return JSON.parse(fs.readFileSync(path.join(HOME, KEPT_FILE), 'utf8')).opencode.efforts[model] || ''; } catch (_) { return ''; } };
+/* The first entry of Recent models. */
+const firstRecent = () => (memo.get(RECENT_KEYS.opencode) || [])[0] || {};
 const asked = () => control.state.picks.filter((p) => p.opts && p.opts.title === 'Choose a model').length;
 const OC_MODEL = 'agentTower.chat.openCodeNewConversationModel';
 const OC_EFFORT = 'agentTower.chat.openCodeNewConversationEffort';
@@ -212,4 +220,78 @@ test('Set as default for new conversations writes the model and effort of the pa
   delete control.state.workspaceConfig[OC_MODEL];
   delete control.state.config[OC_MODEL];
   delete control.state.config[OC_EFFORT];
+});
+
+/* A row of Recent models picked on the page of `c`: `model` with `effort`, one pick. The fake backend's setModel writes
+   the model at once, and the page takes the pick (src/host/recent-models.js picked()) as soon as setModel is done, so the
+   pick has been made once the model is written. */
+const rowOn = async (c, model, effort) => {
+  c.panel.fromPage({ type: 'setModel', id: model, effort });
+  assert.ok(await until(() => modelOf(c.id) === model), `${model} is set`);
+};
+/* The other of the two models. */
+const otherThan = (model) => (model === SMALL ? LARGE : SMALL);
+const otherEffort = (effort) => (effort === 'high' ? 'low' : 'high');
+
+/* Once the pick of `model` with `effort` on the page of `c` has been kept (src/host/recent-models.js PICK_QUIET_MS): the
+   page is told the entries then, among the messages posted to it after the first `from`. */
+const keptOn = (c, from, model, effort) => until(() => c.panel.webview.posted.slice(from).some((m) => m && m.type === 'recentModels'
+  && Array.isArray(m.entries) && m.entries[0] && m.entries[0].model === model && m.entries[0].effort === effort));
+
+test('a pick on a page made while the settings of new conversations are empty is the last one used, though they are set before it is kept', async () => {
+  control.state.pickAnswer = never;
+  await settleRecentPicks();
+  const a = await newOne();
+  const aModel = otherThan(lastUsed());
+  const aEffort = otherEffort(lastEffortOf(aModel));
+  const aFrom = a.panel.webview.posted.length;
+  await rowOn(a, aModel, aEffort);
+  control.state.config[OC_MODEL] = LARGE;
+  control.state.config[OC_EFFORT] = 'low';
+  try {
+    assert.ok(await keptOn(a, aFrom, aModel, aEffort), 'the pick is kept');
+    assert.strictEqual(lastUsed(), aModel, 'picked while the model setting was empty, it is the model used last');
+    assert.strictEqual(lastEffortOf(aModel), aEffort, 'and its effort the one used last with it');
+  } finally {
+    delete control.state.config[OC_MODEL];
+    delete control.state.config[OC_EFFORT];
+  }
+});
+
+test('a pick on a page made while the settings of new conversations are set is not the last one used, though they are emptied before it is kept', async () => {
+  control.state.pickAnswer = never;
+  await settleRecentPicks();
+  const was = lastUsed();
+  const empty = () => { delete control.state.config[OC_MODEL]; delete control.state.config[OC_EFFORT]; };
+  control.state.config[OC_MODEL] = was;
+  control.state.config[OC_EFFORT] = 'low';
+  try {
+    const b = await newOne();
+    const bModel = otherThan(was);
+    const effortBefore = lastEffortOf(bModel);
+    const bEffort = otherEffort(effortBefore);
+    const bFrom = b.panel.webview.posted.length;
+    await rowOn(b, bModel, bEffort);
+    empty();
+    assert.ok(await keptOn(b, bFrom, bModel, bEffort), 'the pick is kept');
+    assert.strictEqual(lastUsed(), was, 'picked while the model setting was set, it is not the model used last');
+    assert.strictEqual(lastEffortOf(bModel), effortBefore, 'nor its effort the one used last with it');
+  } finally {
+    empty();
+  }
+});
+
+test('a pick still waiting as the window closes is kept by the time deactivate is done', async () => {
+  control.state.pickAnswer = never;
+  await settleRecentPicks();
+  const c = await newOne();
+  const model = otherThan(lastUsed());
+  const first = firstRecent();
+  const effort = otherEffort(first.model === model ? first.effort : lastEffortOf(model));
+  await rowOn(c, model, effort);
+  /* The window closes before PICK_QUIET_MS has passed with nothing else picked; the pages are not closed first. */
+  await extension.deactivate();
+  assert.strictEqual(lastUsed(), model, 'the model picked is the one used last');
+  assert.strictEqual(lastEffortOf(model), effort, 'with the effort picked');
+  assert.deepStrictEqual({ model: firstRecent().model, effort: firstRecent().effort }, { model, effort }, 'and first in Recent models');
 });
