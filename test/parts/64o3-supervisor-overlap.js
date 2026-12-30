@@ -12,6 +12,10 @@
  *     alone changed;
  *   - in one working tree (two folders under one top-level folder), what each one changed during its own turns, once
  *     both changed something within the hour;
+ *   - there, a file counts only when its content changed: not when it is written again as it was or only touched, nor
+ *     an untracked folder in which a file was made and deleted again; a file made in or deleted from an untracked
+ *     folder counts as that file, a file past the digest limit by its modification time, and the files listed under
+ *     an untracked folder are cut at the limit of a list;
  *   - each pair and file is told once to each lead; files that overlap later are told alone, and a restart does not
  *     tell again what was told;
  *   - when the two have different leads, each lead is told, with the other conversation's lead named; a conversation
@@ -189,6 +193,71 @@ module.exports = async ({ eq, tmp, root, wait, note }) => {
     await turn(M);
     await turn(N);
     eq(lines(SUP).length, told, 'after a restart, what each lead was told is not told again');
+
+    /* ── In one working tree, a file counts only when what it holds changed ── */
+    if (overlap) {
+      const same = path.join(base, 'same');
+      fs.mkdirSync(path.join(same, 'logs'), { recursive: true });
+      git(same, 'init', '-q');
+      git(same, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+      for (const f of ['x.js', 'y.js', 'z.js', 'big.txt']) fs.writeFileSync(path.join(same, f), `${f}\n`);
+      git(same, 'add', '-A');
+      git(same, 'commit', '-q', '-m', 'start');
+      /* Changed before either turn, so that git status names them: y.js is later written again as it is, z.js only
+         touched; big.txt is longer than the digest limit given below. An untracked folder holds an old empty log. */
+      fs.writeFileSync(path.join(same, 'y.js'), 'y.js earlier\n');
+      fs.writeFileSync(path.join(same, 'z.js'), 'z.js earlier\n');
+      fs.writeFileSync(path.join(same, 'big.txt'), 'b'.repeat(64));
+      fs.writeFileSync(path.join(same, 'logs', 'app.log'), '');
+      const clock = { t: 2.4e12 };
+      const stamp = (f, ms) => fs.utimesSync(path.join(same, f), ms / 1000, ms / 1000);
+      for (const f of ['x.js', 'y.js', 'z.js', 'big.txt', path.join('logs', 'app.log'), 'logs']) stamp(f, clock.t - 30 * MIN);
+      const A = '64e3eeee-0000-4000-8000-0000000000c1', B = '64e3eeee-0000-4000-8000-0000000000c2';
+      const people = [{ key: A, cwd: same, lastActiveAt: clock.t }, { key: B, cwd: same, lastActiveAt: clock.t }];
+      const solo = overlap.create({ now: () => clock.t, maxHash: 32 });
+      /* A turn of `k` 20 seconds long, `work(t)` writing with the turn's time t on what it changes; read a second after
+         its end. The tree findings of that read: each conversation's touched files. */
+      const turnOf = async (k, work) => {
+        const from = clock.t;
+        clock.t += 20000;
+        work(clock.t - 1000);
+        const end = clock.t;
+        people.find((c) => c.key === k).lastActiveAt = end;
+        clock.t += 1000;
+        solo.ended({ key: k, cwd: same }, { from, at: end }, people);
+        await solo.idle();
+        clock.t += 5 * MIN;
+        const f = solo.take().find((x) => x.kind === 'tree');
+        return f ? f.files : {};
+      };
+      /* B has no read yet, so A's turn end reads B first: just after A's change, which must still count for A. */
+      await turnOf(A, (t) => { fs.writeFileSync(path.join(same, 'x.js'), 'x.js by A\n'); stamp('x.js', t); });
+      const b2 = (await turnOf(B, (t) => {
+        fs.writeFileSync(path.join(same, 'logs', 'tmp.txt'), 'tmp');
+        fs.unlinkSync(path.join(same, 'logs', 'tmp.txt'));
+        stamp('logs', t);
+        fs.writeFileSync(path.join(same, 'y.js'), 'y.js earlier\n');
+        stamp('y.js', t);
+        stamp('z.js', t);
+      }))[B] || [];
+      eq(b2.filter((p) => p.startsWith('logs')), [], 'a file made and deleted again in an untracked folder within a turn does not count the folder as changed');
+      eq(b2.filter((p) => p === 'y.js' || p === 'z.js'), [], 'nor does a file written again as it was or only touched');
+      const b3 = await turnOf(B, (t) => { fs.writeFileSync(path.join(same, 'y.js'), 'y.js by B\n'); stamp('y.js', t); });
+      eq([(b3[B] || []).includes('y.js'), b3[A]], [true, ['x.js']], 'a file whose content changed counts, and the two are told as one working tree');
+      const a4 = (await turnOf(A, (t) => { fs.writeFileSync(path.join(same, 'logs', 'new.txt'), 'new'); stamp(path.join('logs', 'new.txt'), t); stamp('logs', t); }))[A] || [];
+      eq([a4.includes('logs/new.txt'), a4.includes('logs/')], [true, false], 'a file made in an untracked folder counts as that file, not as the folder');
+      const b5 = (await turnOf(B, (t) => { fs.unlinkSync(path.join(same, 'logs', 'new.txt')); stamp('logs', t); }))[B] || [];
+      eq([b5.includes('logs/new.txt'), b5.includes('logs/')], [true, false], 'and one deleted from it counts as that file too');
+      const a6 = (await turnOf(A, (t) => { fs.writeFileSync(path.join(same, 'big.txt'), 'b'.repeat(64)); stamp('big.txt', t); }))[A] || [];
+      eq(a6.includes('big.txt'), true, 'a file longer than the digest limit counts by its modification time alone');
+      const crowd = path.join(base, 'crowd');
+      fs.mkdirSync(path.join(crowd, 'new'), { recursive: true });
+      git(crowd, 'init', '-q');
+      for (let i = 0; i < 8; i++) fs.writeFileSync(path.join(crowd, 'new', `f${i}.txt`), 'x');
+      const inside = await overlap.filesOf(crowd, { maxFiles: 5 });
+      eq([inside && inside.status, inside && (inside.inside || []).length, inside && inside.insideTruncated], [['new/'], 5, true],
+        'the files under an untracked folder are listed, cut at the same limit');
+    }
 
     /* ── What it costs ── */
     if (!tracker) { eq('no src/supervisors/overlap.js', 'a tracker of changed files', 'git runs only at the end of a turn'); return; }
