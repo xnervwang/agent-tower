@@ -34,6 +34,19 @@
  * full. The answer goes with the revision the dialog
  * showed, so a task that changed meanwhile is not approved: the window says so and reads the list again.
  *
+ * Such a wait is told to the user once on this machine, in the window that has the focus, as soon as that window reads a
+ * list that has it (tellApprovals): a task a model asked for, a new revision of a task that waits again, and a model's
+ * command whose files changed since its approval (approval.again, its wait told apart by approval.askedAt, which the
+ * host's scheduler gives it). One notification says what waits, with Show Task (Show Tasks for several), which opens
+ * the view on them as the summary's button does, and asks the view to scroll to the first (the model's `reveal`, until
+ * the page says it did). What was told is kept with what the summary told (summary.js remember), under a key of the task,
+ * its revision and that wait (waitKeyOf), so that no window tells it again. A window without the focus leaves it, and
+ * reads the list once it gets the focus, to tell then what no window has told since. A wait whose conversation (the one
+ * that asked or the one it sends to) the focused window shows in front, where its card is, is kept as told without a
+ * notification. A window that is not trusted, where nothing is approved, tells nothing. approvals.count() is how many
+ * tasks of the latest list wait so, which the view's badge adds to its count and the activity bar's count takes in
+ * (src/views.js), and approvals.onDidChange(fn) fires once that number changed.
+ *
  * The list is read again when the host says a task changed (schedules.changed), when this window reaches a host, after
  * each change made here, and every POLL_MS while the view is shown. The runs of a task whose arrow is open are marked
  * seen once the view has shown them, which it does not while the task's group is folded.
@@ -158,6 +171,9 @@ const WAKE_NEW_UNASKED_TEXT = 'Its new conversations run every tool without aski
   + 'and reaches the network as it sees fit, and what the command prints goes to it and can steer what it does. Make the task only if that is what you want.';
 const POLL_MS = 30000;
 const SHOW = 'Show Scheduled Tasks';
+/* The button of the notification of tasks that wait for approval: for one, and for several. */
+const SHOW_TASK = 'Show Task';
+const SHOW_TASKS = 'Show Tasks';
 /* The user's answer about the entry that starts the host while VS Code is closed: true, false, or none yet. */
 const CONSENT_KEY = 'agentTower.scheduledTasks.autostart';
 /* When the summary last looked at launcher.log. */
@@ -269,8 +285,10 @@ function create(deps) {
     const e = entry || (list && list.autostart) || null;
     return e ? Object.assign({}, e, { needed: needed(), consent: consentOf() }) : (needed() ? { state: 'absent', reason: null, needed: true, consent: consentOf() } : null);
   };
-  const model = () => viewPart.model(list, { now: now(), folders: folders(), machine, trusted: trusted(), background: background(), host, titleOf, open, folded, entry: entryShown(),
-    consent: consentOf(), platform, lang: lang() });
+  /* The task the view is to scroll to, { id, token }, until its page says it did. */
+  let revealTarget = null;
+  const model = () => Object.assign(viewPart.model(list, { now: now(), folders: folders(), machine, trusted: trusted(), background: background(), host, titleOf, open, folded, entry: entryShown(),
+    consent: consentOf(), platform, lang: lang() }), { reveal: revealTarget });
   const view = viewPart.create({ vscode, model, say, onMessage: (msg) => act(msg) });
   view.onDidShow(() => { refresh(); });
 
@@ -414,10 +432,41 @@ function create(deps) {
     },
   });
 
+  /* ── Tasks that wait for the user's approval ── */
+  /* Those of the latest list that an Approve in this window answers: not one of another machine or a newer build. */
+  const waitingItems = () => (!closed && on() && list && Array.isArray(list.tasks)
+    ? list.tasks.filter((x) => x && x.task && typeof x.task.id === 'string' && !x.readOnly && pagePart.waitsForApproval(x.task, x.state)) : []);
+  /* The key that one wait is told under: the task, its revision, and for a command that waits again at the same revision
+     because its files changed, when that wait began. */
+  const waitKeyOf = (task) => {
+    const a = (task && task.approval) || {};
+    return `approval:${task.id}:${Number(task.revision) || 0}${a.again === true ? `:again:${Number(a.askedAt) || 0}` : ''}`;
+  };
+  let approvalCount = 0;
+  const approvalHeard = new Set();
+  function noteApprovals() {
+    const n = waitingItems().length;
+    if (n === approvalCount) return;
+    approvalCount = n;
+    for (const fn of [...approvalHeard]) { try { fn(); } catch (e) { say(`scheduled tasks: the count of approvals: ${(e && e.message) || e}`); } }
+  }
+  const approvals = Object.freeze({
+    count: () => approvalCount,
+    onDidChange(fn) {
+      if (typeof fn !== 'function') return { dispose() {} };
+      approvalHeard.add(fn);
+      return { dispose: () => { approvalHeard.delete(fn); } };
+    },
+  });
+  /* The view's badge: the run results not seen and the tasks that wait for approval. */
+  const badgeText = (unseen, waits) => [unseen ? `${unseen} scheduled task result${unseen === 1 ? '' : 's'} not seen yet` : '',
+    waits ? `${waits} task${waits === 1 ? '' : 's'} waiting for your approval` : ''].filter(Boolean).join(', ');
+
   const paint = () => {
     namesDrawn = namesNow();
+    noteApprovals();
     const m = model();
-    view.badge(m.unseen, `${m.unseen} scheduled task result${m.unseen === 1 ? '' : 's'} not seen yet`);
+    view.badge(m.unseen + approvalCount, badgeText(m.unseen, approvalCount));
     view.paint();
     noteAlarms();
     tellPages();
@@ -526,6 +575,7 @@ function create(deps) {
         readViews();
         if (await markShown(m)) again = true;
         if (!told) { told = true; await tell(); }
+        await tellApprovals();
         if (entryDue || (needed() && consentOf() === null && !asked)) reviewEntry();
       }
     })().catch((e) => say(`scheduled tasks: ${(e && e.message) || e}`)).finally(() => {
@@ -615,9 +665,62 @@ function create(deps) {
 
   const showView = () => Promise.resolve(vscode.commands.executeCommand(`${viewPart.VIEW}.focus`)).catch(() => {}).then(() => refresh());
 
+  /* ── Telling of the tasks that wait for approval ── */
+  const focused = () => { try { return !!vscode.window.state && vscode.window.state.focused === true; } catch (_) { return false; } };
+  /* The host key of the conversation this window shows in front, '' for none. */
+  const frontKey = () => {
+    try { const f = deps.front(); const e = f && f.sourceId ? engineOf(f.sourceId) : ''; return e && f.sessionId ? `${e}:${f.sessionId}` : ''; } catch (_) { return ''; }
+  };
+  /* What the notification says of one task that waits: what made it wait, and for a task a model asked for, the
+     conversation that asked, by the name the lists give it, else the title the task keeps. */
+  function waitText(item) {
+    const t = item.task, a = t.approval || {};
+    const label = require('./words').labelOf(t.name, item.number);
+    if (a.again === true) return `The files of the scheduled task ${label} changed since you approved it. It waits for your approval again.`;
+    if (Number(t.revision) > 1) return `The scheduled task ${label} changed, and the change waits for your approval.`;
+    const by = t.createdBy || {};
+    if (by.kind !== 'model') return `The scheduled task ${label} waits for your approval.`;
+    const k = String(by.key || ''), i = k.indexOf(':');
+    const conv = ((i > 0 ? titleOf({ engine: k.slice(0, i), sessionId: k.slice(i + 1) }).title : '') || String(by.title || '').trim()).replace(/\s+/g, ' ');
+    return `${conv ? `The conversation "${conv}"` : 'A conversation'} asked for the scheduled task ${label}. It does not run until you approve it.`;
+  }
+  /* The view opened on tasks `ids`: their groups and arrows open, and the first scrolled to. */
+  const showTasks = (ids) => {
+    for (const id of ids) open.add(id);
+    reveal(ids);
+    if (ids.length) revealTarget = { id: ids[0], token: crypto.randomBytes(6).toString('hex') };
+    return showView();
+  };
+  /* Tells, in the focused window, of the waits for approval no window has told yet; resolves once what is told is kept. */
+  async function tellApprovals() {
+    if (closed || !on() || !trusted() || !focused()) return;
+    const told = summary.toldOf(memo);
+    const fresh = waitingItems().filter((x) => !told.has(waitKeyOf(x.task)));
+    if (!fresh.length) return;
+    await summary.remember(memo, fresh.map((x) => waitKeyOf(x.task)));
+    const front = frontKey();
+    const inFront = (t) => !!front && ((!!t.createdBy && t.createdBy.key === front) || (!!t.target && t.target.kind === 'conversation' && t.target.key === front));
+    const shown = fresh.filter((x) => !inFront(x.task));
+    if (!shown.length || closed) return;
+    const ids = shown.map((x) => x.task.id);
+    const button = shown.length === 1 ? SHOW_TASK : SHOW_TASKS;
+    Promise.resolve(noticeTime.info(vscode, shown.length === 1 ? waitText(shown[0]) : `${shown.length} scheduled tasks wait for your approval.`, button)).then((pick) => {
+      if (pick !== button || closed) return undefined;
+      return showTasks(ids);
+    }).catch((e) => say(`scheduled tasks: ${(e && e.message) || e}`));
+  }
+  /* A window that gets the focus reads the list, and tells what waits then. */
+  const focusSub = typeof vscode.window.onDidChangeWindowState === 'function'
+    ? (() => { try { return vscode.window.onDidChangeWindowState((s) => { if (s && s.focused === true && on() && !closed) refresh(); }); } catch (_) { return null; } })() : null;
+
   /* ── What the page asks ── */
   async function act(msg) {
     if (!msg || typeof msg !== 'object' || closed) return;
+    /* The page scrolled to the task it was asked to. */
+    if (msg.type === 'revealed' && typeof msg.token === 'string') {
+      if (revealTarget && revealTarget.token === msg.token) { revealTarget = null; paint(); }
+      return;
+    }
     if (msg.type === 'toggle' && typeof msg.id === 'string') {
       if (open.has(msg.id)) open.delete(msg.id); else open.add(msg.id);
       if (await markShown(paint())) await refresh();
@@ -916,15 +1019,18 @@ function create(deps) {
   if (on()) { ask(); ask().running().then(() => refresh()); }
 
   return {
-    newTask, show, pauseAll, refresh, act, model, view, forms, reviewEntry, entry: () => entry, page, alarms,
+    newTask, show, pauseAll, refresh, act, model, view, forms, reviewEntry, entry: () => entry, page, alarms, approvals,
     dispose() {
       closed = true;
       pageHeard.clear();
       alarmHeard.clear();
+      approvalHeard.clear();
+      approvalCount = 0;
       alarmKeys = Object.freeze([]);
       clearInterval(timer); timer = 0;
       try { changes.dispose(); } catch (_) { /* gone */ }
       if (rowsSub) { try { rowsSub.dispose(); } catch (_) { /* gone */ } }
+      if (focusSub) { try { focusSub.dispose(); } catch (_) { /* gone */ } }
       stop();
       forms.dispose();
       view.dispose();

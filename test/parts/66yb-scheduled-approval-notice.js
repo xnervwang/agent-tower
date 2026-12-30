@@ -64,14 +64,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const undo = fake.install(vscode);
     control.state.config['agentTower.chat.scheduledTasks'] = true;
     const W = require(path.join(root, 'src', 'scheduled-tasks', 'window.js'));
-    if (o.pick) control.answer('approval', o.pick);
+    if (o.pick) control.answer('asked for the scheduled task', o.pick);
     const w = W.create({ vscode, context: { globalState: memo, workspaceState: fake.memento() }, say: () => {}, trusted: () => o.trusted !== false, folders: () => ['/w/budget'],
       rows: () => rows, others: () => [], front: () => o.front || ({}), link: h.link, base: tmp('sched-approval-notice'), now: () => NOW, machine: 'm-here',
       stopped: () => false, pollMs: 3600e3, autostart: null });
     const setFocus = (on) => { vscode.window.state = { focused: on }; focus.fire({ focused: on }); };
     return { vscode, control, undo, w, setFocus };
   };
-  const notices = (control) => control.state.said.filter((x) => /approval/.test(String(x.message)) && x.kind !== 'warning');
+  /* The notifications of waits, told by their button. */
+  const notices = (control) => control.state.said.filter((x) => (x.buttons || []).some((b) => b === 'Show Task' || b === 'Show Tasks'));
   const fakeView = () => {
     const v = { visible: true, badge: undefined, posted: [], got: null,
       webview: { options: {}, html: '', cspSource: 'x', postMessage: (m) => { v.posted.push(m); return true; }, onDidReceiveMessage: (fn) => { v.got = fn; } },
@@ -154,7 +155,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.tasks = [changed];
     h.note(ID);
     await settle();
-    eq(notices(control).slice(1).map((x) => [x.message, x.buttons]), [['The scheduled task #3 "Triage" changed and waits for your approval again.', ['Show Task']]],
+    eq(notices(control).slice(1).map((x) => [x.message, x.buttons]), [['The scheduled task #3 "Triage" changed, and the change waits for your approval.', ['Show Task']]],
       'a new revision that waits is told again');
     h.tasks = [approved(changed)];
     h.note(ID);

@@ -54,7 +54,8 @@ module.exports = async ({ eq, tmp, root }) => {
   task('a00000000003', 'codex:Two01', { revision: 3, approval: { state: 'pending', revision: 3, at: 0 } });
   task('a00000000004', `claude:${C(1)}`, { kind: 'command', approval: { state: 'pending', revision: 1, at: 0, again: true, askedAt: now } });
   task('a00000000005', 'codex:Done01', { approval: { state: 'approved', revision: 1, at: now }, status: 'active' });
-  task('a00000000006', 'codex:Done01', { approval: { state: 'rejected', revision: 1, at: now }, status: 'pending' });
+  /* A reject cancels the task (src/schedules/scheduler.js decide). */
+  task('a00000000006', 'codex:Done01', { approval: { state: 'rejected', revision: 1, at: now }, status: 'cancelled' });
   task('a00000000007', 'codex:Quiet01', { createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at: now }, status: 'active' });
   task('a00000000008', 'codex:Quiet01', { status: 'done' });
 

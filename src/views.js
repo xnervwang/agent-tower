@@ -934,8 +934,12 @@ function create(host, opts = {}) {
      row of a conversation a task will send to carries the clock, which the row draws and the filter Scheduled keeps, and
      so does its row in the Conversations view (refreshConversations). */
   let alarms = null;
+  /* The scheduled tasks that wait for the user's approval (src/scheduled-tasks/window.js approvals), made with them below:
+     the session list's view adds them to its count, the one on the activity bar. */
+  let approvals = null;
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
     systemNotices: noticePages,
+    approvals: () => (approvals ? approvals.count() : 0),
     depCounts: (sourceId, sessionId) => (depGraph ? depGraph.countsOf(sourceId, sessionId) : null),
     alarmed: (sourceId, sessionId) => !!alarms && alarms.has(sourceId, sessionId) === true,
     alarmWords: (sourceId, sessionId) => (alarms && typeof alarms.wordsOf === 'function' ? alarms.wordsOf(sourceId, sessionId) : ''),
@@ -2356,6 +2360,10 @@ function create(host, opts = {}) {
           /* The Conversations view's rows, from the lists the sources gave last. */
           Promise.resolve().then(() => refreshConversations(false, true)).catch((e) => say(`conversations: ${(e && e.message) || e}`));
         }));
+      }
+      if (scheduledHere && scheduledHere.approvals) {
+        approvals = scheduledHere.approvals;
+        keep(approvals.onDidChange(() => { if (sessionList.view && typeof sessionList.view.post === 'function') sessionList.view.post(); }));
       }
     } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); }
   }
