@@ -32,6 +32,7 @@
  * No editor API here: the conversation host loads this file too.
  */
 const sourceIds = require('../../../src/source-ids');
+const engineRegistry = require('../../../src/engines/registry');
 
 /* Operators that end a simple command. */
 const OPERATORS = ['&&', '||', ';;', '|&', '<<-', '<<<', '<<', '>>', '&>', '2>', ';', '|', '&', '<', '>', '(', ')'];
@@ -606,9 +607,9 @@ function relayRequests(command, dialect = 'posix') {
   return scriptRuns(command, 'steward-relay', dialect).map((r) => relayRequest(r.args, r.stdin)).filter(Boolean);
 }
 
-/* The engines whose conversations run these scripts from a shell tool, and so make their requests with `via` 'command'. */
-const COMMAND_ENGINES = Object.freeze(['claude', 'antigravity']);
-const asksByCommand = (engine) => COMMAND_ENGINES.includes(engine);
+/* Whether the conversations of `engine` run these scripts from a shell tool, and so make their requests with `via`
+   'command' (src/engines/registry.js planCalls). */
+const asksByCommand = (engine) => engineRegistry.callsByCommand(engine);
 
 /*
  * The shell command that call `name` with `input` of a conversation of `engine` runs, or null when the call runs none:
@@ -738,4 +739,4 @@ function lineScript(line) {
 }
 
 module.exports = { lineWords, psPipelines, scriptRuns, messageSends, relayRequest, relayRequests, asksByCommand, shellCommand, shellDialect, programDialect,
-  posixWords, listScript, lineScript, COMMAND_ENGINES };
+  posixWords, listScript, lineScript };

@@ -28,6 +28,8 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.scheduledCommands',
   /* Read by the background process through enabled.json, one value for the machine (src/scheduled-tasks/enabled.js). */
   'agentTower.chat.scheduledTasksRemoveOneTimeAfterDays',
+  /* Read by the background process through resume-turns.json, one value for the machine (src/agent-host/resume-notice.js). */
+  'agentTower.chat.resumeInterruptedTurns',
   'agentTower.chat.attachOpenFile',
   'agentTower.chat.attachSelection',
   'agentTower.chat.contextUsageThreshold',

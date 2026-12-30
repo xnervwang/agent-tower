@@ -478,6 +478,18 @@ function start(context, log, gate, channel, core) {
      conversation goes on when this window reloads or closes. Changing it takes effect at the next reload. */
   const inHost = vscode.workspace.getConfiguration(brand.prefix).get('runInBackground', true) !== false;
   if (inHost) log('conversations run in the background conversation host');
+  /* agentTower.chat.resumeInterruptedTurns, for the conversation host, which reads it as it tells a conversation that an
+     update or a restart of the machine cut off its turn (src/agent-host/resume-notice.js): written as the window starts
+     and as the setting changes, so that a host that starts with no window goes by it too. */
+  const RESUME_KEY = `${brand.prefix}.resumeInterruptedTurns`;
+  const writeResume = () => {
+    const resume = require('../src/agent-host/resume-notice');
+    if (!resume.writeSetting(require('../src/agent-host/dirs').home(), vscode.workspace.getConfiguration(brand.prefix).get('resumeInterruptedTurns', false) === true)) {
+      log(`${RESUME_KEY}: the file the background process reads it from could not be written`);
+    }
+  };
+  writeResume();
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(RESUME_KEY)) writeResume(); }));
   /* With the setting off, a conversation the conversation host still has open, as one it ran while the setting was on,
      is let go of there before it opens here (src/host/host-let-go.js). */
   const hostLetGo = inHost ? null : require('./src/host/host-let-go').createHostLetGo({ log });

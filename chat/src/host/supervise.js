@@ -35,8 +35,11 @@
  */
 const { relayRequests, asksByCommand, shellCommand, shellDialect } = require('./shell-calls');
 const approvedCalls = require('./approved-calls');
+const { planToolPrefixOf } = require('../../../src/engines/registry');
 
-/* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
+/* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. An agent
+   whose reports name the call after the MCP server it comes from (src/engines/registry.js planToolPrefix, Codex's
+   <server>_<tool>) has to name it exactly so. */
 const TOOL = /(?:^|[_.:/-])(supervise_(?:relay|manage|take_lead|hand_over|model|open|resume|close|archive|transfer|draft))$/;
 /* Per kind: its tool, whether the request's `text` comes from the tool's `text` parameter (else it is ''; with
    `textDefault` the tool may leave it out), the tool's other parameters with their defaults (`undefined` for a required
@@ -69,8 +72,6 @@ const KINDS = Object.freeze({
 /* A flag's or an optional parameter's value with false, empty and left out read alike. */
 const flagOf = (v) => v === true;
 const optionalOf = (v) => (v === undefined || v === null ? '' : v);
-/* Codex reports an MCP tool's call as <server>_<tool>. */
-const CODEX_SERVER = 'work_plan';
 /* The protocol's window: no earlier than 5 minutes before the request was written. */
 const CALL_BEFORE_MS = 5 * 60 * 1000;
 /* OpenCode reports the call to this window at about the time the tool starts, which may be just after the shared
@@ -136,7 +137,8 @@ function createSuperviseChecks(deps = {}) {
         return;
       }
       const m = TOOL.exec(name);
-      if (!m || (engine === 'codex' && name !== `${CODEX_SERVER}_${m[1]}`)) return;
+      const prefix = planToolPrefixOf(engine);
+      if (!m || (prefix && name !== `${prefix}${m[1]}`)) return;
       saw(id, { tool: m[1], input, via: 'tool', toolId });
     };
     let off = null;
@@ -181,7 +183,7 @@ function createSuperviseChecks(deps = {}) {
     return want === got ? '' : `the fields ${named.join(',') || '(none)'}, not ${want}${extra.length ? ` and any of ${extra.join(', ')}` : ''}`;
   }
 
-  /* A Claude Code or Antigravity conversation asks with a command, the others with a tool. */
+  /* A Claude Code or Antigravity conversation asks with a command, the others with a tool (registry.js planCalls). */
   function viaFault(id, via) {
     const want = asksByCommand(engineOf(id)) ? 'command' : 'tool';
     return via === want ? '' : `via "${via}", but this conversation asks with a ${want}`;
@@ -223,4 +225,4 @@ function createSuperviseChecks(deps = {}) {
   };
 }
 
-module.exports = { createSuperviseChecks, KINDS, TOOL, CODEX_SERVER, CALL_BEFORE_MS, CALL_AFTER_MS, CONFIRM_MS };
+module.exports = { createSuperviseChecks, KINDS, TOOL, CALL_BEFORE_MS, CALL_AFTER_MS, CONFIRM_MS };

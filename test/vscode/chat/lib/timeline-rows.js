@@ -16,8 +16,9 @@
  *     the Claude Code panel's new look;
  *   - the line joining the steps stops short of each dot, so nothing of it shows inside a hollow ring, and the rows on
  *     it never overlap, so no stretch of it is drawn twice;
- *   - the subagent filter's pill is named and hovered in the same words whichever view it shows, and a subagent that
- *     ended with none of its steps says in the agent map that its transcript isn't available.
+ *   - the subagent filter's pill is named and hovered in the same words whichever view it shows, after the whole title
+ *     of the subagent it shows when it shows one, and a subagent that ended with none of its steps says in the agent map
+ *     that its transcript isn't available.
  */
 const { railClear } = require('./step-rail');
 const SP = require('./screen-px');
@@ -211,19 +212,21 @@ async function run(t) {
     const pill = () => f.evaluate(() => { const b = document.getElementById('subBtn'); return b && !b.hidden ? { text: b.textContent.trim(), title: b.title, label: b.getAttribute('aria-label'), margin: getComputedStyle(b).margin } : null; });
     const pick = async (view) => {
       await f.click('#subBtn');
-      const entries = await until(() => f.evaluate(() => { const m = document.getElementById('subMenu'); return m && !m.hidden ? [...m.querySelectorAll('.menu-item')].map((r) => r.dataset.view) : null; }), 5000);
-      const target = view === 'child' ? (entries || []).find((v) => v !== 'all' && v !== 'main') : view;
-      if (target) await f.click(`#subMenu .menu-item[data-view="${target}"]`);
+      const rows = await until(() => f.evaluate(() => { const m = document.getElementById('subMenu'); return m && !m.hidden
+        ? [...m.querySelectorAll('.menu-item')].map((r) => ({ view: r.dataset.view, name: (r.querySelector('.menu-name') || r).textContent.trim() })) : null; }), 5000);
+      const row = (rows || []).find((r) => (view === 'child' ? r.view !== 'all' && r.view !== 'main' : r.view === view));
+      if (row) await f.click(`#subMenu .menu-item[data-view="${row.view}"]`);
       await sleep(300);
-      return { view: target, entries, pill: await pill() };
+      return { view: row && row.view, name: row && row.name, entries: rows && rows.map((r) => r.view), pill: await pill() };
     };
     const all = await until(pill, 10000);
     const main = await pick('main');
     const child = await pick('child');
     const back = await pick('all');
-    const named = (p) => !!p && p.title === SUB_FILTER && p.label === SUB_FILTER;
-    check(named(all) && named(main.pill) && named(child.pill) && named(back.pill) && !!child.view,
-      'the subagent filter\'s pill is named and hovered "Whose messages to show: …" whether it shows All, Main or one subagent, as the Claude Code panel\'s filter is', { all, main, child, back });
+    /* Showing one subagent, the pill has its title, which it may cut, so the title comes whole before the words. */
+    const named = (p, title) => !!p && p.title === (title ? `${title}\n${SUB_FILTER}` : SUB_FILTER) && p.label === p.title;
+    check(named(all) && named(main.pill) && named(back.pill) && !!child.view && !!child.name && !!child.pill && child.pill.text === child.name && named(child.pill, child.name),
+      'the subagent filter\'s pill is named and hovered "Whose messages to show: …" whether it shows All, Main or one subagent, after the subagent\'s whole title when it shows one', { all, main, child, back });
     check(!!all && all.margin === '0px', 'the pill has no margin of its own, as on a Claude Code page (claude-sub-rows.css)', all);
     await f.click('#subBtn');
     await shot('tt04-subagent-pill', { features: ['subagent filter'], part: EDITOR,

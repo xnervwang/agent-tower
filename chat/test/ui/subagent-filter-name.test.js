@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The subagent filter's pill is named and hovered in the words of the Claude Code panel's own filter, whatever it
- * shows; its menu is named the same way.
+ * The subagent filter's pill is named and hovered in the same words whatever it shows, after the whole title of a
+ * subagent it shows, which the pill may cut; its menu is named the same way.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,10 +20,10 @@ const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
 const NAME = 'Whose messages to show: the main conversation, or one of the subagents it ran';
 
-test("the pill's hover and name are the Claude Code panel's words in every choice", () => {
+test("the pill's hover and name are the same words in every choice, after a shown subagent's title", () => {
   assert.ok(PAGE.includes(`const SUB_FILTER_NAME = '${NAME}';`));
   assert.match(PAGE, /const tip = one \? `\$\{label\}\\n\$\{SUB_FILTER_NAME\}` : SUB_FILTER_NAME;\n\s*subBtn\.title = tip;\n\s*subBtn\.setAttribute\('aria-label', tip\);/,
-    "the panel's words, after the chosen subagent's title, which the pill may cut");
+    "the filter's words, after the chosen subagent's title, which the pill may cut");
   assert.doesNotMatch(PAGE, /Whose rows to show/);
 });
 

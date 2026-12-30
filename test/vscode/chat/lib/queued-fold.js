@@ -116,13 +116,26 @@ const FLUSH_MS = 16;
 const HEADS_HELD = 3;
 
 /* In the page: the heads of the stream (`qfStream`) counted as they come, and each row that says it is busy (its
-   button pressed), as `<id>:<what>`, recorded as it comes. */
+   button pressed), as `<id>:<what>`, recorded as it comes. Also what the pointer's presses reached and when the note
+   over the message box showed or hid, as `<event> <element> <ms>`, for the readout of a press that did nothing. */
 function watchStream() {
   window.__qfHeads = 0;
   window.__qfBusy = [];
+  window.__qfSeen = [];
   if (!window.__qfCount) {
     window.__qfCount = true;
     window.addEventListener('message', (e) => { if (e.data && e.data.type === 'update' && e.data.head && e.data.head.qfStream) window.__qfHeads++; });
+    const at = () => Math.round(performance.now());
+    const name = (t) => {
+      const e = t && t.closest ? t.closest('button') || t : t;
+      if (!e || !e.tagName) return '?';
+      const cls = typeof e.className === 'string' && e.className.trim() ? `.${e.className.trim().split(/\s+/)[0]}` : '';
+      return `${e.tagName.toLowerCase()}${cls}${e.dataset && e.dataset.action ? `[${e.dataset.action}]` : ''}`;
+    };
+    for (const type of ['pointerdown', 'pointerup', 'click']) window.addEventListener(type, (e) => window.__qfSeen.push(`${type} ${name(e.target)} ${at()}`), true);
+    /* A note shown anew with other words counts as shown again. */
+    const noteEl = document.getElementById('note');
+    if (noteEl) new MutationObserver(() => window.__qfSeen.push(`note ${noteEl.hidden ? 'hidden' : 'shown'} ${at()}`)).observe(noteEl, { attributes: true, attributeFilter: ['hidden'], childList: true });
   }
   const q = document.getElementById('queued');
   const note = () => {
@@ -157,7 +170,7 @@ async function pressedWhileStreaming({ t, chat, at, view }) {
   };
   const heads = () => chat.evaluate(() => window.__qfHeads || 0).catch(() => 0);
   /* The pointer over the row `id` (which shows its buttons), then down on its `sel` for HOLD_MS and up: whether it was
-     pressed, and how many heads the page took while it was held. */
+     pressed, how many heads the page took while it was held, and how far the button had moved down by then (px). */
   const press = async (id, sel) => {
     await chat.evaluate((s) => { const m = document.querySelector(s); if (m) m.scrollIntoView({ block: 'center' }); }, rowSel(id)).catch(() => {});
     const r = await until(() => box(rowSel(id)), 4000, 50);
@@ -171,7 +184,8 @@ async function pressedWhileStreaming({ t, chat, at, view }) {
     await sleep(HOLD_MS);
     const to = await heads();
     await page.mouse.up();
-    return { pressed: true, held: to - from };
+    const after = await box(`${rowSel(id)} ${sel}`);
+    return { pressed: true, held: to - from, moved: after ? Math.round(after.y - b.y) : null };
   };
   const spans = (p) => !!p && p.pressed && p.held >= HEADS_HELD;
   const opened = () => chat.evaluate((s) => {
@@ -180,6 +194,16 @@ async function pressedWhileStreaming({ t, chat, at, view }) {
     return !!clip && !clip.classList.contains('folded') && !!less && !less.hidden;
   }, rowSel(PRESSED[0].id)).catch(() => false);
   const busy = () => chat.evaluate(() => (window.__qfBusy || []).slice()).catch(() => []);
+  const seen = () => chat.evaluate(() => (window.__qfSeen || []).slice(-12)).catch(() => []);
+  /* How many times the note over the message box has shown since the presses began. */
+  const notes = () => chat.evaluate(() => (window.__qfSeen || []).filter((x) => x.startsWith('note shown')).length).catch(() => 0);
+  /* Whether row `id` no longer says it is busy, read once the page has drawn two more frames: the first lays out what
+     came before this read, and its resize observer keeps a log at its end there (chat.js `sized`); the second comes
+     after that. False if no frame comes within a second. */
+  const settled = (id) => chat.evaluate((s) => new Promise((done) => {
+    setTimeout(() => done(false), 1000);
+    requestAnimationFrame(() => requestAnimationFrame(() => { const m = document.querySelector(s); done(!!m && !m.dataset.busy); }));
+  }), rowSel(id)).catch(() => false);
   await chat.evaluate(watchStream);
   let streaming = true;
   const stream = (async () => {
@@ -195,13 +219,20 @@ async function pressedWhileStreaming({ t, chat, at, view }) {
     if (!check(!!shown, `${at}, pressed while the agent streams: the long held message is folded with Show more`, shown)) return;
     const more = await press(PRESSED[0].id, '.fold-more');
     const open = more.pressed && await until(async () => ((await opened()) ? true : null), 3000, 100);
-    check(spans(more) && !!open, `${at}, pressed while the agent streams: a press of the pointer held ${HOLD_MS} ms on Show more, over ${HEADS_HELD} heads or more, opens the message`, more);
+    check(spans(more) && !!open, `${at}, pressed while the agent streams: a press of the pointer held ${HOLD_MS} ms on Show more, over ${HEADS_HELD} heads or more, opens the message`, { ...more, seen: await seen() });
+    const noted = await notes();
     const send = await press(PRESSED[1].id, '.queued-act[data-action="send"]');
     const sent = send.pressed && await until(async () => ((await busy()).includes(`${PRESSED[1].id}:send`) ? true : null), 3000, 100);
-    check(spans(send) && !!sent, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Send now, over ${HEADS_HELD} heads or more, sends the message`, { ...send, busy: await busy() });
+    check(spans(send) && !!sent, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Send now, over ${HEADS_HELD} heads or more, sends the message`, { ...send, busy: await busy(), seen: await seen() });
+    /* The stand-ins hold none of these made-up messages, so the agent answers Send now with the row as it was
+       (heldSettled) and a note over the message box that it could not send it (chat-panel.js heldAction). The note makes
+       the bottom bar a line taller, and a log at its end keeps its end in sight (chat.js `sized`), which moves the queue
+       up by that line: a press held while the answer comes ends off the button it went down on, and no click comes of
+       it. So the next press waits for the answer and for the frames that move the queue. */
+    const answered = !!sent && !!await until(async () => ((await notes()) > noted && await settled(PRESSED[1].id) ? true : null), 3000, 100);
     const remove = await press(PRESSED[0].id, '.queued-act[data-action="remove"]');
     const removed = remove.pressed && await until(async () => ((await busy()).includes(`${PRESSED[0].id}:remove`) ? true : null), 3000, 100);
-    check(spans(remove) && !!removed, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Remove from queue, over ${HEADS_HELD} heads or more, removes the message`, { ...remove, busy: await busy() });
+    check(spans(remove) && !!removed, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Remove from queue, over ${HEADS_HELD} heads or more, removes the message`, { ...remove, answered, busy: await busy(), seen: await seen() });
   } finally {
     streaming = false;
     await stream;

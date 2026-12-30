@@ -137,3 +137,30 @@ test("the window test's account of where the Claude Code panel puts its empty pa
   /* A page so short that the wordmark's row has no room either: it goes too, as the panel's flex lines have it. */
   assert.deepEqual([34, 34.8, 36].map((h) => panelShortLayout({ top: 31, boxTop: 31 + 16 + 20 + h + 8, vh: 217, vw: 393, chatFs: 13, above: 0, late: 0, list: 109.6 }).mark), [false, true, true]);
 });
+
+test("the window test brings a short empty page within a pixel of each height from the groups' pixels, where scaling the share by the page's height goes back and forth past 300", () => {
+  const { groupShare } = require('../../../test/vscode/chat/lib/agent-logos.js');
+  /* A left column of editor groups 831px high, cut into whole pixels, as in a 1440 by 900 window on Linux; each page is
+     its group less the header over it, the pages of these four groups as measured there. */
+  const HIGH = 831;
+  const MEASURED = { 277: 245, 339: 308, 330: 298, 333: 302 };
+  const pageOf = (g) => MEASURED[g] ?? g - 32;
+  /* The step's tries, each share from the last (next), until the page is within a pixel of `want`: the pages got. */
+  const fit = (next, want) => {
+    let part = Math.min(0.95, want / 900);
+    const pages = [];
+    for (let i = 0; i < 10; i++) {
+      const g = Math.round(part * HIGH);
+      pages.push(pageOf(g));
+      if (Math.abs(pages[i] - want) <= 1) break;
+      part = next(part, want, pages[i], [[53, 36, 393, g], [53, 36 + g, 393, HIGH - g], [446, 36, 989, HIGH]]);
+    }
+    return pages;
+  };
+  for (const want of [425, 384, 300, 217]) {
+    const pages = fit(groupShare, want);
+    assert.ok(pages.length <= 3 && Math.abs(pages[pages.length - 1] - want) <= 1, `${want}: ${pages}`);
+  }
+  assert.deepEqual(fit((part, want, page) => Math.min(0.98, Math.max(0.05, part * want / page)), 300), [245, 308, 298, 302, 298, 302, 298, 302, 298, 302],
+    'the share scaled by the page\'s height, which scales the header over it too');
+});
