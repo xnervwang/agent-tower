@@ -15,7 +15,8 @@
  *   - there, a file counts only when its content changed: not when it is written again as it was or only touched, nor
  *     an untracked folder in which a file was made and deleted again; a file made in or deleted from an untracked
  *     folder counts as that file, a file past the digest limit by its modification time, and the files listed under
- *     an untracked folder are cut at the limit of a list;
+ *     an untracked folder are cut at the limit of a list; a file deleted in a turn counts for it even when another
+ *     conversation of that working tree is read first;
  *   - each pair and file is told once to each lead; files that overlap later are told alone, and a restart does not
  *     tell again what was told;
  *   - when the two have different leads, each lead is told, with the other conversation's lead named; a conversation
@@ -250,6 +251,10 @@ module.exports = async ({ eq, tmp, root, wait, note }) => {
       eq([b5.includes('logs/new.txt'), b5.includes('logs/')], [true, false], 'and one deleted from it counts as that file too');
       const a6 = (await turnOf(A, (t) => { fs.writeFileSync(path.join(same, 'big.txt'), 'b'.repeat(64)); stamp('big.txt', t); }))[A] || [];
       eq(a6.includes('big.txt'), true, 'a file longer than the digest limit counts by its modification time alone');
+      /* A third conversation there, active with no read yet, is read when A's turn ends, before A: after A's deletions. */
+      people.push({ key: '64e3eeee-0000-4000-8000-0000000000c3', cwd: same, lastActiveAt: clock.t });
+      const a7 = (await turnOf(A, (t) => { fs.unlinkSync(path.join(same, 'z.js')); fs.unlinkSync(path.join(same, 'logs', 'app.log')); stamp('logs', t); }))[A] || [];
+      eq([a7.includes('z.js'), a7.includes('logs/app.log')], [true, true], 'a tracked or an untracked file deleted in a turn still counts for it when another conversation is read first');
       const crowd = path.join(base, 'crowd');
       fs.mkdirSync(path.join(crowd, 'new'), { recursive: true });
       git(crowd, 'init', '-q');

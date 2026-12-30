@@ -17,8 +17,8 @@
  *            else origin/main, origin/master, main or master, the first the repository has; with none, or no commit
  *            yet, only the changes since HEAD count.
  *   touched  the files of those whose content changed within the turn that ended, and the files deleted since this
- *            working tree was last read here (tracked ones as `git status` names them, untracked ones once gone from
- *            disk); each kept for RECENT_MS from that turn's end. A wholly untracked folder stands for the files under
+ *            working tree was last read here for a turn's end (tracked ones as `git status` names them, untracked ones
+ *            once gone from disk); each kept for RECENT_MS from that turn's end. A wholly untracked folder stands for the files under
  *            it, as `git ls-files --others` lists them, so that making and deleting a file in it, which changes only the
  *            folder's own modification time, counts for nothing. A file's content changed within the turn when its
  *            modification time falls within the turn and its digest is not the one the reads of this working tree, by
@@ -339,7 +339,10 @@ function create(deps = {}) {
       if (last) for (const p of gone) if (!last.gone.has(p)) touched.set(p, at);
       for (const p of lost) touched.set(p, at);
     }
-    keep(trees, rootKey, { gone, seen }, TREES_KEPT);
+    /* A read for no turn, as of a conversation read before another's turn is, leaves the deletions it finds to the next
+       read for a turn. */
+    if (!turn && last) for (const p of lost) seen.set(p, had.get(p));
+    keep(trees, rootKey, { gone: turn || !last ? gone : new Set([...gone].filter((p) => last.gone.has(p))), seen }, TREES_KEPT);
     const t = { key: row.key, cwd, at: now(), ended: turn ? turn.at : (was && was.ended) || 0, w, touched };
     keep(tables, row.key, t);
     return t;
