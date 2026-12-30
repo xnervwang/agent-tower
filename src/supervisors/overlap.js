@@ -18,9 +18,13 @@
  *            yet, only the changes since HEAD count.
  *   touched  the files of those whose content changed within the turn that ended, and the files deleted since this
  *            working tree was last read here for a turn's end (tracked ones as `git status` names them, untracked ones
- *            once gone from disk); each kept for RECENT_MS from that turn's end. A wholly untracked folder stands for the files under
- *            it, as `git ls-files --others` lists them, so that making and deleting a file in it, which changes only the
- *            folder's own modification time, counts for nothing. A file's content changed within the turn when its
+ *            once gone from disk); each kept for RECENT_MS from that turn's end. A wholly untracked folder stands for
+ *            the files under it, as `git ls-files --others` lists them, so that making and deleting a file in it, which
+ *            changes only the folder's own modification time, counts for nothing. A folder with more files on disk than
+ *            UNDER_FILES, or than what is left of UNDER_TOTAL for the read, or whose files hold more than UNDER_BYTES or
+ *            more unread bytes than what is left of the read's HASH_BUDGET, is taken whole instead: one entry, by the
+ *            folder's own modification time, with nothing under it listed, looked at or read. A file's content changed
+ *            within the turn when its
  *            modification time falls within the turn and its digest is not the one the reads of this working tree, by
  *            any conversation, have seen for it since before the turn began: a file written again as it was, or only
  *            touched, does not count. A file with no such digest to compare (the working tree's first read here, as
@@ -44,14 +48,16 @@
  *
  * Cost: git runs with no shell, with GIT_OPTIONAL_LOCKS=0 so that `git status` takes no index lock from the
  * conversation's own git commands, and each call is stopped after GIT_MS. One read of a conversation at a time: a turn
- * end while it is read reads it again after. A list of files is cut at MAX_FILES, the files under untracked folders
- * too. A folder in no repository is not tried again for OUTSIDE_MS, and the default branch of a repository is looked
- * up again after DEFAULT_KEEP_MS. Each read takes a SHA-1 digest of each listed file up to MAX_HASH bytes long, at
- * most HASH_BUDGET bytes in all, read as a stream; it keeps the last digest instead while the file's size,
- * modification and change times and inode stay the same and it was not written within RACY_MS of being read. The
- * digests of the latest read of a working tree are kept, for TREES_KEPT working trees at most.
+ * end while it is read reads it again after. A list of files is cut at MAX_FILES. The files under an untracked folder
+ * are counted on disk before git lists them, the count stopped past the limit: `git ls-files` walks the whole folder
+ * before it prints anything, so stopping its output early would not bound it. A folder in no repository is not tried
+ * again for OUTSIDE_MS, and the default branch of a repository is looked up again after DEFAULT_KEEP_MS. Each read
+ * takes a SHA-1 digest of each listed file, a tracked one up to MAX_HASH bytes long, at most HASH_BUDGET bytes in all;
+ * it keeps the last digest instead while the file's size, modification and change times and inode stay the same and
+ * it was not written within RACY_MS of being read. The digests of the latest read of a working tree are kept, for
+ * TREES_KEPT working trees at most.
  *
- *   create({ now, log, maxFiles, maxHash })
+ *   create({ now, log, maxFiles, maxHash, underFiles, underTotal, underBytes, hashBudget })
  *     ended(row, { from, at }, rows)  a turn of conversation `row` ({ key, cwd }) ended at `at`, having begun no later
  *                                     than `from`; `rows`, the session table ([{ key, cwd, lastActiveAt }]), says who
  *                                     else was active
@@ -66,9 +72,11 @@
  *                                     `active` { [key]: when it was last active }; `files` the paths for `branch`, and
  *                                     for `tree` { [key]: [[path, when touched]] }
  *     idle()                          a promise that resolves once nothing is being read
- *     stats()                         { runs }: the git commands run so far
- *   filesOf(cwd, { maxFiles })        one read of the working tree at `cwd`, or null outside git; `inside` the files
- *                                     under its untracked folders
+ *     stats()                         { runs, hashed }: the git commands run and the bytes read for digests so far
+ *   filesOf(cwd, { maxFiles, underFiles, underTotal })
+ *                                     one read of the working tree at `cwd`, or null outside git: `under` the files of
+ *                                     each untracked folder listed ([{ dir, files }]), `inside` all of them, `whole` the
+ *                                     folders taken whole for their count of files
  *   gitOptions()                      the options git runs with
  *
  * No editor API here.
@@ -81,8 +89,15 @@ const { execFile } = require('child_process');
 const RECENT_MS = 60 * 60000;
 const GIT_MS = 10000;
 const MAX_FILES = 3000;
+/* What one read may cost, on a warm cache about 12 us to look at a file and 1 ms to read 1 MiB: well under a second
+   on a slower disk or system. */
 const MAX_HASH = 8 * 1024 * 1024;
-const HASH_BUDGET = 64 * 1024 * 1024;
+const HASH_BUDGET = 32 * 1024 * 1024;
+const UNDER_FILES = 1000;
+const UNDER_TOTAL = 2000;
+const UNDER_BYTES = 16 * 1024 * 1024;
+/* Files read in one piece rather than as a stream. */
+const SMALL_FILE = 1024 * 1024;
 /* A file written this close to being read may change again within the same timestamp. */
 const RACY_MS = 2000;
 const TREES_KEPT = 64;
@@ -101,7 +116,7 @@ const DEFAULTS = ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/
 /* Variables that would point git at another repository than the folder's. */
 const REPO_VARS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'];
 
-let runs = 0;
+let runs = 0, hashed = 0;
 function gitOptions() {
   const env = { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' };
   for (const k of REPO_VARS) delete env[k];
@@ -175,64 +190,94 @@ function capped(lists, max) {
   return { files: [...out], truncated };
 }
 
-/* The files under the wholly untracked folders `dirs` of the working tree at `root`, as `git ls-files --others` lists
-   them, so leaving out ignored files and a nested repository's folder: at most `max`, and whether some were left out. */
-async function inside(root, dirs, max) {
-  const files = [];
-  let truncated = false;
-  for (let i = 0; i < dirs.length && !truncated; i += DIRS_PER_RUN) {
-    const r = await git(root, ['--literal-pathspecs', 'ls-files', '--others', '--exclude-standard', '-z', '--', ...dirs.slice(i, i + DIRS_PER_RUN)],
-      (max - files.length + 1) * PATH_BYTES);
-    if (!r.ok) break;
-    const got = zsplit(r.out);
-    /* The last path of a cut output may be cut short. */
-    if (r.cut) { got.pop(); truncated = true; }
-    for (const p of got) {
-      if (p.endsWith('/')) continue;
-      if (files.length >= max) { truncated = true; break; }
-      files.push(p);
-    }
+/* The files on disk under folder `dir` of the working tree at `root`, a nested repository's .git left out, counted up
+   to `limit` + 1: the walk stops there, reading each folder a batch of entries at a time. */
+async function countUnder(root, dir, limit) {
+  const todo = [path.join(root, dir)];
+  let n = 0;
+  while (todo.length && n <= limit) {
+    const d = todo.pop();
+    let h = null;
+    try { h = await fs.promises.opendir(d); } catch (_) { continue; }
+    try {
+      for await (const e of h) {
+        if (e.isDirectory()) { if (e.name !== '.git') todo.push(path.join(d, e.name)); } else if (++n > limit) break;
+      }
+    } catch (_) { /* counted so far */ }
   }
-  return { files, truncated };
+  return n;
 }
 
-/* A digest of the bytes of `file`, read as a stream; null when it cannot be read. */
-const sumOf = (file) => new Promise((resolve) => {
+/* The files under the wholly untracked folders `dirs` of the working tree at `root`, as `git ls-files --others` lists
+   them, so leaving out ignored files and a nested repository's folder: { under: [{ dir, files }], whole }, `whole` the
+   folders with more files on disk than `perDir`, or than what is left of `total` for all of them, which git is not run
+   for. */
+async function inside(root, dirs, perDir, total) {
+  const listed = [], whole = [];
+  let left = total;
+  for (const d of dirs) {
+    const n = await countUnder(root, d, Math.min(perDir, left));
+    if (n > perDir || n > left) whole.push(d); else { listed.push(d); left -= n; }
+  }
+  const under = [];
+  for (let i = 0; i < listed.length; i += DIRS_PER_RUN) {
+    const part = listed.slice(i, i + DIRS_PER_RUN);
+    const r = await git(root, ['--literal-pathspecs', 'ls-files', '--others', '--exclude-standard', '-z', '--', ...part], (total + 1) * PATH_BYTES);
+    /* A list cut short or not read leaves those folders whole. */
+    if (!r.ok || r.cut) { whole.push(...part); continue; }
+    const got = zsplit(r.out).filter((p) => !p.endsWith('/'));
+    for (const d of part) under.push({ dir: d, files: got.filter((p) => p.startsWith(d)) });
+  }
+  return { under, whole };
+}
+
+/* A digest of the bytes of `file`, `size` long as last looked at: read in one piece up to SMALL_FILE, else as a stream;
+   null when it cannot be read. */
+const sumOf = (file, size) => new Promise((resolve) => {
+  const h = crypto.createHash('sha1');
+  if (size <= SMALL_FILE) {
+    fs.promises.readFile(file).then((b) => { hashed += b.length; resolve(h.update(b).digest('base64')); }, () => resolve(null));
+    return;
+  }
   try {
-    const h = crypto.createHash('sha1');
     const s = fs.createReadStream(file);
-    s.on('data', (c) => h.update(c));
+    s.on('data', (c) => { hashed += c.length; h.update(c); });
     s.on('error', () => resolve(null));
     s.on('end', () => resolve(h.digest('base64')));
   } catch (_) { resolve(null); }
 });
 
-/* What path `p` of the working tree at `root` holds now, given `r`, the last read's record of it: null when it is not
-   on disk, { m, dir: true } for a folder, else { m, sig, sum, cache }: `m` its modification time, `sum` a digest of its
+/* Path `p` of the working tree at `root` as lstat gives it: its stats, null when it is not on disk, false when it
+   cannot be looked at. */
+const statOf = (root, p) => fs.promises.lstat(path.join(root, p)).then((s) => s, (e) => (e && (e.code === 'ENOENT' || e.code === 'ENOTDIR') ? null : false));
+const sigOf = (s) => `${s.size}:${s.mtimeMs}:${s.ctimeMs}:${s.ino}`;
+/* Whether `r`, the last read's record of a file, still gives its digest for stats `s`. */
+const reuses = (r, s) => !!r && r.cache && r.sum !== null && r.sig === sigOf(s);
+
+/* What path `p` of the working tree at `root`, with stats `s` (statOf), holds, given `r`, the last read's record of
+   it: { m, dir: true } for a folder, else { m, sig, sum, cache }: `m` its modification time, `sum` a digest of its
    bytes (of its target for a symbolic link), or null for a file longer than `limits.file` or than what is left of the
    read's budget `limits.left`; `cache` whether `sum` may be kept while `sig` stays the same. */
-async function look(root, p, r, limits) {
-  const file = path.join(root, p);
-  let s;
-  try { s = await fs.promises.lstat(file); } catch (e) { return e && (e.code === 'ENOENT' || e.code === 'ENOTDIR') ? null : { m: 0, sig: '', sum: null, cache: false }; }
+async function look(root, p, s, r, limits) {
+  if (!s) return { m: 0, sig: '', sum: null, cache: false };
   const m = s.mtimeMs;
   if (s.isDirectory()) return { m, dir: true };
-  const sig = `${s.size}:${m}:${s.ctimeMs}:${s.ino}`;
+  const sig = sigOf(s);
   const cache = Date.now() - Math.max(m, s.ctimeMs) > RACY_MS;
-  if (r && r.cache && r.sig === sig && r.sum !== null) return { m, sig, sum: r.sum, cache };
+  if (reuses(r, s)) return { m, sig, sum: r.sum, cache };
   if (s.isSymbolicLink()) {
-    try { return { m, sig, sum: `link:${await fs.promises.readlink(file)}`, cache }; } catch (_) { return { m, sig, sum: null, cache }; }
+    try { return { m, sig, sum: `link:${await fs.promises.readlink(path.join(root, p))}`, cache }; } catch (_) { return { m, sig, sum: null, cache }; }
   }
   if (!s.isFile() || s.size > limits.file || s.size > limits.left) return { m, sig, sum: null, cache };
   limits.left -= s.size;
-  return { m, sig, sum: await sumOf(file), cache };
+  return { m, sig, sum: await sumOf(path.join(root, p), s.size), cache };
 }
 
-/* One read of the working tree at `cwd`: { root, common, head, branch, base, ref, files, status, deleted, inside,
-   insideTruncated, truncated }, `base` the merge base of HEAD and the default branch ('' with none), `status` the paths
-   `git status` names, `inside` the files under the untracked folders it names; null outside git. `ref` names the
-   default branch, read again with `refOf` given. */
-async function filesOf(cwd, { maxFiles = MAX_FILES, refOf = defaultRef } = {}) {
+/* One read of the working tree at `cwd`: { root, common, head, branch, base, ref, files, status, deleted, under,
+   inside, whole, truncated }, `base` the merge base of HEAD and the default branch ('' with none), `status` the paths
+   `git status` names, `under`, `inside` and `whole` the files of the untracked folders it names (inside()); null
+   outside git. `ref` names the default branch, read again with `refOf` given. */
+async function filesOf(cwd, { maxFiles = MAX_FILES, underFiles = UNDER_FILES, underTotal = UNDER_TOTAL, refOf = defaultRef } = {}) {
   const w = await treeOf(cwd);
   if (!w) return null;
   const st = git(w.root, ['status', '--porcelain', '-z']);
@@ -246,8 +291,8 @@ async function filesOf(cwd, { maxFiles = MAX_FILES, refOf = defaultRef } = {}) {
   const { paths, deleted } = statusPaths(s.out);
   const { files, truncated } = capped([zsplit(diff.out), paths], maxFiles);
   const status = paths.slice(0, maxFiles);
-  const under = await inside(w.root, status.filter((p) => p.endsWith('/')), maxFiles);
-  return { ...w, base, ref, files, status, deleted: deleted.slice(0, maxFiles), inside: under.files, insideTruncated: under.truncated, truncated };
+  const { under, whole } = await inside(w.root, status.filter((p) => p.endsWith('/')), underFiles, underTotal);
+  return { ...w, base, ref, files, status, deleted: deleted.slice(0, maxFiles), under, inside: under.flatMap((u) => u.files), whole, truncated };
 }
 
 /* The paths both lists name, a folder entry ("dir/") naming each path under it. */
@@ -264,7 +309,9 @@ function create(deps = {}) {
   const now = () => (deps.now ? deps.now() : Date.now());
   const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
   const maxFiles = Number.isInteger(deps.maxFiles) && deps.maxFiles > 0 ? deps.maxFiles : MAX_FILES;
-  const maxHash = Number.isInteger(deps.maxHash) && deps.maxHash >= 0 ? deps.maxHash : MAX_HASH;
+  const count = (v, d) => (Number.isInteger(v) && v >= 0 ? v : d);
+  const maxHash = count(deps.maxHash, MAX_HASH), hashBudget = count(deps.hashBudget, HASH_BUDGET);
+  const underFiles = count(deps.underFiles, UNDER_FILES), underTotal = count(deps.underTotal, UNDER_TOTAL), underBytes = count(deps.underBytes, UNDER_BYTES);
   /* Each conversation's latest read: { key, cwd, at, w (filesOf), touched: Map(path -> at) }. */
   const tables = new Map();
   /* What each working tree held when last read, by sameKey(root), whichever conversation read it: { gone: the deletions
@@ -303,7 +350,7 @@ function create(deps = {}) {
     const out = outside.get(cwd);
     if (out && now() - out < OUTSIDE_MS) return null;
     let w = null;
-    try { w = await filesOf(cwd, { maxFiles, refOf }); } catch (e) { say(`overlap: ${(e && e.message) || e}`); w = null; }
+    try { w = await filesOf(cwd, { maxFiles, underFiles, underTotal, refOf }); } catch (e) { say(`overlap: ${(e && e.message) || e}`); w = null; }
     if (!w) { keep(outside, cwd, now()); return null; }
     outside.delete(cwd);
     const was = tables.get(row.key);
@@ -314,18 +361,42 @@ function create(deps = {}) {
     const had = last ? last.seen : new Map();
     /* Every read looks, so that the digests a later turn compares with were taken before it began. */
     const live = [...new Set(w.status.concat(w.files, w.inside))].filter((p) => !p.endsWith('/') && !gone.has(p));
-    const limits = { file: maxHash, left: HASH_BUDGET };
-    const looks = new Map();
+    const stats = new Map();
     for (let i = 0; i < live.length; i += 64) {
       const part = live.slice(i, i + 64);
-      (await Promise.all(part.map((p) => look(w.root, p, had.get(p), limits)))).forEach((l, j) => looks.set(part[j], l));
+      (await Promise.all(part.map((p) => statOf(w.root, p)))).forEach((s, j) => stats.set(part[j], s));
     }
+    const looks = new Map();
+    const lookAll = async (list, limits) => {
+      for (let i = 0; i < list.length; i += 64) {
+        const part = list.slice(i, i + 64);
+        (await Promise.all(part.map((p) => (stats.get(p) === null ? null : look(w.root, p, stats.get(p), had.get(p), limits))))).forEach((l, j) => looks.set(part[j], l));
+      }
+    };
+    const limits = { file: maxHash, left: hashBudget };
+    const folderOf = new Map(w.under.flatMap((u) => u.files.map((p) => [p, u.dir])));
+    await lookAll(live.filter((p) => !folderOf.has(p)), limits);
+    /* An untracked folder is read all or not at all. */
+    const whole = [...w.whole];
+    for (const u of w.under) {
+      let size = 0, unread = 0;
+      for (const p of u.files) {
+        const s = stats.get(p);
+        if (s && s.isFile()) { size += s.size; if (!reuses(had.get(p), s)) unread += s.size; }
+      }
+      if (size > underBytes || unread > limits.left) { whole.push(u.dir); continue; }
+      const mine = { file: underBytes, left: limits.left };
+      await lookAll(u.files.filter((p) => stats.has(p)), mine);
+      limits.left = mine.left;
+    }
+    const inWhole = (p) => whole.some((d) => p.startsWith(d));
+    const wholeStats = turn ? await Promise.all(whole.map((d) => statOf(w.root, d))) : [];
     /* What the last read here saw that is no longer on disk, with no deletion of it named by `git status`: deleted since. */
     const lost = [...looks].filter(([p, l]) => l === null && had.has(p)).map(([p]) => p);
-    const left = [...had.keys()].filter((p) => !gone.has(p) && !looks.has(p));
+    const left = [...had.keys()].filter((p) => !gone.has(p) && !looks.has(p) && !inWhole(p));
     for (let i = 0; i < left.length; i += 64) {
       const part = left.slice(i, i + 64);
-      (await Promise.all(part.map((p) => look(w.root, p, null, { file: 0, left: 0 })))).forEach((l, j) => { if (l === null) lost.push(part[j]); });
+      (await Promise.all(part.map((p) => statOf(w.root, p)))).forEach((s, j) => { if (s === null) lost.push(part[j]); });
     }
     const seenAt = now(), seen = new Map();
     const lo = turn ? turn.from - SLACK_MS : 0, hi = turn ? turn.at + SLACK_MS : 0;
@@ -335,7 +406,10 @@ function create(deps = {}) {
       seen.set(p, { sig: l.sig, sum: l.sum, cache: l.cache, at: same ? r.at : seenAt });
       if (turn && l.m >= lo && l.m <= hi && !(same && r.at <= lo)) touched.set(p, at);
     }
+    /* What a folder taken whole held when last listed is kept for when it is listed again. */
+    for (const [p, r] of had) if (!seen.has(p) && inWhole(p)) seen.set(p, r);
     if (turn) {
+      whole.forEach((d, i) => { const s = wholeStats[i]; if (s && s.mtimeMs >= lo && s.mtimeMs <= hi) touched.set(d, at); });
       if (last) for (const p of gone) if (!last.gone.has(p)) touched.set(p, at);
       for (const p of lost) touched.set(p, at);
     }
@@ -431,8 +505,8 @@ function create(deps = {}) {
     take: () => { const out = findings; findings = []; return out; },
     current,
     idle: async () => { while (reading.size) await Promise.all([...reading.values()]); },
-    stats: () => ({ runs }),
+    stats: () => ({ runs, hashed }),
   };
 }
 
-module.exports = { create, filesOf, gitOptions, both, statusPaths, RECENT_MS, GIT_MS, MAX_FILES, OUTSIDE_MS, SLACK_MS };
+module.exports = { create, filesOf, gitOptions, both, statusPaths, RECENT_MS, GIT_MS, MAX_FILES, OUTSIDE_MS, SLACK_MS, UNDER_FILES, UNDER_TOTAL, UNDER_BYTES, HASH_BUDGET };
