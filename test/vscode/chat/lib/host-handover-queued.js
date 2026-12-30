@@ -27,6 +27,7 @@
  * into the run's folder.
  */
 const fs = require('fs');
+const { readJsonLines } = require('../../../lib/jsonl');
 const path = require('path');
 const { hostProcesses, processesWith, stopHostFirstOnWindows, soleHost } = require('./agent-host');
 const { hostLines } = require('./host-handover');
@@ -116,7 +117,7 @@ async function run(t) {
     const replied = (x) => !!x && (x.items || []).some((i) => i.type === 'agentMessage');
     return { turns: turns.length, replied: turns.filter(replied).length, queue: ((s[id] || {}).queue || []).length, firstReplied: replied(all[0]) };
   };
-  const logged = () => { try { return fs.readFileSync(codexLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+  const logged = () => { try { return readJsonLines(codexLog); } catch (_) { return []; } };
   const hostLogLines = () => hostLines(hostLog, logFrom);
   let out = null;
   try {

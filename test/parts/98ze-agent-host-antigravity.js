@@ -15,6 +15,7 @@
  */
 const cp = require('child_process');
 const fs = require('fs');
+const { readJsonLines } = require('../lib/jsonl');
 const path = require('path');
 
 module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
@@ -200,7 +201,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   const agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
     .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-agy.js acp') && m[2].includes(mark)).map((m) => Number(m[1]));
   const parentOf = (pid) => Number(String(cp.spawnSync('ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' }).stdout || '').trim()) || 0;
-  const told = () => { try { return fs.readFileSync(agentLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+  const told = () => { try { return readJsonLines(agentLog); } catch (_) { return []; } };
   const hostLog = () => { try { return fs.readFileSync(path.join(rd.run, 'host.log'), 'utf8'); } catch (_) { return ''; } };
   const resets = [];
   const w = remote.createBackend({ dirs: rd, version: 't', build: '', start: spawnHost, reconnectMs: 100, connectMs: 15000, env,

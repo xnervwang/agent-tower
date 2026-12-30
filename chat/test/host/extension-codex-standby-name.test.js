@@ -14,6 +14,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
+const { readJsonLines } = require('../../../test/lib/jsonl');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
@@ -55,7 +56,7 @@ const until = async (fn, ms = 10000) => {
     await new Promise((r) => setTimeout(r, 30));
   }
 };
-const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const requests = () => (fs.existsSync(LOG) ? readJsonLines(LOG) : []);
 const sent = (method) => requests().filter((r) => r.method === method).map((r) => r.params);
 /* A view whose title-bar descriptions are noted as they are set, and whose page answers 'adopt' with 'ready' at once,
    as the page does: every header its page is given from then on is posted to it. */

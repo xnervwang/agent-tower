@@ -22,6 +22,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const { readJsonLines } = require('../../../test/lib/jsonl');
 const os = require('os');
 const path = require('path');
 const { createBackend } = require('../../src/host/backend');
@@ -36,7 +37,7 @@ const H = (f) => require(path.join(ROOT, 'src', 'agent-host', f));
 const plugin = require(path.join(ROOT, 'src', 'engines', 'codex', 'plugin.js'));
 const PLUGIN_HOOK = 'agent-work-plan@agent-tower:hooks/hooks.json:pre_tool_use:0:0';
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cx-hs-')));
-const lines = (file) => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+const lines = (file) => { try { return readJsonLines(file); } catch (_) { return []; } };
 
 /* A small stand-in for the elements the page part makes. */
 function fakeEl(tag = 'div') {

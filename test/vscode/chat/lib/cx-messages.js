@@ -37,6 +37,7 @@
  */
 const cp = require('child_process');
 const fs = require('fs');
+const { readJsonLines } = require('../../../lib/jsonl');
 const os = require('os');
 const path = require('path');
 
@@ -133,7 +134,7 @@ async function onCodexPage(t, what, body, preview = '') {
 
 /* What the stand-in program was asked, in order. */
 function requestsOf(log) {
-  try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; }
+  try { return readJsonLines(log); } catch (_) { return []; }
 }
 const methodsOf = (log) => requestsOf(log).map((r) => r.method);
 

@@ -16,6 +16,7 @@
  * registered as temporary. The channel setting and the New bar's agent go back as they were.
  */
 const fs = require('fs');
+const { readJsonLines } = require('../../../lib/jsonl');
 const os = require('os');
 const path = require('path');
 const sessionList = require('./session-list');
@@ -49,7 +50,7 @@ async function run(t) {
   const h = sessionList.create({ page, call, until, sleep });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-temprename-'));
   const LOG = path.join(dir, 'requests.jsonl');
-  const requests = () => { try { return fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+  const requests = () => { try { return readJsonLines(LOG); } catch (_) { return []; } };
   const asked = (method, id) => requests().filter((r) => r.method === method && r.params && r.params.threadId === id).map((r) => r.params);
   const isTemporary = (id) => call(`const e = vscode.extensions.getExtension(${JSON.stringify(CORE)}); const a = e && e.exports && e.exports.agentTower;
     return !!a && typeof a.isTemporary === "function" && a.isTemporary("codex", arg) === true;`, id).catch(() => false);

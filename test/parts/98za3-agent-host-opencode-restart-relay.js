@@ -22,6 +22,7 @@
  */
 const cp = require('child_process');
 const fs = require('fs');
+const { readJsonLines } = require('../lib/jsonl');
 const path = require('path');
 
 module.exports = async ({ ok, eq, bad, note, tmp, root, wait }) => {
@@ -48,7 +49,7 @@ module.exports = async ({ ok, eq, bad, note, tmp, root, wait }) => {
   const exe = path.join(base, 'opencode');
   fs.writeFileSync(exe, `#!/bin/sh\nexec "${process.execPath}" "${path.join(root, 'test', 'fake-opencode.js')}" "$@"\n`, { mode: 0o755 });
   /* The stand-ins that started, in order: { start (pid), mark, profile }. */
-  const starts = () => { try { return fs.readFileSync(agentLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.start); } catch (_) { return []; } };
+  const starts = () => { try { return readJsonLines(agentLog).filter((m) => m.start); } catch (_) { return []; } };
   /* The start of the OpenCode a host's engine runs now (the newer host starts one of its own as a window lists). */
   const runningIn = (tag) => { const info = engines[tag] && engines[tag].info(); return info ? starts().find((x) => x.start === info.pid) || null : null; };
   const logs = [];

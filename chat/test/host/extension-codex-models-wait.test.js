@@ -12,6 +12,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
+const { readJsonLines } = require('../../../test/lib/jsonl');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
@@ -60,7 +61,7 @@ const until = async (fn, ms = WAIT_MS) => {
     await new Promise((r) => setTimeout(r, 30));
   }
 };
-const modelLists = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []).filter((r) => r.method === 'model/list');
+const modelLists = () => (fs.existsSync(LOG) ? readJsonLines(LOG) : []).filter((r) => r.method === 'model/list');
 const TAB = '01a2dddd-0000-7000-8000-000000000a01';
 /* The one the stand-in's thread/list gives. */
 const SIDE = '01a2ffff-0000-7000-8000-000000000001';

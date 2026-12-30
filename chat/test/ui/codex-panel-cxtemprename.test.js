@@ -16,6 +16,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
+const { readJsonLines } = require('../../../test/lib/jsonl');
 const os = require('os');
 const path = require('path');
 const fake = require('../host/fake-vscode');
@@ -78,7 +79,7 @@ const until = async (fn, ms = 10000) => {
     await new Promise((r) => setTimeout(r, 30));
   }
 };
-const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const requests = () => (fs.existsSync(LOG) ? readJsonLines(LOG) : []);
 const names = (id) => requests().filter((r) => r.method === 'thread/name/set' && r.params && r.params.threadId === id).map((r) => r.params.name);
 
 test('a temporary Codex conversation is renamed once its first message is sent, never before, and its name keeps no hourglass', async () => {

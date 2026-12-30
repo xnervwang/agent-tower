@@ -22,6 +22,7 @@
  */
 const cp = require('child_process');
 const fs = require('fs');
+const { readJsonLines } = require('../lib/jsonl');
 const path = require('path');
 
 module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
@@ -54,7 +55,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
   const agents = () => String(cp.spawnSync('ps', ['-A', '-ww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n')
     .map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && m[2].includes('fake-opencode.js acp') && m[2].includes(mark)).map((m) => Number(m[1]));
   /* The stand-ins that started, in order: { start (pid), mark }. */
-  const starts = () => { try { return fs.readFileSync(agentLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.start); } catch (_) { return []; } };
+  const starts = () => { try { return readJsonLines(agentLog).filter((m) => m.start); } catch (_) { return []; } };
   const options = (value) => ({ binaryPath: exe, root: chatHome, permissions: true, env: { FAKE_OPENCODE_MARK: value } });
   /* A window whose settings give `value`; what its engine view says of the wait, as it hears it. */
   const windowWith = (value) => {

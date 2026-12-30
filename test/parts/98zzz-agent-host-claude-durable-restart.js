@@ -17,6 +17,7 @@
  * Ids are made up.
  */
 const fs = require('fs');
+const { readJsonLines } = require('../lib/jsonl');
 const path = require('path');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
@@ -101,7 +102,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await conv.start();
       const listed = () => ((manager.snapshot(id) || {}).scheduled || []).map((x) => [x.id, x.prompt, x.durable, x.armed]);
       const got = await until(() => listed().length && listed());
-      const lines = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+      const lines = fs.existsSync(log) ? readJsonLines(log) : [];
       const started = lines.filter((x) => Array.isArray(x.args));
       eq([got, started.length, started.length && started[0].args.includes('--resume'), lines.some((x) => typeof x.received === 'string')],
         [[['d7e6f5a4', 'Nightly check\nof the queue', true, true]], 1, true, false],
