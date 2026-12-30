@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- When two conversations have changed files in the same git working tree within the past hour, the notice to a conversation's supervisor lists the files each changed; a file created in or deleted from an untracked folder now appears with its own path instead of the folder's. For both the notice and the mark in the Supervisor panel, Agent Tower now compares each file's content with what it last read in that working tree before the turn began and does not count the file as changed if the content matches. Previously, a file counted if its modification time fell within a turn, even if it was only touched or rewritten with the same content. Because git lists an untracked folder as one entry, Agent Tower used the folder's own modification time, which changes when anything inside is created, deleted or renamed. Two conversations could trigger a notice just by starting a command-line tool that created and deleted a temporary file there, even when neither left any changes.
 - You can now open a scheduled task that needs your approval from a notification in the focused VS Code window, even if the conversation that asked for it runs in the background with no tab open. The **Agent Tower - Conversations** and **Scheduled tasks** badges count waiting tasks, and a supervisor's list shows the count for each conversation that asked for one. Previously, only **Scheduled tasks** and the requesting conversation's chat card showed the task, so it could go unnoticed and never run.
 
 ## 2.26.3 - 2026-12-30
