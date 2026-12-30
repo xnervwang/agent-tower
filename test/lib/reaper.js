@@ -197,9 +197,14 @@ function watcher(argv) {
   });
   for (const e of ['end', 'close', 'error']) process.stdin.on(e, () => end('run'));
   if (argv.includes('--parent-fd')) {
-    const parent = new net.Socket({ fd: 3, readable: true, writable: false });
-    parent.on('data', () => {});
-    for (const e of ['end', 'close', 'error']) parent.on(e, () => end('parent'));
+    /* A descriptor that is no pipe (a terminal, as when a shard is started by hand) cannot be read so: the run is then
+       watched as one started by no other. */
+    let parent = null;
+    try { parent = new net.Socket({ fd: 3, readable: true, writable: false }); } catch (_) { /* not a pipe */ }
+    if (parent) {
+      parent.on('data', () => {});
+      for (const e of ['end', 'close', 'error']) parent.on(e, () => end('parent'));
+    }
   }
   say({ t: 'ready' });
 }
