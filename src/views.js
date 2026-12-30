@@ -214,8 +214,15 @@ function create(host, opts = {}) {
     if (rereadTimer || closing) return;
     rereadTimer = setTimeout(() => { rereadTimer = 0; refreshPlans(); }, Math.max(0, ms));
   };
+  /*
+   * The plan the work plan view shows is kept while it shows it, though no pass of the tree may read it: its
+   * conversation can be one no source lists, or one outside this window's folders. Let go, it would be read in full
+   * again with its file unchanged, and a half-written file would have no last good parse to show. The view's last read
+   * names it only while that read was of the conversation still in front.
+   */
   const letGo = () => {
-    for (const [file, had] of plans) if (had.pass < pass - 1) plans.delete(file);
+    const shown = viewRead.file && viewRead.sourceId === focus.sourceId && viewRead.session === focus.sessionId ? viewRead.file : '';
+    for (const [file, had] of plans) if (had.pass < pass - 1 && file !== shown) plans.delete(file);
     const kept = new Set([...plans.keys()].map(closedFileOf));
     for (const closed of archives.keys()) if (!kept.has(closed)) archives.delete(closed);
   };
