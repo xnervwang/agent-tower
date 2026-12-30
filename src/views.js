@@ -454,9 +454,9 @@ function create(host, opts = {}) {
   const noticePages = host.systemNotices || null;
   /* The one notification of what the session list archived and deleted on its own (src/sweep-words.js), in the focused
      window of the project, at the time of the latest of the passes it tells of; Show Archived opens Archived sessions
-     in the list. */
+     in the list. With agentTower.notifications.enabled off it is dropped, as the notifications of conversations are. */
   const tellSwept = (list) => {
-    const w = sweepWords.wordsOf(list.map((n) => n.data));
+    const w = notifySettings().enabled ? sweepWords.wordsOf(list.map((n) => n.data)) : null;
     if (!w) return;
     const at = list.reduce((t, n) => Math.max(t, n.at), 0);
     Promise.resolve(noticeTime.infoAt(vscode, at || undefined, w.text, ...(w.archived ? [sweepWords.SHOW_ARCHIVED] : [])))

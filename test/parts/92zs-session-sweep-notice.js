@@ -277,4 +277,32 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([(file.noticed || []).length, file.notices, said().length], [1, undefined, 1], 'and the window tells it once, noting that it did');
     } finally { b.close(); }
   });
+
+  /* ── with agentTower.notifications.enabled off ── */
+  await block('with notifications off', async () => {
+    const ws = tmp('ws');
+    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false }, viewOptions: { listWaitMs: 40, slowMs: 300, refreshMs: 1e9, openWaitMs: 100,
+      attentionMs: 20, attentionWarmupMs: 0, attentionBatchMs: 10, debounceMs: 10 } });
+    try {
+      const { vscode, control } = b;
+      vscode.window.state = { focused: true };
+      vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(ws) }];
+      const now = Date.now();
+      const changed = new vscode.EventEmitter();
+      b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['sessions'], listConversations: async () => [], onDidChangeConversations: changed.event,
+        listSessions: async () => ({ sessions: [{ sessionId: 'idle-one', title: 'Sketch the parser', cwd: ws, activity: 'stopped', running: false, createdAt: now - 60 * DAY,
+          lastActiveAt: now - 20 * DAY, lastReplyAt: now - 20 * DAY, viewedAt: now - 20 * DAY }], cursor: null }), onDidChangeSessions: changed.event,
+        sessionActions: { open: ['tab'], create: [], rename: false, delete: false, own: [] },
+        runSessionAction: async (action, ids) => ({ results: ids.map((id) => ({ sessionId: id, outcome: 'done' })) }) });
+      const at = need('src/attention.js');
+      const noted = () => {
+        const dir = path.join(b.home, at.ATTENTION_DIR);
+        for (const n of fs.existsSync(dir) ? fs.readdirSync(dir) : []) { try { const d = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); if (d.noticed) return d; } catch (_) { /* being written */ } }
+        return null;
+      };
+      for (let t = 0; t < 8000 && !noted(); t += 20) await wait(20);
+      eq([!!noted(), control.state.said.filter((m) => /^Archived|^Deleted/.test(String(m.message))).length], [true, 0],
+        'the pass is noted as told and dropped, with no notification, as the notifications of conversations are while the setting is off');
+    } finally { b.close(); }
+  });
 };
