@@ -8,8 +8,9 @@
  * stand-in agy (lib/agy.js), whose channel argument --fake-version=<x.y.z> makes `--version` print that version
  * (test/fake-agy.js). The versions are made up for each run, as the window's global state keeps those told about.
  *
- *   AO1  on an old version, a new Antigravity conversation opens and a warning notification says the version deletes all
- *        but the 500 most recent saved conversations, with How to Update; the conversation answers while it is shown
+ *   AO1  on an old version, in a light theme, a new Antigravity conversation opens and a warning notification says the
+ *        version deletes all but the 500 most recent saved conversations, with How to Update; the conversation answers
+ *        while it is shown
  *   AO2  another conversation on the same version: it answers, and nothing is said again
  *   AO3  on another old version, in a dark theme: said once more
  *   AO4  on the stand-in's own version, 1.5.32: nothing is said
@@ -58,7 +59,8 @@ async function run(t) {
   try {
     await clear();
 
-    // AO1. An old agy: one warning, and the conversation answers meanwhile.
+    // AO1. An old agy, in a light theme: one warning, and the conversation answers meanwhile.
+    await setTheme('light');
     await channel(OLD);
     const a = await openAndAsk('text on an old agy');
     if (a.id) made.push(a.id);
@@ -97,7 +99,6 @@ async function run(t) {
     await clear();
 
     // AO4. The stand-in's own version, 1.5.32: nothing is said.
-    await setTheme('light');
     await channel('');
     const d = await openAndAsk('text on a current agy');
     if (d.id) made.push(d.id);
