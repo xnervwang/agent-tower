@@ -16,12 +16,13 @@
 const fs = require('fs');
 const path = require('path');
 const { fakePid } = require('../lib/fake-pids');
+const { withScansHere } = require('../lib/scan-here');
 
 const S = '64aa0000-0000-4000-8000-0000000000a1';
 const S2 = '64aa0000-0000-4000-8000-0000000000a2';
 const T0 = Date.UTC(2026, 11, 14, 3, 19, 0);
 
-module.exports = async ({ eq, tmp, root }) => {
+const checks = async ({ eq, tmp, root }) => {
   const N = require(path.join(root, 'src', 'engines', 'claude', 'notices.js'));
   const { createTurnEnds, createEndedWork } = require(path.join(root, 'src', 'supervisors', 'turn-ends.js'));
 
@@ -245,3 +246,5 @@ module.exports = async ({ eq, tmp, root }) => {
     }
   }
 };
+
+module.exports = withScansHere(checks, ['codexThreads']);

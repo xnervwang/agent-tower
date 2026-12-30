@@ -15,8 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../lib/jsonl');
 const { fakePid } = require('../lib/fake-pids');
+const { withScansHere } = require('../lib/scan-here');
 
-module.exports = async ({ eq, tmp, root, wait }) => {
+const checks = async ({ eq, tmp, root, wait }) => {
   const { createEngine } = require(path.join(root, 'src', 'engines', 'codex', 'index.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const BOOT = 1797000000;
@@ -114,3 +115,5 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await b.engine.dispose();
   }
 };
+
+module.exports = withScansHere(checks, ['codexThreads']);

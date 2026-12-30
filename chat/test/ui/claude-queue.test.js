@@ -278,6 +278,30 @@ test('the held messages stay when the view is built again from the history', asy
   } finally { chat.dispose(); }
 });
 
+test('a held row the page drew that the history it is drawn again from withdraws as not sent goes, its words back to the page once', async () => {
+  const conversation = holding('opencode');
+  const { panel, chat } = setup(conversation);
+  try {
+    await settle();
+    const sup = 'Sent by the supervisor "Night desk" (agenttower-chat:7f00aa) for the user:\nLook at the failing test.';
+    conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conversation.emit({ type: 'userMessage', messageId: 'h1', ownId: true, text: 'mine', at: 2, held: true });
+    conversation.emit({ type: 'userMessage', messageId: 'h2', ownId: true, text: sup, at: 3, held: true });
+    conversation.emit({ type: 'userMessage', messageId: 'h3', ownId: true, text: 'still queued', at: 4, held: true });
+    await settle(40);
+    /* A host that took the conversation over withdrew the first two before this page reached it again. */
+    const history = [{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'userMessage', text: 'first', at: 1, messageId: 'u0' },
+      { type: 'userMessageWithdrawn', messageId: 'h1', reason: 'unsent' }, { type: 'userMessageWithdrawn', messageId: 'h2', reason: 'unsent' }];
+    chat.replaceHistory(history);
+    await settle(100);
+    assert.deepEqual(chat.state.held.map((x) => x.messageId), ['h3'], 'the withdrawn rows go, the other stays');
+    assert.deepEqual(posted(panel, 'unsent').map(({ texts, queued }) => ({ texts, queued })), [{ texts: ['mine'], queued: true }], 'your words go back, a supervisor\'s do not');
+    chat.replaceHistory(history);
+    await settle(100);
+    assert.equal(posted(panel, 'unsent').length, 1, 'drawn again from the same history, nothing goes back twice');
+  } finally { chat.dispose(); }
+});
+
 test('a conversation that takes nothing back offers no buttons and takes none to it', async () => {
   const conversation = createFakeConversation({ turns: [] });
   conversation.engine = 'claude';

@@ -17,6 +17,11 @@ const path = require('path');
 const { createElsewhere, writersIn } = require('../../src/opencode/elsewhere');
 const detached = require('../../src/host/detached');
 const { fakePid } = require('../../../test/lib/fake-pids');
+const { scanHere } = require('../../../test/lib/scan-here');
+
+/* The readings of /proc run in this process, not in the child of src/proc-scan.js, which a loaded machine can keep past
+   its few seconds; proc-reads.test.js tests the child. */
+const here = scanHere();
 
 const LINUX_ONLY = { skip: process.platform === 'win32' && 'a fake /proc needs POSIX symbolic links; the reader runs on Linux only' };
 const SESSION = 'ses_d83710000ffeFakeSession003';
@@ -521,4 +526,8 @@ test('records the session list reads that say a turn runs, with none running her
   await settle();
   assert.equal(state.scans, second, 'not within ten seconds of the last look');
   out.dispose();
+});
+
+test('the readings of the processes above ran in this process, not in a child that a loaded machine can keep past its time', LINUX_ONLY, () => {
+  assert.ok(here.jobs.includes('opencode'), `scans run here: ${here.jobs.join(', ')}`);
 });

@@ -115,8 +115,10 @@
  *   program { engine }                    the program path the engine finds, or ''
  *   ownerOf { id }                        the engine a conversation belongs to
  *   restart { opencode }                  OpenCode starts again with these options (context.js pack)
- *   conversations                         [{ key, id, engine, title, state, waitingFor, attached, keeps }]: `keeps`
- *                                         says that its engine leaves its program running for the next host. One
+ *   conversations                         [{ key, id, engine, title, state, waitingFor, attached, keeps, resends? }]:
+ *                                         `keeps` says that its engine leaves its program running for the next host;
+ *                                         `resends`, with `keeps` false, that it would but for the messages held behind
+ *                                         its turn, which go to the next host and are sent there (heldAtClose()). One
  *                                         made for a page that waits for its first message (standsBy) is not listed
  *   info { key }                          the conversation's info() rows for its information box, or null
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
@@ -822,6 +824,15 @@ function createHost(deps) {
     if (!handsOn(rec.engine)) return false;
     const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
     return !(e && e.suspendDropsHeld === true && (heldIds(rec) > 0 || rec.takingUp.size > 0));
+  };
+  /* Whether all that keeps `rec` from going to the next host with its program (keepsAll()) is the messages held behind its
+     turn, which a hand-over then carries there to be sent (heldAtClose()): its engine leaves its programs but drops
+     those messages, it holds some and none of them is on its way to the program, and that host reads carried.json of
+     this format. */
+  const resendsHeld = (rec) => {
+    if (!handsOn(rec.engine) || !rec.held.size || rec.queuedItems > 0 || rec.takingUp.size > 0) return false;
+    const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
+    return !!e && e.suspendDropsHeld === true && !(next && next.carried !== carried.FORMAT);
   };
   /* Whether `rec` has a message it took that no turn has answered, and that the user did not stop after it was handed:
      what a hand-over carries to the next host for it (carryNow(), carriedOf()). */
@@ -2189,7 +2200,11 @@ function createHost(deps) {
   async function goOnCarried() {
     const got = carried.take(d, now());
     if (!got) return;
-    if (got.stale) { log(`an earlier host carried ${got.count} message(s) over ${Math.round(got.age / 1000)} s ago, too long to go on with them`); return; }
+    if (got.stale) {
+      log(`an earlier host carried ${got.count} message(s) over ${Math.round(got.age / 1000)} s ago, too long to go on with them`);
+      await giveBackStale(got.conversations);
+      return;
+    }
     log(`an earlier host carried ${got.count} message(s) of ${got.conversations.length} conversation(s) over that no turn had answered`);
     for (const c of got.conversations) {
       let rec = null;
@@ -2218,6 +2233,22 @@ function createHost(deps) {
         } else log(`${rec.key}: a message an earlier host carried over is ${fate === 'answered' ? 'answered already' : fate === 'queued' ? 'in its queue still' : fate === 'later' ? 'followed by another message' : fate === 'failed' ? 'one whose turn failed' : 'not known to have been cut off'}; it is left as it is`);
         if (end && m.op) rec.carriedOps.set(m.op, end.then((x) => ({ end: x || null, taken: true })));
       }
+    }
+  }
+  /* Of a carried.json too old to go on with (carried.js take() `stale`), the messages an earlier host's conversation held
+     behind its turn (`id`, heldAtClose()): no program has them, as its engine's suspend() dropped them, and none is sent
+     now, so each row goes as unsent, as on the user's stop. Each such conversation opens here, and the withdrawal goes
+     into its record: a page that drew the row gets it as it reads the conversation from this host, and gives the words
+     back to its message box (chat/src/ui/chat-panel.js replaceHistory()); a record this host took on with the earlier
+     host's journal no longer counts the message as held. */
+  async function giveBackStale(list) {
+    for (const c of Array.isArray(list) ? list : []) {
+      const held = c.messages.filter((m) => typeof m.id === 'string' && m.id);
+      if (!held.length) continue;
+      let rec = null;
+      try { rec = await openRecord(c.id, c.cwd); } catch (e) { log(`${c.key || c.id}: opening it to give back what an earlier host carried over: ${(e && e.message) || e}`); continue; }
+      log(`${rec.key}: ${held.length} message(s) held behind its turn in an earlier host, carried over too long ago to be sent; each goes back to its page as not sent`);
+      for (const m of held) onEvent(rec, { type: 'userMessageWithdrawn', messageId: m.id, reason: 'unsent' });
     }
   }
   /* The texts in `rec`'s queue, read after its first `queue` event; [] for a conversation that keeps none, null for one
@@ -2683,6 +2714,7 @@ function createHost(deps) {
       return [...records.values()].filter((rec) => !standsBy(rec)).map((rec) => {
         const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), cwd: String(rec.conv.cwd || ''), state: stateOf(rec), attached: rec.clients.size,
           keeps: keepsAll(rec) };
+        if (!o.keeps && resendsHeld(rec)) o.resends = true;
         if (o.state === 'waiting') o.waitingFor = waitingOf(rec.conv);
         return o;
       });

@@ -17,12 +17,13 @@
 const fs = require('fs');
 const path = require('path');
 const { fakePid } = require('../lib/fake-pids');
+const { withScansHere } = require('../lib/scan-here');
 
 const S = '64bb0000-0000-4000-8000-0000000000b0';
 const M1 = '64bb0000-0000-4000-8000-0000000000b1', M2 = '64bb0000-0000-4000-8000-0000000000b2', M3 = '64bb0000-0000-4000-8000-0000000000b3';
 const M4 = '64bb0000-0000-4000-8000-0000000000b4', SUP = '64bb0000-0000-4000-8000-0000000000bf';
 
-module.exports = async ({ eq, tmp, root }) => {
+const checks = async ({ eq, tmp, root }) => {
   const MP = require(path.join(root, 'src', 'engines', 'claude', 'mapper.js'));
   const B = require(path.join(root, 'src', 'engines', 'claude', 'background.js'));
   const { createSessionManager } = require(path.join(root, 'chat', 'src', 'host', 'session-manager.js'));
@@ -199,3 +200,5 @@ module.exports = async ({ eq, tmp, root }) => {
     }
   }
 };
+
+module.exports = withScansHere(checks, ['codexThreads']);

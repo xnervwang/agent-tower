@@ -15,7 +15,10 @@
  *   - the restart command, with an engine whose suspend() leaves its programs to the next host but not the messages
  *     held behind their turns (suspendDropsHeld): the host carries each held message over (carried.json) with the id
  *     its row has, and the next host sends it once more and takes that row away by its id; a message of the same words
- *     held behind a turn of the next host keeps its row.
+ *     held behind a turn of the next host keeps its row;
+ *   - the same, the next host starting only once what was carried over is too old to go on with (CARRY_MAX_MS): the
+ *     message is not sent, and its row goes as unsent, as on the user's stop: the page takes the row away and gives
+ *     the words back to its message box.
  *
  * Both hosts run in this process, each with the fake engine of test/fake-host-engine.js wrapped so that a message sent
  * while a turn runs is held behind it with an id of that host's own, over one store of records, as two hosts share the
@@ -24,6 +27,7 @@
  * model given what the window heard, or the earlier host's events and then the next host's with the rows it held, as
  * the chat panel draws a conversation again (chat-panel.js bareView()). The ids and words are made up.
  */
+const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
@@ -209,8 +213,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
   /* ── The restart command, an engine whose suspend() drops the held messages ── */
   /* Opens a conversation with `queued` held behind its turn in host h1, restarts with the restart command, and starts
-     the next host: { h1, h2, key, id, page }, `page` as drawn from h1 before the restart. */
-  async function heldThenRestart(k, queued) {
+     the next host: { h1, h2, key, id, page }, `page` as drawn from h1 before the restart. With `late`, the next host
+     starts once what h1 carried over is past CARRY_MAX_MS: the file's time is moved back by that much. */
+  async function heldThenRestart(k, queued, { late = false } = {}) {
     const h1 = k.makeHost('b1', OLD);
     await h1.listen();
     const w1 = k.window('b1', 100, OLD);
@@ -221,6 +226,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     await w1.dispose();
     await remote.askHost('yield', { d: k.d, params: { now: true } });
     await until(() => h1.exited, 15000);
+    if (late) {
+      const file = path.join(k.d.run, carried.FILE);
+      const v = JSON.parse(fs.readFileSync(file, 'utf8'));
+      fs.writeFileSync(file, `${JSON.stringify({ ...v, at: Number(v.at) - carried.CARRY_MAX_MS - 5000 })}\n`);
+    }
     const h2 = k.makeHost('b2', NEW);
     await h2.listen();
     const w2 = k.window('b2', 200, NEW);
@@ -258,6 +268,24 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'the message the next host sent again runs a turn there, and one of the same words held behind that turn keeps its row: only the row of the one carried over goes');
     } catch (e) {
       bad(`a held message of the same words across the restart command: ${(e && e.stack) || e}; host log: ${tail(k)}`);
+    } finally { await k.tearDown(); }
+  }
+  {
+    const k = setUp('held-restart-late', { suspends: true });
+    try {
+      const LATE = 'queued behind a turn the next host came to too late';
+      const c = await heldThenRestart(k, LATE, { late: true });
+      await until(() => eventsOf(c.h2, c.key).some((e) => e.type === 'userMessageWithdrawn'), 8000);
+      await wait(300);
+      const gone = eventsOf(c.h2, c.key).filter((e) => e.type === 'userMessageWithdrawn' && e.messageId === 'b1-held1');
+      const page = drawnAgain(c.page, c.h2, c.key);
+      eq([k.said(c.id, LATE), gone.map((e) => e.reason), heldRows(page), carried.exists(k.d)], [0, ['unsent'], [], false],
+        'a next host that starts once what was carried over is too old sends nothing, and withdraws the held message as unsent by the id its row has: the page drawn from that host has no row of it held');
+      const back = gone.length ? vm.withdrawnOf(c.page, gone[0]) : null;
+      eq(back && { kind: back.kind, text: back.text, typed: back.typed }, { kind: 'held', text: LATE, typed: true },
+        'and what the withdrawal names is the row of the user\'s own words, which the chat panel gives back to the message box');
+    } catch (e) {
+      bad(`a held message carried over too long ago: ${(e && e.stack) || e}; host log: ${tail(k)}`);
     } finally { await k.tearDown(); }
   }
 };
