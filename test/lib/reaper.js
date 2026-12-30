@@ -40,8 +40,10 @@ const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
-/* How long a process sent SIGTERM has before it is sent SIGKILL, and how long it has after that. */
-const TERM_MS = 3000;
+/* How long a process sent SIGTERM has before it is sent SIGKILL, and how long it has after that. A runner sent SIGTERM
+   stops its programs, which it sends SIGKILL 5 s after SIGTERM (runner.js stop()); ended before that, it could leave a
+   program that shows nothing of the run running. */
+const TERM_MS = 7000;
 const KILL_MS = 5000;
 /* How long the watcher goes on stopping the run's processes: one that is stopped may start another as it goes. */
 const SWEEP_MS = 60000;
