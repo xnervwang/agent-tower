@@ -10,7 +10,8 @@
     "scheduled-command-wake-held",
     "scheduled-command-wake-new",
     "scheduled-model-command",
-    "scheduled-model-command-new"
+    "scheduled-model-command-new",
+    "scheduled-command-again-native"
   ],
   "looks": [
     "scheduled-command-run-00-form",
@@ -39,7 +40,8 @@
     "scheduled-model-command-02-dialog",
     "scheduled-model-command-03-changed",
     "scheduled-model-command-04-again",
-    "scheduled-model-command-new-00-card"
+    "scheduled-model-command-new-00-card",
+    "scheduled-command-again-native-00-screen"
   ],
   "settings": [
     "agentTower.chat.scheduledCommands"
