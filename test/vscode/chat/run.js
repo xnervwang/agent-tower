@@ -4086,10 +4086,10 @@ async function main() {
       check(!!beside, 'right after it, in the same title bar, is the hourglass button that starts a temporary conversation');
       await page.mouse.move(800, 600);
       await shot('07b-editor-title-mark-dark', { features: ['the last conversation from the editor title bar'],
-        expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey Agent Tower icon, the figure of its Marketplace icon drawn in outline: a panel on top with its lower corners cut off and two panels below it, left and right, with their inner upper corners cut off, the three joined by short lines. It is the same size and tone as the buttons next to it and the same shape as the Conversations icon in the activity bar, only smaller: the top panel wider than it is tall, the two below it about square, each with a slanted cut corner; it is not three circles beside long lines like a list. Right after it is a button of the same size and tone with the same three panels drawn a little smaller and a small hourglass at their lower right.',
+        expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey Agent Tower icon, the figure of its Marketplace icon drawn in outline: a panel on top with its lower corners cut off and two panels below it, left and right, with their inner upper corners cut off, the three joined by short lines. It is the same size and tone as the buttons next to it and the same shape as the Conversations icon in the activity bar, only smaller: the top panel wider than it is tall, the two below it about square, each with a slanted cut corner; it is not three circles beside long lines like a list. Right after it is a button of the same size and tone: an hourglass alone, a bar on top and one at the bottom, two curved sides that meet in the middle, and a little sand at the bottom.',
         part: '#workbench\\.parts\\.editor' });
       await shot('07d-editor-title-temp-dark', { features: ['a temporary conversation from the editor title bar'],
-        expect: 'A close-up of the title bar\'s buttons. The Agent Tower button, the three panels joined by short lines, and right after it the hourglass button: the same three panels a little smaller, toward the upper left, with a small hourglass in outline at the lower right, a bar on top and one at the bottom joined by two lines that cross in the middle, a clear gap between it and the panels. Both are light grey like the buttons beside them, neither cut off nor touching the other.',
+        expect: 'A close-up of the title bar\'s buttons. The Agent Tower button, the three panels joined by short lines, and right after it the hourglass button: an hourglass alone, with no panels, a bar on top and one at the bottom joined by two curved sides that meet in the middle, and a little sand piled at the bottom, about as tall as the Agent Tower button. Both are light grey like the buttons beside them, neither cut off nor touching the other.',
         part: '[data-test-shot="title-actions"]' });
       check(await setTheme('Default Light Modern', 'vs'), 'the window switches to the light theme for the title bar shots');
       await page.mouse.move(800, 600);
@@ -4098,7 +4098,7 @@ async function main() {
         unchanged: 'The buttons and their order, apart from the colours of the theme.',
         part: '#workbench\\.parts\\.editor' });
       await shot('07e-editor-title-temp-light', { features: ['a temporary conversation from the editor title bar'],
-        expect: 'The same close-up in the light theme: the Agent Tower button and the hourglass button after it are dark grey like the buttons beside them and readable on the light bar, the small hourglass apart from the panels.',
+        expect: 'The same close-up in the light theme: the Agent Tower button and the hourglass button after it are dark grey like the buttons beside them and readable on the light bar, the bars, sides and sand of the hourglass distinct.',
         unchanged: 'The buttons, their shapes and their order, apart from the colours of the theme.',
         part: '[data-test-shot="title-actions"]' });
       check(await setTheme('Default Dark Modern', 'vs-dark'), 'the window switches back to the dark theme');
