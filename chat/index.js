@@ -185,6 +185,9 @@ const goals = require('./src/host/goal-set');
 const { createCodexComposer, NUDGE_OFF_KEY } = require('./src/host/codex-composer');
 const recentModelsHost = require('./src/host/recent-models');
 const { createRecentPicks, settleRecentPicks, openCodeEffortOf, lastOpenCodeModel, keepOpenCodePick } = recentModelsHost;
+/* Where a closing window writes the OpenCode picks it keeps as it goes, one file of its process's id, for the next
+   window that opens to put into Recent models (src/host/recent-models.js foldClosingPicks). */
+const closingPicksDir = () => path.join(paths.root(), 'opencode-picks-closing');
 const { createCodexCmds, droppedNote, enterBehavior } = require('./src/host/codex-cmds');
 const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
@@ -367,14 +370,18 @@ function start(context, log, gate, channel, core) {
   /* A model or effort the user picked on a chat page of `engine`, as the last one used, where Agent Tower keeps it
      (src/engines/start-choice.js KEPT: Codex's efforts, OpenCode's and Antigravity's models and efforts): the effort
      with the model it was picked for, each part only while its setting is empty. Claude Code's and Codex's own files
-     keep the rest, which their engines write. A supervisor's change goes through no chat page. */
-  const keepStartPick = (engine, { model = '', effort = '' } = {}) => {
+     keep the rest, which their engines write. A supervisor's change goes through no chat page. `fixed` is newOf(engine)
+     as the pick was made, for one kept a moment after; without it, the settings now. */
+  const keepStartPick = (engine, { model = '', effort = '', fixed = null } = {}) => {
     if (!startChoice.KEPT[engine] || !model) return;
-    const fixed = newOf(engine);
-    try { startKept.keep(engine, { model, effort: fixed.newEffort ? '' : effort, asLast: !fixed.newModel }); } catch (_) { /* not kept */ }
+    const set = fixed && typeof fixed === 'object' ? fixed : newOf(engine);
+    try { startKept.keep(engine, { model, effort: set.newEffort ? '' : effort, asLast: !set.newModel }); } catch (_) { /* not kept */ }
   };
-  /* An OpenCode page's pick, kept in Recent models (src/host/recent-models.js), is the last one used too. */
-  recentModelsHost.keepPicksIn((pick) => keepStartPick('opencode', pick));
+  /* An OpenCode page's pick, kept in Recent models (src/host/recent-models.js) once nothing else has been picked for a
+     moment, is the last one used too, as the settings of new conversations were when it was picked. */
+  recentModelsHost.keepPicksIn((pick) => keepStartPick('opencode', { model: pick.model, effort: pick.effort, fixed: pick.context }), () => newOf('opencode'));
+  /* The picks a window kept as it closed, which its global state no longer took then. */
+  recentModelsHost.foldClosingPicks(context.globalState, closingPicksDir()).catch((e) => log(`recent models: ${(e && e.message) || e}`));
   /* The OpenCode model picked last before Agent Tower kept it there: the first of Recent models, with its efforts. */
   if (!startKept.read('opencode').model) {
     const was = lastOpenCodeModel(context.globalState);
@@ -5170,6 +5177,10 @@ function deactivate() {
   if (!running) return undefined;
   const { manager, backend, registration, recall, idleTurns } = running;
   running = null;
+  /* The OpenCode pages' picks still waiting out their moment (src/host/recent-models.js PICK_QUIET_MS), before their
+     conversations are let go below: as a window reloads or closes, VS Code calls this without closing its pages first,
+     and by then takes no more writes to the global state, so they also go to a file for the next window. */
+  const picks = settleRecentPicks({ closing: path.join(closingPicksDir(), `${process.pid}.json`) }).catch(() => {});
   /* The messages typed since the last write of the global state (src/host/prompt-recall.js). */
   const kept = recall ? recall.flush().catch(() => {}) : Promise.resolve();
   /* Before the turns stop below: a stop that the window's closing makes is not the user's, and pauses no wake-up. */
@@ -5178,7 +5189,7 @@ function deactivate() {
   const abort = backend.usesHost ? false : (id) => { try { return backend.engineOf(id) !== 'claude'; } catch (_) { return true; } };
   try { manager.disposeAll({ abort }); } catch (_) { /* the window is going anyway */ }
   try { if (registration) registration.dispose(); } catch (_) { /* Agent Tower is going too */ }
-  return Promise.all([kept, backend.dispose()]).then(() => undefined);
+  return Promise.all([picks, kept, backend.dispose()]).then(() => undefined);
 }
 
 module.exports = { activate, deactivate };
