@@ -1360,7 +1360,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const k = keyOf(sourceId, sessionId);
       if (!entryOf(sourceId) || out.some((x) => x.key === k)) return;
       const title = tempTitle(k, { temp: t });
-      out.push({ key: k, title, deleteAt: t.deleteAt, text: tempWords.countdownLine(title, minutesLeft(t.deleteAt)) });
+      const text = tempRetry.stopped(k, t.deleteAt) ? tempWords.notDeletedLine(title) : tempWords.countdownLine(title, minutesLeft(t.deleteAt));
+      out.push({ key: k, title, deleteAt: t.deleteAt, text });
     };
     for (const [sourceId, sessionId, t] of store.temps()) add(sourceId, sessionId, t);
     for (const r of rows.values()) if (r.tempIn && r.temp) add(r.sourceId, r.sessionId, r.temp);
@@ -1383,7 +1384,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (closed) return;
     armTick();
     const due = [...store.temps().map(([sourceId, sessionId, t]) => [keyOf(sourceId, sessionId), t]), ...[...rows.values()].filter((r) => r.tempIn && r.temp).map((r) => [r.key, r.temp])];
-    const next = due.filter(([, t]) => t.deleteAt > 0 && !hostHeld(t)).reduce((m, [k, t]) => Math.min(m, Math.max(t.deleteAt, tempRetry.at(k))), Infinity);
+    const next = due.filter(([k, t]) => t.deleteAt > 0 && !hostHeld(t) && !tempRetry.stopped(k, t.deleteAt)).reduce((m, [k, t]) => Math.min(m, Math.max(t.deleteAt, tempRetry.at(k))), Infinity);
     if (!Number.isFinite(next)) return;
     tempTimer = setTimeout(() => { tempTimer = null; schedule(0); }, Math.min(Math.max(0, next - now()) + 50, 2 ** 31 - 1));
     if (tempTimer.unref) tempTimer.unref();
@@ -1391,18 +1392,19 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* Asks each source to delete its temporary conversations past due and closed, holding the project's sweep lock so
      that one window does it. A conversation in this project's record is asked for whether or not its source lists it,
      once that list is complete (a conversation never sent a message is listed only while it is open); one in another
-     project's record, only while this window lists it. A refused or failed delete keeps the record, for the next try. A
-     call while one runs waits for that one. */
+     project's record, only while this window lists it. A refused delete keeps the record for the next try; a failed
+     one keeps it too, told to the user once and tried again only by Delete Now (temp-retry.js stop()). A call while
+     one runs waits for that one. */
   function deleteDueTemps() {
     if (tempDeleting) return tempDeleting;
     if (closed || (host.trusted && !host.trusted())) return Promise.resolve({ ran: false });
     const due = [];
     const take = (sourceId, sessionId, t, r) => {
       const k = keyOf(sourceId, sessionId);
-      if (!(t.deleteAt > 0) || t.deleteAt > now() || hostHeld(t) || tempRetry.waiting(k) || due.some((x) => x.key === k)) return;
+      if (!(t.deleteAt > 0) || t.deleteAt > now() || hostHeld(t) || tempRetry.waiting(k) || tempRetry.stopped(k, t.deleteAt) || due.some((x) => x.key === k)) return;
       if (r ? tempOpen(r) : look.here.has(k)) return;
       if (!r) { const st = lists.get(sourceId); if (!st || !st.complete) return; }
-      due.push({ key: k, sourceId, sessionId, title: (r && r.title) || t.title || sessionId });
+      due.push({ key: k, sourceId, sessionId, title: (r && r.title) || t.title || sessionId, deleteAt: t.deleteAt });
     };
     for (const [sourceId, sessionId, t] of store.temps()) take(sourceId, sessionId, t, rows.get(keyOf(sourceId, sessionId)) || null);
     for (const r of rows.values()) if (r.tempIn && r.temp) take(r.sourceId, r.sessionId, r.temp, r);
@@ -1413,7 +1415,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return tempDeleting;
   }
   async function deleteTemps(due, release) {
-    const deleted = [], left = [];
+    const deleted = [], left = [], failed = [];
     try {
       for (const e of entries()) {
         const mine = due.filter((d) => d.sourceId === e.id);
@@ -1431,6 +1433,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
             goneTitles.set(k, withoutMarks(d.title) || d.title);
             if (goneTitles.size > 200) goneTitles.delete(goneTitles.keys().next().value);
             deleted.push(d.title);
+          } else if (res.outcome === 'failed') {
+            /* Its program could not delete it: trying again by itself would fail the same way, unseen. */
+            tempRetry.stop(k, d.deleteAt);
+            failed.push([{ title: d.title, sessionId: res.sessionId }, res.reason || 'it could not be deleted']);
           } else left.push(`"${d.title}" (${res.reason || res.outcome}; tried again in ${waitText(tempRetry.failed(k))})`);
         }
         dropDeleted(e, results);
@@ -1440,9 +1446,16 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     } finally { release(); }
     if (deleted.length) say(`session list: deleted temporary conversation${deleted.length === 1 ? '' : 's'} ${deleted.map((t) => `"${t}"`).join(', ')}`);
     if (left.length) say(`session list: temporary conversation${left.length === 1 ? '' : 's'} left for the next try: ${left.join(', ')}`);
+    if (failed.length) {
+      notDeleted(failed);
+      say(`session list: ${failed.map(([r]) => `"${withoutMarks(r.title) || r.sessionId}"`).join(', ')} tried again only by Delete Now`);
+      /* Its line above the list says so from now on. */
+      modelValue = null;
+      fire();
+    }
     /* A refresh right away only when something went; the next try waits for its time (temp-retry.js). */
     if (deleted.length) schedule(0); else armTempTimer();
-    return { ran: true, deleted: deleted.length, left: left.length };
+    return { ran: true, deleted: deleted.length, left: left.length, failed: failed.length };
   }
   /* Keep, Delete Now or Open pressed on a countdown line above the list. */
   function tempAction(key, act) {
