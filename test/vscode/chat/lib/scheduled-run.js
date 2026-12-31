@@ -120,7 +120,9 @@ async function run(t) {
     const once = await k.makeTask({ name: ONCE, target: c.id, prompt: ONCE_PROMPT, preset: 'once', at: `${tomorrow}T23:00`, tz: 'UTC', whenClosed: false });
     if (!once) return;
     const onceListed = await k.until(f, (r) => { const x = k.row(r, once.id); return !!x && !!x.next; }, 30000);
-    check(!!onceListed && /^Once · [A-Z][a-z]{2} \d{1,2}, 23:00$/.test(k.row(onceListed, once.id).freq) && k.row(onceListed, once.id).freqTitle === `Once at ${tomorrow} 23:00 · Time zone: UTC`,
+    /* The row writes the year when tomorrow, in the task's zone (UTC), is in another year than now, as on December 31. */
+    const onceYear = tomorrow.slice(0, 4) === String(new Date().getUTCFullYear()) ? '' : `${tomorrow.slice(0, 4)}, `;
+    check(!!onceListed && new RegExp(`^Once · [A-Z][a-z]{2} \\d{1,2}, ${onceYear}23:00$`).test(k.row(onceListed, once.id).freq) && k.row(onceListed, once.id).freqTitle === `Once at ${tomorrow} 23:00 · Time zone: UTC`,
       `${NAME}: a one-time task's row says it runs once, and when`, onceListed && k.row(onceListed, once.id));
     await k.act(f, once.id, 'run');
     const onceRan = await until(() => { const r = store.runs(once.id).find((x) => x.outcome !== 'dispatched'); return r || null; }, 90000, 500);
