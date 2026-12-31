@@ -18,7 +18,9 @@
  *        conversation of the other kind; for OpenCode, the terminal's prompt is among them, its terminal UI's own command
  *        and shell command are not;
  *   UH3  once that conversation has a message of its own, Up brings that back first and the next Up the other
- *        conversation's, as the programs' terminal UIs go on to their other sessions' prompts.
+ *        conversation's, as the programs' terminal UIs go on to their other sessions' prompts;
+ *   UH4  a message sent in another conversation of the step's kind just before the window reloads, before the window
+ *        has written it to its global state, is the first Up brings back in a new conversation after the reload.
  *
  * The tabs it opened are closed and the channel setting put back. OpenCode's prompt history file is written only where
  * the run's home has none, and emptied at the end. Words are made up.
@@ -28,8 +30,10 @@ const path = require('path');
 const { kit, STAND_IN, EDITOR } = require('./t1-menu');
 
 const SENT = Object.freeze({
-  claude: { ask: 'Reply with the single word KEPTCLAUDE.', reply: 'KEPTCLAUDE', own: 'Reply with the single word OWNCLAUDE.', ownReply: 'OWNCLAUDE' },
-  opencode: { ask: 'Say: kept in OpenCode', reply: 'kept in OpenCode', own: 'Say: own in OpenCode', ownReply: 'own in OpenCode' },
+  claude: { ask: 'Reply with the single word KEPTCLAUDE.', reply: 'KEPTCLAUDE', own: 'Reply with the single word OWNCLAUDE.', ownReply: 'OWNCLAUDE',
+    last: 'Reply with the single word LASTCLAUDE.', lastReply: 'LASTCLAUDE' },
+  opencode: { ask: 'Say: kept in OpenCode', reply: 'kept in OpenCode', own: 'Say: own in OpenCode', ownReply: 'own in OpenCode',
+    last: 'Say: last before the reload', lastReply: 'last before the reload' },
 });
 const AGENT = Object.freeze({ claude: 'Claude Code', opencode: 'OpenCode' });
 /* OpenCode's prompt history, as its terminal UI writes it: one prompt typed there, one of its own commands, a shell command. */
@@ -46,9 +50,9 @@ function readPage() {
     focused: document.activeElement === box };
 }
 
-/* t: { page, call, check, shot, until, sleep, folder, root }; kind 'claude' or 'opencode'. */
+/* t: { page, call, ext, check, shot, until, sleep, reload, folder, root }; kind 'claude' or 'opencode'. */
 async function run(t, kind) {
-  const { call, check, shot, until, sleep, folder, root } = t;
+  const { call, ext, check, shot, until, sleep, reload, folder, root } = t;
   const k = kit(t);
   const other = kind === 'claude' ? 'opencode' : 'claude';
   const name = `${kind}-up-history`;
@@ -138,6 +142,28 @@ async function run(t, kind) {
     const b = await up(f, 3000);
     check(a === SENT[kind].own && b === SENT[kind].ask, `${name}: then Up brings back the conversation's own message first and the next Up the one sent in the other ${AGENT[kind]} conversation`, { a, b });
     await f.fill('#input', '');
+
+    // UH4. A message sent just before the window reloads, while the window has not yet written it to its global state.
+    if (reload && ext) {
+      /* What was typed so far is written now (src/host/prompt-recall.js flush()), so that the next message is the only
+         one waiting for the next write, which comes FLUSH_MS after it, long after the reload. */
+      const wrote = await ext('return api.test.flushPrompts();').catch((e) => ({ error: e.message }));
+      check(typeof wrote === 'number', `${name}: the messages typed so far are written`, wrote);
+      const last = await open(kind);
+      if (!check(!!last.f, `${name}: one more new ${AGENT[kind]} conversation opens`, last.id)) return;
+      const s = await sendAndWait(last.f, SENT[kind].last, SENT[kind].lastReply);
+      check(!!s, `${name}: the message sent in it is answered`, s || await last.f.evaluate(readPage));
+      await reload();
+      const back = await until(() => ext('return !!(api && api.test);').catch(() => false), 60000);
+      check(!!back, `${name}: Agent Tower is up again after the reload`, back);
+      const after = await open(kind);
+      if (!check(!!after.f, `${name}: a new ${AGENT[kind]} conversation opens after the reload`, after.id)) return;
+      await after.f.click('#input').catch(() => {});
+      const got = await up(after.f, 8000);
+      check(got === SENT[kind].last, `${name}: after the window reloads, Up in a new ${AGENT[kind]} conversation brings back first the message sent just before the reload`,
+        { got, sent: SENT[kind].last, page: await after.f.evaluate(readPage) });
+      await after.f.fill('#input', '');
+    }
   } finally {
     for (const id of opened) await k.close(id);
     await k.putBack(was).catch(() => {});

@@ -82,7 +82,9 @@ const claudeLaunch = require('../src/engines/claude/launch');
 const { folderTest } = require('../src/folders');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { codexContextMeter } = require('./src/host/codex-settings-panel');
-const { createPromptRecall, KEYS: PROMPT_KEYS } = require('./src/host/prompt-recall');
+const { createPromptRecall, foldClosingPrompts, KEYS: PROMPT_KEYS } = require('./src/host/prompt-recall');
+/* What a closing window writes to its global state, kept in files for the next window (src/host/closing-writes.js). */
+const closingWrites = require('./src/host/closing-writes');
 const engineRegistry = require('../src/engines/registry');
 /* The agents whose typed messages Up goes through (src/host/prompt-recall.js keeps a list for each). */
 const PROMPT_KINDS = Object.freeze(Object.keys(PROMPT_KEYS));
@@ -185,9 +187,6 @@ const goals = require('./src/host/goal-set');
 const { createCodexComposer, NUDGE_OFF_KEY } = require('./src/host/codex-composer');
 const recentModelsHost = require('./src/host/recent-models');
 const { createRecentPicks, settleRecentPicks, openCodeEffortOf, lastOpenCodeModel, keepOpenCodePick } = recentModelsHost;
-/* Where a closing window writes the OpenCode picks it keeps as it goes, one file of its process's id, for the next
-   window that opens to put into Recent models (src/host/recent-models.js foldClosingPicks). */
-const closingPicksDir = () => path.join(paths.root(), 'opencode-picks-closing');
 const { createCodexCmds, droppedNote, enterBehavior } = require('./src/host/codex-cmds');
 const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
@@ -381,7 +380,7 @@ function start(context, log, gate, channel, core) {
      moment, is the last one used too, as the settings of new conversations were when it was picked. */
   recentModelsHost.keepPicksIn((pick) => keepStartPick('opencode', { model: pick.model, effort: pick.effort, fixed: pick.context }), () => newOf('opencode'));
   /* The picks a window kept as it closed, which its global state no longer took then. */
-  recentModelsHost.foldClosingPicks(context.globalState, closingPicksDir()).catch((e) => log(`recent models: ${(e && e.message) || e}`));
+  recentModelsHost.foldClosingPicks(context.globalState, closingWrites.dirOf('opencode-picks')).catch((e) => log(`recent models: ${(e && e.message) || e}`));
   /* The OpenCode model picked last before Agent Tower kept it there: the first of Recent models, with its efforts. */
   if (!startKept.read('opencode').model) {
     const was = lastOpenCodeModel(context.globalState);
@@ -802,7 +801,9 @@ function start(context, log, gate, channel, core) {
   const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
   /* The messages typed in Claude Code, OpenCode and Codex conversations, for Up on a page of the same kind
-     (src/host/prompt-recall.js); what it has not written yet is written as the window closes (deactivate). */
+     (src/host/prompt-recall.js); what it has not written yet is written as the window closes (deactivate), and what a
+     window closing before could no longer write is put in first. */
+  foldClosingPrompts(context.globalState, closingWrites.dirOf('prompts')).catch((e) => log(`prompt recall: ${(e && e.message) || e}`));
   const recall = createPromptRecall({ memo: context.globalState });
   /* What each conversation's opening is waiting for, which the log names when a tab's conversation is slow to open
      (src/host/chat-editor.js slowOpen); left as it was by an opening that failed, until the next one. */
@@ -5208,9 +5209,10 @@ function deactivate() {
   /* The OpenCode pages' picks still waiting out their moment (src/host/recent-models.js PICK_QUIET_MS), before their
      conversations are let go below: as a window reloads or closes, VS Code calls this without closing its pages first,
      and by then takes no more writes to the global state, so they also go to a file for the next window. */
-  const picks = settleRecentPicks({ closing: path.join(closingPicksDir(), `${process.pid}.json`) }).catch(() => {});
-  /* The messages typed since the last write of the global state (src/host/prompt-recall.js). */
-  const kept = recall ? recall.flush().catch(() => {}) : Promise.resolve();
+  const picks = settleRecentPicks({ closing: closingWrites.fileOf('opencode-picks') }).catch(() => {});
+  /* The messages typed since the last write of the global state (src/host/prompt-recall.js), to a file for the next
+     window too, for the same reason. */
+  const kept = recall ? recall.flush({ closing: closingWrites.fileOf('prompts') }).catch(() => {}) : Promise.resolve();
   /* Before the turns stop below: a stop that the window's closing makes is not the user's, and pauses no wake-up. */
   try { if (idleTurns) idleTurns.dispose(); } catch (_) { /* the window is going anyway */ }
   /* In the conversation host they go on, and the next window shows them again. */
