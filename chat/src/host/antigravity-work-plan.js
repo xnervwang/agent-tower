@@ -78,7 +78,7 @@ const RETRY_FIRST_MS = 60000;
 const RETRY_MOST_MS = 30 * 60000;
 /* The warning of an install that failed, once in the window. */
 const installWarning = (dir, why) => `Agent Tower couldn’t update the work plan plugin for Antigravity in ${dir}: ${why}. `
-  + 'Antigravity conversations keep the copy already there until Agent Tower updates it, which it tries again by itself.';
+  + 'Antigravity conversations keep using the copy already there, and Agent Tower will try again automatically.';
 const OPEN_AGY = 'Open Antigravity CLI';
 const REVIEW_NOTICE = Object.freeze({
   title: 'Work plan plugin off in Antigravity',

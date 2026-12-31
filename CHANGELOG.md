@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- On Windows, Agent Tower can now update Antigravity's work plan plugin even if `agy` is running when you open a VS Code window in a trusted workspace or change the token mode. If installation still fails, a warning shows the folder and the error. It appears once in that window, and Agent Tower retries automatically. Previously, an update from 2.28.0 to 2.29.3 with the old background process still running `agy` left Antigravity using the older plugin; Agent Tower logged `EBUSY: resource busy or locked, rename '<folder>' -> '<folder>.<number>.<hex>.old'` once in its output channel and did not retry. See [**When Agent Tower installs the plugin**](docs/antigravity-work-plan.md#when-agent-tower-installs-the-plugin).
+
 ## 2.29.3 - 2026-12-31
 
 ### Fixes
