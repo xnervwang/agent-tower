@@ -186,21 +186,21 @@ test('agy keeping the plugin off, though nothing here turned it off: a row above
   const s = setUp({ engine: () => e, engines: () => [AGY] });
   at.home = s.home;
   s.vscode.window.createTerminal = (o) => { terminals.push(o); return { show() {} }; };
-  s.control.state.answers.push(['keeps the work plan plugin off', 'Open Antigravity CLI']);
+  s.control.state.answers.push(['keeping the work plan plugin off', 'Open Antigravity CLI']);
   try {
     await s.plan.start();
     assert.equal(await s.plan.checkReview(), true);
     await settle();
     const row = s.plan.planNotice();
-    const told = s.control.state.said.filter((x) => x.message.includes('keeps the work plan plugin off'));
-    assert.deepEqual([!!row && row.title, !!row && /^Review its hooks in agy's \/plugin/.test(row.description), s.plan.planOn(true), s.plan.planOn(false), plugin.held({ home: s.home }).loaded, marked(s.home), told.length,
+    const told = s.control.state.said.filter((x) => x.message.includes('keeping the work plan plugin off'));
+    assert.deepEqual([!!row && row.title, !!row && /^Review its hook commands in agy/.test(row.description), s.plan.planOn(true), s.plan.planOn(false), plugin.held({ home: s.home }).loaded, marked(s.home), told.length,
       told.length && told[0].kind, told.length && told[0].buttons],
-    ['Antigravity keeps the work plan plugin off', true, false, true, false, true, 1, 'warning', ['Open Antigravity CLI']]);
-    for (const words of ['1.6.2', '/plugin', 'Installed', 'agent-work-plan', 'Space', 'y']) assert.ok(row.detail.includes(words), `the row's detail says ${words}: ${row.detail}`);
+    ['Work plan plugin off in Antigravity', true, false, true, false, true, 1, 'warning', ['Open Antigravity CLI']]);
+    for (const words of ['/plugin', 'Installed', 'agent-work-plan', 'Space', 'press y', 'Enable']) assert.ok(row.detail.includes(words), `the row's detail says ${words}: ${row.detail}`);
     assert.deepEqual(terminals.map((o) => [o.shellPath, o.shellArgs, o.env]), [['/opt/agy/bin/agy', ['--profile', 'work'], { AGY_X: '1' }]], 'Open Antigravity CLI runs agy on the first channel in a terminal');
     await s.plan.checkReview();
     await settle();
-    assert.equal(s.control.state.said.filter((x) => x.message.includes('keeps the work plan plugin off')).length, 1, 'said once in the window');
+    assert.equal(s.control.state.said.filter((x) => x.message.includes('keeping the work plan plugin off')).length, 1, 'said once in the window');
     e.enabled = true;
     assert.equal(await s.plan.checkReview(), false);
     assert.deepEqual([s.plan.planNotice(), s.plan.planOn(true), plugin.held({ home: s.home }).loaded, marked(s.home)], [null, true, true, false], 'reviewed, it loads and the row goes');

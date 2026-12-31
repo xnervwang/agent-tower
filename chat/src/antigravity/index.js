@@ -408,8 +408,7 @@ function createAntigravity(opts = {}) {
     if (savedFiles(s).length && held.closedHere && !r.timedOut && atLeast(launch.found.version, CLEAN_SKIPS_ACTIVE)) {
       const st = await released(launch, s);
       if (st.status === 'active') {
-        throw new EngineError('elsewhere', `Antigravity CLI left it in place: ${releaseMs / 1000} seconds after it was closed here, it still counted it as active, `
-          + `as it does while an Antigravity CLI or app process has it open${saidOf(r)}`);
+        throw new EngineError('elsewhere', `Antigravity CLI left it in place and still lists it as active ${releaseMs / 1000} seconds after Agent Tower closed it${saidOf(r)}`);
       }
       r = await clean(launch, s);
     }

@@ -122,7 +122,7 @@ test('agy 1.6.7: one agy still marks active when the wait is over is refused as 
   const { ag, files } = saved(t, '1.6.7', { FAKE_AGY_RELEASE_MS: '-1' }, NEW, { releaseMs: 600, releasePollMs: 100 });
   await openedAndClosed(ag);
   await assert.rejects(ag.deleteSession(ID), (e) => e.code === 'elsewhere'
-    && /^Antigravity CLI left it in place: 0\.6 seconds after it was closed here, it still counted it as active, as it does while an Antigravity CLI or app process has it open: /.test(e.message));
+    && /^Antigravity CLI left it in place and still lists it as active 0\.6 seconds after Agent Tower closed it: /.test(e.message));
   assert.deepEqual(files(), [`${ID}.db`, `${ID}.db-wal`, `${OTHER}.db`]);
 });
 

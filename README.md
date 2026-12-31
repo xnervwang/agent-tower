@@ -92,7 +92,7 @@ An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alar
 - [Codex](docs/codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
 - [Antigravity](docs/antigravity.md): starting Antigravity conversations, models and modes, messages sent during a turn, when `agy` runs, deleting conversations with `agy` 1.5.19 or later, and its settings, commands and limits
 - [Set up Antigravity](docs/antigravity-setup.md): installing and updating `agy`, signing it in with a Google account or an API key, and its channels
-- [Work plans and supervisors in Antigravity](docs/antigravity-work-plan.md): the work plan plugin, how the model keeps the plan, and Antigravity supervisors
+- [Work plans and supervisors in Antigravity](docs/antigravity-work-plan.md): the work plan plugin, how the model keeps the plan, reviewing its hooks with `agy` 1.6.2 or later, and Antigravity supervisors
 - [OpenCode](docs/opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock
 - [Conversations in the background](docs/background.md): why a turn keeps going when you close its tab, and resuming work after an update or machine restart
 - [Conversations sidebar](docs/conversations.md): one list of this workspace's conversations, and how to find and open them

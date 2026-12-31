@@ -69,17 +69,15 @@ const UNLOADED_MARKER = 'unloaded-by-token-mode';
 /* How often agy is asked again whether it loads the plugin, as the row above the plan is read. */
 const REVIEW_EVERY_MS = 60000;
 const OPEN_AGY = 'Open Antigravity CLI';
-const REVIEW_STEPS = 'In a terminal, run agy, type /plugin, open the Installed tab, select agent-work-plan, press Space, '
-  + 'read the commands its hooks run and press y. In the Antigravity app: Plugins, Installed, the ⋮ beside agent-work-plan, Enable.';
 const REVIEW_NOTICE = Object.freeze({
-  title: 'Antigravity keeps the work plan plugin off',
-  description: "Review its hooks in agy's /plugin to turn it on",
-  detail: 'Antigravity CLI 1.6.2 and later keep a plugin with hooks off until you review the commands its hooks run, and agy '
-    + "lists Agent Tower's work plan plugin as off, though neither Agent Tower nor Antigravity's settings turned it off. "
-    + `Until you review it, nothing writes the work plans of Antigravity conversations. ${REVIEW_STEPS}`,
+  title: 'Work plan plugin off in Antigravity',
+  description: 'Review its hook commands in agy or the Antigravity app.',
+  detail: 'Run agy, type /plugin, open the Installed tab, and select agent-work-plan. Press Space, read the hook commands, and press y '
+    + 'to confirm when prompted. In the Antigravity app, open Plugins, then Installed, and choose Enable from the ⋮ menu beside '
+    + 'agent-work-plan. Read the hook commands in the dialog and confirm.',
   command: '', arguments: [] });
-const REVIEW_WARNING = "Antigravity keeps the work plan plugin off until you review its hooks, so Antigravity conversations get no work plan. "
-  + REVIEW_STEPS;
+const REVIEW_WARNING = 'Antigravity is keeping the work plan plugin off. Until agy loads it, Antigravity conversations have no work plan and '
+  + "cannot be supervisors. Review the hook commands for agent-work-plan in agy's /plugin menu or in the Antigravity app.";
 /* A build as the copy's marker gives it (plugin.js builtBy), for the log. */
 const buildText = (b) => [b && b.version ? b.version : 'no version', b && b.installed ? `installed ${new Date(b.installed).toISOString()}` : 'not installed by VS Code',
   ...(b && b.id ? [`build ${b.id}`] : [])].join(', ');
