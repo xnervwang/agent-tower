@@ -58,7 +58,7 @@ To archive a conversation, Agent Tower needs a VS Code window with its folder op
 
 ## Temporary conversations
 
-Choose **Start a new temporary conversation** with Claude Code, Codex or OpenCode. Each run starts a conversation as described in [What each run does](#what-each-run-does), but the conversation is temporary from the start. In the **Scheduled tasks** view, the task's row says `New temporary conversation in <folder> — <agent>`.
+Choose **Start a new temporary conversation** with Claude Code, Codex, OpenCode or Antigravity; Antigravity needs `agy` 1.5.19 or later on the machine where the task runs. Each run starts a conversation as described in [What each run does](#what-each-run-does), but the conversation is temporary from the start. In the **Scheduled tasks** view, the task's row says `New temporary conversation in <folder> — <agent>`.
 
 The conversation stays out of the **Conversations** list and its counts in every VS Code window on this machine. Its name includes the task name and the run's date. If you open it, its chat tab's title starts with an hourglass (⏳).
 
