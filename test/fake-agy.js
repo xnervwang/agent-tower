@@ -7,8 +7,9 @@
  * A stand-in for agy, the command line of Google Antigravity, for the Antigravity engine's checks: `--version` prints
  * 1.5.32, and `acp` speaks the Agent Client Protocol over its standard input and output, answering initialize as agy
  * 1.5.32 does before a sign-in (INITIALIZE_RESULT). A channel runs it as `node test/fake-agy.js`. Other arguments
- * fail. Its answers to session/new, session/load and session/fork carry what agy 1.6's do: the models, one for each
- * thinking level (models), the modes (modes), the config options and its _meta (sessionState).
+ * fail, but for `--fake-version=<x.y.z>` before them, as a channel's own arguments go, which makes `--version` print
+ * that version instead. Its answers to session/new, session/load and session/fork carry what agy 1.6's do: the models,
+ * one for each thinking level (models), the modes (modes), the config options and its _meta (sessionState).
  *
  * `mcp list` prints made-up MCP servers of its global configuration, one a line (MCP_SERVERS): agy 1.6.1 lists only
  * ~/.gemini/config/mcp_config.json there, not a workspace's or a plugin's servers. The format of each line is made
@@ -430,8 +431,10 @@ function runCommand(command, { cwd, env }) {
 
 
 if (require.main === module) {
-  const args = process.argv.slice(2);
-  if (args[0] === '--version') { process.stdout.write(`${VERSION}\n`); process.exit(0); }
+  let args = process.argv.slice(2);
+  let version = VERSION;
+  while (args.length && args[0].startsWith('--fake-version=')) { version = args[0].slice('--fake-version='.length) || VERSION; args = args.slice(1); }
+  if (args[0] === '--version') { process.stdout.write(`${version}\n`); process.exit(0); }
   if (args[0] === 'mcp' && args[1] === 'list') {
     if (process.env.FAKE_AGY_MCP === 'hang') setInterval(() => {}, 1 << 30);
     else if (process.env.FAKE_AGY_MCP === 'fail') { process.stderr.write('fake agy: mcp_config.json could not be read\n'); process.exit(1); }

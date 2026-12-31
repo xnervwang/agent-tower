@@ -28,9 +28,9 @@ body.vscode-high-contrast[data-agent] #pinned {
   --own-bg: var(--page-bg);
 }
 /* With agentTower.chat.userMessageEdge off, the fill alone, as the panel draws a message; a supervisor's message keeps
-   its purple bar and the blue under it. */
-body[data-off~="userMessageEdge"][data-agent] .msg.user:not(.supervisor),
-body[data-off~="userMessageEdge"][data-agent] #pinned:not(.supervisor) {
+   its purple bar and the blue under it, and another conversation's (.peer) its sender's bar, here and below. */
+body[data-off~="userMessageEdge"][data-agent] .msg.user:not(.supervisor, .peer),
+body[data-off~="userMessageEdge"][data-agent] #pinned:not(.supervisor, .peer) {
   --own-bg: var(--own-fill);
 }
 /* The first of the log's rows, when it is a message of yours, has its box 30px under the log's top, the 12px of the
@@ -49,7 +49,7 @@ body:not(.vscode-high-contrast)[data-agent] .msg.user .user-box {
   border-right-color: transparent;
   border-bottom-color: transparent;
 }
-body:not(.vscode-high-contrast)[data-off~="userMessageEdge"][data-agent] .msg.user:not(.supervisor) .user-box {
+body:not(.vscode-high-contrast)[data-off~="userMessageEdge"][data-agent] .msg.user:not(.supervisor, .peer) .user-box {
   border-left-width: 1px;
   border-left-color: transparent;
   padding-left: 11px;
@@ -286,7 +286,7 @@ body:not(.vscode-high-contrast)[data-agent] #pinned {
   border-right-color: transparent;
   border-bottom-color: transparent;
 }
-body:not(.vscode-high-contrast)[data-off~="userMessageEdge"][data-agent] #pinned:not(.supervisor) {
+body:not(.vscode-high-contrast)[data-off~="userMessageEdge"][data-agent] #pinned:not(.supervisor, .peer) {
   border-left-width: 1px;
   border-left-color: transparent;
   padding-left: 11px;
@@ -301,6 +301,11 @@ body[data-agent] #pinned > .pin-more {
 }
 body[data-agent] #pinned > .pin-more .codicon {
   font-size: 16px;
+}
+/* Over the copy of a message a supervisor passed on, whose supervisor's words are a line under its words (chat-blocks.css
+   #pinned > .relay-by: 16px and 3px over it), the arrow stays beside the words' last line. */
+body[data-agent] #pinned.relay > .pin-more {
+  bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 + 14px);
 }
 /* Closed, its words run on as one paragraph with line breaks and runs of spaces collapsed, so the second line is cut
    with an ellipsis right after the last letter that fits, as the panel pins a message; opened, they keep their lines,

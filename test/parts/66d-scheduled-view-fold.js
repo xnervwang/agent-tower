@@ -77,7 +77,7 @@ module.exports = async ({ eq, root, wait }) => {
     const html = V.shell('<p></p>', 'n0nce', 'vscode-resource:');
     const script = html.match(/<script nonce="n0nce">([\s\S]*?)<\/script>/)[1];
     const sent = [], handlers = {};
-    const document = { getElementById: () => ({ innerHTML: '' }), addEventListener: (k, fn) => { handlers[k] = fn; } };
+    const document = { getElementById: () => ({ innerHTML: '' }), querySelector: () => null, addEventListener: (k, fn) => { handlers[k] = fn; } };
     const window = { addEventListener: (k, fn) => { handlers[`w:${k}`] = fn; } };
     new Function('acquireVsCodeApi', 'document', 'window', script)(() => ({ postMessage: (x) => sent.push(x) }), document, window);
     const press = (dataset) => handlers.click({ target: { closest: (q) => (q === 'button' ? { dataset, disabled: false } : null) }, preventDefault() {} });

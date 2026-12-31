@@ -150,8 +150,9 @@ test('a page fills the panel: the log from the message box\'s left edge to its r
 
 test('a quiet reply shows as written, a SendMessage sender is no link, and the ring\'s hover lists the context by kind of token', () => {
   assert.match(PAGE, /if \(e\.item && e\.item\.quiet === true && !CM\) \{ e\.body\.textContent = e\.text; e\.body\.classList\.add\('plain'\); \}/);
-  assert.match(PAGE, /if \(s\.sessionId \|\| s\.kind === 'subagent' \|\| s\.kind === 'job'\) p\.name\.setAttribute\('href', '#'\); else p\.name\.removeAttribute\('href'\);/);
-  assert.match(PAGE, /else if \(peer\.dataset\.session\) api\.postMessage\(\{ type: 'openConversation'/, 'a click opens only a sender with a session, or a subagent\'s card or a session\'s row on the map');
+  assert.match(PAGE, /const link = !!s\.sessionId \|\| s\.kind === 'subagent' \|\| s\.kind === 'job';\n\s*if \(link && p\.name\.getAttribute\('href'\) !== '#'\) p\.name\.setAttribute\('href', '#'\);\n\s*else if \(!link && p\.name\.getAttribute\('href'\) !== null\) p\.name\.removeAttribute\('href'\);/);
+  assert.match(PAGE, /return d\.session \? \{ post: \{ type: 'openConversation', sourceId: d\.source \|\| '', sessionId: d\.session \} \} : null;/, 'a click opens only a sender with a session, or a subagent\'s card or a session\'s row on the map');
+  assert.match(PAGE, /const peer = target\.closest\('a\.peer-name'\);\n\s*if \(peer\) \{\n\s*e\.preventDefault\(\);\n\s*openSender\(peer\);/);
   assert.match(CSS, /a\.peer-name:not\(\[href\]\) \{\n\s*color: var\(--vscode-foreground\);\n\s*cursor: default;/);
   /* The box over the ring lists them (media/composer.js contextBox, chat/test/ui/bottom-bar-cc.test.js), for an agent
      that gives no account of its context (chat/test/ui/context-usage-dialog.test.js). */

@@ -1,0 +1,16 @@
+{
+  "id": "session-list-sweep-notice",
+  "what": "One notification on this machine, in the focused window of the project, when the session list archives or deletes conversations on its own, with Show Archived, which opens Archived sessions in the list; a window without the focus leaves it to the window the user goes to next",
+  "steps": [
+    "sessions-swept"
+  ],
+  "looks": [
+    "sessions-swept-dark",
+    "sessions-swept-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

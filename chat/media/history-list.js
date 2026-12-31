@@ -215,7 +215,8 @@
       r.title = row.hover || row.title || '';
       r.classList.toggle('sl-current', !!list && !!list.self && row.id === list.self);
       const tag = L.labelOf(row, recent);
-      if (!r._tag) { r._tag = el('span', 'hl-tag'); r._p.time.before(r._tag); }
+      /* Beside the place the time and Needs input share at the row's end, not in it (history-list.css .hl-tag). */
+      if (!r._tag) { r._tag = el('span', 'hl-tag'); (r._p.end || r._p.time).before(r._tag); }
       r._tag.className = `hl-tag${tag.kind ? ` hl-${tag.kind}` : ''}`;
       setText(r._tag, tag.text);
       r._tag.hidden = !tag.text;
@@ -226,6 +227,11 @@
   const cache = new Map();
 
   const rowsShown = () => [...listEl.children].filter((x) => x !== archHead);
+  /* A row keeps the room of the icons other rows have at their end only while it costs the row nothing it shows, as in
+     the Conversations view (src/page/session-row.js fitRows): once the rows are drawn, and when the list's width
+     changes. */
+  const fitColumns = () => { if (typeof Row.fitRows === 'function') Row.fitRows(rowsShown()); };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitColumns()).observe(listEl);
   function mark(i, scroll = true) {
     const rows = rowsShown();
     at = i;
@@ -258,6 +264,9 @@
     for (const row of arch.rows) paint(row);
     for (const [k, r] of cache) if (!seen.has(k)) { r.remove(); cache.delete(k); }
     const rowsNow = rows.concat(arch.rows);
+    /* The icons at the rows' end stand in columns, as in the Conversations view (src/page/session-row.js columnClasses). */
+    for (const [cls, on] of (typeof Row.columnClasses === 'function' ? Row.columnClasses(rowsNow) : [])) box.classList.toggle(cls, on);
+    fitColumns();
     setText(headCount, list ? L.countWords(list) : '');
     const none = L.emptyWords(list, rows, recent, arch);
     clear.hidden = !recent || !input.value;

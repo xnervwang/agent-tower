@@ -103,6 +103,8 @@ const SEEN_AFTER_MS = 1500;
 const PARTIAL_MS = 1000;
 const SWEEP_EVERY_MS = 3600e3;
 const SWEEP_LOCK_STALE_MS = 15 * 60e3;
+/* How many titles of what a pass archived, and of what it deleted, its notification names. */
+const SWEEP_TITLES = 3;
 /* Where a window kept the conversations it closed before the machine's history (src/closed-history.js) held them: a
    window moves them there once and empties it. */
 const CLOSED_KEY = 'agentTower.sessions.closed';
@@ -127,6 +129,20 @@ const byAgent = (list) => list.map((x, i) => [x, i]).sort((a, b) => agentRank(a[
 const CHAT_SOURCES = Object.freeze(engineRegistry.ENGINES.filter((d) => d.ownSource).flatMap((d) => d.sourceIds));
 /* The agents with an extension of their own, whose panel a row may say has the conversation open. */
 const OFFICIAL = Object.freeze(engineRegistry.ids((d) => !!d.officialExtension));
+/* How long a conversation Agent Tower's background process holds with no tab, and nothing to do, keeps its row's mark
+   (rowView `held`), in minutes: until that process lets it go, once no window has shown it for the host's time
+   (src/agent-host/host.js IDLE_CONVERSATION_MS); or, for an engine that stops such a conversation's program sooner
+   (src/engines/registry.js stopsUnshownProgram), until its program stops (src/engines/claude/conversation.js
+   IDLE_STOP_MS). */
+const HELD_MINUTES = Object.freeze({ host: 30, program: 5 });
+/* The hover's lines for such a row: where it is, and when it stops and what starts it again there, a message from
+   another conversation (src/agent-host/host-messages.js wakeOf) or a scheduled task's run (schedule-dispatch.js). */
+const heldLines = (sourceId) => {
+  const d = engineRegistry.bySource(sourceId);
+  const minutes = d && d.stopsUnshownProgram ? HELD_MINUTES.program : HELD_MINUTES.host;
+  return ['Open in the Agent Tower background process, no tab open',
+    `Stops once no window has shown it for ${minutes} minutes with nothing to do; a message from another conversation or a scheduled task starts it again`];
+};
 /* The levels a source may grade an Account & usage bar at (docs/protocol.md): below its warning, from it, and at its
    limit. */
 const BAR_LEVELS = Object.freeze(['normal', 'high', 'full']);
@@ -292,7 +308,8 @@ function resultsOf(answer, ids, why) {
  * optional, gives { user, others, waitedBy } for the small counts on a row (src/dep-graph.js countsOf), or null;
  * `alarmed(sourceId, sessionId)`, optional, whether a scheduled task will send its prompt to the conversation
  * (src/scheduled-tasks/alarms.js), which puts `alarm` on its row: the row draws the alarm clock before its title, and
- * the filter Scheduled keeps it (src/page/session-row.js, session-list-page.js).
+ * the filter Scheduled keeps it (src/page/session-row.js, session-list-page.js). `swept(data)`, optional, hears of each
+ * pass of the automatic archiving and deleting that archived or deleted any conversation (sweep).
  */
 function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid,
   domain = ownDomain() } = {}) {
@@ -994,6 +1011,17 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         if (archived.length) say(`session list: archived ${archived.length} conversation${archived.length === 1 ? '' : 's'} inactive for ${s.archiveAfterDays} days or more`);
         if (deleted.length) say(`session list: deleted ${deleted.length} archived conversation${deleted.length === 1 ? '' : 's'}: ${deleted.map((d) => `"${d.title}"`).join(', ')}`);
         if (refused.length) say(`session list: left alone ${refused.map((d) => `"${d.title}" (${d.reason || d.outcome})`).join(', ')}`);
+        /* What the pass did, for the notification of it (src/sweep-words.js), when it archived or deleted any: how many of
+           each, the first titles of each as the Delete dialog quotes them, and the one conversation its agent did not
+           delete with the reason, as a deletion by hand tells it (notDeleted). */
+        if ((archived.length || deleted.length) && typeof host.swept === 'function') {
+          const why = (d) => String(d.reason || d.outcome).replace(/^Not deleted:\s*/, '');
+          try {
+            host.swept({ days: +s.archiveAfterDays, archived: archived.length, deleted: deleted.length, refused: refused.length,
+              titles: { archived: archived.slice(0, SWEEP_TITLES).map(quoted), deleted: deleted.slice(0, SWEEP_TITLES).map(quoted) },
+              refusedLine: refused.length === 1 ? `${quoted(refused[0])}: ${why(refused[0])}` : '' });
+          } catch (e) { say(`session list: telling of the pass: ${(e && e.message) || e}`); }
+        }
         return { ran: true, archived: archived.length, deleted: deleted.length, refused: refused.length };
       } finally { release(); }
     })();
@@ -2196,7 +2224,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (named.has(placePid(x))) continue;
       for (const d of processLines.detailNow(x, now())) where.push(`  ${d}`);
     }
-    if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
+    /* Held by the background process this window runs it in (`inHost`), with no tab here, no other place and nothing
+       running or waiting in it: the row ends in that process's icon (awayOf 'background'), and its hover says where it
+       is and when it stops (heldLines), in Recently closed and in its group alike. One that runs a turn, background
+       work or waits has the dot of it instead. */
+    const held = !!r.inHost && !r.elsewhere.length && !rules.busy(r);
+    if (held) where.push(...heldLines(r.sourceId));
+    else if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
     const deps = depsOf(r);
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
@@ -2211,7 +2245,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       deps,
       badges: r.badges, branch: r.branch, worktree: r.worktree, project: r.project, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
-      here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'), alive: rules.programRuns(r),
+      here: r.here, elsewhere: r.elsewhere.length > 0, away: held ? 'background' : awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'), alive: rules.programRuns(r),
       /* The panel that has it, as its source names it, for the hover of the icon at the row's end. */
       ...(awayOf(r.elsewhere) === 'panel' ? { awayWhere: panelHere(r.elsewhere).label } : {}),
       ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
@@ -2239,7 +2273,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* The icon at the row's end for where else it is open: 'window' for another VS Code window, 'panel' for the official
      Claude Code or Codex panel in this window, whose tab a click brings to the front (opening()), 'background' for the
      agent's own background process alone, 'terminal' for anything else (a terminal, a command-line run, a desktop app),
-     '' for nowhere. */
+     '' for nowhere. A row the background process this window runs it in holds idle with no tab, whose place is not in
+     its `elsewhere`, has 'background' too (rowView `held`). */
   const panelHere = (places) => places.find((x) => x.thisWindow === true && !!x.official) || null;
   const awayOf = (places) => (!places.length ? '' : places.some((x) => x.kind === 'vscode') ? 'window'
     : panelHere(places) ? 'panel' : places.every((x) => x.background === true) ? 'background' : 'terminal');
@@ -2698,5 +2733,5 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   return sessionList;
 }
 
-module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY,
+module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, SWEEP_TITLES, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY, HELD_MINUTES, heldLines,
   NEW_ORDER, byAgent, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, viewMark, IMPORT_AT };

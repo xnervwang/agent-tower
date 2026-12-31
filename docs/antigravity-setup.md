@@ -35,6 +35,16 @@ For a channel whose configured program won't start:
 
 `Antigravity could not be started: <path> <reason>. Set "program" in the <name> channel of the agentTower.chat.antigravity.channels setting to the path of the agy program, or remove it to use the one Agent Tower finds.` Here, "it" is the channel's `program` field.
 
+### Update Antigravity CLI
+
+Starting with [1.5.15](https://antigravity.google/docs/changelog/), `agy` keeps all saved conversations in `~/.gemini/antigravity-cli/conversations` by default. Older versions delete all but your 500 most recent each time they start. Pinning or archiving a conversation in Agent Tower doesn't protect its file.
+
+Agent Tower runs `agy acp` and talks to Antigravity CLI through it. Starting with [1.5.20](https://antigravity.google/docs/changelog/), the server hides conversations saved by other apps, such as the Antigravity desktop app, and refuses to open them. With older versions, you can open those conversations from Agent Tower's **Conversations** list, but your next message fails with `trajectory not found`.
+
+If your CLI version is older than 1.5.20, you can still open or start an Antigravity conversation. When you do, Agent Tower shows a warning in the bottom-right corner asking you to update to 1.5.20 or later. For versions before 1.5.15, the warning says the CLI deletes all but your 500 most recent saved conversations each time it starts. For versions 1.5.15 through 1.5.19, it says you can't continue conversations from the Antigravity desktop app. You see the warning once per version across all VS Code windows.
+
+**How to Update** in the warning opens this section. Run `agy update` in a terminal on the host running Agent Tower. In a Remote-SSH window, use the remote terminal. Check the installed version with `agy --version`. See "Updating the CLI" in Google's [CLI commands](https://antigravity.google/docs/cli/reference/). Agent Tower uses the new version [the next time it starts `agy`](antigravity.md#when-agent-tower-starts-and-stops-agy).
+
 ## Sign in
 
 Sign in to `agy` to list, start or open Antigravity conversations. The error `Sign in to Antigravity to continue` appears if you try any of these actions before signing in, or if a turn ends because it needs a sign-in.

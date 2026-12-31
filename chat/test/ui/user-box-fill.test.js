@@ -41,7 +41,7 @@ test('the rules come after the box\'s own fill and before the setting that turns
   assert.ok(at > CSS.indexOf('body.vscode-high-contrast .msg.user, body.vscode-high-contrast #pinned {'));
   assert.ok(at > CSS.indexOf('body.vscode-light .msg.user, body.vscode-light #pinned {'));
   /* The bar's setting off keeps its own fill (its rule is as specific and later). */
-  assert.ok(at < CSS.indexOf('body[data-off~="userMessageEdge"] .msg.user,\nbody[data-off~="userMessageEdge"] #pinned {\n  --own-bg: var(--at-fill);'));
+  assert.ok(at < CSS.indexOf('body[data-off~="userMessageEdge"] .msg.user:where(:not(.peer)),\nbody[data-off~="userMessageEdge"] #pinned:where(:not(.peer)) {\n  --own-bg: var(--at-fill);'));
 });
 
 test('the room around your message\'s words is the panel\'s', () => {

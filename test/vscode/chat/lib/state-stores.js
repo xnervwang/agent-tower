@@ -20,7 +20,7 @@ const GLOBAL = Object.freeze([
   /^agentTower\.timeZone$/, /^agentTower\.chat\.timeZone$/, /^agentTower\.chat\.sound$/, /^claude\.(thinkingLevel|lastPermissionMode)$/,
   /^agentTower\.chat\.keptDraft:/, /^agentTower\.chat\.peerOrder:/, /^agentTower\.chat\.ideContext$/, /^agentTower\.sessions\.lastNew$/, /^agentTower\.chat\.conversationViews$/,
   /^agentTower\.(updateOffered|hadDependents|toldAlone|oldExtensionsKept|webviewLimitAsked|tokenModeStart|officialButtonsTold|viewsReloadTold)$/,
-  /^agentTower\.chat\.(plusSettingsTaken|renamedSettingsTaken|openCodeWanted|openCodeRecentModels|openCodeModel|chromeExtensionNoticeDismissed)$/,
+  /^agentTower\.chat\.(plusSettingsTaken|renamedSettingsTaken|openCodeWanted|openCodeRecentModels|openCodeModel|chromeExtensionNoticeDismissed|antigravityPruneNoticeVersions)$/,
   /^agentTower\.chat\.openCodeEfforts$/,
   /^agentTower\.chat\.(codexRecentModels|codexModelUpgradeDecisions|codexKeepManualApprovals|codexSafetyBufferingOff|codexSignInSeen)$/,
   /^agentTower\.chat\.(claudePromptHistory|openCodePromptHistory|codexPromptRecall|messageSent)$/,

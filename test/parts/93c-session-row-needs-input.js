@@ -35,8 +35,10 @@ module.exports = async ({ eq, root }) => {
   const paint = R.createRowPainter({ ...R.kit(document), themeColor: () => '', setLogo() {}, term: () => '', restricted: () => false, sig: () => '' });
   const r = paint.makeRow();
   const meta = r.children.find((c) => c.className === 'sl-meta');
-  const kids = meta.children.map((c) => c.className);
-  const pill = meta.children.find((c) => c.className === 'sl-needs');
+  /* The time and the pill share one place at the row's end. */
+  const end = meta.children.find((c) => c.className === 'sl-end') || { children: [] };
+  const kids = end.children.map((c) => c.className);
+  const pill = end.children.find((c) => c.className === 'sl-needs');
   const row = (needs) => ({ key: 'k', s: 'codex', id: 'a', title: 'A', time: '1m', dot: needs ? 'red' : '', needs, badges: [] });
   paint.fillRow(r, row(true), 'ungrouped');
   const waiting = r.classList.contains('sl-needs-input');

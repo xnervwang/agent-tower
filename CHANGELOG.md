@@ -2,11 +2,33 @@
 
 ## Unreleased
 
+### New
+
+- An idle conversation that's open in the background process but not in a tab now has a terminal icon at the end of its row in the **Conversations** sidebar. Hover over the row in **Recently closed** or in its group to see where the conversation is open, when it stops and what starts it again.
+
 ### Fixes
 
-- If you reload or close the VS Code window right after picking a model or effort on an OpenCode chat page, Agent Tower now saves your last pick instead of losing it. It appears first in **Recent models** the next time you open the model menu, and when the corresponding setting is empty, new OpenCode conversations start with your choice rather than the previous one.
-- Agent Tower now remembers a model or effort for new OpenCode conversations only if its setting (`agentTower.chat.openCodeNewConversationModel` or `agentTower.chat.openCodeNewConversationEffort`) is empty when you pick it. Previously, Agent Tower checked when it saved the pick about a second and a half later, so filling in a setting during that delay could keep your choice from carrying over, and clearing one could make new conversations use a choice meant only for the current conversation.
-- After you reload or reopen the VS Code window, pressing Up in the message box on a new Claude Code, OpenCode or Codex chat page now brings back your latest messages from other conversations with the same agent. Previously, Up skipped messages you typed in the last minute or so before reloading or closing the window.
+- If you close an Antigravity tab during a turn, the conversation now stays with the open rows while the turn runs in the background. Previously, the **Conversations** sidebar moved it to **Recently closed** as soon as you closed the tab.
+- In the **Conversations** sidebar and the list **Session History** shows, the icons at the ends of rows now line up, the time is never cut off, and narrow rows waiting for you show a short pill with a question mark instead of `Needs input`. Previously, the icons sat further left on rows with a pin or a bell, and rows with several icons could cut off the time or `Needs input` when the sidebar was at its narrowest.
+- On a new Claude Code, OpenCode or Codex chat page, Up in the message box now also brings back the messages you typed in the last minute or so before you reloaded or closed the window.
+
+## 2.28.0 - 2026-12-30
+
+### New
+
+- When the **Conversations** list archives or deletes conversations during its regular check, only the project's focused VS Code window [shows one notification](docs/archive-and-delete.md#get-notified-when-the-list-archives-or-deletes) with the count and first few titles for each action. If the list archived any conversations, select **Show Archived** in the notification to open **Archived sessions**. The notification marks any deletions as permanent.
+
+### Changes
+
+- The first time you open or start an Antigravity conversation with each `agy` version below 1.5.20, Agent Tower shows a warning with a [**How to Update**](docs/antigravity-setup.md#update-antigravity-cli) button. Before 1.5.15, `agy` deletes all but your 500 most recent saved conversations each time it starts. With 1.5.15 through 1.5.19, the Antigravity app's conversations also appear in Agent Tower, but sending a message in one fails with `trajectory not found`.
+
+### Fixes
+
+- The focused VS Code window now notifies you when a scheduled task needs your approval; you can open the task from that notification even if its conversation is running in the background with no chat tab open. The badges on the **Agent Tower - Conversations** icon and the **Scheduled tasks** tab count tasks awaiting approval, and a supervisor's list shows how many of them each conversation asked for. Previously, only **Scheduled tasks** and the requesting conversation's chat card showed the task.
+- On all chat pages, pinned messages from other conversations now show the sender's coloured initial, name and role next to the time, as in the log. The name links to the sender's conversation or, for a background session, to its row on the agent map; clicking elsewhere on the pinned message still scrolls back to the original. When a supervisor passes a message on for you, the pinned copy also shows a "Sent by" line that links the supervisor's name to their conversation.
+- On OpenCode chat pages, Agent Tower normally waits 1.5 seconds after your last model or effort change to save it. If you reload or close the VS Code window sooner, Agent Tower saves your choice as the window closes and lists it first in **Recent models** the next time you open the model menu.
+- On OpenCode chat pages, Agent Tower checks the new-conversation model setting when you choose a model and the new-conversation effort setting when you choose an effort level. If the setting is empty, your choice carries over to new OpenCode conversations; otherwise, it applies only to the current conversation. Filling in or clearing the setting during the 1.5-second save delay no longer changes whether your choice carries over.
+- Across all chat pages and themes, turning off `agentTower.chat.userMessageEdge` removes the left bar only from your own messages: the pinned copy of a message from another conversation keeps its sender-coloured bar at its usual width, and supervisor messages keep their purple bar. Previously, turning the setting off left the pinned copy with a thin, invisible edge.
 
 ## 2.27.0 - 2026-12-30
 

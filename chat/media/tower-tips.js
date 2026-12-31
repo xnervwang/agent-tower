@@ -104,6 +104,10 @@
       en: ['Close a tab while a turn runs: it carries on in the background.'],
       zh: ['回合进行中关掉标签页也没关系，它在后台接着跑。'],
       'zh-tw': ['回合進行中關閉分頁也沒關係，它會在背景繼續執行。'] }),
+    tip('background-held', 'conversations.md#read-a-row', ['runInBackground'], {
+      en: ['A terminal icon on an undimmed row: it waits in the background.'],
+      zh: ['行尾有终端图标、标题没变暗：后台还开着这个对话，没开标签页。'],
+      'zh-tw': ['行尾有終端圖示、標題沒變暗：背景還開著這個對話，沒開分頁。'] }),
     tip('steer-plan', 'work-plan.md#steer-the-plan', ['workPlan'], {
       en: ['Say "close 3" to close row 3 of the conversation\'s work plan.'],
       zh: ['用行号指挥工作计划，比如说「close 3」或「2.1 先不做」。'],
@@ -348,6 +352,10 @@
       en: ['Each editor\'s hourglass button starts a temporary conversation.'],
       zh: ['每个编辑器右上角还有沙漏按钮，点一下就开一个临时对话。'],
       'zh-tw': ['每個編輯器右上角還有沙漏按鈕，點一下就開一個臨時對話。'] }),
+    tip('archive-notice', 'archive-and-delete.md#get-notified-when-the-list-archives-or-deletes', ['notifications'], {
+      en: ['Show Archived on the archiving notice opens Archived sessions.'],
+      zh: ['列表自动归档对话时会弹通知，点 Show Archived 就能去取消归档。'],
+      'zh-tw': ['列表自動封存對話時會跳出通知，點 Show Archived 就能去取消封存。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

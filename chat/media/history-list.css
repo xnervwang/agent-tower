@@ -48,8 +48,13 @@
 .hl-root .sl-row.sl-hl { --sl-row-bg: var(--vscode-quickInputList-focusBackground, var(--vscode-list-hoverBackground)); }
 .hl-root .sl-row.sl-hl:not(:hover) { color: var(--vscode-quickInputList-focusForeground, inherit); }
 
-/* What a row waits for, or that it runs, before its time: the red and green of the dots, faint, behind the text. */
+/* What a row waits for, or that it runs: the red and green of the dots, faint, behind the text. It comes first at the
+   row's end, before the window or terminal icon, the pin and the bell, so that those stand in their columns on every
+   row (session-row.css .sl-meta, which lays the end out from the right); in a row too narrow for all of them it is the
+   first to go, whole, the dot still saying what it said. Codex's Recent chats has none of those icons, and there it is
+   right before the time. */
 .hl-tag { flex: none; font-size: .8em; line-height: 16px; padding: 0 8px; border-radius: 8px; white-space: nowrap; }
+.hl-root .sl-meta > .hl-tag { order: 5; }
 .hl-tag[hidden] { display: none; }
 .hl-tag.hl-wait { background: color-mix(in srgb, #ef4444 24%, transparent); }
 .hl-tag.hl-run { background: color-mix(in srgb, #22c55e 22%, transparent); }

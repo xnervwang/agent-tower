@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.27.0",
+  "version": "2.28.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -1971,7 +1971,7 @@
         "agentTower.notifications.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show a notification in the focused VS Code window when a conversation in any window on this machine waits for you or stops with a reply you have not read. The focused window skips notifications for conversations it shows in any tab or in its side bar; if a conversation needs your attention while no VS Code window has the focus, the notification appears once a window has the focus again. This setting and the two below turn off only notifications, not the count."
+          "markdownDescription": "Show a notification in the focused VS Code window when a conversation in any window on this machine waits for you or stops with a reply you have not read. The focused window skips notifications for conversations it shows in any tab or in its side bar; if a conversation needs your attention while no VS Code window has the focus, the notification appears once a window has the focus again. This setting and the two below turn off only notifications, not the count. Turning this setting off also stops the notification you get when the **Conversations** list archives or deletes conversations on its own."
         },
         "agentTower.notifications.finished": {
           "type": "boolean",

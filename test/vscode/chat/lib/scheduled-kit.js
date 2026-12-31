@@ -75,6 +75,8 @@ const PANEL = '#workbench\\.parts\\.panel';
 const CONTAINER = 'agentTowerScheduledTasks';
 const EDITOR = '#workbench\\.parts\\.editor';
 const NOTICES = '.notifications-toasts';
+/* The activity bar, for a picture of the count on Agent Tower's entry there. */
+const ACTIVITYBAR = '#workbench\\.parts\\.activitybar';
 /* The view's page and the form's, told apart from the chat pages and the session list by what only they have. */
 const VIEW_PAGE = '#body > .top button[data-act="pauseAll"]';
 /* What a rough look is in the view's page and in the form's (problems()). */
@@ -547,4 +549,4 @@ function kit(w, t, prof) {
   return k;
 }
 
-module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, CONTAINER, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, UNASKED, WAKE_UNASKED, WAKE_NEW_UNASKED, ROOT };
+module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, CONTAINER, EDITOR, NOTICES, ACTIVITYBAR, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, UNASKED, WAKE_UNASKED, WAKE_NEW_UNASKED, ROOT };

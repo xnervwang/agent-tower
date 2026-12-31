@@ -37,13 +37,37 @@ Agent Tower can delete its own Claude Code, Codex and OpenCode conversations, bu
 
 In a trusted workspace, the list checks the project at most once an hour, and only one window of the project checks at a time. It also checks half a second after you change `agentTower.sessions.archiveAfterDays`, `agentTower.sessions.deleteArchived` or `agentTower.sessions.deleteAfterDays`. Both checks skip [temporary conversations](temporary-conversations.md).
 
-You don't get a notification when the list archives or deletes conversations. The **Agent Tower** channel of the **Output** panel lists what it archived and deleted, in lines such as `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`.
-
 When the conversation list deletes an archived conversation automatically, you don't see a list of items to confirm. After the agent deletes the conversation, Agent Tower removes the items that would be ticked by default: the conversation's scratch folder, registered worktrees that git still lists, the local branch of each such worktree if it is merged into the default branch, and registered files and folders inside the temporary folder. It removes an item only if it was created on this machine, has not changed and is held by no other conversation. It also leaves alone an item that is a workspace folder or has one inside it. Other registered items and your other repository files and worktrees stay in place. See [Resources](resources.md#deletions-with-no-list).
 
 A minute after a window starts, Agent Tower deletes [work plans](work-plan.md) left behind by Codex conversations deleted elsewhere, provided the plan hasn't changed for a week.
 
 Agent Tower may set `agentTower.sessions.deleteArchived` or `agentTower.sessions.deleteAfterDays` once from the setting an extension it replaces used for deleting archived conversations; [Settings from Codex Plus](migrate.md#settings-from-codex-plus) says when.
+
+### Get notified when the list archives or deletes
+
+When a check archives or deletes at least one conversation, you get one notification on this machine, in the project window that has focus. There's no notification when nothing is archived or deleted, even if an agent refuses a deletion.
+
+If none of the project's windows has focus, the next one to become active shows the notification. If several notifications are waiting, that window shows one notification that totals each of these separately across the checks whose notifications are waiting: conversations archived, conversations deleted and deletions an agent refused. Within each action, it lists the titles from the earliest check first. A waiting notification expires 24 hours after its check. Agent Tower also drops it if the window that ran that check closes or reloads before the notification is shown.
+
+What the notification says depends on what the checks did. If it reports both archiving and deleting, archiving comes first. Each action lists at most three titles. `<days>` is the value of `agentTower.sessions.archiveAfterDays` that the checks used; if they used different values, the notification leaves out `inactive for <days> days or more`:
+
+| What the check did | The notification says, for example |
+| --- | --- |
+| Archived one conversation | `Archived “<title>”, inactive for <days> days or more. You can unarchive it in Archived sessions.` |
+| Archived several conversations | `Archived <N> conversations inactive for <days> days or more: “<title>”, “<title>” and “<title>”. You can unarchive them in Archived sessions.` |
+| Deleted one archived conversation | `Deleted the archived conversation “<title>”. This can’t be undone.` |
+| Deleted several archived conversations | `Deleted <N> archived conversations: “<title>” and “<title>”. This can’t be undone.` |
+| Archived more than three or deleted more than three | The first three titles are followed by `and <M> more`, as in `“<title>”, “<title>”, “<title>” and 2 more`. |
+| Also had one deletion refused | `Couldn’t delete “<title>”: <reason>` |
+| Also had several deletions refused | `Couldn’t delete <N> conversations. The Agent Tower output channel lists them with the reasons.` |
+
+Titles are cut to 60 characters, as in the [**Delete** dialog](#delete-a-conversation). The refusal messages in the last two rows also appear when an agent refuses a deletion you request with **Delete...**.
+
+If any conversations were archived, **Show Archived** is the only button. When you choose it, the **Conversations** sidebar comes into view with **Archived sessions** expanded. The [filter menu](conversations.md#narrow-the-list) choices and the search are cleared, and the list scrolls to that section. Agents you hid with the [agent filter](conversations.md#show-only-some-agents) stay hidden. To restore a conversation, choose **Unarchive** on its row. If no conversations were archived, the notification has no button.
+
+Turning off `agentTower.notifications.enabled` drops these notifications too (see [Notifications](notifications.md#turn-notifications-off)). `agentTower.notifications.waiting` and `agentTower.notifications.finished`, which control the notifications for conversations that wait for you or stop with a reply you haven't read, don't affect the notifications about archiving and deleting. Even when `agentTower.systemNotifications` is on, you don't get operating system notifications for these checks.
+
+The **Agent Tower** channel of the **Output** panel still logs each check with entries like `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`.
 
 ### See when a conversation is deleted
 
