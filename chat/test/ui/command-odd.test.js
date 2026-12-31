@@ -260,6 +260,23 @@ test('a Codex, OpenCode or Antigravity page writes a command\'s hidden character
   assert.match(timeline, /const line = commandShown\(ran\);\n\s*entry\.inputRaw = item\.input;\n\s*entry\.inputText = line;/);
   assert.match(timeline, /if \(entry\.name\.textContent === 'Shell' && entry\.summary\.textContent !== line\) \{ entry\.summary\.textContent = line; entry\.summary\.title = line; \}/);
   assert.match(timeline, /return odd \? odd\.visible\(text\) : String\(text == null \? '' : text\);/);
+  /* So does a command automatic review declined, on its row (paintAutoDeclined). */
+  assert.match(timeline, /const words = AUTO_DECLINED \+ commandShown\(auto\.command\);/);
+  /* A subagent's step that is a shell call, wherever its words show: its card's last step, its list of steps, the
+     agent map's Now line and its list row. */
+  const stepLine = PAGE.split('\n').find((l) => /^\s*const stepShown = /.test(l));
+  assert.ok(stepLine, 'chat.js has the one place that writes a step\'s words');
+  const stepShown = (agent) => new Function('AGENT', 'window', 'P', `${line.trim()}\n${stepLine.trim()}\nreturn stepShown;`)(agent, { CommandOdd: O }, { isShell: (n) => /^(bash|shell)$/i.test(String(n || '')) });
+  const shell = { kind: 'tool', name: 'bash' }, read = { kind: 'tool', name: 'read' };
+  for (const agent of ['Codex', 'OpenCode', 'Antigravity']) {
+    assert.equal(stepShown(agent)(shell, `bash ${command}`), `bash ${O.visible(command)}`, agent);
+    assert.equal(stepShown(agent)(read, command), command, `${agent}: a step that is not a shell call`);
+  }
+  assert.equal(stepShown('Claude Code')(shell, command), command, 'a Claude Code page as the panel shows it');
+  assert.match(PAGE, /el\('span', 'tool-summary', stepShown\(e, e\.summary \|\| ''\)\)/);
+  assert.match(PAGE, /c\.last\.textContent = stepShown\(\(child\.entries \|\| \[\]\)\[\(child\.entries \|\| \[\]\)\.length - 1\], child\.last \|\| ''\);/);
+  assert.match(PAGE, /return \[String\(last\.name \|\| 'tool'\), stepShown\(last, String\(last\.summary \|\| ''\)\)\]\.filter\(Boolean\)\.join\(' · '\);/);
+  assert.match(PAGE, /el\('span', 'map-sub-step', stepShown\(latest, child\.last\)\)/);
 });
 
 /* ---------- the style ---------- */

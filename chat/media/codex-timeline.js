@@ -1573,7 +1573,8 @@
       if (entry.head.children[0] !== entry.cxShield) entry.head.prepend(entry.cxShield);
       entry.cxShield.hidden = false;
       put(entry.name, '');
-      const words = AUTO_DECLINED + auto.command;
+      /* The command written as its request's card writes it (commandShown). */
+      const words = AUTO_DECLINED + commandShown(auto.command);
       put(entry.summary, words);
       if (entry.summary.title !== words) entry.summary.title = words;
       if (!entry.cxDeclinedShut) { entry.cxDeclinedShut = true; if (entry.open) shut(); }

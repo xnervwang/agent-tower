@@ -4360,6 +4360,8 @@
      (window.CommandOdd.visible), so that its request's card and its call's row show what runs; on a Claude Code page
      as they are, as the Claude Code panel shows them in a call's row. */
   const commandShown = (text) => (AGENT !== 'Claude Code' && window.CommandOdd && typeof text === 'string' ? window.CommandOdd.visible(text) : text);
+  /* The words `text` of a subagent's step `step`, its command's written so when the step is a shell call. */
+  const stepShown = (step, text) => (step && step.kind === 'tool' && P.isShell(step.name) ? commandShown(text) : text);
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
@@ -6348,7 +6350,7 @@
     if (e.kind !== 'tool') return el('div', e.kind === 'reasoning' ? 'child-reasoning' : 'child-text', e.text);
     const d = el('details', `child-tool state-${e.state}`);
     const s = el('summary');
-    s.append(el('span', 'tool-name', e.name), el('span', 'tool-summary', e.summary || ''), el('span', 'tool-state', TOOL_STATE_WORDS[e.state] || ''));
+    s.append(el('span', 'tool-name', e.name), el('span', 'tool-summary', stepShown(e, e.summary || '')), el('span', 'tool-state', TOOL_STATE_WORDS[e.state] || ''));
     d.append(s);
     if (e.result) d.append(el('pre', null, e.result));
     d.dataset.step = e.id || '';
@@ -6391,7 +6393,8 @@
     c.end.title = child.title ? `Subagent: ${child.title}` : '';
     c.time.textContent = child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '';
     c.time.hidden = !child.since;
-    c.last.textContent = child.last || '';
+    /* Its last step's words, a shell call's command written as its request's card writes it (stepShown). */
+    c.last.textContent = stepShown((child.entries || [])[(child.entries || []).length - 1], child.last || '');
     c.last.hidden = !P.childLastShown(child, result);
     const n = (child.entries || []).length + (child.dropped || 0);
     c.sum.textContent = `Its steps (${n})`;
@@ -15446,7 +15449,7 @@
     const { child } = subRow(e);
     const steps = child && Array.isArray(child.entries) ? child.entries : [];
     const last = steps[steps.length - 1];
-    if (last && last.kind === 'tool') return [String(last.name || 'tool'), String(last.summary || '')].filter(Boolean).join(' · ');
+    if (last && last.kind === 'tool') return [String(last.name || 'tool'), stepShown(last, String(last.summary || ''))].filter(Boolean).join(' · ');
     return child && child.last ? String(child.last) : '';
   }
   /* A Claude Code page's list row step of subagent `e` (SPROG.listStep), which must not repeat the description of any
@@ -15494,7 +15497,8 @@
    */
   function subActivity(e, child) {
     const line = (cls, ...parts) => { const d = el('div', `map-sub-now${cls ? ` ${cls}` : ''}`); d.append(...parts); return d; };
-    if (!CALLHEAD) return child && child.last ? line('', el('span', 'map-sub-label', 'Now'), el('span', 'map-sub-step', child.last)) : null;
+    const latest = child && Array.isArray(child.entries) ? child.entries[child.entries.length - 1] : null;
+    if (!CALLHEAD) return child && child.last ? line('', el('span', 'map-sub-label', 'Now'), el('span', 'map-sub-step', stepShown(latest, child.last))) : null;
     const asks = [...nodes.values()].map((n) => n.item).filter((it) => it && (it.kind === 'permission' || it.kind === 'question') && !it.decision);
     const own = asks.find((it) => it.subagent && it.subagent.childId === e.id);
     if (own) {
