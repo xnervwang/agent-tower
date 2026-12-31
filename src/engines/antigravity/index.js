@@ -15,7 +15,9 @@
  * (chat/src/antigravity/handle.js). One agy still runs every conversation of the host.
  *
  * agy signs in with `agy acp --login` in a terminal, which works over SSH too; signedIn(channel) asks agy on a channel
- * first, with `agy login --status`. Its conversation ids are UUIDs of
+ * first, with `agy login --status`. accountInfo() and onDidChangeAccountInfo() give the session list's Account & usage
+ * the account's quota, which `agy usage --json` reports from agy 1.5.22 on; the conversation host passes them on to the
+ * windows by their own calls (src/agent-host/host.js accountInfo), not by remoteCalls. Its conversation ids are UUIDs of
  * version 4, the shape of Claude Code's, so owns() goes by what agy listed and what it keeps on disk, never by the
  * shape.
  */
