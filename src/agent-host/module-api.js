@@ -193,7 +193,7 @@ function createModuleApi(inner) {
   let listedAt = 0;
   let listing = null;
   /* The engines whose whole list the latest listing that did not fail read (src/list-wanted.js listedOf); null before
-     the first one has ended. All counts every engine, for a backend whose answer does not say. */
+     the first one has ended, and 'all', every engine, after one of a backend whose answer does not say. */
   let whole = null;
 
   /* The channel conversation `id` of `engine` runs on, as the host's record of it or the engine's list names it, ''
