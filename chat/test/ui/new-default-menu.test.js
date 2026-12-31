@@ -100,8 +100,10 @@ test('the window writes the settings from the menu, keeps Codex\'s and Antigravi
   assert.match(INDEX, /setNewDefault: startChoice\.SETTINGS\[conv\.engine\] \? \(\) => setNewDefault\(conv, chat\) : undefined,/, 'every agent with settings of new conversations');
   assert.match(INDEX, /await newSettings\.setNew\(vscode, engine, \{ model: value, effort \}\);/, 'the model in use and its effort');
   assert.match(INDEX, /modelPicked: \(id\) => pagePicked\(conv, \{ model: id \}\),\n\s+effortPicked: \(value\) => pagePicked\(conv, \{ effort: value \}\),/);
-  assert.match(INDEX, /startKept\.keep\(engine, \{ model, effort: fixed\.newEffort \? '' : effort, asLast: !fixed\.newModel \}\)/, 'a part the settings fix is not kept');
-  assert.match(INDEX, /recentModelsHost\.keepPicksIn\(\(pick\) => keepStartPick\('opencode', pick\)\);/, 'OpenCode\'s from its Recent models');
+  assert.match(INDEX, /const set = fixed && typeof fixed === 'object' \? fixed : newOf\(engine\);\n\s+try \{ startKept\.keep\(engine, \{ model, effort: set\.newEffort \? '' : effort, asLast: !set\.newModel \}\)/,
+    'a part the settings fix is not kept, by the settings as the pick was made when it brings them');
+  assert.match(INDEX, /recentModelsHost\.keepPicksIn\(\(pick\) => keepStartPick\('opencode', \{ model: pick\.model, effort: pick\.effort, fixed: pick\.context \}\), \(\) => newOf\('opencode'\)\);/,
+    'OpenCode\'s from its Recent models, with the settings as each was picked');
   assert.match(INDEX, /options: \(\) => \(\{\n\s+log,\n\s+kept: startKept,/, 'the window\'s router, in the window or with the conversation host');
   assert.match(fs.readFileSync(path.join(TOP, 'src', 'agent-host', 'remote.js'), 'utf8'), /kept: options\.kept \|\| null,/);
   assert.match(fs.readFileSync(path.join(TOP, 'src', 'agent-host', 'main.js'), 'utf8'), /createBackend\(\{ engines: contexts\.contexts\(\), log, kept \}\)/, 'and the conversation host\'s own');
