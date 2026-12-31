@@ -269,7 +269,7 @@ To open a sent image over the page, click its card on your message or focus the 
 
 #### Dragging files onto the page
 
-Start dragging the files, then hold Shift to drop them onto a chat page in an editor tab or the side bar's **Agent Tower Chat** view. If you hold Shift before pressing the mouse button in Finder, the Shift-click changes a multi-file selection, so you drag only some of the files you selected. Without Shift, VS Code keeps the drag. Over an editor tab, its drop overlay says `Hold Shift to drop into editor`. If you drop the file on that overlay, VS Code opens it in an editor.
+Start dragging the files, then hold Shift to drop them onto a chat page in an editor tab or the side bar's **Agent Tower Chat** view. In Finder, holding Shift before you press the mouse button makes it a Shift-click, which changes the selection, so only part of it is dragged. Without Shift, VS Code keeps the drag. Over an editor tab, its drop overlay says `Hold Shift to drop into editor`. If you drop the file on that overlay, VS Code opens it in an editor.
 
 You can drag files onto the page from Finder, File Explorer, the desktop or a web browser. If you aren't holding Shift and VS Code takes the drag, Agent Tower shows a VS Code notification at most once every five seconds. In a Claude Code conversation it says `Start dragging, then hold Shift to drop files into Claude Code`. For Codex, OpenCode or Antigravity, it uses that agent's name. A drag from VS Code's **Explorer** doesn't reach the page without Shift, so you don't get the notification.
 
