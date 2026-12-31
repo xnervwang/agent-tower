@@ -108,6 +108,6 @@ module.exports = async ({ eq, root }) => {
     ctx.document.activeElement = node;
     eq(ctx.focusOf(), null, 'with the focus on nothing in the body, nothing is given it after');
   }
-  eq(/const apply = \(html\) => \{ const f = focusOf\(\); document\.getElementById\('body'\)\.innerHTML = html; refocus\(f\); toReveal\(\); \};/.test(page), true,
-    'a body is drawn with the focus kept, and then scrolled to the task the window marked, if any');
+  eq(/const apply = \(html\) => \{ const f = focusOf\(\); document\.getElementById\('body'\)\.innerHTML = html; untitle\(\); refocus\(f\); toReveal\(\); retip\(\); \};/.test(page), true,
+    'a body is drawn with its hover texts moved off the browser\'s titles, the focus kept, scrolled to the task the window marked, if any, and the hover text shown put on what is now under the pointer');
 };
