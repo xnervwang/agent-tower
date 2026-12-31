@@ -1,6 +1,6 @@
 {
   "id": "drop-left-out",
-  "what": "A drag of files that VS Code takes from a chat page because Shift is not held, which the page sees come in and leave at once, has VS Code say \"Hold Shift while dragging to drop files into\" and the page's agent, at most once in five seconds, as the Claude Code panel says it, on each agent's page in an editor tab and in the side bar; a drop from the Explorer names in the page's note each path it left out, the paths not on this machine and those that could not be read, also beside the references it put in, and how many past the twenty a drop takes; and files dropped from the system are named to a screen reader, \"Attached\" and their names",
+  "what": "A drag of files that VS Code takes from a chat page because Shift is not held, which the page sees come in and leave at once, has VS Code say \"Start dragging, then hold Shift to drop files into\" and the page's agent, at most once in five seconds, as the Claude Code panel says it, on each agent's page in an editor tab and in the side bar; a drop from the Explorer names in the page's note each path it left out, the paths not on this machine and those that could not be read, also beside the references it put in, and how many past the twenty a drop takes; and files dropped from the system are named to a screen reader, \"Attached\" and their names",
   "steps": [
     "dragdrop"
   ],

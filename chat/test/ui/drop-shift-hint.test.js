@@ -72,8 +72,8 @@ test('not for a drag held with Shift, one that stayed, one that moved within the
 });
 
 test('the words name the page\'s agent, as the Claude Code panel names itself; a screen reader is told the files attached', () => {
-  assert.equal(C.shiftHintWords('Claude Code'), 'Hold Shift while dragging to drop files into Claude Code');
-  assert.equal(C.shiftHintWords('OpenCode'), 'Hold Shift while dragging to drop files into OpenCode');
+  assert.equal(C.shiftHintWords('Claude Code'), 'Start dragging, then hold Shift to drop files into Claude Code');
+  assert.equal(C.shiftHintWords('OpenCode'), 'Start dragging, then hold Shift to drop files into OpenCode');
   assert.equal(C.attachedWords(['report.txt', 'dot.png']), 'Attached report.txt, dot.png');
   assert.equal(C.attachedWords(['', 'dot.png', '']), 'Attached dot.png', 'those left out are not named');
   assert.equal(C.attachedWords([]), '');

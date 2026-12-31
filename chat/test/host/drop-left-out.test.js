@@ -82,9 +82,9 @@ test('a drag VS Code took because Shift was not held has VS Code say to hold Shi
     } finally { chat.dispose(); }
   }
   assert.deepEqual(said, {
-    claude: ['Hold Shift while dragging to drop files into Claude Code'],
-    codex: ['Hold Shift while dragging to drop files into Codex'],
-    opencode: ['Hold Shift while dragging to drop files into OpenCode'],
-    antigravity: ['Hold Shift while dragging to drop files into Antigravity'],
+    claude: ['Start dragging, then hold Shift to drop files into Claude Code'],
+    codex: ['Start dragging, then hold Shift to drop files into Codex'],
+    opencode: ['Start dragging, then hold Shift to drop files into OpenCode'],
+    antigravity: ['Start dragging, then hold Shift to drop files into Antigravity'],
   });
 });

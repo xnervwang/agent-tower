@@ -1005,8 +1005,10 @@
       ended() { since = null; },
     };
   }
-  /* What the page of agent `agent` (its name) says to hold Shift in, the Claude Code panel's words for its own. */
-  const shiftHintWords = (agent) => `Hold Shift while dragging to drop files into ${String(agent || '').trim() || 'Claude Code'}`;
+  /* What the page of agent `agent` (its name) says to hold Shift in. Unlike the Claude Code panel's words ("Hold Shift
+     while dragging"), it says to start the drag first: Shift held before the mouse button goes down is a Shift-click to
+     Finder, which changes a selection of several files before the drag begins. */
+  const shiftHintWords = (agent) => `Start dragging, then hold Shift to drop files into ${String(agent || '').trim() || 'Claude Code'}`;
   /* What a screen reader is told of the files `names` just attached, as the Claude Code panel tells it; '' for none. */
   const attachedWords = (names) => {
     const list = (Array.isArray(names) ? names : []).map((n) => String(n || '').trim()).filter(Boolean);

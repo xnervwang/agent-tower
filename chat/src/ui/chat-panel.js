@@ -4150,7 +4150,7 @@ ${files.scripts}
         break;
       }
       /* A drag of files VS Code took from the page because Shift was not held (media/composer.js shiftHint): VS Code
-         says to hold Shift, as the Claude Code panel has it say, with the page's agent named. */
+         says to start the drag and then hold Shift, with the page's agent named. */
       case 'dropHint': {
         const win = this.vscode && this.vscode.window;
         if (win && typeof win.showInformationMessage === 'function') Promise.resolve(win.showInformationMessage(pageLogic.shiftHintWords(this.agentName()))).catch(() => {});
