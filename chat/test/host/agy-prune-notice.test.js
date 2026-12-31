@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * The warning about an agy older than 1.5.15, which deletes all but its 500 most recent saved conversations each time
- * it starts (src/host/agy-prune-notice.js): told once for each such version in a notification that holds nothing up,
- * kept in the global state every window shares, and not for 1.5.15 or later or a version that cannot be read. And
+ * The warning about an agy older than 1.5.20 (src/host/agy-prune-notice.js): before 1.5.15 it deletes all but its 500
+ * most recent saved conversations each time it starts; from 1.5.15 to 1.5.19 it lists the Antigravity app's
+ * conversations, which fail when sent a message. Told once for each such version in a notification that holds nothing
+ * up, kept in the global state every window shares, and not for 1.5.20 or later or a version that cannot be read. And
  * the window's opening of an Antigravity conversation watches it without waiting (chat/index.js makeConversation).
  */
 const test = require('node:test');
@@ -61,7 +62,8 @@ test('an agy older than 1.5.15 is told about once, in a warning notification tha
   const [text, ...rest] = vscode.warnings[0];
   assert.match(text, /Antigravity CLI \(agy\) 1\.4\.2 deletes all but your 500 most recent saved conversations each time it starts/);
   assert.match(text, /pinned or archived in Agent Tower/);
-  assert.match(text, /Update agy to 1\.5\.15 or later\.$/);
+  assert.match(text, /Update agy to 1\.5\.20 or later\.$/);
+  assert.doesNotMatch(text, /trajectory not found/);
   assert.ok(!rest.some((x) => x && typeof x === 'object' && x.modal === true), 'not a modal dialog');
   assert.deepEqual(rest, [BUTTON]);
   assert.deepEqual(memo.kept.get(KEY), ['1.4.2']);
@@ -93,11 +95,31 @@ test('another version still too old is told about once more, and both stay kept'
   assert.equal(vscode.warnings.length, 2);
 });
 
-test('1.5.15 and later are not told about, nor a version that cannot be read', () => {
+test("an agy from 1.5.15 to 1.5.19 is told once that it lists the Antigravity app's conversations, which fail when sent a message", () => {
   const vscode = vscodeOf();
   const memo = memoOf();
   const n = createAgyPruneNotice({ vscode, memo });
-  for (const v of ['1.5.15', '1.5.16', '1.6.6', '2.0.0', { text: '1.5.32' }]) assert.equal(n.check(v), 'current', JSON.stringify(v));
+  assert.equal(n.check('1.5.15'), 'shown');
+  assert.equal(n.check('1.5.15'), 'told');
+  assert.equal(vscode.warnings.length, 1);
+  const [text, ...rest] = vscode.warnings[0];
+  assert.match(text, /Antigravity CLI \(agy\) 1\.5\.15 lists the Antigravity app's conversations along with its own/);
+  assert.match(text, /appear in Agent Tower but fail with "trajectory not found" when you send a message/);
+  assert.match(text, /Update agy to 1\.5\.20 or later\.$/);
+  assert.doesNotMatch(text, /500 most recent/);
+  assert.deepEqual(rest, [BUTTON]);
+  assert.equal(n.check({ text: '1.5.19' }), 'shown');
+  assert.match(vscode.warnings[1][0], /agy\) 1\.5\.19 lists the Antigravity app's conversations/);
+  assert.equal(createAgyPruneNotice({ vscode: vscodeOf(), memo }).check('1.5.19'), 'told', 'another window');
+  assert.equal(vscode.warnings.length, 2);
+  assert.deepEqual(memo.kept.get(KEY), ['1.5.15', '1.5.19']);
+});
+
+test('1.5.20 and later are not told about, nor a version that cannot be read', () => {
+  const vscode = vscodeOf();
+  const memo = memoOf();
+  const n = createAgyPruneNotice({ vscode, memo });
+  for (const v of ['1.5.20', '1.5.21', '1.6.6', '2.0.0', { text: '1.5.32' }]) assert.equal(n.check(v), 'current', JSON.stringify(v));
   for (const v of ['', null, undefined, 'unknown', '1.4', { text: '' }, {}]) assert.equal(n.check(v), 'unknown', JSON.stringify(v));
   assert.equal(vscode.warnings.length, 0);
   assert.equal(memo.kept.has(KEY), false);

@@ -1,12 +1,14 @@
 {
   "id": "antigravity-old-agy",
-  "what": "An Antigravity conversation that opens on an agy older than 1.5.15, which deletes all but its 500 most recent saved conversations each time it starts, shows a warning notification with How to Update once for each such version, without holding the conversation up; 1.5.15 and later show none",
+  "what": "An Antigravity conversation that opens on an agy older than 1.5.20 shows a warning notification with How to Update once for each such version, without holding the conversation up: before 1.5.15 that agy deletes all but its 500 most recent saved conversations each time it starts, and from 1.5.15 to 1.5.19 it lists the Antigravity app's conversations, which fail when sent a message; 1.5.20 and later show none",
   "steps": [
     "antigravity-old-agy"
   ],
   "looks": [
     "antigravity-old-agy-01-light",
-    "antigravity-old-agy-02-dark"
+    "antigravity-old-agy-02-dark",
+    "antigravity-old-agy-03-listing-dark",
+    "antigravity-old-agy-04-listing-light"
   ],
   "settings": [
     "agentTower.chat.antigravity.channels"

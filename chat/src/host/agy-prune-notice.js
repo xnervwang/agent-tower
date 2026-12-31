@@ -4,20 +4,26 @@
 
 'use strict';
 /*
- * The warning that the agy running Antigravity conversations is older than 1.5.15. Antigravity CLI before 1.5.15
- * deleted, each time it started, the saved conversations beyond its 500 most recent, whatever Agent Tower pinned or
- * archived (Antigravity's changelog, CLI 1.5.15); from 1.5.15 it keeps them all. The window says so once for each such
- * version, in a warning notification with How to Update, which opens the section of Set up Antigravity on updating agy.
- * Nothing waits for the notification. The versions told about are kept in the extension's global state, which every
- * window shares: another window does not tell about the same version again, and another version still too old is told
- * about once more. A version that cannot be read is not told about.
+ * The warning that the agy running Antigravity conversations is older than 1.5.20, as Antigravity's changelog tells of
+ * two faults it had:
+ *   - before 1.5.15 (CLI 1.5.15), each time it started it deleted the saved conversations beyond its 500 most recent,
+ *     whatever Agent Tower pinned or archived; from 1.5.15 it keeps them all;
+ *   - before 1.5.20 (CLI 1.5.20), `agy acp` listed the conversations other apps saved, such as the Antigravity desktop
+ *     app's, and took them in session/load, only for the next prompt to fail with "trajectory not found"; from 1.5.20 it
+ *     leaves them out. Agent Tower shows what agy lists, so those rows were there and could not go on.
+ * A version before 1.5.15 is told of the first, one from 1.5.15 to 1.5.19 of the second, and both are asked to update to
+ * 1.5.20 or later. The window says so once for each such version, in a warning notification with How to Update, which
+ * opens the section of Set up Antigravity on updating agy. Nothing waits for the notification. The versions told about
+ * are kept in the extension's global state, which every window shares: another window does not tell about the same
+ * version again, and another version still too old is told about once more. A version that cannot be read is not told
+ * about.
  *
  * Only agy's version counts. The Antigravity desktop app pruned its own conversations before 2.35.0, which it keeps in
  * ~/.gemini/antigravity/, apart from agy's ~/.gemini/antigravity-cli/ (Antigravity's CLI documentation, Shared data and
  * customizations); Agent Tower lists only agy's.
  *
  *   check(version)   version: what agy printed, its text or { text }. 'unknown' when it holds no x.y.z, 'current' at
- *                    1.5.15 or later, 'told' when that version was told about before, else 'shown' once the
+ *                    1.5.20 or later, 'told' when that version was told about before, else 'shown' once the
  *                    notification is asked for
  *   watch(conv)      for an Antigravity conversation of this window: check() of its programVersion() now and at the
  *                    start of each of its turns, as the agy running it may have been started again from another
@@ -28,16 +34,26 @@
 const noticeTime = require('../../../src/notice-time');
 const { parseVersion } = require('../antigravity/program');
 
-/* The first version of agy that keeps every saved conversation. */
-const FIXED = Object.freeze({ major: 1, minor: 5, patch: 15, text: '1.5.15' });
+/* The first version of agy that keeps every saved conversation, and the first that lists only its own: the one to update
+   to. */
+const KEEPS_ALL = Object.freeze({ major: 1, minor: 5, patch: 15, text: '1.5.15' });
+const FIXED = Object.freeze({ major: 1, minor: 5, patch: 20, text: '1.5.20' });
 const KEY = 'agentTower.chat.antigravityPruneNoticeVersions';
 /* How many versions told about are kept. */
 const KEEP = 20;
 const BUTTON = 'How to Update';
 const DOC = 'https://github.com/xnervwang/agent-tower/blob/main/docs/antigravity-setup.md#update-antigravity-cli';
 
-const textOf = (version) => `Antigravity CLI (agy) ${version} deletes all but your 500 most recent saved conversations each time it starts, `
-  + `including conversations pinned or archived in Agent Tower. Update agy to ${FIXED.text} or later.`;
+/* What is said of agy `version` ({ major, minor, patch, text }), which comes before FIXED. */
+function textOf(version) {
+  const update = `Update agy to ${FIXED.text} or later.`;
+  if (older(version, KEEPS_ALL)) {
+    return `Antigravity CLI (agy) ${version.text} deletes all but your 500 most recent saved conversations each time it starts, `
+      + `including conversations pinned or archived in Agent Tower. ${update}`;
+  }
+  return `Antigravity CLI (agy) ${version.text} lists the Antigravity app's conversations along with its own, and they appear in `
+    + `Agent Tower but fail with "trajectory not found" when you send a message. ${update}`;
+}
 
 /* Whether version `v` ({ major, minor, patch }) comes before `than`. */
 function older(v, than = FIXED) {
@@ -68,7 +84,7 @@ function createAgyPruneNotice({ vscode, memo = null, log = () => {} } = {}) {
         Promise.resolve(memo.update(KEY, [...before, v.text].slice(-KEEP))).catch((e) => log(`keeping agy ${v.text} as told about failed: ${say(e)}`));
       }
     } catch (e) { log(`keeping agy ${v.text} as told about failed: ${say(e)}`); }
-    const text = textOf(v.text);
+    const text = textOf(v);
     log(text);
     if (!vscode || !vscode.window || typeof vscode.window.showWarningMessage !== 'function') return 'shown';
     let shown;
@@ -98,4 +114,4 @@ function createAgyPruneNotice({ vscode, memo = null, log = () => {} } = {}) {
   return { check, watch };
 }
 
-module.exports = { createAgyPruneNotice, older, textOf, FIXED, KEY, KEEP, BUTTON, DOC };
+module.exports = { createAgyPruneNotice, older, textOf, KEEPS_ALL, FIXED, KEY, KEEP, BUTTON, DOC };

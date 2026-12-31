@@ -649,8 +649,9 @@ function start(context, log, gate, channel, core) {
     versionKnown = true;
     Promise.resolve().then(() => backend.detect()).then((found) => plan.checkVersion(found.version), () => { versionKnown = false; });
   };
-  /* An agy older than 1.5.15 deletes all but its 500 most recent saved conversations each time it starts: an Antigravity
-     conversation that opens here on one says so once for each such version (src/host/agy-prune-notice.js). */
+  /* An agy older than 1.5.15 deletes all but its 500 most recent saved conversations each time it starts, and one older
+     than 1.5.20 lists the Antigravity app's conversations, which cannot go on: an Antigravity conversation that opens
+     here on one says so once for each such version (src/host/agy-prune-notice.js). */
   const agyPrune = require('./src/host/agy-prune-notice').createAgyPruneNotice({ vscode, memo: context.globalState, log });
   /* Set once the session list's source exists (sessionSource below). */
   let sessionListChanged = () => {};
