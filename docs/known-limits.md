@@ -38,7 +38,7 @@ Most of Agent Tower is in English; the following parts are also available in Chi
 
 ## What depends on the agent's extension
 
-Agent Tower's own Claude Code and Codex conversations, and its OpenCode conversations on OpenCode 2, support all the features below. With [Antigravity](antigravity.md#limits), you can't rename conversations or view account and usage information. You need `agy` 1.5.19 or later to delete conversations or start temporary ones. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
+Agent Tower's own Claude Code and Codex conversations, and its OpenCode conversations on OpenCode 2, support all the features below. With [Antigravity](antigravity.md#limits), you can't rename conversations or view account and usage information. Deleting conversations and starting temporary ones both require version 1.5.19 or later of Google's Antigravity CLI (`agy`). If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
 
 - In the **Conversations** sidebar: **New in sidebar** to start a conversation in the **Agent Tower Chat** view, [temporary conversations](temporary-conversations.md), renaming and deleting conversations, account and usage information, and the agent's own menu items.
 - In the **Work plan** view and the **Conversations** panel: the pen on a plan row, the [brief](conversations-panel.md#see-where-a-conversation-stands), and a supervisor's suggested answers.
@@ -103,5 +103,5 @@ When you set a task to [wake a conversation with a command's result](scheduled-t
 - If a scheduled run fails or a task pauses itself while no VS Code window is open, you see a notice when you next open one: [Scheduled tasks](scheduled-tasks-closed.md#when-a-window-opens-again).
 - If you revoke trust for a folder that no VS Code window has open, its scheduled tasks keep running until a window opens it again: [Scheduled tasks](scheduled-tasks.md#limits).
 - Signing in to Codex with GitHub Copilot works only in the Codex extension's own panel: [Codex](codex.md#limits).
-- You can't rename or rewind Antigravity conversations. You need `agy` 1.5.19 or later to delete them or start temporary ones. The **Conversations** sidebar lists only the conversations Antigravity CLI keeps: [Antigravity](antigravity.md#limits).
+- You can't rename or rewind an Antigravity conversation. Deleting a conversation or starting a temporary one requires `agy` 1.5.19 or later. The **Conversations** sidebar lists only the conversations Antigravity CLI keeps: [Antigravity](antigravity.md#limits).
 - Claude Code's and Codex's own limits: [Claude Code](claude.md), [Codex](codex.md).
