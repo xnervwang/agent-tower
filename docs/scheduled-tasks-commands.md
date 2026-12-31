@@ -331,7 +331,6 @@ With Antigravity, the note under **Wake** says `Antigravity cannot start a conve
 | --- | --- |
 | You leave **Conversation folder** empty. | `Choose the folder the new conversation works in.` |
 | **Agent** is not one of the agents the form offers. | `Choose the agent of the new conversation.` |
-| You choose Antigravity for a temporary conversation. | `Antigravity cannot start temporary conversations. Choose another agent, or Start a new conversation.` |
 | VS Code no longer trusts **Conversation folder** when you save. | `Not saved: its folder is not trusted` followed by details |
 
 If the new conversations' mode lets the agent run every tool without asking, choosing **Create** or **Save** opens a VS Code dialog titled `"<task name>" wakes new conversations that run without asking`. It says `Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it sees fit, and what the command prints goes to it and can steer what it does. Make the task only if that is what you want.`

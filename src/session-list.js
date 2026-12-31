@@ -249,7 +249,7 @@ function capsOf(source) {
   const del = sources.get(a, 'delete') === true;
   const deleteWhy = del ? str(sources.get(a, 'deleteWhy'), 300) : '';
   return { open: places(sources.get(a, 'open')), ...(sources.get(a, 'openAsSet') === true ? { openAsSet: true } : {}), create, temporary, rename: sources.get(a, 'rename') === true,
-    delete: del, deleteWhy, close: sources.get(a, 'close') === true, stop: sources.get(a, 'stop') === true, own };
+    delete: del, ...(deleteWhy ? { deleteWhy } : {}), close: sources.get(a, 'close') === true, stop: sources.get(a, 'stop') === true, own };
 }
 
 /* For a row whose source is no longer registered. */

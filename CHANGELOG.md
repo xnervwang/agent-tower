@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- With `agy` 1.5.19 or later, you can delete Antigravity conversations with **Delete...**, and Agent Tower deletes archived ones on its own. You can also start temporary Antigravity conversations, including from scheduled tasks. With an older `agy`, Agent Tower deletes nothing and tells you to update it: [**Delete an Antigravity conversation**](docs/antigravity.md#delete-an-antigravity-conversation).
+
 ## 2.27.0 - 2026-12-30
 
 ### New

@@ -51,6 +51,14 @@ If `agy` hasn't ended the turn by then, Agent Tower ends it. The conversation sh
 
 agy loads a skill by reading its `SKILL.md`, so that read's row is `Skill` and the skill's name, as on a Claude Code page ([Which skills a turn used](chat.md#which-skills-a-turn-used)).
 
+## Delete an Antigravity conversation
+
+With `agy` 1.5.19 or later, choose **Delete...** on a row in the **Conversations** sidebar and confirm. Agent Tower [deletes archived conversations on its own](archive-and-delete.md) after `agentTower.sessions.deleteAfterDays` days. You need the same version for [temporary](temporary-conversations.md) conversations, which Agent Tower deletes a few minutes after you close them. Start one with **Agent Tower: New Temporary Conversation**, or turn on the hourglass beside **New** and choose **New in tab** or **New in sidebar**. To make an open conversation temporary, choose **Make Temporary...** on its row.
+
+Agent Tower runs `agy conversations clean <id> --yes` with the program, arguments and environment variables from the first channel in `agentTower.chat.antigravity.channels`. It deletes only conversations saved in `~/.gemini/antigravity-cli/conversations`, not the app's conversations in `~/.gemini/antigravity`. `agy` deletes the conversation and its subagents but keeps artifact files such as implementation plans and walkthroughs. Agent Tower also deletes the conversation's work plan files. If another Antigravity CLI or app process has the conversation open, `agy` skips it. You see `Couldn’t delete “<title>”: Antigravity CLI left it in place, as it leaves a conversation another Antigravity CLI or app process has open:` followed by what `agy` printed.
+
+With an older `agy`, **Delete...** stays in the row menu but deletes nothing. With 1.5.18, for example, choosing it shows `Couldn’t delete “<title>”: Antigravity CLI 1.5.18 cannot delete conversations; update it to 1.5.19 or later` instead of asking you to confirm. Archived rows stay. Point to one to see `Not deleted automatically: Antigravity CLI 1.5.18 cannot delete conversations; update it to 1.5.19 or later` instead of a countdown. The hourglass is disabled and its tooltip says `Antigravity cannot start temporary conversations: Antigravity CLI 1.5.18 cannot delete conversations; update it to 1.5.19 or later`. If Agent Tower can't read the version, the same limits apply and the reason is `Antigravity CLI deletes conversations only from 1.5.19 on, and the version of the one here could not be read`. Run `agy update` in a terminal. The **Conversations** sidebar checks the version when it lists conversations, at most once every 30 seconds, so you see the change within about half a minute.
+
 ## Settings
 
 | Setting | Default | What it does |
@@ -75,7 +83,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `. [Com
 
 ## Limits
 
-- Over ACP, `agy` doesn't let you rename an Antigravity conversation, delete it, or rewind it to an earlier message.
+- Over ACP, `agy` doesn't let you rename an Antigravity conversation or rewind it to an earlier message. You need `agy` 1.5.19 or later to [delete an Antigravity conversation](#delete-an-antigravity-conversation).
 - An Antigravity conversation's [scheduled tasks](scheduled-tasks.md) run only while VS Code is open. Its model can't request a task.
 - With `--sandbox` in a channel's `args`, or in Auto mode, `agy` runs the model's commands in its [terminal sandbox](https://antigravity.google/docs/sandbox), including the work plan plugin's commands to message another conversation, pass on a supervisor's request, or change the work plan (`plan-row.js`). On Windows, these commands fail because the sandbox blocks writes to `~/.agent-work-plan` or `~/.gemini`; in one Windows test in Default mode with `--sandbox`, `agy` did not ask to rerun them outside the sandbox. On macOS, the commands can't start because `~/.agent-tower/bin/run-node` fails with `operation not permitted`; in Auto mode, `agy` retries the same command outside the sandbox and asks for permission before messaging another conversation or passing on a supervisor's request. `agy`'s sandbox documentation says `--sandbox` turns on the sandbox for the session: in Auto mode, `agy` evaluates requests to run commands outside the sandbox; in other modes, it asks for your permission first. If you add `--sandbox` to a channel's `args` and use Auto mode for the conversation, `agy` should still evaluate those requests, but the documentation doesn't cover this combination and it hasn't been tested with Agent Tower.
 - The **Conversations** sidebar lists only the conversations Antigravity CLI keeps in `~/.gemini/antigravity-cli`. The Antigravity app and Antigravity IDE store theirs elsewhere.

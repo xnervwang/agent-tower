@@ -160,6 +160,10 @@
       en: ['Pick Antigravity on the New bar to chat with Google\'s agent.'],
       zh: ['在 New 栏选 Antigravity，就能和 Google 的 agent 对话。'],
       'zh-tw': ['在 New 列選 Antigravity，就能和 Google 的 agent 對話。'] }),
+    tip('antigravity-delete', 'antigravity.md#delete-an-antigravity-conversation', ['antigravityOffered'], {
+      en: ['With agy 1.5.19 or later, Delete... removes an Antigravity conversation.'],
+      zh: ['agy 升到 1.5.19 或更新，就能用 Delete... 删除 Antigravity 对话。'],
+      'zh-tw': ['agy 升到 1.5.19 或更新版本，就能用 Delete... 刪除 Antigravity 對話。'] }),
     tip('all-runs', 'scheduled-tasks-manage.md#see-all-of-a-tasks-runs', ['scheduledTasks'], {
       en: ['Show All Runs on a scheduled task lists every run it has made.'],
       zh: ['定时任务那一行的 Show All Runs 列出它的每一次运行。'],
