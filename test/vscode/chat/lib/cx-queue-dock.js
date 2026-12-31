@@ -35,6 +35,7 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const { agentPages } = require('./tower-notice-look');
 const { eventsOf } = require('./bottom-stack');
+const { sideBarAwayFor } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const WIDTHS = [700, 300];
@@ -337,4 +338,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, viewOf, readQueue, roughRows, QUEUE, LINE };
+module.exports = { run: sideBarAwayFor(run), viewOf, readQueue, roughRows, QUEUE, LINE };
