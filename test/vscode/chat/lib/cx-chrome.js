@@ -230,6 +230,13 @@ async function run(t) {
     await sleep(900);
     const hovered = await ev(() => ({ tip: !!document.querySelector('.cx-tip[role=tooltip]'), title: (document.querySelector('#pageHead .cx-actions') || {}).title || '' }));
     check(!hovered.tip && hovered.title === '', 'resting the pointer on Chat actions shows no tooltip, as on Codex\'s page', hovered);
+    /* The header's gear is named by its title alone: the page draws it, as the browser does not show a webview's title in
+       every VS Code, and gives the title back once the pointer leaves. */
+    await on((c) => c.hover('#pageHead .cx-settings').catch(() => {}));
+    const gearTip = await until(() => ev(() => { const t = [...document.querySelectorAll('.cx-tip[role=tooltip]')].find((x) => !x.hidden && x.textContent.trim() === 'Settings'); return t ? { text: t.textContent.trim(), title: document.querySelector('#pageHead .cx-settings').getAttribute('title') } : null; }), 5000);
+    await on((c) => c.hover('#pageHead .cx-actions').catch(() => {}));
+    const gearBack = await ev(() => (document.querySelector('#pageHead .cx-settings') || {}).title || '');
+    check(!!gearTip && gearTip.title === null && gearBack === 'Settings', 'resting the pointer on the header\'s gear shows "Settings" in the page\'s tooltip, and its title comes back as the pointer leaves', { gearTip, gearBack });
     await on((c) => c.click('#pageHead .cx-actions'));
     const before = await until(() => ev(readCodexMenu), 5000);
     check(!!before && before.join(', ') === 'Copy ›', 'before the first message, Chat actions has only Copy ›', before);
