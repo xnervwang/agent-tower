@@ -5,6 +5,7 @@
 ### Fixes
 
 - You can now open a scheduled task that needs your approval from a notification in the focused VS Code window, even if the conversation that asked for it runs in the background with no tab open. The **Agent Tower - Conversations** and **Scheduled tasks** badges count waiting tasks, and a supervisor's list shows the count for each conversation that asked for one. Previously, only **Scheduled tasks** and the requesting conversation's chat card showed the task, so it could go unnoticed and never run.
+- Across all chat pages and themes, turning off `agentTower.chat.userMessageEdge` removes the left bar only from your own messages: the pinned copy of a message from another conversation keeps its sender-coloured bar at its usual width, and supervisor messages keep their purple bar. Previously, turning the setting off left the pinned copy with a thin, invisible edge.
 
 ## 2.27.0 - 2026-12-30
 
