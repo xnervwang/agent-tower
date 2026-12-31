@@ -77,9 +77,12 @@ module.exports = {
             ends.away, ends.pin, ends.mail, ends.time, ends.needs].filter(Boolean);
           const title = r.querySelector('.sl-title'), text = r.querySelector('.sl-title-main') || title, time = r.querySelector('.sl-time');
           /* The icons the end left out onto its hidden line, and the room it left free beside what is before it: from
-             the end of the title box or the count of processes, less the row's gap, to the first part of the end in view. */
+             the end of the title box or the count of processes, less the row's gap, to the first part of the end that
+             takes room on the row's line, a place kept for a column (the bell's, empty, or Needs input's, not drawn)
+             counting as taken. */
           const kids = [...r.querySelector('.sl-meta').children].filter(shown);
-          const kept = kids.filter(on).map((c) => c.getBoundingClientRect());
+          const takes = (c) => getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().width > 0 && on(c);
+          const kept = [...r.querySelector('.sl-meta').querySelectorAll(':scope > *, :scope > .sl-end > *')].filter(takes).map((c) => c.getBoundingClientRect());
           const procs = r.querySelector('.sl-procs');
           const before = Math.max(r.querySelector('.sl-name').getBoundingClientRect().right, shown(procs) ? procs.getBoundingClientRect().right : 0);
           const free = kept.length ? Math.min(...kept.map((b) => b.left)) - before - 6 : 0;
