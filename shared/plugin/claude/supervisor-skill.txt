@@ -248,8 +248,10 @@ EOF
 Name the model by its id, as `steward-peek.js` lists a conversation's choices: `opus` for Claude Code, the slug for
 Codex, `<provider>/<model>` for OpenCode. Agent Tower checks the model and the effort against what that agent lists. For
 one it does not list, the script prints `Not done:` with the models and efforts the agent can start with, and nothing is
-opened; tell the user and open it with another only if they choose one. An Antigravity conversation cannot be temporary,
-so the script refuses `--agent antigravity` with `--temp`. On `Opened:` the script says which agent, model and effort
+opened; tell the user and open it with another only if they choose one. An Antigravity conversation can be temporary
+only with `agy` 1.5.19 or later where it starts: with an older `agy`, or one whose version cannot be read, `--agent
+antigravity` with `--temp` prints `Not done:` with the reason and opens nothing; tell the user and open it without
+`--temp` only if they want an ordinary conversation. On `Opened:` the script says which agent, model and effort
 the conversation started with only if you gave `--agent` or `--model`. For another agent's conversation it prints its
 key, `Its key: <source id>:<session id>`; name the conversation by that key from then on.
 

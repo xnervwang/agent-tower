@@ -1,0 +1,16 @@
+{
+  "id": "antigravity-temp-open",
+  "what": "An Antigravity supervisor's steward-relay.js --open --temp goes to the conversation host, which turns it down with the reason while the agy it runs is older than 1.5.19 and starts nothing; an ordinary --open still opens an Antigravity conversation",
+  "steps": [
+    "antigravity-temp-open"
+  ],
+  "looks": [
+    "antigravity-temp-open-01-refused",
+    "antigravity-temp-open-02-ordinary"
+  ],
+  "settings": [
+    "agentTower.chat.antigravity.channels"
+  ],
+  "commands": [],
+  "views": []
+}

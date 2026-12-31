@@ -16,7 +16,6 @@
     {"get": "TURN_FIELD"},
     {"get": "SELF_ENV"},
     {"get": "RENAMES"},
-    {"get": "TEMPORARY"},
     {"get": "NO_GROUPING"},
     {"get": "MCP_SERVER"},
     {"get": "MCP_NAME"},

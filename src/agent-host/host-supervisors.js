@@ -38,7 +38,9 @@
  *                      (src/supervisors/open-worktree.js), starts the conversation in it, registers it as the
  *                      conversation's before the first message, and takes it back when the conversation does not
  *                      start; its tab opens in a window whose first folder is in that repository. A temporary one
- *                      (--temp) is this host's to count down and delete (`temps`, below), not a window's
+ *                      (--temp) is this host's to count down and delete (`temps`, below), not a window's; one of an
+ *                      agent whose program cannot delete a conversation here (module API deleteRefusal(), as an agy
+ *                      before 1.5.19 or one whose version cannot be read) is refused with that reason, nothing started
  *   model              a window that shows the conversation changes it as its chat tab does, and tells the user there;
  *                      with none, the host changes the conversation's own model and effort
  *   draft, archive     a window does them; with none open they are not received
@@ -300,6 +302,13 @@ function createHostSupervisors(api, deps) {
     let isDir = false;
     try { isDir = fs.statSync(folder).isDirectory(); } catch (_) { isDir = false; }
     if (!isDir) return { outcome: 'refused', reason: `${folder} is not a folder on this machine` };
+    /* A temporary one only where the agent's program deletes conversations: the program the host runs, as its engine
+       reads its version now (src/engines/registry.js deletesFrom, deleteRefusal()). */
+    if (temp && (engineRegistry.byId(engine) || {}).deletesFrom) {
+      let why = '';
+      try { why = typeof api.deleteRefusal === 'function' ? String((await api.deleteRefusal(engine)) || '') : engineRegistry.deleteRefusal(engine, null); } catch (e) { why = String((e && e.message) || e).slice(0, 300); }
+      if (why) return { outcome: 'refused', reason: engineRegistry.noTemporary(label, why) };
+    }
     /* With a worktree, everything is checked before it is made (open-worktree.js prepare()). */
     const prep = worktree ? await openWorktree.prepare(folder, { name: worktree, base }) : null;
     if (prep && prep.why) return { outcome: 'refused', reason: prep.why };

@@ -10,5 +10,5 @@
  },
  "status": 1,
  "stderr": "",
- "stdout": "Not done: Antigravity conversations cannot be temporary, and the conversation you open would be one, so nothing was opened. Tell the user, and open it without --temp only if they want an ordinary conversation.\n"
+ "stdout": "Not done: nothing on standard input.\n"
 }

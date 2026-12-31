@@ -4,7 +4,7 @@
 
 ### New
 
-- With `agy` 1.5.19 or later, you can delete Antigravity conversations with **Delete...**, and Agent Tower deletes archived ones on its own. You can start a temporary conversation yourself or have a scheduled task start one on each run. Agent Tower skips deletion on older versions of `agy` and asks you to update: [**Delete an Antigravity conversation**](docs/antigravity.md#delete-an-antigravity-conversation).
+- With `agy` 1.5.19 or later, you can delete Antigravity conversations with **Delete...**, and Agent Tower deletes archived ones on its own. You can start a temporary conversation yourself, have a scheduled task start one on each run or ask any supervisor to start one. On older versions of `agy`, Agent Tower skips deletion, starts no temporary Antigravity conversation, leaves **Make Temporary...** out of the row menu and asks you to update: [**Delete an Antigravity conversation**](docs/antigravity.md#delete-an-antigravity-conversation).
 - The **Conversations** sidebar now shows a terminal icon at the end of the row when an idle conversation is open only in Agent Tower's background process. Hover over the row in **Recently closed** or in its group to see when the conversation stops and what starts it again.
 
 ### Fixes
