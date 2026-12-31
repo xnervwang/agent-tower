@@ -133,3 +133,25 @@ test('the written baseline judges alone: the nights the history keeps do not mov
   const unknown = judged.find((k) => !T.BASELINE[k]);
   if (unknown) assert.ok(!T.verdict({ metrics: { [unknown]: { slope: 1e6 } } }, odd).suspected.some((s) => s.key === unknown), `${unknown} has no entry and is not judged`);
 });
+
+test("a chat page's rows are judged by the night's highest count: up to the cap a page fills is no growth, past it is", () => {
+  const withRows = (rows) => night(4, () => 400).map((s, i) => ({ ...s, counts: { chatRowsMax: rows(s.t / 3600, i) } }));
+  /* Pages fill from two or three hundred rows to their cap and stay there, the highest at the warm-up's end. */
+  const filling = T.summarize(withRows((t) => Math.min(668, 250 + Math.round(500 * t))), { warmupHours: 1 });
+  const m = filling.metrics['counts.chatRowsMax'];
+  assert.deepStrictEqual([m.max, m.maxAt], [668, 0.917], 'the highest count, the warm-up included, and its hour');
+  assert.strictEqual(T.verdict(filling, [], { baseline: {} }).line, 'flat', 'a page at its cap is not suspected');
+  const past = T.summarize(withRows((t) => (t > 3 ? 701 : 640)), { warmupHours: 1 });
+  const v = T.verdict(past, [], { baseline: {} });
+  assert.match(v.line, /^suspected growth: counts\.chatRowsMax \(page\)$/);
+  assert.match(v.suspected[0].why, /reached 701 rows at 3\.083 h, over its limit 700/);
+  /* The same with the written baseline: the limit needs none. */
+  assert.match(T.verdict(past, []).line, /counts\.chatRowsMax \(page\)/);
+});
+
+test("the rows' limit is the page's own cap, the rows it keeps and those it lets come over before its turns go back", () => {
+  const pages = require('../../chat/src/host/turn-pages');
+  assert.strictEqual(T.PAGE_ROWS_LIMIT, pages.SHOWN_ROWS + pages.OVER_ROWS);
+  assert.strictEqual(T.PAGE_ROWS_LIMIT, 700);
+  assert.strictEqual(T.METRICS.find((x) => x.key === 'counts.chatRowsMax').limit, T.PAGE_ROWS_LIMIT);
+});
