@@ -188,18 +188,20 @@ function blockHost(base) {
 function readView() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const tone = (n) => (n ? ['ok', 'busy', 'warn', 'bad', 'none'].find((c) => n.classList.contains(c)) || '' : '');
-  const buttons = (root, sel) => [...root.querySelectorAll(sel)].map((b) => ({ act: b.dataset.act || '', text: text(b), disabled: b.disabled, title: b.title || '' }));
+  /* An element's hover text, which the page moves from its title to data-tip as it draws a body. */
+  const tip = (n) => (n ? n.getAttribute('data-tip') || n.getAttribute('title') || '' : '');
+  const buttons = (root, sel) => [...root.querySelectorAll(sel)].map((b) => ({ act: b.dataset.act || '', text: text(b), disabled: b.disabled, title: tip(b) }));
   const groups = [...document.querySelectorAll('#body .group')].map((g) => ({
-    name: text(g.querySelector('.gname')), here: !!g.querySelector('.here'), count: text(g.querySelector('.count')), folder: (g.querySelector('.ghead') || {}).title || '',
+    name: text(g.querySelector('.gname')), here: !!g.querySelector('.here'), count: text(g.querySelector('.count')), folder: tip(g.querySelector('.ghead')),
     rows: [...g.querySelectorAll('li.task')].map((r) => {
       const next = r.querySelector('.next'), last = r.querySelector('.last'), acts = r.querySelector('.acts');
       return {
         id: r.dataset.task || '', number: text(r.querySelector('.num')), numberFirst: !!r.querySelector('.l1 .num + .name'), name: text(r.querySelector('.name')), unseen: text(r.querySelector('.new')), attention: r.classList.contains('attention'),
-        target: text(r.querySelector('.l2 .target')), link: !!r.querySelector('.l2 a.target'), next: text(next), nextTitle: next ? next.title : '',
-        cmd: text(r.querySelector('.l2 .cmd .line')), cmdTitle: (r.querySelector('.l2 .cmd') || {}).title || '', took: text(r.querySelector('.l3 .last + .sep + .took')),
+        target: text(r.querySelector('.l2 .target')), link: !!r.querySelector('.l2 a.target'), next: text(next), nextTitle: tip(next),
+        cmd: text(r.querySelector('.l2 .cmd .line')), cmdTitle: tip(r.querySelector('.l2 .cmd')), took: text(r.querySelector('.l3 .last + .sep + .took')),
         wakes: text(r.querySelector('.l2 .wakes')), wakeRow: text(r.querySelector('.wake-row')), wakeTone: tone(r.querySelector('.wake-row')),
-        freq: text(r.querySelector('.freq')), freqTitle: (r.querySelector('.freq') || {}).title || '',
-        removal: text(r.querySelector('.removal')), removalTitle: (r.querySelector('.removal') || {}).title || '',
+        freq: text(r.querySelector('.freq')), freqTitle: tip(r.querySelector('.freq')),
+        removal: text(r.querySelector('.removal')), removalTitle: tip(r.querySelector('.removal')),
         status: text(r.querySelector('.status')), statusTone: tone(r.querySelector('.status')), last: text(last), lastTone: tone(last),
         why: text(r.querySelector('.l3 .why')), ro: text(r.querySelector('.ro')), decide: buttons(r, '.decide button'), acts: buttons(r, '.acts button'),
         actsShown: !!acts && getComputedStyle(acts).visibility === 'visible', open: !!r.querySelector('.twist.open'),
@@ -214,7 +216,7 @@ function readView() {
   /* The toggle button Run While Closed: whether it is pressed, and which of its words and its icon shows. */
   const tg = document.querySelector('#body > .top button.toggle');
   const showing = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
-  const toggle = tg ? { act: tg.dataset.act || '', pressed: tg.getAttribute('aria-pressed'), label: tg.getAttribute('aria-label') || '', title: tg.title || '', disabled: tg.disabled,
+  const toggle = tg ? { act: tg.dataset.act || '', pressed: tg.getAttribute('aria-pressed'), label: tg.getAttribute('aria-label') || '', title: tip(tg), disabled: tg.disabled,
     words: showing(tg.querySelector('.label')), icon: showing(tg.querySelector('.ico')), sameLine: Math.abs(tg.getBoundingClientRect().top - document.querySelector('#body > .top button').getBoundingClientRect().top) < 2,
     width: Math.round(tg.getBoundingClientRect().width), view: document.documentElement.clientWidth } : null;
   return {
