@@ -18,7 +18,7 @@ const { withModelChoice } = require('../../src/host/model-choice');
 const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
 
 test("a Claude Code page's commands get the words typed after them, and send what they send as the message box does", () => {
-  assert.match(INDEX, /createClaudeExtras\(\{[^}]*send: \(text\) => deliverHere\(entry\.id, text\), passesWords: true \}\)/);
+  assert.match(INDEX, /createClaudeExtras\(\{[^}]*send: \(text\) => deliverHere\(entry\.id, text\), passesWords: true,/);
   assert.match(INDEX, /if \(clExtras && clExtras\.runs\(name\)\) return clExtras\.run\(name, text\);/);
 });
 

@@ -46,6 +46,7 @@ const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const ICONS = require('./cx-icons');
 const SP = require('./screen-px');
 const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
+const { CHAT } = require('./window');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -139,7 +140,8 @@ function requestsOf(log) {
 const methodsOf = (log) => requestsOf(log).map((r) => r.method);
 
 /* The view of a Codex conversation of `turns`, each { user, review, attachments, said: [words or { command }], open }:
-   its message, then its words and calls in order; a turn with `open` is still running. */
+   its message, then its words and calls in order; a turn with `open` is still running. `events` are what it is built
+   from, as the engine sends them. */
 function viewOf(turns, title = '') {
   const now = Date.now();
   let n = 0;
@@ -158,7 +160,7 @@ function viewOf(turns, title = '') {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
   s = vm.reduceAll(events, s, now);
   const v = vm.toView(s);
-  return { items: v.items, head: { ...v.head, ...(title ? { title } : {}) } };
+  return { items: v.items, head: { ...v.head, ...(title ? { title } : {}) }, events };
 }
 /* Posts view `v` to the page as the extension posts a whole log, and waits for its last reply's words. */
 async function draw(t, chat, v, last) {
@@ -454,11 +456,16 @@ async function chatStep(t) {
     check(!!cleared && requestsOf(log).some((q) => q.method === 'thread/goal/clear'), 'Clear on the bar clears the goal in Codex and the bar goes', { cleared: !!cleared });
 
     // 936. Copy as Markdown in the header's Copy menu. Every update from the extension carries its own head, so the
-    // conversation's own title is MD_TITLE too (the stand-in's preview). The turn is drawn only once the page shows that
-    // title from the extension: every later update carries the same title, and no earlier one is still on its way.
+    // conversation's own title is MD_TITLE too (the stand-in's preview). The turn is given to the conversation's view in
+    // the extension, as its engine would send it, once the page shows that title from the extension: the copy is made
+    // there, from every turn of the conversation, as Codex's own page reads them all before it copies.
     const named = await until(() => chat.evaluate(headTitle).then((x) => (x === MD_TITLE ? true : null), () => null), 15000);
     if (!check(!!named, `the extension titles the conversation "${MD_TITLE}", the stand-in's preview`, await chat.evaluate(headTitle).catch(() => null))) return;
-    if (!check(!!(await draw(t, chat, viewOf(MD_TURN, MD_TITLE), 'They pass now.')), 'the page draws the turn to copy', null)) return;
+    const mdView = viewOf(MD_TURN, MD_TITLE);
+    const mdId = await chat.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
+    const given = await call(`${CHAT} let n = 0; for (const ev of arg.events) if (api.test.dispatchTo(arg.id, ev)) n++; return n;`, { id: mdId, events: mdView.events }).catch(() => 0);
+    const drawnMd = await until(() => chat.evaluate((w) => (document.getElementById('log').textContent.includes(w) ? true : null), 'They pass now.'), 10000);
+    if (!check(given === mdView.events.length && !!drawnMd, 'the conversation takes the turn to copy, and its page draws it', { given, events: mdView.events.length })) return;
     await clearClipboard(t);
     await chat.click('[data-act="actions"]');
     const copyRow = await until(() => chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((x) => x.textContent.trim() === 'Copy'); return b ? true : null; }), 5000);
@@ -469,8 +476,10 @@ async function chatStep(t) {
       expect: 'A Codex conversation titled "Tests #1 fix": "Fix the tests" as your message, then "Looking at them.", a row of the command npm test with its output "ok", and the reply "They pass now.". At the top right the Chat actions menu is open with Copy, and beside it Copy\'s own menu with "Copy deeplink", "Copy as Markdown" and "Copy working directory".' });
     await chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-pop.cx-sub .cx-pop-item')].find((x) => x.textContent.trim() === 'Copy as Markdown'); if (b) b.click(); });
     const md = await until(async () => { const c = await clipboard(t); return c ? c : null; }, 8000);
-    check(md === MD_COPY,
-      "Copy as Markdown copies the conversation in Codex's own form: the title's # escaped, the message quoted, the work before the answer in a fold of its messages, the command without its shell in a fold of its own, one line break at the end", { got: md, want: MD_COPY });
+    const mdHead = '# Tests \\#1 fix\n\n';
+    const mdTail = MD_COPY.slice(mdHead.length);
+    check(!!md && md.startsWith(mdHead) && md.endsWith(mdTail) && md.length > MD_COPY.length,
+      "Copy as Markdown copies the whole conversation in Codex's own form: the title's # escaped first, the turns before too, and last this one: the message quoted, the work before the answer in a fold of its messages, the command without its shell in a fold of its own, one line break at the end", { got: md, want: `${mdHead}…${mdTail}` });
 
     /* A numbered list with a list inside an item: the item after the inner list is as far below that list's last line
        as any two items are apart. */
