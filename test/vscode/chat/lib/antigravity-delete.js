@@ -5,9 +5,10 @@
 'use strict';
 /*
  * Deleting Antigravity conversations from the session list, for test/vscode/chat/run.js on the stand-in agy
- * (lib/agy.js): from agy 1.5.19 on, `agy conversations clean <id> --yes` (test/fake-agy.js keeps each conversation in
- * its state file and one file in its data folder, which the clean takes out); before 1.5.19 nothing is deleted and the
- * list says why. The stand-in's own version is 1.5.32; its channel argument --fake-version=1.5.18 plays an older one.
+ * (lib/agy.js): from agy 1.5.19 on, `agy conversations clean --yes <id>` (test/fake-agy.js keeps each conversation in
+ * its state file and one file in its data folder, which the clean takes out, and takes a flag after an id as another
+ * id, as agy does); before 1.5.19 nothing is deleted and the list says why. The stand-in's own version is 1.5.32; its
+ * channel argument --fake-version=1.5.18 plays an older one.
  *
  *   AD1  agy 1.5.32: a conversation answered and closed; Delete... on its row asks first, and Delete deletes it: agy's
  *        record and file of it are gone, and so is its row
@@ -17,9 +18,13 @@
  *        deletes nothing and says why, in a light theme and in a dark one; archived, its hover says it is not deleted
  *        automatically and why, with no countdown
  *   AD4  back on agy 1.5.32: Delete... deletes that one too
- *   AD5  agy 1.6.7, which leaves a conversation its summary database still marks active, and whose agy acp keeps the
- *        mark a while after the tab closes (FAKE_AGY_RELEASE_MS): Delete... right after closing one deletes it all the
- *        same, once agy shows it idle, and says no error
+ *   AD5  agy 1.6.7, which lists a conversation its own agy acp has open as idle and one another agy process has open as
+ *        active, and leaves the latter: Delete... right after closing one deletes it at once and says no error; one
+ *        another process has open (FAKE_AGY_ACTIVE) is refused at once with agy's words, not as one Agent Tower just
+ *        closed, and is deleted once nothing else has it
+ *   AD6  agy 1.6.7 whose clean fails (FAKE_AGY_CLEAN=fail): a temporary conversation's Delete Now says so once, with
+ *        agy's words, its line above the list says it was not deleted, and nothing is tried again by itself; once the
+ *        clean works, the line's Delete Now deletes it
  * The channel, the New bar's agent, the theme, the tabs and the notifications are put back.
  */
 const fs = require('fs');
@@ -32,6 +37,7 @@ const OLD = '1.5.18';
 const NEW = '1.6.7';
 const WHY = `Antigravity CLI ${OLD} cannot delete conversations; update it to 1.5.19 or later`;
 const TOAST = '.notifications-toasts .notification-toast';
+const SIDEBAR = '#workbench\\.parts\\.sidebar';
 const THEMES = { light: 'Default Light Modern', dark: 'Default Dark Modern' };
 const WORKBENCH = { light: 'vs', dark: 'vs-dark' };
 const DIALOG = () => { const d = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return d ? d.innerText : null; };
@@ -97,6 +103,32 @@ async function run(t) {
   };
   /* The New bar's hourglass with Antigravity on the bar: { disabled, label }. */
   const hourglass = () => sl.sl.evaluate(() => { const b = document.querySelector('.sl-new-temp'); return b ? { disabled: b.disabled === true, label: b.getAttribute('aria-label') || '' } : null; }).catch(() => null);
+  /* The lines above the list of the temporary conversations counting down: their words. */
+  const countdowns = () => sl.sl.evaluate(() => [...document.querySelectorAll('.sl-countdown')].filter((n) => n.offsetParent).map((n) => n.querySelector('.sl-note-text').textContent)).catch(() => []);
+  /* With Antigravity on the New bar and its hourglass on, a temporary conversation New in tab opens, that answered
+     `words` and was closed: { id, ok } once its notification says it was closed, null when one of those did not come. */
+  const newTemp = async (v, words) => {
+    await sl.show();
+    const on = await until(async () => ((await sl.newAgent()) === 'Antigravity' ? hourglass() : null), 10000);
+    check(!!on && on.disabled === false && /^Temporary conversation: off\./.test(on.label), `agy ${v}: with Antigravity on the New bar, the hourglass can be turned on`, on);
+    if (!on || on.disabled) return null;
+    await sl.sl.locator('.sl-new-temp').click();
+    const before = (await k.tabs()).map((x) => x.id);
+    await sl.sl.locator('.sl-new-half[data-where="tab"]').click();
+    const tid = await until(async () => { const x = (await k.tabs()).find((y) => y.active && !before.includes(y.id)); return x ? x.id : null; }, 30000);
+    const tf = tid ? await until(() => k.pageOf(tid), 30000) : null;
+    check(!!tid && !!tf, `agy ${v}: New in tab with the hourglass on opens a new Antigravity conversation in a tab`, await k.tabs());
+    if (!tid || !tf) return null;
+    made.push(tid);
+    const temp = await call('const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower; return ap.isTemporary("antigravity", arg);', tid).catch(() => null);
+    check(temp === true, `agy ${v}: Agent Tower has it as a temporary conversation`, temp);
+    await k.send(tf, words);
+    const ok = await answered(tid);
+    await k.close(tid);
+    const toast = await until(async () => ((await toasts()).find((x) => x.includes('Temporary conversation')) || null), 15000, 300);
+    check(!!ok && !!toast && toast.includes('Delete Now'), `agy ${v}: closed once its turn ended, it says it will be deleted, with Delete Now`, { toast, toasts: await toasts() });
+    return toast ? { id: tid } : null;
+  };
   let agentWas = '';
   try {
     await clear();
@@ -126,29 +158,12 @@ async function run(t) {
       const agents = await sl.menu();
       if (agents && agents.includes('Antigravity')) await sl.item('Antigravity').click(); else await page.keyboard.press('Escape');
     }
-    const on = await until(async () => ((await sl.newAgent()) === 'Antigravity' ? hourglass() : null), 10000);
-    check(!!on && on.disabled === false && /^Temporary conversation: off\./.test(on.label), 'agy 1.5.32: with Antigravity on the New bar, the hourglass can be turned on', on);
-    if (on && !on.disabled) {
-      await sl.sl.locator('.sl-new-temp').click();
-      const before = (await k.tabs()).map((x) => x.id);
-      await sl.sl.locator('.sl-new-half[data-where="tab"]').click();
-      const tid = await until(async () => { const x = (await k.tabs()).find((y) => y.active && !before.includes(y.id)); return x ? x.id : null; }, 30000);
-      const tf = tid ? await until(() => k.pageOf(tid), 30000) : null;
-      check(!!tid && !!tf, 'agy 1.5.32: New in tab with the hourglass on opens a new Antigravity conversation in a tab', await k.tabs());
-      if (tid && tf) {
-        made.push(tid);
-        const temp = await call('const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower; return ap.isTemporary("antigravity", arg);', tid).catch(() => null);
-        check(temp === true, 'agy 1.5.32: Agent Tower has it as a temporary conversation', temp);
-        await k.send(tf, 'a temporary one');
-        const ok = await answered(tid);
-        await k.close(tid);
-        const toast = await until(async () => ((await toasts()).find((x) => x.includes('Temporary conversation')) || null), 15000, 300);
-        check(!!ok && !!toast && toast.includes('Delete Now'), 'agy 1.5.32: closed once its turn ended, it says it will be deleted, with Delete Now', { toast, toasts: await toasts() });
-        if (toast) await clickToast('Temporary conversation', 'Delete Now');
-        const tgone = await until(() => (gone(tid) ? true : null), 20000, 300);
-        check(!!tgone, 'agy 1.5.32: Delete Now deletes it as agy keeps it: its record and file are gone', { kept: kept(), file: fs.existsSync(fileOf(tid)) });
-        if (tgone) made.splice(made.indexOf(tid), 1);
-      }
+    const t1 = await newTemp('1.5.32', 'a temporary one');
+    if (t1) {
+      await clickToast('Temporary conversation', 'Delete Now');
+      const tgone = await until(() => (gone(t1.id) ? true : null), 20000, 300);
+      check(!!tgone, 'agy 1.5.32: Delete Now deletes it as agy keeps it: its record and file are gone', { kept: kept(), file: fs.existsSync(fileOf(t1.id)) });
+      if (tgone) made.splice(made.indexOf(t1.id), 1);
     }
     await clear();
 
@@ -215,23 +230,79 @@ async function run(t) {
       if (bgone) made.splice(made.indexOf(b), 1);
     }
 
-    // AD5. agy 1.6.7: one still marked active a while after its tab closed is deleted once agy shows it idle.
+    // AD5. agy 1.6.7: one closed here is deleted at once; one another agy process has open is refused at once.
     await clear();
-    /* Long enough for the mark to outlast the clicks from closing the tab to Delete, and well inside the 15 seconds
-       Agent Tower waits. */
-    await channel(NEW, { FAKE_AGY_RELEASE_MS: '6000' });
-    const c = await answeredAndClosed('one agy 1.6.7 still marks');
+    await channel(NEW);
+    const c = await answeredAndClosed('one agy 1.6.7 lists as idle');
     check(!!c && kept().includes(c) && fs.existsSync(fileOf(c)), `agy ${NEW}: a conversation answered and closed`, { id: c, kept: kept() });
     if (c) {
       await sl.show();
       check(!!await listed(c), `agy ${NEW}: the list has its row`, await sl.rows().catch(() => null));
       const d = await deleteRow(c);
+      const at = Date.now();
       if (d.asked) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Delete$/ }).first().click().catch(() => {});
       const cgone = await until(() => (gone(c) ? true : null), 30000, 300);
+      const took = Date.now() - at;
       const errors = (await toasts()).filter((x) => x.includes('Couldn’t delete'));
-      check(!!d.asked && !!cgone && !!await unlisted(c) && !errors.length, `agy ${NEW}: Delete... right after closing it deletes it once agy lets go of it, its row too, and says no error`,
-        { d, kept: kept(), file: fs.existsSync(fileOf(c)), errors });
+      check(!!d.asked && !!cgone && took < 10000 && !!await unlisted(c) && !errors.length, `agy ${NEW}: Delete... right after closing it deletes it at once, its row too, and says no error`,
+        { d, took, kept: kept(), file: fs.existsSync(fileOf(c)), errors });
       if (cgone) made.splice(made.indexOf(c), 1);
+    }
+    const e = await answeredAndClosed('one another agy has open');
+    check(!!e && kept().includes(e), `agy ${NEW}: another conversation answered and closed`, { id: e, kept: kept() });
+    if (e) {
+      await clear();
+      await channel(NEW, { FAKE_AGY_ACTIVE: e });
+      await sl.show();
+      check(!!await listed(e), `agy ${NEW}: the list has its row`, await sl.rows().catch(() => null));
+      const d = await deleteRow(e);
+      const at = Date.now();
+      if (d.asked) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Delete$/ }).first().click().catch(() => {});
+      const said = await until(async () => { const x = (await toasts()).filter((y) => y.includes('Couldn’t delete “one another agy has open”')); return x.length ? x : null; }, 30000, 300) || [];
+      const took = Date.now() - at;
+      check(said.length === 1 && took < 10000 && /Antigravity CLI left it in place, as it leaves a conversation another Antigravity CLI or app process has open: No conversations matched\. Skipped 1 conversation\(s\) locked or marked active in summaries\./.test(said[0])
+        && !said[0].includes('after Agent Tower closed it') && kept().includes(e) && fs.existsSync(fileOf(e)),
+      `agy ${NEW}: one another agy process has open is refused at once with agy's words, not as one Agent Tower just closed, and stays`, { d, said, took, toasts: await toasts(), kept: kept() });
+      await clear();
+      await channel(NEW);
+      await sl.show();
+      const d2 = await deleteRow(e);
+      if (d2.asked) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Delete$/ }).first().click().catch(() => {});
+      const egone = await until(() => (gone(e) ? true : null), 20000, 300);
+      check(!!d2.asked && !!egone, `agy ${NEW}: once nothing else has it open, Delete... deletes it`, { d2, kept: kept() });
+      if (egone) made.splice(made.indexOf(e), 1);
+    }
+
+    // AD6. agy 1.6.7 whose clean fails: Delete Now on a temporary conversation says so once and does not try again.
+    await clear();
+    await channel(NEW, { FAKE_AGY_CLEAN: 'fail' });
+    const t2 = await newTemp(NEW, 'a temporary one that fails');
+    if (t2) {
+      await clickToast('Temporary conversation', 'Delete Now');
+      const failed = () => toasts().then((x) => x.filter((y) => y.includes('Couldn’t delete “a temporary one that fails”')));
+      const said = await until(async () => { const x = await failed(); return x.length ? x : null; }, 20000, 300) || [];
+      await sl.show();
+      const line = await until(async () => ((await countdowns()).find((x) => x.includes('a temporary one that fails')) || null), 10000, 300);
+      check(said.length === 1 && said[0].includes('Antigravity CLI could not delete it: it exited with code 1: Error: the conversation database could not be opened')
+        && line === '"a temporary one that fails" couldn’t be deleted.' && kept().includes(t2.id) && fs.existsSync(fileOf(t2.id)),
+      `agy ${NEW}: Delete Now on a temporary conversation whose clean fails says so once, with agy's words, and its line above the list says it was not deleted`, { said, line, lines: await countdowns(), toasts: await toasts() });
+      if (line) {
+        await page.mouse.move(2, 450);
+        await shot('antigravity-delete-03-temp-not-deleted', { on: page, part: SIDEBAR, features: ['antigravity-delete'],
+          expect: 'Agent Tower\'s session list in the side bar, with a line above the list reading "a temporary one that fails" couldn\u2019t be deleted., the title in double quotes, and its Keep, Delete Now and Open buttons after it. No minutes counting down on that line, no words cut off, nothing overlapping.' });
+      }
+      await sleep(12000);
+      const later = await failed();
+      check(later.length <= 1 && kept().includes(t2.id) && ((await countdowns()).some((x) => x === '"a temporary one that fails" couldn’t be deleted.')),
+        `agy ${NEW}: nothing is tried again by itself: no second notice, the conversation and its line stay`, { later, lines: await countdowns() });
+      await clear();
+      await channel(NEW);
+      await sl.show();
+      const pressed = await sl.sl.evaluate((key) => { const b = [...document.querySelectorAll('.sl-countdown .sl-note-btn')].find((x) => x.dataset.tempKey === key && x.dataset.tempAct === 'deleteNow'); if (b) { b.click(); return true; } return false; }, JSON.stringify([SOURCE, t2.id])).catch(() => false);
+      const t2gone = await until(() => (gone(t2.id) ? true : null), 20000, 300);
+      const after = await until(async () => (!(await countdowns()).some((x) => x.includes('a temporary one that fails')) ? true : null), 10000, 300);
+      check(pressed && !!t2gone && !!after, `agy ${NEW}: once the clean works, the line's Delete Now deletes it, and the line goes`, { pressed, kept: kept(), lines: await countdowns() });
+      if (t2gone) made.splice(made.indexOf(t2.id), 1);
     }
   } finally {
     for (const id of made) await k.close(id);

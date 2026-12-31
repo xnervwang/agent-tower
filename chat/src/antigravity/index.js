@@ -23,7 +23,9 @@
  *     (src/engines/registry.js deletesFrom), which deletes the conversation agy saved in its data folder and its
  *     subagents, and leaves one another Antigravity CLI or app process has open (deleteSession below);
  *   - the work plan plugin's review: from agy 1.6.2 on, agy keeps a plugin with hooks off until the user reviews its
- *     hooks in /plugin, and `agy plugin list --json` says whether it loads one (pluginReview below).
+ *     hooks in /plugin, and `agy plugin list --json` says whether it loads one (pluginReview below);
+ *   - its part of the session list's Account & usage section: the quota `agy usage --json` reports after the channel's
+ *     own arguments, from agy 1.5.22 on (accountInfo and onDidChangeAccountInfo, usage.js).
  * agy offers no way to rename or delete a conversation over ACP, nor to rewind one.
  */
 const childProcess = require('child_process');
@@ -39,6 +41,7 @@ const { isTowerTurn } = require('../opencode/tower-turns');
 const { notTyped } = require('../notices');
 const program = require('./program');
 const { createAcpHandle, promptOf: acpPrompt, startAcp, stopAcp, valuesOf } = require('./handle');
+const { createUsage } = require('./usage');
 
 const LABEL = 'Antigravity';
 const MODEL_PREFIX = 'antigravity/';
@@ -63,6 +66,11 @@ const CLEAN_MAX = 256 * 1024;
 const REVIEWS_HOOKS = '1.6.2';
 const PLUGIN_LIST_MS = 30000;
 const PLUGIN_LIST_MAX = 4 * 1024 * 1024;
+/* From agy 1.5.22 on, `agy usage` reports the account's quota (the changelog, 1.5.22); how long `agy usage --json` may
+   run, and how much it may print. */
+const USAGE_FROM = '1.5.22';
+const USAGE_MS = 30000;
+const USAGE_MAX = 1024 * 1024;
 const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]/g;
 
 /* Whether `version`, as program.js reads one ({ text } or a string; null when unread), is x.y.z `from` or later. */
@@ -164,6 +172,8 @@ const promptOf = (text, extra, caps) => acpPrompt(text, extra, caps, ocMapper.im
  *   mcpListMs      how long `agy mcp list` may run (MCP_LIST_MS when not given)
  *   loginStatusMs  how long `agy login --status` may run (LOGIN_STATUS_MS when not given)
  *   cleanMs        how long `agy conversations clean` may run (CLEAN_MS when not given)
+ *   usageMs, usageDirtyMs   how long `agy usage --json` may run (USAGE_MS when not given), and how long after a reading
+ *                  the end of a turn reads it again at the soonest (usage.js DIRTY_MS when not given)
  *   spawn          what starts agy, in place of child_process.spawn (the conversation host's runners)
  *   findAgy, startAcp   test seams
  */
@@ -172,6 +182,8 @@ function createAntigravity(opts = {}) {
   const home = opts.home || os.homedir();
   const dataHome = opts.dataHome || path.join(home, '.gemini', 'antigravity-cli');
   const find = opts.findAgy || program.findAgy;
+  /* The reader of the Account & usage part (below), which hears of each turn's end. */
+  let usage = null;
   const api = createAcpHandle({
     transport,
     mapper: MAPPER,
@@ -199,6 +211,8 @@ function createAntigravity(opts = {}) {
       log: opts.log,
       /* A wake-up's message and a notice of Agent Tower's are not the user's (tower-turns.js). */
       typedByUser: (text) => !notTyped(text) && !isTowerTurn(text),
+      /* A turn used some of the quota: the Account & usage part reads it again. */
+      turnOver: (id) => { if (usage) usage.turnOver(id); },
       /* A conversation agy keeps in its data folder: its conversations/ or brain/ folder has an entry of that name. */
       ownsSaved(id) {
         for (const sub of ['conversations', 'brain']) {
@@ -385,6 +399,26 @@ function createAntigravity(opts = {}) {
     if (!p) return out;
     return { ...out, listed: true, enabled: typeof p.enabled === 'boolean' ? p.enabled : null, path: typeof p.path === 'string' ? p.path : '' };
   };
+
+  /* Antigravity's part of the session list's Account & usage section (src/engines/contract.js accountInfo(sessionId)
+     and onDidChangeAccountInfo(fn), usage.js): `agy usage --json` after the channel's own arguments, with the program
+     and environment a start of agy for conversation `sessionId` would have (handle.js launchFor), from agy 1.5.22 on;
+     the command is stopped when it runs longer than usageMs. */
+  const usageMs = opts.usageMs > 0 ? opts.usageMs : USAGE_MS;
+  usage = createUsage({
+    launchFor: (sid) => api.launchFor(sid),
+    supports: (launch) => atLeast(launch.found.version, USAGE_FROM),
+    run: (launch) => runAgy(launch, ['usage', '--json'], { ms: usageMs, max: USAGE_MAX, cwd: cwdOf() }),
+    now: typeof opts.now === 'function' ? opts.now : Date.now,
+    log,
+    ...(opts.usageDirtyMs > 0 ? { dirtyMs: opts.usageDirtyMs } : {}),
+  });
+  api.accountInfo = (sessionId) => usage.accountInfo(sessionId);
+  api.onDidChangeAccountInfo = (fn) => usage.onDidChangeAccountInfo(fn);
+  /* Called when the engine's channels change: the next accountInfo() reads the agy they name now. */
+  api.accountChannelsChanged = () => usage.channelsChanged();
+  const disposeAcp = api.dispose;
+  api.dispose = (...args) => { usage.dispose(); return disposeAcp.apply(api, args); };
   return api;
 }
 
@@ -392,4 +426,4 @@ function createAntigravity(opts = {}) {
    Agent Tower knows of, so the list is always empty. */
 const REPORTS_PENDING = true;
 
-module.exports = { createAntigravity, REPORTS_PENDING, AUTH_MESSAGE, modelValue, isAuthError, promptOf, startAcp, stopAcp, atLeast, REVIEWS_HOOKS };
+module.exports = { createAntigravity, REPORTS_PENDING, AUTH_MESSAGE, modelValue, isAuthError, promptOf, startAcp, stopAcp, atLeast, REVIEWS_HOOKS, USAGE_FROM };

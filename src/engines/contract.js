@@ -373,7 +373,8 @@
  *   accountInfo(sessionId)     optional: the engine's part of the session list's Account & usage section, returned at
  *                              once, in the shape of a source's accountInfo() in docs/protocol.md ({ rows, bars, links,
  *                              conversation }), or null; `sessionId` is the engine's conversation in front, or ''.
- *                              The chat pages pass it on as their source's accountInfo() for Claude Code and Codex
+ *                              The chat pages pass it on as their source's accountInfo() for Claude Code, Codex and
+ *                              Antigravity (the quota of `agy usage --json`, chat/src/antigravity/usage.js)
  *   onDidChangeAccountInfo(fn) optional, with accountInfo: fn() whenever accountInfo() would answer differently; returns
  *                              { dispose }
  *   dispose()                  Promise; stops every process the engine started

@@ -170,6 +170,9 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-kv { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; margin-left: 22px; }
 .sl-kv-k { opacity: .7; white-space: nowrap; }
 .sl-kv-v { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; }
+/* A bar's name, which its agent gives and may make long (Antigravity's names a limit after its group), wraps within the
+   block instead of running past its edge; its share then goes under it, at the right. */
+.sl-bar .sl-kv-k { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .sl-bar { display: flex; flex-direction: column; gap: 3px; }
 .sl-track { margin-left: 22px; height: 4px; border-radius: 2px; overflow: hidden; background: var(--vscode-input-border, color-mix(in srgb, var(--vscode-foreground) 20%, transparent)); }
 .sl-fill { height: 100%; background: var(--vscode-progressBar-background); }
@@ -221,9 +224,9 @@ body.vscode-light .sl-usage-bar[data-level="full"], body.vscode-high-contrast-li
 .sl-unmatched { display: flex; flex-direction: column; align-items: center; padding-bottom: 16px; }
 .sl-unmatched > .sl-empty { padding-bottom: 8px; }
 
-/* The hover box. */
+/* The hover box, over a dialog too (.sl-dialog-back), whose close button it names. */
 .sl-hover {
-  position: fixed; z-index: 20; max-width: min(400px, calc(100vw - 24px)); padding: 6px 8px; pointer-events: none; white-space: pre-line;
+  position: fixed; z-index: 60; max-width: min(400px, calc(100vw - 24px)); padding: 6px 8px; pointer-events: none; white-space: pre-line;
   overflow-wrap: anywhere; line-height: 1.4; border-radius: 6px; font-size: .9em;
   background: var(--vscode-editorHoverWidget-background, var(--vscode-menu-background)); color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
   border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border, #7f7f7f66)); box-shadow: 0 2px 8px #0000003d;

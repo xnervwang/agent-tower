@@ -47,6 +47,15 @@
  * (.gemini/config/plugins/agent-work-plan) once that folder is there, as agy's process of the plugin's MCP server runs
  * in it; on Windows a process's working folder cannot be renamed or removed while the process runs.
  *
+ * `usage` prints the account's quota as agy 1.5.22 and later do: one line a limit, the group, the limit's name, the
+ * share left and when it resets, tab-separated; `usage --json` the answer agy 1.6.7 prints (usageAnswer), which has
+ * the same lines as its `response`. A version before 1.5.22 (`--fake-version`) has no `usage` command and exits 1.
+ * The groups are FAKE_AGY_USAGE, a JSON list of { name, description, buckets: [{ id, name, window, remaining_fraction,
+ * reset_time }] }, or with a leading @ the file that holds that list, read at each run (USAGE_GROUPS when not set);
+ * FAKE_AGY_USAGE=fail makes it exit 1 with an error on its standard error, FAKE_AGY_USAGE=hang print nothing and
+ * never exit. FAKE_AGY_USAGE_STATUS is the answer's status (SUCCESS when not set). FAKE_AGY_USAGE_RUNS=<file> gets a
+ * line for each run, its process id and its arguments as JSON.
+ *
  * Its environment picks what it plays:
  *   FAKE_AGY_SIGNED_IN=0   every session request answers -32000 "Authentication required", as agy does before a sign-in,
  *                         and `login --status` says it is not signed in
@@ -271,6 +280,44 @@ function pluginList(env, version) {
   if (!atLeast(version, REVIEW_FROM)) return rows;
   const reviewed = String(env.FAKE_AGY_REVIEWED || '').split(',').filter(Boolean);
   return rows.map((p) => (p && Array.isArray(p.hooks) && p.hooks.length && !reviewed.includes(p.name) ? { ...p, enabled: false } : p));
+}
+
+/* The first version with `usage` (Antigravity's CLI changelog, 1.5.22). */
+const USAGE_FROM = [1, 5, 22];
+const USAGE_UNKNOWN = 'Error: unknown command "usage" for "agy"';
+/* What `usage` reports when FAKE_AGY_USAGE is not set: one group of the stand-in's models with a weekly limit, all of
+   it left, resetting a week after the run. */
+const USAGE_GROUPS = () => [{ name: 'Gemini Models', description: 'Models within this group: Gemini Pro, Gemini Flash',
+  buckets: [{ id: 'gemini-weekly', name: 'Weekly Limit Remaining', window: 'weekly', remaining_fraction: 1,
+    reset_time: new Date(Date.now() + 7 * 86400e3).toISOString().replace(/\.\d+Z$/, 'Z') }] }];
+/* The answer's description of the groups: made up. */
+const USAGE_ABOUT = 'Within each group, models share a weekly limit.';
+
+/* What `usage` with `args` (what follows `usage`) does for agy `version`, as the head of the file says:
+   { code, out, err, hang }. */
+function usageAnswer(args, env, version) {
+  if (env.FAKE_AGY_USAGE_RUNS) { try { fs.appendFileSync(env.FAKE_AGY_USAGE_RUNS, `${JSON.stringify({ pid: process.pid, args })}\n`); } catch (_) { /* not noted */ } }
+  if (!atLeast(version, USAGE_FROM)) return { code: 1, out: '', err: USAGE_UNKNOWN };
+  const given = String(env.FAKE_AGY_USAGE || '');
+  if (given === 'hang') return { hang: true };
+  if (given === 'fail') return { code: 1, out: '', err: 'Error: the quota could not be read' };
+  let groups = USAGE_GROUPS();
+  if (given) {
+    let text = given;
+    if (given.startsWith('@')) { try { text = fs.readFileSync(given.slice(1), 'utf8'); } catch (_) { text = '[]'; } }
+    try { groups = JSON.parse(text); } catch (_) { groups = []; }
+  }
+  const lines = [];
+  for (const g of Array.isArray(groups) ? groups : []) {
+    for (const b of g && Array.isArray(g.buckets) ? g.buckets : []) {
+      lines.push([g.name, b && b.name, `${Math.round(Number(b && b.remaining_fraction) * 100)}%`, b && b.reset_time].join('\t'));
+    }
+  }
+  const response = lines.length ? `${lines.join('\n')}\n` : '';
+  if (!args.includes('--json')) return { code: 0, out: response.replace(/\n$/, ''), err: '' };
+  return { code: 0, err: '', out: JSON.stringify({ conversation_id: '', status: env.FAKE_AGY_USAGE_STATUS || 'SUCCESS', response, duration_seconds: 0, num_turns: 0,
+    usage: { input_tokens: 0, output_tokens: 0, thinking_tokens: 0, cache_read_tokens: 0, total_tokens: 0 },
+    command: { name: 'usage', data: { description: USAGE_ABOUT, groups } } }) };
 }
 
 /* agy's modes and thinking levels, as agy 1.6 offers them. */
@@ -623,6 +670,13 @@ if (require.main === module) {
   } else if (args[0] === 'plugin' && args[1] === 'list' && args[2] === '--json') {
     if (process.env.FAKE_AGY_PLUGINS === 'fail') { process.stderr.write('fake agy: the plugins could not be read\n'); process.exit(1); }
     process.stdout.write(`${JSON.stringify(pluginList(process.env, version), null, 2)}\n`, () => process.exit(0));
+  } else if (args[0] === 'usage') {
+    const r = usageAnswer(args.slice(1), process.env, version);
+    if (r.hang) setInterval(() => {}, 1 << 30);
+    else {
+      if (r.err) process.stderr.write(`${r.err}\n`);
+      process.stdout.write(r.out ? `${r.out}\n` : '', () => process.exit(r.code));
+    }
   } else if (args[0] === 'conversations' && (args[1] === 'clean' || args[1] === 'list')) {
     const r = (args[1] === 'clean' ? clean : list)(args.slice(2), process.env, version);
     if (r.err) process.stderr.write(`${r.err}\n`);

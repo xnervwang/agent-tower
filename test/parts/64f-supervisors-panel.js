@@ -122,6 +122,14 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([/<span class="box" data-why="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1),
     h1.includes(`>Other supervisor${STEWARD('codex')}</a><span class="by" data-why="This conversation is a supervisor, and a supervisor is not managed by another">a supervisor</span>`)], [true, true],
   'a supervisor\'s box is greyed out, its hover on a wrapper, and its row says "a supervisor" after the title, with the same hover');
+  {
+    const ALL_ON = 'All, including new ones is on, so every conversation that is not a supervisor is ticked. Turn it off to tick them one by one.';
+    const hAll = view.body({ ...m1, all: true });
+    eq([hAll.includes(`<span class="box" data-why="${ALL_ON}"><input type="checkbox" data-key="codex:A1" checked disabled aria-label="${ALL_ON}">`)
+      || hAll.includes(`<span class="box" data-why="${ALL_ON}"><input type="checkbox" data-key="codex:A1" disabled aria-label="${ALL_ON}">`),
+    hAll.includes(`<label class="ghead" data-why="${ALL_ON}"><input type="checkbox" data-group="s:Codex"`)], [true, true],
+    'with All, including new ones on, a greyed-out box says why in its hover, a row\'s and a group\'s');
+  }
   /* The bell is drawn, not the emoji: a machine without a colour emoji font draws it as a box. No crown is drawn. */
   const MARK_EMOJI = /[\u{1F451}\u{1F514}\u{1F4E9}\u{1F6CE}\u2709\u23F3]/u;
   eq([h0, h1, view.body(view.model(svc(tbl1), front, { windows, unreadOf: (rows) => new Set(rows.map((c) => c.key)) }))].map((h) => MARK_EMOJI.test(h)), [false, false, false],
@@ -293,7 +301,7 @@ module.exports = async ({ eq, tmp, root }) => {
     'the page sends the choice, and keeps a new list back while the box is open so that it does not close under the pointer');
   eq([/var agentTowerKit = \(function/.test(page), /agentTowerKit\.labels\(\{ mark: \['data-sup-why', '1'\]/.test(page),
     /background:var\(--vscode-editorHoverWidget-background/.test(page), /border:1px solid var\(--vscode-editorHoverWidget-border/.test(page),
-    /closest\('\[data-why\]'\)[\s\S]*tips\.show\(t, t\.dataset\.why\)/.test(page), /const apply = \(html\) => \{ away\(\);/.test(page)],
+    /closest\('\[data-why\], \[title\]'\)[\s\S]*if \(t\.title\) t\.dataset\.why = t\.title; t\.removeAttribute\('title'\);[\s\S]*tips\.show\(t, t\.dataset\.why\)/.test(page), /const apply = \(html\) => \{ away\(\);/.test(page)],
   [true, true, true, true, true, true],
-  'an explanation on data-why shows in a box the page draws in VS Code\'s hover colours, and a new list takes it away');
+  'an explanation on data-why, and the title of anything else, moved to data-why so that the browser shows none of its own, shows in a box the page draws in VS Code\'s hover colours, and a new list takes it away');
 };

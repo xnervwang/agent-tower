@@ -1,0 +1,18 @@
+{
+  "id": "antigravity-usage",
+  "what": "Antigravity's block in the session list's Account & usage, from agy 1.5.22 on: a bar for each limit agy usage --json reports, named after its group when there are several, filled to the share left with its percentage and when it resets, in the warning colour at 20% left or less and the error colour with none left, its hover naming the group's models and the limit's window; read again after a turn ends, so that a bar follows the quota the turn used; on an agy before 1.5.22, or when the command fails, there is no block and nothing is said (held by the unit check chat/test/antigravity/usage.test.js)",
+  "steps": [
+    "antigravity-usage"
+  ],
+  "looks": [
+    "antigravity-usage-01-dark",
+    "antigravity-usage-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.antigravity.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newAntigravityConversation"
+  ],
+  "views": []
+}
