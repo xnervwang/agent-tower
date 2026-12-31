@@ -17,7 +17,8 @@
  *
  * For what stopped a supervisor's conversations since its previous turn (steward.js), it also gives what that state
  * file says the host stopped as it took over from an earlier build (stopped_earlier()), when that host started
- * (host_started()) and when this machine started (boot_at()).
+ * (host_started()) and when this machine started (boot_at()). For the line of a conversation that asked for scheduled
+ * tasks, it counts those that wait for the user's approval, from the host's task files (approvals_waiting()).
  */
 const fs = require('fs');
 const os = require('os');
@@ -338,6 +339,50 @@ function host_started(...rest) {
   return at > 0 ? at : 0;
 }
 
+/* A task's file among the conversation host's scheduled tasks (its src/schedules/store.js tasks/<id>.json), and the
+   states of a task that ran its course (src/scheduled-tasks/page.js TERMINAL). */
+const TASK_FILE = /^[0-9a-f]{12}\.json$/;
+const ENDED = ['done', 'expired', 'missed', 'cancelled'];
+
+/*
+ * approvals_waiting(home=None): key -> how many of the scheduled tasks that conversation asked for wait for the user's
+ * approval, from the conversation host's task files (<home>/schedules/tasks/<id>.json and <id>.state.json), as Agent
+ * Tower's src/scheduled-tasks/page.js waitsForApproval() has it: a task a model made (createdBy.kind "model", the
+ * conversation createdBy.key), whose state is pending, or which has not run its course and is neither rejected nor
+ * approved at the revision it is at. A task with no state file has the state the host gives it then, pending until it is
+ * approved. The keys are named as steward_table names them; a file that cannot be read counts for nothing.
+ */
+function approvals_waiting(...rest) {
+  const [home] = argsOf(rest, ['home']);
+  const folder = pjoin(home || host_home(), 'schedules', 'tasks');
+  let names;
+  try {
+    names = listdir(folder);
+  } catch (e) {
+    if (isOSError(e)) return {};
+    throw e;
+  }
+  const out = {};
+  for (const name of names) {
+    if (!TASK_FILE.test(name)) continue;
+    let t;
+    try { t = load(pjoin(folder, name)); } catch (_) { continue; }
+    const by = isDict(t) ? t.createdBy : null;
+    if (!isDict(by) || by.kind !== 'model' || typeof by.key !== 'string') continue;
+    const i = by.key.indexOf(':');
+    const key = i > 0 ? host_key(by.key.slice(0, i), by.key.slice(i + 1)) : '';
+    if (!key) continue;
+    let s = null;
+    try { s = load(pjoin(folder, `${name.slice(0, -'.json'.length)}.state.json`)); } catch (_) { s = null; }
+    const status = isDict(s) && typeof s.status === 'string' && s.status ? s.status : 'active';
+    const a = isDict(t.approval) ? t.approval : null;
+    const waits = status === 'pending'
+      || (!ENDED.includes(status) && !!a && a.state !== 'rejected' && !(a.state === 'approved' && Number(a.revision) === Number(t.revision)));
+    if (waits) out[key] = (own(out, key) ? out[key] : 0) + 1;
+  }
+  return out;
+}
+
 /* The environment variable that gives boot_at() in place of the system's answer, in milliseconds since the epoch: a
    test seam. */
 const BOOT_ENV = 'AGENT_WORK_PLAN_BOOT_AT';
@@ -453,5 +498,5 @@ function words(st) {
 module.exports = {
   ATTENTION_DIR, FORMAT, STALE_SECONDS, MAX_ITEMS, MAX_TOOL, WINDOW, RANK, OF_STATE, KINDS, HOST_SOURCE, BOOT_ENV,
   shared_home, reason_of, shown, windows_of, host_home, hosted, in_host, open_now, read, words, folder_of, stopped_earlier,
-  host_started, boot_at,
+  host_started, boot_at, approvals_waiting,
 };

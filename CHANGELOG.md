@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- You can now open a scheduled task that needs your approval from a notification in the focused VS Code window, even if the conversation that asked for it runs in the background with no tab open. The **Agent Tower - Conversations** and **Scheduled tasks** badges count waiting tasks, and a supervisor's list shows the count for each conversation that asked for one. Previously, only **Scheduled tasks** and the requesting conversation's chat card showed the task, so it could go unnoticed and never run.
 - On every chat page, pinned messages from other conversations, including hand-offs and background results, now show the sender's coloured initial, name and role alongside the time, just as in the log. Clicking the name opens the sender's conversation (or shows the background session's row on the agent map), while clicking elsewhere on the pinned copy still scrolls back to the original message. If a supervisor passed a message on for you, its pinned copy also shows the "Sent by" line with the supervisor's name linked to their conversation.
 
 ## 2.27.0 - 2026-12-30
