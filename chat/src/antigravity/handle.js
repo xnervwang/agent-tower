@@ -290,6 +290,8 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
   let knownSessionCaps = null;
   let promptCaps = {};
   const handles = new Map();
+  /* Conversation id -> the program it was open in here when it closed, for releaseSaved(); at most KNOWN_KEPT. */
+  const closedIn = new Map();
   const commandsOf = new Map();
   const changed = emitter();
   const fireChanged = (sessionId) => changed.fire(sessionId ? { sessionId } : {});
@@ -1205,6 +1207,11 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
         handles.delete(id);
         save();
         const p = proc;
+        if (p) {
+          closedIn.delete(id);
+          closedIn.set(id, p);
+          while (closedIn.size > KNOWN_KEPT) closedIn.delete(closedIn.keys().next().value);
+        }
         if (p && !p.conn.closed && sessionCaps(p).close) p.conn.request('session/close', { sessionId: id }).catch(() => {});
         fireChanged(id);
         armIdle();
@@ -1443,12 +1450,14 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
 
     /* Before conversation `id` is deleted outside ACP: rejects with an EngineError 'elsewhere' while it is open here, and
        otherwise has the running program close it (session/close, where it offers that), so that the program no longer
-       holds it as open. Resolves once the program answered, or at once with none running. */
+       holds it as open. Resolves once the program answered, or at once with none running, to { closedHere }: whether
+       it was open in the program running now and closed here, which may still count it as open for a while. */
     async releaseSaved(id) {
       const s = String(id || '');
       if (handles.has(s)) throw new EngineError('elsewhere', `It is open in ${NAME} here.`);
       const p = proc;
       if (p && !p.conn.closed && p.info && sessionCaps(p).close) await p.conn.request('session/close', { sessionId: s }).catch(() => {});
+      return { closedHere: !!p && !p.conn.closed && closedIn.get(s) === p };
     },
     /* Forgets conversation `id`, which the agent no longer keeps, as one its dialect deleted outside ACP: owns() and the
        listings kept for when no program runs no longer have it, and the session list is told. */
