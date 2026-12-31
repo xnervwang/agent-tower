@@ -30,6 +30,7 @@ const { sideLeftAsFound } = require('./editor-room');
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
 const AGY_STAND_IN = path.join(REPO, 'test', 'fake-agy.js');
+const CLAUDE_STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const SIDE_PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
 const MB = 1024 * 1024;
@@ -167,6 +168,32 @@ async function run(t) {
   const codexHome = path.join(standDir, 'codex-home');
   fs.mkdirSync(codexHome);
   const claudeLog = path.join(root, 'big-image-claude.jsonl');
+  /* The stand-in claude program's own folder, where it writes its transcript, whose records hold a message whole, its
+     image blocks with them (helper/claude-stand-in.js CLAUDE_STAND_IN_TRANSCRIPT). */
+  const claudeDir = path.join(standDir, 'claude-config');
+  /* The image blocks of the user records of every transcript there: the type and the bytes of each. */
+  const sentImages = () => {
+    const out = [];
+    const walk = (dir) => {
+      let names = [];
+      try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
+      for (const n of names) {
+        const p = path.join(dir, n.name);
+        if (n.isDirectory()) { walk(p); continue; }
+        if (!n.name.endsWith('.jsonl')) continue;
+        let text = '';
+        try { text = fs.readFileSync(p, 'utf8'); } catch (_) { continue; }
+        for (const line of text.split('\n')) {
+          let o = null;
+          try { o = JSON.parse(line); } catch (_) { continue; }
+          const content = o && o.type === 'user' && o.message && Array.isArray(o.message.content) ? o.message.content : [];
+          for (const b of content) if (b && b.type === 'image' && b.source && typeof b.source.data === 'string') out.push({ type: b.source.media_type, bytes: Buffer.byteLength(b.source.data, 'base64') });
+        }
+      }
+    };
+    walk(path.join(claudeDir, 'projects'));
+    return out;
+  };
   const clear = () => call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   const cardsOf = (f, n = 1) => until(async () => { const r = await f.evaluate(readCards).catch(() => null); return r && r.cards >= n && r.size[0] > 0 ? r : null; }, 30000, 300);
   /* The card's picture made smaller as the page's agent's program makes it: no larger than `bytes`, its longest side `side`. */
@@ -181,7 +208,8 @@ async function run(t) {
   };
   const made = [];
   try {
-    await k.standIn('Stand-in big image', '', claudeLog);
+    await k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in big image', program: process.execPath, args: [CLAUDE_STAND_IN],
+      env: { CLAUDE_STAND_IN_LOG: claudeLog, CLAUDE_STAND_IN_PROFILE: '', CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_CONFIG_DIR: claudeDir } }]);
     await k.setting('agentTower.chat.codex.channels', [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(standDir, 'codex.jsonl'), CODEX_HOME: codexHome } }]);
     await k.setting('agentTower.chat.antigravity.channels', [{ name: 'Stand-in', program: process.execPath, args: [AGY_STAND_IN], env: { FAKE_AGY_LOG: path.join(standDir, 'agy.jsonl') } }]);
     await k.setting('files.simpleDialog.enable', true);
@@ -225,22 +253,10 @@ async function run(t) {
         const asked = await pick();
         const three = asked ? await cardsOf(f) || await f.evaluate(readCards).catch(() => null) : null;
         check(asked && fits(three, p), say(`the picture's file of ${fileBytes} bytes picked with Attach file goes in the same way`), { asked, three });
-        const before = fs.existsSync(claudeLog) ? fs.readFileSync(claudeLog, 'utf8').length : 0;
         await f.fill('#input', 'What is in this picture?');
         await f.press('#input', 'Enter');
-        const got = await until(() => {
-          let text = '';
-          try { text = fs.readFileSync(claudeLog, 'utf8').slice(before); } catch (_) { return null; }
-          for (const line of text.split('\n')) {
-            let o = null;
-            try { o = JSON.parse(line); } catch (_) { continue; }
-            const content = o && o.received && o.received.message && Array.isArray(o.received.message.content) ? o.received.message.content : [];
-            const block = content.find((b) => b && b.type === 'image' && b.source && typeof b.source.data === 'string');
-            if (block) return { type: block.source.media_type, bytes: Buffer.byteLength(block.source.data, 'base64') };
-          }
-          return null;
-        }, 30000, 300);
-        check(!!got && got.bytes > 0 && got.bytes <= 5 * MB, say('the message sent with it gives the program an image block of no more than 5 MB'), got);
+        const got = await until(() => { const x = sentImages(); return x.length ? x : null; }, 30000, 300);
+        check(!!got && got.length === 1 && got[0].bytes > 0 && got[0].bytes <= 5 * MB, say('the message sent with it gives the program an image block of no more than 5 MB'), got);
       }
     }
 
@@ -248,9 +264,12 @@ async function run(t) {
     const where = await ext('return api.test.sidebar();').catch(() => null);
     const part = where && SIDE_PARTS[where.viewId];
     if (check(!!part, 'big image: the chat pages have a sidebar view', where)) {
+      /* As lib/dragdrop-probe.js reaches it: a conversation opened in the side bar shows the view, and once it is
+         closed the view's empty page is the home page. */
       await k.setting('agentTower.chat.engine', 'opencode');
+      await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
+      await until(async () => ((await ext('return api.test.sidebar();').catch(() => null)) || {}).current || null, 20000);
       await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
-      await call('return vscode.commands.executeCommand("agentTower.chat.sidebar.focus");').catch(() => {});
       const home = await frameIn(page, part, '#homeInput', until, 30000);
       if (check(!!home, 'big image: the side bar\'s empty view is its home page while New Conversation starts OpenCode')) {
         const oc = PAGES.find((x) => x.agent === 'OpenCode');
