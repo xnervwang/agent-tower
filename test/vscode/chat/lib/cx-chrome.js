@@ -130,7 +130,9 @@ function readCodexMenu() {
 
 function readLocalHover() {
   const row = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((b) => (b.querySelector('.cx-pop-name') || {}).textContent === 'Local');
-  const tip = document.querySelector('.cx-tip[role=tooltip]');
+  /* The page has a tooltip box for its own controls and one for the log's and the titles it lends (codex-timeline.js):
+     the one shown. */
+  const tip = [...document.querySelectorAll('.cx-tip[role=tooltip]')].find((t) => !t.hidden) || document.querySelector('.cx-tip[role=tooltip]');
   const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
   const name = row && row.querySelector('.cx-pop-name');
   const nameMid = name ? name.getBoundingClientRect().top + name.getBoundingClientRect().height / 2 : null;

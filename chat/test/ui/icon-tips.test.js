@@ -28,7 +28,7 @@ function node(attrs, parent = null) {
     const m = /^(\w+)?(?:\[role="(\w+)"\])?\[title\]$/.exec(s);
     return !!m && n.getAttribute('title') !== null && (!m[1] || n.attrs.tag === m[1]) && (!m[2] || n.attrs.role === m[2]);
   });
-  n.closest = (sel) => { for (let x = n; x; x = x.parentNode) if (sel === '.monaco-editor' ? x.attrs.class === 'monaco-editor' : x.matches(sel)) return x; return null; };
+  n.closest = (sel) => { for (let x = n; x; x = x.parentNode) if (sel === '.monaco-editor, .goal-bar' ? ['monaco-editor', 'goal-bar'].includes(x.attrs.class) : x.matches(sel)) return x; return null; };
   n.matches = matches;
   return n;
 }
@@ -48,6 +48,8 @@ test('a Codex page draws the tip of a button named only by its title, and gives 
   const code = node({ class: 'monaco-editor' });
   const inEditor = node({ tag: 'button', title: 'Fold' }, code);
   const empty = node({ tag: 'button', title: '' });
+  const bar = node({ class: 'goal-bar' });
+  const clearGoal = node({ tag: 'button', title: 'Clear goal' }, bar);
   const own = node({ tag: 'div' });
   own.dataset.tip = 'Copy output';
   on.mouseover({ target: icon });
@@ -65,6 +67,8 @@ test('a Codex page draws the tip of a button named only by its title, and gives 
   assert.deepEqual([shown.pop(), inEditor.getAttribute('title')], ['hide', 'Fold'], 'a button in an editor keeps the browser\'s');
   on.mouseover({ target: empty });
   assert.equal(shown.pop(), 'hide', 'an empty title shows nothing');
+  on.mouseover({ target: clearGoal });
+  assert.deepEqual([shown.pop(), clearGoal.getAttribute('title')], ['hide', 'Clear goal'], 'the goal bar\'s buttons are left to the hover box the page gives them');
 });
 
 test('the sidebar\'s home page and Codex Settings draw the tips of their buttons named only by a title', () => {

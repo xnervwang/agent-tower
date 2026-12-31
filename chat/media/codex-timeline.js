@@ -3442,11 +3442,14 @@
       const below = at.bottom + gap;
       tipBox.style.top = `${mono ? (at.top - h - gap >= 6 ? above : below) : below + h > window.innerHeight - 6 ? above : below}px`;
     }
-    const hideTip = () => { if (tipBox) tipBox.hidden = true; };
+    /* A tip that goes takes its box out of the page, so that the page keeps no hidden box beside the one its own controls'
+       hovers use (codex-chrome.js). */
+    const hideTip = () => { if (tipBox) { tipBox.remove(); tipBox = null; } };
     /* A control the rest of the page names only with a title (a button, or a label standing for one, such as Send, Stop,
        a reply's Copy or a banner's Dismiss) lends it as its tip while the pointer is on it, as the browser does not show
        a webview's title in every VS Code; the title goes back when the pointer leaves, a new one the page set meanwhile
-       kept. One inside an editor keeps the browser's. */
+       kept. One inside an editor keeps the browser's, and the goal bar's buttons are left to the hover box codex-chrome.js
+       gives them as the pointer first comes onto them, which takes their titles. */
     const LENDS = 'button[title], [role="button"][title], label[title]';
     let lent = null;
     const giveBack = () => {
@@ -3458,7 +3461,7 @@
     const lend = (node) => {
       if (node === lent) { if (node.getAttribute('title')) { node.dataset.tip = node.getAttribute('title'); node.removeAttribute('title'); } return; }
       giveBack();
-      if (node.closest('.monaco-editor')) return;
+      if (node.closest('.monaco-editor, .goal-bar')) return;
       node.dataset.tip = node.getAttribute('title');
       node.removeAttribute('title');
       lent = node;
