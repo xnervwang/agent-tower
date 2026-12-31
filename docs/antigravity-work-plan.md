@@ -34,7 +34,7 @@ Agent Tower disables the plugin in Interface features mode and enables it again 
 
 If `agy` 1.6.2 or later lists `agent-work-plan` as off even though your [token mode](token-costs.md#choose-a-token-mode) and Antigravity settings allow it, Agent Tower treats the plugin as waiting for review. You see `Work plan plugin off in Antigravity` above the plan in each Antigravity conversation. Point to the row for review steps. Clicking it does nothing.
 
-Agent Tower installs `agent-work-plan` by copying it to `~/.gemini/config/plugins/agent-work-plan`. It leaves approval of the plugin's hooks to you. In `agy` 1.6.2 or later, `/plugin` shows a plugin's hooks and the commands they run before you install the plugin or enable one waiting for review. Plugins with the `needs review` badge stay off until you review them.
+Agent Tower installs `agent-work-plan` by copying it to `~/.gemini/config/plugins/agent-work-plan`. You approve its hooks yourself. In `agy` 1.6.2 or later, `/plugin` shows a plugin's hooks and the commands they run before you install or enable it, and a plugin marked `needs review` stays off until you do.
 
 Once per VS Code window, Agent Tower shows the warning `Antigravity is keeping the work plan plugin off. Until agy loads it, Antigravity conversations have no work plan and cannot be supervisors. Review the hook commands for agent-work-plan in agy's /plugin menu or in the Antigravity app.`
 
@@ -44,7 +44,7 @@ Once per VS Code window, Agent Tower shows the warning `Antigravity is keeping t
 
 In the Antigravity app, open **Plugins**, then **Installed**. Choose **Enable** from the **⋮** menu beside `agent-work-plan`. Read the commands for the local shell hooks in the dialog and confirm.
 
-**Open Antigravity CLI** runs `agy` in a VS Code terminal with the program, arguments and environment variables from the first channel in `agentTower.chat.antigravity.channels`. Agent Tower runs `agy plugin list --json` on that channel once after it installs or updates the plugin and once when it first shows an Antigravity conversation's plan. It checks again when that terminal closes and once a minute while the plugin is waiting for review. The row goes away when `agy` lists the plugin as enabled.
+**Open Antigravity CLI** runs `agy` in a VS Code terminal with the program, arguments and environment variables from the first channel in `agentTower.chat.antigravity.channels`. To see whether the plugin is on, Agent Tower runs `agy plugin list --json` on that channel after it installs or updates the plugin, when it first shows an Antigravity conversation's plan, when that terminal closes, and once a minute while the plugin waits for review. The row goes away when `agy` lists the plugin as enabled.
 
 ## Supervisors and skills
 
