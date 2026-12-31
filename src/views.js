@@ -956,12 +956,12 @@ function create(host, opts = {}) {
   let alarms = null;
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
     systemNotices: noticePages,
-    /* What a pass of the automatic archiving and deleting did, told once on this machine (tellSwept above). */
-    swept: (data) => needs.announce('swept', data),
     depCounts: (sourceId, sessionId) => (depGraph ? depGraph.countsOf(sourceId, sessionId) : null),
     alarmed: (sourceId, sessionId) => !!alarms && alarms.has(sourceId, sessionId) === true,
     alarmWords: (sourceId, sessionId) => (alarms && typeof alarms.wordsOf === 'function' ? alarms.wordsOf(sourceId, sessionId) : ''),
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
+    /* What a pass of the automatic archiving and deleting did, told once on this machine (tellSwept above). */
+    swept: (data) => needs.announce('swept', data),
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
     newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : ''),
     /* The chat pages' look for the agents' programs, as a menu of the agents opens (src/host.js newAgent.onDidWantAgents). */
