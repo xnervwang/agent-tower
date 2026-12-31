@@ -23,14 +23,14 @@
  *               mapAction { key, action, ok }, scheduling { on, asks },
  *               taskAnswered { id, ok }, view { focus,
  *               pin, toggle, sub }, userColor { color }, width { px }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
- *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
+ *               supervisors { keys }, note { text }, earlier { ok, error }, rewindOlder { seq, ok, prompts, from, error }, meterInfo { plan }, parent { parent: { id, title },
  *               open }; each carries the extension
  *               host's `now`.
  * Messages out: ready { tz }, send { text, images?, documents?, files?, ranges?, selections?, context? }, abort, permission
  *               { requestId, decision, message? }, question { requestId, action, values }, viewDiff, setModel,
  *               setOption, reloadModels, connectProvider, copy,
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
- *               { itemId, mode? }, forkFrom { itemId, code? }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name }, copyCwd,
+ *               { itemId, mode? }, rewindOlder { seq, from }, forkFrom { itemId, code? }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name }, copyCwd,
  *               background, stopWork { key },
  *               mapAction { key, action }, scheduleTask, taskAnswer { id, revision, answer },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
@@ -4672,6 +4672,25 @@
   if (CXK) PAGE_PARTS.push(CXK);
   /* An OpenCode page's Review changes in its header (opencode-changes.js). */
   const OCC = AGENT === 'OpenCode' && window.OpenCodeChanges ? window.OpenCodeChanges.create({ api, el, tools: $('tools'), spacer: $('tools').querySelector('.spacer') }) : null;
+  /* Your messages before the view's, for the list of Rewind to before… of a Claude Code or OpenCode page
+     (rewind-list.js older): whether the view begins after the conversation's start, as the log's Show older messages
+     tells it, and a page of them, which the host reads without changing the view (chat-panel.js olderPrompts): a
+     promise of { prompts, from }, rejected when the host could not read them. Its answers come as 'rewindOlder'. */
+  const olderAsks = new Map();
+  let olderAskSeq = 0;
+  const hasOlder = () => !!(head && head.earlier === true && caps.earlier === true && !earlierAsk.none);
+  function readOlder(from) {
+    const seq = ++olderAskSeq;
+    api.postMessage({ type: 'rewindOlder', seq, from: from || null });
+    return new Promise((resolve, reject) => olderAsks.set(seq, { resolve, reject }));
+  }
+  function tookOlder(m) {
+    const w = olderAsks.get(m.seq);
+    if (!w) return;
+    olderAsks.delete(m.seq);
+    if (m.ok === false) w.reject(new Error(String(m.error || 'unknown')));
+    else w.resolve({ prompts: Array.isArray(m.prompts) ? m.prompts : [], from: m.from && typeof m.from === 'object' ? m.from : null });
+  }
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox and Plugins dialogs and auto
      mode cards (claude-extras.js). */
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
@@ -4680,7 +4699,7 @@
     userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at,
       wakeup: u.item.wakeup === true, origin: u.item.origin || '', sender: (u.item.sender && u.item.sender.kind) || '', sending: u.item.sending === true,
       hidden: u.item.hidden === true })),
-    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }),
+    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }), hasOlder, readOlder,
     /* /tasks, /model and /effort, /context and /skills, as the Claude Code panel opens them. */
     openTasks: () => openAfterPick(openMap),
     openModels: (page) => {
@@ -4735,7 +4754,7 @@
     userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at,
       wakeup: u.item.wakeup === true, origin: u.item.origin || '', sender: (u.item.sender && u.item.sender.kind) || '', sending: u.item.sending === true,
       hidden: u.item.hidden === true })),
-    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }),
+    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }), hasOlder, readOlder,
     before: () => { closeMenu(); if (EX && EX.dialogOpen()) EX.close(); } }) : null;
   /* The side question box (media/side-question.js), on a page whose program answers side questions (CAPS, from the
      body's data-caps; caps.sideQuestion once the caps message has come). */
@@ -21482,6 +21501,7 @@
   function takeMessage(m) {
     if (typeof m.now === 'number') skew = m.now - Date.now();
     if (m.type === 'pictures') { keepPictures(m.pictures); return; }
+    if (m.type === 'rewindOlder') { tookOlder(m); return; }
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
     if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
@@ -21571,6 +21591,11 @@
         scheduleSide();
         const at = reading && nodes.get(drop ? P.droppedId(reading.id, drop) : P.shiftedId(reading.id, shift));
         const back = !at && firstDraw ? savedPlace() : null;
+        /* A list of Rewind to before… open over the page names its rows by the view's ids, which have moved: it is
+           drawn again from the rows and the head as they are now, its current row kept (rewind-list.js refresh), as
+           the panel's list follows the conversation's messages. */
+        if (CL && typeof CL.refreshRewind === 'function') CL.refreshRewind();
+        if (REW) REW.refresh();
         /* The date lines and Focus view's marks change the rows' heights, so they are drawn now rather than a frame
            later, when nothing would keep the row in place. */
         if (at || back) renderSide();
