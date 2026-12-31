@@ -134,16 +134,23 @@ async function run(t) {
       await w.ext('return api.test.send(arg.id, arg.text);', { id: lead.id, text: `run ${openCommand(process.execPath, script, args, message)}` });
       return until(async () => { const r = (await said()).slice(before).find((x) => /\b(Opened|Not done)\b/.test(x)); return r || null; }, 120000, 1000);
     };
-    const bottom = async () => { if (leadPage) await leadPage.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = l.scrollHeight; }).catch(() => {}); await w.page.mouse.move(2, 300); };
+    /* The reply at the bottom of the log, with no notification over it (the agy version warning, say). */
+    const bottom = async () => {
+      await w.call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => false);
+      if (leadPage) await leadPage.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = l.scrollHeight; }).catch(() => {});
+      await w.page.mouse.move(2, 300);
+    };
 
     // AT3. --open --temp: written as any request, turned down by the host with the reason, nothing started.
     const prompted = agy.prompts(log).length;
+    /* The prompts agy was given since, but for the supervisor's own command, which holds the message too. */
+    const given = () => agy.prompts(log).slice(prompted).filter((p) => !p.includes('steward-relay.js'));
     const temp = await ask(['--open', folder, '--temp'], TEMP_MESSAGE);
     check(!!temp && temp.includes(REFUSED), `${NAME}: steward-relay.js --open --temp prints the host's reason after Not done: agy ${OLD} cannot delete a temporary conversation`, temp || await said());
     const tempLogged = await until(() => (new RegExp(`confirm request open from ${leadKey}: confirmed`).test(hostLogText(prof.base)) ? true : null), 30000, 1000);
     check(!!tempLogged, `${NAME}: the script wrote the request, which the host confirmed from the supervisor's own call before it turned it down`,
       hostLogText(prof.base).split('\n').filter((l) => l.includes('confirm request') || l.includes('supervisor request')).slice(-6));
-    check(!agy.prompts(log).slice(prompted).some((p) => p.includes(TEMP_MESSAGE)), `${NAME}: no conversation was given the first message: nothing was started`, agy.prompts(log).slice(prompted));
+    check(!given().some((p) => p.includes(TEMP_MESSAGE)), `${NAME}: no conversation was given the first message: nothing was started`, given());
     await bottom();
     await shot('antigravity-temp-open-01-refused', { on: w.page, part: EDITOR, features: ['antigravity-temp-open'],
       expect: `The Antigravity conversation "${LEAD}" in front in the editor: under your message, a run_command row whose command runs steward-relay.js --open <folder> --temp with the message "${TEMP_MESSAGE}", and the reply "${REFUSED}". Not: "Opened", or an error notice.` });
@@ -154,8 +161,8 @@ async function run(t) {
       `${NAME}: an ordinary --open with that agy opens a new Antigravity conversation`, ordinary || await said());
     const newKey = /Its key: antigravity:([^\s]+)/.exec(ordinary || '');
     if (newKey) made.push(newKey[1].replace(/\.$/, ''));
-    const got = await until(() => agy.prompts(log).slice(prompted).find((p) => p.includes(ORDINARY_MESSAGE)) || null, 60000, 500);
-    check(!!got, `${NAME}: and the new conversation is given its first message`, agy.prompts(log).slice(prompted));
+    const got = await until(() => given().find((p) => p.includes(ORDINARY_MESSAGE)) || null, 60000, 500);
+    check(!!got, `${NAME}: and the new conversation is given its first message`, given());
     await bottom();
     await shot('antigravity-temp-open-02-ordinary', { on: w.page, part: EDITOR, features: ['antigravity-temp-open'],
       expect: `The Antigravity conversation "${LEAD}" in front in the editor: after the refusal, a second run_command row running steward-relay.js --open <folder> without --temp, and the reply starting "Opened: a new conversation was started and its first message sent." with "Its key: antigravity:<id>". Not: "Not done", or an error notice.` });
