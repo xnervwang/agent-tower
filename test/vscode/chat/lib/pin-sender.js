@@ -161,18 +161,18 @@ async function run(t) {
     await theme(DARK);
 
     const pages = [
-      { engine: 'claude', agent: 'Claude Code', shot: 'claude',
+      { engine: 'claude', agent: 'Claude Code', dark: (o) => shot('pin-sender-01-claude-dark', o),
         open: async () => { const c = await t3.open(t, 'pin-sender'); return c ? { id: c.id, done: () => c.close() } : null; } },
-      { engine: 'opencode', agent: 'OpenCode', shot: 'opencode',
+      { engine: 'opencode', agent: 'OpenCode', dark: (o) => shot('pin-sender-01-opencode-dark', o),
         open: async () => { const id = await newOpenCode(); return id ? { id, done: () => closeChat(id) } : null; } },
-      { engine: 'codex', agent: 'Codex', shot: 'codex',
+      { engine: 'codex', agent: 'Codex', dark: (o) => shot('pin-sender-01-codex-dark', o),
         open: async () => {
           const known = (await chatTabs()).map((x) => x.id);
           const got = await cx.codexPage(t, {}, 'Pin sender stand-in');
           const id = ((await chatTabs()).find((x) => !known.includes(x.id)) || {}).id || '';
           return got ? { id, done: async () => { if (id) await closeChat(id); await cx.dropStandIn(call); } } : null;
         } },
-      { engine: 'antigravity', agent: 'Antigravity', shot: 'antigravity',
+      { engine: 'antigravity', agent: 'Antigravity', dark: (o) => shot('pin-sender-01-antigravity-dark', o),
         open: async () => {
           await k.channel({});
           const o = await k.open();
@@ -219,7 +219,7 @@ async function run(t) {
           at("the mark in the row's colours at the left of the line, the line and the words in from it, as on the row"), { pin: pp, row: pr });
         check(!!pp && !!pr.time && pp.time === pr.time && !pp.timeBefore, at('the time on that line, as on the row, and not again before the words'), { pin: pp, row: pr });
         await away();
-        await shot(`pin-sender-01-${p.shot}-dark`, { features: ['pin sender'], part: EDITOR,
+        await p.dark({ features: ['pin sender'], part: EDITOR,
           expect: `A ${p.agent} chat tab in Dark Modern, scrolled so that a message from another conversation has just gone above the top of the log. Pinned over the top of the log is its copy: on its first line a small round mark with a white "R" in the sender's colour at the left, then "${DESK}" in bold link colour and the time in small grey; under that line, in from the mark as the line is, two lines of "The release notes are drafted and the changelog is merged. Read the upgrade section…" cut at the end of the second line. The copy has a faint grey fill and a bar on its left in the mark's colour; nothing of the rows under it shows through. Below it the reply's paragraphs ("Step … of reply 2: …"). Not: a copy with only the time and the words, no name; the name or the mark cut off or overlapping the words.` });
         if (p.engine === 'claude') {
           await theme(LIGHT);
