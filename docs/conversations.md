@@ -367,7 +367,7 @@ By default, the list archives a conversation after 14 days without a message. Wh
 
 You see one block in `Account & usage` for each agent that reports account and usage information, in the order Claude Code, Codex, Antigravity, OpenCode. The section is hidden when no agent reports it.
 
-![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex and OpenCode](../images/shots/account-usage.png)
+![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex, Antigravity and OpenCode](../images/shots/account-usage.png)
 
 Each block starts with the agent's outlined letter icon, as on the **New** bar, its name and up to three links. Next come labels and their values, then up to four usage bars, each with its percentage. Bars turn orange at 80%. Claude Code's bars instead turn amber at the warning level Claude Code reports and red at the limit. Codex's `Monthly spend` bar turns amber at 70% of the limit and red once the model provider reports it reached. Antigravity's bars show the percentage of the limit remaining, using amber for the last 20% and red when none remains. Once they turn amber or red, they stay visible under the folded section header.
 
