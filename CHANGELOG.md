@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- In **Scheduled tasks**, a row's icon buttons, arrow and unseen-results count (such as 99+) now show hover text. Greyed-out buttons explain why they're unavailable, including when the scheduler paused a task, approval is pending or a one-time task has finished. Hover text also appears on Codex conversation pages, the sidebar's new-conversation page and session history's **Archive**/**Unarchive** buttons, and in the plan tab's find bar, **Conversations** search, **Supervisor**, **Codex Settings** and **Global Conversations** (group arrows say **Collapse** or **Expand**). Previously, some VS Code setups showed nothing on hover, greyed-out **Run now** or **Pause** said only "not for this task now", and archive buttons showed row details. See [**Run, pause, edit and delete**](docs/scheduled-tasks-manage.md#run-pause-edit-and-delete).
+
 ## 2.29.3 - 2026-12-31
 
 ### Fixes

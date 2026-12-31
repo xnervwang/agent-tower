@@ -87,10 +87,11 @@ async function run(t) {
     const greyTip = await k.tip(f, task.id, 'edit');
     check(!!greyTip && greyTip.text === `Edit: ${LOCKED}` && greyTip.inside && greyTip.off,
       `${NAME}: with the pointer on the greyed-out Edit, the page shows why it cannot be used, inside the view and off the button`, greyTip);
-    await shot('scheduled-host-02-tip-greyed', { on: w.page, features: ['scheduled-tasks'], part: PANEL,
+    await shot('scheduled-host-02-tip-greyed', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab: the task "Host check" with its greyed-out buttons shown at its right, and by the pencil (Edit) a small box in VS Code\'s '
         + `hover colours with a thin border that says "Edit: ${LOCKED}", wrapped if it needs to, inside the view and not covering the button.` });
     await k.away();
+    await k.toastsAway();
     await shot('scheduled-host-01-stopped', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, the view across it: a yellow-edged box "The background conversations are stopped (Stop Background Conversations), so no task runs '
         + 'and the list cannot be read. The background process starts again when you open a conversation." over the task "Host check", Pause All greyed out. Nothing is cut '

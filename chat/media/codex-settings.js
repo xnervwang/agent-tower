@@ -1166,8 +1166,9 @@
       tipBox.textContent = node.dataset.tip;
       tipBox.hidden = false;
       const at = node.getBoundingClientRect(), w = tipBox.offsetWidth, h = tipBox.offsetHeight;
-      tipBox.style.left = `${Math.round(Math.max(6, Math.min(at.left + at.width / 2 - w / 2, win.innerWidth - w - 6)))}px`;
-      tipBox.style.top = `${Math.round(at.bottom + 6 + h <= win.innerHeight - 6 ? at.bottom + 6 : Math.max(6, at.top - h - 6))}px`;
+      const pageW = doc.documentElement.clientWidth, pageH = doc.documentElement.clientHeight;
+      tipBox.style.left = `${Math.round(Math.max(6, Math.min(at.left + at.width / 2 - w / 2, pageW - w - 6)))}px`;
+      tipBox.style.top = `${Math.round(at.bottom + 6 + h <= pageH - 6 ? at.bottom + 6 : Math.max(6, at.top - h - 6))}px`;
     });
     doc.addEventListener('mouseleave', giveBack);
     doc.addEventListener('mousedown', giveBack, true);

@@ -75,7 +75,7 @@ test('the sidebar\'s home page and Codex Settings draw the tips of their buttons
     'each lends its title while the pointer is on it');
   const SET = read('media', 'codex-settings.js');
   assert.match(SET, /closest\('button\[title\], \[role="button"\]\[title\], label\[title\], \[data-tip\]'\)/, 'Codex Settings finds a control named by its title');
-  assert.match(read('media', 'codex-settings.css'), /\.cs-tip \{\n  position: fixed;[\s\S]*border-radius: 16px;/, 'and draws it in Codex\'s tooltip box');
+  assert.match(read('media', 'codex-settings.css'), /\.cs-tip \{\n  position: fixed;[\s\S]*border-radius: 6px;/, 'and draws it in the colours of Codex\'s tooltip');
 });
 
 test('the plan\'s tab draws its find bar\'s and comments\' tips as the chat page does; the history list\'s buttons name themselves', () => {

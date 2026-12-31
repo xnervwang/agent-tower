@@ -233,8 +233,8 @@ class PlanPreview {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${icons ? `<link rel="stylesheet" href="${icons}">\n` : ''}<link rel="stylesheet" href="${media('palette.css')}">
 ${pageFiles.chatParts('style').map((e) => `<link rel="stylesheet" href="${media(e[1])}">`).join('\n')}
-<link rel="stylesheet" href="${media('plan-preview.css')}">
 <link rel="stylesheet" href="${media('claude-page-tip.css')}">
+<link rel="stylesheet" href="${media('plan-preview.css')}">
 ${look.fonts}</head>
 <body class="plan-preview" data-look="panel"${look.body}>
 <div id="find" role="search" hidden>
