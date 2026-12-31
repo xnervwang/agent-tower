@@ -331,7 +331,7 @@ test('the page loads the sheet after the new look\'s sheets and the script befor
     'nothing between them but the sheet that caps the command box, which sets no property this one sets on the same element');
   assert.ok(at('command-lines.js') >= 0 && at('command-lines.js') < at('chat.js'));
   const lines = PAGE.split('\n');
-  const fill = lines.findIndex((l) => /window\.CommandLines\.fill\(entry\.what, AGENT !== 'Claude Code' && window\.CommandOdd \? window\.CommandOdd\.visible\(inFolder\(lines\.what\)\) : inFolder\(lines\.what\)\)/.test(l));
+  const fill = lines.findIndex((l) => /window\.CommandLines\.fill\(entry\.what, commandShown\(inFolder\(lines\.what\)\)\)/.test(l));
   assert.ok(fill > 0, 'chat.js fills the box with the command');
   assert.match(lines[fill], /if \(lines\.mono && window\.CommandLines\) window\.CommandLines\.fill/);
   assert.match(lines[fill + 1], /else entry\.what\.textContent = inFolder\(lines\.what\);/);

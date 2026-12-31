@@ -250,7 +250,7 @@ test('a Codex, OpenCode or Antigravity page writes a command\'s hidden character
   assert.equal(commandShown('Claude Code')(command), command, 'as the Claude Code panel shows a call\'s command and its card\'s zero width and control characters');
   /* The card, the shell call's row and its hover, its input's box (shownInput, which the box, its fold and its one-row
      test take), and an answered request's line all go through it. */
-  assert.match(PAGE, /window\.CommandLines\.fill\(entry\.what, AGENT !== 'Claude Code' && window\.CommandOdd \? window\.CommandOdd\.visible\(inFolder\(lines\.what\)\) : inFolder\(lines\.what\)\);/);
+  assert.match(PAGE, /window\.CommandLines\.fill\(entry\.what, commandShown\(inFolder\(lines\.what\)\)\);/);
   assert.match(PAGE, /put\(entry\.summary, \(ccShell \? commandShown : String\)\(parts \? parts\.name \+ parts\.rest : said\)\);/);
   assert.match(PAGE, /const tip = \(ccShell \? commandShown : String\)\(item\.summary \|\| ''\);/);
   assert.match(PAGE, /entry\.inputText = P\.inputText\(raw\);\n(?:\s*\/\*.*\*\/\n)?\s*if \(entry\.item && P\.isShell\(entry\.item\.name\)\) entry\.inputText = commandShown\(entry\.inputText\);/);
@@ -296,7 +296,7 @@ test('the rules reach every page, including a Codex page\'s request card and she
   assert.equal(at('command-odd.css'), at('command-lines.css') + 1, 'right after the sheet of the box it marks');
   assert.equal(at('command-odd.js'), at('command-lines.js') - 1, 'right before the script that uses it');
   assert.equal(ORDER.filter((f) => f === 'command-odd.js' || f === 'command-odd.css').length, 2);
-  const line = PAGE.split('\n').find((l) => /window\.CommandLines\.fill\(entry\.what, AGENT !== 'Claude Code' && window\.CommandOdd \? window\.CommandOdd\.visible\(inFolder\(lines\.what\)\) : inFolder\(lines\.what\)\);/.test(l));
+  const line = PAGE.split('\n').find((l) => /window\.CommandLines\.fill\(entry\.what, commandShown\(inFolder\(lines\.what\)\)\);/.test(l));
   assert.ok(line, 'chat.js fills the box with the command, its hidden characters written by their code');
   assert.match(line, /if \(lines\.mono && window\.CommandLines\)/);
   /* The card's words are heard as the rest of the card: the log the cards are in is the page's live region. */
