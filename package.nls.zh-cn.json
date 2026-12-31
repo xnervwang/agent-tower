@@ -9,7 +9,7 @@
   "agentTower.chat.replyStreaming.paragraphs": "按段，和 Claude Code 面板一样：第一段边写边显示，之后每段等它后面的空行出现才显示，列表几项几项地出。回复一停下就把剩下的全部显示出来。",
   "agentTower.chat.replyStreaming.lines": "按行：一行写完才显示，一行写了 1 秒还没写完就先显示已写的部分。回复一停下就把剩下的全部显示出来。",
   "agentTower.chat.replyStreaming.asItArrives": "逐字：回复每来一段就显示一段。",
-  "agentTower.chat.resumeInterruptedTurns.description": "打开后，对话被 Agent Tower 更新或机器重启打断时，如果这一轮还没答完，或者还有命令或子 agent 在后台跑，Agent Tower 的后台进程会给这个对话发条通知，让它先看看自己留下的命令里哪些在中断期间跑完了，再继续原来的任务。对话要是本来就闲着，或是停下时在等你批准权限或回答问题，就不会收到通知；停下后已经自己接着跑了，或者有主管带着，也不会收到。默认关着，因为你可能是故意让对话停下来的，发通知会让它又跑起来。这项设置只在 `#agentTower.chat.runInBackground#` 开着时起作用，所有工作区都用你在用户设置里选的值。",
+  "agentTower.chat.resumeInterruptedTurns.description": "对话被 Agent Tower 更新或机器重启打断时，如果这一轮还没答完，或者还有命令或子 agent 在后台跑，Agent Tower 的后台进程会给这个对话发条通知，让它先看看自己留下的命令里哪些在中断期间跑完了，再继续原来的任务。对话要是本来就闲着，或是停下时在等你批准权限或回答问题，就不会收到通知；停下后已经自己接着跑了，或者有主管带着，也不会收到。默认开着；如果你会故意让对话停下，不想让它收到通知后又跑起来，可以关掉。这项设置只在 `#agentTower.chat.runInBackground#` 开着时起作用，所有工作区都用你在用户设置里选的值。",
   "agentTower.chat.scheduledTasksRemoveOneTimeAfterDays.description": "一次性定时任务运行过或错过之后，在定时任务视图里留几天，可以填 0 到 3650。到期后，就算一个 VS Code 窗口都没开，Agent Tower 的后台进程也会把这个任务连同它的运行记录删掉。任务发过消息的已有对话不动，点 **Delete** 也不动。任务新开的普通对话不动，也不归档，点 **Delete** 却会归档。任务开的临时对话会被删掉，点 **Delete** 也会删。只有一次性任务会这样删：周期任务不会，还没到点、在等你批准或已暂停的一次性任务也不会。设成 `0` 就一直留着，直到你自己删。",
   "agentTower.supervisors.noticeBatchMinutes.description": "主管的常规变化通知（例如对话回完一轮、后台作业结束）按 N 分钟合成一条，N 取 0 到 60。主管距上次收到通知还不满 N 分钟，就等满了再把攒下的一起发，否则立刻发。`0` 表示不攒，有变化就发。"
 }

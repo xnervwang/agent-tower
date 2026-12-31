@@ -349,9 +349,9 @@
       zh: ['更新或重启停掉了哪些对话，主管下一轮开头就会看到。'],
       'zh-tw': ['更新或重新開機停掉了哪些對話，主管下一輪開頭就會看到。'] }),
     tip('resume-stopped-turns', 'background.md#resume-stopped-turns', ['runInBackground'], {
-      en: ['Agents can get a notice to resume after an update or restart.'],
-      zh: ['对话被更新或重启打断后，Agent Tower 可以发条通知请它接着做。'],
-      'zh-tw': ['對話被更新或重新開機打斷後，Agent Tower 可以傳個通知請它繼續做。'] }),
+      en: ['Agents get a notice to resume after an update or restart.'],
+      zh: ['对话被更新或重启打断后，Agent Tower 会发条通知请它接着做。'],
+      'zh-tw': ['對話被更新或重新開機打斷後，Agent Tower 會傳個通知請它繼續做。'] }),
     tip('temporary-button', 'temporary-conversations.md#from-the-editor-title-bar', ['tabBarButton'], {
       en: ['Each editor\'s hourglass button starts a temporary conversation.'],
       zh: ['每个编辑器右上角还有沙漏按钮，点一下就开一个临时对话。'],

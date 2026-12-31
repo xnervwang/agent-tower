@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- `agentTower.chat.resumeInterruptedTurns` is now on by default, so a conversation that an Agent Tower update or a machine restart interrupts gets a notice asking its agent to continue, unless a supervisor leads it. Turn the setting off if you'd rather resume stopped conversations yourself: [**Resume stopped turns**](docs/background.md#resume-stopped-turns).
+
 ## 2.29.0 - 2026-12-30
 
 ### New

@@ -2776,7 +2776,7 @@
         },
         "agentTower.chat.resumeInterruptedTurns": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "scope": "application",
           "markdownDescription": "%agentTower.chat.resumeInterruptedTurns.description%"
         },
