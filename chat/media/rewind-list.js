@@ -66,9 +66,9 @@
    *
    * With `older` ({ read(from) }), your messages before the view's are there to read, and Show older messages follows
    * the list, as the panel has it: pressed, it says Loading older messages… and reads a page at a time (`read`
-   * resolves to { prompts, from }, `prompts` the messages of a page as `list` has them, `from` where the next page
-   * begins, null at the conversation's start; `from` null for the first page) until a page has one of them or none are
-   * left, then adds them under the others. The current row moves to the first of them unless it moved while they were
+   * resolves to { prompts, from }, `prompts` the messages of a page as `list` has them, `from` what the next read
+   * goes on from, null at the conversation's start; `from` null for the first page) until a page has one of them or
+   * none are left, then adds them under the others. The current row moves to the first of them unless it moved while they were
    * read; once none are left the button goes, saying "No older messages to rewind to" when this read found none, and a
    * read that fails says "Couldn't load older messages. Try again." and leaves the button to try again. The arrows
    * pressed on the button move the current row as on the box.
@@ -129,7 +129,7 @@
       note.hidden = true;
       wrap.append(btn, note);
       parts.push(wrap);
-      /* Where the next page begins: undefined before the first, null once none are left. */
+      /* What the next read goes on from: undefined before the first, null once none are left. */
       let from;
       let busy = false;
       const say = (text) => { note.textContent = text; note.hidden = !text; };
