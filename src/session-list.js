@@ -268,12 +268,8 @@ function capsOf(source) {
     delete: del, ...(deleteWhy ? { deleteWhy } : {}), close: sources.get(a, 'close') === true, stop: sources.get(a, 'stop') === true, own };
 }
 
-/* Why `source`, which keeps temporary conversations (feature 'temporary'), cannot have one now: it cannot delete its
-   conversations now (capsOf deleteWhy), as with an agy before 1.5.19, and a temporary one would stay on disk once
-   closed. '' when it can, and for a source that keeps none. */
-function temporaryWhy(source) {
-  return sources.supports(source, 'temporary') ? capsOf(source).deleteWhy || '' : '';
-}
+/* Why `source`, which keeps temporary conversations, cannot have one now (src/sources.js temporaryWhy). */
+const temporaryWhy = sources.temporaryWhy;
 
 /* For a row whose source is no longer registered. */
 const NO_SOURCE = Object.freeze({ caps: { open: [], rename: false, delete: false, close: false, stop: false }, label: sources.labelOf(null), temp: false });
@@ -2762,5 +2758,5 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   return sessionList;
 }
 
-module.exports = { createSessionList, sessionOf, capsOf, temporaryWhy, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, SWEEP_TITLES, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY, HELD_MINUTES, heldLines,
+module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, SWEEP_TITLES, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY, HELD_MINUTES, heldLines,
   NEW_ORDER, byAgent, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, viewMark, IMPORT_AT };

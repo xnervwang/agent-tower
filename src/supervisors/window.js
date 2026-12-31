@@ -37,7 +37,6 @@ const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
 const brand = require('../../chat/src/brand');
 const engineRegistry = require('../engines/registry');
-const sessionList = require('../session-list');
 const openWorktree = require('./open-worktree');
 const { createLastTyped } = require('./typed');
 const windowEvents = require('./window-events');
@@ -318,8 +317,8 @@ function create(deps) {
       return { outcome: 'refused', reason: `${label}'s conversations here come from another extension, which cannot start one in another folder; open it without a worktree` };
     }
     /* A temporary one only from a source that can have one now: one whose agent's program cannot delete conversations
-       now, as an agy before 1.5.19, says why (src/session-list.js temporaryWhy), and nothing is started. */
-    const tempWhy = temp ? sessionList.temporaryWhy(source) : '';
+       now, as an agy before 1.5.19, says why (src/sources.js temporaryWhy), and nothing is started. */
+    const tempWhy = temp ? sources.temporaryWhy(source) : '';
     if (tempWhy) return { outcome: 'refused', reason: engineRegistry.noTemporary(label, tempWhy) };
     /* Everything is checked before the worktree is made (open-worktree.js prepare()); one whose conversation does not
        start is taken back. */

@@ -8,7 +8,7 @@
  * src/engines/registry.js deletesFrom): the place that starts it judges it by the program it runs there, before anything
  * starts. In a window (src/supervisors/window.js open), the Antigravity source says why it cannot delete now
  * (chat/src/host/engine-source.js sessionActions deleteWhy, from the window's own reading of agy at a listing,
- * deps.deleteRefusal) and src/session-list.js temporaryWhy() turns the open down with that reason; in the conversation
+ * deps.deleteRefusal) and src/sources.js temporaryWhy() turns the open down with that reason; in the conversation
  * host (src/agent-host/host-supervisors.js open), its module API's deleteRefusal() does. With a new enough agy the
  * conversation opens as temporary. A temporary Claude Code conversation, and an ordinary Antigravity one, open as before,
  * whatever the agy. Ids are made up.
@@ -28,7 +28,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const registry = require(path.join(root, 'src', 'engines', 'registry.js'));
   const { createResources } = require(path.join(root, 'src', 'resources.js'));
   const { createEngineSource, AGENTS } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
-  const refused = (why) => registry.noTemporary('Antigravity', why);
+  /* What the supervisor is told (src/engines/registry.js noTemporary), the words pinned. */
+  const refused = (why) => `Antigravity cannot start temporary conversations here (${why}), so nothing was started; `
+    + 'tell the user, and open an ordinary conversation only if they want one';
 
   eq([registry.deleteRefusal('antigravity', '1.5.18'), registry.deleteRefusal('antigravity', null), registry.deleteRefusal('antigravity', '1.5.19'),
     registry.deleteRefusal('claude', null)], [OLD, UNREAD, '', ''],

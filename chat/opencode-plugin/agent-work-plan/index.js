@@ -920,7 +920,7 @@ const SUPERVISE_TOOLS = [
       agent: { type: 'string', enum: OPEN_AGENTS, description: 'The agent of the new conversation; left out, your own.' },
       model: { type: 'string', description: 'The model to start with, as that agent names it: opus for Claude Code, a slug such as gpt-5.1-codex for Codex, <provider>/<model> for OpenCode. Left out, the agent\'s default.' },
       effort: { type: 'string', description: 'The effort to start with; only with a model, as the efforts depend on the model.' },
-      temp: { type: 'boolean', description: 'true for a temporary conversation, which the session list does not show and which is deleted a while after it is closed. Antigravity conversations cannot be temporary.' },
+      temp: { type: 'boolean', description: 'true for a temporary conversation, which the session list does not show and which is deleted a while after it is closed. An Antigravity one needs agy 1.5.19 or later where it starts, and is refused with the reason otherwise.' },
       tab: { type: 'boolean', description: 'true to open its tab behind the tab in front.' },
       show: { type: 'boolean', description: 'true to open its tab in front; not with tab.' },
       worktree: { type: 'string', description: 'The name of a new git worktree and branch for it to work in: 1 to 64 letters, digits, dots, underscores and dashes, starting with a letter or a digit. Left out, it works in the folder itself.' },

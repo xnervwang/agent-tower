@@ -20,7 +20,7 @@
  * Refused, with the reason pinned: a rename of an Antigravity conversation and a move to a conversation that is not a
  * Claude Code one. --open --temp opens a temporary Antigravity conversation while the window's agy deletes
  * conversations (1.5.19 on), and is refused with the reason while it does not: the script writes the request either
- * way, and the window, as src/supervisors/window.js does, asks the session list (temporaryWhy) before it starts one. Last, a
+ * way, and the window, as src/supervisors/window.js does, asks src/sources.js temporaryWhy() before it starts one. Last, a
  * Claude Code conversation that an Antigravity supervisor leads hands off to it, and the handoff reaches that
  * supervisor; so does an Antigravity conversation it leads, with the command its own plugin's steward.js gives it, run
  * as that command line, which starts the script with Agent Tower's Node launcher where plan_common.launcher() finds it
@@ -53,6 +53,7 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
   const confirmRequest = require(path.join(root, 'src', 'confirm-request.js'));
   const sessionList = require(path.join(root, 'src', 'session-list.js'));
   const engines = require(path.join(root, 'src', 'engines', 'registry.js'));
+  const sources = require(path.join(root, 'src', 'sources.js'));
   const { createSuperviseChecks } = require(path.join(root, 'chat', 'src', 'host', 'supervise.js'));
   const { createEngineSource, AGENTS } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
   const lf = (s) => String(s).replace(/\r\n/g, '\n');
@@ -147,7 +148,7 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
        session list's addTemporary(). */
     open: async (asker, dir, text, o) => {
       const p = keys.parse(asker), source = registry.get(p.sourceId);
-      const why = o.temp ? sessionList.temporaryWhy(source) : '';
+      const why = o.temp && typeof sources.temporaryWhy === 'function' ? sources.temporaryWhy(source) : '';
       if (why) return { outcome: 'refused', reason: engines.noTemporary(source.label, why) };
       const r = await source.runSessionAction('create', [], { where: 'tab', unshown: true });
       const sid = r.results[0].sessionId;
@@ -277,7 +278,8 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
       const before = { did: did.length, created: created.length };
       const old = await relay(['--open', folder, '--temp'], 'A one-off check.');
       eq([old.code, old.out, did.length - before.did, created.length - before.created],
-        [1, `Not done: ${engines.noTemporary('Antigravity', engines.deleteRefusal('antigravity', '1.5.18'))}`, 0, 0],
+        [1, 'Not done: Antigravity cannot start temporary conversations here (Antigravity CLI 1.5.18 cannot delete conversations; update it to '
+          + '1.5.19 or later), so nothing was started; tell the user, and open an ordinary conversation only if they want one', 0, 0],
         'with agy 1.5.18 there, the request is written and the window turns it down with the reason: no conversation is started, ordinary or not');
       await listed('1.5.19');
     }

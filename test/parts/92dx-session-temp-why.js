@@ -9,7 +9,7 @@
  * one could not be deleted once closed. Its rows offer no Make Temporary..., which does nothing when asked, and
  * addTemporary() (a supervisor's new conversation, src/supervisors/window.js) is refused with that reason. Once it can
  * delete, both are as for any other source; a source that keeps no temporary conversations is refused as before.
- * src/session-list.js temporaryWhy, canTemp, addTemporary.
+ * src/sources.js temporaryWhy; src/session-list.js canTemp, addTemporary.
  */
 const path = require('path');
 
@@ -39,13 +39,16 @@ module.exports = async ({ eq, tmp, root }) => {
     return { control, list, src };
   }
   const rowOf = (list) => list.model().sections.flatMap((s) => s.rows).find((r) => r.id === 'open-one');
+  /* The reason src/sources.js temporaryWhy gives for the source, which the list and src/supervisors/window.js go by. */
+  const S = require(path.join(root, 'src', 'sources.js'));
+  const whyOf = (src) => (typeof S.temporaryWhy === 'function' ? S.temporaryWhy(src) : 'no temporaryWhy');
 
   {
     const { control, list, src } = setup(WHY);
     await list.refresh();
     const r = rowOf(list);
     control.answer('Make "open-one" temporary?', 'Make Temporary');
-    eq([L.temporaryWhy(src), r && r.ctx.tempable, await list.act('makeTemp', ['["antigravity","open-one"]']), list.isTemporary('antigravity', 'open-one')],
+    eq([whyOf(src), r && r.ctx.tempable, await list.act('makeTemp', ['["antigravity","open-one"]']), list.isTemporary('antigravity', 'open-one')],
       [WHY, false, 'nothing', false], 'a conversation open here offers no Make Temporary..., and asking for it makes nothing temporary');
     eq([list.addTemporary('antigravity', 'brand-new', { by: 'supervisor' }), list.isTemporary('antigravity', 'brand-new')],
       [{ ok: false, reason: `Antigravity cannot start temporary conversations: ${WHY}` }, false], 'and a new one is not registered as temporary, with the reason');
@@ -55,7 +58,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const { control, list, src } = setup('');
     await list.refresh();
     const r = rowOf(list);
-    eq([L.temporaryWhy(src), r && r.ctx.tempable], ['', true], 'once it can delete, the row offers Make Temporary...');
+    eq([whyOf(src), r && r.ctx.tempable], ['', true], 'once it can delete, the row offers Make Temporary...');
     control.answer('Make "open-one" temporary?', 'Make Temporary');
     eq([await list.act('makeTemp', ['["antigravity","open-one"]']), list.isTemporary('antigravity', 'open-one'), list.addTemporary('antigravity', 'brand-new', { by: 'supervisor' }).ok],
       ['done', true, true], 'and it and a new one become temporary');
@@ -64,7 +67,7 @@ module.exports = async ({ eq, tmp, root }) => {
   {
     const { list, src } = setup(WHY, ['sessions']);
     await list.refresh();
-    eq([L.temporaryWhy(src), list.addTemporary('antigravity', 'brand-new', { by: 'supervisor' }).reason], ['', 'that agent has no temporary conversations'],
+    eq([whyOf(src), list.addTemporary('antigravity', 'brand-new', { by: 'supervisor' }).reason], ['', 'that agent has no temporary conversations'],
       'a source that keeps no temporary conversations is refused as before');
     list.dispose();
   }

@@ -48,8 +48,8 @@ fs.writeFileSync(w.seenFile, JSON.stringify(seen));
 
 module.exports = async ({ eq, tmp, root }) => {
   /* What a window with an agy before 1.5.19 answers a temporary Antigravity conversation (src/supervisors/window.js open). */
-  const AGY_TEMP_NO = require(path.join(root, 'src', 'engines', 'registry.js'))
-    .noTemporary('Antigravity', 'Antigravity CLI 1.5.18 cannot delete conversations; update it to 1.5.19 or later');
+  const AGY_TEMP_NO = 'Antigravity cannot start temporary conversations here (Antigravity CLI 1.5.18 cannot delete conversations; '
+    + 'update it to 1.5.19 or later), so nothing was started; tell the user, and open an ordinary conversation only if they want one';
   /* The Codex plugin's copy (build/copies.js), which has the agent's own plan_agent.js beside it. */
   const sup = require(path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'supervising.js'));
   const data = tmp('tool-actions-table');
