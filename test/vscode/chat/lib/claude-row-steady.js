@@ -38,7 +38,13 @@
  *              line grows its note and loses it again, and the queue, read on every frame while it shows, stays right
  *              under the line, clear of it, as far under its lower edge on every frame (chat.js keepQueuedLast puts
  *              the line over the queue, as the Claude Code panel draws its spinner row over the prompts it holds)
- * The channel setting is put back as it was, and the tabs close.
+ * The Claude Code page starts in Manual: agentTower.chat.claude.initialPermissionMode is set to manual for the step.
+ * While that setting is empty a new conversation starts in the mode used last (chat/src/host/claude-settings.js), which
+ * an earlier step may leave at Auto; the stand-in's program here does not run auto mode, so the picker offers Auto only
+ * while it is the mode (src/engines/claude/conversation.js options()), and the mode the page started in could not be
+ * picked again once another was.
+ * The channel setting, that setting and the mode used last (the window tests' handle api.test.claudeLastMode) are put
+ * back as they were, and the tabs close.
  */
 const fs = require('fs');
 const os = require('os');
@@ -46,9 +52,12 @@ const path = require('path');
 const common = require('./t3-replies-common');
 const OC = require('./opencode-turns');
 const { readRow, moved } = require('./claude-subview-first');
+const { CHAT } = require('./window');
 const TURN = require('../helper/stand-in-turns/claude-page-steady');
 
 const EDITOR = '#workbench\\.parts\\.editor';
+/* The window's setting for the mode a new Claude Code conversation starts in, under agentTower.chat. */
+const START_MODE = 'claude.initialPermissionMode';
 
 /* In the page: the modes the picker offers, the one shown, and the boxes of the mode pill and the send button; the room
    kept beside the pill and its left margin; and `lead`, the part shown last before the send group, with the space
@@ -85,8 +94,9 @@ function pickMode(v) {
   return sel.value === v;
 }
 
-/* The mode checks on page `f`, which `what` names in the messages. */
-async function modes(t, f, what) {
+/* The mode checks on page `f`, which `what` names in the messages; `start`, when given, is the mode the page must
+   start in. */
+async function modes(t, f, what, start = '') {
   const { check, until } = t;
   const settle = () => f.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   /* Reads the row and the picker once two readings a frame apart agree and mode `v` is shown. */
@@ -105,6 +115,7 @@ async function modes(t, f, what) {
   };
   const ready = await until(async () => { const m = await f.evaluate(modeState).catch(() => null); return m && m.values.length > 1 && m.pick ? m : null; }, 30000);
   if (!check(!!ready, `${what}: the mode picker shows more than one mode`, ready)) return;
+  if (start && !check(ready.value === start, `${what}: the page starts in the mode the step gives new conversations, ${start}`, ready)) return;
   const startedIn = ready.value;
   const first = await read(startedIn);
   if (!check(!!first, `${what}: the row is read with the mode "${ready.words}"`)) return;
@@ -423,8 +434,25 @@ async function channel(t, c, channels, two) {
   check(!back.length, `Claude Code: no other part of the row moves as the picker goes (${back.join(', ') || 'none'})`, { before: withIt && withIt.parts, now: after && after.parts });
 }
 
-/* t: { page, call, check, shot, until, sleep, folder, root } */
+/* t: { page, call, check, shot, until, sleep, folder, root }. Runs the step with the Claude Code page starting in Manual
+   (see the file's header comment), and puts the setting and the mode used last back as they were. */
 async function run(t) {
+  const { call } = t;
+  const ext = (body, arg) => call(`${CHAT} ${body}`, arg);
+  const startWas = await call(`return vscode.workspace.getConfiguration("agentTower.chat").inspect("${START_MODE}").globalValue;`).catch(() => undefined);
+  const startIn = (v) => call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${START_MODE}", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;`, v);
+  const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
+  try {
+    await startIn('manual');
+    await steady(t);
+  } finally {
+    await startIn(startWas === undefined ? null : startWas).catch(() => {});
+    if (typeof lastWas === 'string') await ext('return api.test.claudeLastMode(arg);', lastWas).catch(() => {});
+  }
+}
+
+/* The checks of the file's header comment on the Claude Code page, then the modes on the OpenCode page. */
+async function steady(t) {
   const { call, shot, check, sleep } = t;
   const single = () => call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
   await single();
@@ -441,7 +469,7 @@ async function run(t) {
     try {
       await c.send('Reply with the single word STILL');
       check(!!(await c.ended('STILL', 30000)), 'Claude Code: a first turn runs and ends');
-      await modes(t, c.f, 'Claude Code');
+      await modes(t, c.f, 'Claude Code', 'default');
       await timer(t, c, say);
       await queueRetry(t, c, say);
       await lineBeforeCall(t, c, say);
