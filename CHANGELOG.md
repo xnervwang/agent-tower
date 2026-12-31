@@ -9,7 +9,7 @@
 ### Fixes
 
 - If you close an Antigravity tab during a turn, the conversation now stays with the open rows while the turn runs in the background. Previously, the **Conversations** sidebar moved it to **Recently closed** as soon as you closed the tab.
-- In the **Conversations** sidebar, the icons at the ends of rows now line up in columns, and narrow rows keep their time visible. Previously, icons sat farther left on pinned rows and rows waiting for you, and at the sidebar's narrowest width, a row with several icons could cut off the time or `Needs input`.
+- In the **Conversations** sidebar and the list **Session History** shows, the icons at the ends of rows now line up, the time is never cut off, and narrow rows waiting for you show a short pill with a question mark instead of `Needs input`. Previously, the icons sat further left on rows with a pin or a bell, and rows with several icons could cut off the time or `Needs input` when the sidebar was at its narrowest.
 
 ## 2.27.0 - 2026-12-30
 
