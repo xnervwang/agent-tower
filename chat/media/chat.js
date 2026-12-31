@@ -4111,7 +4111,6 @@
      look draws its ring. */
   const RING_LEAST = 6;
   const MAX_IMAGES = 8;
-  const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   /* The agent's name, which the host writes on the page's body: for what belongs to that agent's program alone. */
   const AGENT = document.body.dataset.agent || 'OpenCode';
   /* The look the page is drawn in, which the host writes on its body (data-look): 'codex' for a page drawn as Codex's own
@@ -18913,7 +18912,9 @@
      A sketch (media/sketch.js) comes with `opts`: `sketch`, what its editor keeps, goes with the image, a sketch opened
      again from its card takes the place of image `replace` there, keeping its id and not counting against the limit,
      and `added()` is called once the image is in. `settled(ok)`, when given, is called once the image is in (true) or
-     left out (false). */
+     left out (false). An image larger than the message carries goes in made smaller (C.fitImage), as far as this
+     page's agent's own program makes a large image smaller (C.imageFit); it is left out only when the page cannot read
+     it or cannot make it small enough, or the message has no room left for an image. */
   let imagesReading = 0;
   /* The bytes of the images going with the message and of those being read, which the limit of the message as a whole
      counts (caps.attachBytes), but for image `except`, the one a sketch takes the place of. */
@@ -18924,36 +18925,51 @@
   /* What a document added now has room for in the message: its images' bytes and the limit of the files and images
      together (C.documentFits). */
   const messageRoom = () => ({ images: imageBytes(), max: caps.attachBytes });
+  /* What draws and writes the pictures made smaller, made the first time one is. */
+  let fitTools = null;
+  const imageTools = () => fitTools || (fitTools = C.imageTools(window));
   function addImageFile(file, more, opts = {}) {
     const settled = opts && typeof opts.settled === 'function' ? opts.settled : () => {};
     const say = (s) => { if (Array.isArray(more)) more.push(s); else leftOutLater(s); settled(false); };
     const swap = opts && opts.replace != null && images.some((i) => i.id === opts.replace);
     if (!caps.images) { say('This agent does not accept images.'); return; }
     if (!swap && images.length + imagesReading >= MAX_IMAGES) { say(`A message can have at most ${MAX_IMAGES} images.`); return; }
-    if (file.size > MAX_IMAGE_BYTES) { say(`${file.name || 'The image'} is larger than 5 MB and was not added.`); return; }
-    if (caps.attachBytes && heldDocuments().reduce((n, b) => n + b, 0) + imageBytes(swap ? opts.replace : null) + file.size > caps.attachBytes) {
-      say(C.overMessageNote([file.name || 'the image'], takes()));
-      return;
-    }
-    const reader = new FileReader();
+    /* What is left of the message for it where the agent takes a limited amount of files and images in a message. */
+    const room = caps.attachBytes ? caps.attachBytes - heldDocuments().reduce((n, b) => n + b, 0) - imageBytes(swap ? opts.replace : null) : Infinity;
+    if (!(room > 0)) { say(C.overMessageNote([file.name || 'the image'], takes())); return; }
+    const fit = C.imageFit(AGENT, room);
+    /* The bytes it is counted for while it is read: the most it can come to. */
+    const held = Math.min(file.size, fit.bytes);
     if (!swap) imagesReading++;
-    imagesReadingBytes.push(file.size);
-    const read = () => { imagesReadingBytes.splice(imagesReadingBytes.indexOf(file.size), 1); };
-    reader.onerror = () => { if (!swap) imagesReading--; read(); leftOutLater(`${file.name || 'That file'} could not be read as an image.`); settled(false); };
-    reader.onload = () => {
-      if (!swap) imagesReading--;
-      read();
-      const img = C.imageOfDataUrl(reader.result);
-      if (!img) { leftOutLater(`${file.name || 'That file'} could not be read as an image.`); settled(false); return; }
-      const at = swap ? images.findIndex((i) => i.id === opts.replace) : -1;
-      const item = { id: at >= 0 ? images[at].id : ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result,
-        ...(opts && opts.sketch ? { sketch: opts.sketch } : {}) };
-      if (at >= 0) images[at] = item; else images.push(item);
-      renderAttachments();
-      if (opts && typeof opts.added === 'function') opts.added();
-      settled(true);
+    imagesReadingBytes.push(held);
+    const read = () => { imagesReadingBytes.splice(imagesReadingBytes.indexOf(held), 1); };
+    const left = (sentence) => { if (!swap) imagesReading--; read(); leftOutLater(sentence); settled(false); };
+    const take = (picture) => {
+      const reader = new FileReader();
+      reader.onerror = () => left(C.IMAGE_WORDS.unread(file.name));
+      reader.onload = () => {
+        const img = C.imageOfDataUrl(reader.result);
+        if (!img) { left(C.IMAGE_WORDS.unread(file.name)); return; }
+        if (!swap) imagesReading--;
+        read();
+        const at = swap ? images.findIndex((i) => i.id === opts.replace) : -1;
+        const item = { id: at >= 0 ? images[at].id : ++attSeq, mediaType: img.mediaType, data: img.data, name: file.name || 'image', url: reader.result,
+          ...(opts && opts.sketch ? { sketch: opts.sketch } : {}) };
+        if (at >= 0) images[at] = item; else images.push(item);
+        renderAttachments();
+        if (opts && typeof opts.added === 'function') opts.added();
+        settled(true);
+      };
+      reader.readAsDataURL(picture);
     };
-    reader.readAsDataURL(file);
+    if (!(file.size > fit.bytes)) { take(file); return; }
+    /* Made smaller: one it cannot be made small enough for the room the message has left is left out as one too large
+       for the message is. */
+    const short = fit.bytes < C.imageFit(AGENT).bytes;
+    C.fitImage(file, fit, imageTools()).then((r) => {
+      if (r && r.file) take(r.file);
+      else left(r && r.why === 'size' ? (short ? C.overMessageNote([file.name || 'the image'], takes()) : C.IMAGE_WORDS.unfit(file.name, fit.bytes)) : C.IMAGE_WORDS.unread(file.name));
+    }, () => left(C.IMAGE_WORDS.unread(file.name)));
   }
 
   /* What the agent takes from the computer, for "+", the notes and the files dropped, pasted or picked. */
@@ -19125,11 +19141,11 @@
     input.dispatchEvent(new Event('input'));
   }
   /* An image Attach file picked, as a data: URL from the extension; the page's content security policy lets it fetch
-     nothing, so it is decoded here. One larger than the page takes comes with its size alone. Why one is left out goes
-     in `more`. */
+     nothing, so it is decoded here, and made smaller as one pasted is (addImageFile). One larger than the extension
+     reads comes with its size alone (C.IMAGE_READ_MAX). Why one is left out goes in `more`. */
   function addPickedImage(img, more) {
     const name = String((img && img.name) || 'image').slice(0, 200);
-    if (img && typeof img.dataUrl !== 'string' && Number(img.size) > MAX_IMAGE_BYTES) { more.push(`${name} is larger than 5 MB and was not added.`); return; }
+    if (img && typeof img.dataUrl !== 'string' && Number(img.size) > 0) { more.push(C.IMAGE_WORDS.unpicked(name)); return; }
     const m = img && typeof img.dataUrl === 'string' ? /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(img.dataUrl) : null;
     if (!m) return;
     let bin = '';

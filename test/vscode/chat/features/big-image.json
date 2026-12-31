@@ -1,0 +1,14 @@
+{
+  "id": "big-image",
+  "what": "An image larger than a message carries goes in made smaller instead of being left out: pasted, dropped or picked with Attach file on a new conversation of each agent, and pasted or picked on the side bar's home page, it is one card with no note, its picture no larger than the message carries (5 MB, 3.75 MB for OpenCode) and drawn with its longest side at 2000 pixels for Claude Code and OpenCode, as those programs make a large image, and at its own size for Codex and Antigravity; the message sent with it gives the program an image of no more than 5 MB (chat/test/ui/big-image.test.js)",
+  "steps": [
+    "big-image"
+  ],
+  "looks": [
+    "big-image-01-claude",
+    "big-image-02-home"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

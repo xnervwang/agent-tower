@@ -133,11 +133,13 @@ test('Attach file leaves out a file of a type the agent does not take and an emp
   const empty = file('empty.txt', '');
   const blank = file('blank.png', '');
   const txt = file('notes.txt', 'hello');
-  const big = file('huge.png', Buffer.alloc(5 * 1024 * 1024 + 1, 1));
+  /* Larger than the extension reads of an image (sparse: its size without its bytes). */
+  const big = file('huge.png', '');
+  fs.truncateSync(big, 64 * 1024 * 1024 + 1);
   const all = await pick([png, zip, empty, blank, txt, big], { pdf: true, text: true }, t);
   assert.equal(all.picked.length, 1, 'one message for the page');
   const m = all.picked[0];
-  assert.deepEqual(m.images.map((i) => [i.name, !!i.dataUrl, i.size || 0]), [['blue.png', true, 0], ['huge.png', false, 5 * 1024 * 1024 + 1]], 'an image too large by its size alone');
+  assert.deepEqual(m.images.map((i) => [i.name, !!i.dataUrl, i.size || 0]), [['blue.png', true, 0], ['huge.png', false, 64 * 1024 * 1024 + 1]], 'an image too large by its size alone');
   assert.deepEqual(m.documents.map((d) => d.name), ['notes.txt']);
   assert.deepEqual(m.refused, { empty: ['empty.txt', 'blank.png'], unsupported: ['bundle.zip'] });
   assert.deepEqual(all.added, [], 'no file becomes an @ reference');

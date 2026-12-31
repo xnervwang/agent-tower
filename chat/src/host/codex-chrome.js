@@ -75,10 +75,10 @@ const SIGN_IN = `${brand.prefix}.sidebar.focus`;
 /* The page the Settings menu's Upgrade for higher limits opens, as Codex's profile menu builds it on its VS Code page:
    ChatGPT's pricing section, with the source its page cannot name. */
 const UPGRADE_URL = 'https://chatgpt.com/?source=unknown#pricing';
-/* The images a pick sends as images, and the largest one read, the largest the page attaches (media/chat.js); a
-   larger one goes as a file. */
+/* The images a pick sends as images, and the largest one read, which the page makes smaller where it is larger than a
+   message carries (media/composer.js IMAGE_READ_MAX); a larger one goes as a file, which Codex reads itself. */
 const IMAGE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' });
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_BYTES = require('../../media/composer.js').IMAGE_READ_MAX;
 const MAX_SERVERS = 100;
 /* A thread id as Codex writes one: letters, digits and dashes. */
 const THREAD_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,127}$/;

@@ -7,6 +7,10 @@
 - When VS Code takes files you drag over a chat page, the notification now says `Start dragging, then hold Shift to drop files into <agent>`. In Finder, holding Shift before you press the mouse button makes it a Shift-click, which changes the selection, so only part of it is dragged. See [**Attaching files**](docs/chat.md#attaching-files).
 - `agentTower.chat.resumeInterruptedTurns` is now on by default. When an Agent Tower update or a machine restart interrupts a conversation that no supervisor leads, the conversation gets a notice asking its agent to continue. To resume stopped conversations yourself, turn the setting off; see [**Resume stopped turns**](docs/background.md#resume-stopped-turns).
 
+### Fixes
+
+- On any chat page or in the message box under **Chats**, Agent Tower now attaches a smaller copy when you paste, drop or pick a PNG, JPG, GIF or WebP image over 5 MB. Previously, it left the image out with the note `<name> is larger than 5 MB and was not added.` See [**Attaching files**](docs/chat.md#attaching-files).
+
 ## 2.29.0 - 2026-12-30
 
 ### New

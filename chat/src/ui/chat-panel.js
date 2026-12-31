@@ -307,9 +307,10 @@ const ANSWERS_KEPT = 20;
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_FILES = 20;
-/* The images Attach file sends as images, by their extension, and the largest one, as the page takes a pasted one. */
+/* The images Attach file sends as images, by their extension, and the largest one read, which the page makes smaller as
+   it does a pasted one (media/composer.js IMAGE_READ_MAX). */
 const PICKED_IMAGE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' });
-const MAX_PICKED_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_PICKED_IMAGE_BYTES = pageLogic.IMAGE_READ_MAX;
 const MARKDOWN_IT = ['..', 'node_modules', 'markdown-it', 'dist', 'browser'];
 /* VS Code's icon font, for the page's buttons; without it the buttons show their tooltips' words only. */
 const CODICONS = ['..', 'node_modules', '@vscode', 'codicons', 'dist'];
@@ -2663,8 +2664,9 @@ ${files.scripts}
 
   /* Attach file of the page's "+": files picked in VS Code's open dialog, told apart as Claude Code's panel tells the
      files its own Attach file picks: an image (when the agent takes images) as an image attachment, as one pasted or
-     dropped, a PDF or a text file (when the agent takes that kind) as a dropped one goes, an image larger than the page
-     takes by its size alone, and the names of the others, empty or of a type the agent does not take, which the page's
+     dropped, which the page makes smaller where it is larger than a message carries, a PDF or a text file (when the
+     agent takes that kind) as a dropped one goes, an image larger than MAX_PICKED_IMAGE_BYTES by its size alone, and the
+     names of the others, empty or of a type the agent does not take, which the page's
      banner says it left out. */
   async pickAttachments() {
     const w = this.vscode && this.vscode.window;
