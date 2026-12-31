@@ -272,6 +272,7 @@ module.exports = async ({ eq, tmp }) => {
     const m = make({ gone: true });
     m.sched.start();
     const { id } = m.sched.create({ task: cmd() });
+    await m.clock.advance(1 * MIN);
     await runOnce(m, result(2));
     const st = m.store.state(id);
     eq([m.cmds.runs.length, m.d.calls.length, wakes(m, id), recs(m, id)[0].wake.reason.split(':')[0], st.status, st.pausedReason],
