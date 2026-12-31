@@ -84,8 +84,13 @@ module.exports = {
           const before = Math.max(r.querySelector('.sl-name').getBoundingClientRect().right, shown(procs) ? procs.getBoundingClientRect().right : 0);
           const free = kept.length ? Math.min(...kept.map((b) => b.left)) - before - 6 : 0;
           const left = kids.filter((c) => !on(c)).map((c) => ({ name: c.className.split(' ')[0], width: c.getBoundingClientRect().width }));
+          const mg = getComputedStyle(r.querySelector('.sl-meta')), rg = getComputedStyle(r), nm = r.querySelector('.sl-name');
+          /* The widths behind a part left out, for the detail of a failed check. */
+          const widths = { meta: Math.round(r.querySelector('.sl-meta').getBoundingClientRect().width * 10) / 10, metaMax: mg.maxWidth,
+            name: Math.round(nm.getBoundingClientRect().width * 10) / 10, nameMin: getComputedStyle(nm).minWidth,
+            content: r.clientWidth - parseFloat(rg.paddingLeft) - parseFloat(rg.paddingRight) };
           return { title: title.textContent, row: box(r, 'row'), parts, ends, timeWhole: shown(time) && on(time) ? time.scrollWidth <= time.clientWidth + 1 : null,
-            titleCut: text.scrollWidth > text.clientWidth + 1, left, free,
+            titleCut: text.scrollWidth > text.clientWidth + 1, left, free, widths,
             titleRoom: title.getBoundingClientRect().width - parseFloat(getComputedStyle(title).minWidth) };
         });
       });
@@ -99,7 +104,7 @@ module.exports = {
           for (const p of ps) if (p.l < x.row.l - 0.5 || p.r > x.row.r + 0.5) out.push(`${x.title}: ${p.name} reaches past the row`);
           if (!(x.timeWhole === true || x.ends.needs)) out.push(`${x.title}: neither its whole time nor Needs input shows`);
           for (const l of x.left) {
-            if (l.width + 4 <= x.free + 0.5) out.push(`${x.title}: its ${l.name} is left out though there is room for it`);
+            if (l.width + 4 <= x.free + 0.5) out.push(`${x.title}: its ${l.name} is left out though there is room for it (${Math.round(x.free)} px free; ${JSON.stringify(x.widths)})`);
             else if (x.titleRoom > 1) out.push(`${x.title}: its ${l.name} is left out while its title could still give way`);
           }
         }

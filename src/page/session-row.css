@@ -120,8 +120,9 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-dep { font-size: .75em; line-height: 1.4; padding: 0 4px; border-radius: 7px; font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--vscode-descriptionForeground) 22%, transparent); color: var(--vscode-foreground); }
 .sl-dep.sl-dep-you { background: #ffd966; color: #1f1f1f; font-weight: 600; }
+/* Cut short, it keeps its count, "· 2…", rather than a stray dot. */
 .sl-procs {
-  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85em;
+  flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85em;
   color: var(--vscode-errorForeground, #f14c4c);
 }
 /* A pinned row's pin is filled and purple, as is its Unpin button: the dot already uses green and red for what a
@@ -137,8 +138,9 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
    ::before, which sets that height, takes no room: its margin takes back the gap after it.
    It does not shrink, which would leave an icon out at the first pixel the title could still have given; it is at
    most as wide as the row less what comes before it at its shortest: the stripe and its margin, the icon and three gaps
-   (40px), the title box at its narrowest (--sl-name-min, as .sl-name keeps it), and the gap of a count of processes,
-   which itself can shrink to nothing. While the row is hovered its buttons take the end as before. */
+   (40px), the title box at its narrowest (--sl-name-min, as .sl-name keeps it), and a count of processes at its
+   shortest with the gap before it (3em of its .85em, 2.55em here). While the row is hovered its buttons take the end
+   as before. */
 .sl-meta {
   display: flex; flex: none; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; align-content: flex-start; align-self: stretch;
   overflow: visible clip; gap: 4px; margin-left: auto;
@@ -148,7 +150,7 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-row:has(> .sl-name > .sl-alarm:not([hidden])) > .sl-meta { --sl-name-min: calc(var(--sl-title-min) + 20px); }
 .sl-row:has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: 6.5em; }
 .sl-row:has(> .sl-name > .sl-alarm:not([hidden])):has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: calc(6.5em + 20px); }
-.sl-row:has(> .sl-procs:not(.sl-hidden)) > .sl-meta { --sl-procs-gap: 6px; }
+.sl-row:has(> .sl-procs:not(.sl-hidden)) > .sl-meta { --sl-procs-gap: calc(6px + 2.55em); }
 .sl-meta::before { content: ''; order: -1; height: 100%; margin-left: -4px; }
 .sl-meta > .sl-actions { order: 0; }
 .sl-meta > .sl-end { order: 1; }
