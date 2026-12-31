@@ -13,8 +13,12 @@
  *   <home>/config/config.json                       the user's settings, read here, written only by uninstall()
  *
  * The copy is built beside the plugin's folder and put in its place by two renames, the old copy moved aside and the new
- * one moved in, so that Antigravity reading the folder finds the whole of one or the other. A folder of the same name
- * without MARKER is another plugin's: nothing here writes in it, replaces it or removes it.
+ * one moved in, so that Antigravity reading the folder finds the whole of one or the other. Where the old copy cannot be
+ * moved aside because a process holds its folder, as on Windows agy's process of the plugin's MCP server runs in it,
+ * the new copy is written over the old one file by file in that folder instead, each file by a rename of its own and
+ * MARKER last, so that a copy left half written still counts as another build's and the next install puts it in place
+ * (overwrite). A folder of the same name without MARKER is another plugin's: nothing here writes in it, replaces it or
+ * removes it.
  *
  * Whether Antigravity loads a plugin is the user's entry in config.json's `plugins` table, { "<folder>": { enabled } },
  * where there is one, and otherwise the plugin's own plugin.json `disabled`. Agent Tower turns its plugin off and on
@@ -57,7 +61,8 @@
  *            installing ({ version, installed, id, root }, this one's by default); `agy` lists agy's processes
  *            (agy-processes.js, for tests). Resolves to { changed, version, path, loaded, launcher, fromPython?,
  *            legacy? } (`launcher` is what the copy was fitted to, `fromPython` true when it replaced a copy fitted to
- *            Python, `legacy` 'kept' or 'removed' for the Python files left for old conversations), or to
+ *            Python, `legacy` 'kept' or 'removed' for the Python files left for old conversations, `inPlace` true when the
+ *            old copy's folder could not be moved aside and the copy was written over it there), or to
  *            { skipped: 'foreign', path, loaded } for another plugin's folder of the same name. When the copy in place
  *            is left as above, it resolves to { changed: false, newer, ... } or { changed: false, tied, ... }, `newer`
  *            or `tied` the build MARKER names; `load` true or false still sets whether that copy loads.
@@ -106,6 +111,8 @@ const REVIEW_MARKER = 'awaiting-review-in-agy.json';
 /* The program the plugin's own hooks.json and mcp_config.json name, which fitCopy() puts the launcher in place of. */
 const SHIPPED = 'node';
 const RUNTIME = 'node';
+/* What a rename of a folder a process holds fails with on Windows: the folder is in use, or access to it is denied. */
+const IN_USE = new Set(['EBUSY', 'EPERM', 'EACCES']);
 const HOOK_COMMAND = /^node (\S.*)$/;
 
 const homeIn = (env = process.env, userHome = os.homedir()) => path.join(userHome, '.gemini');
@@ -298,8 +305,46 @@ function setDisabled(dir, disabled) {
   writeAtomic(file, `${JSON.stringify(m, null, 2)}\n`);
 }
 
-/* Builds the copy beside `dir` and puts it in place of whatever was there with two renames; the .py files `keep` names
-   come from the copy there. */
+/* The files under `dir`, relative to it, with '/' between their parts. */
+function filesIn(dir, rel = '') {
+  const out = [];
+  for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+    const r = rel ? `${rel}/${e.name}` : e.name;
+    if (e.isDirectory()) out.push(...filesIn(dir, r)); else out.push(r);
+  }
+  return out;
+}
+
+/* Writes the copy built in `next` over the one in `dir`, which cannot be moved aside: each file by a copy beside it
+   and a rename onto it, the files and then the folders only the old copy had removed, and MARKER last. A folder of the
+   old copy's that cannot be removed, being in use, is left as it is. */
+function overwrite(next, dir, tag) {
+  const want = filesIn(next);
+  const put = (rel) => {
+    const to = path.join(dir, ...rel.split('/'));
+    const tmp = `${to}.${tag}.tmp`;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    try {
+      fs.copyFileSync(path.join(next, ...rel.split('/')), tmp);
+      renameOver(tmp, to);
+    } finally { fs.rmSync(tmp, { force: true }); }
+  };
+  for (const rel of want) if (rel !== MARKER) put(rel);
+  const keep = new Set(want);
+  for (const rel of filesIn(dir)) if (!keep.has(rel)) fs.rmSync(path.join(dir, ...rel.split('/')), { force: true });
+  const folders = (base, rel = '') => fs.readdirSync(path.join(base, rel), { withFileTypes: true }).filter((e) => e.isDirectory())
+    .flatMap((e) => { const r = rel ? `${rel}/${e.name}` : e.name; return [...folders(base, r), r]; });
+  const wanted = new Set(folders(next));
+  for (const rel of folders(dir)) {
+    if (wanted.has(rel)) continue;
+    try { fs.rmdirSync(path.join(dir, ...rel.split('/'))); } catch (_) { /* not empty or in use: left */ }
+  }
+  put(MARKER);
+}
+
+/* Builds the copy beside `dir` and puts it in place of whatever was there with two renames, or over it in place when
+   its folder cannot be moved aside (overwrite()); the .py files `keep` names come from the copy there. Returns whether
+   it went in place. */
 function stage(dir, { source, launcher, platform, disabled, marker, keep = [] }) {
   const tag = `${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
   const next = `${dir}.${tag}.new`, aside = `${dir}.${tag}.old`;
@@ -311,11 +356,15 @@ function stage(dir, { source, launcher, platform, disabled, marker, keep = [] })
     setDisabled(next, disabled);
     fs.writeFileSync(path.join(next, MARKER), `${JSON.stringify(marker)}\n`);
     let moved = false;
-    try { renameOver(dir, aside); moved = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
+    try { renameOver(dir, aside); moved = true; } catch (e) {
+      if (e && IN_USE.has(e.code) && fs.existsSync(path.join(dir, MARKER))) { overwrite(next, dir, tag); return true; }
+      if (!e || e.code !== 'ENOENT') throw e;
+    }
     try { renameOver(next, dir); } catch (e) {
       if (moved) { try { renameOver(aside, dir); } catch (_) { /* left aside */ } }
       throw e;
     }
+    return false;
   } finally {
     fs.rmSync(next, { recursive: true, force: true });
     fs.rmSync(aside, { recursive: true, force: true });
@@ -347,12 +396,12 @@ async function install({ home, source = SOURCE, launcher, platform = process.pla
   /* Moving from Python records the agy processes running now; a copy already on Node keeps the record it has. */
   const legacy = python ? { since: Date.now(), domain: pythons.ownDomain(), agy: agy.list(), none: 0 }
     : mine && mine.legacy && typeof mine.legacy === 'object' ? mine.legacy : null;
-  stage(dir, { source, launcher: fit, platform, disabled, keep: legacy ? legacyPy(dir, source) : [],
+  const inPlace = stage(dir, { source, launcher: fit, platform, disabled, keep: legacy ? legacyPy(dir, source) : [],
     marker: { by: 'agent-tower', version, digest, runtime: RUNTIME, fit, ...(legacy ? { legacy } : {}), ...(build ? { build: stampOf(build) } : {}) } });
   /* The install that moves from Python asks next time; one that replaces a copy already on Node asks now, as any other. */
   const settled = !python && legacy ? settleLegacy(dir, markerOf(dir), { source, plans: planDir(home), agy }) : null;
   return { changed: true, version, path: dir, loaded: loadedIn(home), launcher: fit, ...(python ? { fromPython: true, legacy: 'kept' } : {}),
-    ...(settled ? { legacy: settled } : {}) };
+    ...(settled ? { legacy: settled } : {}), ...(inPlace ? { inPlace: true } : {}) };
 }
 
 function status({ home, source = SOURCE, launcher } = {}) {
