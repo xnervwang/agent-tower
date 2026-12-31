@@ -8,7 +8,7 @@
 
 ### Changes
 
-- When you open or start an Antigravity conversation with `agy` older than 1.5.15, Agent Tower now warns that `agy` deletes all but your 500 most recent saved conversations at startup. The warning appears once per affected version and has a [**How to Update**](docs/antigravity-setup.md#update-antigravity-cli) button.
+- When you open or start an Antigravity conversation with `agy` older than 1.5.15, Agent Tower now warns that `agy` deletes all but your 500 most recent saved conversations at startup. For 1.5.15 through 1.5.19, it warns instead that the Antigravity app's conversations appear in Agent Tower but fail with `trajectory not found` when you send a message. The warning appears once per affected version and has a [**How to Update**](docs/antigravity-setup.md#update-antigravity-cli) button. There's no warning for 1.5.20 or later or if Agent Tower can't read the version.
 
 ### Fixes
 
