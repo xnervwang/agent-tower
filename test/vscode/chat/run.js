@@ -962,8 +962,8 @@ async function main() {
   /* A screenshot of the window and of one part of it, recorded in look.json with what was logged and shown since the
      one before. `settle` is the wait before it, for a state that lasts only a moment, and is not waited in a run
      without pictures (NO_SHOTS); `on`, the page of another window a step opened, to shoot that one. `screen`
-     ({ display }, lib/screen-shot.js) takes the whole screen instead, for a dialog the system draws outside every
-     page; then { ok: false, why } when no picture could be taken. */
+     ({ display, xauthority }, lib/screen-shot.js screenOf()) takes the whole screen instead, for a dialog the system
+     draws outside every page; then { ok: false, why } when no picture could be taken. */
   const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600, on = null, screen = null } = {}) => {
     const pg = on || page;
     if (!NO_SHOTS) await sleep(settle);

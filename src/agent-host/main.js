@@ -275,7 +275,8 @@ function main(argv = process.argv.slice(2)) {
     },
     onExit: () => { setTimeout(() => process.exit(0), 50); },
   });
-  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { log(`${sig}: stopping`); host.close({}); });
+  /* As a machine shuts down: what the host has at work stays on disk for the host after the restart (host.js close()). */
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { log(`${sig}: stopping`); host.close({ signal: true }); });
   host.listen().then((r) => {
     if (!r.listening) {
       log('another conversation host answers already; this one exits');

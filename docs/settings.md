@@ -117,6 +117,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.commentCodeLens` | `codex` | User or Workspace | [Chat pages](chat.md#start-a-conversation) |
 | `agentTower.chat.runInBackground` | `true` | User or Workspace | [Conversations in the background](background.md#settings) |
+| `agentTower.chat.resumeInterruptedTurns` | `false` | User | [Conversations in the background](background.md#resume-stopped-turns) |
 | `agentTower.chat.scheduledTasks` | `true` | User | [Scheduled tasks](scheduled-tasks.md#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` | `3` | User | [Manage scheduled tasks](scheduled-tasks-manage.md#automatic-deletion-of-one-time-tasks) |
 | `agentTower.chat.scheduledNewConversations` | `true` | User | [Scheduled tasks](scheduled-tasks-new-conversations.md) |

@@ -56,8 +56,8 @@ async function run(t) {
     const own = await until(() => k.dialog(), 3000, 300);
     check(!own, `${NAME}: with window.dialogStyle "native", Approve… asks in the system's dialog and not in one of VS Code's own`, own);
     await sleep(DRAWN_MS);
-    const display = process.platform === 'linux' ? await w.call('return process.env.DISPLAY || "";').catch(() => '') : '';
-    const took = await shot('scheduled-approve-native-00-screen', { screen: { display }, settle: 0, features: ['scheduled-tasks', 'scheduled-tasks-setting'],
+    const screen = await require('./screen-shot').screenOf(w.call);
+    const took = await shot('scheduled-approve-native-00-screen', { screen, settle: 0, features: ['scheduled-tasks', 'scheduled-tasks-setting'],
       expect: 'The whole screen: VS Code\'s window and over it the system\'s own dialog (on macOS an alert sheet below the title bar, on Windows a task dialog, on Linux a GTK dialog) "Approve the scheduled task #1 "Upload probe"?", '
         + 'its detail the task\'s facts (Sends to, When, Ends, Asked for by, Revision), "Prompt:" and the first lines of the prompt ("Step 1. Upload the probe file…"), then a line that says how many more lines there are; '
         + 'its buttons Approve, Show Details and Cancel all on the screen, none of them cut off by its edge.' });

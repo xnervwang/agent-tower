@@ -37,6 +37,7 @@ process.env.AGENT_TOWER_CHAT_FAKE_PLAIN = '1';
 /* No agent program is found, so no real Claude Code or Codex runs. */
 process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'at-oc-last-pick-path-'));
 const { RECENT_KEYS } = require('../../src/host/recent-models');
+const { KEPT_FILE } = require('../../../src/engines/start-choice');
 const extension = require('../../index');
 test.after(() => extension.deactivate());
 
@@ -55,6 +56,8 @@ const LARGE = 'fake/fake-large';
 const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 20)); } };
 const readDb = () => { try { return JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8')); } catch (_) { return { sessions: {} }; } };
 const modelOf = (id) => (readDb().sessions[id] || {}).model;
+/* The OpenCode model kept as the last one used, which new OpenCode conversations start on (src/engines/start-choice.js). */
+const lastUsed = () => { try { return JSON.parse(fs.readFileSync(path.join(HOME, KEPT_FILE), 'utf8')).opencode.model || ''; } catch (_) { return ''; } };
 const asked = () => control.state.picks.filter((p) => p.opts && p.opts.title === 'Choose a model').length;
 const OC_MODEL = 'agentTower.chat.openCodeNewConversationModel';
 const OC_EFFORT = 'agentTower.chat.openCodeNewConversationEffort';
@@ -126,6 +129,10 @@ test('a conversation opened again before its first message keeps the model picke
   await pickOn(third, SMALL);
   const fourth = await newOne();
   await pickOn(fourth, LARGE);
+  /* A page's pick becomes the last one used once nothing else has been picked for a moment (src/host/recent-models.js
+     PICK_QUIET_MS), which is waited for here: the model picked last in another conversation is then this one, and the
+     next test, which sets the setting of new conversations, finds it kept before the setting was set. */
+  assert.ok(await until(() => lastUsed() === LARGE), 'the pick is kept as the last one used');
   /* The window reloads. */
   extension.deactivate();
   opened = [];
@@ -155,11 +162,12 @@ test('a model and effort set for new OpenCode conversations are what each starts
   assert.strictEqual(modelOf(w.id), SMALL, 'the workspace\'s value, where it sets one');
   delete control.state.workspaceConfig[OC_MODEL];
 
-  /* One OpenCode no longer lists: the model used last, which the picks made while the setting was set did not change. */
+  /* One OpenCode no longer lists: the model used last, the previous test's last pick, which the pick of SMALL made
+     while the setting was set did not change. */
   control.state.config[OC_MODEL] = 'gone/model';
   delete control.state.config[OC_EFFORT];
   const gone = await newOne();
-  assert.strictEqual(modelOf(gone.id), SMALL, 'the model used last before the setting was set');
+  assert.strictEqual(modelOf(gone.id), LARGE, 'the model used last before the setting was set');
   assert.ok(await until(() => JSON.stringify(gone.panel.webview.posted).includes("doesn't list the model set for new conversations, gone/model")),
     'its page says why the model set was passed over');
   delete control.state.config[OC_MODEL];

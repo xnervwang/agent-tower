@@ -12,8 +12,9 @@
  * The descriptions are checked as this file loads: a field missing or of the wrong kind, two engines with one id,
  * source id or model prefix, no default engine or two, a page that names an engine without one of its own, a look
  * other than panel or codex or other than the look of the page it is drawn on, an engine the link over TODO comments
- * offers that package.json does not declare, and a midTurnMessage other than steer or queue each stop the load with an
- * error that names what is wrong.
+ * offers that package.json does not declare, a midTurnMessage other than steer or queue, a planCalls other than command
+ * or tool, and a planToolPrefix that is not a name ending with _ or is given to an engine that runs commands each stop
+ * the load with an error that names what is wrong.
  *
  * ENGINES is in listing order, the order the New bar, the model picker and every list of the agents in a window give
  * them (src/session-list.js NEW_ORDER, chat/src/host/new-engine.js ORDER). ENGINE_IDS is the order the router loads
@@ -113,6 +114,17 @@ const FIELDS = Object.freeze({
   workPlan: 'boolean',
   /* Its work plan plugin runs the shared Python hooks through shared/plugin/hooks/hook_runner.py, under its id. */
   planHooks: 'boolean',
+  /* How its conversations make the work plan's requests that Agent Tower confirms from their own calls (a supervisor's
+     requests, messages to other conversations, scheduled tasks, renames): 'command', running its plugin's scripts
+     (steward-relay, message, schedule-task, retitle) from a shell tool, whose command chat/src/host/shell-calls.js
+     reads back, or 'tool', calling its plugin's tools of those names. A request says which in its `via`, and one that
+     says the other is refused (chat/src/host/supervise.js, chat/src/host/messages.js, src/agent-host/schedule-calls.js). */
+  planCalls: 'string',
+  /* For an engine that calls the tools, what its conversation's report of such a call starts the tool's name with, so
+     that a call's name has to be exactly that and the tool's: Codex names an MCP tool's call <server>_<tool>, after the
+     work plan's MCP server in its plugin's .mcp.json. '' for one whose report may put any prefix before the tool's name
+     or none (OpenCode's may put one before a plugin's tool), and for one that runs commands. */
+  planToolPrefix: 'string',
   /* The sidebar keeps a conversation made ahead for it (chat/index.js sidebarStandby). */
   standby: 'boolean',
   /* Listing its conversations starts no program of its own, so the empty page's recent conversations ask it at once. */
@@ -152,6 +164,8 @@ const FIELDS = Object.freeze({
 });
 /* The values of midTurnMessage. */
 const MID_TURN = Object.freeze(['steer', 'queue']);
+/* The values of planCalls. */
+const PLAN_CALLS = Object.freeze(['command', 'tool']);
 /* The values of install.setup: the page, Sign In to an Agent, and Connect a Model Provider. */
 const SETUPS = Object.freeze(['page', 'agentTower.chat.signIn', 'agentTower.chat.connectProvider']);
 /* The fields of install. */
@@ -187,6 +201,9 @@ const ENGINES_GIVEN = [
     statusLines: true,
     workPlan: true,
     planHooks: true,
+    /* From its Bash or PowerShell tool. */
+    planCalls: 'command',
+    planToolPrefix: '',
     standby: true,
     listsQuietly: true,
     plusFolder: true,
@@ -234,6 +251,9 @@ const ENGINES_GIVEN = [
     statusLines: true,
     workPlan: true,
     planHooks: true,
+    /* The tools of the work plan's MCP server, work_plan. */
+    planCalls: 'tool',
+    planToolPrefix: 'work_plan_',
     standby: true,
     listsQuietly: true,
     plusFolder: true,
@@ -280,6 +300,10 @@ const ENGINES_GIVEN = [
     statusLines: true,
     workPlan: true,
     planHooks: true,
+    /* From agy's run_command. Its plugin's MCP server has only the plan's row and brief tools, and no scheduled-task
+       tool or script: its conversations make no scheduled-task requests. */
+    planCalls: 'command',
+    planToolPrefix: '',
     standby: false,
     listsQuietly: false,
     plusFolder: false,
@@ -329,6 +353,9 @@ const ENGINES_GIVEN = [
     statusLines: false,
     workPlan: true,
     planHooks: false,
+    /* The tools of its plugin. */
+    planCalls: 'tool',
+    planToolPrefix: '',
     standby: false,
     listsQuietly: false,
     plusFolder: false,
@@ -393,6 +420,9 @@ function check(list) {
     if (d.look !== 'panel' && d.look !== 'codex') throw new Error(`the look of engine ${d.id} is neither "panel" nor "codex"`);
     if (d.look !== p.look) throw new Error(`engine ${d.id} is drawn on the page of ${JSON.stringify(d.page)}, whose look is ${JSON.stringify(p.look)}, in the look ${JSON.stringify(d.look)}`);
     if (!MID_TURN.includes(d.midTurnMessage)) throw new Error(`the midTurnMessage of engine ${d.id} is neither ${MID_TURN.map((v) => JSON.stringify(v)).join(' nor ')}`);
+    if (!PLAN_CALLS.includes(d.planCalls)) throw new Error(`the planCalls of engine ${d.id} is neither ${PLAN_CALLS.map((v) => JSON.stringify(v)).join(' nor ')}`);
+    if (d.planToolPrefix && !/^[a-z][a-z0-9_]*_$/.test(d.planToolPrefix)) throw new Error(`the planToolPrefix of engine ${d.id} is not a lower-case name ending with _`);
+    if (d.planToolPrefix && d.planCalls !== 'tool') throw new Error(`engine ${d.id} has a planToolPrefix, but its conversations do not call the plan's tools`);
   }
   return Object.freeze(list.map((d) => Object.freeze({ ...d, sourceIds: Object.freeze([...d.sourceIds]), ownSource: d.ownSource ? Object.freeze({ ...d.ownSource }) : null, install: Object.freeze({ ...d.install }) })));
 }
@@ -458,9 +488,15 @@ const listedForNew = (value, id) => !id || !(value && typeof value === 'object' 
 const pageOf = (id) => (byId(id) || {}).page || '';
 /** The engines that have a chat page of their own, in ENGINE_IDS's order. */
 const PAGE_ENGINES = Object.freeze(ENGINE_IDS.filter((id) => byId(id).page === id));
+/** Whether engine `id`'s conversations make the work plan's requests with a command (FIELDS planCalls); false for no
+    engine, whose requests count as made with a tool. */
+const callsByCommand = (id) => (byId(id) || {}).planCalls === 'command';
+/** What engine `id`'s report of a call of the work plan's tools starts the tool's name with (FIELDS planToolPrefix); ''
+    for none and for no engine. */
+const planToolPrefixOf = (id) => (byId(id) || {}).planToolPrefix || '';
 
 module.exports = {
-  FIELDS, ENGINES, ENGINE_IDS, PAGE_ENGINES, PLAN_DIR, MID_TURN, SETUPS,
+  FIELDS, ENGINES, ENGINE_IDS, PAGE_ENGINES, PLAN_DIR, MID_TURN, PLAN_CALLS, SETUPS,
   check, byId, isEngine, ids, labelOf, bySource, engineOfSource, sourceIdsOf, sourceIdOf, ofModel, bareModel, defaultEngine, engineOfRecord, pageOf,
-  listedForNew,
+  listedForNew, callsByCommand, planToolPrefixOf,
 };
