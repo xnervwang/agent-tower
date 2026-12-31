@@ -9,8 +9,8 @@
  * it.
  *
  * rowsIn(selector) runs in the page and gives, for each row the selector matches that is shown:
- *   items   each thing the row has, with how it shows (whole, cut short, or left out) and the room it would take: the
- *           alarm clock, each mark after the title (a badge, the yellow count of questions on the user, the counts of
+ *   items   each thing the row has, with how it shows (whole, cut short, or left out) and the room it would take, of a
+ *           part the page left out (sl-out) measured with it put back for a moment: the alarm clock, each mark after the title (a badge, the yellow count of questions on the user, the counts of
  *           other waits, the supervisor icon), the count of processes, the history list's label, the window or
  *           terminal icon, the pin, the bell, and the time of a row that does not wait for you;
  *   waits   whether it waits for you and is not the current row, and waitShown whether Needs input or its short form
@@ -20,7 +20,7 @@
  *           input share that what it shows leaves empty), and what its title can still give;
  *   ends    the right edge of each kind of icon at its end and of that end, and endKind what the end shows;
  *   parts   the box of each part on its line, for parts that overlap or reach past the row.
- * faultsOf(rows, { narrow, longTitle }) lists what is rough, each a line naming the row.
+ * faultsOf(rows, { narrow, strict, longTitle }) lists what is rough, each a line naming the row.
  */
 
 /* Run in the page: the rows `sel` matches that are shown. */
@@ -30,6 +30,10 @@ function rowsIn(sel) {
   const box = (e, name) => { const b = e.getBoundingClientRect(); return { name, l: b.left, r: b.right, t: b.top, b: b.bottom }; };
   const r1 = (n) => Math.round(n * 10) / 10;
   return [...document.querySelectorAll(sel)].filter(shown).map((r) => {
+    const outs = [...r.querySelectorAll('.sl-out')];
+    for (const e of outs) e.classList.remove('sl-out');
+    const natural = new Map(outs.map((e) => [e, e.getBoundingClientRect().width]));
+    for (const e of outs) e.classList.add('sl-out');
     const nameBox = r.querySelector('.sl-name');
     const line = nameBox.getBoundingClientRect();
     /* On the row's own line: a part wrapped onto the line under it is out of view, left out whole. */
@@ -55,7 +59,8 @@ function rowsIn(sel) {
     if (!waits && time && time.textContent) has.push([time, 'time']);
     const items = has.map(([e, name]) => {
       const state = !shown(e) || !on(e) ? 'out' : cut(e) ? 'cut' : 'whole';
-      return { name, state, width: r1(state === 'cut' ? e.scrollWidth - e.clientWidth : e.getBoundingClientRect().width + 4) };
+      const whole = natural.has(e) ? natural.get(e) : e.getBoundingClientRect().width;
+      return { name, state, width: r1(state === 'cut' ? e.scrollWidth - e.clientWidth : whole + 4) };
     });
     const before = Math.max(line.right, procs && shown(procs) ? procs.getBoundingClientRect().right : 0);
     const takes = (c) => getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().width > 0 && on(c);
@@ -91,11 +96,12 @@ function rowsIn(sel) {
 const ICONS = { away: 'window or terminal icon', pin: 'pin', mail: 'bell' };
 
 /* What is rough in `rows` (rowsIn()) at one width: parts that overlap or reach past the row; a row that waits for you
-   with neither Needs input nor its short form showing; a thing the row has left out or cut short, at a middle or wide
-   width at all and at the narrowest while the room it would take is there; a title cut short beside blank in its box;
-   an icon kind out of its column among the rows whose end shows the same thing, rows that keep no room for the columns
+   with neither Needs input nor its short form showing, or a time cut short or left out; a thing the row has left out
+   or cut short while the room it would take is there, or at all with `strict`, as a middle or wide width whose rows
+   fit everything they have is judged; a title cut short beside blank before the row's end or in its own box; an icon
+   kind out of its column among the rows whose end shows the same thing, rows that keep no room for the columns
    (sl-crowded) apart; the ends not in one column; and at the narrowest the row titled `longTitle` not cut short. */
-function faultsOf(rows, { narrow = false, longTitle = '' } = {}) {
+function faultsOf(rows, { narrow = false, strict = !narrow, longTitle = '' } = {}) {
   const out = [];
   for (const x of rows) {
     const ps = x.parts.slice().sort((a, b) => a.l - b.l);
@@ -107,9 +113,11 @@ function faultsOf(rows, { narrow = false, longTitle = '' } = {}) {
     for (const it of x.items) {
       if (it.state === 'whole') continue;
       const how = it.state === 'cut' ? 'is cut short' : 'is left out';
-      if (!narrow) out.push(`${x.title}: its ${it.name} ${how} ${said}`);
+      if (it.name === 'time') out.push(`${x.title}: its time ${how}`);
+      else if (strict) out.push(`${x.title}: its ${it.name} ${how} ${said}`);
       else if (it.width <= room + 0.5) out.push(`${x.title}: its ${it.name} ${how} though there is room for it, ${Math.round(it.width)} px ${said}`);
     }
+    if (x.titleCut && x.room.free > 1) out.push(`${x.title}: its title is cut short beside ${Math.round(x.room.free)} px left blank before its end`);
     if (x.titleCut && x.blank > 1) out.push(`${x.title}: its title is cut short beside ${Math.round(x.blank)} px of blank in its box`);
   }
   const kept = rows.filter((x) => !x.crowded);

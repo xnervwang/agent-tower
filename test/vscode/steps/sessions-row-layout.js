@@ -12,7 +12,7 @@
    for you shows Needs input, or at the narrowest its short form; at a middle and a wide width every badge, count of
    waits, count of processes and icon a row has shows whole, and at the narrowest one is left out or cut only when the
    blank before the row's end, the room kept for other rows' columns and what the title can still give are too little
-   for it; a title is not cut short beside blank in its box; each kind of icon at the rows' end stands in one column
+   for it; every row that does not wait shows its time whole; a title is not cut short beside blank; each kind of icon at the rows' end stands in one column
    down the rows whose end shows the same thing; and at the narrowest the long title is cut short. The rows, the plans,
    the pin and the width are as they were at the end. */
 const RL = require('../lib/row-layout');
@@ -90,7 +90,7 @@ module.exports = {
           const narrow = name === 'narrow';
           const bad = RL.faultsOf(rows, { narrow, longTitle: L.all });
           console.log(`  layout ${themeName} ${name} ${await widthNow()}px: ${RL.summary(rows.filter((x) => all.includes(x.title) || x.ends.away != null))}`);
-          check(!bad.length, `${themeName}, ${name} side bar: no part of a row overlaps another or reaches past the row; each row that waits for you shows Needs input${narrow ? ' or its short form' : ''}; ${narrow ? 'a badge, a count, a label or an icon is left out only when there is no room for it' : 'every badge, count, label and icon a row has shows whole'}; each kind of icon at the rows' end stands in one column down the rows whose end shows the same thing${narrow ? '; and the long title is cut short' : ''}`,
+          check(!bad.length, `${themeName}, ${name} side bar: no part of a row overlaps another or reaches past the row; each row shows its time whole, or Needs input${narrow ? ' or its short form' : ''}; ${narrow ? 'a badge, a count, a label or an icon is left out only when there is no room for it' : 'every badge, count, label and icon a row has shows whole'}, and a title is cut short only with no blank beside it; each kind of icon at the rows' end stands in one column down the rows whose end shows the same thing${narrow ? '; and the long title is cut short' : ''}`,
             bad);
           await SHOTS[`${name}-${themeName}`]({ expect: `The UNGROUPED band and its rows in a ${themeName} theme, the side bar ${name === 'narrow' ? 'at its narrowest' : name === 'medium' ? 'of a middle width' : 'wide'}. ${said} At the rows' end the window and terminal icons stand in one column, the pins in one, the bells in one and the times in one, those of the row that shows Needs input farther left by its width; nothing overlaps, no icon or badge is cut in half${narrow ? ', the waiting row shows a short pill with a question mark where its time goes, and the long title ends in an ellipsis' : ', and every badge, count and icon each row has is there'}.` },
           await section());

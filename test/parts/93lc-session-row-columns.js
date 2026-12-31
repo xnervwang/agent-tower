@@ -8,8 +8,9 @@
  * session-row.css): which rows turn each on, none of them for Needs input; that the Conversations view
  * (src/page/session-list-page.js) and the chat pages' history list (chat/media/history-list.js) both set them from the
  * rows they draw, with the same rule, and both have a row keep that room only while it costs the row nothing it shows
- * (fitRows, sl-crowded), once the rows are drawn and when the list's width changes; and that a narrow row that waits for
- * you shows the short pill in place of Needs input. The history list's label of a row that runs or waits stays out of
+ * (fitRows, sl-crowded), and leave out what a row's end wraps out of view (sl-out), once the rows are drawn and when the
+ * list's width changes, the time or Needs input never wrapping; and that a narrow row that waits for you shows the
+ * short pill in place of Needs input. The history list's label of a row that runs or waits stays out of
  * the place the time and Needs input share, which draws its children over each other, and comes first at the row's end
  * (history-list.css).
  */
@@ -32,10 +33,12 @@ module.exports = async ({ eq, root }) => {
     /new ResizeObserver\(\(\) => fitColumns\(\)\)\.observe\(listEl\)/.test(hist), /columnClasses\(rowsNow\)[^\n]*\n\s*fitColumns\(\);/.test(hist), typeof Row.fitRows],
   [true, true, true, true, true, true, 'function'], 'both lists fit their rows\' kept room once they draw or filter them and when their width changes');
   const rowCss = read('src', 'page', 'session-row.css');
-  eq([/\.sl-away-pinned \.sl-row:not\(\[data-away=""\]\):not\(\.sl-crowded\) \.sl-pinned\.sl-hidden \{/.test(rowCss),
+  eq([/\.sl-away-pinned \.sl-row:not\(\[data-away=""\]\):not\(\.sl-crowded\) \.sl-pinned\.sl-hidden:not\(\.sl-out\) \{/.test(rowCss),
     /\.sl-away-unread \.sl-row:not\(\[data-away=""\]\):not\(\.sl-crowded\) \.sl-mail,/.test(rowCss), /\.sl-pinned-unread \.sl-row\[data-pinned="1"\]:not\(\.sl-crowded\) \.sl-mail \{ display: inline-flex; \}/.test(rowCss),
     /sl-end-needs/.test(rowCss), /visibility: hidden/.test(rowCss.slice(rowCss.indexOf('.sl-end {'), rowCss.indexOf('.sl-end {') + 400))],
   [true, true, true, false, false], 'a crowded row keeps no room for the pin or the bell, and no row keeps the room of Needs input');
+  eq([/\n\.sl-meta > \.sl-out \{ display: none !important; \}/.test(rowCss), /\.sl-meta::before/.test(rowCss), /\n\.sl-meta > \.sl-end \{ order: 1; height: 100%; \}/.test(rowCss)],
+    [true, false, true], 'what a row\'s end wrapped out of view is left out, and its time or Needs input comes first, as tall as the row, so it never wraps');
   const narrow = rowCss.slice(rowCss.indexOf('@container (max-width: 259px)'));
   eq([/\.sl-row\.sl-needs-input:not\(\.sl-current\) \.sl-needs \{ display: none; \}/.test(narrow),
     /\.sl-row\.sl-needs-input:not\(\.sl-current\):not\(:hover\):not\(\.sl-hl\) \.sl-needs-short \{ display: inline-block; \}/.test(narrow),

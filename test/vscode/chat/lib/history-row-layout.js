@@ -14,9 +14,9 @@
  * gives them ('historyRows', in the shape of src/session-list.js rowView), again before each look. At the side bar's
  * narrowest, a middle and a wide width, in a dark and a light theme, judged as the Conversations view's rows are
  * (test/vscode/lib/row-layout.js): no two parts of a row overlap and none reaches past the row; a row that waits for
- * you shows Needs input, or at the narrowest its short form; at a middle and a wide width every badge, count, label
- * and icon a row has shows whole, and at the narrowest one is left out or cut only when there is no room for it; a
- * title is not cut short beside blank in its box; each kind of icon at the rows' end stands in one column down the
+ * you shows Needs input, or at the narrowest its short form, and every other row its time whole; a badge, count, label
+ * or icon is left out or cut only when there is no room for it, at every width, as these rows carry a label besides
+ * Needs input that a middle width has no room for; a title is not cut short beside blank; each kind of icon at the rows' end stands in one column down the
  * rows whose end shows the same thing; and at the narrowest the long title is cut short. The side bar's width, the
  * theme and the list are as they were at the end.
  */
@@ -126,10 +126,10 @@ async function run(t) {
         await sleep(300);
         const narrow = name === 'narrow';
         const rows = await hf.evaluate(RL.rowsIn, '.hl-list .sl-row');
-        const bad = RL.faultsOf(rows, { narrow, longTitle: T.all });
+        const bad = RL.faultsOf(rows, { narrow, strict: false, longTitle: T.all });
         console.log(`  history layout ${theme} ${name} ${await widthNow()}px: ${RL.summary(rows, 22)}`);
-        check(!bad.length, `${theme}, ${name} side bar: in the history list no part of a row overlaps another or reaches past the row; each row that waits for you shows Needs input${narrow ? ' or its short form' : ''}; ${narrow ? 'a badge, a count, a label or an icon is left out only when there is no room for it' : 'every badge, count, label and icon a row has shows whole'}; each kind of icon at the rows' end stands in one column down the rows whose end shows the same thing${narrow ? '; and the long title is cut short' : ''}`, bad);
-        await SHOTS[`${name}-${theme}`]({ features: ['history list row layout'], expect: `The secondary side bar, ${narrow ? 'at its narrowest' : name === 'medium' ? 'of a middle width' : 'wide'}, in a ${theme} theme, with the history list open over its top and seven rows: ${T.alarm} (an alarm clock, a yellow 1, a terminal icon), ${T.window} (a hollow stripe, a Needs approval label, a window icon, a bell, Needs input), ${T.term} (a Running label, a feature-x badge, "· 2 processes", a terminal icon), the pinned row with the long title, ${T.bell} (a bell), ${T.wait} (a red dot, Needs input) and ${T.plain}. The window and terminal icons stand in one column, the pins, the bells and the times each in one, those of a row that shows Needs input farther left by its width; nothing overlaps and no icon or badge is cut in half${narrow ? '; the waiting rows show a short pill with a question mark where the time goes' : '; every badge, label and icon each row has is there'}.` });
+        check(!bad.length, `${theme}, ${name} side bar: in the history list no part of a row overlaps another or reaches past the row; each row shows its time whole, or Needs input${narrow ? ' or its short form' : ''}; a badge, a count, a label or an icon is left out only when there is no room for it, and a title is cut short only with no blank beside it; each kind of icon at the rows' end stands in one column down the rows whose end shows the same thing${narrow ? '; and the long title is cut short' : ''}`, bad);
+        await SHOTS[`${name}-${theme}`]({ features: ['history list row layout'], expect: `The secondary side bar, ${narrow ? 'at its narrowest' : name === 'medium' ? 'of a middle width' : 'wide'}, in a ${theme} theme, with the history list open over its top and seven rows: ${T.alarm} (an alarm clock, a yellow 1, a terminal icon), ${T.window} (a hollow stripe, a Needs approval label, a window icon, a bell, Needs input), ${T.term} (a Running label, a feature-x badge, "· 2 processes", a terminal icon), the pinned row with the long title, ${T.bell} (a bell), ${T.wait} (a red dot, Needs input) and ${T.plain}. The window and terminal icons stand in one column, the pins, the bells and the times each in one, those of a row that shows Needs input farther left by its width; nothing overlaps and no icon or badge is cut in half${narrow ? '; the waiting rows show a short pill with a question mark where the time goes' : '; a row that has no room for its label or badge shows the rest whole, with its title taking the room'}.` });
       }
     }
   } finally {

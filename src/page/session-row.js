@@ -337,22 +337,32 @@
   const KEPT = [['.sl-away-unread .sl-row:not([data-away=""]), .sl-pinned-unread .sl-row[data-pinned="1"]', 'mail'],
     ['.sl-away-pinned .sl-row:not([data-away=""])', 'pinned']];
 
-  /* A row keeps the room of an icon other rows have at their end only while that room costs it nothing it shows. Once a
-     badge, a count of its plan's waits, a label, its count of processes or an icon of its end is left out or cut short
-     with that room kept, the row keeps none (sl-crowded); it keeps it again once all of those fit and the blank before
-     its end with what its title can still give is enough for the room. Rows under the pointer or the arrow keys, being
-     renamed, or not drawn are left as they are. The page calls this once it has drawn or filtered its rows and when its
-     width changes. */
+  /* Fits each row's end to what it can show (session-row.css .sl-meta). The page calls this once it has drawn or
+     filtered its rows and when its width changes; rows under the pointer or the arrow keys, being renamed, or not drawn
+     are left as they are.
+     First, a row keeps the room of an icon other rows have at their end only while that room costs it nothing it shows.
+     Once a badge, a count of its plan's waits, a label, its count of processes or an icon of its end is left out or cut
+     short with that room kept, the row keeps none (sl-crowded); it keeps it again once all of those fit and the blank
+     before its end with what its title can still give is enough for the room.
+     Then what its end wrapped onto the line out of view is left out (sl-out), so that the end is only as wide as what it
+     still shows and the title takes back the rest. What an earlier call left out comes back first, to be measured
+     afresh. */
   function fitRows(rows) {
-    const turn = [];
+    const list = [];
     for (const r of rows || []) {
       const p = r && r._p;
-      if (!p || !p.end || !r.isConnected || r._editing) continue;
+      if (!p || !p.end || !r.isConnected || r._editing || r.matches(':hover') || r.classList.contains('sl-hl')) continue;
+      list.push(r);
+      for (const c of p.end.parentElement.children) if (c.classList.contains('sl-out')) c.classList.remove('sl-out');
+    }
+    const turn = [];
+    for (const r of list) {
+      const p = r._p;
       const lacks = KEPT.filter(([sel, part]) => r.matches(sel) && (part === 'mail' ? !p.mail.firstChild : p.pinned.classList.contains('sl-hidden'))).length;
       const crowded = r.classList.contains('sl-crowded');
       if (!lacks) { if (crowded) turn.push([r, false]); continue; }
       const h = r.offsetHeight;
-      if (!h || r.matches(':hover') || r.classList.contains('sl-hl')) continue;
+      if (!h) continue;
       const meta = p.end.parentElement;
       const slot = (c) => (c === p.mail && !p.mail.firstChild) || (c === p.pinned && p.pinned.classList.contains('sl-hidden'));
       /* Drawn, and wrapped onto the line under the row's, out of view. */
@@ -372,6 +382,13 @@
       if (free + give >= room + 1) turn.push([r, false]);
     }
     for (const [r, on] of turn) r.classList.toggle('sl-crowded', on);
+    const out = [];
+    for (const r of list) {
+      const h = r.offsetHeight;
+      if (!h) continue;
+      for (const c of r._p.end.parentElement.children) if (c !== r._p.end && c.offsetParent !== null && c.offsetTop >= h - 1) out.push(c);
+    }
+    for (const c of out) c.classList.add('sl-out');
   }
 
   return { ICONS, ALARM, ACTS, BARS, STRIPE_WORDS, AWAY_WORDS, awayWords, barOf, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter, columnClasses, fitRows };

@@ -134,8 +134,9 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 /* The row's end, laid out from the right: its buttons while it is hovered, the time or Needs input (.sl-end), the bell,
    the pin, and the window or terminal icon. In a row too narrow for all of them beside the shortest title, the box
    wraps from its right, so those farthest from the time go first, each one whole, onto a second line out of view, as
-   the marks after the title do; its first line is as tall as the row, and the time or Needs input always stays. Its
-   ::before, which sets that height, takes no room: its margin takes back the gap after it.
+   the marks after the title do, and the page then leaves them out (sl-out, session-row.js fitRows), so that the box is
+   as wide as what it still shows and the title takes back the rest. The time or Needs input comes first and is as tall
+   as the row, which sets the height of the first line; it never wraps.
    It does not shrink, which would leave an icon out at the first pixel the title could still have given; it is at
    most as wide as the row less what comes before it at its shortest: the stripe and its margin, the icon and three gaps
    (40px), the title box at its narrowest (--sl-name-min, as .sl-name keeps it), and a count of processes at its
@@ -151,12 +152,12 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-row:has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: 6.5em; }
 .sl-row:has(> .sl-name > .sl-alarm:not([hidden])):has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: calc(6.5em + 20px); }
 .sl-row:has(> .sl-procs:not(.sl-hidden)) > .sl-meta { --sl-procs-gap: calc(6px + 2.55em); }
-.sl-meta::before { content: ''; order: -1; height: 100%; margin-left: -4px; }
 .sl-meta > .sl-actions { order: 0; }
-.sl-meta > .sl-end { order: 1; }
+.sl-meta > .sl-end { order: 1; height: 100%; }
 .sl-meta > .sl-mail { order: 2; }
 .sl-meta > .sl-pinned { order: 3; }
 .sl-meta > .sl-away { order: 4; }
+.sl-meta > .sl-out { display: none !important; }
 /* The time and Needs input share one place, as wide as the one that shows. No row keeps the room of Needs input: the
    icons before the pill of a row that waits for you stand farther left than those of the rows that show their time. */
 .sl-end { display: inline-grid; align-items: center; justify-items: end; }
@@ -164,7 +165,7 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 /* While a row with a window or terminal icon is pinned, every row with such an icon keeps the room of the pin, so that
    the icons stand in one column (sl-away-pinned, set by the page), unless keeping it would leave out something the row
    shows (sl-crowded, session-row.js fitRows). */
-.sl-away-pinned .sl-row:not([data-away=""]):not(.sl-crowded) .sl-pinned.sl-hidden { display: flex !important; visibility: hidden; }
+.sl-away-pinned .sl-row:not([data-away=""]):not(.sl-crowded) .sl-pinned.sl-hidden:not(.sl-out) { display: flex !important; visibility: hidden; }
 /* The time keeps the width of its longest form (11mo) and sits at the right, so the pin and the envelope before it stay
    in one column whatever the time says. In Recently closed the word "closed" before it adds the same width to every
    row. */
