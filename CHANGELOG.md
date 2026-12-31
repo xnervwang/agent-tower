@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- In a long Claude Code or OpenCode conversation whose log starts with **Show older messages**, **Rewind to before…** now ends with **Show older messages** too, as in the Claude Code panel. Each click adds the messages you sent before the log's first turns, and you can rewind to any of them. Previously, the list had only the messages still on the page. See [**Slash commands**](docs/chat.md#slash-commands).
+
 ## 2.29.1 - 2026-12-31
 
 ### Changes

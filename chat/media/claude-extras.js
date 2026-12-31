@@ -2900,10 +2900,11 @@
 
     /* /rewind's list, as in the Claude Code panel's new look (rewind-list.js draw): your messages (typedMessages()),
        newest first, each on up to two lines with how long ago it was sent, the latest current and the focus on the
-       dialog; picking one closes the dialog and goes back to before it. */
+       dialog, and Show older messages under them while the view begins after the conversation's start
+       (deps.hasOlder, deps.readOlder); picking one closes the dialog and goes back to before it. */
     function drawRewind() {
       const list = typedMessages(typeof deps.userMessages === 'function' ? deps.userMessages() : []);
-      Rewind.draw({ el, content: dialog.content, box: dialog.box, list, time: at(), ids: `cl-rewind-${dialog.seq}`,
+      Rewind.draw({ el, content: dialog.content, box: dialog.box, list, time: at(), ids: `cl-rewind-${dialog.seq}`, older: Rewind.olderOf(deps),
         pick: (id) => { closeDialog(); if (typeof deps.rewindTo === 'function') deps.rewindTo(id); } });
     }
     /* ---------- the dialogs' changes: each goes to the host and comes back under its number ---------- */

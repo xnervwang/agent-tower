@@ -84,6 +84,7 @@ function makeDocument() {
     contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
     setAttribute(k, v) { this.attrs[k] = String(v); }
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+    removeAttribute(k) { delete this.attrs[k]; }
     addEventListener(k, fn) { (this.listeners[k] = this.listeners[k] || []).push(fn); }
     focus() { doc.activeElement = this; }
     click() { this.fire('click'); }
@@ -117,16 +118,20 @@ const SENT = [
   { id: 'u3', text: '  Now the tests  ', at: NOW - 2 * 3600000 },
   { id: 'u4', text: 'And the docs', at: NOW - 30000 },
 ];
-function page({ messages = SENT } = {}) {
+/* With `older`, the page's view begins after the conversation's start: each read of the messages before it waits in
+   `asks` ({ from, resolve, reject }) until the test answers it. */
+function page({ messages = SENT, older = false } = {}) {
   const doc = makeDocument();
   global.document = doc;
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const input = el('textarea');
   const rewound = [];
+  const asks = [];
   let reads = 0;
   let before = 0;
-  const rl = R.create({ el, input, now: () => NOW, userMessages: () => { reads++; return messages; }, rewindTo: (id) => rewound.push(id), before: () => { before++; } });
-  return { doc, rl, input, rewound, reads: () => reads, before: () => before };
+  const more = older ? { hasOlder: () => true, readOlder: (from) => new Promise((resolve, reject) => asks.push({ from, resolve, reject })) } : {};
+  const rl = R.create({ el, input, now: () => NOW, userMessages: () => { reads++; return messages; }, rewindTo: (id) => rewound.push(id), before: () => { before++; }, ...more });
+  return { doc, rl, input, rewound, asks, reads: () => reads, before: () => before };
 }
 const byClass = (root, cls) => root.querySelector(`.${cls}`);
 const rowsOf = (doc) => doc.body.querySelectorAll('.cl-rewind-row');
@@ -212,6 +217,156 @@ test('opened again, it reads the messages again and the dialog it had is gone', 
   assert.equal(p.reads(), 2);
   assert.equal(p.doc.body.querySelectorAll('.cl-cover').length, 1);
   assert.notEqual(rowsOf(p.doc)[0].id, '', 'each row has an id the list names as its current one');
+});
+
+/* ---------- your messages before the view's: Show older messages ---------- */
+
+const flush = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
+const olderBtn = (doc) => doc.body.querySelector('.cl-rewind-older-btn');
+const noteOf = (doc) => doc.body.querySelector('.cl-rewind-note');
+const idsOf = (doc) => rowsOf(doc).map((r) => r.dataset.itemId);
+const currentOf = (doc) => rowsOf(doc).findIndex((r) => r.classList.contains('cl-current'));
+
+test('without messages before the view\'s to read there is no Show older messages under the list', () => {
+  const p = page();
+  p.rl.open();
+  assert.equal(byClass(p.doc.body, 'cl-rewind-older'), null);
+  assert.equal(R.olderOf({ hasOlder: () => false, readOlder: () => null }), null, 'not while the view begins at the conversation\'s start');
+  assert.equal(R.olderOf({ hasOlder: () => true }), null, 'nor on a page that cannot read them');
+  assert.equal(typeof R.olderOf({ hasOlder: () => true, readOlder: () => null }).read, 'function');
+});
+
+test('Show older messages under the list reads your messages before the view\'s a page at a time and lists them under the others', async () => {
+  const p = page({ older: true });
+  p.rl.open();
+  const content = byClass(p.doc.body, 'cl-dialog-content');
+  assert.deepEqual(content.childNodes.map((n) => n.className), ['cl-rewind-list', 'cl-rewind-older'], 'under the list, as the panel has it');
+  const btn = olderBtn(p.doc);
+  assert.equal(btn.textContent, 'Show older messages');
+  assert.equal(noteOf(p.doc).hidden, true);
+  assert.equal(p.asks.length, 0, 'nothing is read before it is pressed');
+
+  btn.click();
+  assert.deepEqual(p.asks.map((a) => a.from), [null], 'the first page ends where the view begins');
+  assert.equal(btn.textContent, 'Loading older messages\u2026');
+  assert.equal(btn.getAttribute('aria-disabled'), 'true');
+  btn.click();
+  assert.equal(p.asks.length, 1, 'pressed again while it reads, it reads nothing more');
+  p.asks[0].resolve({ prompts: [{ id: 'o1', text: 'older one', at: NOW - 5 * 86400000 }, { id: 'ow', text: 'a wake-up', at: NOW, wakeup: true }, { id: 'o2', text: 'older two', at: NOW - 4 * 86400000 }],
+    from: { key: 1, at: 50, before: null } });
+  await flush();
+  assert.deepEqual(idsOf(p.doc), ['u4', 'u3', 'u1', 'o2', 'o1'], 'newest first, after the ones of the view, a scheduled prompt left out');
+  assert.equal(byClass(rowsOf(p.doc)[3], 'cl-rewind-ago').textContent, '4d ago');
+  assert.equal(currentOf(p.doc), 3, 'the first of them is the current row');
+  assert.equal(byClass(p.doc.body, 'cl-rewind-list').getAttribute('aria-activedescendant'), rowsOf(p.doc)[3].id);
+  assert.equal(btn.textContent, 'Show older messages');
+  assert.equal(btn.getAttribute('aria-disabled'), null);
+  assert.ok(byClass(p.doc.body, 'cl-rewind-older').contains(btn), 'still offered while more are left');
+
+  /* A page without one of your messages reads on, as the panel's list does, until one has one or none are left. */
+  btn.click();
+  assert.deepEqual(p.asks[1].from, { key: 1, at: 50, before: null }, 'the next page ends where the one before began');
+  p.asks[1].resolve({ prompts: [{ id: 'op', text: 'from another conversation', origin: 'peer', at: NOW }], from: { key: 1, at: 20, before: null } });
+  await flush();
+  assert.deepEqual(p.asks.map((a) => a.from), [null, { key: 1, at: 50, before: null }, { key: 1, at: 20, before: null }]);
+  assert.equal(btn.textContent, 'Loading older messages\u2026', 'still reading');
+  p.asks[2].resolve({ prompts: [{ id: 'o0', text: 'the first', at: NOW - 6 * 86400000 }], from: null });
+  await flush();
+  assert.deepEqual(idsOf(p.doc), ['u4', 'u3', 'u1', 'o2', 'o1', 'o0']);
+  assert.equal(olderBtn(p.doc), null, 'none left: the button goes');
+  assert.equal(noteOf(p.doc).hidden, true, 'and nothing is said, since this read found one');
+
+  rowsOf(p.doc)[4].click();
+  assert.deepEqual(p.rewound, ['o1'], 'picking one of them goes back to before it, as picking any other does');
+  assert.equal(p.rl.dialogOpen(), false);
+});
+
+test('a read that finds none says so and the button goes; one that fails says so and leaves the button to try again', async () => {
+  const p = page({ older: true });
+  p.rl.open();
+  const box = byClass(p.doc.body, 'cl-dialog-box');
+  const btn = olderBtn(p.doc);
+  btn.focus();
+  btn.click();
+  p.asks[0].reject(new Error('the transcript could not be read'));
+  await flush();
+  assert.equal(noteOf(p.doc).textContent, 'Couldn\u2019t load older messages. Try again.');
+  assert.equal(noteOf(p.doc).getAttribute('role'), 'status', 'told to a screen reader');
+  assert.equal(noteOf(p.doc).hidden, false);
+  assert.equal(btn.textContent, 'Show older messages');
+  assert.ok(box.contains(btn));
+  btn.click();
+  assert.equal(noteOf(p.doc).hidden, true, 'the line goes while it reads again');
+  assert.deepEqual(p.asks.map((a) => a.from), [null, null], 'again from where it failed');
+  p.asks[1].resolve({ prompts: [], from: null });
+  await flush();
+  assert.equal(noteOf(p.doc).textContent, 'No older messages to rewind to');
+  assert.equal(noteOf(p.doc).hidden, false);
+  assert.equal(olderBtn(p.doc), null);
+  assert.equal(p.doc.activeElement, box, 'the box takes the focus the button had');
+  assert.deepEqual(idsOf(p.doc), ['u4', 'u3', 'u1']);
+});
+
+test('the current row stays where the reader moved it while the older ones were read; the arrows on the button move it as on the box', async () => {
+  const p = page({ older: true });
+  p.rl.open();
+  const box = byClass(p.doc.body, 'cl-dialog-box');
+  const btn = olderBtn(p.doc);
+  btn.focus();
+  const down = btn.fire('keydown', { key: 'ArrowDown' });
+  assert.equal(down.defaultPrevented, true);
+  assert.equal(currentOf(p.doc), 1, 'the arrows pressed on Show older messages move the current row');
+  btn.click();
+  box.fire('keydown', { key: 'ArrowDown' });
+  p.asks[0].resolve({ prompts: [{ id: 'o1', text: 'older one', at: 0 }], from: { key: 1, at: 3, before: null } });
+  await flush();
+  assert.equal(currentOf(p.doc), 2, 'moved while they were read, it stays');
+  assert.equal(p.doc.activeElement, btn, 'the button keeps the focus while more are left');
+});
+
+test('with no message of yours in the view but some before it, the dialog says so above Show older messages, and the ones read take that line\'s place', async () => {
+  const p = page({ older: true, messages: [{ id: 'w', text: 'wake up', wakeup: true }] });
+  p.rl.open();
+  const content = byClass(p.doc.body, 'cl-dialog-content');
+  assert.deepEqual(content.childNodes.map((n) => n.className), ['cl-dialog-message', 'cl-rewind-older']);
+  assert.equal(byClass(content, 'cl-dialog-message').textContent, 'No messages to rewind to yet');
+  olderBtn(p.doc).click();
+  p.asks[0].resolve({ prompts: [{ id: 'o1', text: 'older one', at: 0 }], from: { key: 1, at: 3, before: null } });
+  await flush();
+  assert.deepEqual(content.childNodes.map((n) => n.className), ['cl-rewind-list', 'cl-rewind-older']);
+  assert.deepEqual(idsOf(p.doc), ['o1']);
+  assert.equal(currentOf(p.doc), 0);
+  byClass(p.doc.body, 'cl-dialog-box').fire('keydown', { key: 'Enter' });
+  assert.deepEqual(p.rewound, ['o1']);
+});
+
+test('a read that ends after the dialog closed changes nothing', async () => {
+  const p = page({ older: true });
+  p.rl.open();
+  olderBtn(p.doc).click();
+  p.doc.body.fire('keydown', { key: 'Escape' });
+  assert.equal(p.rl.dialogOpen(), false);
+  p.asks[0].resolve({ prompts: [{ id: 'o1', text: 'older one', at: 0 }], from: null });
+  await flush();
+  assert.equal(p.doc.body.querySelectorAll('.cl-rewind-row').length, 0);
+});
+
+test('a Claude Code and an OpenCode page read your messages before the view\'s from the host for their lists, while their log offers Show older messages', () => {
+  const extras = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
+  const own = extras.slice(extras.indexOf('function drawRewind()'), extras.indexOf('\n    }\n', extras.indexOf('function drawRewind()')));
+  assert.match(own, /older: Rewind\.olderOf\(deps\)/, "a Claude Code page's own dialog");
+  const cl = PAGE.slice(PAGE.indexOf("const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create("), PAGE.indexOf('fixHeld:', PAGE.indexOf('const CL = ')));
+  const rew = PAGE.slice(PAGE.indexOf("const REW = AGENT === 'OpenCode' && window.RewindList ? window.RewindList.create("), PAGE.indexOf(': null;', PAGE.indexOf('const REW = ')));
+  for (const [name, made] of [['Claude Code', cl], ['OpenCode', rew]]) {
+    assert.match(made, /rewindTo: \(itemId\) => api\.postMessage\(\{ type: 'rewind', itemId \}\), hasOlder, readOlder,/, `${name}: the same rewind for a message read before the view`);
+  }
+  assert.match(PAGE, /const hasOlder = \(\) => !!\(head && head\.earlier === true && caps\.earlier === true && !earlierAsk\.none\);/,
+    'offered as the log offers Show older messages: the view begins after the start, the host can read before it, and none turned out to be there');
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'rewindOlder', seq, from: from \|\| null \}\);/);
+  const take = PAGE.slice(PAGE.indexOf('function takeMessage(m) {'));
+  assert.ok(take.indexOf("if (m.type === 'rewindOlder') { tookOlder(m); return; }") > 0
+    && take.indexOf("if (m.type === 'rewindOlder') { tookOlder(m); return; }") < take.indexOf('if (CC && CC.handles(m.type))'), 'its answers taken before any part of the page');
+  assert.ok(PAGE.indexOf('const hasOlder = ') < PAGE.indexOf('const CL = '), 'made before the lists that take it');
 });
 
 /* ---------- an OpenCode page ---------- */

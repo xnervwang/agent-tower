@@ -181,6 +181,10 @@
  * whole, its reset carrying `drop`, how many items left its top. The page tells the row it reads ('reading' { id }, ''
  * at the log's end), and no turn goes while that row is among them.
  *
+ * The page's list of Rewind to before… reads your messages before the view's as Claude Code's panel's does
+ * ('rewindOlder', olderPrompts()): the same pages Show older messages would bring in, with the view left as it is, and
+ * a message read that way is rewound to as one in the view is ('rewind', olderUser()).
+ *
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Tower
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
  *
@@ -240,7 +244,7 @@ const pageFiles = require('./page-files');
 const { pageUri } = require('../../../src/page-mark');
 const openingSplash = require('./opening-splash');
 const claudePageHead = require('./claude-page-head');
-const { historyFor, withEarlier, leftOut } = require('../host/history');
+const { historyFor, withEarlier, leftOut, earlierOf } = require('../host/history');
 const turnPages = require('../host/turn-pages');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
@@ -1214,6 +1218,10 @@ class ChatPanel {
        turnPages.SHOWN_ROWS (trimView); and the id of the row the page reads, '' at the log's end ('reading'). */
     this.fetchedRows = 0;
     this.readingId = '';
+    /* What the list of Rewind to before… has read of your messages before the view's (olderPrompts), and how many
+       times a list began reading. */
+    this.olderAsk = null;
+    this.olderAsks = 0;
 
     const webview = this.panel.webview;
     const mdDir = vscode.Uri.joinPath(this.extensionUri, ...MARKDOWN_IT);
@@ -1981,6 +1989,77 @@ ${files.scripts}
       .catch((err) => fail((err && err.message) || String(err)))
       .then(() => { this.loadingEarlier = null; });
     return this.loadingEarlier;
+  }
+
+  /*
+   * A page of your messages before the view's, for the page's list of Rewind to before… ('rewindOlder' { seq, from }),
+   * as Claude Code's panel reads them for its list: the pages Show older messages would bring in, the turns held
+   * (this.olderHeld) about turnPages.OLDER_ROWS rows at a time from the latest, then the engine's history({ before }); the
+   * view stays as it is. `from` is what the answer before gave, null for the first page, which ends where the view
+   * begins. The page gets 'rewindOlder' { seq, ok: true, prompts, from }: `prompts` the user's messages of the page,
+   * oldest first, as the page's own list has them, each under an id of this read's (olderUser), and `from` where the
+   * next page ends, null at the conversation's start; or { seq, ok: false, error }.
+   */
+  olderPrompts(seq, from) {
+    const answer = (m) => { if (!this.disposed) this.post({ type: 'rewindOlder', seq, ...m }); };
+    Promise.resolve().then(() => this.olderPage(from)).then(
+      (r) => answer({ ok: true, prompts: r.prompts, from: r.from }),
+      (err) => answer({ ok: false, error: (err && err.message) || String(err) }));
+  }
+
+  /* olderPrompts()'s page: { prompts, from }. A first page begins a read of its own, of the turns held as they are then. */
+  async olderPage(from) {
+    let ask = this.olderAsk;
+    if (!ask || !from || typeof from !== 'object' || from.key !== ask.key) {
+      const mark = this.state.earlier;
+      if (!mark) return { prompts: [], from: null };
+      const local = !!(this.olderHeld && this.olderHeld.before === mark.before);
+      const held = local ? this.olderHeld.events : [];
+      /* The user's messages held count from the conversation's first unless the replay began after it. */
+      ask = { key: ++this.olderAsks, held, turns: null, items: new Map(), ids: 0, counted: local && earlierOf(held) === null };
+      this.olderAsk = ask;
+      const before = local ? earlierOf(held) : mark.before;
+      from = { key: ask.key, at: held.length, before };
+    }
+    const at = Number.isInteger(from.at) && from.at > 0 && from.at <= ask.held.length ? from.at : 0;
+    const before = Number.isInteger(from.before) && from.before >= 0 && typeof this.conversation.history === 'function' ? from.before : null;
+    let items = [];
+    let ordinals = null;
+    let next = null;
+    if (at > 0) {
+      /* The held turns' items, and where each turn begins among them. */
+      if (!ask.turns) ask.turns = this.turnItems(ask.held);
+      const t = ask.turns;
+      const c = turnPages.cut(ask.held.slice(0, at), turnPages.OLDER_ROWS);
+      const begin = c ? c.older.length : 0;
+      const itemAt = (i) => (i <= 0 ? 0 : i >= ask.held.length ? t.view.items.length : t.items[t.starts.indexOf(i)]);
+      const lo = itemAt(begin);
+      items = t.view.items.slice(lo, itemAt(at));
+      if (ask.counted) ordinals = t.view.items.slice(0, lo).filter((it) => it.kind === 'user' && it.hidden !== true).length;
+      next = begin > 0 || before !== null ? { key: ask.key, at: begin, before } : null;
+    } else if (before !== null) {
+      const got = historyFor(await this.conversation.history({ before })).events;
+      items = vm.reduceAll(got, this.bareView(), this.now()).items;
+      const b = earlierOf(got);
+      next = b !== null && b < before ? { key: ask.key, at: 0, before: b } : null;
+    }
+    const prompts = [];
+    for (const it of items) {
+      if (it.kind !== 'user' || it.hidden === true) continue;
+      const id = `o${ask.key}-${++ask.ids}`;
+      ask.items.set(id, { item: { ...it, id }, ordinal: ordinals === null ? -1 : ordinals });
+      if (ordinals !== null) ordinals += 1;
+      prompts.push({ id, text: String(it.text || ''), at: it.at, wakeup: it.wakeup === true, origin: it.origin || '',
+        sender: (it.sender && it.sender.kind) || '', sending: it.sending === true, hidden: false });
+    }
+    return { prompts, from: next };
+  }
+
+  /* The user message `itemId` the list of Rewind to before… read before the view (olderPrompts), as userItem() finds
+     one in the view: { item, ordinal }, the ordinal -1 where the turns read began after the conversation's start; or
+     null. */
+  olderUser(itemId) {
+    return (this.olderAsk && this.olderAsk.items.get(itemId)) || null;
   }
 
   /* Posts what changed `ms` from now, or HIDDEN_FLUSH_MS from now while the tab is hidden, unless a post is already due
@@ -3941,8 +4020,12 @@ ${files.scripts}
       case 'loadEarlier':
         this.loadEarlier();
         break;
+      case 'rewindOlder':
+        this.olderPrompts(Number.isInteger(msg.seq) ? msg.seq : 0, msg.from || null);
+        break;
       case 'rewind': {
-        const found = this.rewind && this.userItem(String(msg.itemId || ''));
+        /* A message of the view's, or one the list of Rewind to before… read before it. */
+        const found = this.rewind && (this.userItem(String(msg.itemId || '')) || this.olderUser(String(msg.itemId || '')));
         if (!found) break;
         const how = (msg.mode === 'code' || msg.mode === 'conversation') && this.rewindModes.includes(msg.mode) ? { mode: msg.mode } : undefined;
         /* Rewind code to here leaves the conversation as it is, so it is taken while a turn runs, as the Claude Code
