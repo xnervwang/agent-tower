@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- When Codex, OpenCode or Antigravity asks permission to run a command, the request card now shows characters that change text direction, zero width characters and control characters as `«U+XXXX»`, with a thin box around each code. Claude Code cards now show zero width and control characters by code and make the command box read-only when one appears, as they already did for characters that change text direction. Previously, Codex, OpenCode and Antigravity cards displayed these characters unchanged, so a right-to-left override could make part of the command read backwards and a zero width space or control character didn't show in the command you were allowing. See [**Permission requests**](docs/chat.md#permission-requests).
+
 ## 2.29.3 - 2026-12-31
 
 ### Fixes
