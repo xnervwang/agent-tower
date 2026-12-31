@@ -91,7 +91,8 @@ function lineState() {
   const log = document.getElementById('log');
   const rows = [...log.querySelectorAll(':scope > [data-id], :scope > .log-block > [data-id]')];
   const at = rows.findIndex((n) => n.classList.contains('older-steps'));
-  const said = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  /* The words of a row, a space between those of two of its parts. */
+  const said = (n) => { if (!n) return ''; const out = []; const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let t = w.nextNode(); t; t = w.nextNode()) out.push(t.nodeValue); return out.join(' ').replace(/\s+/g, ' ').trim(); };
   if (at < 0) return { found: false, rows: rows.length };
   const n = rows[at];
   const cs = getComputedStyle(n);
