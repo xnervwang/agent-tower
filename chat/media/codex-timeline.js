@@ -1079,8 +1079,8 @@
     return { ...n, edited: edited.size, read: read.size };
   }
   /* The words of read action `a` of call `it` when it reads a skill's SKILL.md, as Codex's panel words it
-     (agent-own.js codexSkillRead: "Reading Vscode Plus Plugins Workflow skill" while it runs, "Read Vscode Plus Plugins
-     Workflow skill" once done), or null; the path of a read is taken from the folder the command ran in. */
+     (agent-own.js codexSkillRead: "Reading Deploy to Staging skill" while it runs, "Read Deploy to Staging skill"
+     once done), or null; the path of a read is taken from the folder the command ran in. */
   function skillRead(a, it) {
     const O = ownOf();
     return O && typeof O.codexSkillRead === 'function' ? O.codexSkillRead(a, String(inputOf(it && it.input).cwd || '')) : null;
