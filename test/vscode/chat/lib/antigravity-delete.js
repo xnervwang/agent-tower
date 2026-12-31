@@ -217,7 +217,9 @@ async function run(t) {
 
     // AD5. agy 1.6.7: one still marked active a while after its tab closed is deleted once agy shows it idle.
     await clear();
-    await channel(NEW, { FAKE_AGY_RELEASE_MS: '3000' });
+    /* Long enough for the mark to outlast the clicks from closing the tab to Delete, and well inside the 15 seconds
+       Agent Tower waits. */
+    await channel(NEW, { FAKE_AGY_RELEASE_MS: '6000' });
     const c = await answeredAndClosed('one agy 1.6.7 still marks');
     check(!!c && kept().includes(c) && fs.existsSync(fileOf(c)), `agy ${NEW}: a conversation answered and closed`, { id: c, kept: kept() });
     if (c) {
