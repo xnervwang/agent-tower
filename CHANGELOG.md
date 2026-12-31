@@ -5,6 +5,7 @@
 ### Changes
 
 - In long Claude Code and OpenCode conversations, **Rewind to before…** now has **Show older messages** at the end of its list, as the Claude Code panel does. Each click adds earlier messages you sent, and you can rewind to any of them. Previously, the list showed only the messages still on the page. See [**Slash commands**](docs/chat.md#slash-commands).
+- When steps (tool calls, thinking, permission requests, questions and subagents) exceed their own limit, Claude Code, OpenCode and Antigravity chat pages now hide the oldest steps first and keep those turns' messages and replies on the page. To bring steps back, click the **Older steps are not shown** line that appears where they were hidden. For example, a conversation with about 4 message and reply rows and 5 or 6 rows of tool calls or thinking per turn now opens with its latest 125 turns. Previously, the page counted all rows toward 600 and, at 100 rows over that limit, moved only whole turns behind **Show older messages**, oldest first; the same conversation opened with 62 turns. See [**A tab kept open for a long time**](docs/chat.md#a-tab-kept-open-for-a-long-time).
 
 ### Fixes
 

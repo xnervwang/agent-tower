@@ -2236,6 +2236,8 @@
   const thoughtsShifted = (s, shift) => (shift > 0 ? { ...s, byKey: new Map([...s.byKey].map(([id, own]) => [shiftedId(id, shift), own])) } : s);
   /* And once the view's first `drop` items went (droppedId): theirs are forgotten. */
   const thoughtsDropped = (s, drop) => (drop > 0 ? { ...s, byKey: new Map([...s.byKey].map(([id, own]) => [droppedId(id, drop), own]).filter(([id]) => id)) } : s);
+  /* And once rows went or came in further down (movedId): those that went are forgotten. */
+  const thoughtsMoved = (s, moves) => (Array.isArray(moves) ? { ...s, byKey: new Map([...s.byKey].map(([id, own]) => [movedId(id, moves), own]).filter(([id]) => id)) } : s);
   /* Whether a call's IN or OUT box shows only part of its text: one of its `pres` cut by its height or width, or its
      long output `folded` behind a button. */
   const partCut = (pres, folded) => folded || pres.some((p) => p.scrollHeight - p.clientHeight > 1 || p.scrollWidth - p.clientWidth > 1);
@@ -2942,14 +2944,34 @@
     const n = Number(m[1]) - drop;
     return n >= 1 ? `i${n}` : '';
   }
+  /* The id of a row once the view was built again with rows gone or come in further down than its top (chat-panel.js
+     trimView and stepsBack, a reset's `moves`): `moves` runs [from, to, by], the rows from place `from` to place `to`
+     having moved by `by`; '' for a row in none of them, which the view no longer has. */
+  function movedId(id, moves) {
+    const m = /^i(\d+)$/.exec(String(id || ''));
+    if (!m || !Array.isArray(moves)) return id;
+    const n = Number(m[1]);
+    let lo = 0;
+    let hi = moves.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const r = moves[mid];
+      if (!Array.isArray(r)) return '';
+      if (n < r[0]) hi = mid - 1;
+      else if (n > r[1]) lo = mid + 1;
+      else return `i${n + r[2]}`;
+    }
+    return '';
+  }
   /*
    * The bookmarked replies that went back behind Show older messages as the page kept them, `list` [{ key, place, item }]
    * (`place` where the reply would be among the view's items, 0 or less above its first, `item` the reply as it was
    * drawn, under `key`), after a reset: with `drop`, the bookmarks `marked` names among the first `drop` items join
    * them, taken from `items` (by id); with `shift`, those whose place comes into the view leave them, as `back`
-   * [{ key, id }], the ids they have now. { list, marked, back }: `marked` the bookmarks of the view after the reset.
+   * [{ key, id }], the ids they have now; with `moves`, the others take the ids movedId gives them. { list, marked,
+   * back }: `marked` the bookmarks of the view after the reset.
    */
-  function awayMarks(list, { marked = [], items = new Map(), drop = 0, shift = 0, next = () => '' } = {}) {
+  function awayMarks(list, { marked = [], items = new Map(), drop = 0, shift = 0, moves = null, next = () => '' } = {}) {
     let out = (Array.isArray(list) ? list : []).map((a) => ({ ...a, place: a.place - (drop > 0 ? drop : 0) + (shift > 0 ? shift : 0) }));
     const kept = [];
     for (const id of marked) {
@@ -2958,11 +2980,11 @@
       if (drop > 0 && n >= 1 && n <= drop) {
         const it = items.get(id);
         if (it) { const key = next(); out.push({ key, place: n - drop, item: { ...it, id: key } }); }
-      } else kept.push(drop > 0 ? droppedId(id, drop) : shift > 0 ? shiftedId(id, shift) : id);
+      } else kept.push(moves ? movedId(id, moves) : drop > 0 ? droppedId(id, drop) : shift > 0 ? shiftedId(id, shift) : id);
     }
     const back = out.filter((a) => a.place >= 1).map((a) => ({ key: a.key, id: `i${a.place}` }));
     out = out.filter((a) => a.place < 1).sort((a, b) => a.place - b.place);
-    return { list: out, marked: [...new Set([...kept, ...back.map((b) => b.id)])], back };
+    return { list: out, marked: [...new Set([...kept.filter(Boolean), ...back.map((b) => b.id)])], back };
   }
 
   /* The row being read: the first of `rows` ({ id, top, bottom }, in the log's order, measured from the log's top)
@@ -3815,6 +3837,7 @@
     menuContext,
     messageGate,
     modelLabel,
+    movedId,
     namesOneModel,
     noticeAllWords,
     noticeCard,
@@ -3893,6 +3916,7 @@
     thoughtsAfterKey,
     thoughtsDropped,
     thoughtsKey,
+    thoughtsMoved,
     thoughtsOpen,
     thoughtsShifted,
     thoughtsShown,
@@ -8818,6 +8842,21 @@
   }
   /* A notice's words, with the time and the delay after the turn's message in front of one that has an `origin`; a line
      of the program's in the middle of the log, opening to the message as it came where that says more. */
+  /* The line over the first row after the steps of earlier turns the view left out (view-model.js OLDER_STEPS), in
+     Claude Code's panel's words and place; pressed, or Enter or Space on it, it asks for the earliest of them back
+     ('olderSteps', chat-panel.js stepsBack). */
+  function olderStepsLine(entry) {
+    entry.el.classList.add('older-steps');
+    if (entry.stepsAsk) return;
+    entry.stepsAsk = true;
+    entry.el.setAttribute('role', 'button');
+    entry.el.tabIndex = 0;
+    entry.el.title = 'Show the older steps';
+    const ask = (e) => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'olderSteps' }); };
+    entry.el.addEventListener('click', ask);
+    entry.el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) ask(e); });
+  }
+
   function fillNotice(entry, item) {
     if (item.system !== true) {
       if (entry.sys) { entry.sys = null; entry.el.replaceChildren(); }
@@ -11886,6 +11925,7 @@
         if (item.turnError === true && item.system !== true) fillTurnError(entry, item);
         else fillNotice(entry, item);
         paintInstall(entry, item);
+        if (item.olderSteps === true) olderStepsLine(entry);
         break;
     }
     if (item.hidden === true) entry.el.hidden = true;
@@ -21523,7 +21563,11 @@
          row's id moved back by that much: the row the reader is on stays where it is on the screen, and the bookmarks
          of the replies that went are kept here, still listed, and brought back when gone to (awayList). */
       const drop = !shift && Number.isInteger(m.drop) && m.drop > 0 ? m.drop : 0;
-      const reading = (shift || drop) && !stick ? readingAt() : null;
+      /* With `moves`, rows also went or came in further down (steps of earlier turns left out, or brought back with
+         the line that says they are not shown): every row's id is the one movedId gives it, the same holds. */
+      const moves = !shift && Array.isArray(m.moves) && m.moves.length ? m.moves : null;
+      const movedTo = (id) => (moves ? P.movedId(id, moves) : drop ? P.droppedId(id, drop) : P.shiftedId(id, shift));
+      const reading = (shift || drop || moves) && !stick ? readingAt() : null;
       /* The page's first view of its conversation, which a Codex page shows at the place it was left (savedPlace). */
       const firstDraw = !drawnOnce;
       if (reading && shift && !OLDER.due && earlierEl.parentNode === log && !earlierEl.hidden) {
@@ -21534,10 +21578,11 @@
       if (shift && earlierAsk.busy) sayToReader('Older messages shown');
       earlierAsk = { busy: false, error: '' };
       if (shift) thoughtsSeen = P.thoughtsShifted(thoughtsSeen, shift);
-      if (drop) thoughtsSeen = P.thoughtsDropped(thoughtsSeen, drop);
-      if ((shift || drop) && (marked.size || awayList.length)) {
+      if (moves) thoughtsSeen = P.thoughtsMoved(thoughtsSeen, moves);
+      else if (drop) thoughtsSeen = P.thoughtsDropped(thoughtsSeen, drop);
+      if ((shift || drop || moves) && (marked.size || awayList.length)) {
         const was = marked.size;
-        const moved = P.awayMarks(awayList, { marked: [...marked], items: new Map([...nodes].map(([id, e]) => [id, e.item])), drop, shift, next: () => `away${++awaySeq}` });
+        const moved = P.awayMarks(awayList, { marked: [...marked], items: new Map([...nodes].map(([id, e]) => [id, e.item])), drop, shift, moves, next: () => `away${++awaySeq}` });
         awayList = moved.list;
         awayBack.clear();
         for (const b of moved.back) awayBack.set(b.key, b.id);
@@ -21547,7 +21592,7 @@
       }
       /* A view drawn anew has no place for the replies that went: the extension keeps their bookmarks, as those of
          turns never drawn (chat-panel.js postKeptMarks). */
-      if (!shift && !drop) { awayList = []; afterOlder = null; }
+      if (!shift && !drop && !moves) { awayList = []; afterOlder = null; }
       readingTold = null;
       heard = null;
       foldWatch.disconnect();
@@ -21589,7 +21634,7 @@
         noteAsks();
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
         scheduleSide();
-        const at = reading && nodes.get(drop ? P.droppedId(reading.id, drop) : P.shiftedId(reading.id, shift));
+        const at = reading && nodes.get(movedTo(reading.id));
         const back = !at && firstDraw ? savedPlace() : null;
         /* A list of Rewind to before… open over the page names its rows by the view's ids, which have moved: it is
            drawn again from the rows and the head as they are now, its current row kept (rewind-list.js refresh), as

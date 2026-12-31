@@ -6,19 +6,21 @@
 /*
  * A tab kept open on a long conversation of each agent, for test/vscode/chat/run.js on the fake backend: Agent Tower's
  * own chat panel (chat/src/ui/chat-panel.js) in a tab of this window, on a conversation of the test's whose live turns
- * the step plays into the panel, as an engine sends them. Each conversation opens with about SHOWN_ROWS rows in its view
- * (Claude Code's and OpenCode's cut from a longer replay, Codex's as its engine gives it, its older turns from
- * history({ before })); then turns of CALLS shell calls each come in.
+ * the step plays into the panel, as an engine sends them. A Claude Code or OpenCode conversation opens with the latest
+ * turns whose messages and replies make about CAP - OVER rows, cut from a longer replay, and turns of three rows come
+ * in; a Codex conversation opens with about CAP rows as its engine gives it, its older turns from history({ before }),
+ * and turns of CALLS shell calls each come in.
  *
- * On every agent's page: while the view is within OVER rows over its cap nothing goes; the turn that takes it over puts
- * the earliest whole turns back behind Show older messages, until the host's view and the page's log are within the cap
- * again; the row the reader is on stays where it is on the screen as they go; and the turns that went come back above
- * the rows (Show older messages on a Claude Code or OpenCode page, the reader near the top on a Codex page), each row
- * as it was. On a Claude Code page also: the rows brought back count on top of the cap, so the next turns put none back
- * until they take the view over that; a turn the reader is on keeps its rows; a bookmarked reply that went is still in
- * the Bookmarks panel, and Show in session brings it back and goes to it; a step back from the first of your messages
- * in the view brings the one before it back and goes to it; and nothing goes while a turn is written. What each check
- * saw is in <out>/view-cap-<agent>.json.
+ * On every agent's page: while the view is within its cap (on a Codex page, within OVER rows over it) nothing goes;
+ * the turn that takes it over puts the earliest whole turns back behind Show older messages, until the host's view and
+ * the page's log are OVER rows under the cap (on a Codex page, within it); the row the reader is on stays where it is
+ * on the screen as they go; and the turns that went come back above the rows (Show older messages on a Claude Code or
+ * OpenCode page, the reader near the top on a Codex page), each row as it was. On a Claude Code page also: the rows
+ * brought back count on top of the cap, so the next turns put none back until they take the view over that; a turn the
+ * reader is on keeps its rows; a bookmarked reply that went is still in the Bookmarks panel, and Show in session brings
+ * it back and goes to it; a step back from the first of your messages in the view brings the one before it back and
+ * goes to it; and nothing goes while a turn is written, its earliest calls going once it ends. The steps that go before
+ * whole turns are lib/steps-cap.js's. What each check saw is in <out>/view-cap-<agent>.json.
  */
 const fs = require('fs');
 const path = require('path');
@@ -84,7 +86,9 @@ const OPEN = `
   chat.replay(arg.events);
   const info = () => {
     const users = chat.state.items.filter((i) => i.kind === 'user').map((i) => i.text);
-    return { rows: Array.isArray(chat.events) ? pages.rowsOf(chat.events) : -1, items: chat.state.items.length,
+    const kinds = Array.isArray(chat.events) ? pages.kindsOf(chat.events) : { prompts: -1, steps: -1 };
+    return { rows: Array.isArray(chat.events) ? pages.rowsOf(chat.events) : -1, prompts: kinds.prompts, steps: kinds.steps,
+      line: pages.stepLine(kinds.prompts) + (chat.fetchedRows || 0), olderSteps: chat.state.items.filter((i) => i.olderSteps === true).length, items: chat.state.items.length,
       shown: chat.state.items.filter((i) => i.kind !== 'figures' && i.hidden !== true).length, earlier: !!chat.state.earlier,
       held: chat.olderHeld ? chat.olderHeld.events.length : 0, fetched: chat.fetchedRows || 0, reading: chat.readingId || '', asked: asked.slice(),
       first: users[0] || '', last: users[users.length - 1] || '',
@@ -193,26 +197,42 @@ async function run(t) {
     await chat.evaluate(toEnd);
     const start = await steady();
     note('start', start);
-    check(opened.rows === CAP && !!start && start.rows >= opened.shown - 10 && start.rows <= opened.shown, `view-cap: a long ${name} conversation opens with its latest ${CAP} rows in the view and in the log`, { opened, start });
+    check(codex ? opened.rows === CAP : opened.prompts === CAP - OVER - 2, codex ? `view-cap: a long ${name} conversation opens with its latest ${CAP} rows in the view and in the log`
+      : `view-cap: a long ${name} conversation opens with the latest turns whose messages and replies make ${CAP - OVER} rows at most, in the view and in the log`, { opened, start });
+    check(!!start && start.rows >= opened.shown - 10 && start.rows <= opened.shown, `view-cap: the ${name} page's log has the rows of its view`, { opened, start });
 
-    /* Turns come in at the log's end: the first two take the view to 686 rows, within OVER over the cap; the third
-       takes it to 729. */
+    /* Turns come in at the log's end. On a Codex page the first two take the view to 686 rows, within OVER over the cap,
+       and the third to 729; on the others turns of three rows take its messages and replies to the cap, and one more
+       over it. */
     const firstRows = (await chat.evaluate(logRows)).slice(0, 30);
     const firstItems = await call(`return ${L}.look(60);`);
     let b = 1;
-    let got = await live(busy(b++));
-    got = await live(busy(b++));
+    let m = 1001;
+    /* The turns that take the view to the edge of its cap, the rows brought back counting on top, and then one turn
+       that takes it over. */
+    const toEdge = async () => {
+      if (codex) { let s = await info(); for (let k = 0; k < 8 && s.rows + CALLS + 3 <= CAP + s.fetched + OVER; k++) s = await live(busy(b++)); return s; }
+      const s = await info();
+      const n = Math.max(0, Math.floor((CAP + s.fetched - s.prompts) / 3));
+      const evs = [];
+      for (let k = 0; k < n; k++) evs.push(...turn(m++));
+      return n ? live(evs) : s;
+    };
+    const over = () => (codex ? live(busy(b++)) : live(turn(m++)));
+    let got = codex ? await live([...busy(b++), ...busy(b++)]) : await toEdge();
     const within = await steady();
     note('within', { got, within });
-    check(got.rows === CAP + 2 * (CALLS + 3) && got.first === opened.first && within.first === start.first,
-      `view-cap: on a ${name} page, turns that leave the view within ${OVER} rows over its cap put nothing back`, { got, within });
+    check((codex ? got.rows === CAP + 2 * (CALLS + 3) : got.prompts > CAP - 3 && got.prompts <= CAP) && got.first === opened.first && within.first === start.first,
+      codex ? `view-cap: on a ${name} page, turns that leave the view within ${OVER} rows over its cap put nothing back`
+        : `view-cap: on a ${name} page, turns that leave its messages and replies within its ${CAP} rows put nothing back`, { got, within });
     await chat.evaluate(toEnd);
     await sleep(600);
-    got = await live(busy(b++));
+    got = await over();
     const trimmed = await steady();
     note('trimmed', { got, trimmed });
-    check(got.rows <= CAP && got.rows > CAP - 20 && got.earlier && got.first !== opened.first,
-      `view-cap: on a ${name} page, the turn that takes the view over puts its earliest whole turns back, until it is within its ${CAP} rows`, got);
+    check((codex ? got.rows <= CAP && got.rows > CAP - 20 : got.prompts <= CAP - OVER && got.prompts > CAP - OVER - 10) && got.earlier && got.first !== opened.first,
+      codex ? `view-cap: on a ${name} page, the turn that takes the view over puts its earliest whole turns back, until it is within its ${CAP} rows`
+        : `view-cap: on a ${name} page, the turn that takes its messages and replies over puts its earliest whole turns back, until they are ${OVER} rows under its ${CAP}`, got);
     check(!!trimmed && trimmed.rows <= got.shown && trimmed.rows >= got.shown - 10 && trimmed.rows < within.rows && trimmed.first === got.first && trimmed.atEnd,
       `view-cap: and the ${name} page's log keeps only those, at its end, with the turn just come in last`, { got, within: within.rows, trimmed });
     if (!codex) {
@@ -245,7 +265,7 @@ async function run(t) {
     /* The row the reader is on stays where it is on the screen as the turns before it go. */
     await chat.evaluate(toEnd);
     await sleep(500);
-    for (let k = 0; k < 8 && (await info()).fetched > 0 && (await info()).rows <= CAP + (await info()).fetched + OVER; k++) await live(busy(b++));
+    if ((await info()).fetched > 0) await toEdge();
     await steady();
     const before = await info();
     const target = await call(`return ${L}.user(60);`);
@@ -256,7 +276,7 @@ async function run(t) {
     await sleep(800);
     const told = (await info()).reading;
     let moved = null;
-    for (let k = 0; k < 6; k++) { moved = await live(busy(b++)); if (moved.first !== before.first) break; }
+    for (let k = 0; k < 6; k++) { moved = await over(); if (moved.first !== before.first) break; }
     await steady();
     const after = await chat.evaluate(rowAt, await call(`return ${L}.idOf(arg);`, target));
     const offset = after.offset;
@@ -264,13 +284,14 @@ async function run(t) {
     check(!!target && moved && moved.first !== before.first && placed !== null && offset !== null && Math.abs(offset - placed) <= 3,
       `view-cap: on a ${name} page, the row the reader is on stays where it is on the screen as the turns above it go`, { target, placed, offset, before: before.first, after: moved && moved.first });
 
-    if (engine === 'claude') await claudeOnly({ t, chat, info, live, steady, note, check, shot, b, sleep });
+    if (engine === 'claude') await claudeOnly({ t, chat, info, live, steady, note, check, shot, b, sleep, toEdge, over });
     else {
       await chat.evaluate(toEnd);
       await sleep(400);
     }
     const look = { features: ['view cap'], part: '#workbench\\.parts\\.editor',
-      expect: `A chat page of a long made-up ${name} conversation at the end of its log after turns of many shell calls came in: the last turn's calls, each a row, and its reply "busy reply N"; nothing broken in the rows.` };
+      expect: codex ? `A chat page of a long made-up ${name} conversation at the end of its log after turns of many shell calls came in: the last turn's calls, each a row, and its reply "busy reply N"; nothing broken in the rows.`
+        : `A chat page of a long made-up ${name} conversation at the end of its log after short turns came in: each a message "message N" and its reply "reply N"; nothing broken in the rows.` };
     if (engine === 'codex') await shot('view-cap-codex', look);
     else if (engine === 'opencode') await shot('view-cap-opencode', look);
     fs.writeFileSync(path.join(out, `view-cap-${engine}.json`), JSON.stringify(seen, null, 1));
@@ -281,7 +302,7 @@ async function run(t) {
 
 /* A Claude Code page's checks of the rest: the rows brought back count, the reader's turn stays, a bookmark and a step
    back bring their rows back, nothing goes while a turn is written. */
-async function claudeOnly({ t, chat, info, live, steady, note, check, shot, b, sleep }) {
+async function claudeOnly({ t, chat, info, live, steady, note, check, shot, b, sleep, toEdge, over }) {
   const top = () => chat.evaluate(toTop).then(() => sleep(500));
   const end = () => chat.evaluate(toEnd).then(() => sleep(600));
   const show = async () => { await top(); await chat.click('#log > .earlier > button', { timeout: 10000 }).catch(() => {}); await steady(); };
@@ -291,14 +312,13 @@ async function claudeOnly({ t, chat, info, live, steady, note, check, shot, b, s
   await show();
   const fetched = await info();
   await end();
-  let got = fetched;
-  let stayed = true;
-  for (let k = 0; k < 20 && got.rows + 23 <= CAP + fetched.fetched + OVER; k++) { got = await live(busy(b++, 20)); if (got.first !== fetched.first) stayed = false; }
+  let got = await toEdge();
+  const stayed = got.first === fetched.first;
   note('fetched', { fetched, got, stayed });
-  check(fetched.fetched > 0 && stayed && got.rows > CAP + OVER, 'view-cap: on a Claude Code page, rows brought back with Show older messages are not put back as the next turns come in', { fetched, got });
-  got = await live(busy(b++, 20));
-  check(got.first !== fetched.first && got.rows <= CAP + fetched.fetched && got.rows > CAP + fetched.fetched - 60,
-    'view-cap: and once those turns take the view over the cap and the rows brought back, it goes back to that', { fetched, got });
+  check(fetched.fetched > 0 && stayed && got.prompts > CAP, 'view-cap: on a Claude Code page, rows brought back with Show older messages are not put back as the next turns come in', { fetched, got });
+  got = await over();
+  check(got.first !== fetched.first && got.prompts <= CAP + fetched.fetched - OVER && got.prompts > CAP + fetched.fetched - OVER - 60,
+    'view-cap: and once those turns take its messages and replies over the cap and the rows brought back, they go back to 100 under that', { fetched, got });
 
   /* The reader on the first row of the view: nothing goes while it is there. */
   await end();
@@ -310,14 +330,14 @@ async function claudeOnly({ t, chat, info, live, steady, note, check, shot, b, s
   const placedFirst = await chat.evaluate(placeId, [await t.call(`return ${L}.idOf(arg);`, firstRow), 10]);
   await sleep(900);
   const toldFirst = (await info()).reading;
-  got = s;
-  for (let k = 0; k < 8 && got.rows <= CAP + got.fetched + OVER; k++) got = await live(busy(b++));
+  await toEdge();
+  got = await over();
   const kept = await steady();
   note('reader', { s, placedFirst, toldFirst, got, kept });
-  check(got.first === firstRow && got.rows > CAP + got.fetched + OVER && kept.first === firstRow,
+  check(got.first === firstRow && got.prompts > CAP + got.fetched && kept.first === firstRow,
     'view-cap: on a Claude Code page, no turn goes while the reader is on the first of them; the log keeps them', { firstRow, got, kept });
   await end();
-  got = await live(busy(b++, 2));
+  got = await over();
   check(got.first !== firstRow, 'view-cap: once the reader is back at the end, they go with the next turn', got);
   await steady();
 
@@ -327,7 +347,8 @@ async function claudeOnly({ t, chat, info, live, steady, note, check, shot, b, s
   const reply = replyOf(s.first);
   const markId = await t.call(`return ${L}.mark(arg);`, reply);
   await sleep(600);
-  for (let k = 0; k < 8 && (await info()).first === s.first; k++) await live(busy(b++));
+  await toEdge();
+  for (let k = 0; k < 8 && (await info()).first === s.first; k++) await over();
   await steady();
   const gone = !(await t.call(`return ${L}.has(arg);`, reply)) && (await chat.evaluate(offsetOf, reply)) === null;
   await chat.evaluate(() => { const h = document.getElementById('headMarks'); if (h) h.click(); return !!h; });
@@ -351,7 +372,8 @@ async function claudeOnly({ t, chat, info, live, steady, note, check, shot, b, s
   /* A step back from the first of your messages in the view brings the one before it back and goes to it. */
   await end();
   s = await info();
-  for (let k = 0; k < 8 && (await info()).first === s.first; k++) await live(busy(b++));
+  await toEdge();
+  for (let k = 0; k < 8 && (await info()).first === s.first; k++) await over();
   await steady();
   s = await info();
   await top();
@@ -365,21 +387,21 @@ async function claudeOnly({ t, chat, info, live, steady, note, check, shot, b, s
   note('previous', { first: s.first, want, prev, host: await info() });
   check(!!want && prevAt !== null && prevAt >= 0 && prevAt < 200, 'view-cap: on a Claude Code page, a step back from the first of your messages in the view brings the one before it back and goes to it', { first: s.first, want, prevAt });
 
-  /* Nothing goes while a turn is written. */
+  /* Nothing goes while a turn is written: a turn of many calls takes its steps far over their line. */
   await end();
   s = await info();
-  const writing = busy(b++, Math.max(20, CAP + s.fetched + OVER + 20 - s.rows), true);
+  const writing = busy(b++, Math.max(20, s.line + OVER + 20 - s.steps), true);
   got = await live(writing);
   const during = await steady();
   note('writing', { s, got, during });
-  check(got.rows > got.fetched + CAP + OVER && got.first === s.first && during.first === s.first,
+  check(got.steps > got.line + OVER && got.olderSteps === s.olderSteps && got.first === s.first && during.first === s.first,
     'view-cap: on a Claude Code page, nothing goes while a turn is written, however far over it takes the view', { s, got, during });
   got = await live([{ type: 'turnEnd', turnId: `b${b - 1}`, reason: 'endTurn', at: Date.now() }]);
-  check(got.first !== s.first && got.rows <= CAP + got.fetched, 'view-cap: and the earliest turns go once it ends', got);
+  check(got.steps <= got.line - OVER && got.olderSteps === 1 && got.first === s.first, 'view-cap: and its earliest calls go once it ends, its turn and the others staying', got);
   await steady();
   await top();
   await shot('view-cap-claude', { features: ['view cap'], part: '#workbench\\.parts\\.editor',
-    expect: 'A chat page of a long made-up Claude Code conversation scrolled to the top of its log after its earliest turns went back: Show older messages centred at the top, a plain button with the input\'s background and a faint edge, and under it the earliest turn still in the view, its message, its shell calls each a row and its reply.' });
+    expect: 'A chat page of a long made-up Claude Code conversation scrolled to the top of its log after its earliest turns went back: Show older messages centred at the top, a plain button with the input\'s background and a faint edge, and under it the earliest turn still in the view, its message "message N" and its reply "reply N".' });
 }
 
 module.exports = { run, CAP, OVER, CALLS, turn, busy };

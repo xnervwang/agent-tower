@@ -2588,6 +2588,13 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
   color: var(--muted);
   font-style: italic;
 }
+/* The line over the first row after the steps the view left out (chat.js olderStepsLine), which brings them back. */
+.notice.older-steps {
+  cursor: pointer;
+}
+.notice.older-steps:hover {
+  text-decoration: underline;
+}
 /* The time in front of a notice that says what began a turn or what ended in the background (chat.js fillNotice). */
 .notice > .time, .notice > .elapsed {
   margin-right: 8px;

@@ -17,7 +17,9 @@
  * row read staying where it was on the screen, OLDER_LOADS times, and the log is pictured at its top after the last.
  *
  * Claude Code's and OpenCode's conversations are replayed whole, and the panel draws them as Claude Code's panel draws a
- * long one: about SHOWN_ROWS of its latest rows (src/host/turn-pages.js), under Show older messages at the log's top.
+ * long one (src/host/turn-pages.js), under Show older messages at the log's top: the latest turns whose messages and
+ * replies make SHOWN_ROWS - OVER_ROWS rows at most, the earliest calls and thoughts of those left out down to OVER_ROWS
+ * under their line (stepLine), the line "Older steps are not shown" where they were.
  * Scrolled to the top, nothing more comes by itself; each press, OLDER_LOADS times, brings about OLDER_ROWS rows in
  * above, with the button's words Loading older messages… meanwhile and its height the same, and the row that was read
  * then half the log's height below the button's bottom, as Claude Code's panel puts it. The log is pictured at its top
@@ -47,10 +49,14 @@ const MORE = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmn';
    before the picture. */
 const PAGE = 5;
 const OLDER_LOADS = 3;
-/* Rows Claude Code's and OpenCode's pages draw of a long conversation at first, and about how many each Show older
-   messages adds (chat/src/host/turn-pages.js), with the room a turn that does not fit whole may take; and how soon
-   the first ones are all in the log. */
+/* The rows of messages and replies past which Claude Code's and OpenCode's pages draw a long conversation from its
+   latest turns, those of steps under their line (stepLine), how far under each line they are brought, and about how
+   many rows each Show older messages adds (chat/src/host/turn-pages.js), with the room a turn that does not fit whole
+   may take; and how soon the first ones are all in the log. */
 const SHOWN_ROWS = 600;
+const STEP_ROWS = 300;
+const OVER_ROWS = 100;
+const stepLine = (prompts) => Math.max(STEP_ROWS, SHOWN_ROWS - prompts);
 const OLDER_ROWS = 200;
 const TURN_ROOM = 20;
 const SHOWN_MS = 6000;
@@ -73,6 +79,7 @@ const OPEN = `
   const chatDir = path.join(ext.extensionPath, 'chat');
   const { ChatPanel } = require(path.join(chatDir, 'src', 'ui', 'chat-panel.js'));
   const vm = require(path.join(chatDir, 'src', 'ui', 'view-model.js'));
+  const turnPages = require(path.join(chatDir, 'src', 'host', 'turn-pages.js'));
   const listeners = new Set();
   const sent = [];
   /* With arg.turns, history({ before }) gives the arg.page turns before each place an earlierHistory event names. */
@@ -112,7 +119,9 @@ const OPEN = `
   globalThis.__agentTowerLongHistory = { chat, panel, sent, asked,
     items: () => ({ all: chat.state.items.length, rows: vm.toView(chat.state).items.filter((i) => i.kind !== 'figures').length }),
     go: () => { holding = false; const at = Date.now(); for (const m of held.splice(0)) real.postMessage(m); return at; } };
-  return { replayMs, items: view.items.length, rows: view.items.filter((i) => i.kind !== 'figures').length, bytes: JSON.stringify(view).length };
+  const kinds = turnPages.kindsOf(chat.events || []);
+  return { replayMs, items: view.items.length, rows: view.items.filter((i) => i.kind !== 'figures').length, bytes: JSON.stringify(view).length,
+    prompts: kinds.prompts, steps: kinds.steps, olderSteps: view.items.filter((i) => i.olderSteps === true).length };
 `;
 
 /* In the page: from now on, each frame's time and gap, when the log's rows first came and last changed, each keydown's
@@ -286,8 +295,10 @@ async function run(t) {
       console.log(`  note  big-history ${engine}: ${JSON.stringify(metrics)}`);
       if (turns) check(drawn === opened.rows, `every row of a long ${engine} conversation is drawn in its log`, { drawn: drawn || last, rows: opened.rows });
       else {
-        check(drawn === opened.rows && opened.items <= SHOWN_ROWS + TURN_ROOM && opened.items >= SHOWN_ROWS - TURN_ROOM,
-          `a long ${engine} conversation opens with about its latest ${SHOWN_ROWS} rows, all of them drawn in its log`, { drawn: drawn || last, rows: opened.rows, items: opened.items });
+        const cap = SHOWN_ROWS - OVER_ROWS;
+        check(drawn === opened.rows && opened.prompts <= cap && opened.prompts >= cap - TURN_ROOM && opened.steps === stepLine(opened.prompts) - OVER_ROWS && opened.olderSteps === 1,
+          `a long ${engine} conversation opens with the latest turns whose messages and replies make about ${cap} rows, their earliest steps left out down to ${OVER_ROWS} under their line, all of them drawn in its log`,
+          { drawn: drawn || last, rows: opened.rows, items: opened.items, prompts: opened.prompts, steps: opened.steps, olderSteps: opened.olderSteps });
         check(metrics.allRowsMs !== null && metrics.allRowsMs < SHOWN_MS, `and they are in within ${SHOWN_MS / 1000} s`, { allRowsMs: metrics.allRowsMs });
       }
       check(clicked && sent.length === 1 && sent[0].text === FIRST + REST, `a message typed and sent while a long ${engine} conversation is drawn reaches the conversation`, { clicked, sent });
