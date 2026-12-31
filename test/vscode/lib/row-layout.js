@@ -30,10 +30,6 @@ function rowsIn(sel) {
   const box = (e, name) => { const b = e.getBoundingClientRect(); return { name, l: b.left, r: b.right, t: b.top, b: b.bottom }; };
   const r1 = (n) => Math.round(n * 10) / 10;
   return [...document.querySelectorAll(sel)].filter(shown).map((r) => {
-    const outs = [...r.querySelectorAll('.sl-out')];
-    for (const e of outs) e.classList.remove('sl-out');
-    const natural = new Map(outs.map((e) => [e, e.getBoundingClientRect().width]));
-    for (const e of outs) e.classList.add('sl-out');
     const nameBox = r.querySelector('.sl-name');
     const line = nameBox.getBoundingClientRect();
     /* On the row's own line: a part wrapped onto the line under it is out of view, left out whole. */
@@ -57,9 +53,14 @@ function rowsIn(sel) {
     if (pin && !pin.classList.contains('sl-hidden')) has.push([pin, 'pin']);
     if (bell) has.push([bell, 'bell']);
     if (!waits && time && time.textContent) has.push([time, 'time']);
+    /* Each thing's width as drawn with what the page left out (sl-out) put back for a moment. */
+    const outs = [...r.querySelectorAll('.sl-out')];
+    for (const e of outs) e.classList.remove('sl-out');
+    const natural = new Map(has.map(([e]) => [e, e.getBoundingClientRect().width]));
+    for (const e of outs) e.classList.add('sl-out');
     const items = has.map(([e, name]) => {
       const state = !shown(e) || !on(e) ? 'out' : cut(e) ? 'cut' : 'whole';
-      const whole = natural.has(e) ? natural.get(e) : e.getBoundingClientRect().width;
+      const whole = natural.get(e);
       return { name, state, width: r1(state === 'cut' ? e.scrollWidth - e.clientWidth : whole + 4) };
     });
     const before = Math.max(line.right, procs && shown(procs) ? procs.getBoundingClientRect().right : 0);
