@@ -12,11 +12,13 @@
  *   src/scheduled-tasks/view.js, form.js and history.js draw, over a list with a task in each state, each kind of box
  *   above it, a form, and a page of runs, one with none and one with no host; those of the
  *   chat page's folded line are chat/media/line-msg.js's, and those of the session list's page src/page/
- *   session-list-page.js's; VS Code's own (its notifications, dialogs, palette, panes and the panel's tabs) are left out; and
+ *   session-list-page.js's; VS Code's own (its notifications, dialogs, palette, panes, the panel's tabs and the activity
+ *   bar's entries and counts) are left out; and
  *   scheduled-new takes its picture of the form scrolled back to its heading, with fields the form draws in sight;
  * - the steps look for the view in the bottom panel's tab package.json puts it in alone, by the tab's title, and take its
  *   pictures there, none of the side bar, each with VS Code's notification toasts hidden first (toastsAway()); only a
- *   step that reads the Conversations list in the side bar (lib/session-list.js) takes pictures of the side bar, of that list;
+ *   step that reads the Conversations list in the side bar (lib/session-list.js) takes pictures of the side bar, of that list,
+ *   and only a step that reads the count on Agent Tower's activity bar entry takes pictures of the activity bar;
  * - windowFor() gives a step's window the stand-in crontab of the run's root, or none on a test machine's own crontab,
  *   and agentTower.chat.scheduledTasks on unless the step says otherwise, or leaves it out of the settings when the step
  *   gives it as undefined, as scheduled-view does to read the default before it first turns the setting off;
@@ -124,7 +126,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const selectors = new Set([...sources.flatMap((s) => [...s.matchAll(CALL)].map((m) => m[2])), K.VIEW_PAGE,
       ...Object.values(K.VIEW_LOOK).flat(), ...Object.values(K.FORM_LOOK).flat()]);
     /* VS Code's own parts, which neither view.js nor form.js draws. */
-    const WORKBENCH = /monaco|notification|quick-input|pane-header|composite-bar|workbench|dialog|label-name|^\.title$|\$\{s\}/;
+    const WORKBENCH = /monaco|notification|quick-input|pane-header|composite-bar|workbench|dialog|label-name|activitybar|action-item|action-label|badge-content|^\.title$|\$\{s\}/;
     const missing = [];
     for (const sel of selectors) {
       if (WORKBENCH.test(sel)) continue;
@@ -196,10 +198,12 @@ module.exports = async ({ eq, tmp, root }) => {
     const parts = steps.flatMap((n) => {
       const src = fs.readFileSync(path.join(LIB, n), 'utf8');
       const list = /require\(['"]\.\/session-list['"]\)/.test(src);
-      return [...src.matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (\w+)/g)].map((m) => [m[1], m[2], list]);
+      /* A step that reads the count on Agent Tower's activity bar entry. */
+      const bar = /\.activitybar \.action-item/.test(src);
+      return [...src.matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (\w+)/g)].map((m) => [m[1], m[2], list, bar]);
     });
-    eq([parts.length >= 10, parts.filter(([, p, list]) => !['PANEL', 'EDITOR', 'NOTICES'].includes(p) && !(list && p === 'SIDEBAR')).map(([n, p]) => [n, p])], [true, []],
-      'and every picture a step takes is of the bottom panel, the editor area or the notifications, or of the side bar by a step that reads the Conversations list there');
+    eq([parts.length >= 10, parts.filter(([, p, list, bar]) => !['PANEL', 'EDITOR', 'NOTICES'].includes(p) && !(list && p === 'SIDEBAR') && !(bar && p === 'ACTIVITYBAR')).map(([n, p]) => [n, p])], [true, []],
+      'and every picture a step takes is of the bottom panel, the editor area or the notifications, of the side bar by a step that reads the Conversations list there, or of the activity bar by a step that reads its count');
     /* VS Code's notification toasts show over the bottom right of the window, over the bottom panel: every picture of
        the panel hides them first, as toastsAway() does, which keeps them in the list. */
     const unshaded = steps.flatMap((n) => {

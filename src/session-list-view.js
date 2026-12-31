@@ -12,7 +12,8 @@
  * view reads it once and sends it as a data: URI, with any script taken out. So it does each of the icons a source gives
  * for its rows, one for each state (rowIcons), which the rows draw in place of the logo and its dot.
  *
- * The view's badge counts the conversations that need the user, as Claude Code's own list does.
+ * The view's badge counts the conversations that need the user, as Claude Code's own list does, and the scheduled tasks
+ * that wait for the user's approval; its hover names each. It is the count on Agent Tower's activity bar icon.
  *
  * BOOT names this extension host and goes on the page's root as data-boot. The page puts a saved search back only
  * under the BOOT it was saved with.
@@ -54,9 +55,12 @@ class SessionListView {
   /* `list` is src/session-list.js's; `missed()` is called when the page answers New Session with no model to start it
      from. */
   /* `notices` is src/system-notices.js's registry, which the page joins while it is in view, or null. */
-  constructor(vscode, { list, extensionUri, say = () => {}, missed = () => {}, counter = null, notices = null }) {
+  /* `approvals()` is how many scheduled tasks wait for the user's approval (src/scheduled-tasks/window.js approvals),
+     which the count adds. */
+  constructor(vscode, { list, extensionUri, say = () => {}, missed = () => {}, counter = null, notices = null, approvals = () => 0 }) {
     this.vscode = vscode;
     this.notices = notices;
+    this.approvals = typeof approvals === 'function' ? approvals : () => 0;
     /* A tree view of the list's container that is never shown (package.json agentTower.sessionsCount): VS Code makes a
        webview view only once it is shown, so until the list's view is made, as after a reload with the side bar closed,
        the activity bar's count of conversations that need you is on this one; a tree view's badge reaches the bar
@@ -123,7 +127,11 @@ class SessionListView {
 
   post() {
     const n = this.list.counts().needs || 0;
-    const badge = n ? { value: n, tooltip: `${n} conversation${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you` } : undefined;
+    let waits = 0;
+    try { waits = Math.max(0, Number(this.approvals()) || 0); } catch (_) { waits = 0; }
+    const said = [n ? `${n} conversation${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you` : '',
+      waits ? `${waits} scheduled task${waits === 1 ? '' : 's'} wait${waits === 1 ? 's' : ''} for your approval` : ''].filter(Boolean).join('; ');
+    const badge = n + waits ? { value: n + waits, tooltip: said } : undefined;
     if (this.view) this.view.badge = badge;
     if (this.counter) this.counter.badge = this.view ? undefined : badge;
     if (!this.visible) return false;

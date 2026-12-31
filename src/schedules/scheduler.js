@@ -988,11 +988,12 @@ function createScheduler(deps = {}) {
 
   /* Task `task`, a model's command whose files changed since the user approved them (`why`, script-changed: …), waits for
      the approval of the same revision again: the files it was approved with go, kept as `again` for the user to see
-     what changed; its runs that wait are dropped, and it runs once approved. */
+     what changed, and `askedAt` is when this wait began, which tells it from an earlier wait of the same revision for
+     the windows that tell the user of each wait once; its runs that wait are dropped, and it runs once approved. */
   function askAgain(task, why) {
     const now0 = store.task(task.id);
     if (!now0 || !isCommand(now0)) return;
-    const approval = { state: 'pending', revision: now0.revision, at: 0, again: true };
+    const approval = { state: 'pending', revision: now0.revision, at: 0, again: true, askedAt: now() };
     const next = Object.assign({}, now0, { approval });
     delete next.format; delete next.writer;
     store.putTask(next);
