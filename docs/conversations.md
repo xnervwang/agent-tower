@@ -369,7 +369,7 @@ You see one block in `Account & usage` for each agent that reports account and u
 
 ![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex and OpenCode](../images/shots/account-usage.png)
 
-Each block starts with the agent's outlined letter icon, as on the **New** bar, its name and up to three links. Next come labels and their values, then up to four usage bars, each with its percentage. Bars turn orange at 80%. Claude Code's bars instead turn amber at the warning level Claude Code reports and red at the limit. Codex's `Monthly spend` bar turns amber at 70% of the limit and red once the model provider reports it reached. Antigravity's bars show the percentage left, turn amber when 20% or less of the limit remains and turn red when none remains. Once they turn amber or red, they stay visible under the folded section header.
+Each block starts with the agent's outlined letter icon, as on the **New** bar, its name and up to three links. Next come labels and their values, then up to four usage bars, each with its percentage. Bars turn orange at 80%. Claude Code's bars instead turn amber at the warning level Claude Code reports and red at the limit. Codex's `Monthly spend` bar turns amber at 70% of the limit and red once the model provider reports it reached. Antigravity's bars show the percentage of the limit remaining, using amber for the last 20% and red when none remains. Once they turn amber or red, they stay visible under the folded section header.
 
 A bar shows the time until its reset as a duration, such as `resets 45m` or `resets 2h 15m`. For a reset a day or more away, you see a date and time, such as `resets 03/14 09:00`. A reset time that has passed says `resets now`.
 
