@@ -14,7 +14,10 @@
  * conversation, whose page draws only its latest turns at first: the two senders there take the first two colours and
  * keep them after another reload, since the machine keeps the order for the conversation. Show older messages brings
  * in the earlier turns, where one of those two senders and one more sender spoke; the two keep their colours and the
- * new sender takes the third. The settings and the theme go back as they were.
+ * new sender takes the third. Last, a conversation where a sender's message is pinned over its long answer: with
+ * agentTower.chat.userMessageEdge off that message keeps its left edge in the log and its 3px bar in its sender's
+ * colour pinned, as with the setting on, the user's own message loses its bar and the supervisor's keeps its purple
+ * one, in a dark, a light and a high contrast theme. The settings and the theme go back as they were.
  */
 const common = require('./t3-replies-common');
 const { PEERS } = require('../helper/stand-in-turns/claude-peer-colors');
@@ -99,6 +102,7 @@ async function steps(t, reloaded) {
     }
     await theme(THEMES[0][1]);
     await longOne(t, reloaded);
+    await pinOne(t, reloaded);
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);
   }
@@ -149,6 +153,98 @@ async function longOne(t, reloaded) {
     check(!!r && by(cc).every((x) => x === FIRST_THREE[0]) && by(a).length === 2 && by(a).every((x) => x === FIRST_THREE[1]) && by(b).length === 1 && by(b)[0] === FIRST_THREE[2],
       `long conversation, Show older messages: ${a}'s earlier message keeps ${a}'s colour, ${cc} keeps its own, and ${b}, first drawn now, takes the third`, r);
   } finally {
+    await c.close();
+  }
+}
+
+/* In the page: whether agentTower.chat.userMessageEdge is off, the theme, and the left edges ({ width, color }) of the
+   first sender's message in the log, of the pinned copy while it shows that message, of the user's own message and of
+   the supervisor's, with the colour of the first sender's round mark. */
+function readEdges(first) {
+  const shown = (n) => !!n && n.getClientRects().length > 0;
+  const edge = (n) => (n ? { width: getComputedStyle(n).borderLeftWidth, color: getComputedStyle(n).borderLeftColor } : null);
+  const row = [...document.querySelectorAll('#log .msg.user.peer:not(.line-msg)')].filter(shown)
+    .find((r) => (r.querySelector('.peer-name') || {}).textContent && r.querySelector('.peer-name').textContent.replace(/^@/, '').trim() === first);
+  const mark = row && row.querySelector(':scope > .peer-mark');
+  const own = [...document.querySelectorAll('#log .msg.user:not(.peer):not(.supervisor):not(.line-msg)')].filter(shown).pop();
+  const sup = [...document.querySelectorAll('#log .msg.user.supervisor')].filter(shown).pop();
+  const pin = document.getElementById('pinned');
+  const pinned = pin && !pin.hidden && shown(pin) && pin.classList.contains('peer') ? pin : null;
+  return {
+    off: (document.body.dataset.off || '').split(/\s+/).includes('userMessageEdge'),
+    theme: (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '',
+    log: row ? edge(row.querySelector('.user-box')) : null,
+    mark: mark ? getComputedStyle(mark).backgroundColor : '',
+    pin: pinned ? { ...edge(pinned), words: (pinned.querySelector('.pinned-text') || {}).textContent || '' } : null,
+    own: own ? edge(own.querySelector('.user-box')) : null,
+    sup: sup ? edge(sup.querySelector('.user-box')) : null,
+  };
+}
+
+/* In the page: scrolls the log so that the second sender's message stands a little over halfway down it, the first
+   sender's message above the top, over whose long answer the pin then shows it. */
+function scrollToSecond(second) {
+  const log = document.getElementById('log');
+  const row = [...document.querySelectorAll('#log .msg.user.peer:not(.line-msg)')]
+    .find((r) => r.querySelector('.peer-name') && r.querySelector('.peer-name').textContent.replace(/^@/, '').trim() === second);
+  if (!log || !row) return false;
+  log.scrollTop += row.getBoundingClientRect().top - log.getBoundingClientRect().top - log.clientHeight * 0.55;
+  return true;
+}
+
+/* agentTower.chat.userMessageEdge off takes the bar off the user's own messages only: another conversation's message
+   keeps its sender's bar as wide and in the same colour as with the setting on, in the log and pinned over the top of
+   the log, and the supervisor's message keeps its purple one; in a dark, a light and a high contrast theme. */
+async function pinOne(t, reloaded) {
+  const { call, check, shot, until } = t;
+  const { setting } = require('./window').helpers(call);
+  const edgeWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.userMessageEdge").globalValue;');
+  const c = await common.open(t, 'peer-colors-pin', { CLAUDE_STAND_IN_TRANSCRIPT: '1' });
+  if (!c) return;
+  const [a, b] = PEERS.senders.map((x) => x.title);
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  try {
+    await c.send('[turn:claude-peer-colors] pin');
+    if (!check(!!(await c.ended(PEERS.done, 30000)), 'the stand-in writes the messages to pin', await c.state().catch(() => null))) return;
+    await reloaded();
+    let f = await c.again(30000);
+    if (!f) {
+      await call(`const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg);
+        if (x) await vscode.commands.executeCommand("vscode.openWith", x.input.uri, "agentTower.chat.chat", { viewColumn: x.group.viewColumn, preview: false }); return !!x;`, c.id).catch(() => false);
+      f = await c.again(30000);
+    }
+    if (!check(!!f, 'pinned sender: the conversation drawn again from its transcript has its page')) return;
+    const read = () => c.f.evaluate(readEdges, a).catch(() => null);
+    /* With the log scrolled and the pin showing the first sender's message, at the setting `off`. */
+    const measure = (tag, off) => until(async () => {
+      await c.f.evaluate(scrollToSecond, b).catch(() => false);
+      const v = await read();
+      /* Wait for the pin to show the first sender's message: the log moves to its end when it is drawn, where the pin
+         shows the second sender's, and the pin follows the scroll a frame later. */
+      return v && v.theme === tag && v.off === off && v.log && v.pin && v.pin.words.includes(PEERS.senders[0].words) && v.own && v.sup ? v : null;
+    }, 30000, 250);
+    for (const [tag, name] of [...THEMES, ['high-contrast', 'Default High Contrast']]) {
+      await theme(name);
+      await setting('agentTower.chat.userMessageEdge', true);
+      const on = await measure(tag, false);
+      await setting('agentTower.chat.userMessageEdge', false);
+      const off = await measure(tag, true);
+      const same = (x, y) => !!x && !!y && x.width === y.width && x.color === y.color;
+      check(!!on && !!off && same(on.log, off.log),
+        `pinned sender, ${tag}: with agentTower.chat.userMessageEdge off another conversation's message in the log keeps its left edge as it is with the setting on`, { on: on && on.log, off: off && off.log });
+      check(!!on && !!off && on.pin.words.includes(PEERS.senders[0].words) && same(on.pin, off.pin) && off.pin.width === '3px' && off.pin.color === off.mark,
+        `pinned sender, ${tag}: with the setting off the pinned copy of another conversation's message keeps its 3px bar in its sender's colour, as with the setting on`, { on: on && on.pin, off: off && off.pin, mark: off && off.mark });
+      check(!!on && !!off && on.own.width === '3px' && (parseFloat(off.own.width) <= 1 || /rgba\(.*, 0\)$|transparent/.test(off.own.color)),
+        `pinned sender, ${tag}: the user's own message has its bar with the setting on and none with it off`, { on: on && on.own, off: off && off.own });
+      check(!!on && !!off && same(on.sup, off.sup) && off.sup.width === '3px' && (tag === 'high-contrast' || off.sup.color === PURPLE[tag]),
+        `pinned sender, ${tag}: the supervisor's message keeps its 3px purple bar with the setting off`, { on: on && on.sup, off: off && off.sup });
+      const expect = `A Claude Code page in a ${tag} theme with agentTower.chat.userMessageEdge off: pinned over the top of the log, the message from Alpha build ("The build is green on main.") with a 3px blue bar down its left edge; under it the end of the answer's lines "Step … of the rollout is done."; a little over halfway down, the message from Bravo docs with its green round mark holding a white B, its name over its words in a grey bubble, then "Page … of the guide is read." Not: the pinned copy with no bar or a thin grey edge at its left.`;
+      if (tag === 'dark') await shot('claude-peer-colors-03-pin-edge-off-dark', { features: ['claude-peer-colors'], part: common.EDITOR, expect });
+      else if (tag === 'light') await shot('claude-peer-colors-04-pin-edge-off-light', { features: ['claude-peer-colors'], part: common.EDITOR, expect });
+    }
+  } finally {
+    await setting('agentTower.chat.userMessageEdge', edgeWas === undefined ? null : edgeWas).catch(() => {});
+    await theme(THEMES[0][1]).catch(() => {});
     await c.close();
   }
 }

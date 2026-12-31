@@ -77,6 +77,6 @@ test('the sheet starts the words 12px in past the bar, and past the plain edge w
   const edge = decls('body:not(.vscode-high-contrast)[data-agent] .msg.user .user-box')['border-width'].split(/\s+/).map(parseFloat);
   const box = { pads: pad, edge, line: 19.5, first: 19.5, stamped: 19.5, h: 19.5 + 14 + edge[0] + edge[2] };
   assert.ok(INK.boxShape(box, 1), JSON.stringify(box));
-  const off = decls('body:not(.vscode-high-contrast)[data-off~="userMessageEdge"][data-agent] .msg.user:not(.supervisor) .user-box');
+  const off = decls('body:not(.vscode-high-contrast)[data-off~="userMessageEdge"][data-agent] .msg.user:not(.supervisor, .peer) .user-box');
   assert.equal(parseFloat(off['border-left-width']) + parseFloat(off['padding-left']), 12);
 });

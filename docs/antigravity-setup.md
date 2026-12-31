@@ -39,11 +39,11 @@ For a channel whose configured program won't start:
 
 Starting with [1.5.15](https://antigravity.google/docs/changelog/), `agy` keeps all saved conversations in `~/.gemini/antigravity-cli/conversations` by default. Older versions delete all but your 500 most recent each time they start. Pinning or archiving a conversation in Agent Tower doesn't protect its file.
 
-Starting with [1.5.20](https://antigravity.google/docs/changelog/), `agy acp`, the server Agent Tower runs, hides other apps' conversations; older versions list and open them, so they appear in Agent Tower's **Conversations** list but fail with `trajectory not found` when you send a message.
+Agent Tower runs `agy acp` and talks to Antigravity CLI through it. Starting with [1.5.20](https://antigravity.google/docs/changelog/), the server hides conversations saved by other apps, such as the Antigravity desktop app, and refuses to open them. With older versions, you can open those conversations from Agent Tower's **Conversations** list, but your next message fails with `trajectory not found`.
 
-If Agent Tower detects an older version when you open or start an Antigravity conversation, it shows a warning in the bottom-right corner. The conversation opens as usual. The warning asks you to update to 1.5.20 or later and explains why: deleted conversations before 1.5.15, or conversations from the Antigravity desktop app in 1.5.15 through 1.5.19. The warning appears once per version across all VS Code windows.
+If your CLI version is older than 1.5.20, you can still open or start an Antigravity conversation. When you do, Agent Tower shows a warning in the bottom-right corner asking you to update to 1.5.20 or later. For versions before 1.5.15, the warning says the CLI deletes all but your 500 most recent saved conversations each time it starts. For versions 1.5.15 through 1.5.19, it says you can't continue conversations from the Antigravity desktop app. You see the warning once per version across all VS Code windows.
 
-**How to Update** opens this section. Run `agy update` in a terminal on the machine where Agent Tower runs (the remote machine in a Remote-SSH window), then run `agy --version` to check. See "Updating the CLI" in Google's [CLI commands](https://antigravity.google/docs/cli/reference/). Agent Tower uses the new version [the next time it starts `agy`](antigravity.md#when-agent-tower-starts-and-stops-agy).
+**How to Update** in the warning opens this section. Run `agy update` in a terminal on the host running Agent Tower. In a Remote-SSH window, use the remote terminal. Check the installed version with `agy --version`. See "Updating the CLI" in Google's [CLI commands](https://antigravity.google/docs/cli/reference/). Agent Tower uses the new version [the next time it starts `agy`](antigravity.md#when-agent-tower-starts-and-stops-agy).
 
 ## Sign in
 

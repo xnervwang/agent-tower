@@ -425,6 +425,8 @@ function leftOf(v) {
    list, which opens the row here as one not open elsewhere: its chat page asks that process to let go of the
    conversation first (src/host/host-let-go.js). */
 const BACKGROUND_PLACE = /^(?:the )?Agent Tower background process$/;
+/* That place as Claude Code's engine names it, for an engine whose rows never name it (toSession `keptPlace`). */
+const HOST_PLACE = 'the Agent Tower background process';
 /* How often an open from the session list looks for the conversation's chat tab (openThere()). */
 const OPEN_TAB_EVERY_MS = 250;
 const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROUND_PLACE.test(String(e.label || ''));
@@ -435,9 +437,10 @@ const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROU
    `untitled` the title of a row with none; `official`, the official agent whose tab in this window holds it as this
    window finds it, marks the place where another program has it open as that tab, when its engine did not; `steward`
    that the conversation is a supervisor, whose row the list draws with the supervisor's icon; `stoppable` that its row
-   offers Stop... (docs/protocol.md Session). */
+   offers Stop... (docs/protocol.md Session); `keptPlace`, for an engine whose rows never name the conversation host's
+   place, that one the host keeps with no page of it here gets that place (HOST_PLACE). */
 function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false, alive = null,
-  stoppable = false } = {}) {
+  stoppable = false, keptPlace = false } = {}) {
   /* `untitled` is the title of a new conversation, one with no message yet. */
   const spoke = Number(row.lastActiveAt) > 0 || Number(row.lastUserAt) > 0 || Number(row.lastReplyAt) > 0
     || !!(here && (Number(here.lastUserAt) > 0 || Number(here.lastReplyAt) > 0));
@@ -494,6 +497,13 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
       ...(Number.isInteger(e.pid) && e.pid > 0 ? { pid: e.pid } : {}), ...(backgroundPlace(e) ? { background: true } : {}),
       /* The start of its process, from which the list says how long it has run (src/process-lines.js detailNow). */
       ...(Number.isFinite(e.startedAt) && e.startedAt > 0 ? { startedAt: e.startedAt } : {}) }));
+  }
+  /* The conversation host keeping it while this window has no page of it open, for an engine whose rows never name
+     that process (`keptPlace`): named and marked `background` as OpenCode's source does (session-source.js rowOf), so
+     that, with the row `live`, the session list takes it for the host this window runs it in (src/session-list.js
+     inHost). */
+  if (keptPlace && keptIsLive && host && host.kept === true && !here && !(out.elsewhere || []).some((e) => e.background === true)) {
+    out.elsewhere = [...(out.elsewhere || []), { kind: 'other', label: HOST_PLACE, detail: [], running: !!host.activity, background: true }];
   }
   /* The official tab of this window holding it, as this window finds it (`official`): the engine's place for it marked
      as that tab, or a place of its own when the engine names none, as Codex does for its page here. */
@@ -1025,7 +1035,9 @@ function createEngineSource(agent, deps) {
          program running, has no time: it is listed only while it is open here, as the agents list no empty one. */
       .filter((r) => Number(r.createdAt) > 0 || Number(r.lastActiveAt) > 0 || !!snapshotOf(r.id))
       .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null, untitled: untitledOf(agent.engine).row,
-        official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id), keptIsLive: agent.engine === 'codex', alive: here ? programRuns(r.id) : null,
+        official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id), alive: here ? programRuns(r.id) : null,
+        /* Codex's and Antigravity's rows never set `live`, and Antigravity's never name the host's place either. */
+        keptIsLive: agent.engine === 'codex' || agent.engine === 'antigravity', keptPlace: agent.engine === 'antigravity',
         stoppable: stoppableRow(String(r.id), here, hosted.get(String(r.id)) || null) }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message, and
        a conversation from another project whose page is in this window, which the list gets with that project's name

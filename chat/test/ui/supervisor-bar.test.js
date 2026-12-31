@@ -31,7 +31,8 @@ function rules(css) {
       const i = d.indexOf(':');
       if (i > 0) decls[d.slice(0, i).trim()] = d.slice(i + 1).trim();
     }
-    out.push({ at: m.index, selectors: head.split(',').map((s) => s.trim().replace(/\s+/g, ' ')), decls });
+    /* Split at the commas between selectors, not at those of a list inside :not(). */
+    out.push({ at: m.index, selectors: head.split(/,(?![^()]*\))/).map((s) => s.trim().replace(/\s+/g, ' ')), decls });
   }
   return out;
 }
@@ -50,7 +51,7 @@ test("a supervisor's message has a purple bar, the light one in a light theme", 
     'its pinned copy too');
   /* Those rules come after every other one that sets the variable on a message or its pinned copy, and none of those is
      more specific, so the purple holds with the setting off as well. */
-  const others = bar.filter((r) => r !== dark && r !== light && r.selectors.some((s) => /(\.msg\.user|#pinned)$/.test(s)));
+  const others = bar.filter((r) => r !== dark && r !== light && r.selectors.some((s) => /(\.msg\.user|#pinned)(:where\([^{}]*\))?$/.test(s)));
   assert.ok(others.length >= 2, 'the blue bar and the one with the setting off are found');
   for (const r of others) {
     assert.ok(r.at < dark.at, `${r.selectors.join(', ')} comes before the supervisor's bar`);
@@ -72,7 +73,7 @@ test("its bar is the 3px one of the user's messages, and the setting that thins 
   assert.ok(edgeOff.length >= 3, 'the rules that thin the bar with the setting off are found');
   for (const r of edgeOff) {
     for (const s of r.selectors.filter((x) => /(\.user-box|#pinned)$/.test(x))) {
-      assert.match(s, /(\.msg\.user|#pinned):not\(\.supervisor\)/, `${s} leaves a supervisor's message its bar`);
+      assert.match(s, /(\.msg\.user|#pinned):not\(\.supervisor, \.peer\)/, `${s} leaves a supervisor's message its bar`);
     }
   }
 });
