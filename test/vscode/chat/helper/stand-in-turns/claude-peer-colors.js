@@ -11,6 +11,8 @@
  * `[turn:claude-peer-colors] long` writes a long conversation instead: the first two senders, then PEERS.filler short
  * turns from the user, then the third sender and the first one again. On a page that first draws only its latest
  * turns, the last two of these messages show, and Show older messages brings in the first two.
+ * `[turn:claude-peer-colors] pin` writes the first sender's message and the second's, each answered with PEERS.steps
+ * short paragraphs, long enough for the first message to be pinned over its answer, then the supervisor's message.
  */
 const path = require('path');
 const line = require(path.join(__dirname, '..', '..', '..', '..', '..', 'src', 'message-line.js'));
@@ -25,6 +27,7 @@ const PEERS = Object.freeze({
   again: 'The build is still green after the merge.',
   supervisor: 'Sent by the supervisor "Lead planner" (claude:00000000-0000-4000-8000-00000000c0d4) for the user:\nPlease look at the flaky tests first.',
   filler: 300,
+  steps: 40,
   later: 'The build is green once more on the release branch.',
 });
 
@@ -35,6 +38,16 @@ function play(ctx, words) {
     content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: ctx.usage } });
   const user = (text) => ctx.keep({ type: 'user', message: { role: 'user', content: text } });
   const from = (s, words) => `${line.firstLine({ title: s.title, sourceId: 'claude-code', sessionId: s.sessionId })}\n${words}`;
+  if (/^\s*pin\b/.test(String(words || ''))) {
+    const [a, b] = PEERS.senders;
+    user(from(a, a.words));
+    reply(Array.from({ length: PEERS.steps }, (_, i) => `Step ${i + 1} of the rollout is done.`).join('\n\n'));
+    user(from(b, b.words));
+    reply(Array.from({ length: PEERS.steps }, (_, i) => `Page ${i + 1} of the guide is read.`).join('\n\n'));
+    user(PEERS.supervisor);
+    reply('I will start with the flaky tests.');
+    return;
+  }
   if (/^\s*long\b/.test(String(words || ''))) {
     const [a, b, c] = PEERS.senders;
     for (const s of [a, b]) { user(from(s, s.words)); reply(`Thanks, ${s.title}.`); }
