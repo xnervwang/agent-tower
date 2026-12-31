@@ -119,6 +119,15 @@ module.exports = {
         return b && side ? { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, side.y + side.height - b.y) } : sidebarBox();
       };
       const WIDTHS = [['narrow', 170], ['medium', 320], ['wide', 560]];
+      /* Each picture by its width and theme, its name written out for the feature list (test/parts/77-ui-features.js). */
+      const SHOTS = {
+        'narrow-dark': (spec, at) => look('sessions-row-layout-narrow-dark', spec, at),
+        'medium-dark': (spec, at) => look('sessions-row-layout-medium-dark', spec, at),
+        'wide-dark': (spec, at) => look('sessions-row-layout-wide-dark', spec, at),
+        'narrow-light': (spec, at) => look('sessions-row-layout-narrow-light', spec, at),
+        'medium-light': (spec, at) => look('sessions-row-layout-medium-light', spec, at),
+        'wide-light': (spec, at) => look('sessions-row-layout-wide-light', spec, at),
+      };
       const said = 'Its rows include Held, alarm and a question (an alarm clock before the title, a yellow 1, a terminal icon and its time), Another window, unread, waiting (dimmed, a hollow stripe, a window icon, a bell and Needs input), Worktree, two processes, held (a feature-x badge, "· 2 processes" in red, a terminal icon) and the pinned row with the long title (an alarm clock, the title, badges, a terminal icon, the purple pin, a bell and its time).';
       for (const [theme, themeName] of [[THEMES.dark, 'dark'], [THEMES.light, 'light']]) {
         await slTheme(theme);
@@ -137,7 +146,7 @@ module.exports = {
             ...['away', 'pin', 'mail', 'time', 'needs'].map((k) => (x.ends[k] ? Math.round(x.ends[k].r) : '-')), x.left.map((l) => l.name).join('+')]))}`);
           check(!bad.length && !marks.length, `${themeName}, ${name} side bar: no part of a row overlaps another or reaches past the row, each kind of icon at the rows' end stands in one column, each row shows its time whole or Needs input${narrow ? ', and the long title is cut short while every badge on its line is whole' : ''}`,
             { bad, marks });
-          await look(`sessions-row-layout-${name}-${themeName}`, { expect: `The UNGROUPED band and its rows in a ${themeName} theme, the side bar ${name === 'narrow' ? 'at its narrowest' : name === 'medium' ? 'of a middle width' : 'wide'}. ${said} At the rows' end the window and terminal icons stand in one column, the pins in one, the bells in one and the times in one; nothing overlaps, no icon is cut in half${narrow ? ', and the long title ends in an ellipsis' : ''}.` },
+          await SHOTS[`${name}-${themeName}`]({ expect: `The UNGROUPED band and its rows in a ${themeName} theme, the side bar ${name === 'narrow' ? 'at its narrowest' : name === 'medium' ? 'of a middle width' : 'wide'}. ${said} At the rows' end the window and terminal icons stand in one column, the pins in one, the bells in one and the times in one; nothing overlaps, no icon is cut in half${narrow ? ', and the long title ends in an ellipsis' : ''}.` },
           await section());
         }
       }

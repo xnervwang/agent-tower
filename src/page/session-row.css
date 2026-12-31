@@ -207,10 +207,13 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-editing { outline: 1px solid var(--vscode-focusBorder); border-radius: 3px; padding: 0 2px; min-width: 20px; cursor: text; user-select: text; text-overflow: clip; }
 /* A narrow row, as in the side bar at its narrowest: what it shows comes before keeping the columns. Its end keeps no
    room for Needs input, and a row that waits for you shows its time there, its red dot saying it waits, since the pill
-   would push the time past the row's edge; the title gives way down to a letter, so that the icons at the end fit
-   beside it. Those that still do not fit go whole, farthest from the time first (.sl-meta). */
+   would push the time past the row's edge; nor for a pin it does not have, which would leave its own window or
+   terminal icon out to keep an empty place; the room of the bell stays, so that those icons still stand in a column.
+   The title gives way down to a letter, so that the icons at the end fit beside it. Those that still do not fit go
+   whole, farthest from the time first (.sl-meta). */
 @container (max-width: 259px) {
   .sl-name, .sl-meta { --sl-title-min: 1.5em; }
+  .sl-away-pinned .sl-row:not([data-away=""]) .sl-pinned.sl-hidden { display: none !important; }
   .sl-end-needs .sl-row:not(:hover):not(.sl-hl):is(:not(.sl-needs-input), .sl-current):is(:not([data-away=""]), [data-pinned="1"], [data-unread="1"]) .sl-needs { display: none; }
   .sl-row.sl-needs-input:not(.sl-current) .sl-needs { display: none; }
   .sl-row.sl-needs-input:not(.sl-current):not(:hover):not(.sl-hl) .sl-time { display: inline; }
