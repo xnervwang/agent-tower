@@ -5,15 +5,15 @@
 'use strict';
 /*
  * The notice Agent Tower sends a conversation whose turn an update of Agent Tower or a restart of the machine cut off,
- * while agentTower.chat.resumeInterruptedTurns is on (off by default: the user may have stopped a conversation on
- * purpose). It asks the conversation to look at what ended while it was stopped and carry on, as a supervisor asks the
+ * while agentTower.chat.resumeInterruptedTurns is on, as it is by default (the user turns it off who would rather start
+ * a stopped conversation again by hand). It asks the conversation to look at what ended while it was stopped and carry on, as a supervisor asks the
  * conversations it leads (shared/plugin/skills/supervisor/SKILL.md); one a supervisor leads is left to that supervisor.
  * The host sends it (host.js resumeCut()); this file has what that reads and writes:
  *
  *   <base>/resume-turns.json        the setting as a window last wrote it, { format, on, at }: each window writes it as
  *                                   it starts and when the setting changes (writeSetting()), and the host reads it as
  *                                   it is about to send (readSetting()), so that a host started with no window, as one
- *                                   at boot for a scheduled task, goes by the windows' last word. No file is off.
+ *                                   at boot for a scheduled task, goes by the windows' last word. No file, or one that cannot be read, is the default: on.
  *   run/<host>/at-work/<id>.json    the conversations host instance <id> has at work (createAtWork()): { format,
  *                                   instanceId, pid, start, at, stoppedAt?, conversations: [{ key, engine, id, cwd,
  *                                   state }] }, written again a little after that list changes, `at` the time of the
@@ -87,10 +87,10 @@ function writeSetting(base, on, now = Date.now()) {
   } catch (_) { return false; }
 }
 
-/* Whether the setting is on, as a window last wrote it under `base`. */
+/* Whether the setting is on, as a window last wrote it under `base`: on unless a window wrote it off. */
 function readSetting(base) {
   const v = readJson(path.join(base, SETTING_FILE));
-  return !!v && v.on === true;
+  return !(v && v.on === false);
 }
 
 const cleanRow = (c) => (c && typeof c.key === 'string' && c.key && typeof c.id === 'string' && c.id && typeof c.engine === 'string' && c.engine

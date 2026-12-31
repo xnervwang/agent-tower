@@ -490,7 +490,7 @@ function start(context, log, gate, channel, core) {
   const RESUME_KEY = `${brand.prefix}.resumeInterruptedTurns`;
   const writeResume = () => {
     const resume = require('../src/agent-host/resume-notice');
-    if (!resume.writeSetting(require('../src/agent-host/dirs').home(), vscode.workspace.getConfiguration(brand.prefix).get('resumeInterruptedTurns', false) === true)) {
+    if (!resume.writeSetting(require('../src/agent-host/dirs').home(), vscode.workspace.getConfiguration(brand.prefix).get('resumeInterruptedTurns', true) !== false)) {
       log(`${RESUME_KEY}: the file the background process reads it from could not be written`);
     }
   };
