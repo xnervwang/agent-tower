@@ -982,7 +982,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       try {
         const s = settings();
         const groupIds = new Set(store.groups().map((g) => g.id));
-        const archived = [], deleted = [], refused = [];
+        const archived = [], deleted = [], refused = [], held = [];
         for (const e of entries()) {
           const st = lists.get(e.id);
           if (!st || !st.complete) continue;
@@ -990,9 +990,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           const due = mine.filter((r) => rules.archiveDue(r, { days: +s.archiveAfterDays, now: now(), groups: groupIds }));
           if (due.length) { store.archive(due.map((r) => [r.sourceId, r.sessionId]), true, { keepPin: true }); archived.push(...due); }
           const gone = mine.filter((r) => rules.deleteDue(r, { days: +s.deleteAfterDays, on: s.deleteArchived !== false, now: now() }));
-          /* A source that cannot delete now says why, which its rows' hover says too (buildModel): none is deleted. */
+          /* A source that cannot delete now says why, which its rows' hover says too (buildModel): none is deleted, nor
+             asked to be, and the log says so; the notification of the pass leaves them out, as nothing was tried. */
           const cannot = capsOf(e.source).deleteWhy;
-          if (gone.length && cannot) for (const r of gone) refused.push({ title: r.title || r.sessionId, sessionId: r.sessionId, outcome: 'refused', reason: cannot });
+          if (gone.length && cannot) for (const r of gone) held.push({ title: r.title || r.sessionId, sessionId: r.sessionId, outcome: 'refused', reason: cannot });
           else if (gone.length && capsOf(e.source).delete) {
             const results = await deleteWithResources(e, gone.map((r) => r.sessionId), {});
             for (const r of results) (r.outcome === 'done' ? deleted : refused).push(Object.assign({ title: (rows.get(keyOf(e.id, r.sessionId)) || {}).title || r.sessionId }, r));
@@ -1003,7 +1004,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         store.flush();
         if (archived.length) say(`session list: archived ${archived.length} conversation${archived.length === 1 ? '' : 's'} inactive for ${s.archiveAfterDays} days or more`);
         if (deleted.length) say(`session list: deleted ${deleted.length} archived conversation${deleted.length === 1 ? '' : 's'}: ${deleted.map((d) => `"${d.title}"`).join(', ')}`);
-        if (refused.length) say(`session list: left alone ${refused.map((d) => `"${d.title}" (${d.reason || d.outcome})`).join(', ')}`);
+        if (refused.length || held.length) say(`session list: left alone ${[...refused, ...held].map((d) => `"${d.title}" (${d.reason || d.outcome})`).join(', ')}`);
         /* What the pass did, for the notification of it (src/sweep-words.js), when it archived or deleted any: how many of
            each, the first titles of each as the Delete dialog quotes them, and the one conversation its agent did not
            delete with the reason, as a deletion by hand tells it (notDeleted). */

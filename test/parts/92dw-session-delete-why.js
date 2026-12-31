@@ -35,23 +35,24 @@ module.exports = async ({ eq, tmp, root }) => {
     vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(tmp(`ws-why-${why ? 1 : 0}`)) }];
     const said = [];
     const calls = [];
+    const swept = [];
     const conv = (id) => ({ sessionId: id, title: id, cwd: '/w', running: false, activity: 'stopped', createdAt: now0 - 300 * DAY, lastActiveAt: now0 - 200 * DAY, lastReplyAt: now0 - 200 * DAY });
     const src = { protocol: 1, id: 'antigravity', label: 'Antigravity', features: ['sessions', 'sessionImport'], planDir: () => '',
-      listSessions: async () => ({ sessions: [conv('past'), conv('later')], cursor: null }), onDidChangeSessions: new fake.EventEmitter().event,
+      listSessions: async () => ({ sessions: [conv('past'), conv('later'), { ...conv('stale'), lastReplyAt: 0 }], cursor: null }), onDidChangeSessions: new fake.EventEmitter().event,
       sessionActions: { open: ['tab'], create: ['tab'], rename: false, delete: true, ...(why ? { deleteWhy: why } : {}), own: [] },
       runSessionAction: async (a, ids) => { calls.push([a, ...ids]); return { results: ids.map((x) => ({ sessionId: x, outcome: 'done' })) }; },
       importSessions: async () => ({ archived: [{ sessionId: 'past', at: now0 - 95 * DAY }, { sessionId: 'later', at: now0 - 60 * DAY }], groups: [], pinned: [], colors: {} }) };
     const entries = [{ id: 'antigravity', source: src }];
     const shared = tmp(`shared-why-${why ? 1 : 0}`);
     const list = L.createSessionList({ vscode, registry: { entries, get: () => src, entry: () => entries[0] }, trusted: () => true, memento: fake.memento(), globalMemento: fake.memento(),
-      shared: (n) => path.join(shared, n), asksOf: () => 0, open: async () => 'nowhere', settings: () => ({}), say: (l) => said.push(l) }, { now: () => now0, since: now0 - 300 * DAY });
+      shared: (n) => path.join(shared, n), asksOf: () => 0, open: async () => 'nowhere', settings: () => ({ archiveAfterDays: 30 }), say: (l) => said.push(l), swept: (x) => swept.push(x) }, { now: () => now0, since: now0 - 300 * DAY });
     control.answer('Delete', 'Delete');
-    return { control, list, said, calls };
+    return { control, list, said, calls, swept };
   }
   const rowsOf = (list) => Object.fromEntries(list.model().sections.flatMap((s) => s.rows).map((r) => [r.id, r]));
 
   {
-    const { control, list, said, calls } = setup(WHY);
+    const { control, list, said, calls, swept } = setup(WHY);
     await list.refresh();
     const r = rowsOf(list);
     eq([r.past.deletable, r.later.deletable, r.past.due, r.later.due], [true, true, false, false], 'its rows keep Delete..., and count nothing down');
@@ -65,6 +66,8 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.sweep({ now: true });
     eq([calls.filter((c) => c[0] === 'delete'), said.some((l) => l.includes(`left alone "past" (${WHY})`))], [[], true],
       'the list deletes none of its archived conversations on its own, and its log says why the due one was left');
+    eq([swept.length > 0, swept.every((x) => x.archived >= 1 && x.deleted === 0 && x.refused === 0)], [true, true],
+      'the notification of the pass that archived another counts none of them as refused: nothing was asked to delete them');
     const bar = (list.model().sources || []).find((x) => x.id === 'antigravity') || {};
     eq([bar.temporary, bar.temporaryWhy], [false, WHY], 'its New bar starts no temporary conversation and says why');
     /* What the view posts its page (src/session-list-view.js pageModel), whose hourglass tooltip says the reason. */
