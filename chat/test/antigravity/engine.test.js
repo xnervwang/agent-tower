@@ -87,3 +87,23 @@ test('a conversation listed, opened and run on the program its channel names; ow
   assert.deepEqual(texts, ['a.js sets a to 1.']);
   assert.equal((await engine.listModels()).map((m) => m.id).includes('antigravity/gemini-pro'), true);
 });
+
+test("Account & usage: the engine gives the quota of its channel's agy, and on a change of the channels that of the agy they name", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-agy-engine-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const channels = [{ name: 'Fake', program: process.execPath, args: [FAKE], env: {} }];
+  let changed = null;
+  const engine = createEngine({ log: () => {}, channels: () => channels, onDidChangeChannels: (fn) => { changed = fn; return { dispose() {} }; },
+    dataDir: path.join(dir, 'data'), storageDir: path.join(dir, 'storage'), env: { PATH: '' }, home: dir });
+  t.after(() => engine.dispose());
+  let told = 0;
+  engine.onDidChangeAccountInfo(() => { told += 1; });
+  const wait = async (cond) => { for (let i = 0; i < 500 && !cond(); i++) await new Promise((r) => setTimeout(r, 10)); return cond(); };
+  assert.equal(engine.accountInfo(''), null);
+  assert.equal(await wait(() => told === 1), true, 'told once the stand-in agy 1.5.32 has been read');
+  assert.deepEqual(engine.accountInfo('').bars.map((b) => [b.label, b.percent]), [['Weekly Limit Remaining', 100]]);
+  channels[0] = { ...channels[0], args: [FAKE, '--fake-version=1.5.21'] };
+  changed();
+  engine.accountInfo('');
+  assert.equal(await wait(() => told === 3 && engine.accountInfo('') === null), true, 'the channel now runs agy 1.5.21, which has no usage: no part');
+});
