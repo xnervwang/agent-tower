@@ -2440,8 +2440,9 @@
         if (r.id === 'rename') page('rename');
         else if (r.id === 'archive') page('archive');
         else if (r.id === 'deeplink') api.postMessage({ type: 'cxChromeCopyLink' });
-        /* The host writes these and says under the copy's tag whether it could ('copied'), which the page then says. */
-        else if (r.id === 'markdown') api.postMessage({ type: 'copy', text: deps.markdown(), tag: 'markdown' });
+        /* The host writes these and says under the copy's tag whether it could ('copied'), which the page then says.
+           The conversation's Markdown it makes itself, from every turn, as Codex's panel reads them all first. */
+        else if (r.id === 'markdown') api.postMessage({ type: 'copyConversation', tag: 'markdown' });
         else if (r.id === 'cwd') api.postMessage({ type: 'copyCwd' });
       });
     });

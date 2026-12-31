@@ -53,8 +53,10 @@ test('the menu offers the reply as Markdown or plain text, the conversation, and
   assert.match(PAGE, /copyMenu\.replaceChildren\(\.\.\.P\.copyMenuRows\(caps\.cwd === true, hooked\)/);
   assert.match(PAGE, /if \(what === 'cwd'\) \{ api\.postMessage\(\{ type: 'copyCwd' \}\); return; \}/);
   assert.match(PAGE, /what === 'reply-text' \? \(\(host\.body && host\.body\.innerText\) \|\| item\.text \|\| ''\)\.trim\(\)/);
-  assert.match(PAGE, /: what === 'conv-md' \? convMarkdown\(\) : item\.text \|\| '';/);
-  assert.match(PAGE, /return AGENT === 'Codex' \? CXP\.codexMarkdown\(items, head \? head\.title : ''\) : P\.conversationMarkdown\(items, AGENT\);/);
+  assert.match(PAGE, /if \(what === 'conv-md'\) \{ api\.postMessage\(\{ type: 'copyConversation' \}\); return; \}/, 'the conversation the host copies, from every turn');
+  assert.match(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8'),
+    /const text = page === 'codex' \? require\('\.\.\/\.\.\/media\/codex-chat\.js'\)\.codexMarkdown\(items, this\.state\.title \|\| ''\)\n\s*: require\('\.\.\/\.\.\/media\/chat\.js'\)\.conversationMarkdown\(items, AGENT_NAMES\[page\]\);/,
+    'in Codex\'s page\'s form on a Codex page');
   assert.match(PAGE, /if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); closeCopyMenu\(\); return; \}/, 'its Esc does not stop the turn');
   assert.match(CSS, /\.copy-menu \{[^}]*position: fixed;[^}]*border-radius: 6px;/);
 });

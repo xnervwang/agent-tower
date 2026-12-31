@@ -1385,13 +1385,14 @@ function start(context, log, gate, channel, core) {
     const codex = require('./src/host/codex-map').codexMap({ conversation: conv, engine: conv.engine === 'codex' ? backend.engine('codex') : null, unread: subUnread });
     const infoOf = (name) => (name ? models.cached(name) || { id: name, providerId: name.includes('/') ? name.split('/')[0] : '', name, contextWindow: 0 } : undefined);
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js). */
-    /* /export [file]: the conversation as Markdown, written to `file` in the conversation's folder, or where the save
-       dialog says. */
+    /* /export [file]: the whole conversation as Markdown, every turn of it and not only those the page keeps
+       (src/ui/chat-panel.js wholeItems), written to `file` in the conversation's folder, or where the save dialog says. */
     /* Without a file, Copy to clipboard or Save to file, as Claude Code's Export session asks; a file that is there is
        replaced only once that is confirmed. */
     const exportConversation = async (file) => {
       const title = String(chat.state.title || '').trim() || 'Conversation';
-      const md = `# ${title}\n\n${PAGE.conversationMarkdown(chat.state.items, agentWords.exportAgent(conv.engine))}\n`;
+      const { items } = await chat.wholeItems();
+      const md = `# ${title}\n\n${PAGE.conversationMarkdown(items, agentWords.exportAgent(conv.engine))}\n`;
       let target = exportPath(file, instructionsFolder());
       if (target && fs.existsSync(target)) {
         const ok = await vscode.window.showWarningMessage(`${path.basename(target)} already exists. Replace it?`, { modal: true }, 'Replace');
@@ -1419,9 +1420,10 @@ function start(context, log, gate, channel, core) {
     /* /instructions: the folder the conversation works in, else the window's first. */
     const instructionsFolder = () => conv.cwd || folderPaths()[0] || '';
     /* An OpenCode conversation's /export and its command menu's Export session open the page's dialog, as a Claude Code
-       page's do; the page writes the text from its rows (src/host/session-export.js). */
+       page's do, with the text written from every turn (src/host/session-export.js). */
     const ocExport = conv.engine === 'opencode' ? require('./src/host/session-export').createSessionExport({ vscode,
-      post: (m) => chat.post(m), folder: instructionsFolder, title: () => String(chat.state.title || '').trim(), note: (text) => chat.post({ type: 'note', text }), log }) : null;
+      post: (m) => chat.post(m), folder: instructionsFolder, title: () => String(chat.state.title || '').trim(), wholeItems: () => chat.wholeItems(),
+      note: (text) => chat.post({ type: 'note', text }), log }) : null;
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     /* Its model pill names the model /persistent puts it on at once (onModel), as after a pick in its model menu. */
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
@@ -1448,7 +1450,9 @@ function start(context, log, gate, channel, core) {
       /* The page takes its commands again when the command menu's Switch account and Sign out come or go. */
       onCommands: () => chat.postCommands(),
       /* /plan <description> and the words a command hands to the program go out as this tab's message box sends one. */
-      send: (text) => deliverHere(entry.id, text), passesWords: true }) : null;
+      send: (text) => deliverHere(entry.id, text), passesWords: true,
+      /* Export session from every turn, where the program cannot write it (src/ui/chat-panel.js wholeItems). */
+      wholeItems: () => chat.wholeItems(), hasRows: () => chat.hasRows() }) : null;
     /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
        (src/host/claude-chrome.js). */
     if (clExtras) require('./src/host/claude-chrome').addChrome(clExtras, { vscode, conversation: conv, post: (m) => chat.post(m), log, memo });
@@ -1503,6 +1507,12 @@ function start(context, log, gate, channel, core) {
       waitToStart: typeof panel.waitsToStart === 'function' ? () => panel.waitsToStart() : undefined,
       /* A Codex one has no thread: its first message starts a conversation in its place (startFromStandby). */
       startAnew: conv.engine === 'codex' ? (m) => startFromStandby(entry.id, m) : undefined,
+      /* Its whole history for an export, as Codex's engine reads one without loading it: the turns its page has not read
+         are left to the page's Show older messages. */
+      wholeHistory: conv.engine === 'codex' ? () => {
+        const e = backend.engine('codex');
+        return e && typeof e.readHistory === 'function' ? e.readHistory(conv.id) : Promise.resolve([]);
+      } : undefined,
       /* The agent's model list changed under this tab: its other tabs list the models again too. A conversation that
          lists its own (a Codex one, its channel's) says so itself, and the others keep theirs. */
       modelsChanged: () => {

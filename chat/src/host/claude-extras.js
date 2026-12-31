@@ -122,9 +122,10 @@
  *     sign-in; the page hears 'claudeSignInState' { state: 'pending' } while that terminal runs and { state: 'idle' } once
  *     none opened or the account was read again after it, and its Cancel ('claudeSignInClose') puts it away until a turn
  *     fails for want of a sign-in again;
- *   - Export session (media/claude-export.js): /export, which the page's command menu runs for its Export session, has
- *     the page write the conversation as Claude Code's export does ('claudeExportOpen' { name, cwd, platform }, `name`
- *     the words typed after /export); its Copy to clipboard ('claudeExportCopy' { seq, text }) and Save to file
+ *   - Export session (media/claude-export.js): /export, which the page's command menu runs for its Export session, gives
+ *     the page the whole conversation as the program's own export writes it, as Claude Code's panel asks its program
+ *     for it, else as written here from every turn (exportWhole; 'claudeExportOpen' { name, text, filename, partial },
+ *     `name` the words typed after /export); its Copy to clipboard ('claudeExportCopy' { seq, text }) and Save to file
  *     ('claudeExportSave' { seq, text, filename, typed }) are answered with 'claudeExportDone' { seq, op, ok, error }.
  *     Save to file opens the text in a new untitled editor named after the file, then VS Code's Save As, as Claude
  *     Code's panel does; for /export <name> (`typed`) a line in the conversation says how that went.
@@ -422,6 +423,9 @@ async function showFolder(vscode, folder, { execFile = childProcess.execFile, pl
  * onCommands()  optional: has the page given pageCommands() again, which happens when the account's rows (Switch
  *               account, Sign out) come or go
  * onSignIn(on)  optional: told when the page's sign-in page comes (true) or goes (false), as signInUp() then says
+ * wholeItems()  optional: Promise of { items, whole }, the view's items from every turn of the conversation (the chat
+ *               panel's wholeItems()), for an Export session the program cannot write
+ * hasRows()     optional: whether the conversation has a row yet; an Export session of one with none starts no program
  * execFile      for checks: child_process.execFile, which asks a remote window's machine to show a folder
  * env           for checks: the environment the extension runs in
  * modeLineFile  for checks: the file the closed auto mode lines are kept in (claude-mode-line-kept.js fileOf())
@@ -432,8 +436,8 @@ async function showFolder(vscode, folder, { execFile = childProcess.execFile, pl
  * the conversation now.
  */
 function createClaudeExtras({ vscode, conversation, engine = () => null, post, title = () => '', active = () => false, log = () => {}, send = null, passesWords = false,
-  addMcpServer = null, onCommands = null, onSignIn = null, execFile = childProcess.execFile, env = process.env, modeLineFile = modeLineKept.fileOf(),
-  limitFile = limitKept.fileOf(), noticeFile = noticeKept.fileOf() }) {
+  addMcpServer = null, onCommands = null, onSignIn = null, wholeItems = null, hasRows = () => true, execFile = childProcess.execFile, env = process.env,
+  modeLineFile = modeLineKept.fileOf(), limitFile = limitKept.fileOf(), noticeFile = noticeKept.fileOf() }) {
   const conv = conversation;
   if (!conv || typeof conv.readSessionChanges !== 'function') return null;
   const has = (name) => typeof conv[name] === 'function';
@@ -1267,6 +1271,34 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     await vscode.window.showTextDocument(doc, { preview: false });
     Promise.resolve(vscode.commands.executeCommand('workbench.action.files.saveAs')).catch((e) => log(`Save As for the export failed: ${messageOf(e)}`));
   }
+  /* The text of the page's Export session, the whole conversation: as Claude Code's panel has it, what the program's own
+     export writes (the engine's exportConversation(), which starts the program first, and the name it offers); from a
+     program that cannot write it, or for a conversation with no row yet, which starts none, the export made here from
+     every turn of the conversation (media/claude-export.js exportText), the files it names relative to the
+     conversation's folder and its replies after the mark this machine's terminal draws. { text, filename, partial },
+     `partial` when the turns before some point could not be read. */
+  async function exportWhole() {
+    if (has('exportConversation') && hasRows()) {
+      const r = await Promise.resolve().then(() => conv.exportConversation()).catch((e) => ({ error: messageOf(e) }));
+      if (r && typeof r.text === 'string') return { text: r.text, filename: str(r.filename, 1000), partial: false };
+      if (r && r.error) log(`Claude Code could not export the session, so it is written here: ${r.error}`);
+    }
+    const w = typeof wholeItems === 'function' ? await wholeItems() : { items: [], whole: false };
+    const ex = require('../../media/claude-export.js');
+    const cwd = typeof conv.cwd === 'string' ? conv.cwd : '';
+    return { text: ex.exportText(w.items, { cwd, platform: process.platform }), filename: ex.defaultFilename(w.items), partial: w.whole !== true };
+  }
+  /* /export [name]: the page's Export session with the text of the whole conversation, or with a name saved at once. */
+  function exportSession(words) {
+    return exportWhole().then((x) => {
+      if (!disposed) say({ type: 'claudeExportOpen', name: words, text: x.text, filename: x.filename, partial: x.partial });
+      return true;
+    }, (e) => {
+      log(`the session's export failed: ${messageOf(e)}`);
+      note(`Couldn’t export the session: ${messageOf(e)}`);
+      return false;
+    });
+  }
   /* Copy to clipboard and Save to file of the page's Export session ('claudeExportCopy', 'claudeExportSave'), answered
      with 'claudeExportDone' { seq, op, ok, error }; /export <name> says in the conversation how its save went. */
   function exportOp(op, msg) {
@@ -1388,12 +1420,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     /* Runs command `name` (or one of its aliases) with `text`, what was typed after it. */
     run(name, text) {
       const words = typeof text === 'string' ? text.trim() : '';
-      /* /export opens the page's Export session; /export <name> saves under that name at once. The page writes the text
-         from its rows, with the folder its files are named relative to and the mark this machine's terminal draws. */
-      if (name === 'export') {
-        say({ type: 'claudeExportOpen', name: words, cwd: typeof conv.cwd === 'string' ? conv.cwd : '', platform: process.platform });
-        return true;
-      }
+      /* /export opens the page's Export session; /export <name> saves under that name at once (exportWhole). */
+      if (name === 'export') return exportSession(words);
       const c = named(name);
       if (!c) return undefined;
       if (c.kind === 'plan') return plan(words);

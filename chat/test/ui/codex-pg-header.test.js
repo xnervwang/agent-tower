@@ -123,7 +123,7 @@ test('the copies say what Codex says once the host has written them, or that the
   assert.match(OWN, /else if \(m\.type === 'copied'\) \{ const n = copiedNote\(typeof m\.tag === 'string' \? m\.tag : '', m\.ok === true\); if \(n\) deps\.showNote\(n\); \}/,
     'the page reads the host\'s answer to each copy, under its tag');
   assert.match(OWN, /handles: \(type\) => [^\n]*type === 'copied'/, 'which only this page takes');
-  assert.match(OWN, /api\.postMessage\(\{ type: 'copy', text: deps\.markdown\(\), tag: 'markdown' \}\)/, 'Copy as Markdown is the page\'s copy, tagged');
+  assert.match(OWN, /api\.postMessage\(\{ type: 'copyConversation', tag: 'markdown' \}\)/, 'Copy as Markdown is the host\'s copy of the whole conversation, tagged');
   assert.match(OWN, /api\.postMessage\(\{ type: 'copy', text: auth\.userId, tag: 'userId' \}\)/);
   assert.match(OWN, /else if \(r\.id === 'cwd'\) api\.postMessage\(\{ type: 'copyCwd' \}\);/, 'Copy working directory the page\'s copyCwd, answered under the tag cwd');
   assert.doesNotMatch(OWN, /cxChromeCopy'|cxChromeCopyCwd|cxChromeCopied/, 'no second way of copying beside the chat page\'s');

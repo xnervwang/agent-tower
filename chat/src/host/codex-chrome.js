@@ -188,7 +188,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
   const messageOf = (err) => String((err && err.message) || err || 'unknown error');
 
   /* Copy deeplink: the link is Codex's, so it is made and written here; Copy as Markdown, the user ID and Copy working
-     directory are the page's 'copy' and 'copyCwd', which the chat page's host writes and answers in the same shape. */
+     directory are the page's 'copyConversation', 'copy' and 'copyCwd', which the chat page's host writes and answers in
+     the same shape. */
   async function copyLink() {
     const link = deeplinkOf(conversation && conversation.id);
     if (!link) return;
