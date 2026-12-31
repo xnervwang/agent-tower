@@ -2,9 +2,16 @@
 
 ## Unreleased
 
+### New
+
+- When conversations in the **Conversations** view are archived or deleted on their own, the focused window of the project [shows one notification](docs/archive-and-delete.md#get-notified-when-the-list-archives-or-deletes) with the counts and the first few titles. If any conversations were archived, select **Show Archived** to go to **Archived sessions**. If any were deleted, the notification says they're gone for good.
+
 ### Fixes
 
 - You can now open a scheduled task that needs your approval from a notification in the focused VS Code window, even if the conversation that asked for it runs in the background with no tab open. The **Agent Tower - Conversations** and **Scheduled tasks** badges count waiting tasks, and a supervisor's list shows the count for each conversation that asked for one. Previously, only **Scheduled tasks** and the requesting conversation's chat card showed the task, so it could go unnoticed and never run.
+
+- If you reload or close the VS Code window right after picking a model or effort on an OpenCode chat page, Agent Tower now saves your last pick instead of losing it. It appears first in **Recent models** the next time you open the model menu, and when the corresponding setting is empty, new OpenCode conversations start with your choice rather than the previous one.
+- Agent Tower now remembers a model or effort for new OpenCode conversations only if its setting (`agentTower.chat.openCodeNewConversationModel` or `agentTower.chat.openCodeNewConversationEffort`) is empty when you pick it. Previously, Agent Tower checked when it saved the pick about a second and a half later, so filling in a setting during that delay could keep your choice from carrying over, and clearing one could make new conversations use a choice meant only for the current conversation.
 
 ## 2.27.0 - 2026-12-30
 

@@ -203,5 +203,5 @@ test('the window records a Claude Code and an OpenCode conversation\'s typed mes
   assert.deepEqual(Object.keys(require('../../src/host/prompt-recall').KEYS).sort(), ['claude', 'codex', 'opencode'], 'the agents whose typed messages are kept');
   assert.match(index, /promptHistory: \['claude', 'opencode'\]\.includes\(conv\.engine\) \? \(\) => recall\.list\(conv\.engine, conv\.cwd\) : undefined,/);
   assert.match(index, /const kept = recall \? recall\.flush\(\)\.catch\(\(\) => \{\}\) : Promise\.resolve\(\);/);
-  assert.match(index, /return Promise\.all\(\[kept, backend\.dispose\(\)\]\)/);
+  assert.match(index, /return Promise\.all\(\[(?:\w+, )*kept, backend\.dispose\(\)\]\)/);
 });

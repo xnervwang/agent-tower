@@ -197,6 +197,10 @@ There's one exception when you select a supervisor's badge or label. If the supe
 
 In Restricted Mode, if you use any method in [Open the conversation from a notification](#open-the-conversation-from-a-notification), the conversation opens in your current window when its agent can open conversations there. Otherwise, you see `"<title>" is not open in any VS Code window on this machine.`
 
+## When the list archives or deletes conversations
+
+When the list archives or deletes conversations on its own, you get one notification in the focused window of the project, with **Show Archived** if any conversations were archived. Turning off `agentTower.notifications.enabled` stops these notifications too. See [Archive and delete conversations](archive-and-delete.md#get-notified-when-the-list-archives-or-deletes) for what the notification says.
+
 ## Turn notifications off
 
 You can turn off all notifications or just one kind. The status bar count stays the same.
@@ -211,7 +215,7 @@ All three settings also control [notifications outside VS Code](#notifications-o
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.notifications.enabled` | `true` | Shows notifications; off turns off both kinds below |
+| `agentTower.notifications.enabled` | `true` | Shows notifications; off turns off both kinds below and notifications about conversations the list archives or deletes on its own |
 | `agentTower.notifications.waiting` | `true` | Notifications for conversations waiting for you |
 | `agentTower.notifications.finished` | `true` | Notifications for conversations that stopped with a reply you have not read |
 | `agentTower.systemNotifications` | `false` | Shows [notifications outside VS Code](#notifications-outside-vs-code) when no VS Code window on this machine has focus |

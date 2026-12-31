@@ -348,6 +348,10 @@
       en: ['Each editor\'s hourglass button starts a temporary conversation.'],
       zh: ['每个编辑器右上角还有沙漏按钮，点一下就开一个临时对话。'],
       'zh-tw': ['每個編輯器右上角還有沙漏按鈕，點一下就開一個臨時對話。'] }),
+    tip('archive-notice', 'archive-and-delete.md#get-notified-when-the-list-archives-or-deletes', ['notifications'], {
+      en: ['Show Archived on the archiving notice opens Archived sessions.'],
+      zh: ['列表自动归档对话时会弹通知，点 Show Archived 就能去取消归档。'],
+      'zh-tw': ['列表自動封存對話時會跳出通知，點 Show Archived 就能去取消封存。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
