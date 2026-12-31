@@ -18,15 +18,11 @@ const LINES = Object.freeze([
   `echo c${c(0x430)}t && echo pass${c(0xad)}word`,
   `echo ${c(0x4f60, 0x597d)} && echo ${c(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467)}`,
 ]);
-/* The escape a request card writes for code point `cp` (chat/media/command-odd.js visible). */
-const code = (cp) => `\u{ab}U+${cp.toString(16).toUpperCase().padStart(4, '0')}\u{bb}`;
 const ODD = Object.freeze({
   command: LINES.join('\n'),
-  /* The command as the card shows it: the zero width space and the soft hyphen written by their code. */
-  shown: LINES.join('\n').replace(c(0x200b), code(0x200b)).replace(c(0xad), code(0xad)),
   /* Which lines are chains split into steps, and the odd runs in order with the line each is on. */
   chains: Object.freeze([false, true, false, false, true]),
-  odd: Object.freeze([[0, code(0x200b)], [2, `${String.fromCharCode(0x5c)}u202E`], [3, code(0xad)]].map(Object.freeze)),
+  odd: Object.freeze([[0, c(0x200b)], [2, `${String.fromCharCode(0x5c)}u202E`], [3, c(0xad)]].map(Object.freeze)),
   /* The words of the first line kept whole: no && or | goes with the word after it, as the line has no steps. */
   firstWords: Object.freeze(['--line-number', 'file-one.txt', '--reverse']),
   description: 'Check the odd characters',

@@ -109,7 +109,7 @@ test('the odd characters of a Codex page\'s command are boxed, and the words on 
 
 test('chat.js fills a command\'s lines, caps its box and draws a failed command\'s output a line at a time on every page', () => {
   const js = chatText.script();
-  assert.match(js, /else if \(lines\.mono && window\.CommandLines\) window\.CommandLines\.fill\(entry\.what, window\.CommandOdd \? window\.CommandOdd\.visible\(inFolder\(lines\.what\)\) : inFolder\(lines\.what\)\);/);
+  assert.match(js, /else if \(lines\.mono && window\.CommandLines\) window\.CommandLines\.fill\(entry\.what, AGENT !== 'Claude Code' && window\.CommandOdd \? window\.CommandOdd\.visible\(inFolder\(lines\.what\)\) : inFolder\(lines\.what\)\);/);
   assert.match(js, /\n\s*if \(window\.ClaudeCommandCap\) window\.ClaudeCommandCap\.paint\(entry\.el, entry\.what, document\);/);
   /* ClaudeFailedOut (FO) draws it on the other pages, and is null on a Codex page. */
   assert.match(js, /if \(!OL && !FO && shell && it\.state === 'error' && !ended && !fold && !\(CL && CL\.blockOf\(it\)\) && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/);

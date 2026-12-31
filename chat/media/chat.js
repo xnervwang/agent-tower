@@ -4356,6 +4356,10 @@
   const folderRe = posixCwds.length ? new RegExp(`(^|[\\s'"(=])(?:${posixCwds.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[\\\\/]`, 'g') : null;
   const winRe = winCwds.length ? new RegExp(`(^|[\\s'"(=])(?:${winCwds.map((d) => [...d].map((c) => (c === '\\' || c === '/' ? '[\\\\/]' : c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('')).join('|')})[\\\\/]+`, 'gi') : null;
   const inFolder = (text) => (text ? [folderRe, winRe].reduce((t, re) => (re ? t.replace(re, '$1') : t), text) : text);
+  /* A command's words on a Codex, OpenCode or Antigravity page with its hidden characters written as «U+XXXX»
+     (window.CommandOdd.visible), so that its request's card and its call's row show what runs; on a Claude Code page
+     as they are, as the Claude Code panel shows them in a call's row. */
+  const commandShown = (text) => (AGENT !== 'Claude Code' && window.CommandOdd && typeof text === 'string' ? window.CommandOdd.visible(text) : text);
   const BUSY_PLACEHOLDER = 'Queue another message…';
 
   const nodes = new Map();
@@ -7133,7 +7137,12 @@
 
   /* P.inputText(raw) for a tool row, cached on the entry until the raw input changes. */
   function shownInput(entry, raw) {
-    if (entry.inputText === undefined || entry.inputRaw !== raw) { entry.inputRaw = raw; entry.inputText = P.inputText(raw); }
+    if (entry.inputText === undefined || entry.inputRaw !== raw) {
+      entry.inputRaw = raw;
+      entry.inputText = P.inputText(raw);
+      /* A shell call's command, as its request's card writes it (commandShown). */
+      if (entry.item && P.isShell(entry.item.name)) entry.inputText = commandShown(entry.inputText);
+    }
     return entry.inputText;
   }
   /* A call's output on its row, a command's cut short while it is long and the row has not been asked for all of it. */
@@ -11017,11 +11026,13 @@
         const said = inFolder((plain ? plain.words : named ? named.summary : item.summary) || '');
         const where = item.file && item.file.path ? inFolder(item.file.path) : '';
         const parts = where && !search && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
-        put(entry.summary, parts ? parts.name + parts.rest : said);
+        /* A shell call's command on its row, and in the row's hover, as its request's card writes it (commandShown). */
+        put(entry.summary, (ccShell ? commandShown : String)(parts ? parts.name + parts.rest : said));
         if (entry.dirWords) FR.paintFolder(entry.dir, entry.dirWords, parts ? parts.dir : '', !!parts && FR.isWhole(item.file.path, where));
         else put(entry.dir, parts ? parts.dir : '');
         entry.dir.hidden = !(parts && parts.dir);
-        if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';
+        const tip = (ccShell ? commandShown : String)(item.summary || '');
+        if (entry.summary.title !== tip) entry.summary.title = tip;
         /* On a Claude Code page a file's path that is not tidy is written as it is, from its start, and a character that
            turns the direction of the text around it is its escape (claude-chat.js fileRowWords). */
         const fileWords = hook('fileRowWords');
@@ -11562,6 +11573,9 @@
         const from = el('span', 'from-sub');
         fromSubagent(from, item.subagent);
         const lines = P.requestLines(req, decided);
+        /* An answered request's line, its summary and the command after it, writes the command as its card did
+           (commandShown). */
+        if (decided && req.command) Object.assign(lines, { summary: commandShown(lines.summary), detail: commandShown(lines.detail) });
         /* A Claude Code page asks as the Claude Code panel's new look asks: "Allow this bash command?" for a command,
            "Make this edit to <file>?" for an edit and "Allow write to <file>?" for a write, its file named once; and
            "Allow MCP tool <tool> from <server>?" for an MCP tool, without the tool's display name under it
@@ -11638,12 +11652,12 @@
         }
         /* A command in its lines, words and steps (window.CommandLines), on every page. */
         /* On a Claude Code page it is the call's own command, which the user can change before allowing it, and a box the
-           user is typing in is not filled again (window.ClaudeCommandEdit). On every page its hidden characters are
-           written as «U+XXXX» (window.CommandOdd.visible). */
+           user is typing in is not filled again (window.ClaudeCommandEdit); on any other page its hidden characters are
+           written as «U+XXXX» (window.CommandOdd.visible, commandShown). */
         const typed = CE && lines.mono && window.CommandLines ? CE.command(item.requestId, req, decided) : null;
         entry.what.classList.toggle('mono', lines.mono);
         if (typed !== null) { if (!CE.typing(entry.what, item.requestId)) window.CommandLines.fill(entry.what, typed); }
-        else if (lines.mono && window.CommandLines) window.CommandLines.fill(entry.what, window.CommandOdd ? window.CommandOdd.visible(inFolder(lines.what)) : inFolder(lines.what));
+        else if (lines.mono && window.CommandLines) window.CommandLines.fill(entry.what, AGENT !== 'Claude Code' && window.CommandOdd ? window.CommandOdd.visible(inFolder(lines.what)) : inFolder(lines.what));
         else entry.what.textContent = inFolder(lines.what);
         /* A PowerShell command's box is marked as PowerShell's, whose prompt is ">" (command-lines.css). */
         if (lines.mono && req.tool === 'PowerShell') entry.what.dataset.shell = 'PowerShell';
@@ -11676,7 +11690,7 @@
           if (entry.inputsCaution) entry.inputsCaution.hidden = true;
           entry.detail.textContent = lines.detail;
           entry.detail.hidden = !lines.detail;
-          entry.detail.classList.toggle('cmd', !!req.command && lines.detail === req.command);
+          entry.detail.classList.toggle('cmd', !!req.command && lines.detail === commandShown(req.command));
         }
         /* The file by its name, then the folder it is in. */
         const asked = P.pathParts(inFolder(req.path || ''));

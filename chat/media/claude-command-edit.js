@@ -15,10 +15,9 @@
  *               answer that allows it from now on stays only while every rule it grants covers the changed command
  *               (grantCovers), and No and the box for other words then move up a number (answerKeys), as they do on
  *               any request that offers no such answer
- *   hidden characters  a command with a character that would not show as what it is (a direction mark, embedding,
- *               override or isolate; a control character or a zero width character out of place) shows each as
- *               «U+XXXX» (media/command-odd.js visible) and cannot be changed: the box takes the focus and its text can
- *               be selected, and a line under the box says why
+ *   hidden characters  a command with a character that turns the direction of the text around it shows each as
+ *               «U+XXXX» and cannot be changed: the box takes the focus and its text can be selected, and a line under
+ *               the box says why
  *   kept        a changed command stays with its request while the card is drawn again
  *
  * chat.js calls command() for the text to fill a box with, typing() before filling it again, paint() once it is filled,
@@ -40,13 +39,8 @@
      first. */
   const enterKeys = () => (typeof module === 'object' && module.exports ? require('./enter-keys.js') : (typeof self !== 'undefined' && self.EnterKeys) || null);
 
-  /* The command as a card shows it, its hidden characters written as «U+XXXX» (command-odd.js visible), looked up on
-     each call, whichever of the two files the page loads first. */
-  const odd = () => (typeof module === 'object' && module.exports ? require('./command-odd.js') : (typeof self !== 'undefined' && self.CommandOdd) || null);
-  const boxText = (text) => { const s = String(text == null ? '' : text); const o = odd(); return o ? o.visible(s) : shown(s); };
-  /* Whether a command has a character its box writes as «U+XXXX», which the box then cannot take typing for. */
-  const hasHidden = (text) => boxText(text) !== String(text == null ? '' : text);
-  /* `text` with each of those characters that turn the direction of the text as «U+XXXX». */
+  const hasHidden = (text) => HIDDEN.test(String(text == null ? '' : text));
+  /* `text` with each of those characters as «U+XXXX». */
   const shown = (text) => String(text == null ? '' : text).replace(HIDDEN_ALL, (c) => `«U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}»`);
   /* Whether request `req` (a PermissionRequest) asks to run a command a card can show for changing. */
   const changeable = (req) => !!req && TOOLS.includes(String(req.tool || '')) && typeof req.command === 'string';
@@ -186,7 +180,7 @@
      card lets the user change, or one answered. */
   function command(requestId, req, decided) {
     if (decided || !changeable(req)) { kept.delete(requestId); return null; }
-    return kept.has(requestId) ? kept.get(requestId) : boxText(req.command);
+    return kept.has(requestId) ? kept.get(requestId) : shown(req.command);
   }
   /* Whether `box` holds what the user typed for request `requestId`, which filling it again would undo. */
   function typing(box, requestId) {

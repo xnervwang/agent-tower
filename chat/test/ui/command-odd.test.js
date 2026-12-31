@@ -241,6 +241,22 @@ test('a card keeps a tab, a letter and the characters a script or an emoji uses 
   assert.equal(O.visible(undefined), '');
 });
 
+test('a Codex, OpenCode or Antigravity page writes a command\'s hidden characters by their code wherever it shows the command; a Claude Code page leaves them as they are', () => {
+  const line = PAGE.split('\n').find((l) => /^\s*const commandShown = /.test(l));
+  assert.ok(line, 'chat.js has the one place that writes them');
+  const commandShown = (agent) => new Function('AGENT', 'window', `${line.trim()}\nreturn commandShown;`)(agent, { CommandOdd: O });
+  const command = `printf 'ab${c(0x202e)}cd' && echo al${c(0x200b)}pha && printf '${c(0x1b)}[31mred${c(0x07)}'`;
+  for (const agent of ['Codex', 'OpenCode', 'Antigravity']) assert.equal(commandShown(agent)(command), O.visible(command), agent);
+  assert.equal(commandShown('Claude Code')(command), command, 'as the Claude Code panel shows a call\'s command and its card\'s zero width and control characters');
+  /* The card, the shell call's row and its hover, its input's box (shownInput, which the box, its fold and its one-row
+     test take), and an answered request's line all go through it. */
+  assert.match(PAGE, /window\.CommandLines\.fill\(entry\.what, AGENT !== 'Claude Code' && window\.CommandOdd \? window\.CommandOdd\.visible\(inFolder\(lines\.what\)\) : inFolder\(lines\.what\)\);/);
+  assert.match(PAGE, /put\(entry\.summary, \(ccShell \? commandShown : String\)\(parts \? parts\.name \+ parts\.rest : said\)\);/);
+  assert.match(PAGE, /const tip = \(ccShell \? commandShown : String\)\(item\.summary \|\| ''\);/);
+  assert.match(PAGE, /entry\.inputText = P\.inputText\(raw\);\n(?:\s*\/\*.*\*\/\n)?\s*if \(entry\.item && P\.isShell\(entry\.item\.name\)\) entry\.inputText = commandShown\(entry\.inputText\);/);
+  assert.match(PAGE, /if \(decided && req\.command\) Object\.assign\(lines, \{ summary: commandShown\(lines\.summary\), detail: commandShown\(lines\.detail\) \}\);/);
+});
+
 /* ---------- the style ---------- */
 
 test('an odd character has a hairline in the editor\'s colour for such characters, set in, with rounded corners and 2px sides', () => {
@@ -280,7 +296,7 @@ test('the rules reach every page, including a Codex page\'s request card and she
   assert.equal(at('command-odd.css'), at('command-lines.css') + 1, 'right after the sheet of the box it marks');
   assert.equal(at('command-odd.js'), at('command-lines.js') - 1, 'right before the script that uses it');
   assert.equal(ORDER.filter((f) => f === 'command-odd.js' || f === 'command-odd.css').length, 2);
-  const line = PAGE.split('\n').find((l) => /window\.CommandLines\.fill\(entry\.what, window\.CommandOdd \? window\.CommandOdd\.visible\(inFolder\(lines\.what\)\) : inFolder\(lines\.what\)\);/.test(l));
+  const line = PAGE.split('\n').find((l) => /window\.CommandLines\.fill\(entry\.what, AGENT !== 'Claude Code' && window\.CommandOdd \? window\.CommandOdd\.visible\(inFolder\(lines\.what\)\) : inFolder\(lines\.what\)\);/.test(l));
   assert.ok(line, 'chat.js fills the box with the command, its hidden characters written by their code');
   assert.match(line, /if \(lines\.mono && window\.CommandLines\)/);
   /* The card's words are heard as the rest of the card: the log the cards are in is the page's live region. */

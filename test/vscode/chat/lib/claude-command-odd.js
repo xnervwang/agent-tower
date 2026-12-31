@@ -8,15 +8,14 @@
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-command-odd.js), its page about
  * 393 pixels wide, in Dark Modern, Light Modern and Default High Contrast. As the Claude Code panel's new look marks
  * them (media/command-odd.js, media/command-lines.js, media/command-odd.css):
- *   the marks   a zero width space and a soft hyphen written as «U+200B» and «U+00AD» (media/command-odd.js visible),
- *               and a direction mark written as an escape in the command, each in a box of its own: a 1px solid
- *               hairline in the colour the theme gives the editor's highlight of such characters, set 1px into the
- *               box, its corners 2px, 2px at its sides; a Cyrillic letter that looks like a Latin one, and the joiners
- *               of an emoji sequence, are not marked
+ *   the marks   a zero width space, a direction mark written as an escape and a soft hyphen each in a box of its own: a
+ *               1px solid hairline in the colour the theme gives the editor's highlight of such characters, set 1px
+ *               into the box, its corners 2px, 2px at its sides; a Cyrillic letter that looks like a Latin one is not
+ *               marked
  *   the lines   a line with such a character is not split into steps, its words with a hyphen still whole; the other
  *               lines that chain commands are
  *   the words   "The command has unusual characters." right before the box, for a screen reader alone
- *   read out    while the page is marked as read out for a screen reader, the box holds the command as shown and the
+ *   read out    while the page is marked as read out for a screen reader, the box holds the command as it is and the
  *               words show over it as a caution: a warning sign at its start, the read ink at 12/13 of the chat's size,
  *               in the warning ground and edge of the theme with corners of 8px, 4px over the box's own margin
  * Folded to its title, and once the command is allowed, the card's words are gone. Every length within half a pixel,
@@ -59,14 +58,7 @@ function readOdd() {
   const lines = [...e.children].map((d, n) => ({ n, cls: d.className, text: d.textContent, words: [...d.querySelectorAll('.cmd-word')].map((w) => w.textContent),
     odd: [...d.querySelectorAll('.cmd-odd')].map((o) => {
       const c = getComputedStyle(o), r = o.getBoundingClientRect();
-      /* How wide the box's font draws the mark's text, without the mark. */
-      const t = document.createElement('span');
-      t.textContent = o.textContent;
-      t.style.cssText = 'position:absolute;visibility:hidden;white-space:pre';
-      e.append(t);
-      const tw = t.getBoundingClientRect().width;
-      t.remove();
-      return { text: o.textContent, tw, data: o.hasAttribute('data-odd'), style: c.outlineStyle, width: parseFloat(c.outlineWidth), colour: paint(c.outlineColor),
+      return { text: o.textContent, data: o.hasAttribute('data-odd'), style: c.outlineStyle, width: parseFloat(c.outlineWidth), colour: paint(c.outlineColor),
         offset: parseFloat(c.outlineOffset), radius: parseFloat(c.borderTopLeftRadius), pad: [parseFloat(c.paddingLeft), parseFloat(c.paddingRight)], w: r.width };
     }) }));
   const w = e.previousElementSibling;
@@ -129,18 +121,18 @@ async function run(t) {
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
       await sleep(400);
       const x = await f.evaluate(readOdd);
-      check(JSON.stringify(x.lines.map((l) => l.cls === 'cmd-line cmd-chain')) === JSON.stringify(ODD.chains) && x.lines.map((l) => l.text).join('\n') === ODD.shown,
-        `the command box (${name}): the lines with an odd character in them are not split into steps, the other chains are, and the lines hold the command with its zero width space and soft hyphen as «U+XXXX»`,
-        { lines: x.lines.map((l) => l.cls), same: x.lines.map((l) => l.text).join('\n') === ODD.shown });
+      check(JSON.stringify(x.lines.map((l) => l.cls === 'cmd-line cmd-chain')) === JSON.stringify(ODD.chains) && x.lines.map((l) => l.text).join('\n') === ODD.command,
+        `the command box (${name}): the lines with an odd character in them are not split into steps, the other chains are, and the lines hold the command as it is`,
+        { lines: x.lines.map((l) => l.cls), same: x.lines.map((l) => l.text).join('\n') === ODD.command });
       check(JSON.stringify(x.lines[0].words) === JSON.stringify(ODD.firstWords),
         `the command box (${name}): the first line's words with a hyphen in them are whole, and no && or | goes with the word after it`, x.lines[0].words);
       const marks = x.lines.flatMap((l) => l.odd.map((o) => ({ ...o, line: l.n })));
       check(JSON.stringify(marks.map((o) => [o.line, cps(o.text)])) === JSON.stringify(ODD.odd.map(([l, s]) => [l, cps(s)])) && marks.every((o) => o.data),
-        `the command box (${name}): «U+200B», the escaped direction mark and «U+00AD» are each in a box of its own, and the Cyrillic letter is not`,
+        `the command box (${name}): the zero width space, the escaped direction mark and the soft hyphen are each in a box of its own, and the Cyrillic letter is not`,
         marks.map((o) => [o.line, cps(o.text)]));
       check(sameColour(x.tokens.odd, x.tokens.edge), `the odd characters' colour (${name}) is the theme's for the editor's highlight of such characters (${x.tokens.edge.join(',')})`, x.tokens);
       for (const o of marks) {
-        const room = o.tw + 4;
+        const room = o.text.length === 1 ? 4 : 6 * x.ch + 4;
         check(o.style === 'solid' && near(o.width, 1) && sameColour(o.colour, x.tokens.edge) && near(o.offset, -1) && near(o.radius, 2) && near(o.pad[0], 2) && near(o.pad[1], 2) && near(o.w, room),
           `the command box (${name}): the mark of ${cps(o.text)} is a 1px solid hairline in that colour, 1px in, its corners 2px, 2px at its sides, ${r2(room)}px wide`,
           { style: o.style, width: o.width, colour: o.colour, offset: o.offset, radius: o.radius, pad: o.pad, w: r2(o.w) });
@@ -149,7 +141,7 @@ async function run(t) {
       check(!!wd && wd.text === WORDS && wd.position === 'absolute' && wd.clip === 'inset(50%)' && wd.w <= 1 && wd.h <= 1,
         `the card (${name}): "${WORDS}" right before the command's box, for a screen reader alone`, wd);
       const look = { features: ['claude-command-odd'], part: EDITOR,
-        expect: `A Claude Code chat tab about ${WIDTH} pixels wide in ${name === 'dark' ? 'Dark Modern' : 'Default High Contrast'} with the card "Allow this bash command?" over the message box. Its command box holds five lines. In the first, between "al" and "pha", "«U+200B»" inside a box with a thin yellow edge; in the third, "\\u202E" inside a box with the same thin yellow edge; in the fourth, "«U+00AD»" inside a box with that edge between "pass" and "word". Under the box the line "This command has hidden characters, so it can’t be edited here. To change it, tell Claude what to do instead." The words "echo cat" in the fourth line and "echo" with two Chinese characters and an emoji of a family in the fifth have no yellow edge (the emoji may show as three small empty squares where the window has no colour emoji font). No other character has a yellow edge, no line starts at the box's left edge, and there is no warning over the box.` };
+        expect: `A Claude Code chat tab about ${WIDTH} pixels wide in ${name === 'dark' ? 'Dark Modern' : 'Default High Contrast'} with the card "Allow this bash command?" over the message box. Its command box holds five lines. In the first, between "al" and "pha", a narrow empty box about 4 pixels wide with a thin yellow edge; in the third, "\\u202E" inside a box with the same thin yellow edge; in the fourth, a narrow empty box with that edge between "pass" and "word". "echo cat" in the fourth line and "echo" with two Chinese characters and an emoji of a family in the fifth have no yellow edge (the emoji may show as three small empty squares where the window has no colour emoji font). No other character has a yellow edge, no line starts at the box's left edge, and there is no warning over the box.` };
       if (name === 'dark') await shot('claude-command-odd-01-dark', look);
       else if (name === 'high contrast') await shot('claude-command-odd-03-high-contrast', look);
 
@@ -157,7 +149,7 @@ async function run(t) {
       try {
         await reader(true);
         const r = await until(async () => { const y = await f.evaluate(readOdd); return y && y.children === 0 && y.words && y.words.position === 'relative' ? y : null; }, 10000, 200);
-        if (check(!!r && r.text === ODD.shown, `read out (${name}): the box holds the command as shown, one run of text`, r && { children: r.children, same: r.text === ODD.shown })) {
+        if (check(!!r && r.text === ODD.command, `read out (${name}): the box holds the command as it is, one run of text`, r && { children: r.children, same: r.text === ODD.command })) {
           const q = r.words;
           const icon = Math.min(20, Math.max(16, Math.floor((r.chat + 3) / 2) * 2));
           check(near(q.w, r.box.width) && near(q.left, r.box.left) && near(q.marginBottom, 4) && near(r.box.top - q.bottom, q.marginBottom + r.box.marginTop) && near(q.pad[0], 4) && near(q.pad[1], 8) && near(q.pad[2], 4) && near(q.pad[3], icon + 12),
@@ -172,7 +164,7 @@ async function run(t) {
             `read out (${name}): the panel's own warning sign ${icon}px wide and a line high at the words' start, 7px in, in the theme's warning mark colour`, { ...q.sign, mask: svgOf(q.sign.mask) });
           if (name === 'dark') {
             await shot('claude-command-odd-02-read-out', { features: ['claude-command-odd'], part: EDITOR,
-              expect: `The same Claude Code chat tab in Dark Modern, the page read out for a screen reader. Over the command box, as wide as it, a box with rounded corners, a faint amber edge and ground, a small amber warning triangle at its left and the words "${WORDS}". The command box under it holds the five lines as plain text with no edges around any character and no hooked arrows: "cd notes && grep --line-number al«U+200B»pha file-one.txt | sort --reverse" and the four lines after it.` });
+              expect: `The same Claude Code chat tab in Dark Modern, the page read out for a screen reader. Over the command box, as wide as it, a box with rounded corners, a faint amber edge and ground, a small amber warning triangle at its left and the words "${WORDS}". The command box under it holds the five lines as plain text with no edges around any character and no hooked arrows: "cd notes && grep --line-number alpha file-one.txt | sort --reverse" and the four lines after it.` });
           }
         }
       } finally {
