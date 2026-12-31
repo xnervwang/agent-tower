@@ -30,11 +30,16 @@ module.exports = {
       all: 'Pinned, unread, held, alarm, worktree and a question, with a long title the narrow list cuts short' };
     const ALARMED = [L.alarm, L.all];
     const held = { running: false, live: true, elsewhere: [bg()] };
+    /* Each started when it was last active, so that the list puts these new rows by last activity before the rows an
+       earlier step left open somewhere else, whether or not a 15-minute slot has begun since (session-rules.js
+       openOrder): with the stand-in's start an hour earlier they would go after those rows within one slot and before
+       them across two, and the rows' order would hang on the clock. */
+    const since = (ms) => ({ lastActiveAt: at - ms, createdAt: at - ms });
     const mine = [
-      conv('lay-alarm', L.alarm, 'idle', 'stopped', false, Object.assign({ lastActiveAt: at - 70e3, lastUserAt: at - HOUR }, held)),
-      conv('lay-window', L.window, 'prompt', 'waiting', true, { lastActiveAt: at - 80e3, waitingFor: { kind: 'permission', tool: 'Bash' } }),
-      conv('lay-tree', L.tree, 'idle', 'stopped', false, Object.assign({ lastActiveAt: at - 90e3, worktree: 'feature-x', processes: 2 }, held)),
-      conv('lay-all', L.all, 'unread', 'stopped', true, Object.assign({ lastActiveAt: at - 100e3, lastUserAt: at - HOUR, worktree: 'feature-x' }, held)),
+      conv('lay-alarm', L.alarm, 'idle', 'stopped', false, Object.assign(since(70e3), { lastUserAt: at - HOUR }, held)),
+      conv('lay-window', L.window, 'prompt', 'waiting', true, Object.assign(since(80e3), { waitingFor: { kind: 'permission', tool: 'Bash' } })),
+      conv('lay-tree', L.tree, 'idle', 'stopped', false, Object.assign(since(90e3), { worktree: 'feature-x', processes: 2 }, held)),
+      conv('lay-all', L.all, 'unread', 'stopped', true, Object.assign(since(100e3), { lastUserAt: at - HOUR, worktree: 'feature-x' }, held)),
     ];
     /* A question asked before the user last wrote: the yellow count of rows waiting on the user, and no Needs input. */
     const asked = { nodes: [{ title: 'Pick the release branch', state: 'waiting', waitingOn: 'user', question: 'Main or the hotfix branch?', since: iso(at - 2 * HOUR), opened: iso(at - 3 * HOUR) }] };
