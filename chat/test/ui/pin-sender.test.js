@@ -84,11 +84,14 @@ const PINNED = [
     name: 'Night desk', tag: 'handoff', mark: 'N', label: 'Message from Night desk',
     opens: { post: { type: 'openConversation', sourceId: 'opencode', sessionId: 'oc-0002' } } },
   { what: "a `claude --bg` session's result", item: { id: 'p7', kind: 'user', sender: { sourceId: 'claude-code', sessionId: 'bg-0001', title: 'soak job' }, text: 'All 40 runs passed.' },
-    name: 'Nightly soak', tag: 'background job', mark: 'N', label: 'Message from Nightly soak', shows: ['job', 'a1'] },
+    name: 'Nightly soak', tag: 'background job', mark: 'N', label: 'Message from Nightly soak', shows: ['job', 'a1'], opensTo: { show: 'job', job: 'a1' } },
+  { what: "a subagent's answer a background task's end brought, which keeps its box on an OpenCode, a Codex or an Antigravity page",
+    item: { id: 'p8', kind: 'user', origin: 'task-notification', sender: { kind: 'subagent', sourceId: '', sessionId: '', title: 'Count files', toolId: 'toolu_9' }, text: '17 files.' },
+    name: 'Count files', tag: 'subagent', mark: 'C', label: 'Message from Count files', shows: ['subagent', 'Count files', 'toolu_9'], opensTo: { show: 'subagent' } },
 ];
 
 test('each kind of message from someone other than you that keeps its box is pinned', () => {
-  for (const k of PINNED) assert.equal(LM.lineOf(k.item, false, true), null, `${k.what}: not folded to a line, so the pin takes it`);
+  for (const k of PINNED) assert.equal(LM.lineOf(k.item, false, k.item.origin !== 'task-notification'), null, `${k.what}: not folded to a line, so the pin takes it`);
   assert.equal(LM.lineOf({ id: 'r', kind: 'user', supervisor: { ...LEAD, title: 'Fleet lead' }, text: 'x' }, false, true), null, "a supervisor's relayed message too");
 });
 
@@ -144,9 +147,9 @@ test("a click on the name in the pin opens what the row's name opens, and does n
     P.pinSender(parts, k.item, opts());
     const ev = fire(parts.sender.name, 'click');
     assert.ok(ev.stopped && ev.prevented, `${k.what}: the click stops at the name`);
-    if (k.opens) assert.deepEqual(posted, [k.opens.post], `${k.what}: the sender's conversation is opened`);
-    else assert.deepEqual(shown, [k.shows], `${k.what}: its row on the agent map is shown`);
-    assert.deepEqual(P.senderOpens(parts.sender.name.dataset), k.opens || { show: 'job', job: 'a1' });
+    if (k.opens) assert.deepEqual([posted, shown], [[k.opens.post], []], `${k.what}: the sender's conversation is opened`);
+    else assert.deepEqual([posted, shown], [[], [k.shows]], `${k.what}: its row on the agent map, or its card, is shown`);
+    assert.deepEqual(P.senderOpens(parts.sender.name.dataset), k.opens || k.opensTo);
     assert.ok(fire(parts.sender.name, 'keydown', { key: 'Enter' }).stopped, `${k.what}: Enter on the name opens the name, not the message`);
   }
   const { posted, shown } = pinPage();
