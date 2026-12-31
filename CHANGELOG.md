@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixes
+
+- If you reload or close the VS Code window right after picking a model or effort on an OpenCode chat page, Agent Tower now saves your last pick instead of losing it. It appears first in **Recent models** the next time you open the model menu, and when the corresponding setting is empty, new OpenCode conversations start with your choice rather than the previous one.
+- Agent Tower now remembers a model or effort for new OpenCode conversations only if its setting (`agentTower.chat.openCodeNewConversationModel` or `agentTower.chat.openCodeNewConversationEffort`) is empty when you pick it. Previously, Agent Tower checked when it saved the pick about a second and a half later, so filling in a setting during that delay could keep your choice from carrying over, and clearing one could make new conversations use a choice meant only for the current conversation.
+
+## 2.27.0 - 2026-12-30
+
 ### New
 
 - Turn on `agentTower.chat.resumeInterruptedTurns` to notify agents if an Agent Tower update or a machine restart interrupts their conversations. When the background process reopens a conversation that had a turn or background work in progress, it sends one notice asking the agent to check what finished and continue its task. The setting is off by default and works only when `agentTower.chat.runInBackground` is on. Supervisors still resume the conversations they lead.
@@ -9,8 +16,6 @@
 ### Fixes
 
 - When the **Conversations** view doesn't list the current conversation, the **Work plan** view keeps showing the last plan it could read while the agent writes an update, instead of briefly showing "This work plan could not be read".
-- If you reload or close the VS Code window right after picking a model or effort on an OpenCode chat page, Agent Tower now saves your last pick instead of losing it. It appears first in **Recent models** the next time you open the model menu, and when the corresponding setting is empty, new OpenCode conversations start with your choice rather than the previous one.
-- Agent Tower now remembers a model or effort for new OpenCode conversations only if its setting (`agentTower.chat.openCodeNewConversationModel` or `agentTower.chat.openCodeNewConversationEffort`) is empty when you pick it. Previously, Agent Tower checked when it saved the pick about a second and a half later, so filling in a setting during that delay could keep your choice from carrying over, and clearing one could make new conversations use a choice meant only for the current conversation.
 
 ## 2.26.4 - 2026-12-30
 
