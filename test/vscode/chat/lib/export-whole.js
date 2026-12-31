@@ -146,7 +146,7 @@ async function run(t) {
         'Claude Code: the export is the whole conversation, from the first message and its reply, which the page no longer keeps, to the last, and the dialog counts that text',
         x && { head: x.clip.slice(0, 120), tail: x.clip.slice(-120), size: x.dialog.size, length: x.clip.length });
       await shot('export-whole-01-claude', { features: ['export-whole'], part: t5.EDITOR,
-        expect: `A Claude Code chat tab, dimmed, its log showing the latest messages "${question(TURNS - 1)}" and "${question(TURNS)}" with their replies and, at its top, Show older messages; over it the dialog "Export session" centred, its line a check mark and "Copied to clipboard", the buttons Copy to clipboard and Save to file under it.` });
+        expect: `A Claude Code chat tab, dimmed, its log showing the latest messages "${question(TURNS - 1)}" and "${question(TURNS)}" with their replies, scrolled to its end; over it the dialog "Export session" centred, its line a check mark and "Copied to clipboard", the buttons Copy to clipboard and Save to file under it.` });
       await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', CLAUDE_OWN).catch(() => false);
     }
 
@@ -171,7 +171,7 @@ async function run(t) {
         'OpenCode: the export is the whole conversation as OpenCode\'s own export writes it, from the first message, which the page no longer keeps, to the last',
         x && { head: x.clip.slice(0, 160), tail: x.clip.slice(-160), size: x.dialog.size, length: x.clip.length });
       await shot('export-whole-02-opencode', { features: ['export-whole'], part: t5.EDITOR,
-        expect: `An OpenCode chat tab, dimmed, its log showing the latest messages "${question(TURNS - 1)}" and "${question(TURNS)}" with their replies and, at its top, Show older messages; over it the dialog "Export session" centred, its line a check mark and "Copied to clipboard", the buttons Copy to clipboard and Save to file under it.` });
+        expect: `An OpenCode chat tab, dimmed, its log showing the latest messages "${question(TURNS - 1)}" and "${question(TURNS)}" with their replies, scrolled to its end; over it the dialog "Export session" centred, its line a check mark and "Copied to clipboard", the buttons Copy to clipboard and Save to file under it.` });
       await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', OPENCODE).catch(() => false);
     }
   } finally {
