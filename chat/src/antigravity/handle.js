@@ -1441,6 +1441,24 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       return !!(await ownsSaved(s));
     },
 
+    /* Before conversation `id` is deleted outside ACP: rejects with an EngineError 'elsewhere' while it is open here, and
+       otherwise has the running program close it (session/close, where it offers that), so that the program no longer
+       holds it as open. Resolves once the program answered, or at once with none running. */
+    async releaseSaved(id) {
+      const s = String(id || '');
+      if (handles.has(s)) throw new EngineError('elsewhere', `It is open in ${NAME} here.`);
+      const p = proc;
+      if (p && !p.conn.closed && p.info && sessionCaps(p).close) await p.conn.request('session/close', { sessionId: s }).catch(() => {});
+    },
+    /* Forgets conversation `id`, which the agent no longer keeps, as one its dialect deleted outside ACP: owns() and the
+       listings kept for when no program runs no longer have it, and the session list is told. */
+    forgetSaved(id) {
+      const s = String(id || '');
+      known.delete(s);
+      for (const [k, list] of listed) listed.set(k, list.filter((x) => x.sessionId !== s));
+      fireChanged(s);
+    },
+
     canRename() { return false; },
     async renameSession() { throw new EngineError('unsupported', `${NAME} cannot rename a conversation.`); },
     async deleteSession() { throw new EngineError('unsupported', `${NAME} cannot delete a conversation.`); },

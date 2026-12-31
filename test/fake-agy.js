@@ -7,8 +7,9 @@
  * A stand-in for agy, the command line of Google Antigravity, for the Antigravity engine's checks: `--version` prints
  * 1.5.32, and `acp` speaks the Agent Client Protocol over its standard input and output, answering initialize as agy
  * 1.5.32 does before a sign-in (INITIALIZE_RESULT). A channel runs it as `node test/fake-agy.js`. Other arguments
- * fail. Its answers to session/new, session/load and session/fork carry what agy 1.6's do: the models, one for each
- * thinking level (models), the modes (modes), the config options and its _meta (sessionState).
+ * fail, but for `--fake-version=<x.y.z>` before them, as a channel's own arguments go, which makes `--version` print
+ * that version instead. Its answers to session/new, session/load and session/fork carry what agy 1.6's do: the models,
+ * one for each thinking level (models), the modes (modes), the config options and its _meta (sessionState).
  *
  * `mcp list` prints made-up MCP servers of its global configuration, one a line (MCP_SERVERS): agy 1.6.1 lists only
  * ~/.gemini/config/mcp_config.json there, not a workspace's or a plugin's servers. The format of each line is made
@@ -21,6 +22,13 @@
  * with FAKE_AGY_SIGNED_IN=0 it writes agy's "not signed in" error to its standard error and exits 1.
  * FAKE_AGY_LOGIN=hang makes it print nothing and never exit.
  *
+ * `conversations clean <id>... --yes` deletes saved conversations as agy 1.5.19 and later do: each id, whole or an
+ * unambiguous prefix, goes from FAKE_AGY_STATE and its files from FAKE_AGY_DATA's conversations/ folder, and it exits 0;
+ * one FAKE_AGY_ACTIVE names is skipped as open in another Antigravity process, also with exit 0, as agy leaves one so
+ * open. An id it keeps no conversation of, no id at all, or no --yes (it never runs in a terminal) exits 1 with an error
+ * and deletes nothing. A version before 1.5.19 (`--fake-version`) has no `conversations` command and exits 1. What it
+ * prints is made up (CLEAN_SAID).
+ *
  * Its environment picks what it plays:
  *   FAKE_AGY_SIGNED_IN=0   every session request answers -32000 "Authentication required", as agy does before a sign-in,
  *                         and `login --status` says it is not signed in
@@ -28,6 +36,10 @@
  *   FAKE_AGY_PAGE=<n>      session/list gives n rows a page, with a cursor to the next (50 when not set)
  *   FAKE_AGY_TURN=<kind>   what a prompt does when its first word names no kind (text when not set)
  *   FAKE_AGY_STATE=<file>  the conversations, kept in the file after each change, for a stand-in started again
+ *   FAKE_AGY_DATA=<folder> agy's data folder (~/.gemini/antigravity-cli): each conversation kept is written there as
+ *                         conversations/<id>.db, as agy saves one, and `conversations clean` removes it (none written
+ *                         when not set)
+ *   FAKE_AGY_ACTIVE=<ids>  the conversation ids, comma-separated, that `conversations clean` takes as open elsewhere
  *   FAKE_AGY_LOG=<file>    each line it reads, appended to the file
  *   FAKE_AGY_COMMANDS=<json>  the commands it lists once a conversation opens (available_commands_update), a JSON list
  *                         of { name, description }; [] lists none and sends no update (COMMANDS when not set)
@@ -112,6 +124,67 @@ const EPOCH = Date.parse('2026-01-01T00:00:00.000Z');
 /* A made-up UUID of version 4 for conversation `n`. */
 const idOf = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
+/* What `conversations clean` prints: made-up lines. */
+const CLEAN_SAID = Object.freeze({
+  deleted: (n) => `Deleted ${n} conversation(s).`,
+  skipped: (id) => `Skipped ${id}: it is open in another Antigravity process.`,
+  none: (id) => `Error: no saved conversation matches "${id}"`,
+  noIds: 'Error: pass at least one rule filter (--older-than, --keep-recent, --min-size) or one or more conversation IDs',
+  noYes: 'Error: refusing to delete conversations without confirmation in a non-interactive shell; pass --yes or --dry-run',
+  unknown: 'Error: unknown command "conversations" for "agy"',
+});
+/* The first version with `conversations clean` (Antigravity's CLI changelog, 1.5.19). */
+const CLEAN_FROM = [1, 5, 19];
+
+/* Writes conversations/<id>.db in agy's data folder `dir` for each of `ids` that has none, as agy saves a conversation;
+   nothing without `dir`. */
+function saveFiles(dir, ids) {
+  if (!dir) return;
+  const folder = require('path').join(dir, 'conversations');
+  try { fs.mkdirSync(folder, { recursive: true }); } catch (_) { return; }
+  for (const id of ids) {
+    const f = require('path').join(folder, `${id}.db`);
+    try { if (!fs.existsSync(f)) fs.writeFileSync(f, 'made-up conversation\n'); } catch (_) { /* not written */ }
+  }
+}
+
+/* `conversations clean` with `args` (what follows `clean`) as the head of the file says, for agy `version`:
+   { code, out, err }. */
+function clean(args, env, version) {
+  const v = String(version).split('.').map(Number);
+  const at = CLEAN_FROM.findIndex((n, i) => n !== v[i]);
+  if (at >= 0 && v[at] < CLEAN_FROM[at]) return { code: 1, out: '', err: CLEAN_SAID.unknown };
+  const ids = args.filter((a) => !a.startsWith('-'));
+  if (!ids.length) return { code: 1, out: '', err: CLEAN_SAID.noIds };
+  if (!args.includes('--yes') && !args.includes('-y') && !args.includes('--dry-run')) return { code: 1, out: '', err: CLEAN_SAID.noYes };
+  const stateFile = env.FAKE_AGY_STATE || '';
+  let kept = {};
+  try { kept = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) { kept = {}; }
+  const folder = env.FAKE_AGY_DATA ? require('path').join(env.FAKE_AGY_DATA, 'conversations') : '';
+  let files = [];
+  try { files = folder ? fs.readdirSync(folder) : []; } catch (_) { files = []; }
+  const known = [...new Set([...Object.keys(kept), ...files.map((f) => f.replace(/\..*$/, ''))])];
+  const picked = [];
+  for (const id of ids) {
+    const m = known.filter((k) => k.startsWith(id));
+    if (m.length !== 1) return { code: 1, out: '', err: CLEAN_SAID.none(id) };
+    picked.push(m[0]);
+  }
+  const active = String(env.FAKE_AGY_ACTIVE || '').split(',').filter(Boolean);
+  const out = [];
+  let n = 0;
+  for (const id of picked) {
+    if (active.includes(id)) { out.push(CLEAN_SAID.skipped(id)); continue; }
+    if (args.includes('--dry-run')) continue;
+    delete kept[id];
+    for (const f of files) if (f === id || f.startsWith(`${id}.`)) { try { fs.unlinkSync(require('path').join(folder, f)); } catch (_) { /* gone */ } }
+    n += 1;
+  }
+  if (stateFile && n) { try { fs.writeFileSync(stateFile, JSON.stringify(kept)); } catch (_) { /* not kept */ } }
+  out.push(CLEAN_SAID.deleted(n));
+  return { code: 0, out: out.join('\n'), err: '' };
+}
+
 /* agy's modes and thinking levels, as agy 1.6 offers them. */
 const MODES = Object.freeze([
   { value: 'default', name: 'Default', description: 'Ask before edits and commands, per your permission settings.' },
@@ -178,10 +251,25 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
     ] });
   }
   live = true;
+  /* The ids this stand-in has seen in the state file or written there. One gone from the file since, which
+     `conversations clean` took out, is gone here too, unless a turn of it runs, as agy reads its saved conversations
+     from disk (sync()). */
+  const written = new Set(stateFile ? sessions.keys() : []);
+  const sync = () => {
+    if (!stateFile) return;
+    let onDisk;
+    try { onDisk = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) { return; }
+    for (const id of [...sessions.keys()]) {
+      if (written.has(id) && !Object.prototype.hasOwnProperty.call(onDisk, id) && !(sessions.get(id) || {}).running) { sessions.delete(id); written.delete(id); }
+    }
+  };
   const keep = () => {
+    sync();
+    saveFiles(env.FAKE_AGY_DATA, sessions.keys());
     if (!stateFile) return;
     const tmp = `${stateFile}.${process.pid}.tmp`;
     try { fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries([...sessions].map(([k, s]) => [k, { ...s, running: undefined }])))); fs.renameSync(tmp, stateFile); } catch (_) { /* not kept */ }
+    for (const id of sessions.keys()) written.add(id);
   };
   keep();
 
@@ -320,6 +408,7 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
     if (msg.id !== undefined && !msg.method) { const w = waiting.get(msg.id); if (w) { waiting.delete(msg.id); w(msg.result); } return; }
     const p = msg.params || {};
     if (!signedIn && SIGNED_IN_ONLY.has(msg.method)) { if (msg.id !== undefined) send({ id: msg.id, error: AUTH_REQUIRED }); return; }
+    if (msg.method === 'session/load' || msg.method === 'session/resume') sync();
     const s = typeof p.sessionId === 'string' ? sessions.get(p.sessionId) : null;
     const needs = () => { if (!s) send({ id: msg.id, error: { code: -32602, message: `Session not found: ${p.sessionId}` } }); return !!s; };
     switch (msg.method) {
@@ -334,6 +423,7 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
         return;
       }
       case 'session/list': {
+        sync();
         const rows = [...sessions.values()].filter((x) => !p.cwd || x.cwd === p.cwd).reverse();
         const from = Number(p.cursor) || 0;
         const page = rows.slice(from, from + pageSize).map((x) => ({ sessionId: x.id, cwd: x.cwd, title: x.title, updatedAt: x.updatedAt }));
@@ -430,8 +520,10 @@ function runCommand(command, { cwd, env }) {
 
 
 if (require.main === module) {
-  const args = process.argv.slice(2);
-  if (args[0] === '--version') { process.stdout.write(`${VERSION}\n`); process.exit(0); }
+  let args = process.argv.slice(2);
+  let version = VERSION;
+  while (args.length && args[0].startsWith('--fake-version=')) { version = args[0].slice('--fake-version='.length) || VERSION; args = args.slice(1); }
+  if (args[0] === '--version') { process.stdout.write(`${version}\n`); process.exit(0); }
   if (args[0] === 'mcp' && args[1] === 'list') {
     if (process.env.FAKE_AGY_MCP === 'hang') setInterval(() => {}, 1 << 30);
     else if (process.env.FAKE_AGY_MCP === 'fail') { process.stderr.write('fake agy: mcp_config.json could not be read\n'); process.exit(1); }
@@ -445,6 +537,10 @@ if (require.main === module) {
     let list = PLUGINS;
     if (process.env.FAKE_AGY_PLUGINS) { try { list = JSON.parse(process.env.FAKE_AGY_PLUGINS); } catch (_) { list = PLUGINS; } }
     process.stdout.write(`${JSON.stringify(list, null, 2)}\n`, () => process.exit(0));
+  } else if (args[0] === 'conversations' && args[1] === 'clean') {
+    const r = clean(args.slice(2), process.env, version);
+    if (r.err) process.stderr.write(`${r.err}\n`);
+    process.stdout.write(r.out ? `${r.out}\n` : '', () => process.exit(r.code));
   } else {
     if (args[0] !== 'acp') { process.stderr.write(`fake agy: ${args.join(' ')} is not here\n`); process.exit(1); }
     if (process.env.FAKE_AGY_PID) { try { fs.writeFileSync(process.env.FAKE_AGY_PID, String(process.pid)); } catch (_) { /* not written */ } }

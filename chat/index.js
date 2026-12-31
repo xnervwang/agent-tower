@@ -2928,12 +2928,15 @@ function start(context, log, gate, channel, core) {
       return t.supported() === true && newAgentOf.takeTemporary(t.sourceId) === true;
     } catch (_) { return false; }
   };
-  /* Where `engine`'s agent starts temporary conversations in this window: none while Agent Tower keeps none, or for an
-     agent that has none (Antigravity). */
+  /* Where `engine`'s agent starts temporary conversations in this window: none while Agent Tower keeps none, or while
+     its program cannot delete them, as an agy before 1.5.19 (src/host/engine-source.js temporaryPlacesOf). OpenCode's,
+     whose source is this window's own, start where the static list says. */
   const temporaryPlacesOf = (engine) => {
     try {
       if (temporaries.of(engine).supported() !== true) return [];
-      return engineAgents.temporaryPlaces(engineAgents.AGENTS.find((a) => a.engine === engine) || { engine });
+      const agent = engineAgents.AGENTS.find((a) => a.engine === engine);
+      if (agent) return engineSources ? engineSources.temporaryPlacesOf(engine) : [];
+      return engineAgents.temporaryPlaces({ engine });
     } catch (_) { return []; }
   };
   /* The agent of a temporary conversation that names none (Open Temporary Conversation): `engine`, the one New

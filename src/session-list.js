@@ -244,8 +244,12 @@ function capsOf(source) {
   /* `openAsSet`: a row that names no place opens at the first of `open`, which follows a setting of the source's, even
      when the conversation was last closed elsewhere in this window, as Claude Code's session list honours its
      preferred location. */
+  /* `deleteWhy`, with `delete`: why the source cannot delete a conversation now, such as an agent's program too old to.
+     The rows keep Delete..., which says it, and the list deletes nothing of the source's on its own. */
+  const del = sources.get(a, 'delete') === true;
+  const deleteWhy = del ? str(sources.get(a, 'deleteWhy'), 300) : '';
   return { open: places(sources.get(a, 'open')), ...(sources.get(a, 'openAsSet') === true ? { openAsSet: true } : {}), create, temporary, rename: sources.get(a, 'rename') === true,
-    delete: sources.get(a, 'delete') === true, close: sources.get(a, 'close') === true, stop: sources.get(a, 'stop') === true, own };
+    delete: del, deleteWhy, close: sources.get(a, 'close') === true, stop: sources.get(a, 'stop') === true, own };
 }
 
 /* For a row whose source is no longer registered. */
@@ -983,7 +987,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           const due = mine.filter((r) => rules.archiveDue(r, { days: +s.archiveAfterDays, now: now(), groups: groupIds }));
           if (due.length) { store.archive(due.map((r) => [r.sourceId, r.sessionId]), true, { keepPin: true }); archived.push(...due); }
           const gone = mine.filter((r) => rules.deleteDue(r, { days: +s.deleteAfterDays, on: s.deleteArchived !== false, now: now() }));
-          if (gone.length && capsOf(e.source).delete) {
+          /* A source that cannot delete now says why, which its rows' hover says too (buildModel): none is deleted. */
+          const cannot = capsOf(e.source).deleteWhy;
+          if (gone.length && cannot) for (const r of gone) refused.push({ title: r.title || r.sessionId, sessionId: r.sessionId, outcome: 'refused', reason: cannot });
+          else if (gone.length && capsOf(e.source).delete) {
             const results = await deleteWithResources(e, gone.map((r) => r.sessionId), {});
             for (const r of results) (r.outcome === 'done' ? deleted : refused).push(Object.assign({ title: (rows.get(keyOf(e.id, r.sessionId)) || {}).title || r.sessionId }, r));
             dropDeleted(e, results);
@@ -1522,7 +1529,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (!e) return 'gone';
     const caps = capsOf(e.source);
     const can = temporary ? caps.temporary : caps.create;
-    if (temporary && !can.length) { warn(`${sources.labelOf(e.source)} cannot start temporary conversations.`); return 'nowhere'; }
+    if (temporary && !can.length) { warn(`${sources.labelOf(e.source)} cannot start temporary conversations${caps.deleteWhy ? `: ${caps.deleteWhy}` : ''}.`); return 'nowhere'; }
     /* This is the next conversation the hourglass made temporary. */
     if (temporary) armTemp(false);
     const at = can.includes(where) ? where : can[0];
@@ -1698,6 +1705,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return '';
   }
 
+  /* Why row `r` cannot be deleted now: its own blocker (rules.deleteBlocker), else its source's (capsOf deleteWhy), as
+     of an agent whose program is too old to delete; '' when it can. */
+  const blockerOf = (r) => {
+    const own = rules.deleteBlocker(r);
+    if (own) return own;
+    const e = r ? entryOf(r.sourceId) : null;
+    return e ? capsOf(e.source).deleteWhy : '';
+  };
+
   async function remove(keys) {
     const want = keys.map((k) => rows.get(k)).filter(Boolean);
     /* As in the Claude Code panel, nothing is deleted while any of them is open; the dialog names the first such. */
@@ -1706,8 +1722,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       try { await vscode.window.showWarningMessage(`Can’t delete ${quoted(held)} yet`, { modal: true, detail: heldWords(held) }); } catch (_) { /* dismissed */ }
       return 'held';
     }
-    const blocked = want.map((r) => [r, rules.deleteBlocker(r)]).filter(([, why]) => why);
-    const go = want.filter((r) => !rules.deleteBlocker(r));
+    const blocked = want.map((r) => [r, blockerOf(r)]).filter(([, why]) => why);
+    const go = want.filter((r) => !blockerOf(r));
     if (!go.length) { if (blocked.length) notDeleted([[blocked[0][0], blocked[0][1]]]); return 'nothing'; }
     const one = go.length === 1;
     const lines2 = [`This removes ${one ? 'it' : 'them'} from this computer. You can’t undo this. `
@@ -1755,9 +1771,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const failed = [];
     const kept = [];
     /* A row that came to be held, pinned or running while the confirmation was up is left alone, and said so. */
-    for (const r of go) { const why = rules.deleteBlocker(rows.get(r.key) || r); if (why) failed.push([r, why]); }
+    for (const r of go) { const why = blockerOf(rows.get(r.key) || r); if (why) failed.push([r, why]); }
     for (const e of entries()) {
-      const mine = go.filter((r) => r.sourceId === e.id && !rules.deleteBlocker(rows.get(r.key) || r));
+      const mine = go.filter((r) => r.sourceId === e.id && !blockerOf(rows.get(r.key) || r));
       if (!mine.length) continue;
       const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), keeps.has(e.id) ? { keepScratch: true } : {});
       /* An agent's own refusal may already begin with the words the message begins with. */
@@ -2282,12 +2298,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       key: p.key, label: p.label, kind: p.key.startsWith('group:') ? 'group' : p.key, groupId: p.groupId || '',
       made: !!p.made, first: !!(groupOf.get(p.groupId) || {}).first, last: !!(groupOf.get(p.groupId) || {}).last, folded: !!(groupOf.get(p.groupId) || {}).folded,
       rows: (p.key === 'closed' ? p.rows.map((r) => [r, 0]) : nest(p.rows)).map(([r, d]) => Object.assign(
-        rowView(r, p.label, d, per, p.key === 'archived' ? rules.deletionOf(r, deleting) : undefined),
+        rowView(r, p.label, d, per, p.key === 'archived' ? rules.deletionOf(r, { ...deleting, refused: (per.sources.get(r.sourceId) || NO_SOURCE).caps.deleteWhy || '' }) : undefined),
         p.key === 'closed' ? { time: `closed ${age(r.closedAt, now())}` } : {})),
     }));
     const shown = byAgent(entries());
+    /* `temporaryWhy`: why the hourglass is off for an agent that starts temporary conversations but cannot delete them
+       now (capsOf deleteWhy). */
     const srcs = shown.map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), rowIcons: sources.rowIconsOf(e.source), create: c.create,
-      temporary: c.temporary.length > 0, temporaryAt: c.temporary }; });
+      temporary: c.temporary.length > 0, temporaryAt: c.temporary, ...(c.temporary.length || !c.deleteWhy ? {} : { temporaryWhy: c.deleteWhy }) }; });
     const accounts = [];
     for (const e of shown) {
       const info = accountRaw(e);
@@ -2584,7 +2602,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         const e = entryOf(r.sourceId);
         const caps = e ? capsOf(e.source) : { delete: false };
         const given = typeof it.why === 'string' ? it.why.slice(0, 200) : '';
-        const why = given || rules.deleteBlocker(r) || (caps.delete ? 'nothing the list holds now' : 'its agent does not delete conversations');
+        const why = given || rules.deleteBlocker(r) || (caps.delete ? caps.deleteWhy || 'nothing the list holds now' : 'its agent does not delete conversations');
         say(`session list: Delete... left out of the menu of ${r.sourceId} ${r.sessionId}: ${why}; here ${r.here}, open elsewhere ${r.elsewhere.length}, `
           + `activity ${r.activity || 'none'}, running ${r.running === true}, pinned ${!!r.pinned}, detail ${!!r.detail}`);
       }

@@ -7,7 +7,10 @@
  * Agent Tower sources (docs/protocol.md) for the Claude Code, Codex and Antigravity conversations these chat pages run,
  * registered as 'claude-code', 'codex' and 'antigravity'. An agent whose program cannot rename or delete a
  * conversation, nor start a temporary one, has rows that offer none of these (its rename, remove and temporary false),
- * as Antigravity's agy cannot.
+ * as Antigravity's agy cannot rename one. One whose program deletes only from some version on (src/engines/registry.js
+ * deletesFrom: agy from 1.5.19) is asked at each listing why it cannot delete now (its engine's deleteRefusal()): while
+ * it says why, the rows keep Delete... and the list deletes nothing of it, saying why (sessionActions `deleteWhy`), and
+ * it starts no temporary conversation.
  *
  *   conversations  the ones of this engine open in this window (deps.manager)
  *   session list   this engine's rows of backend.listSessions() in the window's folders and their other worktrees,
@@ -72,7 +75,7 @@
  *                  program is not found the grey one the New bar draws (deps.rowIcons), told as they change
  *                  (onDidChangeRowIcons)
  *
- * registerAll(deps) returns { dispose }. deps:
+ * registerAll(deps) returns { dispose, temporaryPlacesOf(engine), accountChanged(), stewardsChanged() }. deps:
  *   vscode, core            VS Code's API and Agent Tower's agentTower interface (registerSource and the rest)
  *   backend                 src/host/backend.js: listSessions(), onDidChangeSessions(fn),
  *                           engineOf(id), renameSession(id, title), deleteSession(id), canFork(id), engines() (each engine's
@@ -221,7 +224,11 @@ const SIDEBAR_FIRST = Object.freeze(['sidebar', 'tab']);
 /* Where an agent starts a temporary conversation: Claude Code's only in a tab, Codex's in either. The list greys out
    the other half of its New bar while the hourglass is on. */
 const TAB_ONLY = Object.freeze(['tab']);
-const temporaryPlaces = (agent) => (agent.temporary === false ? Object.freeze([]) : agent.engine === 'claude' ? TAB_ONLY : PLACES);
+const NOWHERE = Object.freeze([]);
+const temporaryPlaces = (agent) => (agent.temporary === false ? NOWHERE : agent.engine === 'claude' ? TAB_ONLY : PLACES);
+/* How long the answer of an agent's engine to why its program cannot delete is taken as it is (createEngineSource
+   checkDeletes), the listings in between not asking again. */
+const DELETES_KEPT_MS = 30000;
 /* A Codex conversation's goal (src/engines/codex/goals.js): Pause, Resume and Clear Goal on its row. */
 const GOAL_OWN = Object.freeze([Object.freeze({ id: 'goal.pause', title: 'Pause Goal' }), Object.freeze({ id: 'goal.resume', title: 'Resume Goal' }),
   Object.freeze({ id: 'goal.clear', title: 'Clear Goal' })]);
@@ -230,9 +237,12 @@ const FORK_OWN = Object.freeze({ id: 'fork', title: 'Fork Conversation' });
 /* The first place of `open` is where the list opens a row that names none and has no last place (src/session-list.js). */
 /* A Claude Code conversation picked in the list opens where agentTower.chat.preferredLocation says (`openAsSet`), as
    Claude Code's session list opens one; a Codex one also where it was last closed in this window. */
-const actionsOf = (agent, fork, first = 'tab') => Object.freeze({ open: first === 'sidebar' ? SIDEBAR_FIRST : PLACES,
+/* `deleteWhy`, why the agent's program cannot delete a conversation now ('' when it can): Delete... stays, and says it,
+   and no temporary conversation starts. */
+const actionsOf = (agent, fork, first = 'tab', deleteWhy = '') => Object.freeze({ open: first === 'sidebar' ? SIDEBAR_FIRST : PLACES,
   ...(agent.engine === 'codex' ? {} : { openAsSet: true }), create: PLACES,
-  temporary: temporaryPlaces(agent), rename: agent.rename !== false, delete: agent.remove !== false, close: true, stop: true,
+  temporary: deleteWhy ? NOWHERE : temporaryPlaces(agent), rename: agent.rename !== false, delete: agent.remove !== false,
+  ...(deleteWhy && agent.remove !== false ? { deleteWhy } : {}), close: true, stop: true,
   own: Object.freeze([...(fork ? [FORK_OWN] : []), ...(agent.engine === 'codex' ? GOAL_OWN : [])]) });
 /* The goal's badge, by its status; a goal that is done has none. */
 const GOAL_WORD = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
@@ -657,6 +667,11 @@ function createEngineSource(agent, deps) {
   const plansFrom = () => { try { return typeof deps.plansFrom === 'function' ? usableDirs(deps.plansFrom(agent.engine)) : []; } catch (_) { return []; } };
   /* Where conversation `id`'s plan is read from. */
   const planFile = (id) => path.join(readDirOf(plansFrom(), planDir(), id, exists), `${id}.json`);
+  /* A deleted conversation's plan and the files beside it in this agent's plan folder, for an agent whose program does
+     not delete them (Antigravity's ids are UUIDs, as Codex's threads are: workplan removeThreadPlan). */
+  const dropPlan = (id) => {
+    try { const gone = removeThreadPlan(id, planDir()); if (gone.length) log(`deleted the plan files of ${id}: ${gone.join(', ')}`); } catch (e) { log(`could not delete the plan files of ${id}: ${(e && e.message) || e}`); }
+  };
   /* A deleted Codex conversation's long pastes, which its page wrote in the conversation's own folder (codex-files.js). */
   const dropPastes = (id) => dropCodexPastes(id, agent.home(env, home)).then((gone) => {
     if (gone.length) log(`deleted the ${gone.length === 1 ? 'paste' : `${gone.length} pastes`} of ${id}`);
@@ -889,6 +904,38 @@ function createEngineSource(agent, deps) {
   /* Looks again whether the agent's program is there, for the row above the list (sessionsNotice, below); a Promise that
      never rejects. */
   let checkProgram = () => Promise.resolve();
+  /* Why the agent's program cannot delete a conversation now, for an agent whose program deletes only from some version
+     on (src/engines/registry.js deletesFrom): its engine's deleteRefusal() at the last listing, '' when it can, null
+     before the engine has answered, which counts as not able to. Every other agent's is ''. */
+  const versioned = !!(engineRegistry.byId(agent.engine) || {}).deletesFrom;
+  let refusal = versioned ? null : '';
+  let refusalAt = 0;
+  let askingDeletes = null;
+  const UNASKED = `${agent.label} has not said yet whether it can delete conversations here`;
+  const deleteWhyNow = () => (refusal === null ? UNASKED : refusal);
+  /* Asks the engine again at a listing, at most every DELETES_KEPT_MS: a Promise that never rejects. A change is told
+     as a change of the sessions, so that the list reads sessionActions again. */
+  function checkDeletes() {
+    if (!versioned) return Promise.resolve();
+    if (askingDeletes) return askingDeletes;
+    if (refusal !== null && Date.now() - refusalAt < DELETES_KEPT_MS) return Promise.resolve();
+    askingDeletes = (async () => {
+      let e = null;
+      try { e = deps.backend && typeof deps.backend.engine === 'function' ? deps.backend.engine(agent.engine) : null; } catch (_) { e = null; }
+      if (!e) return;
+      let why = null;
+      /* A conversation host of an earlier build has no such call: its engine deletes nothing. */
+      if (typeof e.deleteRefusal !== 'function') why = engineRegistry.deleteRefusal(agent.engine, null);
+      else { try { why = String((await e.deleteRefusal()) || ''); } catch (err) { log(`whether it can delete conversations: ${(err && err.message) || err}`); why = null; } }
+      if (why === null) return;
+      refusalAt = Date.now();
+      if (why === refusal) return;
+      refusal = why;
+      log(why ? `conversations cannot be deleted here: ${why}` : 'conversations can be deleted here');
+      sessionsChanged.fire();
+    })().finally(() => { askingDeletes = null; });
+    return askingDeletes;
+  }
   /* What the conversation host says of this engine's conversations, by id: { activity, waitingFor } for one that runs a
      turn, waits for an answer or runs background work, lastReplyAt when its last reply landed, quietAt when its latest
      turn ended answering with quiet replies only, lastTurnByUser false when a message from another conversation or
@@ -937,6 +984,8 @@ function createEngineSource(agent, deps) {
        agent's rows are used, so an engine that runs a program only for its own rows (OpenCode) starts none for them. */
     const [rows, hosted] = await Promise.all([deps.backend.listSessions({ folders, hostPid: process.pid, engines: [agent.engine] }), hostRuns()]);
     await checked;
+    /* The engines run once the backend has listed: whether this agent's program can delete conversations now. */
+    await checkDeletes();
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     lastHosted = hosted;
     if (inViewIds.length) tellInView();
@@ -987,11 +1036,13 @@ function createEngineSource(agent, deps) {
     if (typeof deps.fork !== 'function' || !r || r.parentId) return false;
     try { return deps.backend.canFork(String(r.id)) === true; } catch (_) { return false; }
   };
-  /* Codex's and Claude Code's temporary conversations (docs/protocol.md, Temporary conversations): started from the
-     list's hourglass, marked on their tab (deps.temporary, src/host/temporary.js), and deleted by the engine
-     (deleteTemporary) once Agent Tower asks, with their plans and, for Codex, those of their subagents. */
+  /* The temporary conversations of an agent whose program deletes conversations (docs/protocol.md, Temporary
+     conversations): started from the list's hourglass, marked on their tab (deps.temporary, src/host/temporary.js), and
+     deleted once Agent Tower asks: by Codex's and Claude Code's engines (deleteTemporary), with their plans and, for
+     Codex, those of their subagents; by Antigravity's deleteSession, its plan removed here (dropPlan). One whose
+     program cannot delete now starts none (sessionActions `temporary`), and the ones it has wait as its delete says. */
   const temps = () => {
-    try { return (agent.engine === 'codex' || agent.engine === 'claude') && typeof deps.temporary === 'function' ? deps.temporary(agent.engine) : null; } catch (_) { return null; }
+    try { return agent.temporary !== false && typeof deps.temporary === 'function' ? deps.temporary(agent.engine) : null; } catch (_) { return null; }
   };
   const canTemp = () => { const t = temps(); try { return !!t && t.supported() === true; } catch (_) { return false; } };
   async function removeTemporary(id, args) {
@@ -1001,6 +1052,7 @@ function createEngineSource(agent, deps) {
     if (deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
     let e = null;
     try { e = deps.backend && typeof deps.backend.engine === 'function' ? deps.backend.engine(agent.engine) : null; } catch (_) { e = null; }
+    if (e && typeof e.deleteTemporary !== 'function' && typeof e.deleteSession === 'function') return removeBySession(e, id);
     if (!e || typeof e.deleteTemporary !== 'function') return { sessionId: id, outcome: 'refused', reason: `Not deleted: ${agent.label} has not started in this window yet.` };
     const r = (await (args && args.keepScratch === true ? e.deleteTemporary(id, { keepScratch: true }) : e.deleteTemporary(id))) || {};
     const outcome = ['done', 'refused', 'failed'].includes(r.outcome) ? r.outcome : 'failed';
@@ -1015,6 +1067,22 @@ function createEngineSource(agent, deps) {
     }
     const children = outcome === 'done' && Array.isArray(r.children) ? r.children.map(String).filter((x) => SESSION_ID.test(x)) : [];
     return { sessionId: id, outcome, reason: String(r.reason || '').slice(0, 300), ...(children.length ? { children } : {}) };
+  }
+  /* A temporary conversation of an engine with no deleteTemporary (Antigravity's): its deleteSession, then its plan and
+     the files beside it, as the conversation host deletes one (src/agent-host/temp-delete.js); the core removes its
+     scratch folders once this answers 'done' (docs/protocol.md). One its program never saved, as one closed before its
+     first message, counts as deleted; one its program cannot delete now is refused with the reason. */
+  async function removeBySession(e, id) {
+    try { await e.deleteSession(id); } catch (err) {
+      const code = err && err.code;
+      if (code !== 'noConversation') {
+        return { sessionId: id, outcome: code === 'unsupported' || code === 'elsewhere' ? 'refused' : 'failed', reason: String((err && err.message) || err).slice(0, 300) };
+      }
+    }
+    dropPlan(id);
+    if (typeof deps.forget === 'function') { try { deps.forget(id); } catch (_) { /* nothing kept */ } }
+    if (typeof deps.dropped === 'function') { try { deps.dropped([id]); } catch (_) { /* nothing kept */ } }
+    return { sessionId: id, outcome: 'done', reason: '' };
   }
 
   /* Opens `id` through the window (deps.open), true once it has opened, or for a tab once a chat tab of it is in this
@@ -1069,8 +1137,9 @@ function createEngineSource(agent, deps) {
         let r = null;
         /* keepScratch: the scratch folders stay, for Agent Tower to remove those the user leaves ticked. */
         try { r = await (args && args.keepScratch === true ? deps.backend.deleteSession(id, { keepScratch: true }) : deps.backend.deleteSession(id)); } catch (e) {
-          /* Another process holds it, or is letting go of it: the engine's words say which, and when to try again. */
-          if (e && e.code === 'elsewhere') return { sessionId: id, outcome: 'refused', reason: String(e.message || 'it is open in another process').slice(0, 300) };
+          /* Another process holds it, or is letting go of it: the engine's words say which, and when to try again. So
+             do they of a program too old to delete it, and of one that keeps no such conversation. */
+          if (e && (e.code === 'elsewhere' || e.code === 'unsupported' || e.code === 'noConversation')) return { sessionId: id, outcome: 'refused', reason: String(e.message || 'it is open in another process').slice(0, 300) };
           throw e;
         }
         saidDeleted(id);
@@ -1087,6 +1156,8 @@ function createEngineSource(agent, deps) {
             await dropPastes(x);
           }
         }
+        /* An Antigravity conversation's plan and the files beside it, which agy does not keep. */
+        if (agent.engine === 'antigravity') dropPlan(id);
         /* Lets the window forget what it keeps for each by id, such as its Focus view (deps.dropped). */
         if (typeof deps.dropped === 'function') { try { deps.dropped([id, ...children]); } catch (_) { /* nothing kept */ } }
         return { sessionId: id, outcome: 'done', reason: '', ...(children.length ? { children } : {}) };
@@ -1123,6 +1194,7 @@ function createEngineSource(agent, deps) {
     if (action === 'create') {
       const temporary = !!args && args.temporary === true;
       if (temporary && !canTemp()) return { results: [{ sessionId: '', outcome: 'refused', reason: 'Not started: this window cannot start temporary conversations.' }] };
+      if (temporary && deleteWhyNow()) return { results: [{ sessionId: '', outcome: 'refused', reason: `Not started: ${agent.label} cannot start temporary conversations: ${deleteWhyNow()}.` }] };
       try {
         /* A model or effort a supervisor named, checked against what this agent lists (deps.pickModel), the refusal
            naming the choices; the conversation starts with them. */
@@ -1177,7 +1249,7 @@ function createEngineSource(agent, deps) {
     get sessionActions() {
       let first = 'tab';
       try { first = typeof deps.firstPlace === 'function' ? deps.firstPlace() : 'tab'; } catch (_) { /* a tab */ }
-      return actionsOf(agent, typeof deps.fork === 'function', first);
+      return actionsOf(agent, typeof deps.fork === 'function', first, deleteWhyNow());
     },
     /* The row above the plan, such as the offer of Python when none was found (deps.planNotice). */
     planNotice: () => { try { return deps.planNotice ? deps.planNotice(agent.engine) || null : null; } catch (_) { return null; } },
@@ -1540,6 +1612,8 @@ function createEngineSource(agent, deps) {
   return {
     source,
     refocus,
+    /* Where the agent starts temporary conversations now: none while its program cannot delete them (deleteWhyNow). */
+    temporaryPlaces: () => (deleteWhyNow() ? NOWHERE : temporaryPlaces(agent)),
     /* Account & usage reads this source's part again, as after a log out. */
     accountChanged: () => { if (accountChanged) accountChanged(); },
     /* Which conversations are supervisors changed: the list and the Conversations view read the rows again. */
@@ -1564,7 +1638,7 @@ function registerAll(deps) {
       try { r = core.registerSource(s.source); } catch (e) { r = { accepted: false, code: 'failed', reason: String((e && e.message) || e) }; }
       if (r && r.accepted && r.registration) {
         log(`${agent.label} source: registered with Agent Tower as ${agent.id}`);
-        made.push({ s, registration: r.registration });
+        made.push({ s, registration: r.registration, agent });
       } else {
         log(`${agent.label} source: Agent Tower did not accept it (${(r && r.code) || 'failed'}): ${(r && r.reason) || ''}`);
         s.dispose();
@@ -1574,6 +1648,12 @@ function registerAll(deps) {
     }
   }
   return {
+    /* Where engine `engine`'s agent starts temporary conversations now, [] for one registered here that starts none now
+       and for one not registered. */
+    temporaryPlacesOf(engine) {
+      const m = made.find((x) => x.agent.engine === engine);
+      try { return m ? m.s.temporaryPlaces() : []; } catch (_) { return []; }
+    },
     /* Account & usage reads every source's part again. */
     accountChanged() { for (const m of made) { try { m.s.accountChanged(); } catch (_) { /* read again with the next change */ } } },
     /* Every source lists its rows again, with the supervisors as they are now. */

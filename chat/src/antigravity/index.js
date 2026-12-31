@@ -18,7 +18,10 @@
  *     `thought_level` is the conversation's `effort` option and its `mode` the `mode` option;
  *   - ids: agy's conversation ids are UUIDs of version 4, as Claude Code's are, so owns() goes by what agy listed or
  *     made here and by the conversations/ and brain/ folders of its data folder, never by an id's shape;
- *   - its checkpoint in the conversation host is marked 'antigravity'.
+ *   - its checkpoint in the conversation host is marked 'antigravity';
+ *   - deleting: `agy conversations clean <id> --yes` after the channel's own arguments, from agy 1.5.19 on
+ *     (src/engines/registry.js deletesFrom), which deletes the conversation agy saved in its data folder and its
+ *     subagents, and leaves one another Antigravity CLI or app process has open (deleteSession below).
  * agy offers no way to rename or delete a conversation over ACP, nor to rewind one.
  */
 const childProcess = require('child_process');
@@ -28,6 +31,8 @@ const path = require('path');
 const paths = require('../paths');
 const transport = require('../opencode/client');
 const ocMapper = require('../opencode/mapper');
+const { EngineError } = require('../../../src/engines/contract');
+const engineRegistry = require('../../../src/engines/registry');
 const { isTowerTurn } = require('../opencode/tower-turns');
 const { notTyped } = require('../notices');
 const program = require('./program');
@@ -48,6 +53,9 @@ const MCP_LIST_MS = 60000;
 const MCP_LIST_MAX = 1024 * 1024;
 /* How long `agy login --status` may run. */
 const LOGIN_STATUS_MS = 10000;
+/* How long `agy conversations clean` may run, and how much it may print. */
+const CLEAN_MS = 60000;
+const CLEAN_MAX = 256 * 1024;
 const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]/g;
 
 /* The engine's id of the model agy names `v`. */
@@ -118,6 +126,7 @@ const promptOf = (text, extra, caps) => acpPrompt(text, extra, caps, ocMapper.im
  *                  override the handle's waits of those names
  *   mcpListMs      how long `agy mcp list` may run (MCP_LIST_MS when not given)
  *   loginStatusMs  how long `agy login --status` may run (LOGIN_STATUS_MS when not given)
+ *   cleanMs        how long `agy conversations clean` may run (CLEAN_MS when not given)
  *   spawn          what starts agy, in place of child_process.spawn (the conversation host's runners)
  *   findAgy, startAcp   test seams
  */
@@ -260,6 +269,62 @@ function createAntigravity(opts = {}) {
         resolve({ signedIn: !err, command, failed });
       });
     });
+  };
+
+  /* Why agy cannot delete a conversation here now, words for after "Not deleted automatically: " (the registry's
+     deleteRefusal() of the version of the agy a start would run, detect()), or that no agy is found; '' when it can. */
+  api.deleteRefusal = function deleteRefusal() {
+    let found;
+    try { found = api.detect(); } catch (_) { return 'Antigravity CLI was not found here'; }
+    return engineRegistry.deleteRefusal('antigravity', found && found.version);
+  };
+
+  /* The names in agy's conversations/ folder that are conversation `id`'s files: <id> and <id>.<anything>. */
+  const savedFiles = (id) => {
+    let names = [];
+    try { names = fs.readdirSync(path.join(dataHome, 'conversations')); } catch (_) { return []; }
+    return names.filter((n) => n === id || n.startsWith(`${id}.`));
+  };
+  const cleanMs = opts.cleanMs > 0 ? opts.cleanMs : CLEAN_MS;
+  const log = (line) => { try { if (typeof opts.log === 'function') opts.log(line); } catch (_) { /* not logged */ } };
+  /* Deletes conversation `id` with `agy conversations clean <id> --yes`, with the program, arguments and environment a
+     start of agy for it would have (handle.js launchFor). Only one agy saved in its data folder is asked about: before
+     1.5.20 agy listed the conversations of other apps, such as the Antigravity app's, which keeps its own elsewhere.
+     agy leaves a conversation another Antigravity CLI or app process has open; its file still there afterwards says
+     so. Rejects with an EngineError: 'unsupported' for an agy too old to delete or whose version cannot be read
+     (deleteRefusal()), 'noConversation' for one not saved there, 'elsewhere' for one agy left, 'deleteFailed' when the
+     command failed; resolves {} once it is gone, and the listings forget it. */
+  api.deleteSession = async function deleteSession(id) {
+    const s = String(id || '');
+    if (!SESSION_ID.test(s)) throw new EngineError('badRequest', `Not a conversation id: ${s.slice(0, 80)}`);
+    const launch = api.launchFor(s);
+    const why = engineRegistry.deleteRefusal('antigravity', launch.found.version);
+    if (why) throw new EngineError('unsupported', `${why.charAt(0).toUpperCase()}${why.slice(1)}.`);
+    const folder = path.join(dataHome, 'conversations');
+    if (!savedFiles(s).length) throw new EngineError('noConversation', `Not found among the conversations Antigravity CLI saved in ${folder}.`);
+    /* The agy acp running here closes it first, so that it does not count as open there. */
+    await api.releaseSaved(s);
+    const args = [...launch.channel.args, 'conversations', 'clean', s, '--yes'];
+    const r = await new Promise((resolve) => {
+      childProcess.execFile(launch.found.path, args, { cwd: fs.existsSync(root) ? root : undefined, env: launch.env, timeout: cleanMs, maxBuffer: CLEAN_MAX, windowsHide: true },
+        (err, stdout, stderr) => {
+          const output = [String(stdout || ''), String(stderr || '')].map((x) => x.replace(ANSI, '').trim()).filter(Boolean).join('\n');
+          let failed = '';
+          if (err && err.killed) failed = `did not finish within ${cleanMs / 1000} seconds`;
+          else if (err && typeof err.code === 'number') failed = `exited with code ${err.code}`;
+          else if (err && err.signal) failed = `was stopped by ${err.signal}`;
+          else if (err) failed = `could not be started: ${err.message}`;
+          resolve({ output, failed });
+        });
+    });
+    const said = r.output ? `: ${r.output.split('\n').slice(-3).join(' ').slice(0, 300)}` : '';
+    log(`agy conversations clean ${s}: ${r.failed || 'exited with code 0'}${said}`);
+    if (r.failed) throw new EngineError('deleteFailed', `Antigravity CLI could not delete it: it ${r.failed}${said}`);
+    if (savedFiles(s).length) {
+      throw new EngineError('elsewhere', `Antigravity CLI left it in place, as it leaves a conversation another Antigravity CLI or app process has open${said}`);
+    }
+    api.forgetSaved(s);
+    return {};
   };
   return api;
 }

@@ -91,7 +91,8 @@
  * One whose new conversations are temporary (target `temporary`) runs so with three more steps, with opts.temps, the
  * host's keeper of those conversations (schedule-temps.js):
  *   0. Fails, temporary-unsupported, for an agent that cannot delete its conversations (registry.js deletes), before
- *      starting anything.
+ *      starting anything; for one whose program deletes only from some version on (deletesFrom), also once the engines
+ *      are loaded, when the program the host would run is older or its version cannot be read (api.deleteRefusal).
  *   2. Is held back by the conversation the task's latest run started as the keeper says (temps.blocks(): while its
  *      turn runs or it waits for the user, or it is the user's and still runs; never once it is counted down, deleted
  *      or kept), not by its record alone.
@@ -388,6 +389,13 @@ function create(opts = {}) {
     const temps = temp && opts.temps ? opts.temps : null;
     const e = await engines(t.engine);
     if (e.why) return e.why;
+    /* One whose program deletes only from some version on (registry.js deletesFrom), as agy from 1.5.19: the one the host
+       would run says now, once the engines are loaded. */
+    if (temp && desc.deletesFrom) {
+      let why = '';
+      try { why = typeof api.deleteRefusal === 'function' ? String((await api.deleteRefusal(t.engine)) || '') : registry.deleteRefusal(t.engine, null); } catch (err) { why = said(err); }
+      if (why) return out('failed', `temporary-unsupported: ${desc.label} cannot start temporary conversations: ${why}`);
+    }
     let dir = false;
     try { dir = fs.statSync(t.cwd).isDirectory(); } catch (_) { dir = false; }
     if (!dir) return out('skipped', `folder-changed: its folder ${t.cwd} is not there`);

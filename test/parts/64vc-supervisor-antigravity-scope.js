@@ -268,10 +268,13 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
       const temporary = (dir) => lf(cp.spawnSync(process.execPath, ['-e',
         `const A = require(${JSON.stringify(path.join(dir, 'plan_agent.js'))});\nprocess.stdout.write(String(A.TEMPORARY === undefined ? true : A.TEMPORARY));`],
       { env, encoding: 'utf8' }).stdout).trim();
+      /* A script cannot read which version of the program the window runs: an agent whose program deletes only from some
+         version on (deletesFrom) counts as one whose conversations a supervisor cannot make temporary. */
+      const always = (d) => (d.deletes && !d.deletesFrom ? 'true' : 'false');
       eq([temporary(hooks.agy), temporary(hooks.claude)],
-        [registry.bySource('antigravity').deletes ? 'true' : 'false', registry.bySource('claude-code').deletes ? 'true' : 'false'],
+        [always(registry.bySource('antigravity')), always(registry.bySource('claude-code'))],
         'the Antigravity and the Claude Code plugins, which both ship steward-relay.js, say whether their conversations can be temporary '
-          + 'as the registry says whether their programs can delete one');
+          + 'as the registry says whether every version of their programs can delete one');
     }
 
     /* ── Archive ── */
