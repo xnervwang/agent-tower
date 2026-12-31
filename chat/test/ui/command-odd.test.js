@@ -209,6 +209,38 @@ test('while the page is read out the box holds the command as it is, and the car
   assert.equal(box.previousElementSibling.className, 'cmd-caution');
 });
 
+/* ---------- the command as a card shows it ---------- */
+
+/* The escape a card writes for code point `cp`. */
+const code = (cp) => `\u{ab}U+${cp.toString(16).toUpperCase().padStart(4, '0')}\u{bb}`;
+
+test('a card writes a direction mark, a zero width character and a control character as «U+XXXX», each where it is', () => {
+  const command = `printf 'ab${c(0x202e)}cd' && echo al${c(0x200b)}pha && printf '${c(0x1b)}[31mred${c(0x07)}'`;
+  assert.equal(O.visible(command), `printf 'ab${code(0x202e)}cd' && echo al${code(0x200b)}pha && printf '${code(0x1b)}[31mred${code(0x07)}'`);
+  for (const cp of [0x061c, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069]) {
+    assert.equal(O.visible(`ab${c(cp)}cd`), `ab${code(cp)}cd`, cp.toString(16));
+  }
+  for (const cp of [0x00, 0x01, 0x08, 0x0b, 0x0c, 0x0d, 0x1b, 0x1f, 0x7f, 0x85, 0x9b, 0xad, 0x200b, 0x200c, 0x200d, 0x2060, 0x2028, 0x2029, 0xfeff, 0xe0041]) {
+    assert.equal(O.visible(`echo a${c(cp)}b`), `echo a${code(cp)}b`, cp.toString(16));
+  }
+  /* A direction mark is written where the line has right-to-left letters too, as the panel writes one anywhere. */
+  assert.equal(O.visible(`echo ${c(0x5e9, 0x5dc, 0x200f, 0x5d5)}`), `echo ${c(0x5e9, 0x5dc)}${code(0x200f)}${c(0x5d5)}`);
+  /* Each line on its own, the line feeds kept; a carriage return before one is written. */
+  assert.equal(O.visible(`a${c(0x200b)}\nb\r\nc`), `a${code(0x200b)}\nb${code(0x0d)}\nc`);
+  /* What the box then marks: each escape a run of its own, and the card's words on them. */
+  assert.deepEqual(O.oddRanges(O.visible(command)).length, 4);
+  assert.equal(O.hasOdd(O.visible(`echo a${c(0x200b)}b`)), true);
+});
+
+test('a card keeps a tab, a letter and the characters a script or an emoji uses where they are', () => {
+  for (const s of ['echo plain && ls -la', 'a\tb\nc', 'echo caf\u00e9 \u00a0x', `echo ${c(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467)}`,
+    `echo ${c(0x0645, 0x200c, 0x0646)}`, `echo ${c(0x2764, 0xfe0f)}`, `echo ${c(0x0e01, 0x200b, 0x0e02)}`, 'echo \u00abU+200B\u00bb', '']) {
+    assert.equal(O.visible(s), s, [...s].map((ch) => ch.codePointAt(0).toString(16)).join(' '));
+  }
+  assert.equal(O.visible(null), '');
+  assert.equal(O.visible(undefined), '');
+});
+
 /* ---------- the style ---------- */
 
 test('an odd character has a hairline in the editor\'s colour for such characters, set in, with rounded corners and 2px sides', () => {
@@ -248,8 +280,8 @@ test('the rules reach every page, including a Codex page\'s request card and she
   assert.equal(at('command-odd.css'), at('command-lines.css') + 1, 'right after the sheet of the box it marks');
   assert.equal(at('command-odd.js'), at('command-lines.js') - 1, 'right before the script that uses it');
   assert.equal(ORDER.filter((f) => f === 'command-odd.js' || f === 'command-odd.css').length, 2);
-  const line = PAGE.split('\n').find((l) => /window\.CommandLines\.fill\(entry\.what, inFolder\(lines\.what\)\);/.test(l));
-  assert.ok(line, 'chat.js fills the box with the command');
+  const line = PAGE.split('\n').find((l) => /window\.CommandLines\.fill\(entry\.what, window\.CommandOdd \? window\.CommandOdd\.visible\(inFolder\(lines\.what\)\) : inFolder\(lines\.what\)\);/.test(l));
+  assert.ok(line, 'chat.js fills the box with the command, its hidden characters written by their code');
   assert.match(line, /if \(lines\.mono && window\.CommandLines\)/);
   /* The card's words are heard as the rest of the card: the log the cards are in is the page's live region. */
   assert.match(PANEL, /<main id="log" aria-live="polite">/);

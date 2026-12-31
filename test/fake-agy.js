@@ -78,6 +78,8 @@
  *               <skills>"
  *   permission  asks permission to run a command, then says "allowed" or "denied" as answered; once denied it waits
  *               a second for a prompt to join the turn, as one the user sends with the answer does
+ *   hidden      the same for a command with characters in it that would not show as what they are
+ *               (test/hidden-command.js)
  *   edit        asks permission to edit a.js in the conversation's folder (a call of kind edit with its diff), then
  *               says "edited" or "not edited" as answered, waiting a second once denied as permission does
  *   write       the same for a new file, new.txt (its diff has no old text), saying "written" or "not written"
@@ -122,7 +124,7 @@ const INITIALIZE_RESULT = Object.freeze({
 });
 const AUTH_REQUIRED = Object.freeze({ code: -32000, message: 'Authentication required' });
 const SIGNED_IN_ONLY = new Set(['session/new', 'session/list', 'session/load', 'session/resume', 'session/prompt', 'session/fork', 'session/set_config_option']);
-const KINDS = new Set(['text', 'tools', 'skill', 'skills', 'permission', 'edit', 'write', 'form', 'steer', 'hold', 'stuck', 'mode', 'run']);
+const KINDS = new Set(['text', 'tools', 'skill', 'skills', 'permission', 'hidden', 'edit', 'write', 'form', 'steer', 'hold', 'stuck', 'mode', 'run']);
 const COMMANDS = Object.freeze([{ name: 'help', description: 'Show what agy can do' }]);
 /* What `mcp list` prints: made-up names and addresses. */
 const MCP_SERVERS = Object.freeze(['docs-search  http  enabled  https://docs.example/mcp', 'notes  stdio  disabled  node notes-server.js']);
@@ -446,8 +448,9 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
       update(s, { sessionUpdate: 'tool_call', toolCallId: read, title: 'Read a.js', kind: 'read', status: 'in_progress', locations: [{ path: `${s.cwd}/a.js` }], rawInput: { path: `${s.cwd}/a.js` } }, t);
       update(s, { sessionUpdate: 'tool_call_update', toolCallId: read, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'const a = 1;' } }] }, t);
       say(`used ${names.join(' and ')}`);
-    } else if (kind === 'permission') {
-      const toolCall = { toolCallId: `call_${s.turns.length}_run`, title: 'echo hi', kind: 'execute', status: 'pending', rawInput: { command: 'echo hi' } };
+    } else if (kind === 'permission' || kind === 'hidden') {
+      const command = kind === 'hidden' ? require('./hidden-command').COMMAND : 'echo hi';
+      const toolCall = { toolCallId: `call_${s.turns.length}_run`, title: command, kind: 'execute', status: 'pending', rawInput: { command } };
       update(s, { sessionUpdate: 'tool_call', ...toolCall }, t);
       const r = await ask('session/request_permission', { sessionId: s.id, toolCall,
         options: [{ optionId: 'once', kind: 'allow_once', name: 'Allow once' }, { optionId: 'always', kind: 'allow_always', name: 'Always allow' }, { optionId: 'reject', kind: 'reject_once', name: 'Reject' }] });

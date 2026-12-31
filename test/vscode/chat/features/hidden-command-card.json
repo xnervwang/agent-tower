@@ -1,0 +1,17 @@
+{
+  "id": "hidden-command-card",
+  "what": "A request to run a command with a right-to-left override, a zero width space, an escape and a bell in it, on a Codex, an OpenCode and an Antigravity page: the card's command box shows each of those characters as «U+XXXX», in a box of its own, holds none of them as it is, and says for a screen reader that the command has unusual characters; allowing it ends the turn",
+  "steps": [
+    "codex-hidden-command",
+    "opencode-hidden-command",
+    "antigravity-hidden-command"
+  ],
+  "looks": [
+    "hidden-command-card-01-codex",
+    "hidden-command-card-02-opencode",
+    "hidden-command-card-03-antigravity"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

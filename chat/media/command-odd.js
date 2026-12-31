@@ -27,7 +27,11 @@
  * Cyrillic letters that look like Latin ones) for one with plain ASCII in it, from a table of such letters not kept
  * here.
  *
- * oddRanges and hasOdd have no DOM, so the tests can require them. The pages load the file as window.CommandOdd.
+ * A request card shows a command with its hidden characters written as «U+XXXX» (visible): every direction mark,
+ * embedding, override and isolate, as the panel writes them, and each other hidden character that is odd where it is.
+ *
+ * oddRanges, hasOdd and visible have no DOM, so the tests can require them. The pages load the file as
+ * window.CommandOdd.
  */
 (function (root, factory) {
   const api = factory();
@@ -390,5 +394,30 @@
     return text.split('\n').some((l) => oddRanges(l, 0).length > 0);
   }
 
-  return { oddRanges, hasOdd, hidden, LOOKED_AT, MOST };
+  /* The characters that turn the direction of the text around them, which the panel writes by their code wherever they
+     are. */
+  const DIRECTION = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/;
+  const escaped = (ch) => `\u{ab}U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}\u{bb}`;
+  /* `command` as a request card shows it: each direction mark, embedding, override and isolate, and each other hidden
+     character on a line where the text around it does not use it (a control character but a tab, a zero width or
+     other default ignorable character in one of the line's odd runs), written as «U+XXXX», so that what the card shows
+     is what runs. A line feed, a tab, and a joiner or a selector that a letter or an emoji uses stay as they are; the
+     escape is then an odd run of its own (NAMED). */
+  function visible(command) {
+    const text = typeof command === 'string' ? command : String(command == null ? '' : command);
+    if (!/[^\t\n -~]/.test(text)) return text;
+    const plain = (s) => [...s].map((ch) => (DIRECTION.test(ch) ? escaped(ch) : ch)).join('');
+    const odd = (s) => [...s].map((ch) => (DIRECTION.test(ch) || hidden(ch.codePointAt(0)) ? escaped(ch) : ch)).join('');
+    return text.split('\n').map((line) => {
+      let out = '';
+      let from = 0;
+      for (const [start, end] of oddRanges(line, Infinity)) {
+        out += plain(line.slice(from, start)) + odd(line.slice(start, end));
+        from = end;
+      }
+      return out + plain(line.slice(from));
+    }).join('\n');
+  }
+
+  return { oddRanges, hasOdd, hidden, visible, LOOKED_AT, MOST };
 }));

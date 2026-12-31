@@ -181,14 +181,31 @@ test('the box reads back as the command: a line break between its lines, the emp
   assert.equal(E.textOf(r), 'a && b\nc');
 });
 
-test('a character that turns the direction of the text shows as «U+XXXX», and none other does', () => {
+test('a character that turns the direction of the text shows as «U+XXXX» in the box and on a grant, and none other does on a grant', () => {
   const chars = ['\u061C', '\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E', '\u2066', '\u2067', '\u2068', '\u2069'];
   for (const c of chars) {
+    const code = `«U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}»`;
     assert.equal(E.hasHidden(`ab${c}cd`), true, `U+${c.codePointAt(0).toString(16)}`);
-    assert.equal(E.shown(`ab${c}cd`), `ab«U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}»cd`);
+    assert.equal(E.shown(`ab${c}cd`), `ab${code}cd`);
+    assert.equal(E.command('req-d1', BASH(`ab${c}cd`), false), `ab${code}cd`);
   }
-  for (const c of ['\u200B', '\u00A0', '\t', 'é', '\u2028']) assert.equal(E.hasHidden(`a${c}b`), false, `not U+${c.codePointAt(0).toString(16)}`);
+  for (const c of ['\u200B', '\u001B', '\u0007', '\u2028']) assert.equal(E.shown(`a${c}b`), `a${c}b`, `a grant keeps U+${c.codePointAt(0).toString(16)}`);
   assert.equal(E.shown('echo ok'), 'echo ok');
+});
+
+test('a zero width character or a control character out of place shows as «U+XXXX» in the box, and the box cannot be changed; a tab or a letter can', () => {
+  for (const c of ['\u200B', '\u200C', '\u2060', '\uFEFF', '\u001B', '\u0007', '\u007F', '\u2028', '\u00AD']) {
+    const code = `«U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}»`;
+    assert.equal(E.hasHidden(`echo a${c}b`), true, `U+${c.codePointAt(0).toString(16)}`);
+    assert.equal(E.command('req-z1', BASH(`echo a${c}b`), false), `echo a${code}b`);
+  }
+  for (const c of ['\u00A0', '\t', 'é']) assert.equal(E.hasHidden(`echo a${c}b`), false, `not U+${c.codePointAt(0).toString(16)}`);
+  /* A joiner an emoji sequence uses is not hidden where it is. */
+  assert.equal(E.hasHidden(`echo ${String.fromCodePoint(0x1f468, 0x200d, 0x1f469)}`), false);
+  const c = filled(page(), 'req-z2', BASH('echo al\u200Bpha'));
+  assert.equal(c.what.textContent, 'echo al«U+200B»pha');
+  assert.deepEqual([c.what.hasAttribute('contenteditable'), c.what.getAttribute('aria-readonly'), !!c.cmdNote && !c.cmdNote.hidden], [false, 'true', true],
+    'the box takes no typing, and the line under it says why');
 });
 
 /* ---------- whether the second answer's grant covers a changed command ---------- */

@@ -10,6 +10,8 @@
  * Each request and notification it gets is appended to the file FAKE_CODEX_LOG names, one JSON line { method, params }.
  * The text of the message that starts a turn decides what the turn does:
  *   "approve"   asks to run a command and runs it only if it is approved
+ *   "approve hidden"  the same for a command with characters in it that would not show as what they are
+ *               (test/hidden-command.js)
  *   "ask"       asks a question and replies with the answer
  *   "wait"      stays in progress until turn/interrupt
  *   "fail"      fails with a context window error
@@ -150,10 +152,11 @@ async function runTurn(threadId, turnId, text) {
     n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
     return;
   }
-  const cmd = { type: 'commandExecution', id: 'c1', command: 'echo hi', cwd: '/w', status: 'inProgress', commandActions: [], aggregatedOutput: null, exitCode: null, durationMs: null, processId: null, source: 'agent' };
-  if (text === 'approve') {
+  const asked = text === 'approve hidden' ? require('./hidden-command').COMMAND : 'echo hi';
+  const cmd = { type: 'commandExecution', id: 'c1', command: asked, cwd: '/w', status: 'inProgress', commandActions: [], aggregatedOutput: null, exitCode: null, durationMs: null, processId: null, source: 'agent' };
+  if (text === 'approve' || text === 'approve hidden') {
     n('item/started', { item: cmd, startedAtMs: Date.now() });
-    const reply = await ask('item/commandExecution/requestApproval', { threadId, turnId, itemId: 'c1', kind: 'command', startedAtMs: Date.now(), command: 'echo hi', cwd: '/w', reason: 'needs approval' });
+    const reply = await ask('item/commandExecution/requestApproval', { threadId, turnId, itemId: 'c1', kind: 'command', startedAtMs: Date.now(), command: asked, cwd: '/w', reason: 'needs approval' });
     const ok = reply && (reply.decision === 'accept' || reply.decision === 'acceptForSession');
     n('item/completed', { item: { ...cmd, status: ok ? 'completed' : 'declined', aggregatedOutput: ok ? 'hi\n' : null, exitCode: ok ? 0 : null }, completedAtMs: Date.now() });
     n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });

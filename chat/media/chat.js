@@ -11636,13 +11636,14 @@
           const call = nodes.get(item.toolItem);
           if (call && call.item) fill(call, call.item);
         }
-        /* A command in its lines, words and steps (window.CommandLines), on every page. */
+        /* A command in its lines, words and steps (window.CommandLines), on every page, its hidden characters written as
+           «U+XXXX» (window.CommandOdd.visible). */
         /* On a Claude Code page it is the call's own command, which the user can change before allowing it, and a box the
            user is typing in is not filled again (window.ClaudeCommandEdit). */
         const typed = CE && lines.mono && window.CommandLines ? CE.command(item.requestId, req, decided) : null;
         entry.what.classList.toggle('mono', lines.mono);
         if (typed !== null) { if (!CE.typing(entry.what, item.requestId)) window.CommandLines.fill(entry.what, typed); }
-        else if (lines.mono && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what));
+        else if (lines.mono && window.CommandLines) window.CommandLines.fill(entry.what, window.CommandOdd ? window.CommandOdd.visible(inFolder(lines.what)) : inFolder(lines.what));
         else entry.what.textContent = inFolder(lines.what);
         /* A PowerShell command's box is marked as PowerShell's, whose prompt is ">" (command-lines.css). */
         if (lines.mono && req.tool === 'PowerShell') entry.what.dataset.shell = 'PowerShell';
