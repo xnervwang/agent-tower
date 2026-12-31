@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.29.0 - 2026-12-30
 
 ### New
 
