@@ -15,14 +15,13 @@
    for it; every row that does not wait shows its time whole; a title is not cut short beside blank; each kind of icon at the rows' end stands in one column
    down the rows whose end shows the same thing; and at the narrowest the long title is cut short. The rows, the plans,
    the pin and the width are as they were at the end. */
-const RL = require('../lib/row-layout');
-
 module.exports = {
   order: 777,
   window: 'main',
   needs: ['sessions-rows'],
   run: (context) => { with (context) return (async () => { 'use strict';
     needs('sessions-rows');
+    const RL = require(path.join(__dirname, 'lib', 'row-layout.js'));
     const BG = 'the Agent Tower background process';
     const bg = () => ({ kind: 'other', label: BG, detail: [], running: false, background: true });
     const at = Date.now();
