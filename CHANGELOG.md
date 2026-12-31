@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- On every chat page, pinned messages from other conversations, including hand-offs and background results, now show the sender's coloured initial, name and role alongside the time, just as in the log. Clicking the name opens the sender's conversation (or shows the background session's row on the agent map), while clicking elsewhere on the pinned copy still scrolls back to the original message. If a supervisor passed a message on for you, its pinned copy also shows the "Sent by" line with the supervisor's name linked to their conversation.
+
 ## 2.27.0 - 2026-12-30
 
 ### New
