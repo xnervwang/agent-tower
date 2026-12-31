@@ -655,7 +655,6 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | Mind maps, architecture diagrams and formulas in diagram labels are drawn | They show their source instead |
 | `.claude/settings.json` is checked against the Claude Code extension's own schema | It is checked against SchemaStore's schema, which can lag behind a new Claude Code |
 | The Context usage dialog has Claude Code count each category | The categories are Claude Code's estimate from the last reply |
-| Export session's text comes from the program | Agent Tower writes the same terminal-style text from the page |
 | The `/` menu lists `/status` and `/export` under Slash commands, besides **Status** and **Export session** | Only **Status** and **Export session** are listed; typing `/status` or `/export` still opens them |
 | `/logout` where it is not available adds a line to the conversation | The line shows under the message box for 8 seconds |
 | **Review PR #<number>** comes from the Claude Code extension | Agent Tower asks `gh pr view` in the conversation's folder |

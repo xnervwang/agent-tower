@@ -272,6 +272,7 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
   const answers = {
     initialize: (req) => (inits.push(req), { commands: [], models: [{ value: 'default', resolvedModel: 'claude-fake-1', supportsAutoMode: true }], current_permission_mode: 'default', auto_default_nudge: 'default' }),
     get_status: { sections: [{ title: 'Session', rows: [{ label: 'Version', value: '2.1.346' }] }] },
+    export_conversation: { text: '\n❯ edit a.txt\n\n● Edited a.txt.', default_filename: '2026-12-10-090000-edit-atxt.txt' },
     mcp_status: { mcpServers: [{ name: 'fs', status: 'connected' }] },
     get_skills_dialog: { skills: [{ name: 'demo', source: 'user', tokens: 5, state: 'on' }] },
     get_sandbox_dialog: { supported: true, enabled: true, mode: 'auto-allow' },
@@ -321,6 +322,8 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
   eq(evs.filter((e) => e.type === 'autoModeBlock').map((e) => [e.toolId, e.reason]), [['tu-2', '[Undermining Oversight].']], 'a call auto mode refused is an autoModeBlock event with the reason');
   eq(await c.statusInfo(), { sections: [{ title: 'Session', rows: [{ label: 'Version', value: '2.1.346' }] }], mcpServers: [{ name: 'fs', status: 'connected' }],
     settingsErrors: [{ file: '/w/.claude/settings.json', path: 'permissions.allow', message: 'Expected array, but received string' }] }, 'the Status dialog\'s sections, MCP servers and the settings files\' errors, from the program');
+  eq(await c.exportConversation(), { text: '\n❯ edit a.txt\n\n● Edited a.txt.', filename: '2026-12-10-090000-edit-atxt.txt' },
+    'Export session\'s text is the whole conversation as the program\'s own export writes it, with the name it offers, as Claude Code\'s panel asks for it');
   eq(await c.skillsInfo(), { skills: [{ name: 'demo', displayName: 'demo', description: '', source: 'user', tokens: 5, state: 'on', advertised: true }] }, 'the Skills dialog\'s skills');
   eq((await c.sandboxInfo()).mode, 'auto-allow', 'the Sandbox dialog\'s settings');
   eq(c.autoMode().nudge, 'default', 'the program\'s offer to make auto mode the default');
@@ -399,6 +402,7 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
         'its fields come with its snap: no files changed, whether counted yet or not, and no cached call yet');
       eq((await hc.readSessionChanges()).files, [], 'a call goes to the engine in the host and its answer comes back');
       eq(await hc.statusInfo(), { error: 'Unsupported: get_status' }, 'a program that does not answer get_status leaves the Status dialog with its error');
+      eq(await hc.exportConversation(), { unavailable: true }, 'a program that does not know export_conversation says so, for the window to write the export itself');
       const view = w.engine('claude');
       eq([typeof view.listPlugins, await view.setUserDialogs(['auto_mode_server_fallback'])], ['function', ['auto_mode_server_fallback']], 'the engine\'s own calls reach it in the host');
       hc.dispose();

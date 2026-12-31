@@ -7,15 +7,16 @@
  * Export session on an OpenCode page, which opens the way a Claude Code page's does (claude-export.js): the command
  * menu's Export session and /export open the dialog "Export session · Markdown, N characters" with Copy to clipboard
  * and Save to file, in the look of a Claude Code page's dialog, and /export <file> saves at once. The text is the
- * conversation as OpenCode's own export writes a session (exportMarkdown), made from the page's rows when the user asks
- * for it, so that everything the page shows is in it, in the page's order: each message of yours under "## User" with
- * the files and pictures that went with it, each of the agent's under "## Assistant" with its thinking, its calls with
- * their input and what they gave or the error they ended in, and the requests, questions, errors and other lines the
- * page drew among them. The host's side is chat/src/host/session-export.js. The page loads it as window.SessionExport;
- * chat.js creates it for an OpenCode page only.
+ * conversation as OpenCode's own export writes a session (exportMarkdown), which the host makes from every turn of the
+ * conversation when the user asks for it, as OpenCode's own export has them all, the turns the page no longer keeps
+ * too, in their order: each message of yours under "## User" with the files and pictures that went with it, each of
+ * the agent's under "## Assistant" with its thinking, its calls with their input and what they gave or the error they
+ * ended in, and the requests, questions, errors and other lines the page draws among them. The host's side is
+ * chat/src/host/session-export.js, which requires this file for exportMarkdown. The page loads it as
+ * window.SessionExport; chat.js creates it for an OpenCode page only.
  *
- * Messages in:  sessionExportOpen { name } (`name` the words typed after /export); sessionExportDone { seq, op, ok,
- *               error?, cancelled? }.
+ * Messages in:  sessionExportOpen { name, text, partial } (`name` the words typed after /export, `partial` when the
+ *               turns before some point could not be read); sessionExportDone { seq, op, ok, error?, cancelled? }.
  * Messages out: sessionExportCopy { seq, text }; sessionExportSave { seq, text, typed: false } from the dialog, and
  *               { seq, text, typed: true, name } for /export <name>.
  */
@@ -121,7 +122,7 @@
   }
 
   /*
-   * The conversation from the page's rows `items` (chat/src/ui/view-model.js), in their order: "# <title>", then each
+   * The conversation from the view's items `items` (chat/src/ui/view-model.js), in their order: "# <title>", then each
    * message under "## User" or "## Assistant" with a rule after it. A message of the agent's is one reply (its
    * `replyId`); what the page drew between replies (a request, an error) goes with the reply before it. Your messages
    * carry their attachments; the agent's carry its thinking ("_Thinking:_"), its words and its calls ("**Tool: name**"
@@ -217,9 +218,7 @@
   const sign = (name, el) => { const S = signs(); return S ? S.sign(name) : el('span', '', name === 'check' ? '✓' : '×'); };
 
   /*
-   * deps: api (postMessage), el(tag, cls, text), items() the page's rows in order, head() the conversation's head (its
-   * `title`, and `earlier` while the page holds only the latest turns), words() the answers' words, input (the message
-   * box, focused again when the dialog closes).
+   * deps: api (postMessage), el(tag, cls, text), input (the message box, focused again when the dialog closes).
    */
   function create(deps) {
     const { el, api } = deps;
@@ -246,7 +245,7 @@
       dialog.status.setAttribute('role', failed ? 'alert' : 'status');
       dialog.size.hidden = !failed;
     }
-    function open(text) {
+    function open(text, partial) {
       close();
       const cover = el('div', 'cl-cover cl-export-cover');
       const box = el('div', 'cl-dialog-box cl-export-box');
@@ -267,8 +266,7 @@
       const st = el('p', 'cl-export-status');
       st.setAttribute('role', 'status');
       lines.append(size, st);
-      const h = typeof deps.head === 'function' ? deps.head() : null;
-      if (h && h.earlier) lines.append(el('p', 'cl-help cl-export-earlier', WORDS.earlier));
+      if (partial) lines.append(el('p', 'cl-help cl-export-earlier', WORDS.earlier));
       const actions = el('div', 'cl-export-actions');
       const copy = el('button', 'cl-action primary', WORDS.copy);
       copy.type = 'button';
@@ -309,20 +307,14 @@
       const why = String((m.error && m.error.message) || m.error || 'failed').split('\n')[0];
       status(WORDS.saveFailed(why), true);
     }
-    const textNow = () => {
-      const h = typeof deps.head === 'function' ? deps.head() : null;
-      const words = typeof deps.words === 'function' ? deps.words() || DECISIONS : DECISIONS;
-      return exportMarkdown(typeof deps.items === 'function' ? deps.items() : [], { title: h && typeof h.title === 'string' ? h.title : '', words });
-    };
     return {
       handles: (type) => type === 'sessionExportOpen' || type === 'sessionExportDone',
       onMessage(m) {
         if (m.type === 'sessionExportDone') { done(m); return; }
-        if (m.type !== 'sessionExportOpen') return;
-        const text = textNow();
+        if (m.type !== 'sessionExportOpen' || typeof m.text !== 'string') return;
         const name = typeof m.name === 'string' ? m.name.trim() : '';
-        if (name) post({ type: 'sessionExportSave', seq: ++seq, text, typed: true, name });
-        else open(text);
+        if (name) post({ type: 'sessionExportSave', seq: ++seq, text: m.text, typed: true, name });
+        else open(m.text, m.partial === true);
       },
       /* The command menu's Export session opens the dialog at once, as on a Claude Code page, rather than putting
          /export in the box to be completed. */

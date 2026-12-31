@@ -6,15 +6,17 @@
 /*
  * A Claude Code page's Export session, as Claude Code's panel has it: the dialog "Export session · Plain text, N
  * characters" with Copy to clipboard and Save to file, opened by the command menu's Export session and by /export; and
- * /export <name>, which saves at once under that name. The text is the conversation as Claude Code's terminal draws it
- * and its own export writes it, made here from the page's rows (exportText): your messages after ❯, the replies after
- * ●, the model's thinking as one line, the calls that only read, search, list or run commands folded into one line, and
- * the other calls by their names with what they did. The host's side is chat/src/host/claude-extras.js, which copies the
- * text and opens it in an editor to be saved. The page loads it as window.ClaudeExport, after claude-signs.js, whose
- * marks it draws; chat.js creates it for a Claude Code page only.
+ * /export <name>, which saves at once under that name. The text is the whole conversation, which the host gives: as the
+ * program's own export writes it, as on Claude Code's panel, or, from a program that cannot, made by exportText from
+ * every turn of the conversation, as Claude Code's terminal draws it: your messages after ❯, the replies after ●, the
+ * model's thinking as one line, the calls that only read, search, list or run commands folded into one line, and the
+ * other calls by their names with what they did. The host's side is chat/src/host/claude-extras.js, which also copies
+ * the text and opens it in an editor to be saved. The page loads it as window.ClaudeExport, after claude-signs.js, whose
+ * marks it draws; chat.js creates it for a Claude Code page only; the host requires it for exportText.
  *
- * Messages in:  claudeExportOpen { name, cwd, platform }, from /export or the menu's Export session (`name` the words
- *               typed after /export); claudeExportDone { seq, op: 'copy' | 'save', ok, error }.
+ * Messages in:  claudeExportOpen { name, text, filename, partial }, from /export or the menu's Export session (`name`
+ *               the words typed after /export, `filename` the name Save to file offers, `partial` when the turns before
+ *               some point could not be read); claudeExportDone { seq, op: 'copy' | 'save', ok, error }.
  * Messages out: claudeExportCopy { seq, text }; claudeExportSave { seq, text, filename, typed } (`typed` for /export
  *               <name>, whose outcome the host tells in the conversation).
  */
@@ -321,7 +323,7 @@
   /* ---------- the whole text ---------- */
 
   /*
-   * The conversation as Claude Code's export writes it, from the page's rows `items` (chat/src/ui/view-model.js): a blank
+   * The conversation as Claude Code's export writes it, from the view's items `items` (chat/src/ui/view-model.js): a blank
    * line first and between rows, your messages after ❯ (a subagent's after "› Message from <name>"), the replies after
    * the mark the terminal draws them with on `platform` (⏺ on macOS, ● elsewhere), and so a thought the model wrote as
    * narration (`narration`), which Claude Code calls the agent's words, "Thought for Ns" for the model's other
@@ -425,9 +427,7 @@
   });
 
   /*
-   * deps: api (postMessage), el(tag, cls, text), items() the page's rows in order, head() the conversation's head (its
-   * `earlier` says the page holds only the latest turns), input (the message box, focused again when the dialog
-   * closes), now() the time the file's name takes.
+   * deps: api (postMessage), el(tag, cls, text), input (the message box, focused again when the dialog closes).
    */
   function create(deps) {
     const { el, api } = deps;
@@ -454,7 +454,7 @@
       dialog.status.setAttribute('role', failed ? 'alert' : 'status');
       dialog.size.hidden = !failed;
     }
-    function open(text, filename) {
+    function open(text, filename, partial) {
       close();
       const cover = el('div', 'cl-cover cl-export-cover');
       const box = el('div', 'cl-dialog-box cl-export-box');
@@ -475,8 +475,7 @@
       const st = el('p', 'cl-export-status');
       st.setAttribute('role', 'status');
       lines.append(size, st);
-      const h = typeof deps.head === 'function' ? deps.head() : null;
-      if (h && h.earlier) lines.append(el('p', 'cl-help cl-export-earlier', WORDS.earlier));
+      if (partial) lines.append(el('p', 'cl-help cl-export-earlier', WORDS.earlier));
       const actions = el('div', 'cl-export-actions');
       const copy = el('button', 'cl-action primary', WORDS.copy);
       copy.type = 'button';
@@ -523,14 +522,11 @@
       handles: (type) => type === 'claudeExportOpen' || type === 'claudeExportDone',
       onMessage(m) {
         if (m.type === 'claudeExportDone') { done(m); return; }
-        if (m.type !== 'claudeExportOpen') return;
-        const items = typeof deps.items === 'function' ? deps.items() : [];
-        const text = exportText(items, { cwd: typeof m.cwd === 'string' ? m.cwd : '', platform: typeof m.platform === 'string' ? m.platform : '' });
-        const date = typeof deps.now === 'function' ? new Date(deps.now()) : new Date();
-        const filename = defaultFilename(items, date);
+        if (m.type !== 'claudeExportOpen' || typeof m.text !== 'string') return;
+        const filename = typeof m.filename === 'string' && m.filename ? m.filename : defaultFilename([]);
         const words = typeof m.name === 'string' ? m.name.trim() : '';
-        if (words) saveTyped(text, typedFilename(words, filename));
-        else open(text, filename);
+        if (words) saveTyped(m.text, typedFilename(words, filename));
+        else open(m.text, filename, m.partial === true);
       },
       /* The command menu's Export session runs at once, as the panel's action opens its dialog, rather than putting
          /export in the box for words to follow. */

@@ -307,7 +307,7 @@ test('the window hands the page `unlisted` as the host gives it, and the page ke
 });
 
 test("chat/index.js has a Claude Code tab's page take its commands again when the rows come or go, and through a chat tab the page then has them", () => {
-  assert.match(INDEX, /createClaudeExtras\(\{ vscode, conversation: conv,[\s\S]{0,600}?onCommands: \(\) => chat\.postCommands\(\),[\s\S]{0,300}?passesWords: true \}\) : null;/);
+  assert.match(INDEX, /createClaudeExtras\(\{ vscode, conversation: conv,[\s\S]{0,600}?onCommands: \(\) => chat\.postCommands\(\),[\s\S]{0,300}?passesWords: true,[\s\S]{0,300}?\}\) : null;/);
   let chat = null;
   const t = host({ onCommands: () => chat.postCommands() });
   const panel = createFakePanel();

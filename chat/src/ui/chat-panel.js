@@ -428,6 +428,8 @@ const FILE_MISS_MS = 5000;
 /* What a row of the view is, whatever its id (its place): for telling the view built again from the latest turns
    (ChatPanel trimView) from the one it had. */
 const sameRow = (it) => (it ? `${it.kind}\n${it.text || ''}\n${it.name || ''}\n${it.title || ''}` : '');
+/* The most pages of history({ before }) an export of the whole conversation reads (ChatPanel wholeEvents). */
+const WHOLE_PAGES = 2000;
 /* The view's line about the steps it left out (view-model.js OLDER_STEPS), which is no row of the conversation's. */
 const isStepsLine = (it) => !!it && it.olderSteps === true;
 /* The fewest steps of earlier turns a tab kept open lets go at a time (trimView), so that it does not draw its log
@@ -1243,6 +1245,9 @@ class ChatPanel {
     this.setNewDefault = typeof opts.setNewDefault === 'function' ? opts.setNewDefault : null;
     /* An OpenCode page's Export session (src/host/session-export.js): the page messages it takes. */
     this.sessionExport = opts.sessionExport && typeof opts.sessionExport.onMessage === 'function' ? opts.sessionExport : null;
+    /* The conversation's whole history read at once without loading it, for an engine that pages it from its end and
+       gives each turn once (Codex's readHistory): wholeEvents() takes it there instead of paging history({ before }). */
+    this.wholeHistory = typeof opts.wholeHistory === 'function' ? opts.wholeHistory : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
@@ -2147,6 +2152,56 @@ ${files.scripts}
       .catch((err) => fail((err && err.message) || String(err)))
       .then(() => { this.loadingEarlier = null; });
     return this.loadingEarlier;
+  }
+
+  /*
+   * Every event of the conversation from its start, as the view would be built from them had it kept every row, for an
+   * export of the whole conversation, as Claude Code's panel has its program export the session whole: the turns this
+   * panel holds (this.olderHeld) in front of the view's events, then, while they still begin with the engine's own
+   * earlierHistory event, the engine's turns before it, from wholeHistory when given, else from history({ before }) a
+   * page at a time; never Codex's, whose engine gives each turn once, so that its page would no longer get them. The
+   * view, the turns held and the page are left as they are. Resolves with { events, whole }, `whole` false when the turns
+   * before some place could not be read; null for a view drawn from session records, whose items are all there.
+   */
+  async wholeEvents() {
+    if (!Array.isArray(this.events)) return null;
+    let events = this.events.slice();
+    const held = this.olderHeld;
+    if (held && earlierOf(events) === held.before) events = withEarlier(held.events, events) || events;
+    if (earlierOf(events) === null) return { events, whole: true };
+    if (this.wholeHistory) {
+      try {
+        const all = historyFor(await this.wholeHistory()).events;
+        if (all.length) return { events: all, whole: earlierOf(all) === null };
+      } catch (_) { /* the pages below, or the view's events alone */ }
+    }
+    if (typeof this.conversation.history !== 'function' || this.conversation.engine === 'codex') return { events, whole: false };
+    for (let pages = 0; earlierOf(events) !== null && pages < WHOLE_PAGES; pages++) {
+      let older;
+      try { older = historyFor(await this.conversation.history({ before: earlierOf(events) })).events; } catch (_) { break; }
+      const next = older.length ? withEarlier(older, events) : null;
+      if (!next) break;
+      events = next;
+    }
+    return { events, whole: earlierOf(events) === null };
+  }
+
+  /* The view's items built from wholeEvents(): { items, whole }. */
+  async wholeItems() {
+    const w = await this.wholeEvents();
+    if (!w) return { items: this.state.items.slice(), whole: true };
+    return { items: this.rebuilt(w.events).items, whole: w.whole };
+  }
+
+  /* Copy as Markdown of the whole conversation ('copyConversation' { tag } from the Copy menu under a reply and from a
+     Codex page's header), as Codex's panel reads the whole conversation before it copies it: in Codex's page's form on a
+     Codex page (codex-chat.js codexMarkdown), else your messages and the replies (chat.js conversationMarkdown). */
+  async copyConversation(tag) {
+    const { items } = await this.wholeItems();
+    const page = engineRegistry.pageOf(this.conversation && this.conversation.engine) || engineRegistry.defaultEngine().page;
+    const text = page === 'codex' ? require('../../media/codex-chat.js').codexMarkdown(items, this.state.title || '')
+      : require('../../media/chat.js').conversationMarkdown(items, AGENT_NAMES[page]);
+    this.copyAnswered(text, tag);
   }
 
   /*
@@ -4612,6 +4667,10 @@ ${files.scripts}
          page's own name for what it copied ('cwd' for Copy working directory), so that the page can say so. */
       case 'copy':
         this.copyAnswered(String(msg.text || ''), typeof msg.tag === 'string' ? msg.tag.slice(0, 40) : '');
+        break;
+      /* The whole conversation as Markdown, made here from every turn rather than the rows the page keeps. */
+      case 'copyConversation':
+        this.copyConversation(typeof msg.tag === 'string' ? msg.tag.slice(0, 40) : '').catch((err) => this.showError(err));
         break;
       /* Show Logs under a turn that failed: Agent Tower's log, as the command of that name shows it. */
       case 'showLogs':
