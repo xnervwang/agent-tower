@@ -1,0 +1,17 @@
+{
+  "id": "session-list-host-held",
+  "what": "A conversation Agent Tower's background process holds with no tab open and nothing running in it, in a window that runs its conversations there: its row ends in the terminal drawing named Open in the Agent Tower background process, is neither dimmed nor striped as open somewhere else, and its hover box says it is open there with no tab, when it stops (5 minutes for Claude Code, 30 for the others) and what starts it again; one held there that runs a turn, one open in another window and one open in a tab here have no such icon",
+  "steps": [
+    "sessions-host-held"
+  ],
+  "looks": [
+    "sessions-host-held",
+    "sessions-host-held-hover",
+    "sessions-host-held-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}
