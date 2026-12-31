@@ -130,7 +130,7 @@ function page({ messages = SENT, older = false } = {}) {
   let reads = 0;
   let before = 0;
   const more = older ? { hasOlder: () => true, readOlder: (from) => new Promise((resolve, reject) => asks.push({ from, resolve, reject })) } : {};
-  const rl = R.create({ el, input, now: () => NOW, userMessages: () => { reads++; return messages; }, rewindTo: (id) => rewound.push(id), before: () => { before++; }, ...more });
+  const rl = R.create({ el, input, now: () => NOW, userMessages: () => { reads++; return typeof messages === 'function' ? messages() : messages; }, rewindTo: (id) => rewound.push(id), before: () => { before++; }, ...more });
   return { doc, rl, input, rewound, asks, reads: () => reads, before: () => before };
 }
 const byClass = (root, cls) => root.querySelector(`.${cls}`);
@@ -349,6 +349,88 @@ test('a read that ends after the dialog closed changes nothing', async () => {
   p.asks[0].resolve({ prompts: [{ id: 'o1', text: 'older one', at: 0 }], from: null });
   await flush();
   assert.equal(p.doc.body.querySelectorAll('.cl-rewind-row').length, 0);
+});
+
+/* ---------- the view drawn anew while the list is open ---------- */
+
+/* The page's messages under the view's ids, `drop` of the view's first items gone back behind Show older messages:
+   each message's turn is three items (its message, the reply and the turn's figures). */
+const TURNS = ['first', 'second', 'third', 'fourth'];
+const viewOf = (from) => TURNS.slice(from).map((text, k) => ({ id: `i${3 * k + 1}`, text, at: NOW - (4 - TURNS.indexOf(text)) * 3600000 }));
+
+test('the view drawn anew while the list is open, the list is drawn again from its rows as they are, and picking the row it had goes back to before the same message', () => {
+  let view = viewOf(0);
+  const p = page({ messages: () => view });
+  p.rl.open();
+  const box = byClass(p.doc.body, 'cl-dialog-box');
+  assert.deepEqual(idsOf(p.doc), ['i10', 'i7', 'i4', 'i1']);
+  box.fire('keydown', { key: 'ArrowDown' });
+  box.fire('keydown', { key: 'ArrowDown' });
+  assert.equal(byClass(rowsOf(p.doc)[currentOf(p.doc)], 'cl-rewind-text').textContent, 'second');
+  /* The first turn goes back behind Show older messages: three items leave the view's top, and "second", i4 till now, is i1. */
+  view = viewOf(1);
+  p.rl.refresh();
+  assert.deepEqual(idsOf(p.doc), ['i7', 'i4', 'i1'], 'the rows under the ids of the view as it is now, the message that went no longer listed');
+  assert.equal(byClass(rowsOf(p.doc)[currentOf(p.doc)], 'cl-rewind-text').textContent, 'second', 'the current row is the same message');
+  assert.equal(byClass(p.doc.body, 'cl-rewind-list').getAttribute('aria-activedescendant'), rowsOf(p.doc)[currentOf(p.doc)].id);
+  assert.equal(p.doc.body.querySelectorAll('.cl-rewind-list').length, 1, 'one list in the box');
+  box.fire('keydown', { key: 'Enter' });
+  assert.deepEqual(p.rewound, ['i1'], 'the id "second" has now, not the one "third" took');
+});
+
+test('drawn again, the current row whose message went is the oldest left; the arrows move it one row, the focus that was on a row goes to the box', () => {
+  let view = viewOf(0);
+  const p = page({ messages: () => view });
+  p.rl.open();
+  const box = byClass(p.doc.body, 'cl-dialog-box');
+  for (let k = 0; k < 3; k++) box.fire('keydown', { key: 'ArrowDown' });
+  rowsOf(p.doc)[3].focus();
+  view = viewOf(2);
+  p.rl.refresh();
+  assert.deepEqual(idsOf(p.doc), ['i4', 'i1']);
+  assert.equal(currentOf(p.doc), 1, '"first" went: the oldest left is current');
+  assert.equal(p.doc.activeElement, box, 'the row that had the focus is gone');
+  box.fire('keydown', { key: 'ArrowUp' });
+  assert.equal(currentOf(p.doc), 0, 'one row up: the keys go to the list drawn last only');
+  assert.equal(p.reads(), 2, 'the messages read again');
+});
+
+test('drawn again, the older messages read for it go and their read begins again, from the view as it is now', async () => {
+  let view = viewOf(0);
+  const p = page({ older: true, messages: () => view });
+  p.rl.open();
+  olderBtn(p.doc).click();
+  p.asks[0].resolve({ prompts: [{ id: 'o1-1', text: 'zeroth', at: 0 }], from: { key: 1, at: 3, before: null } });
+  await flush();
+  assert.deepEqual(idsOf(p.doc), ['i10', 'i7', 'i4', 'i1', 'o1-1']);
+  view = viewOf(1);
+  p.rl.refresh();
+  assert.deepEqual(idsOf(p.doc), ['i7', 'i4', 'i1'], 'what was read before the view went with the view it was read for');
+  assert.equal(olderBtn(p.doc).textContent, 'Show older messages');
+  olderBtn(p.doc).click();
+  assert.deepEqual(p.asks[1].from, null, 'read again from where the view begins now, the turn that went first');
+  /* A read begun before the list was drawn again changes nothing. */
+  const stale = page({ older: true, messages: () => view });
+  stale.rl.open();
+  olderBtn(stale.doc).click();
+  stale.rl.refresh();
+  stale.asks[0].resolve({ prompts: [{ id: 'o1-1', text: 'zeroth', at: 0 }], from: null });
+  await flush();
+  assert.deepEqual(idsOf(stale.doc), ['i7', 'i4', 'i1']);
+  assert.equal(olderBtn(stale.doc).textContent, 'Show older messages');
+});
+
+test('a page draws an open list again once its rows are drawn anew, a Claude Code page\'s own dialog as an OpenCode page\'s', () => {
+  const reset = PAGE.slice(PAGE.indexOf("if (m.type === 'reset') {"), PAGE.indexOf("} else if (m.type === 'update') {"));
+  const rows = reset.slice(reset.indexOf('makeRows(m.items || [], () => {'));
+  assert.ok(rows.length > 0);
+  const at = rows.indexOf("if (CL && typeof CL.refreshRewind === 'function') CL.refreshRewind();\n        if (REW) REW.refresh();");
+  assert.ok(at > 0, 'in what runs once the rows are made, every reset, a drop among them');
+  assert.ok(at > rows.indexOf('heldReply.release();'), 'with the rows of the new view made');
+  const extras = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
+  assert.match(extras, /refreshRewind: \(\) => \{ if \(dialog && dialog\.kind === 'rewind'\) drawRewind\(\); \},/, 'only the dialog of Rewind to before…');
+  const own = extras.slice(extras.indexOf('function drawRewind()'), extras.indexOf('\n    }\n', extras.indexOf('function drawRewind()')));
+  assert.match(own, /dialog\.rewind = Rewind\.draw\(\{[^\n]*previous: dialog\.rewind \|\| null,/, 'drawn over the list it had, which keeps its current row');
 });
 
 test('a Claude Code and an OpenCode page read your messages before the view\'s from the host for their lists, while their log offers Show older messages', () => {

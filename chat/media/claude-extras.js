@@ -2901,10 +2901,11 @@
     /* /rewind's list, as in the Claude Code panel's new look (rewind-list.js draw): your messages (typedMessages()),
        newest first, each on up to two lines with how long ago it was sent, the latest current and the focus on the
        dialog, and Show older messages under them while the view begins after the conversation's start
-       (deps.hasOlder, deps.readOlder); picking one closes the dialog and goes back to before it. */
+       (deps.hasOlder, deps.readOlder); picking one closes the dialog and goes back to before it. Drawn again over the
+       list it had (refreshRewind), it keeps its current row. */
     function drawRewind() {
       const list = typedMessages(typeof deps.userMessages === 'function' ? deps.userMessages() : []);
-      Rewind.draw({ el, content: dialog.content, box: dialog.box, list, time: at(), ids: `cl-rewind-${dialog.seq}`, older: Rewind.olderOf(deps),
+      dialog.rewind = Rewind.draw({ el, content: dialog.content, box: dialog.box, list, time: at(), ids: `cl-rewind-${dialog.seq}`, older: Rewind.olderOf(deps), previous: dialog.rewind || null,
         pick: (id) => { closeDialog(); if (typeof deps.rewindTo === 'function') deps.rewindTo(id); } });
     }
     /* ---------- the dialogs' changes: each goes to the host and comes back under its number ---------- */
@@ -5787,8 +5788,10 @@
       fillDialog,
       dialogOpen: () => !!dialog,
       closeDialog,
-      /* The list /rewind opens (Rewind to before…). */
+      /* The list /rewind opens (Rewind to before…); and the same list drawn again while it is open, once the page's view
+         was drawn anew and its rows' ids moved. */
       openRewind: () => openDialog('rewind'),
+      refreshRewind: () => { if (dialog && dialog.kind === 'rewind') drawRewind(); },
       /* The MCP servers dialog /mcp and Customize's MCP servers open. */
       openMcp: () => openDialog('status', 'mcp'),
       /* Opens the Account and usage dialog; the usage warning's View usage button calls it
