@@ -220,5 +220,8 @@ test("a message a supervisor passed on is drawn in the user's own box, with smal
   assert.doesNotMatch(CSS, /\.msg\.user\.supervisor \.user-box/, 'no box of its own: the user\'s');
   assert.match(CSS, /\.relay-by \{\n\s*margin: 3px 2px 0;\n\s*font-size: var\(--small\);[^}]*color: var\(--vscode-descriptionForeground\);/);
   assert.match(PAGE, /const box = el\('div', 'relay-by'\);[\s\S]{0,200}entry\.box\.after\(box\);/, 'under the box');
-  assert.match(PAGE, /const relay = target\.closest\('a\.relay-name'\);[\s\S]{0,120}api\.postMessage\(\{ type: 'openSupervisor'/);
+  assert.match(PAGE, /const relay = target\.closest\('a\.relay-name'\);[\s\S]{0,80}openRelay\(relay\);/);
+  assert.match(PAGE, /function openRelay\(name\) \{\n\s*const m = P\.relayOpens\(name\.dataset\);\n\s*if \(m\) api\.postMessage\(m\);/);
+  const P = require('../../media/chat.js');
+  assert.equal(P.relayOpens({ source: 'claude-code', session: 's1', title: 'Fleet lead' }).type, 'openSupervisor');
 });
