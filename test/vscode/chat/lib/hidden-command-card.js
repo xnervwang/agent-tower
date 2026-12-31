@@ -37,20 +37,21 @@ function readCard(hidden) {
 }
 const readIn = (f) => f.evaluate(readCard, HC.HIDDEN).catch(() => null);
 
-/* The checks of the card on page `f` of agent `name`, and its picture `pic`. */
-async function checkCard(t, f, name, pic) {
-  const { check, until, shot, page } = t;
+/* The checks of the card on page `f` of agent `name`: the card read, or null when none came. */
+async function checkCard(t, f, name) {
+  const { check, until } = t;
   const c = await until(async () => { const x = await readIn(f); return x && x.text ? x : null; }, 30000, 300);
-  if (!check(!!c, `${name}: the request to run the command with hidden characters shows a card with its command`, c)) return false;
+  if (!check(!!c, `${name}: the request to run the command with hidden characters shows a card with its command`, c)) return null;
   check(c.text === HC.SHOWN, `${name}: the card's command box shows the right-to-left override, the zero width space, the escape and the bell as «U+XXXX»`, { text: c.text, want: HC.SHOWN });
   check(c.raw.length === 0, `${name}: the box holds none of those characters as it is`, c.raw);
   check(JSON.stringify(c.odd.map((o) => o.text)) === JSON.stringify(HC.CODES) && c.odd.every((o) => o.edge === 'solid'),
     `${name}: each escape is in a box of its own with an edge`, c.odd);
   check(c.words === WORDS, `${name}: the card says "${WORDS}" for a screen reader`, c.words);
-  await page.mouse.move(2, 450).catch(() => {});
-  await shot(pic, { on: page, part: EDITOR, features: ['hidden-command-card'], expect: LOOK(name, c.question) });
-  return true;
+  await t.page.mouse.move(2, 450).catch(() => {});
+  return c;
 }
+/* What the picture of agent `name`'s card `c` takes. */
+const lookOf = (t, name, c) => ({ on: t.page, part: EDITOR, features: ['hidden-command-card'], expect: LOOK(name, c.question) });
 /* Allows the open request on page `f`: its first answer, which allows it once on each of these pages. */
 const allow = (f) => f.evaluate(() => {
   const b = [...document.querySelectorAll('.permission:not(.settled) button[data-decision]')].find((x) => !x.hidden && x.getClientRects().length > 0);
@@ -73,7 +74,9 @@ async function codex(t) {
     if (!check(!!f, 'Codex: a Codex conversation opens on the stand-in app-server')) return;
     await f.fill('#input', 'approve hidden');
     await f.press('#input', 'Enter');
-    if (!(await checkCard(t, f, 'Codex', 'hidden-command-card-01-codex'))) return;
+    const card = await checkCard(t, f, 'Codex');
+    if (!card) return;
+    await t.shot('hidden-command-card-01-codex', lookOf(t, 'Codex', card));
     check(await allow(f), 'Codex: the card offers Yes');
     check(!!(await until(async () => (await f.evaluate(() => !document.querySelector('.permission:not(.settled)') && document.body.dataset.status === 'idle').catch(() => false)) || null, 30000, 300)),
       'Codex: once allowed, the card is answered and the turn ends');
@@ -96,7 +99,9 @@ async function openCode(t) {
       { type: 'permission', requestId: 'hc-perm-1', toolId: 'hc-run', request: { kind: 'command', tool: 'bash', summary: 'Run a command', command: HC.COMMAND } },
       { type: 'toolResult', id: 'hc-run', content: 'abdc', isError: false },
     ], done, 'Run the command with hidden characters.');
-    if (!(await checkCard(t, c.f, 'OpenCode', 'hidden-command-card-02-opencode'))) return;
+    const card = await checkCard(t, c.f, 'OpenCode');
+    if (!card) return;
+    await t.shot('hidden-command-card-02-opencode', lookOf(t, 'OpenCode', card));
     check(await allow(c.f), 'OpenCode: the card offers Yes');
     check(!!(await until(async () => (await idleWith(c.f, done)) || null, 30000, 300)), 'OpenCode: once allowed, the turn ends');
   } finally {
@@ -116,7 +121,9 @@ async function antigravity(t) {
     id = o.id;
     if (!check(!!o.f, 'Antigravity: New Antigravity Conversation opens a page', o.id)) return;
     await k.send(o.f, 'hidden');
-    if (!(await checkCard(t, o.f, 'Antigravity', 'hidden-command-card-03-antigravity'))) return;
+    const card = await checkCard(t, o.f, 'Antigravity');
+    if (!card) return;
+    await t.shot('hidden-command-card-03-antigravity', lookOf(t, 'Antigravity', card));
     check(await allow(o.f), 'Antigravity: the card offers Allow once');
     check(!!(await until(async () => (await idleWith(o.f, 'allowed')) || null, 30000, 300)), 'Antigravity: once allowed, agy says "allowed" and the turn ends');
   } finally {
