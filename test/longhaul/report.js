@@ -99,7 +99,8 @@ function write(dir, { historyDir = '', warmupHours = null } = {}) {
   }
   const firstLast = T.METRICS.map((m) => {
     const vals = ser[m.key].filter((p) => p.kind === 'sample' && p.v !== null);
-    return `| ${m.key} | ${vals.length} | ${vals.length ? fmt(vals[0].v) : ''} | ${vals.length ? fmt(vals[vals.length - 1].v) : ''} |`;
+    const s = summary.metrics[m.key];
+    return `| ${m.key} | ${vals.length} | ${vals.length ? fmt(vals[0].v) : ''} | ${vals.length ? fmt(vals[vals.length - 1].v) : ''} | ${s && s.max !== null ? `${fmt(s.max)} at ${fmt(s.maxAt)} h` : ''} |`;
   });
   const reloadRows = [];
   for (const m of T.METRICS.filter((x) => /rss|heap\.(host|extHost)\.used|fds|threads|children|count/.test(x.key))) {
@@ -131,10 +132,10 @@ function write(dir, { historyDir = '', warmupHours = null } = {}) {
     '',
     '## Every metric over the whole run',
     '',
-    'The first and last regular sample of the whole run, the warm-up included.',
+    'The first and last regular sample of the whole run, the warm-up included, and the highest value of any sample.',
     '',
-    '| metric | samples with a value | first | last |',
-    '| --- | --- | --- | --- |',
+    '| metric | samples with a value | first | last | highest |',
+    '| --- | --- | --- | --- | --- |',
     ...firstLast,
     '',
     '## Around each reload',

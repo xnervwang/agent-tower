@@ -68,6 +68,17 @@ const OPEN_TIMED = [
   'return { tabAt };',
 ].join(' ');
 
+/* In a frame: the rows the log of a chat page keeps, each item of its view an element whose data-id is the item's id
+   (i<n>, chat/media/chat.js), about as the page's cap counts them (chat/src/host/turn-pages.js rowsOf); null in a frame that
+   is no chat page. */
+function pageRows() {
+  const log = document.body && document.body.dataset.agent ? document.getElementById('log') : null;
+  if (!log) return null;
+  let n = 0;
+  for (const e of log.querySelectorAll('[data-id]')) if (/^i\d+$/.test(e.dataset.id)) n++;
+  return n;
+}
+
 /*
  * Put in every frame the window loads until `cfg.until` (Playwright's addInitScript, before any script of the page
  * runs): once the frame is the chat page of conversation `cfg.id`, keeps in window.__longOpenHistory[cfg.id] the
@@ -355,12 +366,14 @@ function create(t) {
     }
   }
 
-  /* The DOM nodes of the chat pages and the rows of the session list. */
+  /* The DOM nodes of the chat pages, the most rows one of them keeps (pageRows()) and the rows of the session list. */
   async function counts() {
-    let pages = 0, max = 0, sum = 0;
+    let pages = 0, max = 0, sum = 0, rowsMax = null;
     for (const fr of t.page.frames()) {
       const n = await fr.evaluate(() => (document.body && document.body.dataset.agent && document.getElementById('log') ? document.getElementsByTagName('*').length : null)).catch(() => null);
       if (Number.isFinite(n)) { pages++; max = Math.max(max, n); sum += n; }
+      const r = await fr.evaluate(pageRows).catch(() => null);
+      if (Number.isFinite(r)) rowsMax = Math.max(rowsMax === null ? 0 : rowsMax, r);
     }
     let rows = null;
     try {
@@ -368,7 +381,7 @@ function create(t) {
       if (await sl.show()) rows = await sl.sl.evaluate(() => document.querySelectorAll('.sl-row').length);
       await call('await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;').catch(() => {});
     } catch (_) { rows = null; }
-    return { chatPages: pages, chatDomMax: max, chatDomSum: sum, listRows: rows };
+    return { chatPages: pages, chatDomMax: max, chatDomSum: sum, chatRowsMax: rowsMax, listRows: rows };
   }
 
   /* One sample: each part in turn, a failed one as { error }. */
@@ -433,4 +446,4 @@ function create(t) {
   return { setup, sample, quick, snapshot, profile, pageSnapshot, pageProfile, pages, close, processes, get probeId() { return probe && probe.id; } };
 }
 
-module.exports = { create, adapt, KEYS, OPEN_TIMED, historyWatch };
+module.exports = { create, adapt, KEYS, OPEN_TIMED, historyWatch, pageRows };
