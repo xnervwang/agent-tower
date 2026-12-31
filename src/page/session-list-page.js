@@ -425,6 +425,8 @@ function noteParts(text) {
   searchInput.spellcheck = false;
   const clearBtn = button('sl-clear', 'Clear search', icon('close'));
   clearBtn.dataset.tool = 'clear';
+  /* It names itself in the list's hover box, as the tool buttons do. */
+  clearBtn.removeAttribute('title');
   searchBox.append(icon('search'), searchInput, clearBtn);
   const notes = el('div', 'sl-notes');
   top.append(newRow, tools, searchBox, notes);
@@ -1477,7 +1479,7 @@ function noteParts(text) {
   });
   root.addEventListener('wheel', (e) => { if (cm && (e.deltaX || e.deltaY) && !inCtx(e.target)) closeCtx(); }, { passive: true });
   root.addEventListener('mouseover', (e) => {
-    const act = e.target.closest('.sl-row .sl-act, .sl-new > button, .sl-new-row > button, .sl-tools > button');
+    const act = e.target.closest('.sl-row .sl-act, .sl-new > button, .sl-new-row > button, .sl-tools > button, .sl-search > button');
     if (act) { if (act !== hoverRow) showTip(act); return; }
     const r = e.target.closest('.sl-row');
     if (r && r !== hoverRow && !r._editing) showHover(r);
@@ -1614,6 +1616,9 @@ function noteParts(text) {
     const close = el('button', 'sl-dialog-close', '\u00d7');
     close.setAttribute('aria-label', 'Close');
     close.addEventListener('click', closeUsage);
+    /* The dialog is outside the list, whose pointer the hover box follows, so its close names itself here. */
+    close.addEventListener('mouseenter', () => showTip(close));
+    close.addEventListener('mouseleave', hideHover);
     head.append(el('span', 'sl-dialog-title', 'Account and usage'), close);
     const content = el('div', 'sl-dialog-body');
     box.append(head, content);

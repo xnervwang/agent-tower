@@ -207,6 +207,9 @@
       const h = el('div', 'ghead');
       const arrow = el('button', 'fold', folded.has(g.id) ? '\u25b8' : '\u25be');
       arrow.type = 'button';
+      arrow.title = folded.has(g.id) ? words.expand : words.collapse;
+      arrow.setAttribute('aria-label', arrow.title);
+      arrow.setAttribute('aria-expanded', String(!folded.has(g.id)));
       arrow.addEventListener('click', () => { if (folded.has(g.id)) folded.delete(g.id); else folded.add(g.id); keep(); draw(); });
       h.append(arrow, el('span', 'gname', g.name), el('span', 'gnote', g.note ? `\u00b7 ${g.note}` : ''));
       if (g.path) h.title = g.path;

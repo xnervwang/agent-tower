@@ -398,9 +398,10 @@ async function chatStep(t) {
       if (b) { b.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); b.dispatchEvent(new MouseEvent('mouseenter')); }
     });
     const goalTip = await until(() => chat.evaluate(() => {
-      const t = document.querySelector('.cx-tip');
+      /* The tooltip box shown, of the page's two (codex-chrome.js for its controls, codex-timeline.js for the log). */
+      const t = [...document.querySelectorAll('.cx-tip')].find((x) => !x.hidden && x.textContent.trim());
       const b = [...document.querySelectorAll('.goal-bar button')].find((x) => x.getAttribute('aria-label') === 'Clear goal');
-      if (!t || t.hidden || !b || !t.textContent.trim()) return null;
+      if (!t || !b) return null;
       return { text: t.textContent.trim(), above: Math.round(t.getBoundingClientRect().bottom) <= Math.round(b.getBoundingClientRect().top) + 1, title: b.getAttribute('title') };
     }), 5000);
     check(!!goalTip && goalTip.text === 'Clear goal' && goalTip.above && !goalTip.title, "the goal's Clear shows its words in the page's hover box over it, not a title", goalTip);
