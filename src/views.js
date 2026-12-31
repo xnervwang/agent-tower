@@ -38,6 +38,7 @@ const planSummary = require('./plan-summary');
 const planArchive = require('./plan-archive');
 const supervisorLabel = require('./supervisor-label');
 const { startSessionList } = require('./session-list-host');
+const sweepWords = require('./sweep-words');
 const sessionStore = require('./session-store');
 const sessionRules = require('./session-rules');
 const noticeTime = require('./notice-time');
@@ -451,8 +452,20 @@ function create(host, opts = {}) {
   /* The pages that put up the notifications of the operating system (src/system-notices.js), which the chat pages link
      themselves to through the core; a test without the core's host has none. */
   const noticePages = host.systemNotices || null;
+  /* The one notification of what the session list archived and deleted on its own (src/sweep-words.js), in the focused
+     window of the project, at the time of the latest of the passes it tells of; Show Archived opens Archived sessions
+     in the list. With agentTower.notifications.enabled off it is dropped, as the notifications of conversations are. */
+  const tellSwept = (list) => {
+    const w = notifySettings().enabled ? sweepWords.wordsOf(list.map((n) => n.data)) : null;
+    if (!w) return;
+    const at = list.reduce((t, n) => Math.max(t, n.at), 0);
+    Promise.resolve(noticeTime.infoAt(vscode, at || undefined, w.text, ...(w.archived ? [sweepWords.SHOW_ARCHIVED] : [])))
+      .then((pick) => (pick === sweepWords.SHOW_ARCHIVED && sessionList ? sessionList.showArchived() : undefined))
+      .catch((e) => say('session list: ' + ((e && e.message) || e)));
+  };
   const needs = keep(attention.createAttention({ dir: shared(attention.ATTENTION_DIR), windowId, focused: windowFocused,
     lookedAt, shownHere: (it) => showsHere(it.sourceId, it.sessionId), led: ledOf, temporary: temporaryOf, settings: notifySettings, canWrite: trusted, show: notify,
+    project: () => (listed ? listed.project().key : ''), showNotices: (kind, list) => { if (kind === 'swept') tellSwept(list); },
     paint: paintAttention, several: () => registry.size > 1, log: say, system: noticePages,
     warmupMs: Number.isFinite(opts.attentionWarmupMs) ? opts.attentionWarmupMs : attention.WARMUP_MS,
     batchMs: Number.isFinite(opts.attentionBatchMs) ? opts.attentionBatchMs : attention.BATCH_MS }));
@@ -951,6 +964,8 @@ function create(host, opts = {}) {
     alarmed: (sourceId, sessionId) => !!alarms && alarms.has(sourceId, sessionId) === true,
     alarmWords: (sourceId, sessionId) => (alarms && typeof alarms.wordsOf === 'function' ? alarms.wordsOf(sourceId, sessionId) : ''),
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
+    /* What a pass of the automatic archiving and deleting did, told once on this machine (tellSwept above). */
+    swept: (data) => needs.announce('swept', data),
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
     newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : ''),
     /* The chat pages' look for the agents' programs, as a menu of the agents opens (src/host.js newAgent.onDidWantAgents). */

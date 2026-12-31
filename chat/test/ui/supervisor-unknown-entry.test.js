@@ -39,7 +39,10 @@ test('the plan bar\'s supervisor label says where the click came from, and the n
   P.planBarCalls((m) => posted.push(m)).onSupervisor({ sourceId: 'claude-code', sessionId: SUP, title: 'Lead' });
   assert.deepEqual(posted, [{ type: 'openSupervisor', sourceId: 'claude-code', sessionId: SUP, title: 'Lead', from: 'planBar' }]);
   const page = chatText.script();
-  assert.match(page, /const relay = target\.closest\('a\.relay-name'\);[\s\S]{0,160}api\.postMessage\(\{ type: 'openSupervisor', sourceId: relay\.dataset\.source \|\| '', sessionId: relay\.dataset\.session, title: relay\.dataset\.title \|\| '' \}\);/);
+  assert.match(page, /const relay = target\.closest\('a\.relay-name'\);[\s\S]{0,80}openRelay\(relay\);/);
+  assert.match(page, /function openRelay\(name\) \{\n\s*const m = P\.relayOpens\(name\.dataset\);\n\s*if \(m\) api\.postMessage\(m\);/);
+  assert.deepEqual(P.relayOpens({ source: 'claude-code', session: SUP, title: 'Lead' }), { type: 'openSupervisor', sourceId: 'claude-code', sessionId: SUP, title: 'Lead' });
+  assert.equal(P.relayOpens({ source: 'claude-code', session: '' }), null);
 });
 
 test('a supervisor Agent Tower does not know of is named in the words of the place it was clicked', async () => {

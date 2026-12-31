@@ -83,6 +83,14 @@
  * tells its lead of (src/supervisors/window.js); the reports of one conversation give every such piece of work once.
  * It carries whether the conversation's latest turn ended with an error as well (`failed`, { at, error }, as that
  * window's chat pages heard it, src/supervisors/turn-ends.js createFailedTurns), the newest of the reports winning.
+ *
+ * A window's file also carries the notices it made about its project (announce(), `notices`), such as what its session
+ * list archived and deleted on its own (src/session-list.js sweep), and the ids of the notices it told the user of
+ * (`noticed`, [id, at]). Each notice is told once on this machine, by the first window of the same project that has the
+ * focus when it reads it: the window that made it, or the one the user goes to next. That window tells in one go every
+ * notice of a kind it has not yet seen told, the window that made each one drops it once it reads that some window told
+ * it, and every window leaves alone a notice some window has noted. A notice not told within SETTLED_MS, or still untold
+ * when the window that made it closes, is dropped. A window in Restricted Mode, which writes no file, tells none.
  */
 const fs = require('fs');
 const path = require('path');
@@ -123,6 +131,9 @@ const MAX_SHOWN_QUESTION = 120;
    hold a notification of it, kept while no window had the focus. */
 const SETTLED_MS = 24 * 3600 * 1000;
 const QUESTION_FRESH_MS = 3600 * 1000;
+/* The most notices a window's file carries, and the most characters of each one's data. */
+const MAX_NOTICES = 48;
+const MAX_NOTICE_DATA = 4000;
 /* With neither or both marked `here`, the report that needs the user most wins. */
 const RANK = { waiting: 0, working: 1, background: 2, stopped: 3 };
 const WINDOW = /^[0-9a-z]+-[0-9a-f]{8}\.json$/;
@@ -223,6 +234,17 @@ function needsOf(d) {
   return { project, rows, quiet, facts, domain: typeof d.domain === 'string' ? d.domain.slice(0, 200) : '' };
 }
 
+/* A notice in a window's file (announce): { id, kind, project, at, data }, or null for one that is not so shaped. */
+function noticeOf(raw) {
+  if (!raw || typeof raw.id !== 'string' || !/^[0-9a-z-]{1,80}$/.test(raw.id) || typeof raw.kind !== 'string' || !raw.kind
+    || typeof raw.project !== 'string' || !raw.project || !(Number.isFinite(raw.at) && raw.at > 0)) return null;
+  if (!raw.data || typeof raw.data !== 'object' || Array.isArray(raw.data)) return null;
+  let size = Infinity;
+  try { size = JSON.stringify(raw.data).length; } catch (_) { return null; }
+  if (size > MAX_NOTICE_DATA) return null;
+  return { id: raw.id, kind: raw.kind.slice(0, 40), project: raw.project.slice(0, 400), at: raw.at, data: raw.data };
+}
+
 /* The processes of a session list row in a window's file, at most 8: { pid, startedAt, kind, label, host?, idle?,
    copy? }. */
 const PROC_KINDS = ['here', 'vscode', 'terminal', 'desktop', 'exec', 'other'];
@@ -237,14 +259,16 @@ function procsOf(v) {
  * Every live window's items, by key, each with `from` (the windows that reported it), `kind` and `waitingFor`. `live` is
  * the set of windows whose file is fresh; `front` maps each of them to the keys it shows in front while it has the focus;
  * `settled` maps each of them to the conversations it told the user about, key -> time; and `needed` holds what each
- * one's session list counts and hides (needsOf above).
+ * one's session list counts and hides (needsOf above). `notices` maps each live window to the notices its file
+ * carries, and `noticed` each to the notices it told the user of, id -> time.
  */
 function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
   const merged = new Map(), live = new Set(), front = new Map(), settled = new Map(), asked = new Map(), needed = new Map();
+  const notices = new Map(), noticed = new Map();
   /* The live windows marked `focused` and `notifier`. */
   const focusedIn = new Set(), notifiers = new Set();
   let names = [];
-  try { names = fs.readdirSync(dir); } catch (_) { return { merged, live, front, settled, asked, needed, focusedIn, notifiers }; }
+  try { names = fs.readdirSync(dir); } catch (_) { return { merged, live, front, settled, asked, needed, focusedIn, notifiers, notices, noticed }; }
   /* `kept` holds each file's parse with its inode, size and modification time, and a file with the same three is not
      read again: every window checks every file each second. On Windows a read can fail while that window renames its
      new copy into place; that read uses the kept copy instead, so the window's conversations stay in the union. */
@@ -286,6 +310,12 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
     settled.set(n, notes);
     asked.set(n, questions);
     needed.set(n, needsOf(d));
+    notices.set(n, (Array.isArray(d.notices) ? d.notices.slice(0, MAX_NOTICES) : []).map(noticeOf).filter(Boolean));
+    const told = new Map();
+    for (const p of Array.isArray(d.noticed) ? d.noticed.slice(0, MAX_ITEMS) : []) {
+      if (Array.isArray(p) && typeof p[0] === 'string' && Number.isFinite(p[1]) && !(told.get(p[0]) >= p[1])) told.set(p[0], p[1]);
+    }
+    noticed.set(n, told);
     /* Windows write `needs` since a version that already marked `here`: one with none may show a conversation it
        reports without saying so. */
     const unmarked = !Array.isArray(d.needs);
@@ -340,7 +370,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
     }
   }
   for (const it of merged.values()) it.kind = kindOf(it);
-  return { merged, live, front, settled, asked, needed, focusedIn, notifiers };
+  return { merged, live, front, settled, asked, needed, focusedIn, notifiers, notices, noticed };
 }
 
 /* The text of the notification about conversation `it`. A waiting conversation's reason is named where the source gave
@@ -385,15 +415,21 @@ function systemNotice(it) {
  * `temporary(item)` whether it is a temporary conversation; `canWrite()` is false in Restricted Mode, where this window
  * writes nothing; `show(text, item)` puts up the notification for that conversation. `settings()` gives { enabled,
  * finished, waiting, system }. `system`, src/system-notices.js's registry or null, puts up the notifications of the
- * operating system: ready(), show(notice) and close(tags).
+ * operating system: ready(), show(notice) and close(tags). `project()` is the key of this window's project, '' while
+ * it has none, and `showNotices(kind, notices)` puts up the one notification of those notices of that kind
+ * ([{ id, kind, project, at, data }], oldest first) that this window tells the user of.
  */
 function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowId, now = Date.now, focused, lookedAt = () => false,
   shownHere = () => false, led = () => false, temporary = () => false, settings, canWrite = () => true, show, paint = () => {}, several = () => false, log = () => {},
-  system = null, batchMs = BATCH_MS, warmupMs = WARMUP_MS, stableMs = STABLE_MS, preciseMs = PRECISE_MS }) {
+  system = null, batchMs = BATCH_MS, warmupMs = WARMUP_MS, stableMs = STABLE_MS, preciseMs = PRECISE_MS, project = () => '', showNotices = null }) {
   const ownName = `${windowId}.json`;
   const own = path.join(dir, ownName);
   const startedAt = now();
   let written = '', writtenAt = 0, union = null, timer = null, closed = false, hadFocus = false;
+  /* The notices this window made and no window has told yet, and [id, at] of each notice this window told the user of;
+     the notices of the other live windows and the ids they told, as of the last refresh. */
+  let ownNotices = [], noticed = [], noticeSeq = 0;
+  let noticesElsewhere = [], noticedElsewhere = new Map();
   /* What this window marks its file with (`focused`, `notifier`), and the other live windows so marked, as of the last
      refresh. */
   let ownFocused = false, ownNotifier = false, focusedElsewhere = new Set(), notifiersElsewhere = new Set();
@@ -447,11 +483,12 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   function write() {
     if (closed || !canWrite()) return;
     const front = ownFront.map((k) => JSON.parse(k));
-    const text = JSON.stringify([ownItems, front, told, ownNeeds, ownFocused, ownNotifier]);
+    const text = JSON.stringify([ownItems, front, told, ownNeeds, ownFocused, ownNotifier, ownNotices, noticed]);
     if (text === written && now() - writtenAt < BEAT_MS) return;
     try {
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-      const marks = Object.assign(ownFocused ? { focused: true } : {}, ownNotifier ? { notifier: true } : {});
+      const marks = Object.assign(ownFocused ? { focused: true } : {}, ownNotifier ? { notifier: true } : {},
+        ownNotices.length ? { notices: ownNotices } : {}, noticed.length ? { noticed } : {});
       writeAtomic(own, JSON.stringify(Object.assign({ format: FORMAT, at: now(), items: ownItems, front, settled: told }, marks, ownNeeds)) + '\n', 0o600);
       written = text;
       writtenAt = now();
@@ -576,6 +613,64 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     try { system.close(keys); } catch (e) { log('attention: system notification: ' + ((e && e.message) || e)); }
   }
 
+  /* ── Notices about the project, told once on this machine (top of this file) ── */
+  const projectKey = () => { try { const k = project(); return typeof k === 'string' ? k : ''; } catch (_) { return ''; } };
+  const toldNotice = (id) => noticedElsewhere.has(id) || noticed.some((p) => p[0] === id);
+  /* Makes a notice of `kind` about this window's project, with `data` for showNotices(); its id, or '' when this window
+     writes no file or has no project. */
+  function announce(kind, data) {
+    let writes = false;
+    try { writes = canWrite() === true; } catch (_) { writes = false; }
+    const key = projectKey();
+    if (closed || !writes || !key || typeof kind !== 'string' || !kind) return '';
+    const n = noticeOf({ id: `${windowId}-${(++noticeSeq).toString(36)}`, kind, project: key, at: now(), data });
+    if (!n) { log(`attention: a ${kind} notice not made: its data is not an object of at most ${MAX_NOTICE_DATA} characters`); return ''; }
+    const t = n.at;
+    ownNotices = ownNotices.filter((x) => t - x.at < SETTLED_MS).concat([n]).slice(-MAX_NOTICES);
+    write();
+    tellNotices();
+    return n.id;
+  }
+  /* With the focus, tells the user of the notices about this window's project that no window has told yet, one
+     notification for each kind, and notes them told. */
+  function tellNotices() {
+    if (closed || !showNotices || !isFocused()) return;
+    let writes = false;
+    try { writes = canWrite() === true; } catch (_) { writes = false; }
+    const key = projectKey(), t = now();
+    if (!writes || !key) return;
+    const seen = new Set();
+    const due = ownNotices.concat(noticesElsewhere).filter((n) => {
+      if (seen.has(n.id)) return false;
+      seen.add(n.id);
+      return n.project === key && t - n.at < SETTLED_MS && !toldNotice(n.id);
+    }).sort((a, b) => a.at - b.at);
+    if (!due.length) return;
+    const ids = new Set(due.map((n) => n.id));
+    noticed = noticed.filter((p) => t - p[1] < SETTLED_MS && !ids.has(p[0])).concat(due.map((n) => [n.id, t])).slice(-MAX_ITEMS);
+    ownNotices = ownNotices.filter((n) => !ids.has(n.id));
+    write();
+    const kinds = new Map();
+    for (const n of due) { if (!kinds.has(n.kind)) kinds.set(n.kind, []); kinds.get(n.kind).push(n); }
+    for (const [kind, list] of kinds) {
+      try { showNotices(kind, list); } catch (e) { log('attention: showing a notice: ' + ((e && e.message) || e)); }
+    }
+  }
+  /* What the other windows' files say of the notices, from a readAll(); drops this window's own notices that another
+     window told or that are older than SETTLED_MS, and its notes older than that. */
+  function readNotices(notices, told, t) {
+    noticesElsewhere = [];
+    for (const [n, list] of notices) if (n !== ownName) noticesElsewhere.push(...list);
+    noticedElsewhere = new Map();
+    for (const [n, ids] of told) {
+      if (n === ownName) continue;
+      for (const [id, at] of ids) if (!(noticedElsewhere.get(id) >= at)) noticedElsewhere.set(id, at);
+    }
+    const keep = ownNotices.filter((n) => t - n.at < SETTLED_MS && !noticedElsewhere.has(n.id));
+    const notes = noticed.filter((p) => t - p[1] < SETTLED_MS);
+    if (keep.length !== ownNotices.length || notes.length !== noticed.length) { ownNotices = keep; noticed = notes; write(); }
+  }
+
   /* On getting the focus, shows what this window kept while it had no focus, leaving out conversations that moved on
      since and those another window told the user about after they were kept. Each window reads the shared files on its own timer, so a window that told
      the user of a change can have done so up to a batch before this one saw it. */
@@ -603,7 +698,8 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     const t = now();
     let writes = false;
     try { writes = canWrite() === true; } catch (_) { writes = false; }
-    const { merged: next, live, front, settled, asked, needed, focusedIn, notifiers } = readAll(dir, t, lastRead, { dropAfter: writes ? DROP_MS : 0 });
+    const { merged: next, live, front, settled, asked, needed, focusedIn, notifiers, notices, noticed: toldIds } = readAll(dir, t, lastRead, { dropAfter: writes ? DROP_MS : 0 });
+    readNotices(notices, toldIds, t);
     windowNames = new Map([...live].map((n) => [n, (needed.get(n) || {}).project || '']));
     focusedElsewhere = new Set([...focusedIn].filter((n) => n !== ownName));
     notifiersElsewhere = new Set([...notifiers].filter((n) => n !== ownName));
@@ -703,6 +799,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     }
     if (focus && !hadFocus) replay();
     hadFocus = focus;
+    tellNotices();
     const all = [...next.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key));
     try { paint(settings().enabled ? all : []); } catch (_) { /* the next refresh */ }
     return all;
@@ -724,7 +821,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
 
   const elsewhere = () => away;
 
-  return { publish, setNeeds, refresh, dispose, waiting, waitingElsewhere, elsewhere,
+  return { publish, setNeeds, refresh, dispose, waiting, waitingElsewhere, elsewhere, announce,
     items: () => (union ? [...union.values()].filter((it) => it.kind && !looking.has(it.key) && !held(it.key)) : []),
     /* All conversations the live windows reported at the last refresh, not only those that need the user. */
     all: () => (union ? [...union.values()] : []),
@@ -733,4 +830,4 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
 }
 
 module.exports = { createAttention, itemsOf, readAll, message, systemNotice, shortTitle, keyOf, kindOf, hushed, ATTENTION_DIR, FORMAT, BEAT_MS, STALE_MS, DROP_MS,
-  BATCH_MS, STABLE_MS, WARMUP_MS, REMEMBER_MS, SETTLED_MS, PRECISE_MS, HOLD_MS, QUESTION_FRESH_MS, SYSTEM_TITLE };
+  BATCH_MS, STABLE_MS, WARMUP_MS, REMEMBER_MS, SETTLED_MS, PRECISE_MS, HOLD_MS, QUESTION_FRESH_MS, SYSTEM_TITLE, MAX_NOTICES, MAX_NOTICE_DATA };

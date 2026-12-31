@@ -39,6 +39,9 @@
  *   LM13 /new sent twice from the page, the second time before the first new conversation is up, starts only one
  *        conversation (the page's header has no New session of its own); New Conversation run once starts one, run
  *        twice two
+ *   LM14 a model picked on the page just before the window reloads, before the moment a pick waits out has passed
+ *        (chat/src/host/recent-models.js PICK_QUIET_MS), is after the reload the one new OpenCode conversations start
+ *        on and the first of Recent models
  * The settings changed and the tabs opened are put back as they were.
  */
 const fs = require('fs');
@@ -645,6 +648,51 @@ async function run(t) {
       const two = (await ids()).filter((z) => !b3.includes(z));
       for (const z of two) await closeTab(z);
       check(once.length === 1 && two.length === 2, 'New Conversation run once starts one conversation, run twice two', { once, twice: two });
+    });
+
+    // LM14. A model picked just before the window reloads.
+    await part('LM14', async () => {
+      /* What Agent Tower keeps as OpenCode's last pick, which new OpenCode conversations start on
+         (src/engines/start-choice.js KEPT_FILE), and the time it was written. */
+      const keptFile = path.join(chatHome, 'new-conversations.json');
+      const kept = () => { try { return { model: JSON.parse(fs.readFileSync(keptFile, 'utf8')).opencode.model || '', at: fs.statSync(keptFile).mtimeMs }; } catch (_) { return { model: '', at: 0 }; } };
+      const current = (f) => f.evaluate(() => document.getElementById('model').dataset.current).catch(() => '');
+      const menuOpen = async (f) => { if (await f.evaluate(() => document.getElementById('modelMenu').hidden)) await f.click('#model'); };
+      const firstRecent = (f) => f.evaluate(() => { const r = document.querySelector('#modelMenu .model-recent:not([hidden]) .model-recent-row'); return r ? r.dataset.recentModel : ''; });
+      const other = (m) => (m === 'fake/fake-large' ? 'fake/fake-small' : 'fake/fake-large');
+      const setBefore = await globalOf(OC_MODEL);
+      /* With the model setting empty, a model picked on a page is the one new conversations start on. */
+      await setting(OC_MODEL, undefined);
+      try {
+        await show(X);
+        await call('await vscode.commands.executeCommand("workbench.action.closeOtherEditors"); return true;').catch(() => {});
+        x.f = await pageOf(X);
+        /* First the page's model becomes the one kept as the last pick, once nothing else has been picked for a moment
+           (chat/src/host/recent-models.js PICK_QUIET_MS), so that the next pick changes both. */
+        const a = other(await current(x.f));
+        await pickModel(x.f, a);
+        await until(async () => ((await current(x.f)) === a ? true : null), 15000);
+        const settled = await until(() => (kept().model === a ? true : null), 15000);
+        await until(async () => { await menuOpen(x.f); return (await firstRecent(x.f)) === a ? true : null; }, 15000);
+        await page.keyboard.press('Escape').catch(() => {});
+        const b = other(a);
+        const asked = Date.now();
+        await pickModel(x.f, b);
+        await until(async () => ((await current(x.f)) === b ? true : null), 15000);
+        const shown = Date.now();
+        await reloaded();
+        await ext('return api.test.startTabs ? api.test.startTabs() : true;', undefined, 60000).catch(() => null);
+        x.f = await pageOf(X, 40000);
+        const after = kept();
+        const recent = await until(async () => { await menuOpen(x.f); const r = await firstRecent(x.f); return r || null; }, 15000);
+        await page.keyboard.press('Escape').catch(() => {});
+        const timing = { pickedToShownMs: shown - asked, keptAfterShownMs: after.at ? Math.round(after.at - shown) : null };
+        console.log(`  note  opencode-memory: picked ${b} ${timing.pickedToShownMs} ms before the page showed it; after the reload the kept pick is ${after.model || 'none'} (written ${timing.keptAfterShownMs} ms after it showed) and Recent models starts with ${recent || 'nothing'}`);
+        check(!!settled && after.model === b, 'a model picked on a page just before the window reloads is the one new OpenCode conversations start on after the reload', { picked: b, kept: after.model, before: a, timing });
+        check(recent === b, 'and it is first in Recent models after the reload', { picked: b, recent, timing });
+      } finally {
+        await setting(OC_MODEL, setBefore === null ? undefined : setBefore).catch(() => {});
+      }
     });
   } finally {
     for (const [k, v] of Object.entries(was)) await setting(`agentTower.chat.${k}`, v === null ? undefined : v).catch(() => {});

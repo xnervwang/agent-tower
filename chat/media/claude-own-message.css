@@ -302,6 +302,11 @@ body[data-agent] #pinned > .pin-more {
 body[data-agent] #pinned > .pin-more .codicon {
   font-size: 16px;
 }
+/* Over the copy of a message a supervisor passed on, whose supervisor's words are a line under its words (chat-blocks.css
+   #pinned > .relay-by: 16px and 3px over it), the arrow stays beside the words' last line. */
+body[data-agent] #pinned.relay > .pin-more {
+  bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 + 14px);
+}
 /* Closed, its words run on as one paragraph with line breaks and runs of spaces collapsed, so the second line is cut
    with an ellipsis right after the last letter that fits, as the panel pins a message; opened, they keep their lines,
    as the panel then shows the message itself. */
