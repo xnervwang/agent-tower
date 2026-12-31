@@ -46,6 +46,9 @@
  *   again(f)           has the view read the list again, by hiding it (the bottom panel closed) and showing it again;
  *                      its new frame
  *   act(f, id, act)    the button `act` of task `id`, the pointer over its row first, as a user reaches it
+ *   tip(f, id, act)    the pointer rested on that button, greyed out too, and the hover text the page draws for it
+ *                      ({ text, inside, off }: its words, whether its box is inside the view, and whether it leaves
+ *                      the button uncovered), null when none shows
  *   closedToggle(f)    clicks the top row's toggle button Run While Closed
  *   panelWidth(want)   the bottom panel moved to the right of the editor and dragged by its edge to about `want` pixels
  *                      wide, for a narrow view; its width. panelBottom() puts it back at the bottom
@@ -370,6 +373,20 @@ function kit(w, t, prof) {
   k.toggle = (f, id) => f.locator(`button.twist[data-toggle="${id}"]`).first().click({ timeout: 5000 }).catch(() => f.evaluate((i) => {
     const x = document.querySelector(`button.twist[data-toggle="${i}"]`); if (x) x.click();
   }, id));
+  /* The pointer is moved onto the button by its box: a greyed-out button takes no pointer events, which a hover of
+     Playwright's waits for. */
+  k.tip = async (f, id, act) => {
+    await k.hovered(f, id);
+    const box = await f.locator(`li.task[data-task="${id}"] button[data-act="${act}"]`).first().boundingBox().catch(() => null);
+    if (!box) return null;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 }).catch(() => {});
+    return until(() => f.evaluate(([i, a]) => {
+      const tip = document.querySelector('[data-st-tip]'), b = document.querySelector(`li.task[data-task="${i}"] button[data-act="${a}"]`);
+      if (!tip || !b) return null;
+      const r = tip.getBoundingClientRect(), s = b.getBoundingClientRect();
+      return { text: tip.textContent, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, off: r.bottom <= s.top || r.top >= s.bottom };
+    }, [id, act]).catch(() => null), 5000, 100);
+  };
   /* Takes the pointer off the view, so that no row keeps its hover for a picture. */
   k.away = async () => { await page.mouse.move(5, 5).catch(() => {}); await sleep(200); };
 
