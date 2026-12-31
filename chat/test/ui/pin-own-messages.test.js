@@ -114,7 +114,7 @@ test("a message that keeps its box begins its turn: it pushes the pin of yours u
   assert.deepEqual(cc(entries), { index: 0, up: 20 }, "the session's result, its sender's name over its box, pushes your message's pin up from the top of its row");
   layout(entries, 500);
   assert.deepEqual(cc(entries), { index: 3, up: 0 });
-  assert.match(PAGE, /pinEl\.classList\.toggle\('peer', !!e\.item\.sender\);\n\s*if \(e\.item\.sender\) markSender\(pinEl, e\.item\.sender\);/);
+  assert.match(PAGE, /pinEl\.classList\.toggle\('peer', !!e\.item\.sender\);[\s\S]{0,300}?const s = P\.pinSender\(pinWho, e\.item, \{ speaker: pinSpeaker, [^\n]*\}\);\n\s*if \(s\) markSender\(pinEl, s\);/);
 });
 
 test("on every page, the pin takes the messages that keep their box and the wake-ups' prompts, and pins no wake-up's", () => {

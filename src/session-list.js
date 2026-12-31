@@ -103,6 +103,8 @@ const SEEN_AFTER_MS = 1500;
 const PARTIAL_MS = 1000;
 const SWEEP_EVERY_MS = 3600e3;
 const SWEEP_LOCK_STALE_MS = 15 * 60e3;
+/* How many titles of what a pass archived, and of what it deleted, its notification names. */
+const SWEEP_TITLES = 3;
 /* Where a window kept the conversations it closed before the machine's history (src/closed-history.js) held them: a
    window moves them there once and empties it. */
 const CLOSED_KEY = 'agentTower.sessions.closed';
@@ -306,7 +308,8 @@ function resultsOf(answer, ids, why) {
  * optional, gives { user, others, waitedBy } for the small counts on a row (src/dep-graph.js countsOf), or null;
  * `alarmed(sourceId, sessionId)`, optional, whether a scheduled task will send its prompt to the conversation
  * (src/scheduled-tasks/alarms.js), which puts `alarm` on its row: the row draws the alarm clock before its title, and
- * the filter Scheduled keeps it (src/page/session-row.js, session-list-page.js).
+ * the filter Scheduled keeps it (src/page/session-row.js, session-list-page.js). `swept(data)`, optional, hears of each
+ * pass of the automatic archiving and deleting that archived or deleted any conversation (sweep).
  */
 function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid,
   domain = ownDomain() } = {}) {
@@ -1008,6 +1011,17 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         if (archived.length) say(`session list: archived ${archived.length} conversation${archived.length === 1 ? '' : 's'} inactive for ${s.archiveAfterDays} days or more`);
         if (deleted.length) say(`session list: deleted ${deleted.length} archived conversation${deleted.length === 1 ? '' : 's'}: ${deleted.map((d) => `"${d.title}"`).join(', ')}`);
         if (refused.length) say(`session list: left alone ${refused.map((d) => `"${d.title}" (${d.reason || d.outcome})`).join(', ')}`);
+        /* What the pass did, for the notification of it (src/sweep-words.js), when it archived or deleted any: how many of
+           each, the first titles of each as the Delete dialog quotes them, and the one conversation its agent did not
+           delete with the reason, as a deletion by hand tells it (notDeleted). */
+        if ((archived.length || deleted.length) && typeof host.swept === 'function') {
+          const why = (d) => String(d.reason || d.outcome).replace(/^Not deleted:\s*/, '');
+          try {
+            host.swept({ days: +s.archiveAfterDays, archived: archived.length, deleted: deleted.length, refused: refused.length,
+              titles: { archived: archived.slice(0, SWEEP_TITLES).map(quoted), deleted: deleted.slice(0, SWEEP_TITLES).map(quoted) },
+              refusedLine: refused.length === 1 ? `${quoted(refused[0])}: ${why(refused[0])}` : '' });
+          } catch (e) { say(`session list: telling of the pass: ${(e && e.message) || e}`); }
+        }
         return { ran: true, archived: archived.length, deleted: deleted.length, refused: refused.length };
       } finally { release(); }
     })();
@@ -2719,5 +2733,5 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   return sessionList;
 }
 
-module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY, HELD_MINUTES, heldLines,
+module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, SWEEP_TITLES, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY, HELD_MINUTES, heldLines,
   NEW_ORDER, byAgent, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, viewMark, IMPORT_AT };

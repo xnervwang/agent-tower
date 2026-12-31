@@ -75,7 +75,18 @@ class SessionListView {
     /* Whether the page loaded last has said it is ready. */
     this.ready = false;
     this.selection = [];
+    /* The section the page is to open and scroll to, { key, token }, until the page says it did (showSection). */
+    this.showing = null;
     this.sub = list.onDidChange(() => this.post());
+  }
+
+  /* Opens section `key` of the list, such as 'archived', and scrolls to it: the model carries it as showSection until
+     the page answers sectionShown with its token, so that a page drawn later, as once the view is first shown, does it
+     too. */
+  showSection(key) {
+    this.showing = { key: String(key), token: crypto.randomBytes(6).toString('hex') };
+    this.posted = '';
+    return this.post();
   }
 
   get visible() { return !!(this.view && this.view.visible); }
@@ -122,6 +133,7 @@ class SessionListView {
       out.rowIcons[s.id] = s.rowIcons ? Object.fromEntries(Object.entries(s.rowIcons).map(([state, f]) => [state, { light: logoUri(f.light), dark: logoUri(f.dark) }])) : null;
     }
     out.sources = (m.sources || []).map((s) => ({ id: s.id, label: s.label, create: s.create, temporary: s.temporary === true, temporaryAt: s.temporaryAt || [] }));
+    if (this.showing) out.showSection = this.showing;
     return out;
   }
 
@@ -162,6 +174,9 @@ class SessionListView {
     const str = (v) => (typeof v === 'string' ? v : '');
     switch (msg.kind) {
       case 'ready': this.ready = true; this.posted = ''; this.post(); return undefined;
+      case 'sectionShown':
+        if (this.showing && msg.token === this.showing.token) { this.showing = null; this.post(); }
+        return undefined;
       case 'newSessionMissed': return this.missed();
       case 'select': this.selection = keys; return undefined;
       case 'open': return list.open(str(msg.key));

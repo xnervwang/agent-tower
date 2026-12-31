@@ -4,11 +4,19 @@
 
 ### New
 
+- When the **Conversations** list archives or deletes conversations during its regular check, only the project's focused VS Code window [shows one notification](docs/archive-and-delete.md#get-notified-when-the-list-archives-or-deletes) with the count and first few titles for each action. If the list archived any conversations, select **Show Archived** in the notification to open **Archived sessions**. The notification marks any deletions as permanent.
 - An idle conversation that's open in the background process but not in a tab now has a terminal icon at the end of its row in the **Conversations** sidebar. Hover over the row in **Recently closed** or in its group to see where the conversation is open, when it stops and what starts it again.
+
+### Changes
+
+- The first time you open or start an Antigravity conversation with each `agy` version below 1.5.20, Agent Tower shows a warning with a [**How to Update**](docs/antigravity-setup.md#update-antigravity-cli) button. Before 1.5.15, `agy` deletes all but your 500 most recent saved conversations each time it starts. With 1.5.15 through 1.5.19, the Antigravity app's conversations also appear in Agent Tower, but sending a message in one fails with `trajectory not found`.
 
 ### Fixes
 
-- You can now open a scheduled task that needs your approval from a notification in the focused VS Code window, even if the conversation that asked for it runs in the background with no tab open. The **Agent Tower - Conversations** and **Scheduled tasks** badges count waiting tasks, and a supervisor's list shows the count for each conversation that asked for one. Previously, only **Scheduled tasks** and the requesting conversation's chat card showed the task, so it could go unnoticed and never run.
+- The focused VS Code window now notifies you when a scheduled task needs your approval; you can open the task from that notification even if its conversation is running in the background with no chat tab open. The badges on the **Agent Tower - Conversations** icon and the **Scheduled tasks** tab count tasks awaiting approval, and a supervisor's list shows how many of them each conversation asked for. Previously, only **Scheduled tasks** and the requesting conversation's chat card showed the task.
+- On all chat pages, pinned messages from other conversations now show the sender's coloured initial, name and role next to the time, as in the log. The name links to the sender's conversation or, for a background session, to its row on the agent map; clicking elsewhere on the pinned message still scrolls back to the original. When a supervisor passes a message on for you, the pinned copy also shows a "Sent by" line that links the supervisor's name to their conversation.
+- On OpenCode chat pages, Agent Tower normally waits 1.5 seconds after your last model or effort change to save it. If you reload or close the VS Code window sooner, Agent Tower saves your choice as the window closes and lists it first in **Recent models** the next time you open the model menu.
+- On OpenCode chat pages, Agent Tower checks the new-conversation model setting when you choose a model and the new-conversation effort setting when you choose an effort level. If the setting is empty, your choice carries over to new OpenCode conversations; otherwise, it applies only to the current conversation. Filling in or clearing the setting during the 1.5-second save delay no longer changes whether your choice carries over.
 - If you close an Antigravity tab during a turn, the conversation now stays with the open rows while the turn runs in the background. Previously, the **Conversations** sidebar moved it to **Recently closed** as soon as you closed the tab.
 - In the **Conversations** sidebar and the list **Session History** shows, the icons at the ends of rows now line up, the time is never cut off, and narrow rows waiting for you show a short pill with a question mark instead of `Needs input`. Previously, the icons sat further left on rows with a pin or a bell, and rows with several icons could cut off the time or `Needs input` when the sidebar was at its narrowest.
 

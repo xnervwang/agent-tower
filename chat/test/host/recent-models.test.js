@@ -8,7 +8,9 @@
  * each kind of conversation keeps a list of its own, and an OpenCode entry names its provider; the rows leave out a
  * model no longer listed and an effort the model in use does not take, and the entries stay; an OpenCode page's list is
  * written only once a pick made on the page is set and nothing else has been picked for a moment, never as the page
- * asks for it or lists its models (src/ui/chat-panel.js setModel, setOption, chat/index.js).
+ * asks for it or lists its models (src/ui/chat-panel.js setModel, setOption, chat/index.js); the one who hears a pick
+ * kept gets what was read as it was made; the picks a closing window keeps also go to its file, which the next window
+ * puts into the list only where the global state did not take them.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -188,6 +190,109 @@ test("an OpenCode page's list is written once a pick is set and nothing else has
   none.picked({ effort: 'high' });
   t.run();
   none.dispose();
+});
+
+test("the one who hears a pick kept gets what keepPicksIn's context() gave as the pick was made, however much later it is kept", async () => {
+  const memo = memoOf();
+  const t = timersOf();
+  let model = US;
+  let effort = 'default';
+  const conversation = { getModel: () => model, options: () => [{ id: 'effort', value: effort }] };
+  const heard = [];
+  let now = 'a';
+  recent.keepPicksIn((pick) => heard.push(pick), () => now);
+  try {
+    const p = recent.createRecentPicks({ memo, conversation, setTimer: t.setTimer, clearTimer: t.clearTimer });
+    model = DIRECT;
+    p.picked({ model: DIRECT });
+    now = 'b';
+    t.run();
+    assert.deepEqual(heard, [{ model: DIRECT, effort: 'default', context: 'a' }], 'what it gave as the model was picked, not as the pick was kept');
+
+    /* A drag across the effort slider is still one entry, the level it ends on, with what was read at that level. */
+    for (const [e, c] of [['low', 'c'], ['medium', 'd'], ['high', 'e']]) { now = c; effort = e; p.picked({ effort: e }); }
+    now = 'f';
+    t.run();
+    assert.deepEqual(heard.slice(1), [{ model: DIRECT, effort: 'high', context: 'e' }]);
+
+    /* An effort waiting for its model's entry as another model is picked: each entry with what was read as it was made. */
+    now = 'g';
+    effort = 'low';
+    p.picked({ effort: 'low' });
+    now = 'h';
+    model = PICKLE;
+    p.picked({ model: PICKLE });
+    now = 'i';
+    t.run();
+    assert.deepEqual(heard.slice(2).map((h) => `${h.model}:${h.effort}:${h.context}`), [`${DIRECT}:low:g`, `${PICKLE}:low:h`]);
+
+    /* Kept at once, as the window closes. */
+    now = 'j';
+    p.picked({ model: US, effort: 'high' });
+    now = 'k';
+    await recent.settleRecentPicks();
+    assert.deepEqual(heard.at(-1), { model: US, effort: 'high', context: 'j' });
+
+    /* A pick kept as it is made reads nothing. */
+    await recent.keepOpenCodePick(memo, { model: DIRECT, effort: 'low' });
+    assert.equal(heard.at(-1).model, DIRECT);
+    assert.equal(heard.at(-1).context, undefined);
+    p.dispose();
+  } finally {
+    recent.keepPicksIn(null);
+  }
+});
+
+test('the picks a closing window keeps go to its file too, and the next window puts them into Recent models only where the global state did not take them', async () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'at-closing-picks-'));
+  const file = path.join(dir, '4242.json');
+  const t = timersOf();
+  let model = US;
+  let effort = 'default';
+  const conversation = { getModel: () => model, options: () => [{ id: 'effort', value: effort }] };
+  const was = [{ model: PICKLE, effort: '' }];
+  /* The closing window's global state, and the next window's, which has none of what the first wrote as it closed. */
+  const closing = memoOf({ [OC_KEY]: was, [EF_KEY]: { [PICKLE]: 'default' } });
+  const kept = memoOf({ [OC_KEY]: was, [EF_KEY]: { [PICKLE]: 'default' } });
+
+  /* Nothing waiting: no file. */
+  await recent.settleRecentPicks({ closing: file });
+  assert.ok(!fs.existsSync(file), 'with no pick waiting nothing is written');
+
+  /* A drag across the effort slider and another model, both still waiting as the window closes. */
+  const p = recent.createRecentPicks({ memo: closing, conversation, setTimer: t.setTimer, clearTimer: t.clearTimer });
+  for (const e of ['low', 'medium', 'high']) { effort = e; p.picked({ effort: e }); }
+  const q = recent.createRecentPicks({ memo: closing, conversation, setTimer: t.setTimer, clearTimer: t.clearTimer });
+  model = DIRECT;
+  effort = 'low';
+  q.picked({ model: DIRECT });
+  await recent.settleRecentPicks({ closing: file });
+  const written = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(written.before, was, 'the list as it was before them');
+  assert.deepEqual(written.picks, [{ model: US, effort: 'high' }, { model: DIRECT, effort: 'low' }], 'each pick kept, in order, the drag as the level it ends on');
+  assert.deepEqual(fs.readdirSync(dir), ['4242.json'], 'and no temporary file is left');
+  p.dispose();
+  q.dispose();
+
+  /* The next window, whose global state has the list as it was: the picks go first, the later one first. */
+  fs.writeFileSync(path.join(dir, '4243.json.4243.ab12.tmp'), 'not yet renamed');
+  await recent.foldClosingPicks(kept, dir);
+  assert.deepEqual(kept.store[OC_KEY], [{ model: DIRECT, effort: 'low' }, { model: US, effort: 'high' }, { model: PICKLE, effort: '' }]);
+  assert.deepEqual(kept.store[EF_KEY], { [PICKLE]: 'default', [US]: 'high', [DIRECT]: 'low' });
+  assert.deepEqual(fs.readdirSync(dir), ['4243.json.4243.ab12.tmp'], 'the file is taken out, and a temporary one of another window left alone');
+
+  /* A window whose global state took the writes, or that another window has written since: the file changes nothing. */
+  fs.writeFileSync(file, JSON.stringify(written));
+  const since = memoOf({ [OC_KEY]: [{ model: DIRECT, effort: 'high' }, ...was] });
+  await recent.foldClosingPicks(since, dir);
+  assert.deepEqual(since.writes, [], 'nothing is written where the list is not as it was');
+  assert.ok(!fs.existsSync(file), 'and the file is taken out all the same');
+
+  /* No folder, or no global state: nothing. */
+  const writes = kept.writes.length;
+  await recent.foldClosingPicks(kept, path.join(dir, 'none'));
+  await recent.foldClosingPicks(null, dir);
+  assert.equal(kept.writes.length, writes);
 });
 
 /* An OpenCode conversation with its page, the page's Recent models a part that records what it is told. */
