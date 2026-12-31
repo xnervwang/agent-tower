@@ -4,12 +4,20 @@
 
 ### New
 
-- Turn on `agentTower.chat.resumeInterruptedTurns` to notify agents if an Agent Tower update or a machine restart interrupts their conversations. When the background process reopens a conversation that had a turn or background work in progress, it sends one notice asking the agent to check what finished and continue its task. The setting is off by default and works only when `agentTower.chat.runInBackground` is on. Supervisors still resume the conversations they lead.
 - An idle conversation that's open in the background process but not in a tab now has a terminal icon at the end of its row in the **Conversations** sidebar. Hover over the row in **Recently closed** or in its group to see where the conversation is open, when it stops and what starts it again.
 
 ### Fixes
 
 - If you close an Antigravity tab during a turn, the conversation now stays with the open rows while the turn runs in the background. Previously, the **Conversations** sidebar moved it to **Recently closed** as soon as you closed the tab.
+
+## 2.27.0 - 2026-12-30
+
+### New
+
+- Turn on `agentTower.chat.resumeInterruptedTurns` to notify agents if an Agent Tower update or a machine restart interrupts their conversations. When the background process reopens a conversation that had a turn or background work in progress, it sends one notice asking the agent to check what finished and continue its task. The setting is off by default and works only when `agentTower.chat.runInBackground` is on. Supervisors still resume the conversations they lead.
+
+### Fixes
+
 - When the **Conversations** view doesn't list the current conversation, the **Work plan** view keeps showing the last plan it could read while the agent writes an update, instead of briefly showing "This work plan could not be read".
 
 ## 2.26.4 - 2026-12-30
