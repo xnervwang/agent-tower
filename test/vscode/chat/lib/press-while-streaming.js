@@ -26,6 +26,8 @@ const agentMap = require(path.join(ROOT, 'chat', 'src', 'host', 'agent-map.js'))
 const HOLD_MS = 100;
 const PRESSES = 5;
 const TICK_MS = 16;
+/* How long a press waits for what it is aimed at to stay in one place (aim). */
+const STEADY_MS = 2000;
 /* The ids of what it posts, far past any row of the step's own conversation. */
 const ROW_ID = 'i90001';
 const TURN_ID = 'press-while-streaming';
@@ -77,12 +79,27 @@ function start({ row, map, tick }) {
 }
 function stop() { const p = window.__pws; if (p) clearInterval(p.timer); return p ? p.updates : 0; }
 /* In the page: where the press on `sel` goes (its middle), in the frame, or null; and marks the press. With `text`, the
-   first `sel` whose card or row says it. */
-function aim(arg) {
-  const [sel, text] = Array.isArray(arg) ? arg : [arg, ''];
-  const e = [...document.querySelectorAll(sel)].find((x) => !text || (x.closest('tr, [data-key]') || x).textContent.includes(text)) || null;
-  if (!e) return null;
-  e.scrollIntoView({ block: 'nearest' });
+   first `sel` whose card or row says it. The page scrolls its log to its end a frame after a change (media/chat.js
+   scheduleEnd), such as the row just posted or the scroll into view here, which moves what is under the pointer: the
+   point is read once the target's place is the same in two frames running, within `ms`, and is null when it is not. */
+async function aim(arg) {
+  const [sel, text, ms] = Array.isArray(arg) ? arg : [arg, '', 0];
+  const find = () => [...document.querySelectorAll(sel)].find((x) => !text || (x.closest('tr, [data-key]') || x).textContent.includes(text)) || null;
+  const first = find();
+  if (!first) return null;
+  first.scrollIntoView({ block: 'nearest' });
+  const late = new Promise((r) => { setTimeout(() => r(false), ms); });
+  const frame = () => new Promise((r) => { requestAnimationFrame(() => r(true)); });
+  const placeOf = (x) => { const r = x.getBoundingClientRect(); return `${r.left} ${r.top}`; };
+  let e = null;
+  let was = null;
+  for (;;) {
+    if (!(await Promise.race([frame(), late]))) return null;
+    e = find();
+    const now = e ? placeOf(e) : null;
+    if (now !== null && now === was) break;
+    was = now;
+  }
   const b = e.getBoundingClientRect();
   if (!b.width || !b.height) return null;
   window.__pws.pressing = sel;
@@ -109,7 +126,7 @@ async function run(t, c) {
     let clicks = 0;
     const from = (await f.evaluate(() => window.__pws.updates).catch(() => 0)) || 0;
     for (let i = 0; i < PRESSES; i++) {
-      const at = await onPage(await f.evaluate(aim, [sel, text]).catch(() => null));
+      const at = await onPage(await f.evaluate(aim, [sel, text, STEADY_MS]).catch(() => null));
       if (!at) continue;
       await page.mouse.move(at.x, at.y);
       await page.mouse.down();
@@ -160,4 +177,4 @@ async function run(t, c) {
   }
 }
 
-module.exports = { run, made, start, aim, took, stop, HOLD_MS, PRESSES, TICK_MS };
+module.exports = { run, made, start, aim, took, stop, HOLD_MS, PRESSES, TICK_MS, STEADY_MS };
