@@ -167,6 +167,17 @@ async function run(t) {
         check(!!d.items && d.items.includes('Delete...') && d.asked === null && said.length === 1 && kept().includes(b) && fs.existsSync(fileOf(b)),
           `agy ${OLD}, ${which} theme: Delete... stays in its menu, asks nothing, deletes nothing, and says why`, { d, said, toasts: await toasts(), kept: kept() });
         if (said.length) {
+          /* VS Code shows a long notification on one line until it is expanded: the picture is of it expanded, all its
+             words there. */
+          const opened = await page.evaluate((sel) => {
+            for (const n of document.querySelectorAll(sel)) {
+              if (!n.offsetParent || !n.textContent.includes('Couldn’t delete')) continue;
+              const b = n.querySelector('.codicon-notifications-expand');
+              if (b) { b.click(); return true; }
+            }
+            return false;
+          }, TOAST).catch(() => false);
+          if (opened) await until(() => page.evaluate((sel) => [...document.querySelectorAll(sel)].some((n) => n.offsetParent && n.querySelector('.notification-list-item.expanded')), TOAST).catch(() => false), 3000, 100);
           await page.mouse.move(2, 450);
           const expect = `An error notification at the bottom right, in a ${which} theme: "Couldn’t delete “one an old agy keeps”: ${WHY}". Its words readable ${which === 'light' ? 'dark on light' : 'light on dark'}, none cut off. Not: a dialog, a Delete button, or two such notifications.`;
           if (which === 'light') await shot('antigravity-delete-01-old-light', { on: page, part: '.notifications-toasts', features: ['antigravity-delete'], expect });
