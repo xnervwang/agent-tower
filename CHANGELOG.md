@@ -5,6 +5,19 @@
 ### New
 
 - With `agy` 1.5.19 or later, you can delete Antigravity conversations with **Delete...**, and Agent Tower deletes archived ones on its own. You can also start temporary Antigravity conversations, including from scheduled tasks. With an older `agy`, Agent Tower deletes nothing and tells you to update it: [**Delete an Antigravity conversation**](docs/antigravity.md#delete-an-antigravity-conversation).
+- When conversations in the **Conversations** view are archived or deleted on their own, the focused window of the project [shows one notification](docs/archive-and-delete.md#get-notified-when-the-list-archives-or-deletes) with the counts and the first few titles. If any conversations were archived, select **Show Archived** to go to **Archived sessions**. If any were deleted, the notification says they're gone for good.
+
+### Changes
+
+- When you open or start an Antigravity conversation with `agy` older than 1.5.15, Agent Tower now warns that `agy` deletes all but your 500 most recent saved conversations at startup. For 1.5.15 through 1.5.19, it warns instead that the Antigravity app's conversations appear in Agent Tower but fail with `trajectory not found` when you send a message. The warning appears once per affected version and has a [**How to Update**](docs/antigravity-setup.md#update-antigravity-cli) button. There's no warning for 1.5.20 or later or if Agent Tower can't read the version.
+
+### Fixes
+
+- You can now open a scheduled task that needs your approval from a notification in the focused VS Code window, even if the conversation that asked for it runs in the background with no tab open. The **Agent Tower - Conversations** and **Scheduled tasks** badges count waiting tasks, and a supervisor's list shows the count for each conversation that asked for one. Previously, only **Scheduled tasks** and the requesting conversation's chat card showed the task, so it could go unnoticed and never run.
+- On every chat page, pinned messages from other conversations, including hand-offs and background results, now show the sender's coloured initial, name and role alongside the time, just as in the log. Clicking the name opens the sender's conversation (or shows the background session's row on the agent map), while clicking elsewhere on the pinned copy still scrolls back to the original message. If a supervisor passed a message on for you, its pinned copy also shows the "Sent by" line with the supervisor's name linked to their conversation.
+
+- If you reload or close the VS Code window right after picking a model or effort on an OpenCode chat page, Agent Tower now saves your last pick instead of losing it. It appears first in **Recent models** the next time you open the model menu, and when the corresponding setting is empty, new OpenCode conversations start with your choice rather than the previous one.
+- Agent Tower now remembers a model or effort for new OpenCode conversations only if its setting (`agentTower.chat.openCodeNewConversationModel` or `agentTower.chat.openCodeNewConversationEffort`) is empty when you pick it. Previously, Agent Tower checked when it saved the pick about a second and a half later, so filling in a setting during that delay could keep your choice from carrying over, and clearing one could make new conversations use a choice meant only for the current conversation.
 
 ## 2.27.0 - 2026-12-30
 

@@ -106,7 +106,7 @@ When a run has a reply, the entry shows its first paragraph, up to 300 character
 
 In the run list, blue means **Running**, green means **Done**, and yellow means **Skipped**, **Not run** ([Missed times](scheduled-tasks-runs.md#missed-times)) or, for a command, `Stopped`. With **Wake when** set to **It prints something**, a command's non-zero exit code shows in green, for example `Exit 1`. Red marks **Failed**, **Timed out** or **Result unknown**.
 
-The view's badge counts run results you have not seen. A bar in the theme's warning colour appears at the left of a row when the task has an unseen result that did not succeed, or paused itself.
+The view's badge counts run results you have not seen and tasks waiting for your approval. A bar in the theme's warning colour appears at the left of a row when the task has an unseen result that did not succeed, or paused itself.
 
 ### See all of a task's runs
 

@@ -35,6 +35,16 @@ For a channel whose configured program won't start:
 
 `Antigravity could not be started: <path> <reason>. Set "program" in the <name> channel of the agentTower.chat.antigravity.channels setting to the path of the agy program, or remove it to use the one Agent Tower finds.` Here, "it" is the channel's `program` field.
 
+### Update Antigravity CLI
+
+Starting with [1.5.15](https://antigravity.google/docs/changelog/), `agy` keeps all saved conversations in `~/.gemini/antigravity-cli/conversations` by default. Older versions delete all but your 500 most recent each time they start. Pinning or archiving a conversation in Agent Tower doesn't protect its file.
+
+Starting with [1.5.20](https://antigravity.google/docs/changelog/), `agy acp`, the server Agent Tower runs, hides other apps' conversations; older versions list and open them, so they appear in Agent Tower's **Conversations** list but fail with `trajectory not found` when you send a message.
+
+If Agent Tower detects an older version when you open or start an Antigravity conversation, it shows a warning in the bottom-right corner. The conversation opens as usual. The warning asks you to update to 1.5.20 or later and explains why: deleted conversations before 1.5.15, or conversations from the Antigravity desktop app in 1.5.15 through 1.5.19. The warning appears once per version across all VS Code windows.
+
+**How to Update** opens this section. Run `agy update` in a terminal on the machine where Agent Tower runs (the remote machine in a Remote-SSH window), then run `agy --version` to check. See "Updating the CLI" in Google's [CLI commands](https://antigravity.google/docs/cli/reference/). Agent Tower uses the new version [the next time it starts `agy`](antigravity.md#when-agent-tower-starts-and-stops-agy).
+
 ## Sign in
 
 Sign in to `agy` to list, start or open Antigravity conversations. The error `Sign in to Antigravity to continue` appears if you try any of these actions before signing in, or if a turn ends because it needs a sign-in.

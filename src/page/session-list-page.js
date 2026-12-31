@@ -111,6 +111,13 @@ function filterOf(saved) {
   const pick = (v, all) => (Array.isArray(v) ? all.map(([k]) => k).filter((k) => v.includes(k)) : []);
   return { active: f.active === true, statuses: pick(f.statuses, STATUSES), tabs: pick(f.tabs, TABS), pinned: f.pinned === true, scheduled: f.scheduled === true };
 }
+/* The page's folds, filter and search once the host has asked it to show section `key` (the model's showSection, as
+   the notification of what the list archived on its own does for Archived sessions): that section open, and no filter
+   or search left on, since a filter keeps no archived row and a search can keep none of the section's. The agents
+   hidden in the filter menu stay hidden. */
+function showingSection(ui, key) {
+  return { collapsed: Object.assign({}, ui.collapsed, { [key]: false }), filter: filterOf(null), search: '', searchOpen: false };
+}
 /* How many choices are on. */
 function chosenOf(f) { return (f.active ? 1 : 0) + f.statuses.length + f.tabs.length + (f.pinned ? 1 : 0) + (f.scheduled ? 1 : 0); }
 /* What the list says when the filter leaves out every row that the agents shown and the search leave, in Claude Code's
@@ -539,6 +546,8 @@ function noteParts(text) {
   /* Set when a section was last drawn in the held order rather than the model's, so that letting go has something to
      redraw. */
   let held = false;
+  /* The token of the last section shown as the host asked (apply). */
+  let sectionShown = '';
   const still = () => body.matches(':hover') || !!cm || (!!hl && document.hasFocus() && root.contains(document.activeElement));
   function letRowsMove() {
     if (!held || still() || !model) return;
@@ -577,11 +586,23 @@ function noteParts(text) {
       i++;
     }
     for (const [k, se] of sectionEls) if (!keys.has(k)) { se.remove(); sectionEls.delete(k); }
+    /* A section the host asks to be shown (showSection), once this page has it: opened, and scrolled to below. */
+    const ask = model.showSection;
+    const asked = ask && typeof ask.key === 'string' && typeof ask.token === 'string' && ask.token !== sectionShown && sectionEls.has(ask.key) ? ask : null;
+    if (asked) { sectionShown = asked.token; Object.assign(ui, showingSection(ui, asked.key)); keep(); }
     for (const se of [account, ...sectionEls.values()]) se.classList.toggle('sl-open', !ui.collapsed[se.dataset.key]);
     root.classList.toggle('sl-away-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.away && row.unread)));
     root.classList.toggle('sl-pinned-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.pinned && row.unread)));
     filter();
     front();
+    /* Its last row shown, then its header, each brought in with the block nearest: the header ends at the top of the list
+       with as many of the rows as fit under it. */
+    if (asked) {
+      const se = sectionEls.get(asked.key), shownRows = [...se._p.list.children].filter((r) => !r.classList.contains('sl-hidden'));
+      if (shownRows.length) shownRows[shownRows.length - 1].scrollIntoView({ block: 'nearest' });
+      se._p.head.scrollIntoView({ block: 'nearest' });
+      send({ kind: 'sectionShown', token: asked.token });
+    }
     selection = new Set([...selection].filter((k) => rowsOf(k).length));
     paintSelection();
     if (pendingGroupRename) startRenameGroup(pendingGroupRename);

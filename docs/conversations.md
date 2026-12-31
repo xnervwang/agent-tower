@@ -10,7 +10,7 @@ Click **Agent Tower - Conversations** in the activity bar to open the sidebar. L
 
 ### The badge on the icon
 
-The number on the **Agent Tower - Conversations** icon tells you how many conversations in this [project](#what-the-list-shows) are waiting for you. These conversations have a red dot in the list, but a row keeps its green dot if its [work plan](work-plan.md) has a question for you and a turn is still running. Hover over the icon to see the count in words, such as `3 conversations need you`.
+The number on the **Agent Tower - Conversations** icon tells you how many conversations in this [project](#what-the-list-shows) are waiting for you. These conversations have a red dot in the list, but a row keeps its green dot if its [work plan](work-plan.md) has a question for you and a turn is still running. Hover over the icon to see the count in words, such as `3 conversations need you`. The number also counts the scheduled tasks [waiting for your approval](scheduled-tasks-models.md#approve-or-reject-a-models-task), and the words then say so: `3 conversations need you; 1 scheduled task waits for your approval`.
 
 The badge includes conversations from agents you've hidden with the agent filter. [Temporary conversations](temporary-conversations.md) don't count. With `agentTower.sessions.hideBackground` on, background runs, sub-agents and empty conversations don't count either.
 
@@ -358,7 +358,7 @@ Run **Agent Tower: Reopen Closed Conversation** from the view's **...** menu or 
 
 To pin, rename, colour or group conversations, or mark them read or unread, see [Organize conversations](organize-conversations.md).
 
-By default, the list archives a conversation after 14 days without a message. [Archive and delete conversations](archive-and-delete.md) explains which conversations the list skips when archiving, and how to archive or delete one yourself.
+By default, the list archives a conversation after 14 days without a message. When the list archives or deletes conversations on its own, you get a notification; it has a **Show Archived** button if any conversations were archived. [Archive and delete conversations](archive-and-delete.md) explains which conversations the list skips when archiving and how to archive or delete one yourself.
 
 ## Account & usage
 

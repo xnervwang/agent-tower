@@ -142,6 +142,7 @@ module.exports = async ({ eq, tmp }) => {
   const st = store.state(made.id);
   eq([again.approval.state, again.approval.again, 'fingerprint' in again.approval, again.revision, st.status, String(st.pausedReason).split(':')[0]], ['pending', true, false, 1, 'pending', 'script-changed'],
     'a run that found its files changed ran nothing, and the task waits for the approval of the same revision again');
+  eq(again.approval.askedAt, t, 'with the time it started to wait again, which tells this wait from an earlier one of the same revision');
   const re = approve({ command: M.hashOf(again.command), found });
   eq([re.state.status, store.task(made.id).approval.fingerprint.length], ['active', 3], 'approved again, it runs');
   t += 60e3;

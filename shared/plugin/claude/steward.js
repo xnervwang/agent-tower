@@ -29,8 +29,10 @@
  * (src/supervisors/table.js).
  *
  * Each active conversation on the list gets one line, in the list's order and at most MAX_LISTED of them: its state from
- * Claude Code's session records, what its plan has in progress, whether it has background work running, and how many
- * questions it has for the user. The line ends with the model and effort it uses next. Background work is what a window
+ * Claude Code's session records, what its plan has in progress, whether it has background work running, how many
+ * questions it has for the user, and how many of the scheduled tasks it asked for wait for the user's approval
+ * (APPROVALS, agent_states.approvals_waiting(); such a conversation is active too). The line ends with the model and
+ * effort it uses next. Background work is what a window
  * last wrote in WORKING_FILE, used only while that window still runs. The others, and the active ones past MAX_LISTED, are
  * counted in one sentence (unlisted()), which says how to see the whole list. Which are active follows Agent Tower's src/supervisors/service.js isActive() with what
  * this hook can see (active_of()). Then what changed since the steward's previous turn, kept in <steward>.steward-seen in
@@ -155,6 +157,8 @@ const LONG_TAIL_BYTES = 4 << 20;
 const BUSY_WORDS = ['working', 'running a command', 'waiting for the user', 'running'];
 const BUSY_ACTIVITIES = ['working', 'waiting', 'background'];
 const INACTIVE = 'not open, with nothing running, no question for the user and no activity in the last hour';
+// The part of a conversation's line that counts the scheduled tasks it asked for that wait for the user's approval.
+const APPROVALS = "%d scheduled task%s waiting for the user's approval in Agent Tower's Scheduled tasks view";
 // How the sentence that counts what the list leaves out says where to see the whole list: with the relay script, or with
 // the supervise_* tools (steward_table.uses_tools).
 const SEE_ALL = 'run %s --list to see the whole list';
@@ -901,7 +905,8 @@ function message_in(sid, dirs, after) {
  * `ids`, on steward `sid`'s list, that are active, in the order of `ids`, as Agent Tower's src/supervisors/service.js
  * isActive() has it, from what this hook can see: one is active while a window shows it or its agent goes on in the
  * conversation host, while it is at work, waiting for the user or running background work, while its plan asks the
- * user a question, for ACTIVE_MS after it joined the list, and for ACTIVE_MS after its last activity. That is, for a
+ * user a question, for ACTIVE_MS after it joined the list, and for ACTIVE_MS after its last activity; and, beyond what
+ * isActive() looks at, while a scheduled task it asked for waits for the user's approval. That is, for a
  * Claude Code conversation, the last change of state of its running process (`times`, from states()) or, later, the
  * last message in its transcript (message_at()), and for another agent's, the latest a window's attention file gives.
  * `now` maps a key to its words (states(), and agent_states.words() for another agent's), `found` is
@@ -920,6 +925,7 @@ function active_of(table, sid, ids, now, directory, ...rest) {
   const hosted = agent_states.hosted();
   const listed = ids.some((m) => steward_table.is_other(m)) ? agent_states.windows_of() : {};
   const running = background(directory);
+  const waiting = agent_states.approvals_waiting();
   const where = given.where;
   let dirs = null;
   let names = null;
@@ -930,7 +936,7 @@ function active_of(table, sid, ids, now, directory, ...rest) {
     const other = steward_table.is_other(m);
     const seen = or(get(listed, m), {});
     const last = other ? get(seen, 'lastActiveAt', 0) : get(times, m, 0);
-    if (clock - numeric(or(get(since, m), 0)) < ACTIVE_MS || contains(hosted, m) || clock - numeric(last) < ACTIVE_MS) out.push(m);
+    if (clock - numeric(or(get(since, m), 0)) < ACTIVE_MS || contains(hosted, m) || clock - numeric(last) < ACTIVE_MS || get(waiting, m, 0) > 0) out.push(m);
     else if (other ? get(seen, 'here') === true : steward_table.shown(windows, m)) out.push(m);
     else if (other ? BUSY_ACTIVITIES.includes(get(or(get(found, m), {}), 'activity')) : BUSY_WORDS.includes(get(now, m)) || running.has(m)) out.push(m);
     else {
@@ -1133,6 +1139,7 @@ function lines_of(ids, names, now, directory, ...rest) {
   const { joined, models, claude, idle } = given;
   const lines = [];
   const running = background(directory);
+  const waiting = agent_states.approvals_waiting();
   const paths = or(given.paths, {});
   const roles = or(given.roles, {});
   for (const m of ids) {
@@ -1146,6 +1153,8 @@ function lines_of(ids, names, now, directory, ...rest) {
     if (running.has(m)) parts.push('background work running');
     if (doing.length) parts.push(`doing: ${doing.join(' / ')}`);
     if (questions) parts.push(`${questions} question${questions === 1 ? '' : 's'} for the user`);
+    const tasks = get(waiting, m, 0);
+    if (tasks) parts.push(fmt(APPROVALS, tasks, tasks === 1 ? '' : 's'));
     if (contains(joined, m)) parts.push(JOINED);
     if (contains(idle, m)) parts.push(IDLE_PART);
     const where = other ? `${m}, ${steward_table.label_of(m)}` : m;
