@@ -21,6 +21,16 @@ const pageFiles = require('../../src/ui/page-files');
 const chatText = require('../ui/page-text');
 
 const settle = () => new Promise((r) => setTimeout(r, 30));
+/* Waits until f() gives something, at most `ms`: what the host answers comes after it reads files and runs other work
+   in turn, which a loaded machine stretches well past settle(). */
+const until = async (f, ms = 10000) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = f();
+    if (v || Date.now() > end) return v;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+};
 class Emitter {
   constructor() { this.fns = new Set(); this.event = (fn) => { this.fns.add(fn); return { dispose: () => this.fns.delete(fn) }; }; }
   fire(v) { for (const fn of [...this.fns]) fn(v); }
@@ -58,7 +68,7 @@ test('a message from the home page takes its pictures to the conversation it sta
     await settle();
     h.say({ type: 'start', text: 'Look', images: [PIC, { mediaType: 'text/html', data: 'AAAA', name: 'x.html' }, ...Array.from({ length: 9 }, () => PIC)] });
     h.say({ type: 'start', text: 'Plain' });
-    await settle();
+    await until(() => h.started.length === 2);
     assert.equal(h.started[0].text, 'Look');
     assert.equal(h.started[0].images.length, 8, 'no more than a conversation\'s page sends');
     assert.deepEqual(h.started[0].images[0], PIC);
@@ -81,7 +91,7 @@ test('Attach file reads the images and the PDF and text files picked in VS Code\
   const h = make({ picked: [png, empty, md, pdf, bin, none] });
   await settle();
   h.say({ type: 'homeAttachPick' });
-  await settle();
+  await until(() => h.posts.find((m) => m.type === 'homeAttachPicked'));
   assert.deepEqual(h.dialogs[0], { canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' }, 'the dialog of a Claude Code or OpenCode page\'s Attach file');
   assert.deepEqual(h.posts.find((m) => m.type === 'homeAttachPicked'), { type: 'homeAttachPicked', images: [{ name: 'shot.png', dataUrl: 'data:image/png;base64,iVBORw==' }],
     documents: [{ kind: 'text', name: 'notes.md', size: 8, data: Buffer.from('# notes\n').toString('base64') }, { kind: 'pdf', name: 'spec.pdf', size: 9, data: Buffer.from('%PDF-1.4\n').toString('base64') }],
@@ -90,7 +100,7 @@ test('Attach file reads the images and the PDF and text files picked in VS Code\
   const cx = make({ info: { modes: MODES, mode: 'ask', title: 'q', learn: '' }, picked: [png, empty, md] });
   await settle();
   cx.say({ type: 'homePick' });
-  await settle();
+  await until(() => cx.posts.find((m) => m.type === 'homePicked'));
   assert.deepEqual(cx.posts.find((m) => m.type === 'homePicked'), { type: 'homePicked', items: [{ path: empty, name: 'empty.png' }, { path: md, name: 'notes.md' }],
     images: [{ name: 'shot.png', dataUrl: 'data:image/png;base64,iVBORw==' }] }, 'as a Codex page\'s Files and folders: the image a picture, the rest as files in their order');
   cx.s.dispose();
@@ -105,24 +115,25 @@ test('files dragged from VS Code\'s Explorer are @ references on another agent\'
   const h = make();
   await settle();
   h.say({ type: 'homeDropFiles', paths: [png, md, 'relative.png', 7, png] });
-  await settle();
+  const refsSaid = () => h.posts.filter((m) => m.type === 'homeRefs').length;
+  await until(() => refsSaid() === 1);
   const ref = (p, token) => ({ path: p, name: path.basename(p), rel: token.slice(1).replace(/\/$/, ''), token });
   assert.deepEqual(h.posts.find((m) => m.type === 'homeRefs'), { type: 'homeRefs', refs: [ref(png, `@${png}`), ref(md, `@${md}`)], note: '' },
     'each file an @ reference, a path that is not absolute dropped, one given twice taken once');
   assert.equal(h.posts.some((m) => m.type === 'homeAttachPicked'), false, 'none named as left out for its type');
   h.say({ type: 'homeDropFiles', paths: [sub, gone] });
-  await settle();
+  await until(() => refsSaid() === 2);
   assert.deepEqual(h.posts.filter((m) => m.type === 'homeRefs').pop(), { type: 'homeRefs', refs: [{ path: sub, name: 'src', rel: sub, token: `@${sub}/` }],
     note: `This path is not on this machine, so it was not added: ${gone}.` }, 'a folder as @<folder>/, a path not on this machine named in the note');
   h.say({ type: 'homeDropFiles', paths: Array.from({ length: 52 }, (_, i) => path.join(dir, `missing-${i}.txt`)) });
-  await settle();
+  await until(() => refsSaid() === 3);
   assert.match(h.posts.filter((m) => m.type === 'homeRefs').pop().note, /^50 paths are not on this machine, so they were not added: .* and 47 more\. Only the first 50 were looked at; 2 more were not added\.$/);
   assert.equal(h.dialogs.length, 0, 'no dialog opens');
   h.s.dispose();
   const cx = make({ info: { modes: MODES, mode: 'ask', title: 'q', learn: '' } });
   await settle();
   cx.say({ type: 'homeDropFiles', paths: [png, md] });
-  await settle();
+  await until(() => cx.posts.find((m) => m.type === 'homePicked'));
   assert.deepEqual(cx.posts.find((m) => m.type === 'homePicked'), { type: 'homePicked', items: [{ path: md, name: 'notes.md' }], images: [{ name: 'drop.png', dataUrl: 'data:image/png;base64,iVBORw==' }] });
   cx.s.dispose();
 });
@@ -177,7 +188,7 @@ test('a message from another agent\'s home page takes its files and the @ refere
   await settle();
   const TXT = { kind: 'text', name: 'report.txt', mediaType: 'text/plain', data: 'aGk=' };
   h.say({ type: 'start', text: 'Read @notes.md', refs: [{ path: '/w/notes.md', name: 'notes.md' }, { path: 'relative.md' }, 7], documents: [TXT, { kind: 'zip', name: 'x.zip', data: 'aGk=' }, { kind: 'pdf', name: 'bad.pdf', data: '***' }] });
-  await settle();
+  await until(() => h.started.length === 1);
   assert.deepEqual(h.started[0], { text: 'Read @notes.md', files: ['/w/notes.md'], documents: [{ ...TXT, size: 2 }] }, 'an absolute path once, and only files of a kind a message carries');
   h.s.dispose();
 });
@@ -198,7 +209,7 @@ test('the conversation the home page starts is sent its files with the first mes
   await settle();
   h.openNow('c-1');
   await run;
-  await settle();
+  await until(() => h.told.length === 1);
   assert.deepEqual(h.delivered, [['c-1', 'Read it', { documents: [{ kind: 'text', name: 'report.txt', mediaType: 'text/plain', data: 'aGk=' }] }]]);
   assert.deepEqual(h.told, [['c-1', { type: 'attachPicked', refused: { unsupported: ['blob.bin'] } }]], 'the file of a kind it does not take is named to its page');
   h.c.dispose();
@@ -232,7 +243,7 @@ test('the conversation the home page starts is sent its pictures with the first 
   await settle();
   blind.openNow('c-1');
   await run3;
-  await settle();
+  await until(() => blind.told.length === 1);
   assert.deepEqual(blind.delivered, [['c-1', 'Hi']], 'the message goes without them where the conversation takes no images');
   assert.deepEqual(blind.told, [['c-1', { type: 'attachPicked', images: [{ name: 'Sketch.png', dataUrl: `data:image/png;base64,${PIC.data}` }] }]],
     'and they go to its page as images picked, which says why in its own words');
