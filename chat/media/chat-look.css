@@ -127,9 +127,11 @@ body[data-off~="contextMeter"] #ring {
 body[data-off~="lowContextOutline"] .ring.low {
   outline: none;
 }
-/* agentTower.chat.userMessageEdge: a plain outlined box, its left side as wide as the others. */
-body[data-off~="userMessageEdge"] .msg.user,
-body[data-off~="userMessageEdge"] #pinned {
+/* agentTower.chat.userMessageEdge: a plain outlined box, its left side as wide as the others. The setting is about
+   your own messages, so it leaves another conversation's message (.peer) its sender's bar, in the log and pinned; the
+   :where() keeps these rules no more specific than a supervisor's purple below. */
+body[data-off~="userMessageEdge"] .msg.user:where(:not(.peer)),
+body[data-off~="userMessageEdge"] #pinned:where(:not(.peer)) {
   --own-bar: color-mix(in srgb, var(--own) 28%, transparent);
   --own-bg: var(--vscode-input-background, var(--page-bg));
 }
@@ -144,8 +146,8 @@ body.vscode-light .msg.user.supervisor,
 body.vscode-light #pinned.supervisor {
   --own-bar: #7c3aed;
 }
-/* A supervisor's message keeps its purple bar. */
-body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
+/* A supervisor's message keeps its purple bar, and another conversation's its sender's. */
+body[data-off~="userMessageEdge"] .msg.user:not(.supervisor, .peer) .user-box {
   border-left-width: 1px;
   padding-left: 10px;
 }
@@ -164,11 +166,11 @@ body .msg.user .user-box {
 body .msg.user .user-box:where(*) {
   padding: 7px 11px 7px 8px;
 }
-body[data-off~="userMessageEdge"] .msg.user,
-body[data-off~="userMessageEdge"] #pinned {
+body[data-off~="userMessageEdge"] .msg.user:where(:not(.peer)),
+body[data-off~="userMessageEdge"] #pinned:where(:not(.peer)) {
   --own-bg: var(--at-fill);
 }
-body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
+body[data-off~="userMessageEdge"] .msg.user:not(.supervisor, .peer) .user-box {
   border-left-width: 0;
   padding-left: 12px;
 }
@@ -176,7 +178,7 @@ body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
 body.vscode-high-contrast .msg.user .user-box {
   border-width: 1px 1px 1px 3px;
 }
-body.vscode-high-contrast[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
+body.vscode-high-contrast[data-off~="userMessageEdge"] .msg.user:not(.supervisor, .peer) .user-box {
   border-left-width: 1px;
 }
 

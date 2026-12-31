@@ -15,13 +15,13 @@ body[data-look="panel"] #pinned {
 /* How far the pin stands in from the log's left edge and from the scrollbar's left edge, as claude-row-look.css places
    it, in the width of the log's part of the page (#middle spans the page, so 100vw is its width there and in the
    strip below); and the width of its bar at the left, 1px where agentTower.chat.userMessageEdge is off on a message of
-   yours (claude-own-message.css, chat.css). */
+   yours (claude-own-message.css, chat.css); a supervisor's message and another conversation's keep 3px. */
 body[data-look="panel"] #pinned {
   --pin-l: max(var(--chat-edge), calc((100vw - var(--dock)) / 2));
   --pin-r: calc(max(var(--chat-edge), calc((100vw - var(--dock)) / 2), var(--rail-room)) - var(--sb, 0px));
   --pin-bl: 3px;
 }
-body[data-look="panel"][data-off~="userMessageEdge"] #pinned:not(.supervisor) {
+body[data-look="panel"][data-off~="userMessageEdge"] #pinned:not(.supervisor, .peer) {
   --pin-bl: 1px;
 }
 /* The page's background from the log's top down to 2px under the pin, across the whole log from its left edge to the

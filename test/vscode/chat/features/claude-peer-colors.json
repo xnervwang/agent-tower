@@ -1,16 +1,19 @@
 {
   "id": "claude-peer-colors",
-  "what": "The round marks of other conversations' senders: the first letter of the sender's name in white on a colour of a fixed palette, taken in turn by each sender in the order it first speaks in the conversation, the same sender always the same colour, the order kept for the conversation on the whole machine; a supervisor's message keeps its purple; after the window reloads the conversation drawn again from its transcript, and after a second reload, the same; in a dark and a light theme; a long conversation whose page draws its latest turns first keeps its senders' colours after a reload, and Show older messages leaves them as they are while a sender first drawn there takes the next colour",
+  "what": "The round marks of other conversations' senders: the first letter of the sender's name in white on a colour of a fixed palette, taken in turn by each sender in the order it first speaks in the conversation, the same sender always the same colour, the order kept for the conversation on the whole machine; a supervisor's message keeps its purple; after the window reloads the conversation drawn again from its transcript, and after a second reload, the same; in a dark and a light theme; a long conversation whose page draws its latest turns first keeps its senders' colours after a reload, and Show older messages leaves them as they are while a sender first drawn there takes the next colour; with agentTower.chat.userMessageEdge off another conversation's message keeps its sender's bar in the log and pinned over the top of the log, as with the setting on, and a supervisor's its purple one, in a dark, a light and a high contrast theme",
   "steps": [
     "claude-peer-colors"
   ],
   "looks": [
     "claude-peer-colors-01-dark",
-    "claude-peer-colors-02-light"
+    "claude-peer-colors-02-light",
+    "claude-peer-colors-03-pin-edge-off-dark",
+    "claude-peer-colors-04-pin-edge-off-light"
   ],
   "settings": [
     "agentTower.chat.claude.channels",
-    "agentTower.chat.runInBackground"
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.userMessageEdge"
   ],
   "commands": [
     "agentTower.chat.newClaudeConversation"
