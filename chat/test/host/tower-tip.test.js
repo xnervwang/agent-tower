@@ -61,7 +61,7 @@ test('the tips of a feature that is off are left out', () => {
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.runInBackground': false } }), ['scheduled', 'background', 'background-held', 'all-runs', 'temporary-runs', 'run-closed', 'scheduled-filter', 'scheduled-number', 'model-delete', 'model-target', 'scheduled-command', 'command-wake', 'command-wake-new', 'model-command', 'model-expiry', 'scheduled-fold', 'resume-stopped-turns']);
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.scheduledNewConversations': false } }), ['temporary-runs', 'command-wake-new'], 'no new conversations for scheduled tasks, so no temporary ones and none a command wakes');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.scheduledCommands': false } }), ['scheduled-command', 'command-wake', 'command-wake-new', 'model-command'], 'no command tasks, so no tip about them');
-  assert.deepEqual(skipOf({ set: { 'agentTower.sessions.newConversationAgents': { claude: true, codex: true, antigravity: false, opencode: true } } }), ['antigravity', 'antigravity-delete'],
+  assert.deepEqual(skipOf({ set: { 'agentTower.sessions.newConversationAgents': { claude: true, codex: true, antigravity: false, opencode: true } } }), ['antigravity', 'antigravity-delete', 'antigravity-usage'],
     'Antigravity turned off for new conversations');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'off' } }), ['editor-graph', 'temporary-button'], 'no buttons in the editors\' title bar');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.tabBarButton': 'sidebar' } }), [], 'the buttons are there with the sidebar setting too');

@@ -37,8 +37,8 @@
  *              '' when none is known for it (both the conversation host's, src/engines/contract.js; without them a
  *              start reads those of where it is made, and the log does not say whose they are); now() and log(line);
  *              typedByUser(text), whether a message counts as the user's for lastUserAt (each does when not given);
- *              and ownsSaved(id), whether the agent keeps a conversation of that id where owns() can see it without
- *              asking the agent (none when not given)
+ *              ownsSaved(id), whether the agent keeps a conversation of that id where owns() can see it without
+ *              asking the agent (none when not given); and turnOver(id), told when a turn of conversation `id` is over
  *
  * In the conversation host each window has its own channels and environment, and one process runs the conversations of
  * every window. A start made for a conversation reads those of its window (hooks.inConversation): for its message, for
@@ -694,6 +694,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       save();
       const ev = { type: 'pending', items: [] };
       for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
+      if (typeof hooks.turnOver === 'function') { try { hooks.turnOver(id); } catch (e) { log(`turnOver(${id}) failed: ${(e && e.message) || e}`); } }
     }
     function setStatus(status, tool, kind) {
       const waitingTool = status === 'waiting' ? (tool || h.waitingTool) : '';
