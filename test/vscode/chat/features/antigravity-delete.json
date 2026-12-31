@@ -9,8 +9,7 @@
     "antigravity-delete-02-old-dark"
   ],
   "settings": [
-    "agentTower.chat.antigravity.channels",
-    "agentTower.sessions.deleteAfterDays"
+    "agentTower.chat.antigravity.channels"
   ],
   "commands": [
     "agentTower.chat.newAntigravityConversation"
