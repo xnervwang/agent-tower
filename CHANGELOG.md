@@ -6,6 +6,10 @@
 
 - When VS Code keeps a drag of files from a chat page, the notification now says `Start dragging, then hold Shift to drop files into <agent>`. In Finder, holding Shift before you press the mouse button changes a selection of several files, so only some of them reach the page: [**Attaching files**](docs/chat.md#attaching-files).
 
+### Fixes
+
+- On any chat page or in the message box under **Chats**, Agent Tower now attaches a smaller copy when you paste, drop or pick a PNG, JPG, GIF or WebP image over 5 MB. Previously, it left the image out with the note `<name> is larger than 5 MB and was not added.` See [**Attaching files**](docs/chat.md#attaching-files).
+
 ## 2.29.0 - 2026-12-30
 
 ### New
