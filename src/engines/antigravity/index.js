@@ -54,9 +54,11 @@ function createEngine(ctx = {}) {
     /* The engine's own calls a window reaches through the conversation host (src/engines/contract.js): Show Status's
        lines about agy (src/engine-status.js), Show MCP Servers' `agy mcp list` (chat/src/host/mcp-servers.js), Sign In
        to an Agent's `agy login --status` (chat/src/host/sign-in.js), a page's Restart now while agy waits to start
-       again with new channels (chat/src/host/engine-restart.js), and why agy cannot delete a conversation here, for the
-       session list's Delete and temporary conversations (deleteRefusal(), chat/src/host/engine-source.js). */
-    remoteCalls: ['statusRows', 'mcpListing', 'signedIn', 'restartNow', 'deleteRefusal'],
+       again with new channels (chat/src/host/engine-restart.js), why agy cannot delete a conversation here, for the
+       session list's Delete and temporary conversations (deleteRefusal(), chat/src/host/engine-source.js), and whether
+       agy keeps the work plan plugin off until its hooks are reviewed (pluginReview(),
+       chat/src/host/antigravity-work-plan.js). */
+    remoteCalls: ['statusRows', 'mcpListing', 'signedIn', 'restartNow', 'deleteRefusal', 'pluginReview'],
     loginArgs: ['acp', '--login'],
     program: async () => {
       try { const found = ag.programFound(); return (found && found.path) || ''; } catch (_) { return ''; }

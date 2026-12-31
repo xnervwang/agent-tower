@@ -66,7 +66,14 @@
  *            for the plugin, null without one; `why` is 'current', 'not installed', 'not ours', 'files differ' (a copy
  *            fitted to Python too) or 'launcher differs' (that last only when `launcher` is given).
  *   held({ home })
- *            { ours, loaded }, as status() gives them, without reading this build's files of the plugin.
+ *            { ours, loaded }, as status() gives them, without reading this build's files of the plugin; `loaded`
+ *            false too while REVIEW_MARKER is in the plans folder.
+ *   awaitingReview(home), setAwaitingReview(home, info)
+ *            REVIEW_MARKER, which a window leaves in the plans folder while agy reports Agent Tower's copy off though
+ *            neither Agent Tower nor config.json turned it off: from agy 1.6.2 on, agy keeps a plugin with hooks off
+ *            until the user reviews its hooks (Antigravity's CLI changelog, 1.6.2), and nothing here can see how agy
+ *            records that review. awaitingReview() gives what it records ({ since, version }) or null;
+ *            setAwaitingReview() writes `info`, or removes it for null, and returns whether that changed anything.
  *   setLoaded({ home, enabled })
  *            { enabled }, or with `skipped` ('not installed', 'foreign') when there is no copy of ours to write in.
  *   uninstall({ home })
@@ -95,6 +102,7 @@ const PLUGIN = 'agent-work-plan';
 const DATA_DIR = 'agent-work-plan-agent-tower';
 const SOURCE = path.join(__dirname, '..', '..', '..', 'chat', 'antigravity-plugin', PLUGIN);
 const MARKER = '.agent-tower-plugin.json';
+const REVIEW_MARKER = 'awaiting-review-in-agy.json';
 /* The program the plugin's own hooks.json and mcp_config.json name, which fitCopy() puts the launcher in place of. */
 const SHIPPED = 'node';
 const RUNTIME = 'node';
@@ -364,7 +372,24 @@ function status({ home, source = SOURCE, launcher } = {}) {
 function held({ home } = {}) {
   const dir = pluginDir(home);
   const ours = fs.existsSync(dir) && !!markerOf(dir);
-  return { ours, loaded: ours && loadedIn(home) };
+  return { ours, loaded: ours && loadedIn(home) && !awaitingReview(home) };
+}
+
+function awaitingReview(home) {
+  const m = readJson(path.join(planDir(home), REVIEW_MARKER));
+  return m ? { since: Number(m.since) || 0, version: typeof m.version === 'string' ? m.version : '' } : null;
+}
+function setAwaitingReview(home, info) {
+  const file = path.join(planDir(home), REVIEW_MARKER);
+  if (!info) {
+    if (!fs.existsSync(file)) return false;
+    fs.rmSync(file, { force: true });
+    return true;
+  }
+  if (awaitingReview(home)) return false;
+  fs.mkdirSync(planDir(home), { recursive: true });
+  writeAtomic(file, `${JSON.stringify({ since: Number(info.since) || Date.now(), version: String(info.version || '') })}\n`);
+  return true;
 }
 
 function setLoaded({ home, enabled } = {}) {
@@ -402,6 +427,7 @@ const writeSettings = (home, values, { marker = '' } = {}) => hookSettings.write
 const writeClientZone = (home, zone) => hookSettings.writeClientZone(planDir(home), zone);
 
 module.exports = {
-  PLUGIN, DATA_DIR, SOURCE, MARKER, RUNTIME, homeIn, programHome, pluginDir, planDir, configFile, pluginVersion, sourceDigest, fitOf, fitCopy,
-  legacyPy, settleLegacy, configEntry, install, status, held, setLoaded, uninstall, writeSettings, writeClientZone, builtBy, ownBuild,
+  PLUGIN, DATA_DIR, SOURCE, MARKER, REVIEW_MARKER, RUNTIME, homeIn, programHome, pluginDir, planDir, configFile, pluginVersion, sourceDigest, fitOf, fitCopy,
+  legacyPy, settleLegacy, configEntry, install, status, held, awaitingReview, setAwaitingReview, setLoaded, uninstall, writeSettings, writeClientZone,
+  builtBy, ownBuild,
 };

@@ -62,6 +62,11 @@
  *                              { signedIn, command, failed }, whether the program is signed in on the channel of that
  *                              name, which Sign In to an Agent asks before it runs loginArgs (chat/src/host/sign-in.js):
  *                              signed in, no terminal opens unless the user picks Sign In Again
+ *   pluginReview(name)         optional (Antigravity, among its remoteCalls; chat/src/antigravity/index.js): Promise of
+ *                              { applies, version, listed, enabled, path, command, failed }, whether agy 1.6.2 or later
+ *                              loads that plugin on the first channel, as `agy plugin list --json` says; the window's
+ *                              work plan asks it to tell when agy keeps the work plan plugin off until the user
+ *                              reviews its hooks (chat/src/host/antigravity-work-plan.js)
  *   program()                  Promise of the program path used when a channel names none (found on PATH, or inside
  *                              the program's own VS Code extension), or '' when there is none. Codex's is the one its
  *                              VS Code extension ships, which its panel runs, and the first codex on PATH only when no

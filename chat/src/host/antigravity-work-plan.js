@@ -32,9 +32,23 @@
  *                 Custom, with Switch to Custom (tokenMode.warnOutsideCustom). The work plan's and the brief's, which every
  *                 agent of the chat pages shares, are src/host/work-plan.js's to tell about.
  *
+ * From agy 1.6.2 on, agy keeps a plugin with hooks off until the user reviews its hooks in agy's /plugin (Antigravity's
+ * CLI changelog, 1.6.2). Where agy records that review, and which ways of installing a plugin it holds for one, are not
+ * documented, so nothing here writes a review for the user: the window asks agy instead (checkReview(): the engine's
+ * pluginReview(), `agy plugin list --json` on the first channel), once after each pass, when the row above the plan or
+ * planOn(true) is first read with the engine there, and again at most every reviewEveryMs while the plugin awaits a
+ * review. While agy lists this copy as not enabled though Agent Tower's
+ * files and config.json load it, the plugin counts as awaiting review: plugin.js setAwaitingReview() leaves its marker
+ * beside the plans, which the conversation host reads too (plugin.js held()), planOn(true) is false, the row above an
+ * Antigravity conversation's plan (planNotice(), docs/protocol.md) says how to review it, and once in the window a
+ * warning says so, with Open Antigravity CLI, which runs agy on the first channel in a terminal and looks again when
+ * that terminal closes. Once agy lists it as enabled, or the plugin is off for a reason of its own, the marker goes.
+ *
  * deps: vscode, storage (this extension's global storage folder: the marker in config.json), log(line), zone() (the
- * reader's time zone); for tests env, userHome, platform, launcher (the launcher's path, the one in userHome by default),
- * agy (plugin.js install's), everyMs (how long planOn(true) keeps what it found of the plugin).
+ * reader's time zone), engine() (the Antigravity engine as the window sees it, with pluginReview(), or null before
+ * the engines are made), engines() (the window's engines, for the first channel and the program of Antigravity's); for
+ * tests env, userHome, platform, launcher (the launcher's path, the one in userHome by default), agy (plugin.js
+ * install's), everyMs (how long planOn(true) keeps what it found of the plugin), reviewEveryMs (REVIEW_EVERY_MS), now.
  */
 const fs = require('fs');
 const os = require('os');
@@ -44,18 +58,35 @@ const plugin = require('../../../src/engines/antigravity/plugin');
 const planOnState = require('../../../src/antigravity-plan-on');
 const planOffer = require('./plan-offer');
 const nodeLauncher = require('../../../src/node-launcher');
+const noticeTime = require('../../../src/notice-time');
+const { launchOf } = require('../../../src/engines/channels');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
   timeZone: 'agentTower.chat.tellAntigravityYourTimeZone' });
 const OWN_SWITCHES = Object.freeze([KEYS.timeZone]);
 const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
+/* How often agy is asked again whether it loads the plugin, as the row above the plan is read. */
+const REVIEW_EVERY_MS = 60000;
+const OPEN_AGY = 'Open Antigravity CLI';
+const REVIEW_STEPS = 'In a terminal, run agy, type /plugin, open the Installed tab, select agent-work-plan, press Space, '
+  + 'read the commands its hooks run and press y. In the Antigravity app: Plugins, Installed, the ⋮ beside agent-work-plan, Enable.';
+const REVIEW_NOTICE = Object.freeze({
+  title: 'Antigravity keeps the work plan plugin off',
+  description: "Review its hooks in agy's /plugin to turn it on",
+  detail: 'Antigravity CLI 1.6.2 and later keep a plugin with hooks off until you review the commands its hooks run, and agy '
+    + "lists Agent Tower's work plan plugin as off, though neither Agent Tower nor Antigravity's settings turned it off. "
+    + `Until you review it, nothing writes the work plans of Antigravity conversations. ${REVIEW_STEPS}`,
+  command: '', arguments: [] });
+const REVIEW_WARNING = "Antigravity keeps the work plan plugin off until you review its hooks, so Antigravity conversations get no work plan. "
+  + REVIEW_STEPS;
 /* A build as the copy's marker gives it (plugin.js builtBy), for the log. */
 const buildText = (b) => [b && b.version ? b.version : 'no version', b && b.installed ? `installed ${new Date(b.installed).toISOString()}` : 'not installed by VS Code',
   ...(b && b.id ? [`build ${b.id}`] : [])].join(', ');
 
 function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () => '', env = process.env, userHome = os.homedir(),
-  platform = process.platform, launcher = nodeLauncher.launcherPath({ home: userHome, platform }), agy, everyMs } = {}) {
+  platform = process.platform, launcher = nodeLauncher.launcherPath({ home: userHome, platform }), agy, everyMs, engine = () => null, engines = () => [],
+  reviewEveryMs = REVIEW_EVERY_MS, now = Date.now } = {}) {
   const subs = [];
   const home = plugin.homeIn(env, userHome);
   const state = planOnState.createAntigravityPlanOn({ home: () => home, ...(everyMs !== undefined ? { everyMs } : {}) });
@@ -133,9 +164,84 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
       writeZone(zone());
       state.again();
       changed.fire();
+      lookDue = true;
+      checkReview(false).catch(() => {});
       return r;
     })().catch((e) => { log(`Antigravity work plan: ${(e && e.message) || e}`); return null; }).finally(() => { running = null; });
     return running;
+  }
+
+  /* Whether agy keeps this copy off for a review of its hooks, as the last look found it (or the marker another window
+     left, before this one has looked); whether a look is due (none has been made since the window started or since the
+     last pass); when the last look was; the look running now; and whether the warning was shown in this window. */
+  let awaiting = !!plugin.awaitingReview(home);
+  let lookDue = true;
+  let lookedAt = -Infinity;
+  let looking = null;
+  let warned = false;
+  let disposed = false;
+  /* Runs agy on the first channel in a terminal of this window, for the user to review the plugin there; looks again
+     once that terminal closes. */
+  async function openAgy() {
+    let e = null;
+    try { e = (engines() || []).find((x) => x && x.id === 'antigravity') || null; } catch (_) { e = null; }
+    const channels = e && typeof e.channels === 'function' ? e.channels() || [] : [];
+    const l = channels.length ? launchOf(channels[0], { program: await e.program(), args: [], baseEnv: {} }) : null;
+    if (!l) { log('Antigravity work plan: no agy to open for the review'); return false; }
+    const t = vscode.window.createTerminal({ name: 'Antigravity: review plugins', shellPath: l.command, shellArgs: l.args, env: l.env });
+    t.show(false);
+    if (typeof vscode.window.onDidCloseTerminal === 'function') {
+      const sub = vscode.window.onDidCloseTerminal((closed) => {
+        if (closed !== t) return;
+        sub.dispose();
+        checkReview(true).catch(() => {});
+      });
+      subs.push(sub);
+    }
+    log(`Antigravity work plan: opened ${l.command} ${l.args.join(' ')} in a terminal for the review of the plugin`);
+    return true;
+  }
+  function noteAwaiting(on, version) {
+    try { plugin.setAwaitingReview(home, on ? { since: now(), version } : null); } catch (e) { log(`Antigravity work plan: ${(e && e.message) || e}`); }
+    state.again();
+    if (on === awaiting) return;
+    awaiting = on;
+    log(on ? `Antigravity work plan: agy ${version} lists the plugin as off though nothing here turned it off, so it waits for a review of its hooks in agy's /plugin`
+      : 'Antigravity work plan: agy loads the plugin');
+    if (!disposed) changed.fire();
+    if (on && !warned && !disposed) {
+      warned = true;
+      Promise.resolve(noticeTime.warning(vscode, REVIEW_WARNING, OPEN_AGY)).then((pick) => (pick === OPEN_AGY ? openAgy() : undefined))
+        .catch((e) => log(`Antigravity work plan: ${(e && e.message) || e}`));
+    }
+  }
+  /* Asks agy whether it loads this copy (the engine's pluginReview) when `force`d, when a look is due, or while the
+     plugin awaits a review and the last look was reviewEveryMs ago or more, so that the row goes soon after the user
+     reviews it; otherwise agy is not run again. Resolves whether the plugin awaits a review. Only a copy Agent Tower's
+     files and config.json load, while the work plan runs, is asked about; with no engine to ask, or when agy could not
+     answer, what was known stays. */
+  function checkReview(force = true) {
+    if (looking) return looking;
+    if (!force && !lookDue && !(awaiting && now() - lookedAt >= reviewEveryMs)) return Promise.resolve(awaiting);
+    looking = (async () => {
+      const v = values();
+      const s = plugin.status({ home });
+      if (!trusted() || !v.enabled || v.unloaded || !s.ours || !s.loaded) { lookedAt = now(); lookDue = false; noteAwaiting(false, ''); return awaiting; }
+      let e = null;
+      try { e = engine(); } catch (_) { e = null; }
+      if (!e || typeof e.pluginReview !== 'function') return awaiting;
+      let r;
+      try { r = await e.pluginReview(plugin.PLUGIN); } catch (err) { tellOnce(`review ${(err && err.message) || err}`, `Antigravity work plan: whether agy loads the plugin could not be read: ${(err && err.message) || err}`); return awaiting; }
+      lookedAt = now();
+      lookDue = false;
+      if (!r || !r.applies) { noteAwaiting(false, ''); return awaiting; }
+      if (r.failed) { tellOnce(`review ${r.failed}`, `Antigravity work plan: ${r.command || 'agy plugin list --json'} ${r.failed}`); return awaiting; }
+      const norm = (p) => { const x = path.resolve(p); return platform === 'win32' ? x.toLowerCase() : x; };
+      const here = !r.path || norm(r.path) === norm(plugin.pluginDir(home));
+      noteAwaiting(!!r.listed && r.enabled === false && here, r.version || '');
+      return awaiting;
+    })().finally(() => { looking = null; });
+    return looking;
   }
 
   async function start() {
@@ -165,14 +271,24 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
     planOn: (full = false) => {
       const v = values();
       if (!state.on(v)) return false;
-      return !full || (trusted() && state.loaded());
+      if (!full) return true;
+      if (started) checkReview(false).catch(() => {});
+      return trusted() && state.loaded();
     },
+    /* The row above an Antigravity conversation's plan: how to review the plugin while agy keeps it off for that, or
+       null. */
+    planNotice: () => {
+      if (started) checkReview(false).catch(() => {});
+      return trusted() && awaiting ? { ...REVIEW_NOTICE } : null;
+    },
+    checkReview: () => checkReview(true),
     again: () => state.again(),
     onDidChange: changed.event,
     dispose() {
+      disposed = true;
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
     },
   };
 }
 
-module.exports = { createAntigravityWorkPlan, KEYS, OWN_SWITCHES, UNLOADED_MARKER };
+module.exports = { createAntigravityWorkPlan, KEYS, OWN_SWITCHES, UNLOADED_MARKER, REVIEW_EVERY_MS };

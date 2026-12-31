@@ -17,6 +17,9 @@
  *        deletes nothing and says why, in a light theme and in a dark one; archived, its hover says it is not deleted
  *        automatically and why, with no countdown
  *   AD4  back on agy 1.5.32: Delete... deletes that one too
+ *   AD5  agy 1.6.7, which leaves a conversation its summary database still marks active, and whose agy acp keeps the
+ *        mark a while after the tab closes (FAKE_AGY_RELEASE_MS): Delete... right after closing one deletes it all the
+ *        same, once agy shows it idle, and says no error
  * The channel, the New bar's agent, the theme, the tabs and the notifications are put back.
  */
 const fs = require('fs');
@@ -26,6 +29,7 @@ const sessionList = require('./session-list');
 
 const SOURCE = 'antigravity';
 const OLD = '1.5.18';
+const NEW = '1.6.7';
 const WHY = `Antigravity CLI ${OLD} cannot delete conversations; update it to 1.5.19 or later`;
 const TOAST = '.notifications-toasts .notification-toast';
 const THEMES = { light: 'Default Light Modern', dark: 'Default Dark Modern' };
@@ -47,9 +51,9 @@ async function run(t) {
   const fileOf = (id) => path.join(data, 'conversations', `${id}.db`);
   const kept = () => { try { return Object.keys(JSON.parse(fs.readFileSync(state, 'utf8'))); } catch (_) { return []; } };
   const gone = (id) => !kept().includes(id) && !fs.existsSync(fileOf(id));
-  /* The stand-in's channel playing version `v` (its own when none). */
-  const channel = (v) => k.setting(agy.SETTING, [{ name: 'Stand-in agy', program: process.execPath, args: v ? [agy.FAKE_AGY, `--fake-version=${v}`] : [agy.FAKE_AGY],
-    env: { FAKE_AGY_FIRST: String((Math.floor(Date.now() / 100) % 1e8) * 1000 + 1), FAKE_AGY_LOG: log, FAKE_AGY_STATE: state, FAKE_AGY_DATA: data, FAKE_AGY_CLOCK: '1' } }]);
+  /* The stand-in's channel playing version `v` (its own when none), with `more` among its variables. */
+  const channel = (v, more = {}) => k.setting(agy.SETTING, [{ name: 'Stand-in agy', program: process.execPath, args: v ? [agy.FAKE_AGY, `--fake-version=${v}`] : [agy.FAKE_AGY],
+    env: { FAKE_AGY_FIRST: String((Math.floor(Date.now() / 100) % 1e8) * 1000 + 1), FAKE_AGY_LOG: log, FAKE_AGY_STATE: state, FAKE_AGY_DATA: data, FAKE_AGY_CLOCK: '1', ...more } }]);
   const clear = () => call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   const toasts = () => page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent.replace(/\s+/g, ' ').trim()), TOAST).catch(() => []);
   const clickToast = (text, button) => page.evaluate(([sel, text, button]) => {
@@ -209,6 +213,23 @@ async function run(t) {
       const bgone = await until(() => (gone(b) ? true : null), 20000, 300);
       check(!!d.asked && !!bgone, 'agy 1.5.32 again: Delete... asks first and then deletes it', { d, kept: kept() });
       if (bgone) made.splice(made.indexOf(b), 1);
+    }
+
+    // AD5. agy 1.6.7: one still marked active a while after its tab closed is deleted once agy shows it idle.
+    await clear();
+    await channel(NEW, { FAKE_AGY_RELEASE_MS: '3000' });
+    const c = await answeredAndClosed('one agy 1.6.7 still marks');
+    check(!!c && kept().includes(c) && fs.existsSync(fileOf(c)), `agy ${NEW}: a conversation answered and closed`, { id: c, kept: kept() });
+    if (c) {
+      await sl.show();
+      check(!!await listed(c), `agy ${NEW}: the list has its row`, await sl.rows().catch(() => null));
+      const d = await deleteRow(c);
+      if (d.asked) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Delete$/ }).first().click().catch(() => {});
+      const cgone = await until(() => (gone(c) ? true : null), 30000, 300);
+      const errors = (await toasts()).filter((x) => x.includes('Couldn’t delete'));
+      check(!!d.asked && !!cgone && !!await unlisted(c) && !errors.length, `agy ${NEW}: Delete... right after closing it deletes it once agy lets go of it, its row too, and says no error`,
+        { d, kept: kept(), file: fs.existsSync(fileOf(c)), errors });
+      if (cgone) made.splice(made.indexOf(c), 1);
     }
   } finally {
     for (const id of made) await k.close(id);
