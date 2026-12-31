@@ -67,6 +67,10 @@ module.exports = async ({ eq, tmp, root }) => {
       'the list deletes none of its archived conversations on its own, and its log says why the due one was left');
     const bar = (list.model().sources || []).find((x) => x.id === 'antigravity') || {};
     eq([bar.temporary, bar.temporaryWhy], [false, WHY], 'its New bar starts no temporary conversation and says why');
+    /* What the view posts its page (src/session-list-view.js pageModel), whose hourglass tooltip says the reason. */
+    const V = require(path.join(root, 'src', 'session-list-view.js'));
+    const page = new V.SessionListView(control.vscode || fake.create({ trusted: true }).vscode, { list, extensionUri: { fsPath: '/ext', path: '/ext', scheme: 'file', toString: () => 'file:///ext' } }).pageModel();
+    eq(((page.sources || []).find((x) => x.id === 'antigravity') || {}).temporaryWhy, WHY, 'and the view passes the reason on to its page');
     list.dispose();
   }
   {
