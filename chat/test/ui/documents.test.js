@@ -130,9 +130,9 @@ test('the page counts the images, the files being read and the words of a messag
   assert.equal((PAGE.match(/C\.documentFits\([\w.]+, heldDocuments\(\), messageRoom\(\)\)/g) || []).length, 4, 'each file added: dropped or pasted, picked, from an editor command, a long paste');
   assert.equal((PAGE.match(/C\.documentFits\(/g) || []).length, 4);
   const add = /function addImageFile\(file, more, opts = \{\}\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(add, /if \(caps\.attachBytes && heldDocuments\(\)\.reduce\(\(n, b\) => n \+ b, 0\) \+ imageBytes\(swap \? opts\.replace : null\) \+ file\.size > caps\.attachBytes\) \{\n\s*say\(C\.overMessageNote\(\[file\.name \|\| 'the image'\], takes\(\)\)\);/,
-    'an image, but for the one a sketch takes the place of');
-  assert.ok(add.indexOf('imagesReadingBytes.push(file.size);') < add.indexOf('reader.readAsDataURL(file);'), 'an image being read counts from when it is asked for');
+  assert.match(add, /const room = caps\.attachBytes \? caps\.attachBytes - heldDocuments\(\)\.reduce\(\(n, b\) => n \+ b, 0\) - imageBytes\(swap \? opts\.replace : null\) : Infinity;\n\s*if \(!\(room > 0\)\) \{ say\(C\.overMessageNote\(\[file\.name \|\| 'the image'\], takes\(\)\)\); return; \}\n\s*const fit = C\.imageFit\(AGENT, room\);/,
+    'an image, but for the one a sketch takes the place of, has what is left of the message, and is made smaller to fit it (big-image.test.js)');
+  assert.ok(add.indexOf('imagesReadingBytes.push(held);') < add.indexOf('reader.readAsDataURL(picture);'), 'an image being read counts from when it is asked for');
   const submit = /function submit\(how\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(submit, /const bytes = new TextEncoder\(\)\.encode\(text\)\.length \+ heldDocuments\(\)\.reduce\(\(n, b\) => n \+ b, 0\) \+ imageBytes\(\);\n\s*if \(bytes > caps\.attachBytes\) \{ window\.SendBlocked\.show\(\{ title: window\.SendBlocked\.TITLE, message: C\.tooLargeNote\(bytes, takes\(\)\) \}\); return; \}/,
     'a message over it is kept in the box with its files, the dialog saying why');

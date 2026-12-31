@@ -382,7 +382,7 @@ async function checks(t) {
     await clear();
     await f.evaluate(clearBox).catch(() => {});
     await drag(f, 'leave-files');
-    const hint = `Hold Shift while dragging to drop files into ${agent}`;
+    const hint = `Start dragging, then hold Shift to drop files into ${agent}`;
     const shown = await until(async () => ((await notices(page)).some((n) => n.includes(hint)) ? true : null), 8000, 200);
     check(!!shown, `drag checks (${where}): a drag of files VS Code takes because Shift is not held has VS Code say "${hint}"`, await notices(page));
     await clear();
@@ -448,7 +448,7 @@ async function checks(t) {
       if (check(!!home, 'drag checks: the side bar\'s empty view is its home page while New Conversation starts OpenCode')) {
         await clear();
         await drag(home, 'leave-files');
-        const hint = 'Hold Shift while dragging to drop files into OpenCode';
+        const hint = 'Start dragging, then hold Shift to drop files into OpenCode';
         const shown = await until(async () => ((await notices(page)).some((n) => n.includes(hint)) ? true : null), 8000, 200);
         check(!!shown, `drag checks (side bar home page): a drag of files VS Code takes because Shift is not held has VS Code say "${hint}"`, await notices(page));
         await home.evaluate(clearBox).catch(() => {});

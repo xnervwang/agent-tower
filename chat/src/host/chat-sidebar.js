@@ -681,11 +681,12 @@ function sketchParts(vscode, webview, chatUri) {
   const files = pageFiles.sketchFiles({ uri, has, withBundle });
   return { csp: webview.cspSource, files, roots: [withBundle ? 'bundle' : 'media', 'polygon-clipping'].map(dir) };
 }
-/* The image types a home page's picked files go as pictures in, and the largest it takes, as a conversation's page
-   (src/ui/chat-panel.js pickAttachments, src/host/codex-chrome.js pick). */
+/* The image types a home page's picked files go as pictures in, and the largest read, which the page makes smaller as it
+   does a pasted one, as a conversation's page (src/ui/chat-panel.js pickAttachments, src/host/codex-chrome.js pick). */
 const IMAGE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' });
+const IMAGE_READ_MAX = composer.IMAGE_READ_MAX;
 /* Of the absolute paths `picked`, the images as the page takes them ({ name, dataUrl }, or { name, size } for one larger
-   than it takes), and the rest: { images, empty, others }, `empty` the names of the empty images and `others` those of
+   than IMAGE_READ_MAX), and the rest: { images, empty, others }, `empty` the names of the empty images and `others` those of
    the other files; with `others` true, `others` holds the paths of every file that does not go as a picture, an empty
    or too large image among them, in their order, as a Codex page's Files and folders sends those as files. */
 async function picturesOf(picked, { others = false } = {}) {
@@ -696,7 +697,7 @@ async function picturesOf(picked, { others = false } = {}) {
     let size = -1;
     if (type) { try { size = (await fs.promises.stat(p)).size; } catch (_) { size = -1; } }
     if (type && size === 0) { if (others) rest.push(p); else empty.push(name); continue; }
-    if (type && size > homeAttach.MAX_IMAGE_BYTES) { if (others) rest.push(p); else images.push({ name, size }); continue; }
+    if (type && size > IMAGE_READ_MAX) { if (others) rest.push(p); else images.push({ name, size }); continue; }
     let bytes = null;
     if (type && size > 0) { try { bytes = await fs.promises.readFile(p); } catch (_) { bytes = null; } }
     if (bytes && bytes.length) images.push({ name, dataUrl: `data:${type};base64,${bytes.toString('base64')}` });
@@ -1046,6 +1047,14 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     signInFlag = on;
     Promise.resolve(vscode.commands.executeCommand('setContext', SIGN_IN, on)).catch(() => { signInFlag = null; });
   }
+  /* The agent New Conversation starts, by its name, for another agent's home page ({ agent }, {} where none is known):
+     how far the page makes a large picture smaller is that agent's (media/composer.js imageFit). */
+  function homeAgent() {
+    let engine = '';
+    try { engine = standby && typeof standby.engine === 'function' ? String(standby.engine() || '') : ''; } catch (_) { engine = ''; }
+    const agent = engine ? engineRegistry.labelOf(engine) : '';
+    return agent ? { agent } : {};
+  }
   function tellHome() {
     if (!view || holder || typeof home !== 'function') return;
     const w = view.webview;
@@ -1058,7 +1067,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         ...(homeInfo.model ? { model: homeInfo.model } : {}), ...(typeof homeInfo.ide === 'boolean' ? { ide: homeInfo.ide } : {}), ...(homeInfo.tools ? { tools: homeInfo.tools } : {}),
         ...(homeInfo.init === true ? { init: true } : {}), ...(['loading', 'failed'].includes(homeInfo.modelState) ? { modelState: homeInfo.modelState } : {}),
         ...(homeInfo.signIn === true ? { signIn: true } : {}) }
-        : { type: 'homeCodex', on: false };
+        : { type: 'homeCodex', on: false, ...homeAgent() };
       if (homeShown) homeShown.said = said;
       Promise.resolve(w.postMessage(said)).catch(() => {});
       /* Codex's models still loading: the page is told again once they are listed or could not be. */

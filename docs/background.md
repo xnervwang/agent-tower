@@ -28,7 +28,7 @@ As soon as the new background process starts, it tells the earlier process to st
 
 The new background process reopens each stopped conversation from its saved transcript, and its chat tab reloads with the full conversation. Codex keeps a conversation locked for about a minute after it closes, so reopening it can take up to a minute. The status bar says "Agent Tower: restarting background conversations".
 
-Once the conversation reopens, the new background process sends any message you had queued behind the stopped turn. A Codex queue that you paused yourself before the update stays paused. If you send a message during the switch, Agent Tower delivers it to the conversation exactly once. You can continue the work of a stopped turn with a new message or enable `agentTower.chat.resumeInterruptedTurns` so the conversation gets a notice (see [Resume stopped turns](#resume-stopped-turns)).
+Once the conversation reopens, the new background process sends any message you had queued behind the stopped turn. A Codex queue that you paused yourself before the update stays paused. If you send a message during the switch, Agent Tower delivers it to the conversation exactly once. To pick up a stopped turn yourself, send the conversation a message. If you don't, it gets a notice to continue, unless you've turned off `agentTower.chat.resumeInterruptedTurns` (see [Resume stopped turns](#resume-stopped-turns)).
 
 ### Slow opening and restart
 
@@ -38,7 +38,7 @@ To restart the background process at once, run **Agent Tower: Restart Background
 
 ## Resume stopped turns
 
-If you enable `agentTower.chat.resumeInterruptedTurns` in your user settings, the background process sends a stopped conversation a notice asking its agent to continue after an Agent Tower update or a machine restart. The setting is off by default because you may have stopped a conversation on purpose. The value you set applies to all workspaces and takes effect only when `agentTower.chat.runInBackground` is on.
+When `agentTower.chat.resumeInterruptedTurns` is on, the background process sends a stopped conversation a notice asking its agent to continue after an Agent Tower update or a machine restart. It's on by default. To resume stopped conversations yourself, turn it off in your user settings. The value you set applies to all workspaces and takes effect only when `agentTower.chat.runInBackground` is on.
 
 The chat page shows the message as a folded notice with Agent Tower's mark. It starts with "Agent Tower notice, not a message from the user:" and says what interrupted the work. The notice asks the agent to read the output of commands it left running and check which separate Claude Code sessions it started in the background with `claude --bg` are still active, then start waiting again for any results it still needs and continue its task.
 

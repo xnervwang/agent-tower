@@ -31,8 +31,9 @@
  *                     its card opens the editor again with the drawing, a new one taking the old one's place
  *
  * Each picture is a card over the box, as on a conversation's page: a thumbnail, its name (Image, or Image 2 and on for
- * pasted ones) and × to take it out; a file is a card of its icon, its name and ×. At most MAX_IMAGES go with a message and each at most MAX_IMAGE_BYTES; one left
- * out says why, in a conversation's page's words: in a banner at the top of the box on Claude Code's and OpenCode's home
+ * pasted ones) and × to take it out; a file is a card of its icon, its name and ×. At most MAX_IMAGES go with a message and each at most MAX_IMAGE_BYTES,
+ * a larger one made smaller first, as a conversation's page makes it for the agent of the home page (composer.js
+ * imageFit, fitImage: the host names that agent in homeCodex's `agent`); one left out says why, in a conversation's page's words: in a banner at the top of the box on Claude Code's and OpenCode's home
  * page, with × to dismiss it, and in a note at the top of the page on Codex's, as that page says it. The pictures go
  * with the message that starts the conversation (message()), as a conversation's page sends them, with the files and
  * the @ references still named in the box's words, and go with the page: a draft keeps the words of a box, not its
@@ -42,24 +43,24 @@
  * outside it are listened for only while it is open; the editor's files load the first time Sketch opens
  * (media/sketch.js).
  *
- * create({ doc, win, api, box, C, Sketch, icons, codex: { toast, goal, holdDialog }, read? }) makes it on the page: C
- * is composer.js, Sketch media/sketch.js, `icons` the marks of its menu's rows and of a file's card (upload, plus,
+ * create({ doc, win, api, box, C, Sketch, icons, codex: { toast, goal, holdDialog }, read?, tools? }) makes it on the page:
+ * C is composer.js, Sketch media/sketch.js, `icons` the marks of its menu's rows and of a file's card (upload, plus,
  * file), `codex` what Codex's home page part gives (media/codex-home.js), `read(file)` a Promise of a file's data: URL
- * (FileReader by default).
+ * (FileReader by default), `tools` what a picture is made smaller with (composer.js imageTools() on `win` by default).
  */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.HomeAttach = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* As a conversation's page (media/chat.js MAX_IMAGES, MAX_IMAGE_BYTES). */
+  /* As a conversation's page (media/chat.js MAX_IMAGES, composer.js MAX_IMAGE_BYTES). */
   const MAX_IMAGES = 8;
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   const IMAGE_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
-  /* The words of a conversation's page for a picture left out, and for its card. */
+  /* The words of a conversation's page for a picture left out, and for its card; composer.js IMAGE_WORDS for one too
+     large. */
   const WORDS = Object.freeze({
     tooMany: `A message can have at most ${MAX_IMAGES} images.`,
-    tooLarge: (name) => `${name || 'The image'} is larger than 5 MB and was not added.`,
     unread: (name) => `${name || 'That file'} could not be read as an image.`,
     remove: 'Remove attachment', dismiss: 'Dismiss error', add: 'Add',
   });
@@ -179,6 +180,11 @@
     });
     /* Whether the page is Codex's home page now (homeCodex), whose own "+" is Codex's and whose notes are its own. */
     let codexOn = false;
+    /* The agent of the home page, by its name ('Codex' on Codex's, else homeCodex's `agent`, '' before the host says),
+       for how far a picture is made smaller (composer.js imageFit). */
+    let agent = '';
+    let tools = deps.tools || null;
+    const fitTools = () => tools || (tools = C.imageTools(win));
     const images = [];
     /* The files that go with the message, and the sizes of those being read. */
     const documents = [];
@@ -271,19 +277,26 @@
       const name = String((file && file.name) || 'image').slice(0, 200);
       const swap = replace != null && images.some((i) => i.id === replace);
       if (!swap && images.length + reading >= MAX_IMAGES) { out(WORDS.tooMany); return false; }
-      if (!(file && file.size <= MAX_IMAGE_BYTES)) { out(WORDS.tooLarge(name)); return false; }
+      if (!file) { out(WORDS.unread(name)); return false; }
       if (!swap) reading += 1;
-      Promise.resolve().then(() => read(file)).then((url) => {
-        if (!swap) reading -= 1;
-        const img = C.imageOfDataUrl(url);
-        if (!img || !IMAGE_TYPES.includes(img.mediaType)) { say(WORDS.unread(name)); done(false); return; }
-        const at = swap ? images.findIndex((i) => i.id === replace) : -1;
-        const item = { id: at >= 0 ? images[at].id : ++seq, mediaType: img.mediaType, data: img.data, name, url, ...(sketch ? { sketch } : {}) };
-        if (at >= 0) images[at] = item; else images.push(item);
-        paint();
-        if (typeof added === 'function') added();
-        done(true);
-      }, () => { if (!swap) reading -= 1; say(WORDS.unread(name)); done(false); });
+      const left = (s) => { if (!swap) reading -= 1; say(s); done(false); };
+      /* Larger than a message carries: made smaller first, as on a conversation's page (media/chat.js addImageFile). */
+      const fit = C.imageFit(agent);
+      const smaller = file.size > fit.bytes ? Promise.resolve().then(() => C.fitImage(file, fit, fitTools())) : Promise.resolve({ file });
+      smaller.then((r) => {
+        if (!r || !r.file) { left(r && r.why === 'size' ? C.IMAGE_WORDS.unfit(name, fit.bytes) : WORDS.unread(name)); return; }
+        Promise.resolve().then(() => read(r.file)).then((url) => {
+          const img = C.imageOfDataUrl(url);
+          if (!img || !IMAGE_TYPES.includes(img.mediaType)) { left(WORDS.unread(name)); return; }
+          if (!swap) reading -= 1;
+          const at = swap ? images.findIndex((i) => i.id === replace) : -1;
+          const item = { id: at >= 0 ? images[at].id : ++seq, mediaType: img.mediaType, data: img.data, name, url, ...(sketch ? { sketch } : {}) };
+          if (at >= 0) images[at] = item; else images.push(item);
+          paint();
+          if (typeof added === 'function') added();
+          done(true);
+        }, () => left(WORDS.unread(name)));
+      }, () => left(WORDS.unread(name)));
       return true;
     }
     /* `file` read into a card of kind `kind`, as a conversation's page reads it (media/chat.js addDocument); why one is
@@ -353,11 +366,11 @@
       if (m && typeof m.note === 'string' && m.note) say(m.note);
       else if (refs.length) say('');
     }
-    /* A picture the host read as a data: URL (Files and folders, Attach file), as a File; one larger than the page
-       takes comes with its size alone. */
+    /* A picture the host read as a data: URL (Files and folders, Attach file), as a File; one larger than the host reads
+       comes with its size alone (composer.js IMAGE_READ_MAX). */
     function fileOf(img, more) {
       const name = String((img && img.name) || 'image').slice(0, 200);
-      if (img && typeof img.dataUrl !== 'string' && Number(img.size) > MAX_IMAGE_BYTES) { more.push(WORDS.tooLarge(name)); return null; }
+      if (img && typeof img.dataUrl !== 'string' && Number(img.size) > 0) { more.push(C.IMAGE_WORDS.unpicked(name)); return null; }
       const m = img && typeof img.dataUrl === 'string' ? /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(img.dataUrl) : null;
       if (!m) return null;
       let bin = '';
@@ -577,7 +590,12 @@
       /* The host's messages: Codex's home page or not (homeCodex), and what Files and folders or Attach file picked. */
       onMessage(m) {
         if (!m || typeof m.type !== 'string') return false;
-        if (m.type === 'homeCodex') { codexOn = m.on === true && m.signIn !== true; paintPlus(); return false; }
+        if (m.type === 'homeCodex') {
+          codexOn = m.on === true && m.signIn !== true;
+          agent = m.on === true ? 'Codex' : typeof m.agent === 'string' ? m.agent.slice(0, 40) : '';
+          paintPlus();
+          return false;
+        }
         if (m.type === 'homePicked' && Array.isArray(m.images)) { addPicked(m); return true; }
         if (m.type === 'homeAttachPicked') { addAttached(m); return true; }
         if (m.type === 'homeRefs') { addRefs(m); return true; }
