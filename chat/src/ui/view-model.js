@@ -1140,7 +1140,20 @@ function inBatch(s, fn) {
   try { return fn({ ...s, items: building }); } finally { building = outer; }
 }
 
+/* The line over the first row after steps the page left out (case 'stepsLeftOut'), as Claude Code's panel words it. */
+const OLDER_STEPS = 'Older steps are not shown';
+
 function append(s, item) {
+  /* After steps the page left out the next row starts anew, and the first such place in the view gets its line, over
+     the next row that is not a turn's figures, which the page draws on the turn's last row. */
+  if (s.stepsCut) s = { ...s, stepsCut: false };
+  if (s.stepsNote && item.kind !== 'figures') {
+    s = { ...s, stepsNote: false, stepsNoted: true };
+    s = addItem(s, { kind: 'notice', level: 'info', turn: item.turn == null ? null : item.turn, at: item.at, text: OLDER_STEPS, olderSteps: true }).s;
+  }
+  return addItem(s, item);
+}
+function addItem(s, item) {
   const seq = s.seq + 1;
   const id = `i${seq}`;
   if (s.items === building) {
@@ -1393,11 +1406,11 @@ function addDelta(s, kind, delta, at, phase = '', replyId = '') {
   const last = s.items[s.items.length - 1];
   const quiet = (text, was) => (kind !== 'text' ? {} : QUIET.test(text) ? { quiet: true } : was && was.quiet ? { quiet: false } : {});
   const sameReply = !replyId || !last || !last.replyId || last.replyId === replyId;
-  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase && !last.closed && sameReply) {
+  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase && !last.closed && sameReply && !s.stepsCut) {
     return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last), ...(last.ended ? { ended: false } : {}) });
   }
   /* A reply after one a hook closed (wentOn) starts without the blank line the agent put between its two messages. */
-  const text = last && last.closed && last.turn === s.turn.id ? delta.replace(/^\n+/, '') : delta;
+  const text = last && last.closed && last.turn === s.turn.id && !s.stepsCut ? delta.replace(/^\n+/, '') : delta;
   if (!text) return s;
   return append(s, { kind, turn: s.turn.id, at, text, ...quiet(text, null), ...(phase ? { phase } : {}), ...(replyId ? { replyId } : {}) }).s;
 }
@@ -2940,7 +2953,7 @@ function reduce(s, ev, now) {
     case 'textEnd': {
       const last = s.items[s.items.length - 1];
       const reply = replyIdOf(ev);
-      if (!s.turn || !last || last.kind !== 'text' || last.turn !== s.turn.id || last.ended === true) return s;
+      if (!s.turn || !last || last.kind !== 'text' || last.turn !== s.turn.id || last.ended === true || s.stepsCut) return s;
       if (reply && last.replyId && last.replyId !== reply) return s;
       return replace(s, last.id, { ended: true });
     }
@@ -2955,7 +2968,8 @@ function reduce(s, ev, now) {
          reasoning row of the turn still waiting for its time takes it, or else a row of its own without words, which
          the Claude Code panel's new look draws as "Thought for Ns" only from THOUGHT_SHOWN_MS on. */
       if (!ev.delta) {
-        const lastRow = s.items[s.items.length - 1];
+        /* The row before steps left out is not the one that thought. */
+        const lastRow = s.stepsCut ? null : s.items[s.items.length - 1];
         /* A narration whose words streamed is told so with the message of its whole block: the row of those words is
            marked (Claude Code's engine, mapper.js thoughtMarkOf). */
         if (ev.narration === true && s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.narration !== true) s = replace(s, lastRow.id, { narration: true });
@@ -3523,6 +3537,12 @@ function reduce(s, ev, now) {
     case 'earlierHistory':
       if (s.items.length || !Number.isInteger(ev.before) || ev.before < 0) return s;
       return { ...s, earlier: { before: ev.before } };
+
+    /* Steps of an earlier turn the page left out, the event holding them (chat/src/host/step-prune.js): the rows on
+       either side of them stay rows of their own, and the first place the view has such steps gets a line saying so
+       over the row after them (append), as Claude Code's panel writes "Older steps are not shown" there. */
+    case 'stepsLeftOut':
+      return { ...s, stepsCut: true, ...(s.stepsNoted ? {} : { stepsNote: true }) };
 
     case 'ui.agent':
       return ENGINES.includes(ev.engine) && ev.engine !== s.engine ? { ...s, engine: ev.engine } : s;

@@ -98,7 +98,8 @@ test('OpenCode\'s history() gives its latest turns, then the turns before each p
   const all = turns(1, 700);
   const first = pages.historyPage(all);
   assert.equal(first[0].type, 'earlierHistory');
-  assert.equal(pages.rowsOf(first), pages.SHOWN_ROWS);
+  /* Its messages and replies 100 rows under the 600 they went over, as Claude Code's panel cuts them: 166 turns. */
+  assert.equal(pages.kindsOf(first).prompts, 498);
   let before = first[0].before;
   let read = first.length - 2;
   let reads = 0;
@@ -112,7 +113,7 @@ test('OpenCode\'s history() gives its latest turns, then the turns before each p
     before = got[0].before;
   }
   assert.equal(read, all.length, 'every event once');
-  assert.equal(reads, 8, '1500 rows before the latest 600, 66 turns of 3 rows at a time');
+  assert.equal(reads, 9, '1602 rows before the latest 166 turns, 66 turns of 3 rows at a time');
   assert.deepEqual(pages.historyPage(all, { before: all.length + 1 }), []);
   assert.deepEqual(pages.historyPage(all, { before: 0 }), []);
   assert.deepEqual(pages.historyPage(turns(1, 3)), turns(1, 3), 'a short one whole');
@@ -124,7 +125,8 @@ test('a long Claude Code replay is drawn from its latest rows; Show older messag
   const whole = vm.reduceAll(events, vm.initialState(), 0);
   const { panel, chat } = setup(events);
   assert.equal(chat.state.earlier !== null, true);
-  assert.ok(chat.state.items.length <= pages.SHOWN_ROWS + 20, `${chat.state.items.length} rows drawn first`);
+  const k = pages.kindsOf(chat.events);
+  assert.ok(k.prompts <= pages.SHOWN_ROWS - pages.OVER_ROWS && k.steps <= pages.stepLine(k.prompts) - pages.OVER_ROWS, `${k.prompts} and ${k.steps} rows drawn first`);
   assert.equal(resets(panel).pop().head.earlier, true);
   assert.equal(caps(panel).earlier, true, 'offered without the conversation\'s history()');
   assert.ok(Math.abs(chat.state.costUsd - whole.costUsd) < 1e-6, 'the cost is the whole conversation\'s');
@@ -137,7 +139,10 @@ test('a long Claude Code replay is drawn from its latest rows; Show older messag
     assert.ok(r.shift > 0 && r.shift <= pages.OLDER_ROWS + 20, `shift ${r.shift}`);
     assert.equal(chat.state.items.length, had + r.shift);
   }
-  assert.ok(loads >= 6, `${loads} loads`);
+  assert.ok(loads >= 4, `${loads} loads`);
+  /* The steps the turns drawn first left out come back with the line that says they are not shown. */
+  assert.equal(chat.state.items.filter((i) => i.olderSteps).length, 1);
+  for (let g = 0; g < 20 && chat.state.items.some((i) => i.olderSteps); g++) panel.fromPage({ type: 'olderSteps' });
   assert.equal(chat.state.items.length, whole.items.length);
   assert.deepEqual(users(chat.state.items), users(whole.items));
   assert.ok(Math.abs(chat.state.costUsd - whole.costUsd) < 1e-6);
@@ -147,7 +152,8 @@ test('a long Claude Code replay is drawn from its latest rows; Show older messag
 
 test('an OpenCode replay is cut the same way; a Codex one is left to its engine', () => {
   const long = historyFor(longHistory('opencode', { rows: 1500 })).events;
-  assert.ok(setup(long, { engine: 'opencode' }).chat.state.items.length <= pages.SHOWN_ROWS + 20);
+  const k = pages.kindsOf(setup(long, { engine: 'opencode' }).chat.events);
+  assert.ok(k.prompts <= pages.SHOWN_ROWS - pages.OVER_ROWS && k.steps <= pages.stepLine(k.prompts) - pages.OVER_ROWS);
   const codex = historyFor(longHistory('codex', { rows: 1500 })).events;
   const cx = setup(codex, { engine: 'codex' }).chat;
   assert.equal(cx.state.earlier, null);
@@ -158,7 +164,7 @@ test('once the turns held are shown, the turns before the replay\'s own earlierH
   const replay = [{ type: 'earlierHistory', before: 4242 }, { type: 'usage', costUsd: 2 }, ...turns(5, 400)];
   const older = (before) => (before === 4242 ? turns(1, 4) : []);
   const { panel, chat, asked } = setup(replay, { older });
-  assert.equal(chat.state.items.length, pages.SHOWN_ROWS);
+  assert.equal(chat.state.items.length, pages.SHOWN_ROWS - pages.OVER_ROWS - 2, '166 turns of three rows');
   while (chat.state.earlier && chat.state.earlier.before !== 4242) await chat.loadEarlier();
   assert.deepEqual(asked, [], 'the turns held first');
   assert.equal(users(chat.state.items)[0], 'message 5');

@@ -33,10 +33,14 @@ test('the panel replays a long history copying its items once, to the view the e
     chat.dispatch = (ev) => { dispatch(ev); lists.add(chat.state.items); };
     chat.replay(events);
     assert.ok(lists.size <= 3, `${engine}: the items are copied ${lists.size} times for ${events.length} events`);
-    /* A Claude Code or OpenCode page is drawn from the latest turns (src/host/turn-pages.js), Codex's from all it is given. */
-    const cut = engine === 'codex' ? null : pages.page(events);
-    assert.equal(!!cut, engine !== 'codex', `${engine}: drawn from its latest turns`);
-    const one = (cut ? cut.shown : events).reduce((s, ev) => vm.reduce(s, ev, 0), vm.reduce(vm.initialState(), { type: 'ui.agent', engine }));
+    /* A Claude Code or OpenCode page is drawn from the latest turns (src/host/turn-pages.js), the earliest steps of
+       them left out (src/host/step-prune.js), Codex's from all it is given. */
+    const twin = new ChatPanel({ vscode, panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {}, history: [] });
+    const drawn = twin.cutReplay(events);
+    twin.dispose();
+    assert.equal(drawn !== events, engine !== 'codex', `${engine}: drawn from its latest turns`);
+    assert.equal(drawn.some((e) => e.type === pages.STEPS_LEFT), engine !== 'codex', `${engine}: their earliest steps left out`);
+    const one = drawn.reduce((s, ev) => vm.reduce(s, ev, 0), vm.reduce(vm.initialState(), { type: 'ui.agent', engine }));
     assert.deepEqual(chat.state.items, one.items, `${engine}: the same items as the events drawn reduced one by one`);
     chat.dispose();
   }
