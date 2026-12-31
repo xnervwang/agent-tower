@@ -183,7 +183,7 @@ In the message box under **Chats**, you can attach pictures and other files to y
 
 You can paste a picture into the box or select **+**. In **Chats** for any agent but Codex, the button is at the bottom left of the box. Choose **Attach file** (`From your computer`) to open VS Code's file dialog, or select **Sketch** (`Draw a sketch`).
 
-To drop files anywhere on the view, hold Shift while you drag them. Without Shift, VS Code keeps the drag. If you drag files from your computer over **Chats** without Shift and VS Code takes them, you see the same [notification as on a chat page](#attaching-files). It names the agent you get when you select **New Conversation**.
+Start dragging the files, then hold Shift to drop them anywhere on the view. Without Shift, VS Code keeps the drag. If you drag files from your computer over **Chats** without Shift and VS Code takes them, you see the same [notification as on a chat page](#attaching-files). It names the agent you get when you select **New Conversation**.
 
 As on a chat page, the box shows `@` references for files you drop from VS Code's **Explorer** or an editor tab. A folder appears as `@<folder>/`. The files go with your first message if their references are still in the box when you send it. On Codex's **Chats**, files you drop from the **Explorer** are added as they are with **Files and folders**.
 
@@ -269,9 +269,9 @@ To open a sent image over the page, click its card on your message or focus the 
 
 #### Dragging files onto the page
 
-In an editor tab or the side bar's **Agent Tower Chat** view, hold Shift while you drag files onto a chat page. Without Shift, VS Code keeps the drag. Over an editor tab, its drop overlay says `Hold Shift to drop into editor`. If you drop the file on that overlay, VS Code opens it in an editor.
+Start dragging the files, then hold Shift to drop them onto a chat page in an editor tab or the side bar's **Agent Tower Chat** view. In Finder, holding Shift before you press the mouse button makes it a Shift-click, which changes the selection, so only part of it is dragged. Without Shift, VS Code keeps the drag. Over an editor tab, its drop overlay says `Hold Shift to drop into editor`. If you drop the file on that overlay, VS Code opens it in an editor.
 
-You can drag files onto the page from Finder, File Explorer, the desktop or a web browser. If you aren't holding Shift and VS Code takes the drag, Agent Tower shows a VS Code notification at most once every five seconds. In a Claude Code conversation it says `Hold Shift while dragging to drop files into Claude Code`. For Codex, OpenCode or Antigravity, it uses that agent's name. A drag from VS Code's **Explorer** doesn't reach the page without Shift, so you don't get the notification.
+You can drag files onto the page from Finder, File Explorer, the desktop or a web browser. If you aren't holding Shift and VS Code takes the drag, Agent Tower shows a VS Code notification at most once every five seconds. In a Claude Code conversation it says `Start dragging, then hold Shift to drop files into Claude Code`. For Codex, OpenCode or Antigravity, it uses that agent's name. A drag from VS Code's **Explorer** doesn't reach the page without Shift, so you don't get the notification.
 
 As in Claude Code's panel, the message box shows `@` references for files and folders you drop from VS Code's **Explorer** or an editor tab. A folder from the **Explorer** appears as `@<folder>/` in Agent Tower's Claude Code, OpenCode and Antigravity conversations. Claude Code's **Add to Conversation** uses the same form, but its panel omits the slash for dropped folders (`@<folder>`). `@` references and files you add with **+** both appear as squares on a Codex page. You can add up to 20 files and folders per drop with any agent. If you include more, a note tells you how many were left out.
 

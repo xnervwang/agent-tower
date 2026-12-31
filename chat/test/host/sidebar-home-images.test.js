@@ -186,7 +186,7 @@ test('a drag VS Code took from the home page because Shift was not held has VS C
   const h = make();
   await settle();
   h.say({ type: 'homeDropHint' });
-  assert.deepEqual(h.infos, ['Hold Shift while dragging to drop files into OpenCode']);
+  assert.deepEqual(h.infos, ['Start dragging, then hold Shift to drop files into OpenCode']);
   h.s.dispose();
 });
 
