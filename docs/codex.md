@@ -125,7 +125,7 @@ In the Agent Tower Chat view in the sidebar, the Codex header sits above the log
 
 ![The More actions menu under a Codex reply, with Branch in new chat and Auto-review stats.](../images/shots/codex-reply-more.png)
 
-Use **Chat actions** to rename or archive the conversation, or its **Copy** submenu to copy a deeplink, the conversation as Markdown, or its working directory. Open **Settings** in the header to [check the account and log out](#check-the-account-and-log-out).
+Use **Chat actions** to rename or archive the conversation, or its **Copy** submenu to copy a deeplink, the whole conversation as Markdown, or its working directory. Open **Settings** in the header to [check the account and log out](#check-the-account-and-log-out).
 
 On a sub-agent's page, click the back arrow, the sub-agent's dot or its name in the header to open the conversation that started it.
 

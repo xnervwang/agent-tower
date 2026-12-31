@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- **Export session** on OpenCode pages and `/export` on Codex and Antigravity pages now include every turn, even those behind **Show older messages** at the top of the log. OpenCode pages keep the Markdown format of OpenCode's own session export. Like Codex's own panel, Codex pages now read the whole conversation before copying it with **Copy** > **Copy as Markdown** in the header or **...** > **Copy conversation as Markdown** under a reply. For **Export session** on Claude Code pages, Claude Code now writes the session as plain text starting at the last compaction and supplies the file name for **Save to file**, as it does in its own panel. If the installed Claude Code cannot write the export, Agent Tower writes every turn in the same plain text format. Previously, these actions left out the earliest turns of long conversations because they used only the rows the page kept.
+
 ## 2.29.1 - 2026-12-31
 
 ### Changes
