@@ -4,9 +4,10 @@
   "steps": [
     "antigravity-plugin-busy"
   ],
-  "looks": [],
+  "looks": [
+    "antigravity-plugin-busy-01-answers"
+  ],
   "settings": [
-    "agentTower.tokenMode",
     "agentTower.chat.antigravity.channels"
   ],
   "commands": [],

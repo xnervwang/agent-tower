@@ -20,10 +20,11 @@ const MODE = 'agentTower.tokenMode';
 const MARKER = '.agent-tower-plugin.json';
 const OLDER = 'a-made-up-older-digest';
 const TOAST = '.notifications-toasts .notification-toast';
+const EDITOR = '#workbench\\.parts\\.editor';
 
-/* t: { page, call, check, until, sleep } */
+/* t: { page, call, check, shot, until, sleep } */
 async function run(t) {
-  const { page, call, check, until } = t;
+  const { page, call, check, shot, until } = t;
   const k = agy.kit(t);
   const was = await k.was();
   const modeWas = await call(`return vscode.workspace.getConfiguration().inspect("${MODE}").globalValue;`);
@@ -67,6 +68,11 @@ async function run(t) {
     if (o.f) await k.send(o.f, 'one after the plugin went in');
     const second = o.f ? await until(() => k.answered('one after the plugin went in'), 30000, 300) : null;
     check(!!second, 'the conversation still answers afterwards', { id });
+    if (second) {
+      await page.mouse.move(2, 450);
+      await shot('antigravity-plugin-busy-01-answers', { on: page, part: EDITOR, features: ['antigravity-plugin-busy'],
+        expect: 'An Antigravity chat page in a tab: two messages, "one with agy in the plugin folder" and "one after the plugin went in", each with the reply "you said" and the message. No warning or error notification, no words cut off, nothing overlapping.' });
+    }
   } finally {
     await call(`await vscode.workspace.getConfiguration().update("${MODE}", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;`, modeWas === undefined ? null : modeWas).catch(() => {});
     if (id) await k.close(id);
