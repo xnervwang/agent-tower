@@ -108,6 +108,19 @@ test('an agy that can delete: no reason, the temporary conversations start in a 
   assert.equal(fs.existsSync(path.join(dir, `${ID}.json`)), false, 'its plan goes with it');
 });
 
+test("this window's own word on its channels' agy (deps.deleteRefusal) comes first, at each listing; null leaves it to the engine", async (t) => {
+  let here = OLD;
+  const { s } = made(t, { said: 'the engine was asked', more: { deleteRefusal: (engine) => (engine === 'antigravity' ? here : 'not this one') } });
+  await s.source.listSessions({ folders: [] });
+  assert.equal(s.source.sessionActions.deleteWhy, OLD);
+  here = '';
+  await s.source.listSessions({ folders: [] });
+  assert.equal(s.source.sessionActions.deleteWhy, undefined, 'read again at the next listing, with no wait');
+  const other = made(t, { said: 'the engine was asked', more: { deleteRefusal: () => null } });
+  await other.s.source.listSessions({ folders: [] });
+  assert.equal(other.s.source.sessionActions.deleteWhy, 'the engine was asked', "a window that cannot tell leaves it to the engine's answer");
+});
+
 test('a change of its channels has the next listing ask again at once, as another agy may be there now', async (t) => {
   let now = OLD;
   const listeners = [];

@@ -1,0 +1,19 @@
+{
+  "id": "antigravity-delete",
+  "what": "Antigravity conversations deleted with agy conversations clean from agy 1.5.19 on: Delete... on a row asks first and deletes it, and the New bar's hourglass starts a temporary Antigravity conversation that Delete Now deletes; with an older agy Delete... asks nothing, deletes nothing and says why, the hourglass is off and says why, and an archived row's hover says it is not deleted automatically and why",
+  "steps": [
+    "antigravity-delete"
+  ],
+  "looks": [
+    "antigravity-delete-01-old-light",
+    "antigravity-delete-02-old-dark"
+  ],
+  "settings": [
+    "agentTower.chat.antigravity.channels",
+    "agentTower.sessions.deleteAfterDays"
+  ],
+  "commands": [
+    "agentTower.chat.newAntigravityConversation"
+  ],
+  "views": []
+}

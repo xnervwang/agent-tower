@@ -171,6 +171,10 @@
  *                           it does not, planPath() gives null, 'setModel' is not listed and a stopped conversation is
  *                           not listed for its plan file; 'supervise' is listed only while it does with `full`.
  *                           Missing, it always does
+ *   deleteRefusal(engine)   optional: why that agent's program, as this window's channels name it, cannot delete a
+ *                           conversation now (src/engines/registry.js deleteRefusal), '' when it can, or null when this
+ *                           window cannot tell, for an agent whose program deletes only from some version on; the engine
+ *                           is asked when it is not given or says null
  *   missingNoted(engine), onDidChangeMissingNoted(fn)  optional: whether the session list says that agent's program
  *                           is missing when it is (false leaves the row out), and its change
  *   log(line)
@@ -913,10 +917,22 @@ function createEngineSource(agent, deps) {
   let askingDeletes = null;
   const UNASKED = `${agent.label} has not said yet whether it can delete conversations here`;
   const deleteWhyNow = () => (refusal === null ? UNASKED : refusal);
-  /* Asks the engine again at a listing, at most every DELETES_KEPT_MS: a Promise that never rejects. A change is told
-     as a change of the sessions, so that the list reads sessionActions again. */
+  const noteRefusal = (why) => {
+    refusalAt = Date.now();
+    if (why === refusal) return;
+    refusal = why;
+    log(why ? `conversations cannot be deleted here: ${why}` : 'conversations can be deleted here');
+    sessionsChanged.fire();
+  };
+  /* Reads it again at a listing: from this window's own channels when deps.deleteRefusal(engine) says (a string), as the
+     conversation host runs this window's conversations on them too; else from the engine, at most every
+     DELETES_KEPT_MS. A Promise that never rejects. A change is told as a change of the sessions, so that the list reads
+     sessionActions again. */
   function checkDeletes() {
     if (!versioned) return Promise.resolve();
+    let here = null;
+    try { here = typeof deps.deleteRefusal === 'function' ? deps.deleteRefusal(agent.engine) : null; } catch (err) { log(`whether it can delete conversations: ${(err && err.message) || err}`); }
+    if (typeof here === 'string') { noteRefusal(here); return Promise.resolve(); }
     if (askingDeletes) return askingDeletes;
     if (refusal !== null && Date.now() - refusalAt < DELETES_KEPT_MS) return Promise.resolve();
     askingDeletes = (async () => {
@@ -927,12 +943,7 @@ function createEngineSource(agent, deps) {
       /* A conversation host of an earlier build has no such call: its engine deletes nothing. */
       if (typeof e.deleteRefusal !== 'function') why = engineRegistry.deleteRefusal(agent.engine, null);
       else { try { why = String((await e.deleteRefusal()) || ''); } catch (err) { log(`whether it can delete conversations: ${(err && err.message) || err}`); why = null; } }
-      if (why === null) return;
-      refusalAt = Date.now();
-      if (why === refusal) return;
-      refusal = why;
-      log(why ? `conversations cannot be deleted here: ${why}` : 'conversations can be deleted here');
-      sessionsChanged.fire();
+      if (why !== null) noteRefusal(why);
     })().finally(() => { askingDeletes = null; });
     return askingDeletes;
   }

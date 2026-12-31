@@ -514,14 +514,16 @@ function versionOf(v) {
   return m ? { parts: [+m[1], +m[2], +m[3]], text: m[0] } : null;
 }
 /** Why engine `id`'s program cannot delete a conversation, at `version`, what that program printed for its version (a
-    string, or { text }; null when it could not be read): words to go after "Not deleted automatically: " or "Couldn't
-    delete <its title>: ". '' when it can (FIELDS deletes, deletesFrom). The one place a program's version is weighed for
-    deleting: the session list, temporary conversations and scheduled tasks all ask here. */
+    string, or { text }; null when it could not be read; false when no program was found): words to go after "Not
+    deleted automatically: " or "Couldn't delete <its title>: ". '' when it can (FIELDS deletes, deletesFrom). The one
+    place a program's version is weighed for deleting: the session list, temporary conversations and scheduled tasks all
+    ask here. */
 function deleteRefusal(id, version) {
   const d = byId(id);
   if (!d) return 'its agent is not one Agent Tower knows';
   if (!d.deletes) return `${d.label} cannot delete conversations`;
   if (!d.deletesFrom) return '';
+  if (version === false) return `${d.install.name} was not found here`;
   const v = versionOf(version);
   const from = versionOf(d.deletesFrom);
   if (!v) return `${d.install.name} deletes conversations only from ${d.deletesFrom} on, and the version of the one here could not be read`;

@@ -275,7 +275,7 @@ function createAntigravity(opts = {}) {
      deleteRefusal() of the version of the agy a start would run, detect()), or that no agy is found; '' when it can. */
   api.deleteRefusal = function deleteRefusal() {
     let found;
-    try { found = api.detect(); } catch (_) { return 'Antigravity CLI was not found here'; }
+    try { found = api.detect(); } catch (_) { return engineRegistry.deleteRefusal('antigravity', false); }
     return engineRegistry.deleteRefusal('antigravity', found && found.version);
   };
 
