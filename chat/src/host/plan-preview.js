@@ -210,6 +210,8 @@ class PlanPreview {
     if (p) { try { p.dispose(); } catch (_) { /* gone */ } }
   }
 
+  /* The tab's page, which draws the tip of anything with a title as the chat page does (claude-page-tip.js), since the
+     browser does not show a webview's title in every VS Code: the find bar's arrows and close, a comment's remove. */
   html(webview) {
     const { vscode } = this;
     const media = (name) => pageUri(webview, vscode.Uri.joinPath(this.extensionUri, 'media', name));
@@ -232,6 +234,7 @@ class PlanPreview {
 ${icons ? `<link rel="stylesheet" href="${icons}">\n` : ''}<link rel="stylesheet" href="${media('palette.css')}">
 ${pageFiles.chatParts('style').map((e) => `<link rel="stylesheet" href="${media(e[1])}">`).join('\n')}
 <link rel="stylesheet" href="${media('plan-preview.css')}">
+<link rel="stylesheet" href="${media('claude-page-tip.css')}">
 ${look.fonts}</head>
 <body class="plan-preview" data-look="panel"${look.body}>
 <div id="find" role="search" hidden>
@@ -249,6 +252,7 @@ ${md ? `<script src="${md}"></script>\n` : ''}${hl ? `<script src="${hl}"></scri
 <script src="${media('enter-keys.js')}"></script>
 <script src="${media('plan-notes.js')}"></script>
 <script src="${media('plan-preview.js')}"></script>
+<script src="${media('claude-page-tip.js')}"></script>
 </body>
 </html>`;
   }
