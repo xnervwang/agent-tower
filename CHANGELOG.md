@@ -4,8 +4,18 @@
 
 ### New
 
-- When the **Conversations** list archives or deletes conversations during its regular check, only the project's focused VS Code window [shows one notification](docs/archive-and-delete.md#get-notified-when-the-list-archives-or-deletes) with the count and first few titles for each action. If the list archived any conversations, select **Show Archived** in the notification to open **Archived sessions**. The notification marks any deletions as permanent.
 - An idle conversation that's open in the background process but not in a tab now has a terminal icon at the end of its row in the **Conversations** sidebar. Hover over the row in **Recently closed** or in its group to see where the conversation is open, when it stops and what starts it again.
+
+### Fixes
+
+- If you close an Antigravity tab during a turn, the conversation now stays with the open rows while the turn runs in the background. Previously, the **Conversations** sidebar moved it to **Recently closed** as soon as you closed the tab.
+- In the **Conversations** sidebar and the list **Session History** shows, the icons at the ends of rows now line up, the time is never cut off, and narrow rows waiting for you show a short pill with a question mark instead of `Needs input`. Previously, the icons sat further left on rows with a pin or a bell, and rows with several icons could cut off the time or `Needs input` when the sidebar was at its narrowest.
+
+## 2.28.0 - 2026-12-30
+
+### New
+
+- When the **Conversations** list archives or deletes conversations during its regular check, only the project's focused VS Code window [shows one notification](docs/archive-and-delete.md#get-notified-when-the-list-archives-or-deletes) with the count and first few titles for each action. If the list archived any conversations, select **Show Archived** in the notification to open **Archived sessions**. The notification marks any deletions as permanent.
 
 ### Changes
 
@@ -17,8 +27,7 @@
 - On all chat pages, pinned messages from other conversations now show the sender's coloured initial, name and role next to the time, as in the log. The name links to the sender's conversation or, for a background session, to its row on the agent map; clicking elsewhere on the pinned message still scrolls back to the original. When a supervisor passes a message on for you, the pinned copy also shows a "Sent by" line that links the supervisor's name to their conversation.
 - On OpenCode chat pages, Agent Tower normally waits 1.5 seconds after your last model or effort change to save it. If you reload or close the VS Code window sooner, Agent Tower saves your choice as the window closes and lists it first in **Recent models** the next time you open the model menu.
 - On OpenCode chat pages, Agent Tower checks the new-conversation model setting when you choose a model and the new-conversation effort setting when you choose an effort level. If the setting is empty, your choice carries over to new OpenCode conversations; otherwise, it applies only to the current conversation. Filling in or clearing the setting during the 1.5-second save delay no longer changes whether your choice carries over.
-- If you close an Antigravity tab during a turn, the conversation now stays with the open rows while the turn runs in the background. Previously, the **Conversations** sidebar moved it to **Recently closed** as soon as you closed the tab.
-- In the **Conversations** sidebar and the list **Session History** shows, the icons at the ends of rows now line up, the time is never cut off, and narrow rows waiting for you show a short pill with a question mark instead of `Needs input`. Previously, the icons sat further left on rows with a pin or a bell, and rows with several icons could cut off the time or `Needs input` when the sidebar was at its narrowest.
+- Across all chat pages and themes, turning off `agentTower.chat.userMessageEdge` removes the left bar only from your own messages: the pinned copy of a message from another conversation keeps its sender-coloured bar at its usual width, and supervisor messages keep their purple bar. Previously, turning the setting off left the pinned copy with a thin, invisible edge.
 
 ## 2.27.0 - 2026-12-30
 
