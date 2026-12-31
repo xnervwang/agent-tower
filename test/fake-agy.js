@@ -15,8 +15,12 @@
  * ~/.gemini/config/mcp_config.json there, not a workspace's or a plugin's servers. The format of each line is made
  * up. FAKE_AGY_MCP=fail makes it write an error to its standard error and exit 1, FAKE_AGY_MCP=hang print nothing and
  * never exit. `plugin list --json` prints the plugins as agy 1.6.1 does, a JSON list of { name, enabled, version,
- * path, skills, mcpServers, hooks }: FAKE_AGY_PLUGINS, a JSON list, or PLUGINS; FAKE_AGY_PLUGINS=fail makes it exit
- * 1 with an error on its standard error.
+ * path, skills, mcpServers, hooks }: FAKE_AGY_PLUGINS, a JSON list, or PLUGINS, whose agent-work-plan is in the
+ * plugins folder of the home it runs with (HOME, USERPROFILE on Windows); FAKE_AGY_PLUGINS=fail makes it exit 1 with
+ * an error on its standard error. From 1.6.2 on (`--fake-version`), a plugin with hooks that FAKE_AGY_REVIEWED does not
+ * name is listed with `enabled` false, as agy keeps such a plugin off until the user reviews its hooks in /plugin
+ * (Antigravity's CLI changelog, 1.6.2); how agy records a review is not documented, so FAKE_AGY_REVIEWED stands in
+ * for it.
  *
  * `login --status` answers as agy 1.6 does: signed in, it prints the made-up account (SIGNED_IN_AS) and exits 0;
  * with FAKE_AGY_SIGNED_IN=0 it writes agy's "not signed in" error to its standard error and exits 1.
@@ -29,6 +33,15 @@
  * and deletes nothing. A version before 1.5.19 (`--fake-version`) has no `conversations` command and exits 1. What it
  * prints is made up (CLEAN_SAID).
  *
+ * While a stand-in `acp` has a conversation open (from session/new, session/load, session/resume, session/fork or a
+ * prompt) it marks it active in FAKE_AGY_DATA's summaries.json, a made-up file in place of agy's summary database, and
+ * takes the mark off FAKE_AGY_RELEASE_MS after session/close (at once when not set; never when negative), and at once
+ * when its input ends. From 1.6.7 on, `conversations clean` also skips a conversation so marked, as agy 1.6.7 skips one
+ * its summary database marks active (the changelog), with exit code FAKE_AGY_SKIP_EXIT (0 when not set). How long agy
+ * keeps the mark after session/close is not documented. `conversations list [--limit <n>]` prints the table agy 1.5.19
+ * and later print (https://antigravity.google/docs/cli/conversations/), every conversation's STATUS active when
+ * FAKE_AGY_ACTIVE names it or it is marked active, idle otherwise; its sizes and the line above the table are made up.
+ *
  * Its environment picks what it plays:
  *   FAKE_AGY_SIGNED_IN=0   every session request answers -32000 "Authentication required", as agy does before a sign-in,
  *                         and `login --status` says it is not signed in
@@ -40,6 +53,9 @@
  *                         conversations/<id>.db, as agy saves one, and `conversations clean` removes it (none written
  *                         when not set)
  *   FAKE_AGY_ACTIVE=<ids>  the conversation ids, comma-separated, that `conversations clean` takes as open elsewhere
+ *   FAKE_AGY_RELEASE_MS=<n>  how long the active mark stays after session/close (see above)
+ *   FAKE_AGY_SKIP_EXIT=<n>   the exit code of a 1.6.7 `conversations clean` that skipped a conversation marked active
+ *   FAKE_AGY_REVIEWED=<names>  the plugins, comma-separated, whose hooks count as reviewed from 1.6.2 on
  *   FAKE_AGY_LOG=<file>    each line it reads, appended to the file
  *   FAKE_AGY_COMMANDS=<json>  the commands it lists once a conversation opens (available_commands_update), a JSON list
  *                         of { name, description }; [] lists none and sends no update (COMMANDS when not set)
@@ -128,13 +144,53 @@ const idOf = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const CLEAN_SAID = Object.freeze({
   deleted: (n) => `Deleted ${n} conversation(s).`,
   skipped: (id) => `Skipped ${id}: it is open in another Antigravity process.`,
+  marked: (id) => `Skipped ${id}: it is marked active.`,
   none: (id) => `Error: no saved conversation matches "${id}"`,
   noIds: 'Error: pass at least one rule filter (--older-than, --keep-recent, --min-size) or one or more conversation IDs',
   noYes: 'Error: refusing to delete conversations without confirmation in a non-interactive shell; pass --yes or --dry-run',
   unknown: 'Error: unknown command "conversations" for "agy"',
 });
-/* The first version with `conversations clean` (Antigravity's CLI changelog, 1.5.19). */
+/* The first version with `conversations clean` and `conversations list` (Antigravity's CLI changelog, 1.5.19). */
 const CLEAN_FROM = [1, 5, 19];
+/* The first version whose `conversations clean` skips a conversation marked active in the summary database (1.6.7). */
+const SKIPS_MARKED_FROM = [1, 6, 7];
+/* The first version that keeps a plugin with hooks off until its hooks are reviewed (1.6.2). */
+const REVIEW_FROM = [1, 6, 2];
+/* The made-up file in agy's data folder in place of its summary database: { active: { <id>: true } }. */
+const SUMMARIES = 'summaries.json';
+
+/* Whether version `version` (x.y.z) is `from` ([x, y, z]) or later. */
+function atLeast(version, from) {
+  const v = String(version).split('.').map(Number);
+  const at = from.findIndex((n, i) => n !== v[i]);
+  return at < 0 || v[at] > from[at];
+}
+
+/* The ids the summaries file in agy's data folder `dir` marks active. */
+function markedActive(dir) {
+  if (!dir) return [];
+  try {
+    const s = JSON.parse(fs.readFileSync(require('path').join(dir, SUMMARIES), 'utf8'));
+    return s && s.active && typeof s.active === 'object' ? Object.keys(s.active) : [];
+  } catch (_) { return []; }
+}
+/* Marks conversation `id` active (`on`) or not in the summaries file in `dir`; nothing without `dir`. */
+function markActive(dir, id, on) {
+  if (!dir) return;
+  const path = require('path');
+  const file = path.join(dir, SUMMARIES);
+  let s = {};
+  try { s = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch (_) { s = {}; }
+  const active = s.active && typeof s.active === 'object' ? s.active : {};
+  if (on === !!active[id]) return;
+  if (on) active[id] = true; else delete active[id];
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = `${file}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ ...s, active }));
+    fs.renameSync(tmp, file);
+  } catch (_) { /* not marked */ }
+}
 
 /* Writes conversations/<id>.db in agy's data folder `dir` for each of `ids` that has none, as agy saves a conversation;
    nothing without `dir`. */
@@ -151,9 +207,7 @@ function saveFiles(dir, ids) {
 /* `conversations clean` with `args` (what follows `clean`) as the head of the file says, for agy `version`:
    { code, out, err }. */
 function clean(args, env, version) {
-  const v = String(version).split('.').map(Number);
-  const at = CLEAN_FROM.findIndex((n, i) => n !== v[i]);
-  if (at >= 0 && v[at] < CLEAN_FROM[at]) return { code: 1, out: '', err: CLEAN_SAID.unknown };
+  if (!atLeast(version, CLEAN_FROM)) return { code: 1, out: '', err: CLEAN_SAID.unknown };
   const ids = args.filter((a) => !a.startsWith('-'));
   if (!ids.length) return { code: 1, out: '', err: CLEAN_SAID.noIds };
   if (!args.includes('--yes') && !args.includes('-y') && !args.includes('--dry-run')) return { code: 1, out: '', err: CLEAN_SAID.noYes };
@@ -171,10 +225,13 @@ function clean(args, env, version) {
     picked.push(m[0]);
   }
   const active = String(env.FAKE_AGY_ACTIVE || '').split(',').filter(Boolean);
+  const marked = atLeast(version, SKIPS_MARKED_FROM) ? markedActive(env.FAKE_AGY_DATA) : [];
   const out = [];
   let n = 0;
+  let skippedMarked = false;
   for (const id of picked) {
     if (active.includes(id)) { out.push(CLEAN_SAID.skipped(id)); continue; }
+    if (marked.includes(id)) { out.push(CLEAN_SAID.marked(id)); skippedMarked = true; continue; }
     if (args.includes('--dry-run')) continue;
     delete kept[id];
     for (const f of files) if (f === id || f.startsWith(`${id}.`)) { try { fs.unlinkSync(require('path').join(folder, f)); } catch (_) { /* gone */ } }
@@ -182,7 +239,42 @@ function clean(args, env, version) {
   }
   if (stateFile && n) { try { fs.writeFileSync(stateFile, JSON.stringify(kept)); } catch (_) { /* not kept */ } }
   out.push(CLEAN_SAID.deleted(n));
-  return { code: 0, out: out.join('\n'), err: '' };
+  return { code: skippedMarked ? Math.max(0, Math.floor(Number(env.FAKE_AGY_SKIP_EXIT)) || 0) : 0, out: out.join('\n'), err: '' };
+}
+
+/* `conversations list` with `args` (what follows `list`) for agy `version`, as the head of the file says:
+   { code, out, err }. */
+function list(args, env, version) {
+  if (!atLeast(version, CLEAN_FROM)) return { code: 1, out: '', err: CLEAN_SAID.unknown };
+  const path = require('path');
+  const at = args.indexOf('--limit');
+  const limit = at >= 0 ? Math.max(0, Math.floor(Number(args[at + 1])) || 0) : 20;
+  let kept = {};
+  try { kept = JSON.parse(fs.readFileSync(env.FAKE_AGY_STATE || '', 'utf8')) || {}; } catch (_) { kept = {}; }
+  const folder = env.FAKE_AGY_DATA ? path.join(env.FAKE_AGY_DATA, 'conversations') : '';
+  let files = [];
+  try { files = folder ? fs.readdirSync(folder) : []; } catch (_) { files = []; }
+  const ids = [...new Set([...Object.keys(kept), ...files.map((f) => f.replace(/\..*$/, ''))])];
+  const open = new Set([...String(env.FAKE_AGY_ACTIVE || '').split(',').filter(Boolean), ...markedActive(env.FAKE_AGY_DATA)]);
+  const rows = ids.map((id) => {
+    const at1 = Date.parse((kept[id] && kept[id].updatedAt) || '') || EPOCH;
+    const stamp = new Date(at1).toISOString().replace('T', ' ').slice(0, 16);
+    return `${id}  0.1 MB  ${stamp}  ${open.has(id) ? 'active' : 'idle  '}  ${(kept[id] && kept[id].title) || '(untitled)'}`;
+  });
+  const shown = limit ? rows.slice(0, limit) : rows;
+  return { code: 0, out: [`Saved conversations: ${ids.length}`, '', 'ID                                    SIZE    MODIFIED          STATUS  TITLE', ...shown].join('\n'), err: '' };
+}
+
+/* What `plugin list --json` gives for agy `version`, as the head of the file says. */
+function pluginList(env, version) {
+  let given = null;
+  if (env.FAKE_AGY_PLUGINS) { try { given = JSON.parse(env.FAKE_AGY_PLUGINS); } catch (_) { given = null; } }
+  const home = (process.platform === 'win32' ? env.USERPROFILE : env.HOME) || '';
+  const own = home ? require('path').join(home, '.gemini', 'config', 'plugins', 'agent-work-plan') : PLUGINS[0].path;
+  const rows = Array.isArray(given) ? given : PLUGINS.map((p) => (p.name === 'agent-work-plan' ? { ...p, path: own } : { ...p }));
+  if (!atLeast(version, REVIEW_FROM)) return rows;
+  const reviewed = String(env.FAKE_AGY_REVIEWED || '').split(',').filter(Boolean);
+  return rows.map((p) => (p && Array.isArray(p.hooks) && p.hooks.length && !reviewed.includes(p.name) ? { ...p, enabled: false } : p));
 }
 
 /* agy's modes and thinking levels, as agy 1.6 offers them. */
@@ -272,6 +364,29 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
     for (const id of sessions.keys()) written.add(id);
   };
   keep();
+
+  /* The conversations this stand-in has open, marked active in the summaries file, and the timers that take a closed
+     one's mark off (FAKE_AGY_RELEASE_MS). */
+  const opened = new Set();
+  const releasing = new Map();
+  const releaseMs = Number(env.FAKE_AGY_RELEASE_MS) || 0;
+  const markOpen = (id) => {
+    if (!id) return;
+    const t = releasing.get(id);
+    if (t) { clearTimeout(t); releasing.delete(id); }
+    opened.add(id);
+    markActive(env.FAKE_AGY_DATA, id, true);
+  };
+  const release = (id) => { releasing.delete(id); opened.delete(id); markActive(env.FAKE_AGY_DATA, id, false); };
+  const markClosed = (id) => {
+    if (!opened.has(id) || releasing.has(id)) return;
+    if (releaseMs < 0) { releasing.set(id, null); return; }
+    if (!releaseMs) { release(id); return; }
+    const t = setTimeout(() => release(id), releaseMs);
+    if (typeof t.unref === 'function') t.unref();
+    releasing.set(id, t);
+  };
+  const releaseAll = () => { for (const id of [...opened]) { const t = releasing.get(id); if (t) clearTimeout(t); release(id); } };
 
   let closed = false;
   const send = (msg) => { if (!closed) output.write(`${JSON.stringify({ jsonrpc: '2.0', ...msg })}\n`); };
@@ -411,6 +526,7 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
     if (msg.method === 'session/load' || msg.method === 'session/resume') sync();
     const s = typeof p.sessionId === 'string' ? sessions.get(p.sessionId) : null;
     const needs = () => { if (!s) send({ id: msg.id, error: { code: -32602, message: `Session not found: ${p.sessionId}` } }); return !!s; };
+    if (s && ['session/load', 'session/resume', 'session/prompt', 'session/fork'].includes(msg.method)) markOpen(s.id);
     switch (msg.method) {
       case 'initialize':
         send({ id: msg.id, result: INITIALIZE_RESULT });
@@ -418,6 +534,7 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
       case 'session/new': {
         const made1 = newSession(p.cwd || '', Array.isArray(p.additionalDirectories) ? p.additionalDirectories : []);
         keep();
+        markOpen(made1.id);
         send({ id: msg.id, result: { sessionId: made1.id, ...sessionState(made1) } });
         loaded(made1);
         return;
@@ -455,11 +572,13 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
         const f = newSession(p.cwd || s.cwd, s.dirs, `${s.title || 'Conversation'} (fork)`);
         f.turns = JSON.parse(JSON.stringify(s.turns));
         keep();
+        markOpen(f.id);
         send({ id: msg.id, result: { sessionId: f.id, ...sessionState(f) } });
         return;
       }
       case 'session/close':
         if (!needs()) return;
+        markClosed(s.id);
         send({ id: msg.id, result: {} });
         return;
       case 'session/set_config_option': {
@@ -492,12 +611,12 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
       onMessage(msg);
     }
   });
-  input.on('end', () => { closed = true; onEnd(); });
+  input.on('end', () => { closed = true; releaseAll(); onEnd(); });
   return {
     received,
     /* The messages read so far, parsed. */
     messages: () => received.map((l) => JSON.parse(l)),
-    close() { closed = true; },
+    close() { closed = true; releaseAll(); },
   };
 }
 
@@ -534,11 +653,9 @@ if (require.main === module) {
     else process.stdout.write(`${SIGNED_IN_AS}\n`, () => process.exit(0));
   } else if (args[0] === 'plugin' && args[1] === 'list' && args[2] === '--json') {
     if (process.env.FAKE_AGY_PLUGINS === 'fail') { process.stderr.write('fake agy: the plugins could not be read\n'); process.exit(1); }
-    let list = PLUGINS;
-    if (process.env.FAKE_AGY_PLUGINS) { try { list = JSON.parse(process.env.FAKE_AGY_PLUGINS); } catch (_) { list = PLUGINS; } }
-    process.stdout.write(`${JSON.stringify(list, null, 2)}\n`, () => process.exit(0));
-  } else if (args[0] === 'conversations' && args[1] === 'clean') {
-    const r = clean(args.slice(2), process.env, version);
+    process.stdout.write(`${JSON.stringify(pluginList(process.env, version), null, 2)}\n`, () => process.exit(0));
+  } else if (args[0] === 'conversations' && (args[1] === 'clean' || args[1] === 'list')) {
+    const r = (args[1] === 'clean' ? clean : list)(args.slice(2), process.env, version);
     if (r.err) process.stderr.write(`${r.err}\n`);
     process.stdout.write(r.out ? `${r.out}\n` : '', () => process.exit(r.code));
   } else {
