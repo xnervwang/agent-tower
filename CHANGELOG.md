@@ -4,7 +4,7 @@
 
 ### Changes
 
-- When VS Code keeps a drag of files from a chat page, the notification now says `Start dragging, then hold Shift to drop files into <agent>`. In Finder, holding Shift before you press the mouse button changes a selection of several files, so only some of them reach the page: [**Attaching files**](docs/chat.md#attaching-files).
+- When VS Code takes files you drag over a chat page, the notification now says `Start dragging, then hold Shift to drop files into <agent>`. In Finder, holding Shift before you press the mouse button makes it a Shift-click, which changes the selection, so only part of it is dragged. See [**Attaching files**](docs/chat.md#attaching-files).
 
 ## 2.29.0 - 2026-12-30
 
