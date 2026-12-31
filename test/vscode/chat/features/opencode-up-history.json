@@ -1,6 +1,6 @@
 {
   "id": "opencode-up-history",
-  "what": "Up in the empty message box of a new OpenCode conversation brings back the message sent last in another OpenCode conversation, then older ones and the prompts of OpenCode's own prompt history that its terminal UI keeps, never one sent in a Claude Code conversation, nor a command only OpenCode's terminal UI has or a shell command typed there; once the conversation has a message of its own, Up brings that back first and the next Up the other conversation's",
+  "what": "Up in the empty message box of a new OpenCode conversation brings back the message sent last in another OpenCode conversation, then older ones and the prompts of OpenCode's own prompt history that its terminal UI keeps, never one sent in a Claude Code conversation, nor a command only OpenCode's terminal UI has or a shell command typed there; once the conversation has a message of its own, Up brings that back first and the next Up the other conversation's; a message sent just before the window reloads is the first Up brings back in a new OpenCode conversation after the reload",
   "steps": [
     "opencode-up-history"
   ],

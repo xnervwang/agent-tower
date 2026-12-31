@@ -8,7 +8,7 @@ By default, Agent Tower runs Claude Code, Codex, Antigravity and OpenCode conver
 
 If you close a tab during a turn, you can still see the conversation marked as working in the **Conversations** sidebar. It appears as unread when the turn ends.
 
-After the turn ends, you may see a terminal icon at the end of the row in the **Conversations** sidebar. It means the background process still has the conversation open, but no tab is open and nothing is running or waiting for your answer. Hover over the row to see when the conversation stops: after 30 minutes with no window showing it and nothing to do, or 5 minutes for Claude Code. A message from another conversation or a scheduled task starts it again. See [Read a row](conversations.md#read-a-row).
+When the turn finishes, you may see a terminal icon at the end of the row in the **Conversations** sidebar. It means only Agent Tower's background process has the conversation open, and nothing is running or waiting for your answer. When you hover over the row, you'll see that the background process lets the conversation go after 30 minutes in this state, or after 5 minutes for Claude Code. A [message from another conversation](messages.md) or a [scheduled task](scheduled-tasks.md) starts the conversation again. See [Read a row](conversations.md#read-a-row).
 
 Reloading the window, quitting VS Code or losing the Remote-SSH connection leaves the turn running. Its permission requests and questions wait for you. When you reopen the conversation or VS Code restores its tab, you can see what happened and answer them.
 

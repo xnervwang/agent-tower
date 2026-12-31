@@ -4,13 +4,15 @@
 
 ### New
 
-- With `agy` 1.5.19 or later, you can delete Antigravity conversations with **Delete...**, and Agent Tower deletes archived ones on its own. You can also start temporary Antigravity conversations yourself, from scheduled tasks or through any supervisor. With an older `agy`, Agent Tower deletes nothing, starts no temporary Antigravity conversation and leaves **Make Temporary...** out of the row menu, and it tells you to update `agy`: [**Delete an Antigravity conversation**](docs/antigravity.md#delete-an-antigravity-conversation).
-- An idle conversation that's open in the background process but not in a tab now has a terminal icon at the end of its row in the **Conversations** sidebar. Hover over the row in **Recently closed** or in its group to see where the conversation is open, when it stops and what starts it again.
+- With `agy` 1.5.19 or later, you can delete Antigravity conversations with **Delete...**, and Agent Tower deletes archived ones on its own. You can start a temporary conversation yourself, have a scheduled task start one on each run or ask any supervisor to start one. On older versions of `agy`, Agent Tower skips deletion, starts no temporary Antigravity conversation, leaves **Make Temporary...** out of the row menu and asks you to update: [**Delete an Antigravity conversation**](docs/antigravity.md#delete-an-antigravity-conversation).
+- The **Conversations** sidebar now shows a terminal icon at the end of the row when an idle conversation is open only in Agent Tower's background process. Hover over the row in **Recently closed** or in its group to see when the conversation stops and what starts it again.
 
 ### Fixes
 
-- If you close an Antigravity tab during a turn, the conversation now stays with the open rows while the turn runs in the background. Previously, the **Conversations** sidebar moved it to **Recently closed** as soon as you closed the tab.
-- In the **Conversations** sidebar and the list **Session History** shows, the icons at the ends of rows now line up, the time is never cut off, and narrow rows waiting for you show a short pill with a question mark instead of `Needs input`. Previously, the icons sat further left on rows with a pin or a bell, and rows with several icons could cut off the time or `Needs input` when the sidebar was at its narrowest.
+- Closing an Antigravity tab now leaves the conversation listed as open in the **Conversations** sidebar while its turn continues in Agent Tower's background process. Previously, the sidebar moved it straight to **Recently closed**.
+- In the **Conversations** sidebar and the **Session History** conversation list, the icons at the ends of rows now line up when space allows, whether or not a row has a pin or a bell. The time stays fully visible at any width, and a short pill with a question mark replaces `Needs input` on rows narrower than about 260 pixels.
+- On a new Claude Code, OpenCode or Codex chat page, Up in the message box now also brings back the messages you typed in the last minute or so before you reloaded or closed the window.
+- Turning off `agentTower.chat.userMessageEdge` now removes the left bar only from your own messages. A pinned message from another conversation keeps its bar in the sender's colour instead of a thin, invisible edge.
 
 ## 2.28.0 - 2026-12-30
 
@@ -28,7 +30,6 @@
 - On all chat pages, pinned messages from other conversations now show the sender's coloured initial, name and role next to the time, as in the log. The name links to the sender's conversation or, for a background session, to its row on the agent map; clicking elsewhere on the pinned message still scrolls back to the original. When a supervisor passes a message on for you, the pinned copy also shows a "Sent by" line that links the supervisor's name to their conversation.
 - On OpenCode chat pages, Agent Tower normally waits 1.5 seconds after your last model or effort change to save it. If you reload or close the VS Code window sooner, Agent Tower saves your choice as the window closes and lists it first in **Recent models** the next time you open the model menu.
 - On OpenCode chat pages, Agent Tower checks the new-conversation model setting when you choose a model and the new-conversation effort setting when you choose an effort level. If the setting is empty, your choice carries over to new OpenCode conversations; otherwise, it applies only to the current conversation. Filling in or clearing the setting during the 1.5-second save delay no longer changes whether your choice carries over.
-- Across all chat pages and themes, turning off `agentTower.chat.userMessageEdge` removes the left bar only from your own messages: the pinned copy of a message from another conversation keeps its sender-coloured bar at its usual width, and supervisor messages keep their purple bar. Previously, turning the setting off left the pinned copy with a thin, invisible edge.
 
 ## 2.27.0 - 2026-12-30
 
