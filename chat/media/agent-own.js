@@ -393,8 +393,8 @@
 
   /* A skill's id in Codex's words for it: its parts at hyphens, underscores and spaces each capitalised, a few short
      forms in capitals and a few names as their makers write them, the small words after the first part in lower case,
-     and the parts of an id before and after a colon each worded so ("vscode-plus-plugins-workflow" is "Vscode Plus
-     Plugins Workflow", "gh_cli_tools" "GH CLI Tools"). */
+     and the parts of an id before and after a colon each worded so ("deploy-to-staging" is "Deploy to Staging",
+     "gh_cli_tools" "GH CLI Tools"). */
   const SKILL_CAPITALS = new Set(['GH', 'IA', 'MCP', 'API', 'CI', 'CLI', 'LLM', 'PDF', 'PR', 'RCS', 'UI', 'URL', 'SQL', 'TW', 'GPU', 'CPU']);
   const SKILL_BRANDS = Object.freeze({ openai: 'OpenAI', openaideveloperdocs: 'OpenAI Developer Docs', openapi: 'OpenAPI', github: 'GitHub',
     imessage: 'iMessage', pagerduty: 'PagerDuty', datadog: 'DataDog', sharepoint: 'SharePoint', sqlite: 'SQLite', fastapi: 'FastAPI' });
@@ -551,8 +551,8 @@
 
   /* The name and summary a call's row shows in Codex's words, or null for the call's own: a command Codex read as
      reading, listing or searching files says so (Read report.py, Searched for total in src, Listed src; one that did
-     more than one kind of these, Explored with each), a read of a skill's SKILL.md by the skill (Read Vscode Plus
-     Plugins Workflow skill, codexSkillRead), and an MCP call names its server by its title and the tool by what Codex
+     more than one kind of these, Explored with each), a read of a skill's SKILL.md by the skill (Read Deploy to
+     Staging skill, codexSkillRead), and an MCP call names its server by its title and the tool by what Codex
      says it is doing or did, else by its title or its name. */
   const VERBS = Object.freeze({ read: 'Read', search: 'Searched', listFiles: 'Listed' });
   function actionWords(a, cwd) {
