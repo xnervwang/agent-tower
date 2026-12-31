@@ -255,6 +255,11 @@ test('a Codex, OpenCode or Antigravity page writes a command\'s hidden character
   assert.match(PAGE, /const tip = \(ccShell \? commandShown : String\)\(item\.summary \|\| ''\);/);
   assert.match(PAGE, /entry\.inputText = P\.inputText\(raw\);\n(?:\s*\/\*.*\*\/\n)?\s*if \(entry\.item && P\.isShell\(entry\.item\.name\)\) entry\.inputText = commandShown\(entry\.inputText\);/);
   assert.match(PAGE, /if \(decided && req\.command\) Object\.assign\(lines, \{ summary: commandShown\(lines\.summary\), detail: commandShown\(lines\.detail\) \}\);/);
+  /* A Codex page writes a shell call's row and its input's box itself (codex-timeline.js), from the same line. */
+  const timeline = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(timeline, /const line = commandShown\(ran\);\n\s*entry\.inputRaw = item\.input;\n\s*entry\.inputText = line;/);
+  assert.match(timeline, /if \(entry\.name\.textContent === 'Shell' && entry\.summary\.textContent !== line\) \{ entry\.summary\.textContent = line; entry\.summary\.title = line; \}/);
+  assert.match(timeline, /return odd \? odd\.visible\(text\) : String\(text == null \? '' : text\);/);
 });
 
 /* ---------- the style ---------- */

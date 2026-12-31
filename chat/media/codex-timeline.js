@@ -163,6 +163,12 @@
     if (acts.length) return acts.join(' && ');
     return commandLine(input);
   }
+  /* A command as the page shows it, its hidden characters written as «U+XXXX» (command-odd.js visible), whichever of the
+     two files the page loads first. */
+  function commandShown(text) {
+    const odd = typeof module === 'object' && module.exports ? require('./command-odd.js') : (typeof self !== 'undefined' && self.CommandOdd) || null;
+    return odd ? odd.visible(text) : String(text == null ? '' : text);
+  }
   /* The line a command was handed to its shell as, as Codex gives it (`/bin/bash -lc 'touch a'`). */
   const rawCommand = (input) => (typeof input.command === 'string' ? input.command.trim() : Array.isArray(input.command) ? input.command.join(' ') : '');
   /* Whether a command was declined: the engine ends its output with these words (src/engines/codex/mapper.js). Codex's
@@ -1509,7 +1515,9 @@
       if (shell && entry.inPre) {
         /* A command the user declined (`outcome`) gets the same name as any other command; the Claude Code panel does
            the same for calls it marks Declined. */
-        const line = declinedCommand(item) && item.outcome !== 'declined' ? rawCommand(inputOf(item.input)) : shellCommand(item.input);
+        const ran = declinedCommand(item) && item.outcome !== 'declined' ? rawCommand(inputOf(item.input)) : shellCommand(item.input);
+        /* Its hidden characters written as «U+XXXX», as its request's card writes them (command-odd.js visible). */
+        const line = commandShown(ran);
         entry.inputRaw = item.input;
         entry.inputText = line;
         if (entry.open && entry.inShown !== line) {
@@ -1517,7 +1525,7 @@
           const words = typeof window !== 'undefined' ? window.ClaudeShellWords : null;
           /* Its programs are marked only where a POSIX shell reads it: not in the script of the PowerShell program's
              words, nor in a line a review declined, which is shown whole, as a POSIX shell reads it. */
-          if (words) words.paint(entry.inPre, line, line === shellCommand(item.input) ? commandDialect(item.input) !== 'powershell' : true);
+          if (words) words.paint(entry.inPre, line, ran === shellCommand(item.input) ? commandDialect(item.input) !== 'powershell' : true);
           else entry.inPre.textContent = line;
         }
         /* So does the row's own line, where no read, search or listing names the row. */
