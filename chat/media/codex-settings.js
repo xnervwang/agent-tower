@@ -1144,6 +1144,35 @@
         if (m.section === state.section) draw();
       }
     });
+    /* A control named only by its title (the list's fold, a section in a folded list, Reload, a row's remove, a
+       server's settings) has its title drawn as Codex's tooltip while the pointer is on it, as the browser does not
+       show a webview's title in every VS Code: lent as data-tip, and given back when the pointer leaves. */
+    let tipBox = null, lent = null;
+    const giveBack = () => {
+      if (lent && lent.getAttribute('title') === null && lent.dataset.tip) lent.setAttribute('title', lent.dataset.tip);
+      if (lent) delete lent.dataset.tip;
+      lent = null;
+      if (tipBox) tipBox.hidden = true;
+    };
+    doc.addEventListener('mouseover', (e) => {
+      const node = e.target && e.target.closest ? e.target.closest('button[title], [role="button"][title], label[title], [data-tip]') : null;
+      if (node === lent) return;
+      giveBack();
+      if (!node || !node.getAttribute('title')) return;
+      node.dataset.tip = node.getAttribute('title');
+      node.removeAttribute('title');
+      lent = node;
+      if (!tipBox) { tipBox = doc.createElement('div'); tipBox.className = 'cs-tip'; tipBox.setAttribute('role', 'tooltip'); doc.body.append(tipBox); }
+      tipBox.textContent = node.dataset.tip;
+      tipBox.hidden = false;
+      const at = node.getBoundingClientRect(), w = tipBox.offsetWidth, h = tipBox.offsetHeight;
+      const pageW = doc.documentElement.clientWidth, pageH = doc.documentElement.clientHeight;
+      tipBox.style.left = `${Math.round(Math.max(6, Math.min(at.left + at.width / 2 - w / 2, pageW - w - 6)))}px`;
+      tipBox.style.top = `${Math.round(at.bottom + 6 + h <= pageH - 6 ? at.bottom + 6 : Math.max(6, at.top - h - 6))}px`;
+    });
+    doc.addEventListener('mouseleave', giveBack);
+    doc.addEventListener('mousedown', giveBack, true);
+    doc.addEventListener('scroll', giveBack, true);
     drawNav();
     draw();
     send({ type: 'ready' });

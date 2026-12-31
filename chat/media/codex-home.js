@@ -1307,6 +1307,18 @@
       return [...(own ? [own] : []), [words, { kbd: key, variant: 'tooltip' }]];
     }, { center: true, gap: TIP_GAP_MENU });
     hover(ideBtn, ideTip, { center: true, tight: true });
+    /* The buttons the page names only by their title (Settings, the note's close, Add files, the info and sound buttons,
+       Start) have it drawn as the others' hovers are, as the browser does not show a webview's title in every VS Code:
+       the title is lent while the pointer is on the button, so that the browser raises none of its own, and given back
+       as it leaves. */
+    const lendTip = (btn) => {
+      if (!btn) return;
+      let words = '';
+      btn.addEventListener('mouseenter', () => { words = btn.getAttribute('title') || words; btn.removeAttribute('title'); });
+      btn.addEventListener('mouseleave', () => { if (btn.getAttribute('title') === null && words) btn.setAttribute('title', words); });
+      hover(btn, () => [btn.getAttribute('title') || words || btn.getAttribute('aria-label') || ''], { center: true });
+    };
+    for (const b of [gear, infoBtn, soundBtn, $('homeAttach'), $('start'), form ? form.querySelector('.home-note-x') : null]) lendTip(b);
     /* Ctrl+Shift+M opens the model's box, as on Codex's page: Ctrl itself, also on a Mac (codex-chrome.js modelKey).
        Taken as the key reaches the window, so that VS Code does not also open its Problems panel (codex-chrome.js). */
     window.addEventListener('keydown', (e) => {

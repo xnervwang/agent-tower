@@ -107,8 +107,8 @@ module.exports = async ({ eq, root }) => {
     /<span class="last bad" title="the agent could not sign in \(token expired\)">Failed<\/span><span class="why">the agent could not sign in \(token expired\)<\/span><span class="ago">59m ago<\/span>/.test(h)],
   [true, true, true, true], 'a row with its count of unseen runs, its conversation as a link, its next time and its last run in the error colour');
   eq([/data-act="run" data-id="aaaaaaaaaaa1" title="Run now"/.test(h), /data-act="pause" data-id="aaaaaaaaaaa1" title="Pause"/.test(h), /data-act="resume" data-id="aaaaaaaaaaa3" title="Resume"/.test(h),
-    /data-act="run" data-id="aaaaaaaaaaa4" title="Run now: not for this task now"[^>]*disabled/.test(h)], [true, true, true, true],
-  'its buttons: Run now, Pause or Resume, Edit, Delete, greyed out with why when they do not apply');
+    /data-act="run" data-id="aaaaaaaaaaa4" title="Run now: Resume it first" aria-label="Run now: Resume it first" disabled/.test(h)], [true, true, true, true],
+  'its buttons: Run now, Pause or Resume, Edit, Delete, greyed out with why when they do not apply: one the scheduler paused is resumed first');
   eq(/<ol class="runs">/.test(h), false, 'a task\'s runs are not shown until its arrow is opened');
   const opened = V.body(V.model(list, ctx({ open: new Set(['aaaaaaaaaaa1']) })));
   eq([/<button class="twist open" data-toggle="aaaaaaaaaaa1" aria-expanded="true"/.test(opened),
@@ -146,11 +146,12 @@ module.exports = async ({ eq, root }) => {
   {
     const html = V.shell('<p></p>', 'n0nce', 'vscode-resource:');
     eq([/script-src 'nonce-n0nce'/.test(html), /default-src 'none'/.test(html)], [true, true], 'the page runs only its own script');
-    const script = html.match(/<script nonce="n0nce">([\s\S]*?)<\/script>/)[1];
+    /* The view's own script, after the page kit's (chat/media/kit.js). */
+    const script = [...html.matchAll(/<script nonce="n0nce">([\s\S]*?)<\/script>/g)].map((x) => x[1]).find((s) => s.includes('acquireVsCodeApi'));
     const sent = [], handlers = {}, bodyEl = { innerHTML: '' };
     /* The task the window marked to be scrolled to (data-reveal), which the test sets. */
     let marked = null, scrolled = 0;
-    const document = { getElementById: () => bodyEl, querySelector: (q) => (q === '#body [data-reveal]' ? marked : null), addEventListener: (k, fn) => { handlers[k] = fn; } };
+    const document = { getElementById: () => bodyEl, querySelector: (q) => (q === '#body [data-reveal]' ? marked : null), querySelectorAll: () => [], addEventListener: (k, fn) => { handlers[k] = fn; } };
     const window = { addEventListener: (k, fn) => { handlers[`w:${k}`] = fn; } };
     new Function('acquireVsCodeApi', 'document', 'window', script)(() => ({ postMessage: (x) => sent.push(x) }), document, window);
     const el = (sel, data, disabled = false) => ({ dataset: data, disabled, closest: (q) => (q === sel ? el(sel, data, disabled) : null) });

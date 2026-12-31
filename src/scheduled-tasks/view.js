@@ -66,6 +66,7 @@
  * the view and hands each click to its owner (src/scheduled-tasks/window.js).
  */
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const words = require('./words');
 const { textFor } = require('./text');
@@ -270,7 +271,7 @@ function runOf(r, task, now, title = '') {
  * folded, look, rows }] }, `look` what the group's head says waits to be looked at while folded (lookOf), `entry` the line about an entry that failed ({ tone, text, act, label }) or null, `closed` the toggle button
  * ({ pressed, act, label, title }).
  * A row: { id, number (0 for none), name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, freq: { text, title },
- * removal: { text, title } or null, last: { text, tone, why, ago } or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove, approve, reject, history }, open,
+ * removal: { text, title } or null, last: { text, tone, why, ago } or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove, approve, reject, history }, off: { run, pause } (offOf), open,
  * runs: [runOf()] }.
  */
 /* The setting that says how many days a one-time task stays once it has run or was missed. */
@@ -362,6 +363,8 @@ function model(list, ctx = {}) {
       /* A command under way can be stopped. */
       ...(command ? { stop: live && item.running === true && !newer && !elsewhere } : {}),
     };
+    /* Why Run now and Pause cannot be used when only the task's state stops them (offOf), for their hover text. */
+    const off = { run: offOf(st, state.pausedReason), pause: offOf(st, state.pausedReason) };
     /* The latest run of a command whose log is still there. */
     const logRun = command ? runs.find((r) => r.command && r.command.log && !r.command.logGone) : null;
     const named = titleOf(target) || {};
@@ -392,7 +395,7 @@ function model(list, ctx = {}) {
       wake: command && wakes ? words.wakeRowText(item) : null,
       running: command && item.running === true ? { text: `Running for ${words.durationText(Math.max(60e3, now - (Number(item.runningSince) || now))).replace(/ \d+ s$/, '')}` } : null,
       log: logRun ? String(logRun.runId || '') : '',
-      status, unseen, attention, readOnly, can, open: open.has(task.id), due,
+      status, unseen, attention, readOnly, can, off, open: open.has(task.id), due,
       runs: runs.map((r) => runOf(r, task, now, command && target.kind === 'conversation' ? conversationName(target, named.title) : '')),
     };
     /* A group is named, and its head shows its folder, as the first of its tasks names that folder. */
@@ -435,6 +438,19 @@ const DECIDE = { approve: 'Approve…', reject: 'Reject' };
 
 const lockWhy = (m) => (!m.trusted ? 'Trust this workspace to change scheduled tasks'
   : m.host.state === 'ok' ? '' : 'The background process does not answer, so the task cannot be changed now');
+/* Why Run now or Pause cannot be used on a task whose state is `status` (schedules state.status, paused for `reason`),
+   when nothing else stops it: one paused by the scheduler is resumed first, and one that ended does not run again. */
+function offOf(status, reason) {
+  switch (status) {
+    case 'pending': return 'It waits for your approval';
+    case 'paused': return String(reason || 'user').split(':')[0].trim() === 'user' ? 'It is paused' : 'Resume it first';
+    case 'done': return 'It ran once and finished';
+    case 'expired': return 'It expired';
+    case 'missed': return 'It was missed, too late to catch up';
+    case 'cancelled': return 'It was cancelled';
+    default: return 'It is not active';
+  }
+}
 
 function banners(m) {
   const out = [];
@@ -483,7 +499,8 @@ function row(m, r) {
   const btn = (act) => {
     const on = r.can[act];
     /* Pause leaves a command that runs now to end by itself, which its hover text says. */
-    const title = on ? (act === 'pause' && r.command ? PAUSE_COMMAND : ACTS[act]) : `${ACTS[act]}: ${(act === 'history' ? HISTORY_OFF : why) || 'not for this task now'}`;
+    const title = on ? (act === 'pause' && r.command ? PAUSE_COMMAND : ACTS[act])
+      : `${ACTS[act]}: ${(act === 'history' ? HISTORY_OFF : why) || (r.off && r.off[act]) || 'not for this task now'}`;
     return `<button class="icon" data-act="${act}" data-id="${esc(r.id)}" title="${esc(title)}" aria-label="${esc(title)}"${on ? '' : ' disabled'}>${icon(act)}</button>`;
   };
   const acts = [btn('run'), ...(r.can.stop ? [btn('stop')] : []), r.can.resume ? btn('resume') : btn('pause'), btn('history'),
@@ -561,7 +578,9 @@ function body(m) {
    the top row needs with its words, about 25 times the font size, it shows its icon alone, and its hover text and
    accessible name stay. A group's head is a button drawn as the Conversations list draws a section's head: no button
    colours of its own, the list's hover colour under the pointer, the focus outline inside its edge, and the arrow at
-   12px, turned down while the group is open; the folder's name gives way first in a narrow view. */
+   12px, turned down while the group is open; the folder's name gives way first in a narrow view. A disabled control
+   with hover text takes no pointer events, so that the page's hover text (shell()) finds it by its box under the
+   pointer: a browser may send a disabled control's mouse events nowhere. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px 8px;container-type:inline-size}
 p{margin:.3em 0}ul,ol{list-style:none;margin:0;padding:0}code{font-family:var(--vscode-editor-font-family);font-size:.92em}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:1px solid var(--vscode-button-secondaryBorder,var(--vscode-button-border,transparent));padding:1px 7px;cursor:pointer;border-radius:2px}
@@ -619,14 +638,84 @@ a.target:hover{text-decoration:underline}span.target{color:inherit}
 .run .temp{opacity:.85}.run .temp.gone{font-style:italic}
 .tag{font-weight:normal;font-size:.85em;opacity:.8;border:1px solid currentColor;border-radius:2px;padding:0 3px;margin-left:2px}
 .empty{opacity:.75}
-.decide{gap:6px;margin-top:3px}.decide button{font-size:.92em;padding:0 7px}`;
+.decide{gap:6px;margin-top:3px}.decide button{font-size:.92em;padding:0 7px}
+[data-tip]:disabled{pointer-events:none}`;
+
+/* The page kit the chat page runs (chat/media/kit.js), whose labels() draws the hover text in the page, as the
+   Supervisor panel draws its own (src/supervisors/view.js). */
+let kit = null;
+const kitScript = () => {
+  if (kit === null) {
+    try { kit = fs.readFileSync(path.join(__dirname, '..', '..', 'chat', 'media', 'kit.js'), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { kit = ''; }
+  }
+  return kit;
+};
+/* How long the pointer rests on a control before its hover text shows, as on the Conversations list's buttons. */
+const TIP_MS = 400;
 
 function shell(content, nonce, cspSource) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <style>${STYLE}</style></head><body><div id="body">${content}</div>
+<script nonce="${nonce}">${kitScript()}</script>
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
+/* Hover text drawn by the page in VS Code's hover colours, since a webview does not show a native title in every VS
+   Code. Each title in a body is moved to data-tip as the body is drawn, so that the browser raises no tooltip of its
+   own over the page's, and it names the element where nothing else does, or else describes it. The text shows once
+   the pointer has rested TIP_MS on the element, at once when it comes from another one that showed its text, and goes
+   when the pointer leaves, presses, or the page scrolls or loses the focus; after a press none shows on that element
+   until the pointer is on another. A disabled control gets no pointer events (STYLE), so the one under the pointer is
+   found by its box. A body drawn while the text shows puts it on the element now under the pointer. */
+const tips = typeof agentTowerKit === 'object' && agentTowerKit ? agentTowerKit.labels({ mark: ['data-st-tip', '1'],
+  css: 'z-index:10;padding:4px 8px;border-radius:4px;font-size:.92em;'
+    + 'background:var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background, #252526));'
+    + 'border:1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border, #454545));'
+    + 'color:var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground, #ccc));' }) : { show() {}, hide() {} };
+const untitle = () => {
+  for (const n of document.querySelectorAll('#body [title]')) {
+    const said = n.getAttribute('title');
+    n.removeAttribute('title');
+    if (!said) continue;
+    n.setAttribute('data-tip', said);
+    const name = n.getAttribute('aria-label');
+    if (!name && !n.textContent.trim()) n.setAttribute('aria-label', said);
+    else if (name !== said && n.textContent.trim() !== said) n.setAttribute('aria-description', said);
+  }
+};
+let tipX = -1, tipY = -1, tipOn = null, tipShown = false, tipTimer = 0, tipQuiet = null;
+const inBox = (n, x, y) => { const b = n.getBoundingClientRect(); return x >= b.left && x < b.right && y >= b.top && y < b.bottom; };
+const tipAt = (x, y, t) => {
+  const n = t && t.closest ? t.closest('[data-tip]') : null;
+  if (n || !t || !t.querySelectorAll) return n;
+  for (const d of t.querySelectorAll('[data-tip]:disabled')) if (inBox(d, x, y)) return d;
+  return null;
+};
+const tipHide = () => { if (tipTimer) { clearTimeout(tipTimer); tipTimer = 0; } tipOn = null; tipShown = false; tips.hide(); };
+const tipShow = () => { tipTimer = 0; if (!tipOn || !tipOn.isConnected) return; tips.show(tipOn, tipOn.getAttribute('data-tip')); tipShown = true; };
+const tipTo = (n) => {
+  if (n === tipOn) return;
+  const was = tipShown;
+  tipHide();
+  if (!n || n === tipQuiet) return;
+  tipQuiet = null;
+  tipOn = n;
+  if (was) tipShow(); else tipTimer = setTimeout(tipShow, ${TIP_MS});
+};
+document.addEventListener('mousemove', (e) => { tipX = e.clientX; tipY = e.clientY; tipTo(tipAt(tipX, tipY, e.target)); });
+document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) { tipX = -1; tipY = -1; tipQuiet = null; tipHide(); } });
+document.addEventListener('pointerdown', () => { tipQuiet = tipOn || tipAt(tipX, tipY, document.elementFromPoint(tipX, tipY)); tipHide(); }, true);
+document.addEventListener('scroll', tipHide, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tipHide(); });
+window.addEventListener('blur', tipHide);
+const retip = () => {
+  if (!tipOn) return;
+  const was = tipShown, n = tipX < 0 ? null : tipAt(tipX, tipY, document.elementFromPoint(tipX, tipY));
+  if (!was) { if (n) tipOn = n; else tipHide(); return; }
+  tipHide();
+  if (n) { tipOn = n; tipShow(); }
+};
+untitle();
 /* The button or link that has the focus is found again in a new body by what it is for, and given the focus back, so
    that a body drawn while one goes through it with the keyboard does not send the focus to the page. */
 const FOCUS_KEYS = [['data-fold'], ['data-toggle'], ['data-open'], ['data-run', 'data-id'], ['data-log', 'data-id'], ['data-act', 'data-id']];
@@ -642,7 +731,7 @@ const toReveal = () => {
   el.scrollIntoView({ block: 'center' });
   vscode.postMessage({ type: 'revealed', token: revealed });
 };
-const apply = (html) => { const f = focusOf(); document.getElementById('body').innerHTML = html; refocus(f); toReveal(); };
+const apply = (html) => { const f = focusOf(); document.getElementById('body').innerHTML = html; untitle(); refocus(f); toReveal(); retip(); };
 toReveal();
 /* A body that arrives while a press on it is under way waits until the press ends, as a button or link replaced
    between its press and its release gets no click; it is drawn after the click, the last one to arrive. */
@@ -713,4 +802,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { PAUSE_COMMAND, entryLine, closedToggle, create, model, body, shell, groupKeyOf, lookOf, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, targetText, newRunText, askerText, unaskedWarning, UNASKED_APPROVE, WAKE_UNASKED_APPROVE, WAKE_NEW_UNASKED_APPROVE, esc, VIEW, RUNS_SHOWN, COMMAND_SHOWN, STYLE, REMOVE_SETTING };
+module.exports = { PAUSE_COMMAND, offOf, TIP_MS, entryLine, closedToggle, create, model, body, shell, groupKeyOf, lookOf, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, targetText, newRunText, askerText, unaskedWarning, UNASKED_APPROVE, WAKE_UNASKED_APPROVE, WAKE_NEW_UNASKED_APPROVE, esc, VIEW, RUNS_SHOWN, COMMAND_SHOWN, STYLE, REMOVE_SETTING };
