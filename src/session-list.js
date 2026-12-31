@@ -268,6 +268,13 @@ function capsOf(source) {
     delete: del, ...(deleteWhy ? { deleteWhy } : {}), close: sources.get(a, 'close') === true, stop: sources.get(a, 'stop') === true, own };
 }
 
+/* Why `source`, which keeps temporary conversations (feature 'temporary'), cannot have one now: it cannot delete its
+   conversations now (capsOf deleteWhy), as with an agy before 1.5.19, and a temporary one would stay on disk once
+   closed. '' when it can, and for a source that keeps none. */
+function temporaryWhy(source) {
+  return sources.supports(source, 'temporary') ? capsOf(source).deleteWhy || '' : '';
+}
+
 /* For a row whose source is no longer registered. */
 const NO_SOURCE = Object.freeze({ caps: { open: [], rename: false, delete: false, close: false, stop: false }, label: sources.labelOf(null), temp: false });
 
@@ -1047,7 +1054,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   let tempTimer = null, tempDeleting = null;
   const tempRetry = createTempRetry({ now });
   const graceMs = () => Math.max(1, Math.min(1440, Math.round(+settings().tempMinutes) || 10)) * 60e3;
-  const canTemp = (sourceId) => { const e = entryOf(sourceId); return !!e && sources.supports(e.source, 'temporary'); };
+  const canTemp = (sourceId) => { const e = entryOf(sourceId); return !!e && sources.supports(e.source, 'temporary') && !temporaryWhy(e.source); };
   /* The New bar's hourglass, kept here for the window rather than in its page, which is made again each time the view
      is shown: while it is on, the next conversation the user starts in this window is temporary, from the bar or from
      any other New Conversation entry of the window (takeTemporaryNext), and then it turns off. `seq` is the number of
@@ -1134,7 +1141,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function addTemporary(sourceId, sessionId, { by = 'source' } = {}) {
     if (host.trusted && !host.trusted()) return { ok: false, reason: 'this window is in Restricted Mode' };
     if (!sources.usableId(sourceId) || !sources.usableId(sessionId)) return { ok: false, reason: 'that is not a conversation id' };
-    if (!canTemp(sourceId)) return { ok: false, reason: 'that agent has no temporary conversations' };
+    if (!canTemp(sourceId)) {
+      const e = entryOf(sourceId), why = e ? temporaryWhy(e.source) : '';
+      return { ok: false, reason: why ? `${sources.labelOf(e.source)} cannot start temporary conversations: ${why}` : 'that agent has no temporary conversations' };
+    }
     if (isTemporary(sourceId, sessionId)) { if (by !== 'supervisor') tempSeenHere.add(keyOf(sourceId, sessionId)); return { ok: true, reason: '' }; }
     const r = rows.get(keyOf(sourceId, sessionId));
     if (r && tooOldToAdd(r, now())) return { ok: false, reason: 'only a new conversation can be made temporary this way' };
@@ -2325,7 +2335,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const groups = store.groups().map((g, i, all) => ({ id: g.id, name: g.name, made: true, first: i === 0, last: i === all.length - 1, folded: g.folded }));
     const groupOf = new Map(groups.map((g) => [g.id, g]));
     const per = { groups: new Set(groupOf.keys()),
-      sources: new Map(entries().map((e) => [e.id, { caps: capsOf(e.source), label: sources.labelOf(e.source), temp: sources.supports(e.source, 'temporary') }])) };
+      sources: new Map(entries().map((e) => [e.id, { caps: capsOf(e.source), label: sources.labelOf(e.source), temp: sources.supports(e.source, 'temporary') && !temporaryWhy(e.source) }])) };
     const parts = rules.sections(visible, { groups, recent: +s.recentlyClosed || 0, before: placed });
     /* An archived row counts down to its deletion with the same rule and settings as sweep(), the hourly check. */
     const deleting = { days: +s.deleteAfterDays, on: s.deleteArchived !== false, now: now() };
@@ -2752,5 +2762,5 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   return sessionList;
 }
 
-module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, SWEEP_TITLES, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY, HELD_MINUTES, heldLines,
+module.exports = { createSessionList, sessionOf, capsOf, temporaryWhy, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, SWEEP_TITLES, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY, HELD_MINUTES, heldLines,
   NEW_ORDER, byAgent, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, viewMark, IMPORT_AT };

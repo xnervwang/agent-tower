@@ -17,10 +17,10 @@
  *
  * Done: send, a rename of a Claude Code conversation (also one the user asked for), close, open, resume, archive, a move
  * to a Claude Code conversation, a draft in the Answer view, a model change, and reading a conversation and its plan.
- * Refused, with the reason pinned: a rename of an Antigravity conversation, a move to a conversation that is not a
- * Claude Code one, and --open --temp, which the script refuses before it writes a request: the new conversation would
- * be an Antigravity one, and those cannot be temporary. Each plugin that ships steward-relay.js says whether its
- * agent's conversations can be temporary (plan_agent.TEMPORARY) as src/engines/registry.js does (deletes). Last, a
+ * Refused, with the reason pinned: a rename of an Antigravity conversation and a move to a conversation that is not a
+ * Claude Code one. --open --temp opens a temporary Antigravity conversation while the window's agy deletes
+ * conversations (1.5.19 on), and is refused with the reason while it does not: the script writes the request either
+ * way, and the window, as src/supervisors/window.js does, asks the session list (temporaryWhy) before it starts one. Last, a
  * Claude Code conversation that an Antigravity supervisor leads hands off to it, and the handoff reaches that
  * supervisor; so does an Antigravity conversation it leads, with the command its own plugin's steward.js gives it, run
  * as that command line, which starts the script with Agent Tower's Node launcher where plan_common.launcher() finds it
@@ -52,6 +52,7 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
   const { createLastTyped } = require(path.join(root, 'src', 'supervisors', 'typed.js'));
   const confirmRequest = require(path.join(root, 'src', 'confirm-request.js'));
   const sessionList = require(path.join(root, 'src', 'session-list.js'));
+  const engines = require(path.join(root, 'src', 'engines', 'registry.js'));
   const { createSuperviseChecks } = require(path.join(root, 'chat', 'src', 'host', 'supervise.js'));
   const { createEngineSource, AGENTS } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
   const lf = (s) => String(s).replace(/\r\n/g, '\n');
@@ -87,6 +88,8 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
   const vs = { Uri: { file: (p) => ({ fsPath: p }) }, extensions: { getExtension: () => undefined }, workspace: { isTrusted: true },
     window: { tabGroups: { activeTabGroup: { activeTab: null }, onDidChangeTabs: () => ({ dispose() {} }) } } };
   const created = [];
+  /* The agy the window reads at a listing (deps.deleteRefusal, as chat/index.js gives it). */
+  let agyVersion = '1.5.19';
   const sourceOf = (engine) => {
     const checks = createSuperviseChecks({ engineOf: () => engine, isOpen: () => true });
     const listeners = new Set();
@@ -95,6 +98,8 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
       backend: { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => engine },
       manager: { has: () => false, snapshot: () => null, list: () => [], onDidChange: () => ({ dispose() {} }) },
       supervise: checks, supervises: () => true, planOn: () => true,
+      temporary: () => ({ supported: () => true, registered: () => false, answered: () => {} }),
+      deleteRefusal: (e) => engines.deleteRefusal(e, agyVersion),
       create: async (e, where, how) => { created.push([e, where, how || null]); return NEWID; },
     });
     return { s, checks, emit: (ev) => { for (const fn of listeners) fn(ev); }, conversation: { on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); } } };
@@ -137,10 +142,13 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
     rename: async (k, title, by) => { did.push(['rename', k, title]); const p = keys.parse(k); return p.sourceId === 'antigravity' ? list.renameFor(p.sourceId, p.sessionId, title, by) : { outcome: 'done', reason: '' }; },
     close: async (k, confirmed) => { did.push(['close', k, confirmed]); return { outcome: 'closed', reason: '' }; },
     resume: async (k, text, o) => { did.push(['resume', k, text, o.open]); return { outcome: 'opened', reason: '', opened: true }; },
-    /* As src/supervisors/window.js open(): a new conversation of the supervisor's own agent, then the first message,
-       and for --temp the session list's addTemporary(). */
+    /* As src/supervisors/window.js open(): for --temp, none from a source that cannot have one now, with the session
+       list's reason; then a new conversation of the supervisor's own agent, the first message, and for --temp the
+       session list's addTemporary(). */
     open: async (asker, dir, text, o) => {
       const p = keys.parse(asker), source = registry.get(p.sourceId);
+      const why = o.temp ? sessionList.temporaryWhy(source) : '';
+      if (why) return { outcome: 'refused', reason: engines.noTemporary(source.label, why) };
       const r = await source.runSessionAction('create', [], { where: 'tab', unshown: true });
       const sid = r.results[0].sessionId;
       did.push(['open', asker, dir, text, o.open]);
@@ -257,24 +265,21 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
       const shownResume = await relay(['--resume', '--tab', M3], 'Pick the release notes up again.');
       eq([shownOpen.code, (did.filter((d) => d[0] === 'open').pop() || [])[4], shownResume.code, (did.filter((d) => d[0] === 'resume').pop() || [])[3]],
         [0, 'show', 0, 'tab'], 'an --open with --show opens the new conversation in front, and a --resume with --tab opens it in a tab behind');
-      const before = { did: did.length, created: created.length, calls };
+      /* The window reads its agy at a listing of the Antigravity conversations. */
+      const listed = async (version) => { agyVersion = version; await agy.s.source.listSessions({ folders: [folder] }); };
+      await listed('1.5.19');
       const temp = await relay(['--open', folder, '--temp'], 'A one-off check.');
-      eq([temp.code, temp.out.split('\n').length, /^Not done: Antigravity conversations cannot be temporary\b/.test(temp.out),
-        did.length - before.did, created.length - before.created, calls - before.calls], [1, 1, true, 0, 0, 0],
-      'an --open --temp from an Antigravity supervisor is refused before a request is written, since the new conversation would be an '
-        + 'Antigravity one, which cannot be temporary: no conversation is started, ordinary or not');
-      const registry = require(path.join(root, 'src', 'engines', 'registry.js'));
-      /* plan_agent.TEMPORARY, true when the plugin does not set it. */
-      const temporary = (dir) => lf(cp.spawnSync(process.execPath, ['-e',
-        `const A = require(${JSON.stringify(path.join(dir, 'plan_agent.js'))});\nprocess.stdout.write(String(A.TEMPORARY === undefined ? true : A.TEMPORARY));`],
-      { env, encoding: 'utf8' }).stdout).trim();
-      /* A script cannot read which version of the program the window runs: an agent whose program deletes only from some
-         version on (deletesFrom) counts as one whose conversations a supervisor cannot make temporary. */
-      const always = (d) => (d.deletes && !d.deletesFrom ? 'true' : 'false');
-      eq([temporary(hooks.agy), temporary(hooks.claude)],
-        [always(registry.bySource('antigravity')), always(registry.bySource('claude-code'))],
-        'the Antigravity and the Claude Code plugins, which both ship steward-relay.js, say whether their conversations can be temporary '
-          + 'as the registry says whether every version of their programs can delete one');
+      eq([temp.code, said1(temp).startsWith('Opened: a new conversation was started'), said1(temp).endsWith(
+        'It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed.'),
+      list.isTemporary('antigravity', NEWID)], [0, true, true, true],
+      'with agy 1.5.19 in the window, an --open --temp from an Antigravity supervisor opens a temporary Antigravity conversation');
+      await listed('1.5.18');
+      const before = { did: did.length, created: created.length };
+      const old = await relay(['--open', folder, '--temp'], 'A one-off check.');
+      eq([old.code, old.out, did.length - before.did, created.length - before.created],
+        [1, `Not done: ${engines.noTemporary('Antigravity', engines.deleteRefusal('antigravity', '1.5.18'))}`, 0, 0],
+        'with agy 1.5.18 there, the request is written and the window turns it down with the reason: no conversation is started, ordinary or not');
+      await listed('1.5.19');
     }
 
     /* ── Archive ── */

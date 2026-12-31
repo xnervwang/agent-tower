@@ -542,9 +542,13 @@ function deleteRefusal(id, version) {
   if (behind >= 0 && v.parts[behind] < from.parts[behind]) return `${d.install.name} ${v.text} cannot delete conversations; update it to ${d.deletesFrom} or later`;
   return '';
 }
+/** What a supervisor that asked for a temporary conversation of agent `label` is told when nothing was started, as
+    deleteRefusal() or a source's deleteWhy gave `why`: a window and the conversation host say the same. */
+const noTemporary = (label, why) => `${label} cannot start temporary conversations here (${why}), so nothing was started; `
+  + 'tell the user, and open an ordinary conversation only if they want one';
 
 module.exports = {
   FIELDS, ENGINES, ENGINE_IDS, PAGE_ENGINES, PLAN_DIR, MID_TURN, PLAN_CALLS, SETUPS,
   check, byId, isEngine, ids, labelOf, bySource, engineOfSource, sourceIdsOf, sourceIdOf, ofModel, bareModel, defaultEngine, engineOfRecord, pageOf,
-  listedForNew, callsByCommand, planToolPrefixOf, deleteRefusal,
+  listedForNew, callsByCommand, planToolPrefixOf, deleteRefusal, noTemporary,
 };

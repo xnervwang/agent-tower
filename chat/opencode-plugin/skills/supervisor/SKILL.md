@@ -416,8 +416,10 @@ tab shows it. It waits for the grace period (`agentTower.temporaryConversations.
 default). Until then, you can still send it messages. A new message or turn cancels the countdown. It starts again when
 that turn ends. If the user opens the tab, the conversation becomes theirs. When the user closes the tab, Agent Tower
 asks whether to keep the conversation, delete it now or open it again. With `agentTower.chat.runInBackground` off, Agent
-Tower deletes the conversation after the grace period following tab closure. An Antigravity conversation cannot be
-temporary, so the tool refuses `temp` with `agent` `antigravity`. Only the user makes an existing conversation
+Tower deletes the conversation after the grace period following tab closure. An Antigravity conversation can be
+temporary only with `agy` 1.5.19 or later where it starts: with an older `agy`, or one whose version cannot be read,
+`temp` with `agent` `antigravity` comes back `Not done:` with the reason, and nothing is opened; tell the user and open
+it without `temp` only if they want an ordinary conversation. Only the user makes an existing conversation
 temporary, in the session list.
 
 When another conversation is editing the repository, set `worktree` in `supervise_open` to keep edits and commits

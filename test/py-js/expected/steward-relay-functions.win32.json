@@ -391,9 +391,6 @@
    "value": " It could not be made temporary (%s)."
   },
   {
-   "value": "Not done: %s conversations cannot be temporary, and the conversation you open would be one, so nothing was opened. Tell the user, and open it without --temp only if they want an ordinary conversation."
-  },
-  {
    "value": {
     "background": " Its tab opened in the background, so the user's window and tab did not change; Agent Tower told the user where it opened, with a Show button.",
     "front": " Its tab opened in front, and its window was brought to the front.",

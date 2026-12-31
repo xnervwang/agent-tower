@@ -8,9 +8,9 @@
  * (shared/plugin/hooks/supervising.js request_open, request_resume, request_close, request_archive, request_transfer and
  * request_draft), against a stand-in window: the request each writes (its fields, the caller, `via` and the call as the
  * tool got it), what describe() says of the window's answer and whether succeeded() holds, and the checks that refuse
- * before anything is written: an effort with no model, an agent that is not one of the four, tab with show, a temporary
- * conversation of Antigravity, a conversation another supervisor leads, a move to another agent's conversation and a row
- * that is not a row number.
+ * before anything is written: an effort with no model, an agent that is not one of the four, tab with show, a
+ * conversation another supervisor leads, a move to another agent's conversation and a row that is not a row number. A
+ * temporary Antigravity conversation is asked for as any other, and the window's refusal comes back with its reason.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -47,6 +47,9 @@ fs.writeFileSync(w.seenFile, JSON.stringify(seen));
 `;
 
 module.exports = async ({ eq, tmp, root }) => {
+  /* What a window with an agy before 1.5.19 answers a temporary Antigravity conversation (src/supervisors/window.js open). */
+  const AGY_TEMP_NO = require(path.join(root, 'src', 'engines', 'registry.js'))
+    .noTemporary('Antigravity', 'Antigravity CLI 1.5.18 cannot delete conversations; update it to 1.5.19 or later');
   /* The Codex plugin's copy (build/copies.js), which has the agent's own plan_agent.js beside it. */
   const sup = require(path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'supervising.js'));
   const data = tmp('tool-actions-table');
@@ -89,14 +92,20 @@ module.exports = async ({ eq, tmp, root }) => {
       'Its key: codex:Thread9'], true], 'and says what it started, with what, where its tab is, and its key');
     const refusals = [];
     for (const [why, args] of [['effort', [CX, folder, 'Go.', { effort: 'high' }]], ['agent', [CX, folder, 'Go.', { agent: 'nobody' }]],
-      ['show', [CX, folder, 'Go.', { tab: true, show: true }]], ['temp', [CX, folder, 'Go.', { agent: 'antigravity', temp: true }]],
+      ['show', [CX, folder, 'Go.', { tab: true, show: true }]],
       ['folder', [CX, 'relative', 'Go.', {}]], ['text', [CX, folder, '  ', {}]]]) {
       const [r, seen] = await ask(false, sup.request_open, args);
       refusals.push([why, r.outcome, r.local.check, seen, /^Not done: /.test(sup.describe(r, 'open'))]);
     }
     eq(refusals, [['effort', 'refused', 'effort', null, true], ['agent', 'refused', 'agent', null, true], ['show', 'refused', 'show', null, true],
-      ['temp', 'refused', 'temp', null, true], ['folder', 'refused', 'folder', null, true], ['text', 'refused', 'text', null, true]],
-    'an effort with no model, an agent that is not one of the four, tab with show, a temporary Antigravity conversation, a relative folder and no text are refused before anything is written');
+      ['folder', 'refused', 'folder', null, true], ['text', 'refused', 'text', null, true]],
+    'an effort with no model, an agent that is not one of the four, tab with show, a relative folder and no text are refused before anything is written');
+    /* A temporary Antigravity conversation is the window's to judge, by the agy it runs: the request goes, and the
+       window's refusal comes back with its reason. */
+    const [agyTempOpen, agyTempReq] = await ask({ outcome: 'refused', reason: AGY_TEMP_NO }, sup.request_open, [CX, folder, 'Go.', Object.assign({ agent: 'antigravity', temp: true }, quick)]);
+    eq([agyTempReq && [agyTempReq.action, agyTempReq.agent, agyTempReq.temp, agyTempReq.call.temp], sup.describe(agyTempOpen, 'open'), sup.succeeded(agyTempOpen, 'open')],
+      [['open', 'antigravity', true, true], `Not done: ${AGY_TEMP_NO}.`, false],
+      'supervise_open with temp and agent antigravity writes the request, and says the window\'s reason when the agy there is too old');
 
     /* resume, close, draft */
     const [resumed, resumeReq] = await ask({ outcome: 'submitted', reason: '', opened: true, shown: 'front' }, sup.request_resume, [CX, CXM, '', Object.assign({ show: true }, quick)]);
@@ -193,13 +202,14 @@ module.exports = async ({ eq, tmp, root }) => {
     const choices = 'Codex cannot start a conversation with gpt-9; it can start with: GPT-5.1 (gpt-5.1; low/medium/high)';
     const refusedOut = await command({ outcome: 'refused', reason: choices }, ['--open', folder, '--agent', 'codex', '--model', 'gpt-9']);
     const effortOnly = await command(false, ['--open', folder, '--effort', 'high']);
-    const agyTemp = await command(false, ['--open', folder, '--agent', 'antigravity', '--temp']);
+    const agyTemp = await command({ outcome: 'refused', reason: AGY_TEMP_NO }, ['--open', folder, '--agent', 'antigravity', '--temp']);
     const noValue = await command(false, ['--open', folder, '--model']);
     const elsewhere = await command(false, ['--close', M, '--agent', 'codex']);
-    eq([refusedOut.slice(0, 2), effortOnly.slice(0, 2), [agyTemp[0], /^Not done: Antigravity conversations cannot be temporary/.test(agyTemp[1])], noValue[0], elsewhere[0],
-      [effortOnly[2], agyTemp[2], noValue[2], elsewhere[2]]],
-    [[1, `Not done: ${choices}`], [1, 'Not done: --effort needs --model: the efforts depend on the model.'], [1, true], 2, 2, [null, null, null, null]],
-    'a model the agent does not list is Not done with the choices; an effort alone, a temporary Antigravity conversation, --model with no value and --agent without --open write nothing');
+    eq([refusedOut.slice(0, 2), effortOnly.slice(0, 2), noValue[0], elsewhere[0], [effortOnly[2], noValue[2], elsewhere[2]]],
+      [[1, `Not done: ${choices}`], [1, 'Not done: --effort needs --model: the efforts depend on the model.'], 2, 2, [null, null, null]],
+    'a model the agent does not list is Not done with the choices; an effort alone, --model with no value and --agent without --open write nothing');
+    eq([agyTemp[0], agyTemp[1], agyTemp[2] && [agyTemp[2].agent, agyTemp[2].temp]], [1, `Not done: ${AGY_TEMP_NO}`, ['antigravity', true]],
+      '--open --agent antigravity --temp writes the request, and prints the window\'s reason when the agy there is too old');
   } finally {
     if (was === undefined) delete process.env.AGENT_TOWER_SUPERVISORS; else process.env.AGENT_TOWER_SUPERVISORS = was;
   }

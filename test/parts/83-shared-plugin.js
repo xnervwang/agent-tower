@@ -133,9 +133,9 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
         + 'an OpenCode conversation hands off to it, naming no other extension, and no longer that only a Claude Code or an Antigravity supervisor does those');
     }
     /* Antigravity's works through the same scripts as Claude Code's, run with run_command from the plugin's folder, and
-       covers the relay options a Claude Code supervisor has; it says the script refuses --temp, since the conversation it
-       opens is an Antigravity one, which cannot be temporary, and does not tell it to add --temp after the folder as
-       Claude Code's skill does. It names none of the supervise tools and none of Claude Code's own tools, and does not
+       covers the relay options a Claude Code supervisor has; it says a temporary Antigravity conversation needs agy 1.5.19
+       or later where it starts, and that --temp otherwise comes back Not done with the reason, which is no longer the
+       script's own refusal. It names none of the supervise tools and none of Claude Code's own tools, and does not
        say that only a Claude Code supervisor can open, close or archive conversations. Every command names a script by
        its full path and starts its .js with Agent Tower's Node launcher; on Windows, where run_command's PowerShell would
        pass the launcher's words through cmd.exe, the command starts the Node the row command names, set to run as Node. */
@@ -151,7 +151,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
         TOOLS.filter((t) => s.includes(t)), ['SendMessage', 'CronCreate', 'run_in_background', 'Only a Claude Code supervisor',
           'only a Claude Code supervisor'].filter((w) => s.includes(w)),
         relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(s)),
-        [tempSentences.some((x) => /\brefuses\b/.test(x)), flatS.includes('add `--temp` after the folder')],
+        [tempSentences.some((x) => x.includes('`agy` 1.5.19 or later') && x.includes('`Not done:` with the reason')), tempSentences.some((x) => /\brefuses\b/.test(x))],
         missing(s, ['steward-relay.js', 'steward-peek.js', '~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --list', 'run_command',
           OPEN.codex, 'Not done: nothing took the request', 'it is unclear whether it was done', 'steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
           'starts a new Antigravity conversation', 'If you lead a Claude Code, an OpenCode or an Antigravity conversation, it can hand you a message',
@@ -166,7 +166,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
       'the antigravity supervisor skill has one description line, Claude Code\'s version and sections, works through steward.js, steward-peek.js and '
         + 'steward-relay.js, its whole list from steward-relay.js --list, by their full path in the plugin\'s folder, started by Agent Tower\'s Node launcher, or in PowerShell by the Node the row '
         + 'command names, run as Node, and names no Python, names no supervise tool and no tool of Claude Code\'s, covers opening, closing, '
-        + 'resuming, archiving, moving, drafting and suggesting a title as a Claude Code supervisor does, says the script refuses --temp, and takes '
+        + 'resuming, archiving, moving, drafting and suggesting a title as a Claude Code supervisor does, says --temp needs agy 1.5.19 or later and '
+        + 'otherwise comes back Not done with the reason, and takes '
         + 'a handoff from a Claude Code, an OpenCode or an Antigravity conversation it leads');
     }
     /* Antigravity's messages skill sends in the same two forms: message.js by the launcher, or in PowerShell by the Node
