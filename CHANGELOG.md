@@ -8,6 +8,7 @@
 
 ### Fixes
 
+- You can now open a scheduled task that needs your approval from a notification in the focused VS Code window, even if the conversation that asked for it runs in the background with no tab open. The **Agent Tower - Conversations** and **Scheduled tasks** badges count waiting tasks, and a supervisor's list shows the count for each conversation that asked for one. Previously, only **Scheduled tasks** and the requesting conversation's chat card showed the task, so it could go unnoticed and never run.
 - If you close an Antigravity tab during a turn, the conversation now stays with the open rows while the turn runs in the background. Previously, the **Conversations** sidebar moved it to **Recently closed** as soon as you closed the tab.
 - In the **Conversations** sidebar and the list **Session History** shows, the icons at the ends of rows now line up, the time is never cut off, and narrow rows waiting for you show a short pill with a question mark instead of `Needs input`. Previously, the icons sat further left on rows with a pin or a bell, and rows with several icons could cut off the time or `Needs input` when the sidebar was at its narrowest.
 

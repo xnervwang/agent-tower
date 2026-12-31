@@ -131,6 +131,7 @@ function startSessionList(host, opts = {}) {
     }
   }
   const view = new SessionListView(vscode, { list, extensionUri: context.extensionUri, say, counter, notices: host.systemNotices || null,
+    approvals: typeof host.approvals === 'function' ? host.approvals : () => 0,
     missed: () => { startHere().catch((e) => say(`session list: New Session: ${(e && e.message) || e}`)); } });
   keep(vscode.window.registerWebviewViewProvider(VIEW_ID, view));
   keep({ dispose: () => view.dispose() });

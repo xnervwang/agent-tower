@@ -148,7 +148,9 @@ module.exports = async ({ eq, root }) => {
     eq([/script-src 'nonce-n0nce'/.test(html), /default-src 'none'/.test(html)], [true, true], 'the page runs only its own script');
     const script = html.match(/<script nonce="n0nce">([\s\S]*?)<\/script>/)[1];
     const sent = [], handlers = {}, bodyEl = { innerHTML: '' };
-    const document = { getElementById: () => bodyEl, addEventListener: (k, fn) => { handlers[k] = fn; } };
+    /* The task the window marked to be scrolled to (data-reveal), which the test sets. */
+    let marked = null, scrolled = 0;
+    const document = { getElementById: () => bodyEl, querySelector: (q) => (q === '#body [data-reveal]' ? marked : null), addEventListener: (k, fn) => { handlers[k] = fn; } };
     const window = { addEventListener: (k, fn) => { handlers[`w:${k}`] = fn; } };
     new Function('acquireVsCodeApi', 'document', 'window', script)(() => ({ postMessage: (x) => sent.push(x) }), document, window);
     const el = (sel, data, disabled = false) => ({ dataset: data, disabled, closest: (q) => (q === sel ? el(sel, data, disabled) : null) });
@@ -160,5 +162,12 @@ module.exports = async ({ eq, root }) => {
     handlers['w:message']({ data: { type: 'body', html: '<p>new</p>' } });
     eq([sent, prevented, bodyEl.innerHTML], [[{ type: 'act', act: 'run', id: 'aaaaaaaaaaa1' }, { type: 'toggle', id: 'aaaaaaaaaaa1' }, { type: 'open', id: 'aaaaaaaaaaa1' }], true, '<p>new</p>'],
       'a click on a button or a conversation goes to the extension, a greyed-out button\'s does not, and a new list replaces the page\'s');
+    marked = { dataset: { reveal: 'tok1' }, scrollIntoView: () => { scrolled++; } };
+    handlers['w:message']({ data: { type: 'body', html: '<p>marked</p>' } });
+    handlers['w:message']({ data: { type: 'body', html: '<p>marked again</p>' } });
+    eq([scrolled, sent.slice(3)], [1, [{ type: 'revealed', token: 'tok1' }]], 'a task the window marked is scrolled to once for its mark, and the window is told so');
+    marked = { dataset: { reveal: 'tok2' }, scrollIntoView: () => { scrolled++; } };
+    handlers['w:message']({ data: { type: 'body', html: '<p>marked anew</p>' } });
+    eq([scrolled, sent.slice(4)], [2, [{ type: 'revealed', token: 'tok2' }]], 'and a new mark is scrolled to again');
   }
 };

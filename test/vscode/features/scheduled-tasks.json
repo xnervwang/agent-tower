@@ -1,6 +1,6 @@
 {
   "id": "scheduled-tasks",
-  "what": "The Scheduled tasks view, alone in a Scheduled tasks tab of the bottom panel, shown while agentTower.chat.scheduledTasks is on, as it is by default: every project's tasks by folder, this window's first, each with its conversation, its next time in its own zone and its last run, Run now, Pause or Resume, Show All Runs, Edit and Delete, a task's latest runs under its arrow and all of them in a tab of their own; Pause All; what it says while background running is off, the background conversations are stopped or no host answers; a task a model asked for, with Approve and Reject, and the notification that asks the user to delete or keep a task a model asked to delete but did not make; New Scheduled Task's form in a tab with the next three times; the question the first task set to run with VS Code closed asks about the system's entry, and the line over the list after it; and the notification of what ran while no window was open, told once. Its steps are the chat window test's (test/vscode/chat/steps/scheduled-*.js), each in a window of its own whose conversation host runs the tasks on the fake backend (lib/scheduled-kit.js); there the system's entry goes to a stand-in table but on a Linux test machine, so the host the entry starts after a reboot, a LaunchAgent and a Windows scheduled task are for the real machines, and the model's tools that ask for a task for test/parts/84g-shared-schedule-tools.js. test/parts/66d-scheduled-view.js covers what the view draws in every state, 66e-scheduled-form.js the form, 66f-scheduled-window.js the commands, the requests its buttons send and the notification, 66c-scheduled-client.js the requests to a host, 66h-scheduled-approve.js the approval, 98zt-autostart-window.js each system's words",
+  "what": "The Scheduled tasks view, alone in a Scheduled tasks tab of the bottom panel, shown while agentTower.chat.scheduledTasks is on, as it is by default: every project's tasks by folder, this window's first, each with its conversation, its next time in its own zone and its last run, Run now, Pause or Resume, Show All Runs, Edit and Delete, a task's latest runs under its arrow and all of them in a tab of their own; Pause All; what it says while background running is off, the background conversations are stopped or no host answers; a task a model asked for, with Approve and Reject, the notification that tells of it once in the window with the focus, whose Show Task opens the view on it, and the activity bar's count that takes it in, and the notification that asks the user to delete or keep a task a model asked to delete but did not make; New Scheduled Task's form in a tab with the next three times; the question the first task set to run with VS Code closed asks about the system's entry, and the line over the list after it; and the notification of what ran while no window was open, told once. Its steps are the chat window test's (test/vscode/chat/steps/scheduled-*.js), each in a window of its own whose conversation host runs the tasks on the fake backend (lib/scheduled-kit.js); there the system's entry goes to a stand-in table but on a Linux test machine, so the host the entry starts after a reboot, a LaunchAgent and a Windows scheduled task are for the real machines, and the model's tools that ask for a task for test/parts/84g-shared-schedule-tools.js. test/parts/66d-scheduled-view.js covers what the view draws in every state, 66e-scheduled-form.js the form, 66f-scheduled-window.js the commands, the requests its buttons send and the notification, 66c-scheduled-client.js the requests to a host, 66h-scheduled-approve.js the approval, 98zt-autostart-window.js each system's words",
   "steps": [
     "chat/scheduled-view",
     "chat/scheduled-form",
@@ -17,7 +17,8 @@
     "chat/scheduled-rename",
     "chat/scheduled-alarm",
     "chat/scheduled-model-delete",
-    "chat/scheduled-target"
+    "chat/scheduled-target",
+    "chat/scheduled-approve-notice"
   ],
   "looks": [
     "scheduled-view-00-no-host",
@@ -59,7 +60,10 @@
     "scheduled-target-00-cards",
     "scheduled-target-01-cards-narrow",
     "scheduled-target-02-dialog",
-    "scheduled-target-03-dialog-ends"
+    "scheduled-target-03-dialog-ends",
+    "scheduled-approve-notice-00-notice",
+    "scheduled-approve-notice-01-bar",
+    "scheduled-approve-notice-02-shown"
   ],
   "settings": [],
   "commands": [

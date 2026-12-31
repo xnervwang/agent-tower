@@ -8,6 +8,7 @@
     "scheduled-host",
     "scheduled-approve",
     "scheduled-approve-native",
+    "scheduled-approve-notice",
     "scheduled-entry",
     "scheduled-summary"
   ],
@@ -25,6 +26,9 @@
     "scheduled-host-01-stopped",
     "scheduled-approve-00-pending",
     "scheduled-approve-native-00-screen",
+    "scheduled-approve-notice-00-notice",
+    "scheduled-approve-notice-01-bar",
+    "scheduled-approve-notice-02-shown",
     "scheduled-entry-00-ask",
     "scheduled-entry-01-allowed",
     "scheduled-entry-02-narrow",

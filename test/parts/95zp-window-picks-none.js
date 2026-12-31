@@ -42,4 +42,12 @@ module.exports = ({ eq, tmp, root }) => {
   eq([both[0], both[1].some((l) => l.startsWith('  FAIL '))], [0, false], 'given the same core step in both variables, it exits 0');
   const restricted = chatRun({ AGENT_TOWER_CHAT_UI_STEPS: only(chat) }, ['--restricted']);
   eq([restricted[0], restricted[1].some((l) => l.startsWith('  FAIL '))], [0, false], 'a --restricted run whose pattern picks no restricted run exits 0');
+
+  /* The window test workflow runs a pattern given by hand in its run and chat jobs at once, so each job has to set it in
+     both variables: with only its own, a pattern of the other window's steps fails that job although the other runs them. */
+  const yml = require('fs').readFileSync(path.join(root, '.github', 'workflows', 'vscode.yml'), 'utf8');
+  const jobOf = (name) => { const m = new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z][\\w-]*:\\n|$)`).exec(yml); return m ? m[1] : ''; };
+  const sets = (job, v) => new RegExp(`\\n {6}${v}: \\$\\{\\{ inputs\\.steps \\}\\}\\n`).test(jobOf(job));
+  eq(['run', 'chat'].map((job) => [job, sets(job, 'AGENT_TOWER_UI_STEPS'), sets(job, 'AGENT_TOWER_CHAT_UI_STEPS')]),
+    [['run', true, true], ['chat', true, true]], 'the workflow\'s run and chat jobs each set the steps input in both variables');
 };
