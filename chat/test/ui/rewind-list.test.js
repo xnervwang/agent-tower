@@ -427,6 +427,7 @@ test('a page draws an open list again once its rows are drawn anew, a Claude Cod
   const at = rows.indexOf("if (CL && typeof CL.refreshRewind === 'function') CL.refreshRewind();\n        if (REW) REW.refresh();");
   assert.ok(at > 0, 'in what runs once the rows are made, every reset, a drop among them');
   assert.ok(at > rows.indexOf('heldReply.release();'), 'with the rows of the new view made');
+  assert.ok(at > rows.indexOf('if (m.head) applyHead(m.head);'), 'and its head, which says whether the view begins after the conversation\'s start');
   const extras = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
   assert.match(extras, /refreshRewind: \(\) => \{ if \(dialog && dialog\.kind === 'rewind'\) drawRewind\(\); \},/, 'only the dialog of Rewind to before…');
   const own = extras.slice(extras.indexOf('function drawRewind()'), extras.indexOf('\n    }\n', extras.indexOf('function drawRewind()')));

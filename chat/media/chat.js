@@ -21594,12 +21594,12 @@
         noteAsks();
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
         scheduleSide();
+        const at = reading && nodes.get(drop ? P.droppedId(reading.id, drop) : P.shiftedId(reading.id, shift));
         /* A list of Rewind to before… open over the page names its rows by the view's ids, which have moved: it is drawn
-           again from the rows as they are now, its current row kept (rewind-list.js refresh), as the panel's list
+           again from the rows and the head as they are now, its current row kept (rewind-list.js refresh), as the panel's list
            follows the conversation's messages. */
         if (CL && typeof CL.refreshRewind === 'function') CL.refreshRewind();
         if (REW) REW.refresh();
-        const at = reading && nodes.get(drop ? P.droppedId(reading.id, drop) : P.shiftedId(reading.id, shift));
         const back = !at && firstDraw ? savedPlace() : null;
         /* The date lines and Focus view's marks change the rows' heights, so they are drawn now rather than a frame
            later, when nothing would keep the row in place. */
