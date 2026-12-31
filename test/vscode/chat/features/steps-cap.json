@@ -1,0 +1,13 @@
+{
+  "id": "steps-cap",
+  "what": "A long conversation of many calls on a Claude Code or OpenCode page, as Claude Code's panel keeps one: its messages and replies and its steps have lines of their own, and once its steps are over theirs the earliest calls and thoughts go from the turns that stay, so that every turn is kept; the line \"Older steps are not shown\" in the place of the first of them brings them back when pressed; find says \"Older steps are not searched\"; the row being read, the bookmarks and the pinned message stay as they were; a Codex page, as Codex's own, lets no step go",
+  "steps": [
+    "steps-cap"
+  ],
+  "looks": [
+    "steps-cap-line"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

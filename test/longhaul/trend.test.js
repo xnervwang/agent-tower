@@ -96,16 +96,62 @@ test('samples.jsonl: lines that do not parse are left out', () => {
 test('the first week gives numbers only; then a steep slope, or two rising nights, is suspected growth', () => {
   const summaryWith = (slope) => ({ metrics: { 'extHost.rss': { slope } } });
   const week = [0.5, -0.4, 0.3, -0.2, 0.1, 0.4, -0.3].map(summaryWith);
-  const early = T.verdict(summaryWith(40), week.slice(0, 3), { noise: {} });
+  const early = T.verdict(summaryWith(40), week.slice(0, 3), { baseline: {} });
   assert.match(early.line, /^numbers only: night 4 of the 7/);
-  assert.strictEqual(T.verdict(summaryWith(0.2), week, { noise: {} }).line, 'flat');
-  const steep = T.verdict(summaryWith(40), week, { noise: {} });
+  assert.strictEqual(T.verdict(summaryWith(0.2), week, { baseline: {} }).line, 'flat');
+  const steep = T.verdict(summaryWith(40), week, { baseline: {} });
   assert.match(steep.line, /^suspected growth: extHost\.rss \(extHost\)$/);
   const noise = T.noiseOf(week)['extHost.rss'];
   assert.ok(noise > 0.3 && noise < 0.4, `noise ${noise}`);
-  const twice = T.verdict(summaryWith(0.5), [...week, summaryWith(0.6)], { noise: {} });
+  /* Over the baseline by twice its variation on two nights in a row, but not by three times on either. */
+  assert.strictEqual(T.verdict(summaryWith(0.5), [...week, summaryWith(0.6)], { baseline: {} }).line, 'flat', 'two nights a little over the baseline are not growth');
+  const twice = T.verdict(summaryWith(0.85), [...week, summaryWith(0.9)], { baseline: {} });
   assert.match(twice.line, /^suspected growth: extHost\.rss/);
-  assert.match(twice.suspected[0].why, /rose beyond the normal variation/);
-  /* A written NOISE entry stands for the first week. */
-  assert.match(T.verdict(summaryWith(10), [], { noise: { 'extHost.rss': 1 } }).line, /^suspected growth: extHost\.rss/);
+  assert.match(twice.suspected[0].why, /rose beyond the baseline's/);
+  /* A written BASELINE entry stands for the first week. */
+  assert.match(T.verdict(summaryWith(10), [], { baseline: { 'extHost.rss': { mean: 0, noise: 1 } } }).line, /^suspected growth: extHost\.rss/);
+});
+
+test('a metric that rises every night by design is flat at its usual slope, and growth only as it rises beyond it', () => {
+  const summaryWith = (slope) => ({ metrics: { 'renderers.pagesRss': { slope } } });
+  const week = [160, 141, 178, 151, 242, 261, 231].map(summaryWith);
+  assert.strictEqual(T.verdict(summaryWith(230), [...week, summaryWith(240)], { baseline: {} }).line, 'flat',
+    'a slope within the baseline week\'s, however far above zero, is not growth');
+  const faster = T.verdict(summaryWith(400), week, { baseline: {} });
+  assert.match(faster.line, /^suspected growth: renderers\.pagesRss/);
+  assert.match(faster.suspected[0].why, /over the baseline's 194\.857/);
+});
+
+test('the written baseline judges alone: the nights the history keeps do not move it, and a metric with no entry is not judged', () => {
+  const judged = T.METRICS.filter((m) => m.judged).map((m) => m.key);
+  assert.ok(Object.keys(T.BASELINE).length > 0, 'BASELINE has the first week\'s figures');
+  for (const [k, v] of Object.entries(T.BASELINE)) assert.ok(Number.isFinite(v.mean) && Number.isFinite(v.noise) && v.noise >= 0, k);
+  const steady = { metrics: Object.fromEntries(judged.filter((k) => T.BASELINE[k]).map((k) => [k, { slope: T.BASELINE[k].mean }])) };
+  /* Later nights only, all far off the baseline: the verdict still reads the written figures. */
+  const odd = Array.from({ length: 7 }, () => ({ metrics: Object.fromEntries(judged.map((k) => [k, { slope: 1e6 }])) }));
+  assert.strictEqual(T.verdict(steady, odd).line, 'flat', 'each judged metric at its baseline mean is flat whatever nights came before');
+  const unknown = judged.find((k) => !T.BASELINE[k]);
+  if (unknown) assert.ok(!T.verdict({ metrics: { [unknown]: { slope: 1e6 } } }, odd).suspected.some((s) => s.key === unknown), `${unknown} has no entry and is not judged`);
+});
+
+test("a chat page's rows are judged by the night's highest count: up to the cap a page fills is no growth, past it is", () => {
+  const withRows = (rows) => night(4, () => 400).map((s, i) => ({ ...s, counts: { chatRowsMax: rows(s.t / 3600, i) } }));
+  /* Pages fill from two or three hundred rows to their cap and stay there, the highest at the warm-up's end. */
+  const filling = T.summarize(withRows((t) => Math.min(668, 250 + Math.round(500 * t))), { warmupHours: 1 });
+  const m = filling.metrics['counts.chatRowsMax'];
+  assert.deepStrictEqual([m.max, m.maxAt], [668, 0.917], 'the highest count, the warm-up included, and its hour');
+  assert.strictEqual(T.verdict(filling, [], { baseline: {} }).line, 'flat', 'a page at its cap is not suspected');
+  const past = T.summarize(withRows((t) => (t > 3 ? 1001 : 640)), { warmupHours: 1 });
+  const v = T.verdict(past, [], { baseline: {} });
+  assert.match(v.line, /^suspected growth: counts\.chatRowsMax \(page\)$/);
+  assert.match(v.suspected[0].why, /reached 1001 rows at 3\.083 h, over its limit 1000/);
+  /* The same with the written baseline: the limit needs none. */
+  assert.match(T.verdict(past, []).line, /counts\.chatRowsMax \(page\)/);
+});
+
+test("the rows' limit is the page's own cap, the rows of each kind it keeps and those it lets come over before its steps or turns go back", () => {
+  const pages = require('../../chat/src/host/turn-pages');
+  assert.strictEqual(T.PAGE_ROWS_LIMIT, pages.SHOWN_ROWS + pages.STEP_ROWS + pages.OVER_ROWS);
+  assert.strictEqual(T.PAGE_ROWS_LIMIT, 1000);
+  assert.strictEqual(T.METRICS.find((x) => x.key === 'counts.chatRowsMax').limit, T.PAGE_ROWS_LIMIT);
 });

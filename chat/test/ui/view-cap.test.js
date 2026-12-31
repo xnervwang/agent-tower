@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * The rows a tab keeps open as its conversation goes on, as Claude Code's panel keeps them: once its view has more
- * than 100 rows over turnPages.SHOWN_ROWS and the rows the reader brought back, the panel puts its earliest whole turns
- * back behind Show older messages until the view is within that again, at the end of a turn or as a message is sent.
- * The turns put back go at the end of the turns it holds (this.olderHeld) and come back through loadEarlier() as the
- * rest do; the page is told how many items left its top (reset `drop`). Neither a turn being written, nor one with a
- * request waiting or work running, nor the turn the reader is on is put back.
+ * The rows a tab keeps open as its conversation goes on, as Claude Code's panel keeps them: once its messages and
+ * replies make more rows than turnPages.SHOWN_ROWS and the rows the reader brought back, the panel puts its earliest
+ * whole turns back behind Show older messages until they are 100 rows under that, at the end of a turn or as a message
+ * is sent (a Codex page, as Codex's own, once all its rows are 100 over, back to within it). The turns put back go at
+ * the end of the turns it holds (this.olderHeld) and come back through loadEarlier() as the rest do; the page is told
+ * how many items left its top (reset `drop`). Neither a turn being written, nor one with a request waiting or work
+ * running, nor the turn the reader is on is put back. The steps that go before whole turns are step-prune.test.js's.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,6 +33,8 @@ const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const users = (items) => items.filter((i) => i.kind === 'user').map((i) => i.text);
 const resets = (panel) => panel.posted.filter((m) => m.type === 'reset');
 const rows = (chat) => pages.rowsOf(chat.events);
+/* The rows of the messages and replies, which the cap of a page but Codex's counts. */
+const prompts = (chat) => pages.kindsOf(chat.events).prompts;
 /* An item as the page draws it, without its id, which gives its place. */
 const look = (it) => `${it.kind}|${it.text || ''}|${it.name || ''}|${it.summary || ''}`;
 
@@ -125,7 +128,8 @@ test('the page tells the row it reads, and holds it in place when the rows above
   assert.match(PAGE, /const r = stick \|\| !drawnOnce \? null : readingAt\(\);[\s\S]{0,200}api\.postMessage\(\{ type: 'reading', id \}\);/);
   assert.match(PAGE, /log\.addEventListener\('scroll', \(\) => \{ if \(!readingTimer\) readingTimer = setTimeout\(tellReading, READING_MS\); \}, \{ passive: true \}\);/);
   assert.match(PAGE, /if \(toEnd && readingTold !== ''\) \{ readingTold = ''; api\.postMessage\(\{ type: 'reading', id: '' \}\); \}\n\s*msg\.sendId = sendWait\.start\([^\n]*\n\s*api\.postMessage\(msg\);/, 'before a message that takes the log to its end');
-  assert.match(PAGE, /const at = reading && nodes\.get\(drop \? P\.droppedId\(reading\.id, drop\) : P\.shiftedId\(reading\.id, shift\)\);/);
+  assert.match(PAGE, /const movedTo = \(id\) => \(moves \? P\.movedId\(id, moves\) : drop \? P\.droppedId\(id, drop\) : P\.shiftedId\(id, shift\)\);/);
+  assert.match(PAGE, /const at = reading && nodes\.get\(movedTo\(reading\.id\)\);/);
   assert.match(PAGE, /if \(reading && shift && !OLDER\.due/, 'no room made for the button when rows went');
   assert.match(PAGE, /if \(drop\) thoughtsSeen = P\.thoughtsDropped\(thoughtsSeen, drop\);/);
   const t = P.thoughtsDropped({ byKey: new Map([['i2', true], ['i9', false]]) }, 4);
@@ -139,22 +143,22 @@ test('a step back from the first of your messages in the view brings the older r
   assert.match(step, /const target = dir < 0 \? above \|\| users\[0\]/, 'with none before, the first');
 });
 
-test('a Claude Code tab kept open puts its earliest whole turns behind Show older messages once it is 100 rows over, back to the cap', async () => {
+test('a Claude Code tab kept open puts its earliest whole turns behind Show older messages once its messages and replies are over the cap, to 100 under it', async () => {
   const opened = turns(1, 400);
   const { panel, chat, live } = setup(opened);
   assert.ok(Array.isArray(chat.events), 'the events of the view are kept');
   const firstShown = users(chat.state.items)[0];
-  assert.equal(firstShown, 'message 201', 'the latest 600 rows drawn first');
+  assert.equal(firstShown, 'message 235', 'the latest 500 rows of messages and replies drawn first');
   let n = 401;
-  /* Up to 100 rows over the cap nothing is put back. */
-  for (let g = 0; g < 400 && rows(chat) + 3 <= CAP + OVER; g++) live(turn(n++));
-  assert.equal(users(chat.state.items)[0], 'message 201', `${rows(chat)} rows: none put back yet`);
+  /* Up to the cap nothing is put back. */
+  for (let g = 0; g < 400 && prompts(chat) + 3 <= CAP; g++) live(turn(n++));
+  assert.equal(users(chat.state.items)[0], 'message 235', `${prompts(chat)} rows: none put back yet`);
   const before = chat.state.items.map(look);
   const had = chat.state.items.length;
   const resetsBefore = resets(panel).length;
   live(turn(n++));
-  assert.ok(rows(chat) <= CAP, `${rows(chat)} rows once a turn took it over ${CAP + OVER}`);
-  assert.ok(rows(chat) > CAP - 10, 'about the cap: whole turns, from the earliest');
+  assert.ok(prompts(chat) <= CAP - OVER, `${prompts(chat)} rows once a turn took it over ${CAP}`);
+  assert.ok(prompts(chat) > CAP - OVER - 10, 'about 100 under the cap: whole turns, from the earliest');
   const r = resets(panel).pop();
   assert.equal(resets(panel).length, resetsBefore + 1, 'the page is sent the view again');
   assert.equal(r.drop, had + 3 - chat.state.items.length, 'with how many items left its top');
@@ -182,28 +186,29 @@ test('the rows brought back count on top of the cap: a tab that brought them bac
   const { chat, live } = setup(turns(1, 400));
   await chat.loadEarlier();
   await chat.loadEarlier();
-  const back = rows(chat) - CAP;
+  const back = chat.fetchedRows;
   assert.ok(back >= 2 * pages.OLDER_ROWS - 10, `${back} rows brought back`);
+  assert.equal(prompts(chat), CAP - OVER - 2 + back);
   let n = 401;
   const firstBefore = users(chat.state.items)[0];
-  for (let g = 0; g < 400 && rows(chat) + 3 <= CAP + back + OVER; g++) live(turn(n++));
-  assert.ok(rows(chat) > CAP + back, 'past the first cap');
+  for (let g = 0; g < 400 && prompts(chat) + 3 <= CAP + back; g++) live(turn(n++));
+  assert.ok(prompts(chat) > CAP, 'past the first cap');
   assert.equal(users(chat.state.items)[0], firstBefore, 'nothing put back while within the cap and what was brought back');
   live(turn(n++));
-  assert.ok(rows(chat) <= CAP + back, `${rows(chat)} rows: back to the cap with what was brought back`);
-  assert.ok(rows(chat) > CAP + back - 10);
+  assert.ok(prompts(chat) <= CAP + back - OVER, `${prompts(chat)} rows: 100 under the cap with what was brought back`);
+  assert.ok(prompts(chat) > CAP + back - OVER - 10);
   /* A tab opened again on the same conversation starts with nothing brought back. */
   const again = setup(turns(1, 400));
   let m = 401;
-  for (let g = 0; g < 400 && rows(again.chat) + 3 <= CAP + OVER; g++) again.live(turn(m++));
+  for (let g = 0; g < 400 && prompts(again.chat) + 3 <= CAP; g++) again.live(turn(m++));
   again.live(turn(m++));
-  assert.ok(rows(again.chat) <= CAP);
+  assert.ok(prompts(again.chat) <= CAP - OVER);
 });
 
 test('a turn the reader is on is not put back: nothing is that time, and once the reader moves on the turns before go', async () => {
   const { panel, chat, live } = setup(turns(1, 400));
   let n = 401;
-  for (let g = 0; g < 400 && rows(chat) + 3 <= CAP + OVER; g++) live(turn(n++));
+  for (let g = 0; g < 400 && prompts(chat) + 3 <= CAP; g++) live(turn(n++));
   /* The reader is on the first row shown, which the turns put back would take. */
   panel.fromPage({ type: 'reading', id: 'i1' });
   const first = users(chat.state.items)[0];
@@ -222,7 +227,7 @@ test('a turn the reader is on is not put back: nothing is that time, and once th
   assert.equal(look(chat.state.items[at - r.drop]), words);
   /* At the end of the log (no row read), as after a send. */
   panel.fromPage({ type: 'reading', id: '' });
-  for (let g = 0; g < 400 && rows(chat) + 3 <= CAP + OVER; g++) live(turn(n++));
+  for (let g = 0; g < 400 && prompts(chat) + 3 <= CAP; g++) live(turn(n++));
   const was = users(chat.state.items)[0];
   live(turn(n++));
   assert.notEqual(users(chat.state.items)[0], was);
@@ -230,16 +235,23 @@ test('a turn the reader is on is not put back: nothing is that time, and once th
 
 test('nothing is put back while a turn is written, nor a turn with work still running', async () => {
   const { chat, live } = setup(turns(1, 400));
-  /* One turn of many calls takes the view far over while it is written. */
-  const big = busyTurn(1, 160);
+  /* One turn of many calls takes its steps far over their line while it is written. */
+  const big = busyTurn(1, 500);
   const end = big.pop();
   const first = users(chat.state.items)[0];
   live(big);
-  assert.ok(rows(chat) > CAP + OVER, `${rows(chat)} rows while the turn is written`);
+  const during = pages.kindsOf(chat.events);
+  assert.ok(during.steps > pages.stepLine(during.prompts) + OVER, `${during.steps} steps while the turn is written`);
   assert.equal(users(chat.state.items)[0], first, 'nothing put back while it is written');
+  assert.ok(!chat.state.items.some((i) => i.olderSteps), 'nor any step');
   live([end]);
-  assert.ok(rows(chat) <= CAP, `${rows(chat)} rows once it ended`);
+  const ended = pages.kindsOf(chat.events);
+  assert.ok(ended.steps <= pages.stepLine(ended.prompts) - OVER, `${ended.steps} steps once it ended`);
+  assert.equal(users(chat.state.items)[0], first, 'its messages and replies within the cap: no turn put back');
   assert.equal(users(chat.state.items).pop(), 'busy 1', 'the turn just written stays');
+  const at = chat.state.items.findIndex((i) => i.text === 'busy 1');
+  assert.equal(chat.state.items[at + 1].olderSteps, true, 'its earliest calls went, the line under its message');
+  assert.equal(chat.state.items.slice(-OVER).filter((i) => i.kind === 'tool').length, OVER - 2, 'its latest calls and its reply stay');
 
   /* The earliest turn shown left a command running in the background: its turn goes like the others, and the command
      stays among those the view says run in the background until it ends. */
@@ -259,7 +271,7 @@ test('nothing is put back while a turn is written, nor a turn with work still ru
   let m = 199;
   for (let k = 0; k < 200 && users(s.chat.state.items)[0] === 'start the server'; k++) s.live(turn(m++));
   assert.notEqual(users(s.chat.state.items)[0], 'start the server', 'its turn went');
-  assert.ok(rows(s.chat) <= CAP);
+  assert.ok(pages.kindsOf(s.chat.events).prompts <= CAP - OVER);
   assert.equal(runs(s.chat), 1, 'the command still runs in the background, as the view says');
   assert.equal(s.chat.state.title, 'Server work', 'and the title the turns that went gave stays');
   s.live([{ type: 'background', id: 'srv', kind: 'shell', title: 'npm start', status: 'done', outcome: 'completed', at: 2000000 }]);
@@ -273,7 +285,7 @@ test('nothing is put back while a turn is written, nor a turn with work still ru
 test('a request still waiting keeps its turn: nothing is put back while it waits', async () => {
   const { chat, live } = setup(turns(1, 400));
   let n = 401;
-  for (let g = 0; g < 400 && rows(chat) + 3 <= CAP + OVER; g++) live(turn(n++));
+  for (let g = 0; g < 400 && prompts(chat) + 3 <= CAP; g++) live(turn(n++));
   const first = users(chat.state.items)[0];
   live([
     { type: 'turnStart', turnId: 'p', at: 9000000 },
@@ -283,33 +295,33 @@ test('a request still waiting keeps its turn: nothing is put back while it waits
   ]);
   assert.notEqual(chat.state.status, 'idle');
   for (let k = 0; k < 40; k++) live([{ type: 'text', delta: `waiting ${k}\n\n`, at: 9000003 + k }, { type: 'toolCall', id: `w${k}`, name: 'Read', input: { file_path: `f${k}` }, at: 9000003 + k }]);
-  assert.ok(rows(chat) > CAP + OVER);
+  assert.ok(prompts(chat) > CAP);
   assert.equal(users(chat.state.items)[0], first, 'nothing put back while the request waits');
 });
 
 test('a message sent puts turns back too, when the end of a turn did not', async () => {
   const { panel, chat, live, conversation } = setup(turns(1, 400));
   let n = 401;
-  for (let g = 0; g < 400 && rows(chat) + 3 <= CAP + OVER; g++) live(turn(n++));
+  for (let g = 0; g < 400 && prompts(chat) + 3 <= CAP; g++) live(turn(n++));
   panel.fromPage({ type: 'reading', id: 'i1' });
   live(turn(n++));
   const first = users(chat.state.items)[0];
-  assert.ok(rows(chat) > CAP + OVER, 'over, the reader on a row that would go');
+  assert.ok(prompts(chat) > CAP, 'over, the reader on a row that would go');
   /* The reader sends a message, which takes the log to its end. */
   panel.fromPage({ type: 'reading', id: '' });
   panel.fromPage({ type: 'send', text: 'one more' });
   await settle(50);
   assert.notEqual(users(chat.state.items)[0], first, 'put back as the message goes');
-  assert.ok(pages.rowsOf(chat.events) <= CAP + 6);
+  assert.ok(prompts(chat) <= CAP - OVER + 6);
   await conversation.idle();
 });
 
 test('an OpenCode tab does the same', async () => {
   const { panel, chat, live } = setup(turns(1, 400), { engine: 'opencode' });
   let n = 401;
-  for (let g = 0; g < 400 && rows(chat) + 3 <= CAP + OVER; g++) live(turn(n++));
+  for (let g = 0; g < 400 && prompts(chat) + 3 <= CAP; g++) live(turn(n++));
   live(turn(n++));
-  assert.ok(rows(chat) <= CAP);
+  assert.ok(prompts(chat) <= CAP - OVER);
   assert.ok(resets(panel).pop().drop > 0);
   const whole = wholeView(turns(1, n - 1), 'opencode');
   await loadAll(chat);

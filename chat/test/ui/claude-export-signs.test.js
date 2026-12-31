@@ -77,7 +77,7 @@ function page() {
   const posted = [];
   const was = global.document;
   global.document = doc;
-  const ex = E.create({ api: { postMessage: (m) => posted.push(m) }, el, input: el('textarea'), items: () => [{ kind: 'user', text: 'hi' }], head: () => ({}), now: () => 0 });
+  const ex = E.create({ api: { postMessage: (m) => posted.push(m) }, el, input: el('textarea') });
   return { doc, ex, posted, done: () => { global.document = was; } };
 }
 
@@ -97,7 +97,7 @@ function strokes(d) {
 test('the close button holds a cross drawn in lines, not the icon font, and the check after a copy is drawn the same way', () => {
   const p = page();
   try {
-    p.ex.onMessage({ type: 'claudeExportOpen' });
+    p.ex.onMessage({ type: 'claudeExportOpen', name: '', text: '\n❯ hi', filename: 'conversation.txt', partial: false });
     const box = p.doc.body.find('cl-export-box');
     const x = box.find('cl-icon-btn');
     const cross = x.kids[0];

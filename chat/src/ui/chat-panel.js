@@ -168,18 +168,27 @@
  * { ok: false, none: true }. onEarlier(older, before), optional, gets the turns read, so that the host can keep them
  * for a tab opened again.
  *
- * A replay of a conversation other than Codex's that makes more than about turnPages.SHOWN_ROWS rows is drawn from
- * its latest turns, as Claude Code's panel keeps the latest rows of a conversation it reads whole: the panel holds
- * the turns before them (this.olderHeld, { events, before }) and begins the view with an earlierHistory event of its
- * own, whose `before` is how many events it holds. Show older messages takes about turnPages.OLDER_ROWS rows of them
- * at a time, and, once they are all shown, the turns before the replay's own earlierHistory event from history().
+ * A replay of a conversation other than Codex's whose prompts and replies make more than turnPages.SHOWN_ROWS rows is
+ * drawn from its latest turns, as Claude Code's panel keeps the latest rows of a conversation it reads whole: the panel
+ * holds the turns before them (this.olderHeld, { events, before }) and begins the view with an earlierHistory event of
+ * its own, whose `before` is how many events it holds. Show older messages takes about turnPages.OLDER_ROWS rows of
+ * them at a time, and, once they are all shown, the turns before the replay's own earlierHistory event from history().
+ * The steps of the turns drawn (their calls and thoughts) have a line of their own, as on that panel: past it, the
+ * earliest of them are left out of the view, their turns' messages and replies staying, and the first place they were
+ * says "Older steps are not shown" (leftSteps, src/host/step-prune.js). They come back with their turns once those
+ * are put back behind Show older messages and brought in again.
  *
- * A tab kept open puts its earliest whole turns back behind Show older messages as Claude Code's panel does, on every
- * agent's page: once its view makes more than turnPages.OVER_ROWS rows over turnPages.SHOWN_ROWS and the rows the
- * reader brought back (fetchedRows), until it is within that again (trimView), at the end of a turn and as a message is
- * sent. The turns go at the end of those held (this.olderHeld) and come back as those do; the page gets the view
- * whole, its reset carrying `drop`, how many items left its top. The page tells the row it reads ('reading' { id }, ''
- * at the log's end), and no turn goes while that row is among them.
+ * A tab kept open lets its earliest turns and steps go the same way as Claude Code's panel does (trimView), at the end
+ * of a turn and as a message is sent, the lines raised by the rows the reader brought back (fetchedRows); a Codex
+ * page, as Codex's own, lets whole turns go alone, once its view makes more than turnPages.OVER_ROWS rows over
+ * turnPages.SHOWN_ROWS and those rows. The turns go at the end of those held (this.olderHeld) and come back as those
+ * do; the page gets the view whole, its reset carrying `drop`, how many items left its top, and `moves` when rows went
+ * or came in further down. The page tells the row it reads ('reading' { id }, '' at the log's end): no turn goes
+ * while that row is among them, and no step from there on.
+ *
+ * The page's list of Rewind to before… reads your messages before the view's as Claude Code's panel's does
+ * ('rewindOlder', olderPrompts()): the same pages Show older messages would bring in, with the view left as it is, and
+ * a message read that way is rewound to as one in the view is ('rewind', olderUser()).
  *
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Tower
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
@@ -240,8 +249,9 @@ const pageFiles = require('./page-files');
 const { pageUri } = require('../../../src/page-mark');
 const openingSplash = require('./opening-splash');
 const claudePageHead = require('./claude-page-head');
-const { historyFor, withEarlier, leftOut } = require('../host/history');
+const { historyFor, withEarlier, leftOut, earlierOf } = require('../host/history');
 const turnPages = require('../host/turn-pages');
+const stepPrune = require('../host/step-prune');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
 const { logoFiles, tabDrawings } = require('../host/logo');
@@ -418,6 +428,62 @@ const FILE_MISS_MS = 5000;
 /* What a row of the view is, whatever its id (its place): for telling the view built again from the latest turns
    (ChatPanel trimView) from the one it had. */
 const sameRow = (it) => (it ? `${it.kind}\n${it.text || ''}\n${it.name || ''}\n${it.title || ''}` : '');
+/* The most pages of history({ before }) an export of the whole conversation reads (ChatPanel wholeEvents). */
+const WHOLE_PAGES = 2000;
+/* The view's line about the steps it left out (view-model.js OLDER_STEPS), which is no row of the conversation's. */
+const isStepsLine = (it) => !!it && it.olderSteps === true;
+/* The fewest steps of earlier turns a tab kept open lets go at a time (trimView), so that it does not draw its log
+   again for a few. */
+const LEAST_STEPS = 50;
+/* Where the rows of `items` from place `drop` on (0-based) are in `built`, the view built again from the turns that
+   stay (ChatPanel trimView): map[p] the place (1-based, as an id gives it) in `built` of the row at place p of
+   `items`, 0 for one that went; null when `built` does not have the same rows in the same order. The line about the
+   steps left out maps to the one `built` has. */
+function rowsAfter(items, built, drop) {
+  const map = new Array(items.length + 1).fill(0);
+  const fresh = [];
+  let line = 0;
+  built.forEach((it, q) => { if (isStepsLine(it)) line = q + 1; else fresh.push(q); });
+  let k = 0;
+  for (let p = drop; p < items.length; p++) {
+    if (isStepsLine(items[p])) { map[p + 1] = line; continue; }
+    if (k >= fresh.length || sameRow(items[p]) !== sameRow(built[fresh[k]])) return null;
+    map[p + 1] = fresh[k++] + 1;
+  }
+  return k === fresh.length ? map : null;
+}
+/* The place (0-based) in `built` of the row at place `at` of `items`, the rows before `drop` gone (rowsAfter). */
+function placeIn(built, items, at, drop) {
+  let k = 0;
+  for (let p = drop; p < at && p < items.length; p++) if (!isStepsLine(items[p])) k++;
+  for (let q = 0; q < built.length; q++) {
+    if (isStepsLine(built[q])) continue;
+    if (k === 0) return q;
+    k--;
+  }
+  return built.length;
+}
+/* The place (0-based) of the first row of turn `turn` in `items`, their count when none is. */
+function firstOfTurn(items, turn) {
+  const at = items.findIndex((it) => it && it.turn === turn);
+  return at < 0 ? items.length : at;
+}
+/* `map` (rowsAfter's, old place to new) as the page takes it with a reset (chat.js movedId): runs [from, to, by] of the
+   old places from `from` to `to` that moved by `by`; null when the rows that stay all moved up by `drop`, which the
+   reset's `drop` says alone. */
+function movesOf(map, drop) {
+  const runs = [];
+  let simple = true;
+  for (let p = 1; p < map.length; p++) {
+    const q = map[p];
+    if (p > drop && q !== p - drop) simple = false;
+    if (!(q > 0)) continue;
+    const last = runs[runs.length - 1];
+    if (last && last[1] === p - 1 && last[2] === q - p) last[1] = p;
+    else runs.push([p, p, q - p]);
+  }
+  return simple ? null : runs;
+}
 const FILE_CACHE = new Map();
 const FLUSH_MS = 16;
 /* A subagent's progress alone is posted at most this often; any other change still goes within FLUSH_MS. */
@@ -1179,6 +1245,9 @@ class ChatPanel {
     this.setNewDefault = typeof opts.setNewDefault === 'function' ? opts.setNewDefault : null;
     /* An OpenCode page's Export session (src/host/session-export.js): the page messages it takes. */
     this.sessionExport = opts.sessionExport && typeof opts.sessionExport.onMessage === 'function' ? opts.sessionExport : null;
+    /* The conversation's whole history read at once without loading it, for an engine that pages it from its end and
+       gives each turn once (Codex's readHistory): wholeEvents() takes it there instead of paging history({ before }). */
+    this.wholeHistory = typeof opts.wholeHistory === 'function' ? opts.wholeHistory : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
@@ -1214,6 +1283,10 @@ class ChatPanel {
        turnPages.SHOWN_ROWS (trimView); and the id of the row the page reads, '' at the log's end ('reading'). */
     this.fetchedRows = 0;
     this.readingId = '';
+    /* What the list of Rewind to before… has read of your messages before the view's (olderPrompts), and how many
+       times a list began reading. */
+    this.olderAsk = null;
+    this.olderAsks = 0;
 
     const webview = this.panel.webview;
     const mdDir = vscode.Uri.joinPath(this.extensionUri, ...MARKDOWN_IT);
@@ -1829,72 +1902,107 @@ ${files.scripts}
   }
 
   /*
-   * Puts the earliest whole turns of the view back behind Show older messages once it makes more than
-   * turnPages.OVER_ROWS rows over its cap, turnPages.SHOWN_ROWS and the rows Show older messages brought back
-   * (fetchedRows), until it is within the cap again, as Claude Code's panel keeps a conversation that goes on in a tab
-   * open long; not while a turn runs, and the last turn and the last OVER_ROWS rows always stay. A turn with a request
-   * still waiting, a call still running or a subagent still at work stays, with every turn after it; with the row the
-   * page reads among those that would go, none go this time. The turns go at the end of those held (this.olderHeld),
-   * where Show older messages takes them from first; the events they leave out that the view still shows by (the
-   * conversation's title, its context, its queue, what it waits for to send, the commands still running in the
+   * Lets the earliest rows of the view go once it makes too many, as Claude Code's panel keeps a conversation that goes
+   * on in a tab open long; not while a turn runs, and the last OVER_ROWS rows always stay. On every page but Codex's
+   * the two kinds of row have lines of their own (turnPages.kindsOf), each raised by the rows Show older messages
+   * brought back (fetchedRows): past turnPages.SHOWN_ROWS prompts and replies, the earliest whole turns go back behind
+   * Show older messages until those are OVER_ROWS under it; then past their own line (turnPages.stepLine) the
+   * earliest steps of the turns that stay go (step-prune.js) until they are OVER_ROWS under it, the place of the first
+   * of them saying "Older steps are not shown", and none go while fewer than LEAST_STEPS can. A Codex page, which
+   * follows Codex's own and lets no step go, puts whole turns back once its rows are OVER_ROWS over SHOWN_ROWS, until
+   * they are within it. The last turn always stays; a turn with a request still waiting, a call still running or a
+   * subagent still at work stays whole, with every turn after it; no turn goes while the row the page reads is among
+   * them, and no step goes from there on. The turns go at the end of those held (this.olderHeld), their steps with
+   * them, where Show older messages takes them from first; the events they leave out that the view still shows by
+   * (the conversation's title, its context, its queue, what it waits for to send, the commands still running in the
    * background) are kept in front of the rest. The page gets the view whole, its reset carrying `drop`, how many items
-   * left its top. Nothing changes when the view built again does not show the rest of the items as they were.
-   * Returns whether any went.
+   * left its top, and, when rows went or came in further down, `moves` (movesOf), where the others went. Nothing
+   * changes when the view built again does not show the rest of the items as they were. Returns whether any went.
    */
   trimView() {
     const list = this.events;
     if (this.disposed || this.replaying || this.loadingEarlier || this.noTrim || !Array.isArray(list) || this.state.status !== 'idle') return false;
-    const cap = turnPages.SHOWN_ROWS + this.fetchedRows;
-    if (turnPages.rowsOf(list) <= cap + turnPages.OVER_ROWS) return false;
+    const OVER = turnPages.OVER_ROWS;
+    const fetched = this.fetchedRows;
+    const cap = turnPages.SHOWN_ROWS + fetched;
+    const steps = this.dropsSteps();
+    const kinds = turnPages.kindsOf(list);
+    /* What a turn counts for: its prompts and replies, or on a Codex page all its rows. */
+    const measure = steps ? (evs) => turnPages.kindsOf(evs).prompts : (evs) => turnPages.rowsOf(evs);
+    const turnsOver = steps ? kinds.prompts > cap : kinds.prompts + kinds.steps > cap + OVER;
+    const stepsOver = steps && kinds.steps > turnPages.stepLine(kinds.prompts) + fetched;
+    if (!turnsOver && !stepsOver) return false;
     const { starts, items: before, view } = this.turnItems(list);
-    if (starts.length < 2 || view.items.length !== this.state.items.length) return false;
-    const end = (k) => (k + 1 < starts.length ? starts[k + 1] : list.length);
-    /* The turns that go: from the first, until the rest are within the cap. */
-    let left = 0;
-    const rows = starts.map((at, k) => { const n = turnPages.rowsOf(list.slice(at, end(k))); left += n; return n; });
-    let k = 0;
-    while (k < starts.length - 1 && left > cap && left - rows[k] >= turnPages.OVER_ROWS) left -= rows[k++];
-    /* Nor past a turn whose request waits, whose call runs or whose subagent works. */
-    const turnOf = (i) => { let t = 0; while (t + 1 < before.length && before[t + 1] <= i) t++; return t; };
+    if (!starts.length || view.items.length !== this.state.items.length) return false;
     const items = this.state.items;
-    items.forEach((it, i) => {
-      if (i >= before[k]) return;
-      if (it.state === 'running' || ((it.kind === 'permission' || it.kind === 'question' || it.kind === 'dialog') && !it.decision)) k = Math.min(k, turnOf(i));
-    });
-    for (const c of Object.values(this.state.children || {})) {
-      const at = c && c.status === 'running' && typeof c.host === 'string' ? Number(c.host.slice(1)) - 1 : -1;
-      if (at >= 0 && at < before[k]) k = Math.min(k, turnOf(at));
-    }
-    if (k < 1) return false;
-    const drop = before[k];
     const read = /^i(\d+)$/.exec(this.readingId || '');
-    if (read && Number(read[1]) - 1 < drop) return false;
+    const end = (k) => (k + 1 < starts.length ? starts[k + 1] : list.length);
+    /* The turns that go: from the first, until the rest are within the cap, or OVER_ROWS under it. */
+    let k = 0;
+    if (turnsOver && starts.length > 1) {
+      const goal = steps ? cap - OVER : cap;
+      let left = 0;
+      let all = 0;
+      const rows = starts.map((at, j) => { const evs = list.slice(at, end(j)); const n = { own: measure(evs), all: turnPages.rowsOf(evs) }; left += n.own; all += n.all; return n; });
+      while (k < starts.length - 1 && left > goal && all - rows[k].all >= OVER) { left -= rows[k].own; all -= rows[k].all; k++; }
+      /* Nor past a turn whose request waits, whose call runs or whose subagent works. */
+      const turnOf = (i) => { let t = 0; while (t + 1 < before.length && before[t + 1] <= i) t++; return t; };
+      const busy = stepPrune.busyFrom(this.state);
+      if (busy < items.length && busy < before[k]) k = Math.min(k, turnOf(busy));
+      if (read && Number(read[1]) - 1 < before[k]) k = 0;
+    }
+    if (k < 1 && !stepsOver) return false;
+    const drop = k >= 1 ? before[k] : 0;
 
-    const gone = list.slice(0, starts[k]);
-    const rest = list.slice(starts[k]);
-    /* The turns held already end where the view's earlierHistory event says: these go after them. Otherwise the view
-       began with the engine's own earlierHistory event, or with none, and they begin the turns held, as the replay of
-       the latest turns would. */
-    const mark = list[0] && list[0].type === 'earlierHistory' ? list[0] : null;
-    const own = !!(mark && this.olderHeld && this.olderHeld.before === mark.before);
-    let moved = gone;
-    if (own) { moved = gone.slice(1); if (leftOut(moved[0])) moved = moved.slice(1); }
-    const held = own ? this.olderHeld.events.concat(moved) : moved;
-    const kept = new Set();
-    const lastOf = (type) => { for (let i = gone.length - 1; i >= 0; i--) if (gone[i] && gone[i].type === type) return i; return -1; };
-    for (const type of ['title', 'context', 'queue', 'sendWait']) { const i = lastOf(type); if (i >= 0) kept.add(i); }
-    const running = new Map();
-    gone.forEach((e, i) => {
-      if (!e || e.type !== 'background' || typeof e.id !== 'string') return;
-      if (e.status === 'running') { if (!running.has(e.id)) running.set(e.id, i); } else running.delete(e.id);
-    });
-    for (const i of running.values()) kept.add(i);
-    const cost = turnPages.costOf(held);
-    const at = rest[0] && typeof rest[0].at === 'number' ? { at: rest[0].at } : {};
-    const events = [{ type: 'earlierHistory', before: held.length }, ...(cost > 0 ? [{ type: 'usage', costUsd: cost, ...at }] : []),
-      ...[...kept].sort((a, b) => a - b).map((i) => gone[i]), ...rest];
-    let state = this.rebuilt(events);
-    if (state.items.length !== items.length - drop || state.items.some((it, i) => sameRow(it) !== sameRow(items[i + drop]))) return false;
+    let events = list;
+    let held = this.olderHeld;
+    if (k >= 1) {
+      const gone = list.slice(0, starts[k]);
+      const rest = list.slice(starts[k]);
+      /* The turns held already end where the view's earlierHistory event says: these go after them. Otherwise the view
+         began with the engine's own earlierHistory event, or with none, and they begin the turns held, as the replay of
+         the latest turns would. Their steps left out of the view go with them. */
+      const mark = list[0] && list[0].type === 'earlierHistory' ? list[0] : null;
+      const own = !!(mark && this.olderHeld && this.olderHeld.before === mark.before);
+      let moved = gone;
+      if (own) { moved = gone.slice(1); if (leftOut(moved[0])) moved = moved.slice(1); }
+      moved = turnPages.expand(moved);
+      const turnsHeld = own ? this.olderHeld.events.concat(moved) : moved;
+      const kept = new Set();
+      const lastOf = (type) => { for (let i = gone.length - 1; i >= 0; i--) if (gone[i] && gone[i].type === type) return i; return -1; };
+      for (const type of ['title', 'context', 'queue', 'sendWait']) { const i = lastOf(type); if (i >= 0) kept.add(i); }
+      const running = new Map();
+      gone.forEach((e, i) => {
+        if (!e || e.type !== 'background' || typeof e.id !== 'string') return;
+        if (e.status === 'running') { if (!running.has(e.id)) running.set(e.id, i); } else running.delete(e.id);
+      });
+      for (const i of running.values()) kept.add(i);
+      const cost = turnPages.costOf(turnsHeld);
+      const at = rest[0] && typeof rest[0].at === 'number' ? { at: rest[0].at } : {};
+      events = [{ type: 'earlierHistory', before: turnsHeld.length }, ...(cost > 0 ? [{ type: 'usage', costUsd: cost, ...at }] : []),
+        ...[...kept].sort((a, b) => a - b).map((i) => gone[i]), ...rest];
+      held = { events: turnsHeld, before: turnsHeld.length };
+    }
+
+    /* The steps that go from the turns that stay: from the earliest, not from the turn of work still under way on, nor
+       from the row the page reads on. */
+    let cut = null;
+    const after = turnPages.kindsOf(events);
+    const line = turnPages.stepLine(after.prompts) + fetched;
+    if (steps && after.steps > line) {
+      const readAt = read ? Number(read[1]) - 1 : -1;
+      cut = stepPrune.prune(events, {
+        base: this.bareView(), now: this.now(), need: after.steps - (line - OVER), least: LEAST_STEPS,
+        until: (built) => Math.min(stepPrune.busyFrom(built), built.items.length - OVER, readAt >= 0 ? placeIn(built.items, items, readAt, drop) : Infinity),
+      });
+    }
+    if (k < 1 && !cut) return false;
+    const built = cut ? cut.before : this.rebuilt(events);
+    /* The view built from the turns that stay shows the rest of the items as they were. */
+    const was = rowsAfter(items, built.items, drop);
+    if (!was) return false;
+    const map = cut ? was.map((q) => (q > 0 ? cut.map[q] : 0)) : was;
+    let state = cut ? cut.state : built;
     /* What the view keeps of the conversation's tasks, which their calls set, stays as it was. */
     if (this.state.tasks) state = { ...state, tasks: this.state.tasks };
 
@@ -1904,14 +2012,76 @@ ${files.scripts}
       this.keepMarks();
       if (!this.marks) this.heldMarks = [...(this.heldMarks || []), ...forkMarks.named(items, lost)];
     }
-    const moveMark = (id) => { const n = /^i(\d+)$/.exec(id); return n && Number(n[1]) > drop ? `i${Number(n[1]) - drop}` : ''; };
+    const moveMark = (id) => { const n = /^i(\d+)$/.exec(id); const q = n ? map[Number(n[1])] || 0 : 0; return q > 0 ? `i${q}` : ''; };
     this.pageMarks = this.pageMarks.map(moveMark).filter(Boolean);
     this.sentMarks = this.sentMarks.map(moveMark).filter(Boolean);
     this.readingId = read ? moveMark(this.readingId) : '';
-    this.olderHeld = { events: held, before: held.length };
-    this.events = events;
+    this.olderHeld = held;
+    this.events = cut ? cut.events : events;
     this.state = state;
-    if (this.ready) this.sendReset(0, { drop });
+    const moves = movesOf(map, drop);
+    if (this.ready) this.sendReset(0, { drop, ...(moves ? { moves } : {}) });
+    return true;
+  }
+
+  /* Whether this page lets the steps of its earlier turns go before whole turns (trimView): every page but Codex's,
+     which follows Codex's own page. */
+  dropsSteps() {
+    return !(this.conversation && this.conversation.engine === 'codex');
+  }
+
+  /* `events`, a replay, with its earliest steps left out of the view when they make more rows than their line
+     (turnPages.stepLine), as Claude Code's panel draws a long conversation (step-prune.js): not from the turn of work
+     still under way on, nor from a turn not over, nor from the last OVER_ROWS rows. Null when none go. */
+  leftSteps(events) {
+    const kinds = turnPages.kindsOf(events);
+    const line = turnPages.stepLine(kinds.prompts);
+    if (kinds.steps <= line) return null;
+    const OVER = turnPages.OVER_ROWS;
+    const cut = stepPrune.prune(events, {
+      base: this.bareView(), now: this.now(), need: kinds.steps - (line - OVER),
+      until: (built) => Math.min(stepPrune.busyFrom(built), built.items.length - OVER, built.turn ? firstOfTurn(built.items, built.turn.id) : Infinity),
+    });
+    return cut ? cut.events : null;
+  }
+
+  /* Brings the earliest steps the view left out back in their place ('olderSteps', the page's line "Older steps are not
+     shown" pressed), about turnPages.OLDER_ROWS rows of them, which then count on top of the lines as the rows Show
+     older messages brings in do (fetchedRows). The page gets the view whole, its reset carrying `moves`, the row it
+     read where it was and the line's place taken by the first step back. Returns whether any came back. */
+  stepsBack() {
+    if (this.disposed || this.replaying || this.loadingEarlier || !Array.isArray(this.events)) return false;
+    const back = turnPages.stepsBack(this.events, turnPages.OLDER_ROWS);
+    if (!back) return false;
+    const { view, rows } = stepPrune.rowsBuilt(back.events, this.bareView(), this.now());
+    const items = this.state.items;
+    /* The rows the view had, in order among the new ones, but those the steps back made. */
+    const fresh = [];
+    let first = 0;
+    let line = 0;
+    view.items.forEach((it, q) => {
+      if (isStepsLine(it)) { line = q + 1; return; }
+      if (rows[q] && back.back.has(rows[q].at[0])) { if (!first) first = q + 1; return; }
+      fresh.push(q);
+    });
+    const map = new Array(items.length + 1).fill(0);
+    let k = 0;
+    for (let p = 0; p < items.length; p++) {
+      if (isStepsLine(items[p])) { map[p + 1] = first || line; continue; }
+      if (k >= fresh.length || sameRow(items[p]) !== sameRow(view.items[fresh[k]])) return false;
+      map[p + 1] = fresh[k++] + 1;
+    }
+    if (k !== fresh.length) return false;
+    let state = view;
+    if (this.state.tasks) state = { ...state, tasks: this.state.tasks };
+    const moveMark = (id) => { const n = /^i(\d+)$/.exec(id); const q = n ? map[Number(n[1])] || 0 : 0; return q > 0 ? `i${q}` : ''; };
+    this.pageMarks = this.pageMarks.map(moveMark).filter(Boolean);
+    this.sentMarks = this.sentMarks.map(moveMark).filter(Boolean);
+    this.readingId = this.readingId ? moveMark(this.readingId) : '';
+    this.fetchedRows += back.rows;
+    this.events = back.events;
+    this.state = state;
+    if (this.ready) this.sendReset(0, { moves: movesOf(map, 0) || [] });
     return true;
   }
 
@@ -1926,18 +2096,19 @@ ${files.scripts}
     return p.shown;
   }
 
-  /* `events`, a replay, as the view is drawn from it: its latest turns when it makes too many rows, the ones before them
-     held in this.olderHeld. Codex's engine reads a long conversation a page at a time itself. The view drawn has
-     none of the rows brought back before. */
+  /* `events`, a replay, as the view is drawn from it: its latest turns when their prompts and replies make too many
+     rows (turnPages.latestPage), the ones before them held in this.olderHeld, and the earliest steps of those left out
+     when they make too many (leftSteps). Codex's engine reads a long conversation a page at a time itself. The view
+     drawn has none of the rows brought back before. */
   cutReplay(events) {
     this.olderHeld = null;
     this.fetchedRows = 0;
     this.readingId = '';
-    if (this.conversation && this.conversation.engine === 'codex') return events;
-    const p = turnPages.page(events, turnPages.SHOWN_ROWS);
-    if (!p) return events;
-    this.olderHeld = { events: p.older, before: p.older.length };
-    return p.shown;
+    if (!this.dropsSteps()) return events;
+    const p = turnPages.latestPage(events);
+    if (p) this.olderHeld = { events: p.older, before: p.older.length };
+    const shown = p ? p.shown : events;
+    return this.leftSteps(shown) || shown;
   }
 
   /*
@@ -1981,6 +2152,128 @@ ${files.scripts}
       .catch((err) => fail((err && err.message) || String(err)))
       .then(() => { this.loadingEarlier = null; });
     return this.loadingEarlier;
+  }
+
+  /*
+   * Every event of the conversation from its start, as the view would be built from them had it kept every row, for an
+   * export of the whole conversation, as Claude Code's panel has its program export the session whole: the turns this
+   * panel holds (this.olderHeld) in front of the view's events, then, while they still begin with the engine's own
+   * earlierHistory event, the engine's turns before it, from wholeHistory when given, else from history({ before }) a
+   * page at a time; never Codex's, whose engine gives each turn once, so that its page would no longer get them. The
+   * view, the turns held and the page are left as they are. Resolves with { events, whole }, `whole` false when the turns
+   * before some place could not be read; null for a view drawn from session records, whose items are all there.
+   */
+  async wholeEvents() {
+    if (!Array.isArray(this.events)) return null;
+    /* With the steps the view left out back in their places. */
+    let events = turnPages.expand(this.events).slice();
+    const held = this.olderHeld;
+    if (held && earlierOf(events) === held.before) events = withEarlier(held.events, events) || events;
+    if (earlierOf(events) === null) return { events, whole: true };
+    if (this.wholeHistory) {
+      try {
+        const all = historyFor(await this.wholeHistory()).events;
+        if (all.length) return { events: all, whole: earlierOf(all) === null };
+      } catch (_) { /* the pages below, or the view's events alone */ }
+    }
+    if (typeof this.conversation.history !== 'function' || this.conversation.engine === 'codex') return { events, whole: false };
+    for (let pages = 0; earlierOf(events) !== null && pages < WHOLE_PAGES; pages++) {
+      let older;
+      try { older = historyFor(await this.conversation.history({ before: earlierOf(events) })).events; } catch (_) { break; }
+      const next = older.length ? withEarlier(older, events) : null;
+      if (!next) break;
+      events = next;
+    }
+    return { events, whole: earlierOf(events) === null };
+  }
+
+  /* The view's items built from wholeEvents(): { items, whole }. */
+  async wholeItems() {
+    const w = await this.wholeEvents();
+    if (!w) return { items: this.state.items.slice(), whole: true };
+    return { items: this.rebuilt(w.events).items, whole: w.whole };
+  }
+
+  /* Copy as Markdown of the whole conversation ('copyConversation' { tag } from the Copy menu under a reply and from a
+     Codex page's header), as Codex's panel reads the whole conversation before it copies it: in Codex's page's form on a
+     Codex page (codex-chat.js codexMarkdown), else your messages and the replies (chat.js conversationMarkdown). */
+  async copyConversation(tag) {
+    const { items } = await this.wholeItems();
+    const page = engineRegistry.pageOf(this.conversation && this.conversation.engine) || engineRegistry.defaultEngine().page;
+    const text = page === 'codex' ? require('../../media/codex-chat.js').codexMarkdown(items, this.state.title || '')
+      : require('../../media/chat.js').conversationMarkdown(items, AGENT_NAMES[page]);
+    this.copyAnswered(text, tag);
+  }
+
+  /*
+   * A page of your messages before the view's, for the page's list of Rewind to before… ('rewindOlder' { seq, from }),
+   * as Claude Code's panel reads them for its list: the pages Show older messages would bring in, the turns held
+   * (this.olderHeld) about turnPages.OLDER_ROWS rows at a time from the latest, then the engine's history({ before }); the
+   * view stays as it is. `from` is what the answer before gave, null for the first page, which ends where the view
+   * begins. The page gets 'rewindOlder' { seq, ok: true, prompts, from }: `prompts` the user's messages of the page,
+   * oldest first, as the page's own list has them, each under an id of this read's (olderUser), and `from` where the
+   * next page ends, null at the conversation's start; or { seq, ok: false, error }.
+   */
+  olderPrompts(seq, from) {
+    const answer = (m) => { if (!this.disposed) this.post({ type: 'rewindOlder', seq, ...m }); };
+    Promise.resolve().then(() => this.olderPage(from)).then(
+      (r) => answer({ ok: true, prompts: r.prompts, from: r.from }),
+      (err) => answer({ ok: false, error: (err && err.message) || String(err) }));
+  }
+
+  /* olderPrompts()'s page: { prompts, from }. A first page begins a read of its own, of the turns held as they are then. */
+  async olderPage(from) {
+    let ask = this.olderAsk;
+    if (!ask || !from || typeof from !== 'object' || from.key !== ask.key) {
+      const mark = this.state.earlier;
+      if (!mark) return { prompts: [], from: null };
+      const local = !!(this.olderHeld && this.olderHeld.before === mark.before);
+      const held = local ? this.olderHeld.events : [];
+      /* The user's messages held count from the conversation's first unless the replay began after it. */
+      ask = { key: ++this.olderAsks, held, turns: null, items: new Map(), ids: 0, counted: local && earlierOf(held) === null };
+      this.olderAsk = ask;
+      const before = local ? earlierOf(held) : mark.before;
+      from = { key: ask.key, at: held.length, before };
+    }
+    const at = Number.isInteger(from.at) && from.at > 0 && from.at <= ask.held.length ? from.at : 0;
+    const before = Number.isInteger(from.before) && from.before >= 0 && typeof this.conversation.history === 'function' ? from.before : null;
+    let items = [];
+    let ordinals = null;
+    let next = null;
+    if (at > 0) {
+      /* The held turns' items, and where each turn begins among them. */
+      if (!ask.turns) ask.turns = this.turnItems(ask.held);
+      const t = ask.turns;
+      const c = turnPages.cut(ask.held.slice(0, at), turnPages.OLDER_ROWS);
+      const begin = c ? c.older.length : 0;
+      const itemAt = (i) => (i <= 0 ? 0 : i >= ask.held.length ? t.view.items.length : t.items[t.starts.indexOf(i)]);
+      const lo = itemAt(begin);
+      items = t.view.items.slice(lo, itemAt(at));
+      if (ask.counted) ordinals = t.view.items.slice(0, lo).filter((it) => it.kind === 'user' && it.hidden !== true).length;
+      next = begin > 0 || before !== null ? { key: ask.key, at: begin, before } : null;
+    } else if (before !== null) {
+      const got = historyFor(await this.conversation.history({ before })).events;
+      items = vm.reduceAll(got, this.bareView(), this.now()).items;
+      const b = earlierOf(got);
+      next = b !== null && b < before ? { key: ask.key, at: 0, before: b } : null;
+    }
+    const prompts = [];
+    for (const it of items) {
+      if (it.kind !== 'user' || it.hidden === true) continue;
+      const id = `o${ask.key}-${++ask.ids}`;
+      ask.items.set(id, { item: { ...it, id }, ordinal: ordinals === null ? -1 : ordinals });
+      if (ordinals !== null) ordinals += 1;
+      prompts.push({ id, text: String(it.text || ''), at: it.at, wakeup: it.wakeup === true, origin: it.origin || '',
+        sender: (it.sender && it.sender.kind) || '', sending: it.sending === true, hidden: false });
+    }
+    return { prompts, from: next };
+  }
+
+  /* The user message `itemId` the list of Rewind to before… read before the view (olderPrompts), as userItem() finds
+     one in the view: { item, ordinal }, the ordinal -1 where the turns read began after the conversation's start; or
+     null. */
+  olderUser(itemId) {
+    return (this.olderAsk && this.olderAsk.items.get(itemId)) || null;
   }
 
   /* Posts what changed `ms` from now, or HIDDEN_FLUSH_MS from now while the tab is hidden, unless a post is already due
@@ -2543,7 +2836,8 @@ ${files.scripts}
     this.post({ type: 'peerOrder', keys, conversation: this.conversation.id });
   }
   /* `shift`: how many items came in above the ones the page had (loadEarlier); `drop`: how many items left its top
-     (trimView). The agent map goes before the view: the
+     (trimView), and `moves`, where the rest went when rows also went or came in further down (movesOf). The agent map
+     goes before the view: the
      page draws the rows of a reset, the subagent filter among them, in the frame it takes the reset in, and each message
      after it in a task of its own, so a map that came after them would put the map's pill in the row a frame or more
      later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). So do the conversations
@@ -2552,7 +2846,7 @@ ${files.scripts}
      first ones (keptRows): the view goes as an update of all its rows, which the page fills in place. `asked`, when
      not 0, the number of the view the page's 'ready' asked for, which the page names back once it has the reset
      ('viewTaken'). */
-  sendReset(shift = 0, { drop = 0, inPlace = false, asked = 0 } = {}) {
+  sendReset(shift = 0, { drop = 0, moves = null, inPlace = false, asked = 0 } = {}) {
     this.posted = this.state;
     this.mapKey = '';
     /* The links go after the reset, below. */
@@ -2561,7 +2855,7 @@ ${files.scripts}
     this.postPeerOrder();
     this.postConversations();
     if (inPlace) this.post({ type: 'update', items: this.state.items, head: this.pageHead(vm.head(this.state)) });
-    else this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}), ...(drop > 0 ? { drop } : {}), ...(asked > 0 ? { asked } : {}) });
+    else this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}), ...(drop > 0 ? { drop } : {}), ...(moves ? { moves } : {}), ...(asked > 0 ? { asked } : {}) });
     this.postSound();
     this.postOptions();
     this.postCommands();
@@ -3591,6 +3885,10 @@ ${files.scripts}
       case 'reading':
         this.readingId = typeof msg.id === 'string' && /^i\d{1,9}$/.test(msg.id) ? msg.id : '';
         break;
+      /* The page's line "Older steps are not shown" pressed: the earliest steps left out come back (stepsBack). */
+      case 'olderSteps':
+        this.stepsBack();
+        break;
       case 'scriptNotDelivered':
         this.rebuild.notDelivered(typeof msg.file === 'string' ? msg.file : '', Number.isFinite(msg.waited) ? msg.waited : 0);
         break;
@@ -3941,8 +4239,12 @@ ${files.scripts}
       case 'loadEarlier':
         this.loadEarlier();
         break;
+      case 'rewindOlder':
+        this.olderPrompts(Number.isInteger(msg.seq) ? msg.seq : 0, msg.from || null);
+        break;
       case 'rewind': {
-        const found = this.rewind && this.userItem(String(msg.itemId || ''));
+        /* A message of the view's, or one the list of Rewind to before… read before it. */
+        const found = this.rewind && (this.userItem(String(msg.itemId || '')) || this.olderUser(String(msg.itemId || '')));
         if (!found) break;
         const how = (msg.mode === 'code' || msg.mode === 'conversation') && this.rewindModes.includes(msg.mode) ? { mode: msg.mode } : undefined;
         /* Rewind code to here leaves the conversation as it is, so it is taken while a turn runs, as the Claude Code
@@ -4366,6 +4668,10 @@ ${files.scripts}
          page's own name for what it copied ('cwd' for Copy working directory), so that the page can say so. */
       case 'copy':
         this.copyAnswered(String(msg.text || ''), typeof msg.tag === 'string' ? msg.tag.slice(0, 40) : '');
+        break;
+      /* The whole conversation as Markdown, made here from every turn rather than the rows the page keeps. */
+      case 'copyConversation':
+        this.copyConversation(typeof msg.tag === 'string' ? msg.tag.slice(0, 40) : '').catch((err) => this.showError(err));
         break;
       /* Show Logs under a turn that failed: Agent Tower's log, as the command of that name shows it. */
       case 'showLogs':

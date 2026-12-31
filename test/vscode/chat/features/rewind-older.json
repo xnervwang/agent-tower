@@ -1,0 +1,15 @@
+{
+  "id": "rewind-older",
+  "what": "Rewind to before… on a Claude Code or OpenCode page whose view begins after the conversation's start, as Claude Code's panel's list: it ends with Show older messages, which lists your messages of the turns held behind the log's Show older messages under the others, a page at a time, the view left as it is, until the conversation's first message, and picking one of them rewinds to before it as picking any other does; open while a turn puts the view's earliest turns back, the list follows the view and the row it had still rewinds to the same message",
+  "steps": [
+    "rewind-older"
+  ],
+  "looks": [
+    "rewind-older-claude-dark",
+    "rewind-older-claude-light",
+    "rewind-older-opencode"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

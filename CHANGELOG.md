@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.29.2 - 2026-12-31
+
+### Changes
+
+- In long Claude Code and OpenCode conversations, **Rewind to before…** now has **Show older messages** at the end of its list, as the Claude Code panel does. Each click adds earlier messages you sent, and you can rewind to any of them. Previously, the list showed only the messages still on the page. See [**Slash commands**](docs/chat.md#slash-commands).
+- When a chat exceeds its step limit, Claude Code, OpenCode and Antigravity chat pages now hide the oldest tool calls, thinking, permission requests, questions and subagents first but keep those turns' messages and replies on the page. To bring steps back, click the **Older steps are not shown** line that appears where they were hidden. For example, a conversation now opens with its latest 125 turns instead of 62 when each turn uses about 4 rows for messages and replies plus 5 or 6 for tool calls or thinking. Previously, the page counted all rows toward a limit of 600 and waited until the count reached 100 rows over that limit before moving whole turns behind **Show older messages**, oldest first. See [**A tab kept open for a long time**](docs/chat.md#a-tab-kept-open-for-a-long-time).
+
+### Fixes
+
+- **Export session** on OpenCode pages and `/export` on Codex and Antigravity pages now include every turn, even those behind **Show older messages** at the top of the log. Codex pages also copy the whole conversation with **Copy** > **Copy as Markdown** in the header and **...** > **Copy conversation as Markdown** under a reply. On Claude Code pages, **Export session** now takes its text and file name from Claude Code, as Claude Code's own panel does; the text starts at the last compaction. If the installed Claude Code cannot write the export, Agent Tower writes every turn in the same plain text format. Previously, these actions left out the earliest turns of long conversations because they used only the rows the page kept.
+
 ## 2.29.1 - 2026-12-31
 
 ### Changes

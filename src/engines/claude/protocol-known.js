@@ -139,7 +139,7 @@ const NOT_IN_SDK = Object.freeze({
   messages: Object.freeze({ command_lifecycle: 'conversation.js' }),
   system: Object.freeze({ peer_message_hold: 'mapper.js' }),
   control: Object.freeze({
-    decide_held_peer_message: 'extras.js', generate_session_title: 'conversation.js', get_chrome_browsers: 'chrome.js', get_memory_dialog: 'config-dialogs.js',
+    decide_held_peer_message: 'extras.js', export_conversation: 'extras.js', generate_session_title: 'conversation.js', get_chrome_browsers: 'chrome.js', get_memory_dialog: 'config-dialogs.js',
     get_plan: 'conversation.js', get_sandbox_dialog: 'config-dialogs.js', get_skills_dialog: 'extras.js', get_spend_tags: 'conversation.js', get_status: 'extras.js',
     mcp_authenticate: 'extras.js', mcp_clear_auth: 'extras.js', mcp_oauth_callback_url: 'extras.js', select_chrome_browser: 'chrome.js',
     set_mcp_permission_mode_override: 'chrome.js', set_peer_delivery: 'extras.js', set_prompt_suggestions_paused: 'conversation.js', set_spend_tags: 'conversation.js',

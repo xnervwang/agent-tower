@@ -138,7 +138,7 @@
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || el.id === 'status') return 'skip';
     const cl = el.classList;
     if (!cl) return '';
-    if (cl.contains('tool-row-label') || cl.contains('earlier')) return 'skip';
+    if (cl.contains('tool-row-label') || cl.contains('earlier') || cl.contains('older-steps')) return 'skip';
     if (cl.contains('out-more')) return el.hidden ? 'skip' : 'more';
     if (cl.contains('tool-body')) {
       const t = el.parentElement;
@@ -436,11 +436,14 @@
       count.textContent = countWords(words, found.length, at);
       count.setAttribute('aria-live', said ? 'polite' : 'off');
       for (const b of [prevBtn, nextBtn]) b.setAttribute('aria-disabled', String(!found.length));
-      /* Older messages not read yet are not looked in: said, as the panel says it, when nothing matched. */
+      /* Older messages not read yet are not looked in, nor the steps of earlier turns the log left out: said, as the
+         panel says it, when nothing matched. */
       const earlier = kid(log, (c) => has(c, 'earlier') && !c.hidden);
-      const leftOut = !!earlier && !!words.trim() && !found.length;
+      const none = !!words.trim() && !found.length;
+      const steps = none && !earlier && rowsNow().some((r) => has(r, 'older-steps'));
+      const leftOut = none && (!!earlier || steps);
       note.hidden = !leftOut;
-      note.textContent = leftOut ? 'Older messages are not searched' : '';
+      note.textContent = !leftOut ? '' : earlier ? 'Older messages are not searched' : 'Older steps are not searched';
       if (leftOut) box.setAttribute('data-left-out', ''); else box.removeAttribute('data-left-out');
       const lights = win.CSS.highlights;
       if (!open || !found.length) { lights.delete('claude-found'); lights.delete('claude-found-now'); return; }

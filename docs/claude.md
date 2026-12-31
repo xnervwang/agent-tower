@@ -169,7 +169,7 @@ Narration has no `Thinking…` or `Thought for` label and no **Copy response** o
 
 #### Older turns and the subagent filter
 
-When you open a saved conversation with a transcript of up to 5 MiB, you see all turns, including those before compaction. A line across the log marks each compaction. If a larger transcript has been compacted, the log starts at the last compaction, with **Show older messages** at the top. If the conversation is very long, you see the latest turns first.
+When you open a saved conversation with a transcript of up to 5 MiB, you see all turns, including those before compaction. A line across the log marks each compaction. If a larger transcript has been compacted, the log starts at the last compaction, with **Show older messages** at the top. If the conversation has more than 600 message and reply rows, the log opens with the most recent turns. It includes as many whole turns as will fit in 500 message and reply rows. Use **Show older messages** to see earlier turns. If the page hides the oldest tool calls or thinking in the visible turns, **Older steps are not shown** appears in their place. Click it to show the hidden steps. See [A tab kept open for a long time](chat.md#a-tab-kept-open-for-a-long-time).
 
 Each click of **Show older messages** goes back no further than the previous compaction. While you wait, the button shows **Loading older messages…**. The row you were reading stays on screen and moves to about halfway down the log, with some of the newly loaded turns visible above it. If the page can't read the older turns, the button stays and a message beneath it says `Couldn’t load older messages. Try again.`
 
@@ -655,7 +655,6 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | Mind maps, architecture diagrams and formulas in diagram labels are drawn | They show their source instead |
 | `.claude/settings.json` is checked against the Claude Code extension's own schema | It is checked against SchemaStore's schema, which can lag behind a new Claude Code |
 | The Context usage dialog has Claude Code count each category | The categories are Claude Code's estimate from the last reply |
-| Export session's text comes from the program | Agent Tower writes the same terminal-style text from the page |
 | The `/` menu lists `/status` and `/export` under Slash commands, besides **Status** and **Export session** | Only **Status** and **Export session** are listed; typing `/status` or `/export` still opens them |
 | `/logout` where it is not available adds a line to the conversation | The line shows under the message box for 8 seconds |
 | **Review PR #<number>** comes from the Claude Code extension | Agent Tower asks `gh pr view` in the conversation's folder |

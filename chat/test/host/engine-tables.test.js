@@ -80,7 +80,7 @@ test("the window's words name the conversation's agent, and are neutral for an e
 test('chat/index.js takes those words from src/host/agent-words.js where it names a conversation\'s agent', () => {
   const index = require('fs').readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   for (const [where, call] of [
-    ['the exported transcript', /PAGE\.conversationMarkdown\(chat\.state\.items, agentWords\.exportAgent\(conv\.engine\)\)/],
+    ['the exported transcript', /PAGE\.conversationMarkdown\(items, agentWords\.exportAgent\(conv\.engine\)\)/],
     ['the page menu\'s /new', /description: codex \? 'Start a blank chat in the same workspace' : agentWords\.newConversation\(engine\)/],
     ['the instructions entry', /description: `Open this folder's \$\{agentWords\.instructionsName\(engine\)\}, made empty if there is none`/],
     ['the refusals and failures', /function engineLabel\(id\) \{\n\s*return agentWords\.agentOrThis\(backend\.engineOf\(id\)\);/],

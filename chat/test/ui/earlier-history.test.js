@@ -295,7 +295,7 @@ test('the page keeps the row being read in place and moves the bookmarks with th
   assert.deepEqual(P.readingRow([{ id: 'i1', top: -80, bottom: -2 }, { id: 'i2', top: -2, bottom: 40 }, { id: 'i3', top: 40, bottom: 90 }]), { id: 'i2', offset: -2 });
   assert.equal(P.readingRow([{ id: 'i1', top: -80, bottom: -2 }]), null);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'loadEarlier' \}\)/, 'a press asks the extension');
-  assert.match(PAGE, /const shift = Number\.isInteger\(m\.shift\) && m\.shift > 0 \? m\.shift : 0;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*const drop = !shift && Number\.isInteger\(m\.drop\) && m\.drop > 0 \? m\.drop : 0;\n\s*const reading = \(shift \|\| drop\) && !stick \? readingAt\(\) : null;/,
+  assert.match(PAGE, /const shift = Number\.isInteger\(m\.shift\) && m\.shift > 0 \? m\.shift : 0;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*const drop = !shift && Number\.isInteger\(m\.drop\) && m\.drop > 0 \? m\.drop : 0;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*const moves = !shift && Array\.isArray\(m\.moves\) && m\.moves\.length \? m\.moves : null;\n\s*const movedTo = [^\n]*\n\s*const reading = \(shift \|\| drop \|\| moves\) && !stick \? readingAt\(\) : null;/,
     'the row being read is measured before the log is cleared');
   assert.deepEqual(P.awayMarks([], { marked: ['i3', 'i9'], shift: 4 }).marked, ['i7', 'i13'], 'bookmarks follow their replies');
   assert.match(PAGE, /const moved = P\.awayMarks\(awayList, \{ marked: \[\.\.\.marked\], [^\n]*drop, shift, [^\n]*\}\);[\s\S]{0,200}marked = new Set\(moved\.marked\);/);

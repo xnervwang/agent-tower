@@ -1,0 +1,18 @@
+{
+  "id": "export-whole",
+  "what": "Export session of a long conversation, whose page keeps only its latest rows under Show older messages, has every turn of it, the first one too: on a Claude Code page the text Claude Code's program writes for the session, as Claude Code's panel asks its program, or, from a program that cannot, the whole conversation as Claude Code's export writes it; on an OpenCode page the whole conversation as OpenCode's own export writes a session; a Codex page's Copy as Markdown and the /export of the other pages are made from every turn too (held by chat/test/ui/whole-export.test.js)",
+  "steps": [
+    "export-whole"
+  ],
+  "looks": [
+    "export-whole-01-claude",
+    "export-whole-02-opencode"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

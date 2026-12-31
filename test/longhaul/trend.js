@@ -10,23 +10,87 @@
  * hour, the difference between the last value and the first, and, for each reload of the window, the value taken just
  * before it and just after, apart from the fit.
  *
- * The verdict compares a night's slopes with the nights before it. The first week only gives the numbers: from then on a
- * metric whose slope is over K times its normal variation between nights, or that rose beyond that variation on this
- * night and the one before, is named as suspected growth. A metric's normal variation is NOISE's entry for it once one
- * is written there, else the standard deviation of its slopes over the first BASELINE_NIGHTS nights of the history.
+ * The verdict compares a night's slopes with a baseline week of nights. The first week only gives the numbers: from then
+ * on a metric whose slope exceeds that week's mean slope by over K times its normal variation between nights, or by over
+ * TWICE times it on this night and the one before, is named as suspected growth. Some metrics rise every night
+ * by design of the load (an open chat page fills up to the rows it keeps, as Claude Code's panel keeps them, and gives
+ * its oldest steps and turns back to the host past that, chat/src/host/turn-pages.js; the conversation host
+ * keeps each open conversation's events; the load starts conversations as it goes), so it is the rise beyond the
+ * baseline's that is growth. A metric with a `limit` is also judged by the highest value it took on the night: over the
+ * limit is suspected growth, baseline or not. Once BASELINE holds figures, they alone judge, and a metric without an entry there is not judged; while it is
+ * empty, the figures come from the first BASELINE_NIGHTS nights of the history.
  */
 const { cpuShare } = require('./procs');
+const { SHOWN_ROWS, STEP_ROWS, OVER_ROWS } = require('../../chat/src/host/turn-pages');
+
+/* The most rows a chat page keeps: SHOWN_ROWS of prompts and replies and STEP_ROWS of steps beside them at most
+   (turn-pages.js stepLine), and OVER_ROWS more it may let come over before it gives its oldest steps or turns back to
+   the host at the end of a turn (chat/src/ui/chat-panel.js trimView). A Codex page keeps fewer. */
+const PAGE_ROWS_LIMIT = SHOWN_ROWS + STEP_ROWS + OVER_ROWS;
 
 /* The nights the first week has, which give the numbers alone. */
 const BASELINE_NIGHTS = 7;
-/* A slope over K times a metric's normal variation between nights is suspected growth. */
+/* A slope over the baseline's by K times a metric's normal variation between nights is suspected growth, and so is one
+   over it by TWICE times that variation on two nights in a row: a slope lands over the baseline's by one variation on
+   about one night in six by chance, so with thirty-odd metrics two such nights in a row would come up most weeks. */
 const K = 3;
+const TWICE = 2;
 /*
- * Each metric's normal variation of its slope between two nights, in its unit per hour. Empty until the first week has
- * run: then `node test/longhaul/report.js --noise <folder of the nights>` prints the figures of those nights, which go
- * here with a line saying which nights they came from.
+ * Each judged metric's mean slope over the baseline week (`mean`) and its normal variation, the standard deviation of
+ * that slope between nights (`noise`), in its unit per hour, as `node test/longhaul/report.js --noise <folder of the
+ * nights> --from <first night>` prints them. A metric added later gets its entry once it has a week of nights.
+ * These are from the nights 20261225-aec4843aa to 20261231-194e14f94, seven in a row. The night before them is left
+ * out: its load ran on a stand-in OpenCode backend that read and rewrote its whole store on every event, since
+ * replaced, so the conversation host's CPU and open handles rose on it as on no night after.
+ * host.children's slope is no leak but a step that the sampling makes: each sample opens a new copy of the 300-turn
+ * conversation (probes.js openLong), whose page starts its Claude Code program; once its tab is closed, the program runs
+ * on for the idle stop's 5 minutes (src/engines/claude/conversation.js IDLE_STOP_MS), in a second runner process, as
+ * the first carries its 8 programs (src/agent-host/runner.js CARRY_MAX). The next sample counts those two processes
+ * when it comes before that program stops: in the first hour samples come a little over or under 5 minutes apart, so
+ * the count goes between 9 and 11; after the first reload they come about 300 s apart and count them each time, so
+ * it steps from 9 to 11 once and stays there.
  */
-const NOISE = Object.freeze({});
+const BASELINE = Object.freeze({
+  'host.rss': { mean: 24.9351, noise: 4.3519 },
+  'host.cpu': { mean: 0.4106, noise: 0.0402 },
+  'host.fds': { mean: 0.1347, noise: 0.0967 },
+  'host.threads': { mean: -0.051, noise: 0 },
+  'host.children': { mean: 0.109, noise: 0.0183 },
+  'host.zombies': { mean: 0, noise: 0 },
+  'extHost.rss': { mean: -2.3886, noise: 11.1277 },
+  'extHost.cpu': { mean: -0.6922, noise: 2.4466 },
+  'extHost.fds': { mean: -0.4874, noise: 0.0218 },
+  'extHost.threads': { mean: 0.071, noise: 0.2946 },
+  'extHost.children': { mean: -1.1783, noise: 0.0168 },
+  'extHost.zombies': { mean: 0.0028, noise: 0.0075 },
+  'renderers.rss': { mean: 190.4662, noise: 50.6985 },
+  'renderers.workbenchRss': { mean: -4.3247, noise: 9.0304 },
+  'renderers.pagesRss': { mean: 194.7891, noise: 48.6267 },
+  'renderers.count': { mean: 0, noise: 0 },
+  'renderers.cpu': { mean: 0.3582, noise: 0.5941 },
+  'renderers.fds': { mean: 2.0724, noise: 2.1687 },
+  'renderers.threads': { mean: -0.3405, noise: 0.391 },
+  'heap.host.used': { mean: 5.5911, noise: 0.7061 },
+  'heap.host.total': { mean: 8.167, noise: 0.9385 },
+  'heap.host.limit': { mean: 0, noise: 0 },
+  'loop.host.p99': { mean: 0.9976, noise: 0.0961 },
+  'loop.host.max': { mean: -48.358, noise: 3.8332 },
+  'loop.host.mean': { mean: 0.0275, noise: 0.0019 },
+  'heap.extHost.used': { mean: -2.7218, noise: 12.0431 },
+  'heap.extHost.total': { mean: -0.7631, noise: 13.6146 },
+  'latency.typing.median': { mean: 0.026, noise: 0.0653 },
+  'latency.typing.p95': { mean: 0.0516, noise: 0.2883 },
+  'latency.openLong': { mean: 101.6761, noise: 123.5575 },
+  'latency.relay': { mean: 11.4392, noise: 10.8835 },
+  'counts.probeDom': { mean: 8.3779, noise: 1.3898 },
+  'counts.chatDomMax': { mean: 8.3779, noise: 1.3898 },
+  'counts.chatDomSum': { mean: -6451.6233, noise: 6507.2819 },
+  'counts.listRows': { mean: 18.006, noise: 0.0009 },
+  'pages.heapUsed': { mean: -0.4819, noise: 5.6617 },
+  'pages.domNodes': { mean: 154448.5552, noise: 18397.4802 },
+  'pages.listeners': { mean: 25585.2843, noise: 2173.8209 },
+  'pages.documents': { mean: -1.0778, noise: 0.6699 },
+});
 
 const mb = (kb) => (Number.isFinite(kb) ? Math.round((kb / 1024) * 10) / 10 : null);
 const mbOf = (bytes) => (Number.isFinite(bytes) ? Math.round((bytes / 1048576) * 10) / 10 : null);
@@ -102,6 +166,11 @@ const METRICS = Object.freeze([
   { key: 'counts.chatDomMax', label: 'DOM nodes of the largest chat page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomMax')) },
   /* All the chat pages' together: the largest is the 600-row page most of a night, which does not grow. */
   { key: 'counts.chatDomSum', label: 'DOM nodes of all the chat pages', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomSum')) },
+  /* probes.js pageRows(): the rows in the log of the chat page that keeps the most. A page fills up to the rows it keeps
+     and stops there, so how far it has filled is no growth; a page past PAGE_ROWS_LIMIT is one whose turns no longer go
+     back, which a night's highest value shows (summarize() max). */
+  { key: 'counts.chatRowsMax', label: 'Rows kept by the chat page that keeps the most', unit: 'rows', who: 'page', judged: false, limit: PAGE_ROWS_LIMIT,
+    get: (s) => num(at(s, 'counts', 'chatRowsMax')) },
   { key: 'counts.listRows', label: 'Rows of the conversation list', unit: 'rows', who: 'list', judged: true, get: (s) => num(at(s, 'counts', 'listRows')) },
   /* probes.js pages(): the largest figure over the chat pages, each the whole renderer's of its page. */
   { key: 'pages.heapUsed', label: "The busiest page renderer's JS heap used", unit: 'MB', who: 'pages', judged: true, get: (s) => mbOf(at(s, 'pages', 'heapUsedMax')) },
@@ -156,8 +225,9 @@ const round = (x, d = 3) => (Number.isFinite(x) ? Math.round(x * 10 ** d) / 10 *
 
 /*
  * A night's summary of each metric from `samples`: { warmupHours, hours, samples, metrics: { <key>: { n, first, last,
- * diff, slope, intercept, reloads: [{ reload, before, after }] } } }. Only the regular samples at or after
- * `warmupHours` go into the fit and the first and last values.
+ * diff, slope, intercept, max, maxAt, reloads: [{ reload, before, after }] } } }. Only the regular samples at or after
+ * `warmupHours` go into the fit and the first and last values; `max` is the highest value of any sample of the night,
+ * the warm-up's and the reloads' included, and `maxAt` the hour it came at (null with no value).
  */
 function summarize(samples, { warmupHours = 1 } = {}) {
   const ser = series(samples);
@@ -174,9 +244,16 @@ function summarize(samples, { warmupHours = 1 } = {}) {
     }
     metrics[m.key] = { n: judged.length, first: judged.length ? judged[0].v : null, last: judged.length ? judged[judged.length - 1].v : null,
       diff: judged.length ? round(judged[judged.length - 1].v - judged[0].v, 3) : null,
-      slope: f ? round(f.slope, 4) : null, intercept: f ? round(f.intercept, 3) : null, reloads };
+      slope: f ? round(f.slope, 4) : null, intercept: f ? round(f.intercept, 3) : null, ...highest(all), reloads };
   }
   return { warmupHours, hours: round(hours, 3), samples: samples.length, metrics };
+}
+
+/* The highest value of series `points` and the hour of its first sample: { max, maxAt }, both null with no value. */
+function highest(points) {
+  let top = null;
+  for (const x of points) if (x.v !== null && (top === null || x.v > top.v)) top = x;
+  return { max: top ? top.v : null, maxAt: top ? round(top.t, 3) : null };
 }
 
 /* The standard deviation of `values` (numbers), or null for fewer than two. */
@@ -187,44 +264,58 @@ function stdev(values) {
   return Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length - 1));
 }
 
-/* Each metric's normal variation of its slope between nights from `history` (night summaries, oldest first): its first
-   BASELINE_NIGHTS nights' standard deviation, where they all have a slope for it. */
-function noiseOf(history) {
+/* Each metric's { mean, noise } from `history` (night summaries, oldest first): the mean and the standard deviation of
+   its slope over the first BASELINE_NIGHTS nights, where they all have a slope for it. */
+function baselineOf(history) {
   const first = history.slice(0, BASELINE_NIGHTS);
   const out = {};
   if (first.length < BASELINE_NIGHTS) return out;
   for (const m of METRICS) {
     const slopes = first.map((h) => at(h, 'metrics', m.key, 'slope'));
-    if (slopes.every(Number.isFinite)) out[m.key] = round(stdev(slopes), 4);
+    if (slopes.every(Number.isFinite)) out[m.key] = { mean: round(slopes.reduce((a, x) => a + x, 0) / slopes.length, 4), noise: round(stdev(slopes), 4) };
   }
   return out;
 }
+/* Each metric's normal variation alone, as baselineOf() gives it. */
+const noiseOf = (history) => Object.fromEntries(Object.entries(baselineOf(history)).map(([k, v]) => [k, v.noise]));
 
 /*
  * The verdict on night `night` (summarize()'s) given the nights before it, `history` (oldest first): { line, judged,
  * suspected: [{ key, label, who, slope, noise, why }] }. `line` is the report's first line: "numbers only" while there
  * is no normal variation for any metric (the first week), else "flat" or "suspected growth: " and the metrics.
  */
-function verdict(night, history = [], { noise = NOISE } = {}) {
-  const computed = noiseOf(history);
+function verdict(night, history = [], { baseline = BASELINE } = {}) {
+  const base = Object.keys(baseline).length ? baseline : baselineOf(history);
   const suspected = [];
   let judged = 0;
   const before = history.length ? history[history.length - 1] : null;
   for (const m of METRICS.filter((x) => x.judged)) {
-    const nz = Number.isFinite(noise[m.key]) ? noise[m.key] : computed[m.key];
+    const b = base[m.key];
+    const nz = b && Number.isFinite(b.noise) ? b.noise : null;
+    const mean = b && Number.isFinite(b.mean) ? b.mean : 0;
     const slope = at(night, 'metrics', m.key, 'slope');
-    if (!Number.isFinite(nz) || !Number.isFinite(slope)) continue;
+    if (nz === null || !Number.isFinite(slope)) continue;
     judged++;
     const floor = Math.max(nz, 1e-9);
+    const over = round(slope - mean, 4);
     const prevSlope = at(before, 'metrics', m.key, 'slope');
+    const prevOver = Number.isFinite(prevSlope) ? round(prevSlope - mean, 4) : null;
     const why = [];
-    if (slope > K * floor) why.push(`slope ${slope} ${m.unit}/h is over ${K} times the normal variation ${nz}`);
-    if (slope > floor && Number.isFinite(prevSlope) && prevSlope > floor) why.push(`it rose beyond the normal variation ${nz} on this night (${slope}) and the one before (${prevSlope})`);
-    if (why.length) suspected.push({ key: m.key, label: m.label, who: m.who, slope, noise: nz, why: why.join('; ') });
+    if (over > K * floor) why.push(`slope ${slope} ${m.unit}/h is ${over} over the baseline's ${mean}, over ${K} times the normal variation ${nz}`);
+    if (over > TWICE * floor && prevOver !== null && prevOver > TWICE * floor) why.push(`it rose beyond the baseline's ${mean} by over ${TWICE} times the normal variation ${nz} on this night (${slope}) and the one before (${prevSlope})`);
+    if (why.length) suspected.push({ key: m.key, label: m.label, who: m.who, slope, mean, noise: nz, why: why.join('; ') });
+  }
+  for (const m of METRICS.filter((x) => Number.isFinite(x.limit))) {
+    const top = at(night, 'metrics', m.key, 'max');
+    if (!Number.isFinite(top)) continue;
+    judged++;
+    const when = at(night, 'metrics', m.key, 'maxAt');
+    if (top > m.limit) suspected.push({ key: m.key, label: m.label, who: m.who, max: top, limit: m.limit,
+      why: `it reached ${top} ${m.unit}${Number.isFinite(when) ? ` at ${when} h` : ''}, over its limit ${m.limit}` });
   }
   if (!judged) return { line: `numbers only: night ${history.length + 1} of the ${BASELINE_NIGHTS} the first week takes before any metric is judged`, judged, suspected };
   if (!suspected.length) return { line: 'flat', judged, suspected };
   return { line: `suspected growth: ${suspected.map((s) => `${s.key} (${s.who})`).join(', ')}`, judged, suspected };
 }
 
-module.exports = { METRICS, BASELINE_NIGHTS, K, NOISE, parseSamples, series, fit, summarize, stdev, noiseOf, verdict };
+module.exports = { METRICS, BASELINE_NIGHTS, K, TWICE, BASELINE, PAGE_ROWS_LIMIT, parseSamples, series, fit, summarize, stdev, baselineOf, noiseOf, verdict };

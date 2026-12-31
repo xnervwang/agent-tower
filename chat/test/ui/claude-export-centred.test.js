@@ -43,8 +43,8 @@ test("the dialog's cover is the export's own, over the cover the other dialogs s
   const was = global.document;
   global.document = doc;
   try {
-    const ex = E.create({ api: { postMessage() {} }, el, icon, input: el('textarea'), items: () => [{ kind: 'user', text: 'hi' }], head: () => ({}), now: () => 0 });
-    ex.onMessage({ type: 'claudeExportOpen' });
+    const ex = E.create({ api: { postMessage() {} }, el, icon, input: el('textarea') });
+    ex.onMessage({ type: 'claudeExportOpen', name: '', text: '\n❯ hi', filename: 'conversation.txt', partial: false });
     const cover = doc.body.kids[0];
     assert.ok(cover, 'the dialog opened');
     assert.deepEqual(cover.className.split(' '), ['cl-cover', 'cl-export-cover']);
