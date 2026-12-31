@@ -16,6 +16,8 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
   cursor: pointer; min-width: 0; outline: none;
   /* Its width decides how much its end may keep for alignment (the narrow row, at the end of this file). */
   container-type: inline-size;
+  /* The shortest the title gets, which the title box keeps and the end leaves room for (.sl-meta). */
+  --sl-title-min: 2.5em;
 }
 .sl-row:hover, .sl-row.sl-hl { --sl-row-bg: var(--vscode-list-hoverBackground); background: var(--sl-row-bg); }
 .sl-row.sl-current { --sl-row-bg: color-mix(in srgb, var(--sl-here) 24%, transparent); background: var(--sl-row-bg); }
@@ -55,7 +57,7 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
    box's factor is large enough that the count loses less than the smallest step of the layout until the box is at its
    minimum. */
 .sl-name {
-  flex: 0 1000000 auto; min-width: 2.5em; align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start;
+  flex: 0 1000000 auto; min-width: var(--sl-title-min); align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start;
   overflow: visible clip; white-space: nowrap;
 }
 .sl-name::before { content: ''; height: 100%; }
@@ -70,13 +72,13 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
 .sl-al-bell { fill: #f59e0b; }
 .sl-al-leg { fill: none; stroke: #dc2626; stroke-width: 1.6; stroke-linecap: round; }
 .sl-al-hand { fill: none; stroke: #1f2937; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-.sl-title { flex: 1 1 2.5em; min-width: 2.5em; max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
+.sl-title { flex: 1 1 var(--sl-title-min); min-width: var(--sl-title-min); max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
 /* A fork's title is cut before the end its agent added, which stays whole after the ellipsis; at its narrowest the
    title keeps room for an end as long as " (fork #99)" and a letter or two before it. */
 .sl-name:has(> .sl-split) { min-width: 6.5em; }
 /* With the alarm clock before it, the box keeps room for the clock and the gap after it beside the shortest title, so
    that the title never wraps out of view under it. */
-.sl-name:has(> .sl-alarm:not([hidden])) { min-width: calc(2.5em + 20px); }
+.sl-name:has(> .sl-alarm:not([hidden])) { min-width: calc(var(--sl-title-min) + 20px); }
 .sl-name:has(> .sl-alarm:not([hidden])):has(> .sl-split) { min-width: calc(6.5em + 20px); }
 .sl-title.sl-split { display: flex; flex-basis: 6.5em; min-width: 6.5em; }
 .sl-title-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -132,11 +134,21 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
    the pin, and the window or terminal icon. In a row too narrow for all of them beside the shortest title, the box
    wraps from its right, so those farthest from the time go first, each one whole, onto a second line out of view, as
    the marks after the title do; its first line is as tall as the row, and the time or Needs input always stays. Its
-   ::before, which sets that height, takes no room: its margin takes back the gap after it. */
+   ::before, which sets that height, takes no room: its margin takes back the gap after it.
+   It does not shrink, which would leave an icon out at the first pixel the title could still have given; it is at
+   most as wide as the row less what comes before it at its shortest: the stripe and its margin, the icon and three gaps
+   (40px), the title box at its narrowest (--sl-name-min, as .sl-name keeps it), and the gap of a count of processes,
+   which itself can shrink to nothing. While the row is hovered its buttons take the end as before. */
 .sl-meta {
-  display: flex; flex: 0 1 auto; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; align-content: flex-start; align-self: stretch;
+  display: flex; flex: none; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; align-content: flex-start; align-self: stretch;
   overflow: visible clip; gap: 4px; margin-left: auto;
+  --sl-name-min: var(--sl-title-min); --sl-procs-gap: 0px;
 }
+.sl-row:not(:hover):not(.sl-hl) > .sl-meta { max-width: calc(100% - 40px - var(--sl-name-min) - var(--sl-procs-gap)); }
+.sl-row:has(> .sl-name > .sl-alarm:not([hidden])) > .sl-meta { --sl-name-min: calc(var(--sl-title-min) + 20px); }
+.sl-row:has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: 6.5em; }
+.sl-row:has(> .sl-name > .sl-alarm:not([hidden])):has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: calc(6.5em + 20px); }
+.sl-row:has(> .sl-procs:not(.sl-hidden)) > .sl-meta { --sl-procs-gap: 6px; }
 .sl-meta::before { content: ''; order: -1; height: 100%; margin-left: -4px; }
 .sl-meta > .sl-actions { order: 0; }
 .sl-meta > .sl-end { order: 1; }
@@ -198,9 +210,7 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
    would push the time past the row's edge; the title gives way down to a letter, so that the icons at the end fit
    beside it. Those that still do not fit go whole, farthest from the time first (.sl-meta). */
 @container (max-width: 259px) {
-  .sl-title { flex-basis: 1.5em; min-width: 1.5em; }
-  .sl-name { min-width: 1.5em; }
-  .sl-name:has(> .sl-alarm:not([hidden])) { min-width: calc(1.5em + 20px); }
+  .sl-name, .sl-meta { --sl-title-min: 1.5em; }
   .sl-end-needs .sl-row:not(:hover):not(.sl-hl):is(:not(.sl-needs-input), .sl-current):is(:not([data-away=""]), [data-pinned="1"], [data-unread="1"]) .sl-needs { display: none; }
   .sl-row.sl-needs-input:not(.sl-current) .sl-needs { display: none; }
   .sl-row.sl-needs-input:not(.sl-current):not(:hover):not(.sl-hl) .sl-time { display: inline; }

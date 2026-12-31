@@ -10,8 +10,9 @@
    stand-in sources have none of, so the step uncovers the clock those two rows have. At each width and in each theme:
    no two parts of a row overlap and none reaches past the row's edge; each kind of icon at the rows' end, the window or
    terminal icon, the pin, the bell, and the time or Needs input, stands in one column down the rows that have it; each
-   row shows its time whole, or Needs input; and at the narrowest the long title is cut short while every icon and badge
-   on its line is whole. The rows, the plans, the pin and the width are as they were at the end. */
+   row shows its time whole, or Needs input; an icon at the end is left out, whole, only when the title is at its shortest
+   and there is no room for it; and at the narrowest the long title is cut short while every icon and badge on its line
+   is whole. The rows, the plans, the pin and the width are as they were at the end. */
 module.exports = {
   order: 777,
   window: 'main',
@@ -75,8 +76,17 @@ module.exports = {
           const parts = [one('.sl-logo', 'icon'), one('.sl-alarm', 'alarm clock'), one('.sl-title', 'title'), ...marks, one('.sl-procs', 'processes'),
             ends.away, ends.pin, ends.mail, ends.time, ends.needs].filter(Boolean);
           const title = r.querySelector('.sl-title'), text = r.querySelector('.sl-title-main') || title, time = r.querySelector('.sl-time');
+          /* The icons the end left out onto its hidden line, and the room it left free beside what is before it: from
+             the end of the title box or the count of processes, less the row's gap, to the first part of the end in view. */
+          const kids = [...r.querySelector('.sl-meta').children].filter(shown);
+          const kept = kids.filter(on).map((c) => c.getBoundingClientRect());
+          const procs = r.querySelector('.sl-procs');
+          const before = Math.max(r.querySelector('.sl-name').getBoundingClientRect().right, shown(procs) ? procs.getBoundingClientRect().right : 0);
+          const free = kept.length ? Math.min(...kept.map((b) => b.left)) - before - 6 : 0;
+          const left = kids.filter((c) => !on(c)).map((c) => ({ name: c.className.split(' ')[0], width: c.getBoundingClientRect().width }));
           return { title: title.textContent, row: box(r, 'row'), parts, ends, timeWhole: shown(time) && on(time) ? time.scrollWidth <= time.clientWidth + 1 : null,
-            titleCut: text.scrollWidth > text.clientWidth + 1 };
+            titleCut: text.scrollWidth > text.clientWidth + 1, left, free,
+            titleRoom: title.getBoundingClientRect().width - parseFloat(getComputedStyle(title).minWidth) };
         });
       });
       /* What is rough at one width and theme: parts that overlap or reach past the row, an icon kind out of its column,
@@ -88,6 +98,10 @@ module.exports = {
           for (let i = 1; i < ps.length; i++) if (ps[i].l < ps[i - 1].r - 0.5) out.push(`${x.title}: ${ps[i - 1].name} and ${ps[i].name} overlap`);
           for (const p of ps) if (p.l < x.row.l - 0.5 || p.r > x.row.r + 0.5) out.push(`${x.title}: ${p.name} reaches past the row`);
           if (!(x.timeWhole === true || x.ends.needs)) out.push(`${x.title}: neither its whole time nor Needs input shows`);
+          for (const l of x.left) {
+            if (l.width + 4 <= x.free + 0.5) out.push(`${x.title}: its ${l.name} is left out though there is room for it`);
+            else if (x.titleRoom > 1) out.push(`${x.title}: its ${l.name} is left out while its title could still give way`);
+          }
         }
         for (const k of ['away', 'pin', 'mail', 'time', 'needs']) {
           const rs = rows.filter((x) => x.ends[k]).map((x) => Math.round(x.ends[k].r));
@@ -120,7 +134,7 @@ module.exports = {
              processes, words rather than an icon, may end in an ellipsis at the narrowest, as the row has it. */
           const marks = narrow ? (await slMarkStates()).filter((s) => s.badges.some((b) => b[1] === 'cut') || s.outFor === false || (s.titleCut && s.unused > 1)) : [];
           console.log(`  layout ${themeName} ${name} ${await widthNow()}px: ${JSON.stringify(rows.filter((x) => all.includes(x.title) || x.ends.away).map((x) => [x.title.slice(0, 24),
-            ...['away', 'pin', 'mail', 'time', 'needs'].map((k) => (x.ends[k] ? Math.round(x.ends[k].r) : '-'))]))}`);
+            ...['away', 'pin', 'mail', 'time', 'needs'].map((k) => (x.ends[k] ? Math.round(x.ends[k].r) : '-')), x.left.map((l) => l.name).join('+')]))}`);
           check(!bad.length && !marks.length, `${themeName}, ${name} side bar: no part of a row overlaps another or reaches past the row, each kind of icon at the rows' end stands in one column, each row shows its time whole or Needs input${narrow ? ', and the long title is cut short while every badge on its line is whole' : ''}`,
             { bad, marks });
           await look(`sessions-row-layout-${name}-${themeName}`, { expect: `The UNGROUPED band and its rows in a ${themeName} theme, the side bar ${name === 'narrow' ? 'at its narrowest' : name === 'medium' ? 'of a middle width' : 'wide'}. ${said} At the rows' end the window and terminal icons stand in one column, the pins in one, the bells in one and the times in one; nothing overlaps, no icon is cut in half${narrow ? ', and the long title ends in an ellipsis' : ''}.` },
