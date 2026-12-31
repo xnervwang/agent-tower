@@ -41,7 +41,10 @@ function createEngine(ctx = {}) {
     engine[k] = typeof v === 'function' ? v.bind(ag) : v;
   }
   if (typeof ctx.onDidChangeChannels === 'function') {
-    ctx.onDidChangeChannels(() => { ag.restart().catch((e) => { if (ctx.log) ctx.log(`starting agy again for the new channels failed: ${(e && e.message) || e}`); }); });
+    ctx.onDidChangeChannels(() => {
+      ag.accountChannelsChanged();
+      ag.restart().catch((e) => { if (ctx.log) ctx.log(`starting agy again for the new channels failed: ${(e && e.message) || e}`); });
+    });
   }
   return Object.assign(engine, {
     id: 'antigravity',

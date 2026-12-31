@@ -115,6 +115,21 @@ test('the engine reads agy usage --json on the channel, answers at once from the
   assert.equal(e.told(), 1, 'the same figures: nothing to tell');
 });
 
+test('a change of the channels has the usage read again at once, of the agy they name now', async (t) => {
+  const at = Date.parse('2030-06-01T00:00:00Z');
+  const ofArgs = (args) => ((args || []).find((a) => a.startsWith('--fake-version=')) || '').split('=')[1];
+  const e = engine(t, '1.6.7', { FAKE_AGY_USAGE: JSON.stringify(ANSWER.command.data.groups) },
+    { now: () => at, findAgy: (o) => ({ path: process.execPath, version: version(ofArgs(o.args)) }) });
+  e.ag.accountInfo('');
+  await until(() => e.told() === 1 && e.ag.accountInfo(''), 'the first reading');
+  e.channels[0] = { ...e.channels[0], args: [FAKE, '--fake-version=1.5.21'] };
+  e.ag.accountChannelsChanged();
+  assert.equal(e.told(), 2, 'the listeners are told at once');
+  assert.equal(e.ag.accountInfo('').bars.length, 1, 'the last reading is shown until the next one, with no time gone by');
+  await until(() => e.told() === 3, 'the reading of the agy the channels name now');
+  assert.deepEqual([e.ag.accountInfo(''), e.ran().length], [null, 1], 'that agy is before 1.5.22: not asked, and no part');
+});
+
 test('agy before 1.5.22, or one whose version cannot be read, is not asked, and there is no part', async (t) => {
   for (const v of ['1.5.21', null]) {
     const e = engine(t, v);
@@ -127,12 +142,19 @@ test('agy before 1.5.22, or one whose version cannot be read, is not asked, and 
 });
 
 test('a command that fails, an answer that is not SUCCESS and one with no groups show nothing, say so once in the log, and throw nothing', async (t) => {
-  for (const [env, what] of [[{ FAKE_AGY_USAGE: 'fail' }, 'fails'], [{ FAKE_AGY_USAGE_STATUS: 'ERROR' }, 'is not SUCCESS'], [{ FAKE_AGY_USAGE: '[]' }, 'has no groups']]) {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'agent-tower-agy-usage-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  /* The not-SUCCESS answer's limits, whose reset time moves between the two readings, as agy's does by seconds. */
+  const groups = path.join(dir, 'groups.json');
+  const resetting = (reset) => fs.writeFileSync(groups, JSON.stringify([{ name: 'Gemini Models', buckets: [bucket('Weekly Limit Remaining', 1, reset)] }]));
+  resetting(RESET);
+  for (const [env, what] of [[{ FAKE_AGY_USAGE: 'fail' }, 'fails'], [{ FAKE_AGY_USAGE_STATUS: 'ERROR', FAKE_AGY_USAGE: `@${groups}` }, 'is not SUCCESS'], [{ FAKE_AGY_USAGE: '[]' }, 'has no groups']]) {
     let at = Date.parse('2030-06-01T00:00:00Z');
     const e = engine(t, '1.6.7', env, { now: () => at });
     assert.equal(e.ag.accountInfo(''), null);
     await until(() => e.ran().length === 1, `the reading of an answer that ${what}`);
     await sleep(300);
+    resetting('2031-03-04T05:06:09Z');
     at += 61e3;
     assert.equal(e.ag.accountInfo(''), null, `an answer that ${what}: no part`);
     await until(() => e.ran().length === 2, 'a second reading');

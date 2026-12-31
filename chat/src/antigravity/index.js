@@ -473,6 +473,8 @@ function createAntigravity(opts = {}) {
   });
   api.accountInfo = (sessionId) => usage.accountInfo(sessionId);
   api.onDidChangeAccountInfo = (fn) => usage.onDidChangeAccountInfo(fn);
+  /* Called when the engine's channels change: the next accountInfo() reads the agy they name now. */
+  api.accountChannelsChanged = () => usage.channelsChanged();
   const disposeAcp = api.dispose;
   api.dispose = (...args) => { usage.dispose(); return disposeAcp.apply(api, args); };
   return api;

@@ -26,7 +26,7 @@
  *                     for being 80% full. Its tooltip is the group's name and description and the limit's window, the
  *                     window as agy names it
  *   createUsage(o)    the reader the engine gives as accountInfo(sessionId) and onDidChangeAccountInfo(fn), with
- *                     turnOver(sessionId) and dispose(); o:
+ *                     turnOver(sessionId), channelsChanged() and dispose(); o:
  *       launchFor(sessionId)  what agy runs with for that conversation, '' for none (handle.js launchFor); throws
  *                             when there is no agy
  *       supports(launch)      whether that agy has `usage`
@@ -39,7 +39,8 @@
  * someone has asked for the part, no sooner than dirtyMs (DIRTY_MS) after the last reading, as Codex's part reads its
  * account again after a notification: a turn is what uses the quota, and the conversation host's windows ask again
  * only once told of a change (src/agent-host/remote.js accountView). onDidChangeAccountInfo's listeners are told when
- * a reading changes what accountInfo() answers for a conversation it was asked for. An agy before 1.5.22, or whose
+ * a reading changes what accountInfo() answers for a conversation it was asked for, and when the engine's channels
+ * change (channelsChanged()), after which every reading counts as old. An agy before 1.5.22, or whose
  * version cannot be read, is not asked; a command that fails or does not finish, and an answer with no limit, leave
  * no part, each said once in the log.
  */
@@ -109,8 +110,9 @@ function createUsage({ launchFor, supports, run, now = Date.now, log = () => {},
   const timers = new Map();
   const said = new Map();
   let disposed = false;
-  /* Logs what a reading of agy `key` found, once until it finds otherwise. */
-  const sayOnce = (key, line) => { if (said.get(key) !== line) { said.set(key, line); if (line) log(line); } };
+  /* Logs what a reading of agy `key` found, `what` and then `more`, once until it finds other than `what`: `more` is what
+     agy printed, whose reset times move by seconds from one run to the next. */
+  const sayOnce = (key, what, more = '') => { if (said.get(key) !== what) { said.set(key, what); if (what) log(`${what}${more}`); } };
   const launchKey = (l) => JSON.stringify([l.found.path, l.channel.args, Object.keys(l.channel.env || {}).sort().map((k) => [k, l.channel.env[k]])]);
   const answerFor = (sid) => { const r = readings.get(keyOf.get(sid)); return r ? r.part : null; };
   const fire = () => { for (const fn of [...listeners]) { try { fn(); } catch (e) { log(`agy usage: a listener failed: ${(e && e.message) || e}`); } } };
@@ -133,10 +135,10 @@ function createUsage({ launchFor, supports, run, now = Date.now, log = () => {},
         else {
           const r = await run(launch);
           const tail = r.output ? `: ${r.output.split('\n').slice(-3).join(' ').slice(0, 300)}` : '';
-          if (r.failed) sayOnce(key, `agy usage --json ${r.failed}${tail}`);
+          if (r.failed) sayOnce(key, `agy usage --json ${r.failed}`, tail);
           else {
             part = partOf(usageOf(r.stdout));
-            sayOnce(key, part ? '' : `agy usage --json gave no limit to show${tail}`);
+            sayOnce(key, part ? '' : 'agy usage --json gave no limit to show', tail);
           }
         }
       }
@@ -173,6 +175,13 @@ function createUsage({ launchFor, supports, run, now = Date.now, log = () => {},
       const timer = setTimeout(() => { timers.delete(key); read(sid); }, wait);
       if (timer && typeof timer.unref === 'function') timer.unref();
       timers.set(key, timer);
+    },
+    /* The engine's channels changed, so a conversation may run on another agy now: every reading counts as old, and the
+       listeners are told, so that the next accountInfo() reads again and shows the last reading until then. */
+    channelsChanged() {
+      if (disposed) return;
+      for (const r of readings.values()) r.at = -Infinity;
+      if (keyOf.size) fire();
     },
     dispose() {
       disposed = true;
