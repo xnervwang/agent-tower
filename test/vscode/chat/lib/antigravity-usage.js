@@ -102,7 +102,8 @@ async function run(t) {
     await k.send(o.f, words);
     return until(async () => { const x = await snap(o.id); return x && x.activity === 'stopped' && x.lastReplyAt > before ? x : null; }, 30000, 300);
   };
-  const WANT = ['Gemini Models · Weekly Limit Remaining 62% normal', 'Gemini Models · Five-Hour Limit Remaining 15% high', 'Claude and GPT Models · Weekly Limit Remaining 100% normal'];
+  /* The page marks only a bar near or at its limit with its level (data-level); an ordinary one has none. */
+  const WANT = ['Gemini Models · Weekly Limit Remaining 62% none', 'Gemini Models · Five-Hour Limit Remaining 15% high', 'Claude and GPT Models · Weekly Limit Remaining 100% none'];
   const said = (s) => (s && s.ag ? s.ag.bars.map((b) => `${b.label} ${b.pct} ${b.level || 'none'}`) : []);
   let opened = null;
   try {
@@ -134,13 +135,13 @@ async function run(t) {
     check(at >= 0 && !s.names.slice(0, at).includes('OpenCode') && !s.names.slice(at + 1).some((n) => n === 'Claude Code' || n === 'Codex'),
       'the Antigravity block comes in the agents\' order, after Claude Code and Codex and before OpenCode', s && s.names);
     await shot('antigravity-usage-01-dark', { part: SIDEBAR, features: ['antigravity-usage'],
-      expect: 'The Conversations side bar in a dark theme with ACCOUNT & USAGE open: among its blocks an Antigravity block, headed by the Antigravity icon and its name, with three bars: "Gemini Models · Weekly Limit Remaining" at 62%, "Gemini Models · Five-Hour Limit Remaining" at 15% with the 15% in bold amber and a short amber fill, and "Claude and GPT Models · Weekly Limit Remaining" at 100% with a full blue fill; under each bar when it resets, at the right. Where a label and its share do not fit on one line the share sits under the label at the right. Not: a label cut off, a share over its label, an orange full bar.' });
+      expect: 'The Conversations side bar in a dark theme with ACCOUNT & USAGE open: among its blocks an Antigravity block, headed by the Antigravity icon and its name, with three bars: "Gemini Models · Weekly Limit Remaining" at 62%, "Gemini Models · Five-Hour Limit Remaining" at 15% with the 15% in bold amber and a short amber fill, and "Claude and GPT Models · Weekly Limit Remaining" at 100% with a full blue fill; under each bar when it resets, at the right. A name too long for the line wraps onto a second line within the block, with its share under it at the right. Not: a name cut off at the edge of the side bar, a share over its name, an orange full bar.' });
     await setTheme('light');
     s = await seen((x) => x.open && !!x.ag && x.ag.bars.length === 3 && !x.dark);
     check(!!s && JSON.stringify(said(s)) === JSON.stringify(WANT), 'in a light theme the same three bars', s);
     await h.away();
     await shot('antigravity-usage-02-light', { part: SIDEBAR, features: ['antigravity-usage'],
-      expect: 'The same Antigravity block of ACCOUNT & USAGE in a light theme: the three bars with their names, 62%, 15% in bold dark amber with a short amber fill, and 100%, each with when it resets under it, the words dark on light. Not: cut-off labels, a share over its label.' });
+      expect: 'The same Antigravity block of ACCOUNT & USAGE in a light theme: the three bars with their names, 62%, 15% in bold dark amber with a short amber fill, and 100%, each with when it resets under it, the words dark on light, a long name wrapped within the block. Not: a name cut off at the edge of the side bar, a share over its name.' });
 
     // AU2. A turn that uses quota: the bar follows what agy reports after it.
     fs.writeFileSync(file, JSON.stringify(limits(0.4, Date.now())));

@@ -95,6 +95,14 @@ test('an answer whose status is not SUCCESS, with no groups or no whole limit, o
   }
 });
 
+test("the session list wraps a bar's long name within its block, as Antigravity's limits named after their group need", () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'page', 'session-list-page.css'), 'utf8');
+  const rule = (sel) => { const i = css.indexOf(`\n${sel} {`); return i < 0 ? '' : css.slice(i, css.indexOf('}', i) + 1); };
+  const name = rule('.sl-bar .sl-kv-k');
+  assert.deepEqual([/white-space: normal;/.test(name), /overflow-wrap: anywhere;/.test(name), /min-width: 0;/.test(name)], [true, true, true], name || 'no rule for .sl-bar .sl-kv-k');
+  assert.match(rule('.sl-kv'), /flex-wrap: wrap;/, 'the share goes under a name that fills the line');
+});
+
 test('the engine reads agy usage --json on the channel, answers at once from the last reading, and says when that changes', async (t) => {
   let at = Date.parse('2030-06-01T00:00:00Z');
   const e = engine(t, '1.6.7', { FAKE_AGY_USAGE: JSON.stringify(ANSWER.command.data.groups) }, { now: () => at });
