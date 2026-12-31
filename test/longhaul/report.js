@@ -7,7 +7,7 @@
  * The report of one night of the long run (test/longhaul/run.js), from the folder the run wrote:
  *
  *   node test/longhaul/report.js --night <folder> [--history <folder of nights>] [--warmup <hours>]
- *   node test/longhaul/report.js --noise <folder of nights>
+ *   node test/longhaul/report.js --noise <folder of nights> [--from <first night>]
  *
  * The first reads <folder>/samples.jsonl and run.json and writes summary.json (trend.js summarize()), a chart of each
  * metric in charts/<metric>.png and REPORT.md, whose first line is the verdict: "flat", "suspected growth: " and the
@@ -18,7 +18,8 @@
  * compare()), which summary.json keeps as `profiles`; a function of the chat pages' bundle is named by the file and line
  * of chat/ it came from, through the bundle's source map run.js kept in maps/.
  *
- * The second prints each metric's normal variation of its slope over the first week's nights, for trend.js NOISE.
+ * The second prints trend.js BASELINE for the first week of nights in the folder, from --from on when it is given: each
+ * metric's mean slope and its standard deviation between those nights.
  */
 const fs = require('fs');
 const path = require('path');
@@ -177,14 +178,15 @@ function profileLines(prof) {
 function main(argv) {
   const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : ''; };
   if (opt('--noise')) {
-    const past = history(opt('--noise'));
-    const n = T.noiseOf(past);
-    console.log(`/* From the nights ${past.slice(0, T.BASELINE_NIGHTS).map((p) => p.night).join(', ')}: the standard deviation of each slope. */`);
-    console.log(JSON.stringify(n, null, 2));
+    const from = opt('--from');
+    const past = history(opt('--noise')).filter((p) => !from || p.night >= from);
+    const b = T.baselineOf(past);
+    console.log(`/* From the nights ${past.slice(0, T.BASELINE_NIGHTS).map((p) => p.night).join(', ')}: each slope's mean and standard deviation. */`);
+    console.log(`const BASELINE = Object.freeze({\n${Object.entries(b).map(([k, v]) => `  '${k}': { mean: ${v.mean}, noise: ${v.noise} },`).join('\n')}\n});`);
     return 0;
   }
   const night = opt('--night');
-  if (!night) { console.error('usage: report.js --night <folder> [--history <folder of nights>] [--warmup <hours>] | --noise <folder of nights>'); return 2; }
+  if (!night) { console.error('usage: report.js --night <folder> [--history <folder of nights>] [--warmup <hours>] | --noise <folder of nights> [--from <first night>]'); return 2; }
   const w = opt('--warmup');
   const r = write(path.resolve(night), { historyDir: opt('--history') ? path.resolve(opt('--history')) : '', warmupHours: w ? Number(w) : null });
   console.log(r.verdict.line);
