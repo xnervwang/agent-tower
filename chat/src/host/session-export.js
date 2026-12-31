@@ -5,9 +5,11 @@
 'use strict';
 /*
  * The host's side of an OpenCode page's Export session (media/session-export.js), opened as a Claude Code page's is
- * (src/host/claude-extras.js): /export, which the page's command menu runs for its Export session, has the page write
- * the conversation from its rows ('sessionExportOpen' { name }, `name` the words typed after /export), so that the text
- * is made only when the user asks for it. The dialog's Copy to clipboard ('sessionExportCopy' { seq, text }) and Save to
+ * (src/host/claude-extras.js): /export, which the page's command menu runs for its Export session, writes the whole
+ * conversation as OpenCode's own export does, from every turn of it (the chat panel's wholeItems(), the turns the page
+ * no longer keeps too), only when the user asks for it, and hands the page the text ('sessionExportOpen' { name, text,
+ * partial }, `name` the words typed after /export, `partial` when the turns before some point could not be read). The
+ * dialog's Copy to clipboard ('sessionExportCopy' { seq, text }) and Save to
  * file ('sessionExportSave' { seq, text, typed: false }) are answered with 'sessionExportDone' { seq, op, ok, error?,
  * cancelled? }: Save to file asks where with VS Code's save dialog, starting in the conversation's folder with its title
  * as the file's name, and `cancelled` says the user closed that dialog. /export <file> saves at once
@@ -15,11 +17,13 @@
  * extension, asking first before it replaces a file; the page's note says how that went.
  *
  * deps: vscode, post(message) to the page, folder() the conversation's folder ('' for none), title() its title,
- * note(text) a line in the page's note, log(line).
+ * wholeItems() Promise of { items, whole }, the view's items from every turn of the conversation, note(text) a line in
+ * the page's note, log(line).
  */
 const os = require('os');
 const path = require('path');
 const { exportPath } = require('./transcript');
+const { exportMarkdown } = require('../../media/session-export.js');
 
 /* The most text a page's export may hand over. */
 const EXPORT_MAX = 64 * 1024 * 1024;
@@ -86,11 +90,22 @@ function createSessionExport(deps) {
       post({ type: 'sessionExportDone', seq, op, ok: false, error: { message: messageOf(e) } });
     });
   }
+  /* The whole conversation as OpenCode's export writes it: { text, partial }. */
+  async function wholeText() {
+    const w = typeof deps.wholeItems === 'function' ? await deps.wholeItems() : { items: [], whole: false };
+    const title = typeof deps.title === 'function' ? String(deps.title() || '') : '';
+    return { text: exportMarkdown(w.items, { title }), partial: w.whole !== true };
+  }
   return {
-    /* /export [file]: the page writes the text from its rows, and then opens its dialog or, with a file, saves at once. */
+    /* /export [file]: the text of the whole conversation, which the page then opens its dialog with or, with a file,
+       saves at once. */
     open(words) {
-      post({ type: 'sessionExportOpen', name: typeof words === 'string' ? words.trim().slice(0, NAME_MAX) : '' });
-      return true;
+      const name = typeof words === 'string' ? words.trim().slice(0, NAME_MAX) : '';
+      return wholeText().then(({ text, partial }) => { post({ type: 'sessionExportOpen', name, text, partial }); return true; }, (e) => {
+        log(`the session's export failed: ${messageOf(e)}`);
+        note(`Couldn’t export the session: ${messageOf(e)}`);
+        return false;
+      });
     },
     /* The page's answers; true for one of this part's. */
     onMessage(msg) {

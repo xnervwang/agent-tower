@@ -158,15 +158,18 @@ function makeDocument() {
   return doc;
 }
 
-const ITEMS = [{ kind: 'user', text: 'Reply with exactly: QX7PLM2RT' }, { kind: 'text', text: 'QX7PLM2RT' }];
-function page({ items = ITEMS, head = { earlier: false } } = {}) {
+/* What the host gives the page for /export: the session's text and the name Save to file offers. */
+const TEXT = '\n❯ Reply with exactly: QX7PLM2RT\n\n● QX7PLM2RT';
+const FILE = '2026-12-16-031436-reply-with-exactly-qx7plm2rt.txt';
+const OPEN = Object.freeze({ type: 'claudeExportOpen', name: '', text: TEXT, filename: FILE, partial: false });
+function page() {
   const doc = makeDocument();
   global.document = doc;
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const icon = (name) => el('i', `codicon codicon-${name}`);
   const input = el('textarea');
   const posted = [];
-  const ex = E.create({ api: { postMessage: (m) => posted.push(m) }, el, icon, input, items: () => items, head: () => head, now: () => new Date(2026, 11, 16, 3, 14, 36).getTime() });
+  const ex = E.create({ api: { postMessage: (m) => posted.push(m) }, el, icon, input });
   return { doc, ex, input, posted };
 }
 const byClass = (root, cls) => root.querySelector(`.${cls}`);
@@ -174,7 +177,7 @@ const byClass = (root, cls) => root.querySelector(`.${cls}`);
 test('/export opens Export session: "Plain text, N characters", Copy to clipboard first and in focus, then Save to file', () => {
   const p = page();
   assert.equal(p.ex.handles('claudeExportOpen'), true);
-  p.ex.onMessage({ type: 'claudeExportOpen', name: '', cwd: '/w', platform: 'linux' });
+  p.ex.onMessage({ ...OPEN });
   const cover = byClass(p.doc.body, 'cl-cover');
   assert.ok(cover && p.ex.dialogOpen());
   assert.equal(byClass(cover, 'cl-dialog-title').textContent, 'Export session');
@@ -188,7 +191,7 @@ test('/export opens Export session: "Plain text, N characters", Copy to clipboar
 
 test('Copy to clipboard asks the host and says Copied to clipboard in place of the size, or that it could not', () => {
   const p = page();
-  p.ex.onMessage({ type: 'claudeExportOpen', name: '', cwd: '/w', platform: 'linux' });
+  p.ex.onMessage({ ...OPEN });
   const cover = byClass(p.doc.body, 'cl-cover');
   byClass(cover, 'cl-export-actions').childNodes[0].fire('click');
   const ask = p.posted.pop();
@@ -208,7 +211,7 @@ test('Copy to clipboard asks the host and says Copied to clipboard in place of t
 
 test('Save to file asks the host with the name, once at a time; the dialog closes once the editor is open, or says why not', () => {
   const p = page();
-  p.ex.onMessage({ type: 'claudeExportOpen', name: '', cwd: '/w', platform: 'linux' });
+  p.ex.onMessage({ ...OPEN });
   const save = byClass(p.doc.body, 'cl-export-actions').childNodes[1];
   save.fire('click');
   save.fire('click');
@@ -225,21 +228,21 @@ test('Save to file asks the host with the name, once at a time; the dialog close
   assert.equal(p.doc.activeElement, p.input, 'the message box takes the focus back');
 });
 
-test('Esc and the close button close the dialog; a page that holds only the latest turns says the earlier ones are left out', () => {
-  const p = page({ head: { earlier: true } });
-  p.ex.onMessage({ type: 'claudeExportOpen', name: '', cwd: '/w', platform: 'linux' });
+test('Esc and the close button close the dialog; an export the host could not read whole says the earlier turns are left out', () => {
+  const p = page();
+  p.ex.onMessage({ ...OPEN, partial: true });
   assert.equal(byClass(p.doc.body, 'cl-export-earlier').textContent, 'Earlier turns are left out.');
   const esc = p.doc.body.fire('keydown', { key: 'Escape' });
   assert.equal(esc.defaultPrevented && esc.stopped, true, 'Esc goes no further, so the turn is not stopped');
   assert.equal(byClass(p.doc.body, 'cl-cover'), null);
-  p.ex.onMessage({ type: 'claudeExportOpen', name: '', cwd: '/w', platform: 'linux' });
+  p.ex.onMessage({ ...OPEN });
   byClass(p.doc.body, 'cl-icon-btn').fire('click');
   assert.equal(p.ex.dialogOpen(), false);
 });
 
 test('/export <name> saves at once under that name, with no dialog', () => {
   const p = page();
-  p.ex.onMessage({ type: 'claudeExportOpen', name: 'notes', cwd: '/w', platform: 'linux' });
+  p.ex.onMessage({ ...OPEN, name: 'notes' });
   assert.equal(byClass(p.doc.body, 'cl-cover'), null);
   const ask = p.posted.pop();
   assert.deepEqual(ask, { type: 'claudeExportSave', seq: ask.seq, text: '\n❯ Reply with exactly: QX7PLM2RT\n\n● QX7PLM2RT', filename: 'notes.txt', typed: true });
@@ -267,7 +270,7 @@ test("the command menu's Export session opens the dialog at once on a Claude Cod
 
 /* ---------- the host ---------- */
 
-function host({ cwd = '/w', fileThere = null } = {}) {
+function host({ cwd = '/w', fileThere = null, exportConversation = null, wholeItems = null, hasRows = () => true } = {}) {
   const vscode = createFakeVscode();
   const rec = vscode.rec;
   rec.docs = [];
@@ -285,23 +288,61 @@ function host({ cwd = '/w', fileThere = null } = {}) {
   c.id = 'conv-export';
   c.cwd = cwd;
   c.readSessionChanges = async () => ({ files: [] });
+  if (exportConversation) c.exportConversation = exportConversation;
   const posted = [];
-  const x = H.createClaudeExtras({ vscode, conversation: c, engine: () => null, post: (m) => posted.push(m), passesWords: true });
+  const x = H.createClaudeExtras({ vscode, conversation: c, engine: () => null, post: (m) => posted.push(m), passesWords: true,
+    ...(wholeItems ? { wholeItems } : {}), hasRows });
   if (fileThere) fs.writeFileSync(path.join(cwd, fileThere), 'there');
   return { vscode, rec, x, posted, of: (type) => posted.filter((m) => m.type === type) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 0)).then(() => new Promise((r) => setImmediate(r)));
 async function until(fn) { for (let i = 0; i < 1000 && !fn(); i++) await settle(); }
 
-test('the host runs /export: the page writes the text, with the folder and the mark of this machine; /export <name> passes the name', () => {
-  const t = host();
+/* A long conversation's view items, as the chat panel's wholeItems() gives them: turns 1 to `n`, each a message and its
+   reply. */
+const turnItems = (n) => Array.from({ length: n }, (_, i) => [{ kind: 'user', text: `Question ${i + 1}` }, { kind: 'text', text: `Answer ${i + 1}` }]).flat();
+
+test('the host runs /export: the program\'s own export of the whole conversation goes to the page, with the name it offers, as Claude Code\'s panel asks its program', async () => {
+  let asked = 0;
+  const program = '\n❯ Question 1\n\n● Answer 1\n\n❯ Question 400\n\n● Answer 400';
+  const t = host({ exportConversation: async () => { asked++; return { text: program, filename: '2026-12-16-031436-question-1.txt' }; },
+    wholeItems: async () => { throw new Error('not read while the program writes it'); } });
   assert.equal(t.x.runs('export'), true);
   assert.equal(t.x.pageCommands().some((c) => c.name === 'export'), false, 'the page lists /export once, from the host\'s own list');
-  assert.equal(t.x.run('export', ''), true);
-  assert.deepEqual(t.of('claudeExportOpen').pop(), { type: 'claudeExportOpen', name: '', cwd: '/w', platform: process.platform });
-  t.x.run('export', '  notes.md ');
-  assert.equal(t.of('claudeExportOpen').pop().name, 'notes.md');
+  assert.equal(await t.x.run('export', ''), true);
+  assert.deepEqual(t.of('claudeExportOpen').pop(), { type: 'claudeExportOpen', name: '', text: program, filename: '2026-12-16-031436-question-1.txt', partial: false });
+  await t.x.run('export', '  notes.md ');
+  assert.deepEqual([t.of('claudeExportOpen').pop().name, asked], ['notes.md', 2], '/export <name> passes the name; each export asks the program again');
   t.x.dispose();
+});
+
+test('a program that cannot export: the text is written from every turn of the conversation, the turns the page no longer keeps too', async () => {
+  for (const answer of [{ unavailable: true }, { error: 'Claude Code did not answer.' }]) {
+    const t = host({ exportConversation: async () => answer, wholeItems: async () => ({ items: turnItems(400), whole: true }) });
+    await t.x.run('export', '');
+    const open = t.of('claudeExportOpen').pop();
+    const mark = process.platform === 'darwin' ? '⏺' : '●';
+    assert.ok(open.text.startsWith(`\n❯ Question 1\n\n${mark} Answer 1\n\n❯ Question 2\n`), `the first turn is in it (${JSON.stringify(answer)})`);
+    assert.ok(open.text.endsWith(`❯ Question 400\n\n${mark} Answer 400`), 'and the last');
+    assert.deepEqual([open.partial, /^\d{4}-\d{2}-\d{2}-\d{6}-question-1\.txt$/.test(open.filename)], [false, true], 'named after the first message');
+    t.x.dispose();
+  }
+  const none = host({ wholeItems: async () => ({ items: turnItems(3), whole: true }) });
+  await none.x.run('export', '');
+  assert.match(none.of('claudeExportOpen').pop().text, /^\n❯ Question 1\n/, 'nor with a conversation that has no exportConversation');
+  none.x.dispose();
+});
+
+test('a conversation with no row yet starts no program for its export; one whose earlier turns could not be read says so', async () => {
+  let asked = 0;
+  const t = host({ exportConversation: async () => { asked++; return { text: 'x', filename: 'x.txt' }; }, wholeItems: async () => ({ items: [], whole: true }), hasRows: () => false });
+  await t.x.run('export', '');
+  assert.deepEqual([asked, t.of('claudeExportOpen').pop().text], [0, ''], 'an empty export, the program not started for it');
+  t.x.dispose();
+  const part = host({ exportConversation: async () => ({ unavailable: true }), wholeItems: async () => ({ items: turnItems(2), whole: false }) });
+  await part.x.run('export', '');
+  assert.equal(part.of('claudeExportOpen').pop().partial, true, 'the dialog then says the earlier turns are left out');
+  part.x.dispose();
 });
 
 test('Copy to clipboard copies the text with VS Code\'s clipboard and answers the page', async () => {

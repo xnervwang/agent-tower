@@ -20,6 +20,11 @@
  *                             (prompt-cache.js), or null before the first model call
  *   statusInfo()              Promise of { sections, mcpServers, settingsErrors } (get_status, mcp_status and the
  *                             errors get_settings names in the settings files), or { error }
+ *   exportConversation()      Promise of { text, filename }, the conversation as the program's own export writes it
+ *                             whole, as Claude Code's panel has its Export session write it (export_conversation:
+ *                             its turns since the last compaction, and the name its Save to file offers); the program
+ *                             is started first. { unavailable: true } from a program that does not know the request,
+ *                             else { error }
  *   mcpStatus()               Promise of { mcpServers } as statusInfo() gives them, from the program's mcp_status
  *                             alone, and { mcpServers: [] } while no program runs: it does not start one
  *   sandboxInfo()             Promise of the sandbox's settings and what may be changed in them (get_sandbox_dialog,
@@ -152,7 +157,7 @@ let adminAsks = 0;
 const BLOCKED_HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
 const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action, continue working on those. ';
 const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode', 'alwaysDeliver', 'programRun', 'promptCachingOff', 'signInExpiresAt']);
-const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog', 'requestAdminLimitIncrease',
+const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'exportConversation', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog', 'requestAdminLimitIncrease',
   'setSandboxSetting', 'setSkillState', 'restartProgram', 'mcpToggle', 'mcpReconnect', 'heldMessages', 'answerHeldMessage', 'stopAlwaysDeliver', 'answerBypassSwitch',
   'readPlan', 'spendTags', 'setSpendTags', 'outputStyles', 'setOutputStyle', 'reloadOutputStyles',
   'mcpServers', 'mcpAuthenticate', 'mcpClearAuth', 'mcpSubmitCallback', 'mcpRemove',
@@ -517,6 +522,13 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
           const [st, servers, set] = await Promise.all([ask(c, 'get_status'), ask(c, 'mcp_status').catch(() => null), ask(c, 'get_settings').catch(() => null)]);
           return { ...dialogs.statusOf(st), mcpServers: dialogs.mcpOf(mcp.withoutOwn(servers, OWN_SERVERS)), settingsErrors: dialogs.settingsErrorsOf(set) };
         } catch (e) { return errorOf(e); }
+      };
+      c.exportConversation = async () => {
+        try {
+          const r = await ask(c, 'export_conversation');
+          if (!r || typeof r.text !== 'string') return errorOf();
+          return { text: r.text, filename: typeof r.default_filename === 'string' ? r.default_filename : '' };
+        } catch (e) { return unknownRequest(e) ? { unavailable: true } : errorOf(e); }
       };
       c.mcpStatus = async () => {
         if (!s.proto || s.proto.closed) return { mcpServers: [] };

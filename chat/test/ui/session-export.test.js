@@ -137,25 +137,24 @@ function makeDocument() {
 
 const ITEMS = [{ kind: 'user', text: 'Reply with exactly: QX7PLM2RT' }, { kind: 'text', text: 'QX7PLM2RT' }];
 const TEXT = S.exportMarkdown(ITEMS, { title: 'Lantern' });
-function page({ items = ITEMS, head = { earlier: false, title: 'Lantern' } } = {}) {
+/* What the host gives the page for /export: the session's text. */
+const OPEN = Object.freeze({ type: 'sessionExportOpen', name: '', text: TEXT, partial: false });
+function page() {
   const doc = makeDocument();
   global.document = doc;
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const input = el('textarea');
   const posted = [];
-  let reads = 0;
-  const ex = S.create({ api: { postMessage: (m) => posted.push(m) }, el, input, items: () => { reads++; return items; }, head: () => head });
-  return { doc, ex, input, posted, reads: () => reads };
+  const ex = S.create({ api: { postMessage: (m) => posted.push(m) }, el, input });
+  return { doc, ex, input, posted };
 }
 const byClass = (root, cls) => root.querySelector(`.${cls}`);
 
-test('/export opens Export session: "Markdown, N characters", Copy to clipboard first and in focus, then Save to file; the text is made only then', () => {
+test('/export opens Export session: "Markdown, N characters", Copy to clipboard first and in focus, then Save to file', () => {
   const p = page();
-  assert.equal(p.reads(), 0, 'nothing is made before the user asks');
   assert.equal(p.ex.handles('sessionExportOpen'), true);
   assert.equal(p.ex.handles('claudeExportOpen'), false, "a Claude Code page's messages are not its");
-  p.ex.onMessage({ type: 'sessionExportOpen', name: '' });
-  assert.equal(p.reads(), 1);
+  p.ex.onMessage({ ...OPEN });
   const cover = byClass(p.doc.body, 'cl-cover');
   assert.ok(cover && p.ex.dialogOpen() && cover.classList.contains('cl-export-cover'));
   assert.equal(byClass(cover, 'cl-dialog-title').textContent, 'Export session');
@@ -169,7 +168,7 @@ test('/export opens Export session: "Markdown, N characters", Copy to clipboard 
 
 test('Copy to clipboard asks the host and says Copied to clipboard in place of the size, or that it could not', () => {
   const p = page();
-  p.ex.onMessage({ type: 'sessionExportOpen', name: '' });
+  p.ex.onMessage({ ...OPEN });
   const cover = byClass(p.doc.body, 'cl-cover');
   byClass(cover, 'cl-export-actions').childNodes[0].fire('click');
   const ask = p.posted.pop();
@@ -188,7 +187,7 @@ test('Copy to clipboard asks the host and says Copied to clipboard in place of t
 
 test('Save to file asks the host once at a time; the dialog closes once saved, stays when the save dialog was closed, or says why not', () => {
   const p = page();
-  p.ex.onMessage({ type: 'sessionExportOpen', name: '' });
+  p.ex.onMessage({ ...OPEN });
   const save = byClass(p.doc.body, 'cl-export-actions').childNodes[1];
   save.fire('click');
   save.fire('click');
@@ -207,20 +206,20 @@ test('Save to file asks the host once at a time; the dialog closes once saved, s
   assert.equal(p.doc.activeElement, p.input, 'the message box takes the focus back');
 });
 
-test('Esc and the close button close the dialog; a page that holds only the latest turns says the earlier ones are left out; /export <file> saves at once', () => {
-  const p = page({ head: { earlier: true, title: 'Lantern' } });
-  p.ex.onMessage({ type: 'sessionExportOpen', name: '' });
+test('Esc and the close button close the dialog; an export the host could not read whole says the earlier turns are left out; /export <file> saves at once', () => {
+  const p = page();
+  p.ex.onMessage({ ...OPEN, partial: true });
   assert.equal(byClass(p.doc.body, 'cl-export-earlier').textContent, 'Earlier turns are left out.');
   const esc = p.doc.body.fire('keydown', { key: 'Escape' });
   assert.equal(esc.defaultPrevented && esc.stopped, true, 'Esc goes no further, so the turn is not stopped');
   assert.equal(byClass(p.doc.body, 'cl-cover'), null);
-  p.ex.onMessage({ type: 'sessionExportOpen', name: '' });
+  p.ex.onMessage({ ...OPEN });
   byClass(p.doc.body, 'cl-icon-btn').fire('click');
   assert.equal(p.ex.dialogOpen(), false);
-  p.ex.onMessage({ type: 'sessionExportOpen', name: 'notes' });
+  p.ex.onMessage({ ...OPEN, name: 'notes' });
   assert.equal(byClass(p.doc.body, 'cl-cover'), null);
   const ask = p.posted.pop();
-  assert.deepEqual(ask, { type: 'sessionExportSave', seq: ask.seq, text: S.exportMarkdown(ITEMS, { title: 'Lantern' }), typed: true, name: 'notes' });
+  assert.deepEqual(ask, { type: 'sessionExportSave', seq: ask.seq, text: TEXT, typed: true, name: 'notes' });
 });
 
 test("the command menu's Export session opens the dialog at once on an OpenCode page, in Markdown's words; the other pages' stay as they were", () => {
@@ -249,7 +248,7 @@ test("the command menu's Export session opens the dialog at once on an OpenCode 
 
 /* ---------- the host ---------- */
 
-function host({ folder = '', title = 'Fix the sum', warning, saved = null } = {}) {
+function host({ folder = '', title = 'Fix the sum', warning, saved = null, wholeItems = async () => ({ items: ITEMS, whole: true }) } = {}) {
   const vscode = createFakeVscode({ warning });
   const rec = vscode.rec;
   rec.written = [];
@@ -261,19 +260,31 @@ function host({ folder = '', title = 'Fix the sum', warning, saved = null } = {}
   vscode.window.showSaveDialog = async (o) => { rec.saveAsked.push(o); return saved ? vscode.Uri.file(saved) : undefined; };
   const posted = [];
   const notes = [];
-  const x = H.createSessionExport({ vscode, post: (m) => posted.push(m), folder: () => folder, title: () => title, note: (t) => notes.push(t), log: () => {} });
+  const x = H.createSessionExport({ vscode, post: (m) => posted.push(m), folder: () => folder, title: () => title, wholeItems, note: (t) => notes.push(t), log: () => {} });
   return { vscode, rec, x, posted, notes, of: (type) => posted.filter((m) => m.type === type) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 0)).then(() => new Promise((r) => setImmediate(r)));
 async function until(fn) { for (let i = 0; i < 1000 && !fn(); i++) await settle(); }
 
-test('the host runs /export: the page writes the text from its rows; /export <file> passes the file', () => {
-  const t = host();
-  assert.equal(t.x.open(''), true);
-  assert.deepEqual(t.of('sessionExportOpen').pop(), { type: 'sessionExportOpen', name: '' });
-  t.x.open('  notes.md ');
+/* A long conversation's view items, as the chat panel's wholeItems() gives them: turns 1 to `n`. */
+const turnItems = (n) => Array.from({ length: n }, (_, i) => [{ kind: 'user', text: `Question ${i + 1}` }, { kind: 'text', text: `Answer ${i + 1}`, replyId: `msg_${i + 1}` }]).flat();
+
+test('the host runs /export: the text is the whole conversation, every turn of it and not only those the page keeps, made only when asked; /export <file> passes the file', async () => {
+  let reads = 0;
+  const t = host({ title: 'Lantern', wholeItems: async () => { reads++; return { items: turnItems(400), whole: true }; } });
+  assert.equal(reads, 0, 'nothing is made before the user asks');
+  assert.equal(await t.x.open(''), true);
+  const open = t.of('sessionExportOpen').pop();
+  assert.deepEqual([open.name, open.partial, reads], ['', false, 1]);
+  assert.equal(open.text, S.exportMarkdown(turnItems(400), { title: 'Lantern' }), 'as OpenCode\'s own export writes it');
+  assert.match(open.text, /^# Lantern\n\n---\n\n## User\n\nQuestion 1\n\n---\n\n## Assistant\n\nAnswer 1\n/, 'from the first turn');
+  assert.match(open.text, /## User\n\nQuestion 400\n\n---\n\n## Assistant\n\nAnswer 400\n\n---\n$/, 'to the last');
+  await t.x.open('  notes.md ');
   assert.equal(t.of('sessionExportOpen').pop().name, 'notes.md');
   assert.equal(t.x.onMessage({ type: 'claudeExportCopy', seq: 1, text: 'x' }), false, "a Claude Code page's messages are not its");
+  const part = host({ wholeItems: async () => ({ items: ITEMS, whole: false }) });
+  await part.x.open('');
+  assert.equal(part.of('sessionExportOpen').pop().partial, true, 'one whose earlier turns could not be read says so');
 });
 
 test('Copy to clipboard copies the text with VS Code\'s clipboard and answers the page', async () => {

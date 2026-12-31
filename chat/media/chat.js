@@ -4655,17 +4655,12 @@
   const CC = AGENT === 'Codex' && window.CodexCmds ? window.CodexCmds.create({ api, form, input, busy: () => !!head && head.status !== 'idle',
     effort: () => { const o = (lastOptions || []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; },
     entries: () => ordered, now: () => hostNow(), repaint: () => placeholder(), goal: () => goalMode || (agentMap && agentMap.goal) || null }) : null;
-  /* The conversation as Copy as Markdown copies it: on Codex's page in Codex's own page's form (codex-chat.js codexMarkdown). */
-  function convMarkdown() {
-    const items = ordered.map((e) => e.item);
-    return AGENT === 'Codex' ? CXP.codexMarkdown(items, head ? head.title : '') : P.conversationMarkdown(items, AGENT);
-  }
   /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js). `answered` says whether this page has
      answered a request (answer()) that the host has not yet said is over; `busy`, whether a turn runs. */
   const CH = LOOK === 'codex' && window.CodexChrome ? window.CodexChrome.create({ api, el, icon, form, showNote, head: () => (window.ResumeFailed ? window.ResumeFailed.head(head) : head), caps: () => caps,
     items: () => ordered.map((e) => e.item), answered: (it) => !!it && !!(nodes.get(it.id) || {}).sent, busy: () => running(),
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
-    markdown: () => convMarkdown(), addImageFile: (f) => addImageFile(f),
+    addImageFile: (f) => addImageFile(f),
     repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderModelMenu(); } }) : null;
   /* Codex's sign-in page, shown over a new Codex conversation's page in a tab while Codex wants a sign-in, as Codex's
      own page in a tab shows it (codex-signin.js; the host's part is src/host/codex-cmds.js page()). */
@@ -4728,12 +4723,11 @@
     const of = (v) => ['opus', 'sonnet', 'haiku', 'fable'].find((f) => String(v || '').toLowerCase().includes(f)) || '';
     return of(row && row.resolvedModel) || of(String(id || '').replace(/^claude\//, ''));
   }
-  /* A Claude Code page's Export session dialog, from the page's rows (claude-export.js). */
-  const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head })
-    /* An OpenCode page's, opened as a Claude Code page's, its text the conversation as OpenCode's own export writes it,
-       made from the page's rows when it opens (session-export.js); the code that takes either knows it as EX. */
-    : AGENT === 'OpenCode' && window.SessionExport ? window.SessionExport.create({ api, el, input, items: () => ordered.map((e) => e.item), head: () => head,
-      words: () => DECISION_WORDS }) : null;
+  /* A Claude Code page's Export session dialog, its text the whole conversation as the host gives it (claude-export.js). */
+  const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input })
+    /* An OpenCode page's, opened as a Claude Code page's, its text the whole conversation as OpenCode's own export writes
+       it, which the host makes as it opens (session-export.js); the code that takes either knows it as EX. */
+    : AGENT === 'OpenCode' && window.SessionExport ? window.SessionExport.create({ api, el, input }) : null;
   /* An OpenCode page's Rewind to before…, the list of your messages that /rewind and Esc pressed twice in the empty box
      open, as a Claude Code page's own list (claude-extras.js) opens for them: the same messages, and picking one rewinds
      as Rewind to here on it does (rewind-list.js). It closes the / menu and Export session as it opens. */
@@ -10273,8 +10267,9 @@
     if (what === 'cwd') { api.postMessage({ type: 'copyCwd' }); return; }
     if (what === 'branch') { if (host.branchBtn && !host.branchBtn.hidden) host.branchBtn.click(); return; }
     if (what === 'hooks') { openHookStats(turnHookRuns(item.turn)); return; }
-    const text = what === 'reply-text' ? ((host.body && host.body.innerText) || item.text || '').trim()
-      : what === 'conv-md' ? convMarkdown() : item.text || '';
+    /* The whole conversation, which the host makes from every turn, not only the rows this page keeps. */
+    if (what === 'conv-md') { api.postMessage({ type: 'copyConversation' }); return; }
+    const text = what === 'reply-text' ? ((host.body && host.body.innerText) || item.text || '').trim() : item.text || '';
     api.postMessage({ type: 'copy', text });
   }
   window.addEventListener('keydown', (e) => {
