@@ -82,7 +82,7 @@ const look = (items) => items.map((it) => `${it.id}|${it.kind}|${it.text || ''}`
 test('the list reads your messages before the view\'s from the turns held, the pages Show older messages would bring in, and the view stays as it is', async () => {
   const s = setup(turns(1, 400));
   assert.ok(s.chat.olderHeld && s.chat.state.earlier, 'the view begins after the conversation\'s start');
-  assert.equal(users(s.chat.state.items)[0], 'message 201');
+  assert.equal(users(s.chat.state.items)[0], 'message 235', 'its latest turns of 500 rows of messages and replies');
   const view = look(s.chat.state.items);
   const held = s.chat.olderHeld;
   const resets = s.panel.posted.filter((m) => m.type === 'reset').length;
@@ -90,8 +90,8 @@ test('the list reads your messages before the view\'s from the turns held, the p
   const first = await ask(s);
   assert.equal(first.ok, true);
   const shown = first.prompts.map((p) => p.text);
-  assert.equal(shown[shown.length - 1], 'message 200', 'the first page ends where the view begins, oldest first');
-  const want = pages.cut(turns(1, 200), pages.OLDER_ROWS).latest.filter((e) => e.type === 'userMessage').map((e) => e.text);
+  assert.equal(shown[shown.length - 1], 'message 234', 'the first page ends where the view begins, oldest first');
+  const want = pages.cut(turns(1, 234), pages.OLDER_ROWS).latest.filter((e) => e.type === 'userMessage').map((e) => e.text);
   assert.deepEqual(shown, want, 'the turns of a page of Show older messages');
   assert.ok(first.from, 'more are left');
   assert.ok(first.prompts.every((p) => !/^i\d+$/.test(p.id)), 'none under an id of the view\'s rows');
@@ -101,7 +101,7 @@ test('the list reads your messages before the view\'s from the turns held, the p
   const rest = await askAll(s);
   const all = texts(rest).filter((t, i, a) => a.indexOf(t) === i);
   assert.equal(texts(rest).length, all.length, 'no message comes twice');
-  assert.deepEqual(rest.map((a) => a.prompts.map((p) => p.text)).reverse().flat(), Array.from({ length: 200 }, (_, i) => `message ${i + 1}`),
+  assert.deepEqual(rest.map((a) => a.prompts.map((p) => p.text)).reverse().flat(), Array.from({ length: 234 }, (_, i) => `message ${i + 1}`),
     'page after page back to the conversation\'s first message');
   assert.equal(rest[rest.length - 1].from, null, 'none left after the first');
 
@@ -141,10 +141,10 @@ test('once the turns held are read, the list reads on from the engine\'s history
     return [...(from > 0 ? [{ type: 'earlierHistory', before: from }] : []), ...turns(from + 1, end)];
   };
   const s = setup([{ type: 'earlierHistory', before: 100 }, ...turns(101, 400)], { engine: 'opencode', older });
-  assert.equal(users(s.chat.state.items)[0], 'message 201');
+  assert.equal(users(s.chat.state.items)[0], 'message 235', 'its latest turns of 500 rows of messages and replies');
   const view = look(s.chat.state.items);
   const rest = await askAll(s);
-  assert.deepEqual(rest.map((a) => a.prompts.map((p) => p.text)).reverse().flat(), Array.from({ length: 200 }, (_, i) => `message ${i + 1}`));
+  assert.deepEqual(rest.map((a) => a.prompts.map((p) => p.text)).reverse().flat(), Array.from({ length: 234 }, (_, i) => `message ${i + 1}`));
   assert.deepEqual(s.asked, [100, 80, 60, 40, 20], 'the engine asked for the pages before the turns held, one at a time');
   assert.equal(rest[rest.length - 1].from, null);
   assert.deepEqual(look(s.chat.state.items), view, 'the view is as it was');

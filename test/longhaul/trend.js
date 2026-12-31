@@ -13,19 +13,20 @@
  * The verdict compares a night's slopes with a baseline week of nights. The first week only gives the numbers: from then
  * on a metric whose slope exceeds that week's mean slope by over K times its normal variation between nights, or by over
  * TWICE times it on this night and the one before, is named as suspected growth. Some metrics rise every night
- * by design of the load (an open chat page fills up to the rows it keeps, about SHOWN_ROWS as Claude Code's panel
- * keeps them, and gives its oldest turns back to the host past that, chat/src/host/turn-pages.js; the conversation host
+ * by design of the load (an open chat page fills up to the rows it keeps, as Claude Code's panel keeps them, and gives
+ * its oldest steps and turns back to the host past that, chat/src/host/turn-pages.js; the conversation host
  * keeps each open conversation's events; the load starts conversations as it goes), so it is the rise beyond the
  * baseline's that is growth. A metric with a `limit` is also judged by the highest value it took on the night: over the
  * limit is suspected growth, baseline or not. Once BASELINE holds figures, they alone judge, and a metric without an entry there is not judged; while it is
  * empty, the figures come from the first BASELINE_NIGHTS nights of the history.
  */
 const { cpuShare } = require('./procs');
-const { SHOWN_ROWS, OVER_ROWS } = require('../../chat/src/host/turn-pages');
+const { SHOWN_ROWS, STEP_ROWS, OVER_ROWS } = require('../../chat/src/host/turn-pages');
 
-/* The most rows a chat page keeps: past SHOWN_ROWS and OVER_ROWS more, it gives its oldest turns back to the host at the
-   end of a turn (chat/src/ui/chat-panel.js trimView). */
-const PAGE_ROWS_LIMIT = SHOWN_ROWS + OVER_ROWS;
+/* The most rows a chat page keeps: SHOWN_ROWS of prompts and replies and STEP_ROWS of steps beside them at most
+   (turn-pages.js stepLine), and OVER_ROWS more it may let come over before it gives its oldest steps or turns back to
+   the host at the end of a turn (chat/src/ui/chat-panel.js trimView). A Codex page keeps fewer. */
+const PAGE_ROWS_LIMIT = SHOWN_ROWS + STEP_ROWS + OVER_ROWS;
 
 /* The nights the first week has, which give the numbers alone. */
 const BASELINE_NIGHTS = 7;
@@ -165,7 +166,7 @@ const METRICS = Object.freeze([
   { key: 'counts.chatDomMax', label: 'DOM nodes of the largest chat page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomMax')) },
   /* All the chat pages' together: the largest is the 600-row page most of a night, which does not grow. */
   { key: 'counts.chatDomSum', label: 'DOM nodes of all the chat pages', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomSum')) },
-  /* probes.js pageRows(): the rows in the log of the chat page that keeps the most. A page fills up to about SHOWN_ROWS
+  /* probes.js pageRows(): the rows in the log of the chat page that keeps the most. A page fills up to the rows it keeps
      and stops there, so how far it has filled is no growth; a page past PAGE_ROWS_LIMIT is one whose turns no longer go
      back, which a night's highest value shows (summarize() max). */
   { key: 'counts.chatRowsMax', label: 'Rows kept by the chat page that keeps the most', unit: 'rows', who: 'page', judged: false, limit: PAGE_ROWS_LIMIT,
