@@ -12,7 +12,7 @@ A conversation needs you while it waits for you to approve a tool call, answer a
 
 In the [Conversations sidebar](conversations.md#read-a-row), a conversation that needs you has a red dot. If its plan has a question for you, the dot stays green while a turn is still running. The status bar counts each conversation once, across all projects, including the conversation in front of you. An unread reply alone doesn't count, but you can get a notification for it. See [When a notification is shown](#when-a-notification-is-shown).
 
-The badge on the panel's **Conversations** tab shows the same number as the status bar. The **Conversations** sidebar icon's badge and the `Needs input` count in the sidebar's filter menu count only conversations in this window's [project](conversations.md#what-the-list-shows).
+The badge on the panel's **Conversations** tab shows the same number as the status bar. The **Conversations** sidebar icon's badge and the `Needs input` count in the sidebar's filter menu count only conversations in this window's [project](conversations.md#what-the-list-shows). The icon's badge also counts the scheduled tasks [waiting for your approval](scheduled-tasks-models.md#approve-or-reject-a-models-task).
 
 ### Which conversations count
 
