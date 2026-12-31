@@ -2941,12 +2941,33 @@ function start(context, log, gate, channel, core) {
       return t.supported() === true && newAgentOf.takeTemporary(t.sourceId) === true;
     } catch (_) { return false; }
   };
-  /* Where `engine`'s agent starts temporary conversations in this window: none while Agent Tower keeps none, or for an
-     agent that has none (Antigravity). */
+  /* Why `engine`'s program, as the first of this window's channels names it, cannot delete a conversation now, for an
+     agent whose program deletes only from some version on (src/engines/registry.js deletesFrom, agy from 1.5.19): the
+     registry's word on the version that program prints, which the conversation host runs too for this window's
+     conversations. '' when it can; null for an agent this window has no way to find the program of. The version is read
+     once for each program file as it is (chat/src/antigravity/program.js). */
+  const deleteChannels = {};
+  const programFinders = Object.freeze({ antigravity: (c, env) => require('./src/antigravity/program').findAgy({ configured: c.program, channel: c.name, args: c.args, env, home: os.homedir() }) });
+  const deleteRefusalHere = (engine) => {
+    const d = engineRegistry.byId(engine);
+    if (!d || !d.deletes || !d.deletesFrom) return engineRegistry.deleteRefusal(engine, null);
+    const find = programFinders[engine];
+    if (!find) return null;
+    if (!deleteChannels[engine]) deleteChannels[engine] = createChannels({ vscode, section: brand.prefix, engine: { id: engine, label: d.label }, log });
+    const c = deleteChannels[engine].channels()[0] || { name: '', program: '', args: [], env: {} };
+    let found = null;
+    try { found = find(c, { ...process.env, ...(c.env || {}) }); } catch (_) { return engineRegistry.deleteRefusal(engine, false); }
+    return engineRegistry.deleteRefusal(engine, found && found.version);
+  };
+  /* Where `engine`'s agent starts temporary conversations in this window: none while Agent Tower keeps none, or while
+     its program cannot delete them, as an agy before 1.5.19 (src/host/engine-source.js temporaryPlacesOf). OpenCode's,
+     whose source is this window's own, start where the static list says. */
   const temporaryPlacesOf = (engine) => {
     try {
       if (temporaries.of(engine).supported() !== true) return [];
-      return engineAgents.temporaryPlaces(engineAgents.AGENTS.find((a) => a.engine === engine) || { engine });
+      const agent = engineAgents.AGENTS.find((a) => a.engine === engine);
+      if (agent) return engineSources ? engineSources.temporaryPlacesOf(engine) : [];
+      return engineAgents.temporaryPlaces({ engine });
     } catch (_) { return []; }
   };
   /* The agent of a temporary conversation that names none (Open Temporary Conversation): `engine`, the one New
@@ -4903,6 +4924,7 @@ function start(context, log, gate, channel, core) {
     if (!core || engineSources) return !!engineSources;
     try {
       engineSources = require('./src/host/engine-source').registerAll({ vscode, core, backend, manager, seenInList,
+        deleteRefusal: deleteRefusalHere,
         open: (id, where, how) => openSession(id, where, { fromList: true, ...placeHow(how) }),
         firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
         /* The editor title bar's New Codex Conversation shows where Codex's program was found. */

@@ -12,7 +12,7 @@
  * The descriptions are checked as this file loads: a field missing or of the wrong kind, two engines with one id,
  * source id or model prefix, no default engine or two, a page that names an engine without one of its own, a look
  * other than panel or codex or other than the look of the page it is drawn on, an engine the link over TODO comments
- * offers that package.json does not declare, a midTurnMessage other than steer or queue, a planCalls other than command
+ * offers that package.json does not declare, a deletesFrom of one that does not delete, a midTurnMessage other than steer or queue, a planCalls other than command
  * or tool, and a planToolPrefix that is not a name ending with _ or is given to an engine that runs commands each stop
  * the load with an error that names what is wrong.
  *
@@ -106,8 +106,14 @@ const FIELDS = Object.freeze({
      and, for an engine with a source of its own, its rows offer Rename (chat/src/host/engine-source.js). */
   renames: 'boolean',
   /* Its program can delete a conversation. For an engine with a source of its own, its rows offer Delete and a
-     temporary conversation can start with it, which is deleted when its tab closes (chat/src/host/engine-source.js). */
+     temporary conversation can start with it, which is deleted when its tab closes (chat/src/host/engine-source.js).
+     With deletesFrom, only from that version of its program: deleteRefusal() says why not with an earlier one. */
   deletes: 'boolean',
+  /* The first version of its program that can delete a conversation, as x.y.z, for an engine whose earlier versions
+     cannot; '' when every version can, and for one that never does. A program older than that, or one whose version
+     cannot be read, deletes nothing: the list deletes none of its conversations, by hand or on its own, and none of
+     them can be temporary, each saying why (deleteRefusal()). */
+  deletesFrom: 'version',
   /* Its engine gives Show Status lines of its own (statusRows(), src/engine-status.js). */
   statusLines: 'boolean',
   /* A work plan plugin runs in it: its conversations have plans and make supervisors' requests. */
@@ -203,6 +209,7 @@ const ENGINES_GIVEN = [
     signIn: true,
     renames: true,
     deletes: true,
+    deletesFrom: '',
     statusLines: true,
     workPlan: true,
     planHooks: true,
@@ -256,6 +263,7 @@ const ENGINES_GIVEN = [
     signIn: true,
     renames: true,
     deletes: true,
+    deletesFrom: '',
     statusLines: true,
     workPlan: true,
     planHooks: true,
@@ -305,7 +313,10 @@ const ENGINES_GIVEN = [
     acp: true,
     signIn: true,
     renames: false,
-    deletes: false,
+    /* With `agy conversations clean <id> --yes`, which deletes a conversation agy saved in ~/.gemini/antigravity-cli and
+       its subagents, and is there from agy 1.5.19 on (Antigravity's CLI changelog, 1.5.19). ACP offers no delete. */
+    deletes: true,
+    deletesFrom: '1.5.19',
     statusLines: true,
     workPlan: true,
     planHooks: true,
@@ -360,6 +371,7 @@ const ENGINES_GIVEN = [
     signIn: false,
     renames: true,
     deletes: true,
+    deletesFrom: '',
     statusLines: false,
     workPlan: true,
     planHooks: false,
@@ -389,6 +401,7 @@ function ofKind(kind, v) {
   if (kind === 'boolean') return typeof v === 'boolean';
   if (kind === 'strings') return Array.isArray(v) && v.length > 0 && v.every((s) => typeof s === 'string' && s);
   if (kind === 'pattern') return v === null || v instanceof RegExp;
+  if (kind === 'version') return v === '' || (typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v));
   if (kind === 'source') return v === null || (!!v && typeof v === 'object' && typeof v.planDir === 'string' && !!v.planDir && typeof v.home === 'function');
   if (kind === 'install') {
     return !!v && typeof v === 'object' && INSTALL_FIELDS.every((k) => typeof v[k] === 'string' && !!v[k]) && Object.keys(v).every((k) => INSTALL_FIELDS.includes(k))
@@ -407,7 +420,7 @@ function check(list) {
     if (!d || typeof d !== 'object') throw new Error(`an engine's description is ${JSON.stringify(d)}`);
     for (const [k, kind] of Object.entries(FIELDS)) {
       if (!Object.prototype.hasOwnProperty.call(d, k)) throw new Error(`the description of engine ${name} has no ${k}`);
-      if (!ofKind(kind, d[k])) throw new Error(`the ${k} of engine ${name} is not ${kind === 'strings' ? 'a list of strings' : kind === 'source' ? 'null or { planDir, home() }' : kind === 'install' ? `{ ${INSTALL_FIELDS.join(', ')} }, its doc an anchor and its setup one of ${SETUPS.join(', ')}` : kind === 'pattern' ? 'null or a RegExp' : `a ${kind}`}`);
+      if (!ofKind(kind, d[k])) throw new Error(`the ${k} of engine ${name} is not ${kind === 'strings' ? 'a list of strings' : kind === 'source' ? 'null or { planDir, home() }' : kind === 'install' ? `{ ${INSTALL_FIELDS.join(', ')} }, its doc an anchor and its setup one of ${SETUPS.join(', ')}` : kind === 'pattern' ? 'null or a RegExp' : kind === 'version' ? "'' or a version x.y.z" : `a ${kind}`}`);
     }
     for (const k of Object.keys(d)) if (!Object.prototype.hasOwnProperty.call(FIELDS, k)) throw new Error(`the description of engine ${name} has a field no engine has: ${k}`);
     if (!/^[a-z][a-z0-9-]*$/.test(d.id)) throw new Error(`the id of engine ${JSON.stringify(d.id)} is not a lower-case name`);
@@ -418,6 +431,7 @@ function check(list) {
     if (d.modelPrefix && !d.modelPrefix.endsWith('/')) throw new Error(`the model prefix of engine ${name} does not end with /`);
     prefixes(d.modelPrefix, name);
     if (d.commentLens && !d.settingsDeclared) throw new Error(`the link over TODO comments offers engine ${name}, whose settings package.json does not declare`);
+    if (d.deletesFrom && !d.deletes) throw new Error(`engine ${name} names the version its program deletes conversations from, but its program does not delete any`);
   }
   const defaults = list.filter((d) => d.isDefault);
   if (defaults.length !== 1) throw new Error(`exactly one engine is the default; ${defaults.length ? defaults.map((d) => d.id).join(' and ') : 'none'} ${defaults.length === 1 ? 'is' : 'are'}`);
@@ -505,9 +519,32 @@ const callsByCommand = (id) => (byId(id) || {}).planCalls === 'command';
 /** What engine `id`'s report of a call of the work plan's tools starts the tool's name with (FIELDS planToolPrefix); ''
     for none and for no engine. */
 const planToolPrefixOf = (id) => (byId(id) || {}).planToolPrefix || '';
+/* x.y.z of what a program printed for its version (a string, or { text }), as numbers; null for none. */
+function versionOf(v) {
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(String((v && typeof v === 'object' ? v.text : v) || ''));
+  return m ? { parts: [+m[1], +m[2], +m[3]], text: m[0] } : null;
+}
+/** Why engine `id`'s program cannot delete a conversation, at `version`, what that program printed for its version (a
+    string, or { text }; null when it could not be read; false when no program was found): words to go after "Not
+    deleted automatically: " or "Couldn't delete <its title>: ". '' when it can (FIELDS deletes, deletesFrom). The one
+    place a program's version is weighed for deleting: the session list, temporary conversations and scheduled tasks all
+    ask here. */
+function deleteRefusal(id, version) {
+  const d = byId(id);
+  if (!d) return 'its agent is not one Agent Tower knows';
+  if (!d.deletes) return `${d.label} cannot delete conversations`;
+  if (!d.deletesFrom) return '';
+  if (version === false) return `${d.install.name} was not found here`;
+  const v = versionOf(version);
+  const from = versionOf(d.deletesFrom);
+  if (!v) return `${d.install.name} deletes conversations only from ${d.deletesFrom} on, and the version of the one here could not be read`;
+  const behind = v.parts.findIndex((n, i) => n !== from.parts[i]);
+  if (behind >= 0 && v.parts[behind] < from.parts[behind]) return `${d.install.name} ${v.text} cannot delete conversations; update it to ${d.deletesFrom} or later`;
+  return '';
+}
 
 module.exports = {
   FIELDS, ENGINES, ENGINE_IDS, PAGE_ENGINES, PLAN_DIR, MID_TURN, PLAN_CALLS, SETUPS,
   check, byId, isEngine, ids, labelOf, bySource, engineOfSource, sourceIdsOf, sourceIdOf, ofModel, bareModel, defaultEngine, engineOfRecord, pageOf,
-  listedForNew, callsByCommand, planToolPrefixOf,
+  listedForNew, callsByCommand, planToolPrefixOf, deleteRefusal,
 };

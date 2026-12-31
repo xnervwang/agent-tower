@@ -25,9 +25,9 @@
  *   - the previous run's temporary conversation holds the next run back while its turn runs, and no more once it is
  *     counted down, deleted or kept;
  *   - a run of such a task registers its conversation, sends the prompt, names it and tells the keeper it was sent;
- *     one whose message did not go is deleted at once; Antigravity, which cannot start temporary conversations, is
- *     failed; the core keeps the mark on the target, refuses it for Antigravity, and archives none of those
- *     conversations, also when the task is deleted;
+ *     one whose message did not go is deleted at once; Antigravity's is failed, with the reason, on an agy too old to
+ *     delete it or one the host cannot name, and starts on one that can; the core keeps the mark on the target, for
+ *     Antigravity too, and archives none of those conversations, also when the task is deleted;
  *   - schedules.list gives each run of such a task what became of its conversation, and schedules.history each run of
  *     its whole history: from the keeper, else, for one older than those it keeps, from the session list's record,
  *     whose absence says it was deleted.
@@ -228,6 +228,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   /* ── A run's dispatch ── */
   const dispatchOf = H('schedule-dispatch.js');
+  const words = require(path.join(root, 'src', 'scheduled-tasks', 'words.js'));
   const { scheduledPrefix } = require(path.join(root, 'chat', 'src', 'timer-line.js'));
   function fakeApi(engine, { deliver = 'submitted', previous = null } = {}) {
     const listeners = new Set();
@@ -275,11 +276,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const y = await dispatcher(a.api, keeper())(Object.assign(tempTask('antigravity'), {}), runFor());
     eq([y.outcome, String(y.reason || ''), a.said.created.length], ['skipped', 'no-window: Antigravity cannot start a conversation while no VS Code window is open', 0],
       'with no window, Antigravity is skipped before anything else');
+    const OLD = 'Antigravity CLI 1.5.18 cannot delete conversations; update it to 1.5.19 or later';
     const a2 = fakeApi('antigravity');
     a2.api.windows = () => 1;
+    a2.api.deleteRefusal = async (engine) => (engine === 'antigravity' ? OLD : 'not this one');
     const y2 = await dispatcher(a2.api, keeper())(tempTask('antigravity'), runFor());
-    eq([y2.outcome, String(y2.reason || ''), a2.said.created.length], ['failed', 'temporary-unsupported: Antigravity cannot start temporary conversations', 0],
-      'with one, a temporary conversation of Antigravity fails the run, starting nothing');
+    eq([y2.outcome, String(y2.reason || ''), words.reasonText(y2.reason), a2.said.created.length],
+      ['failed', `temporary-unsupported: ${OLD}`, `its agent cannot start temporary conversations (${OLD})`, 0],
+      'with one, a temporary conversation of Antigravity on an agy too old to delete it fails the run with the reason, starting nothing');
+    const a3 = fakeApi('antigravity');
+    a3.api.windows = () => 1;
+    const y3 = await dispatcher(a3.api, keeper())(tempTask('antigravity'), runFor());
+    eq([y3.outcome, String(y3.reason || '').startsWith('temporary-unsupported: Antigravity CLI deletes conversations only from 1.5.19 on'), a3.said.created.length],
+      ['failed', true, 0], 'so does one where the host cannot say which agy it runs');
+    const a4 = fakeApi('antigravity');
+    a4.api.windows = () => 1;
+    a4.api.deleteRefusal = async () => '';
+    const k4 = keeper();
+    const y4 = await dispatcher(a4.api, k4)(tempTask('antigravity'), runFor());
+    eq([y4.outcome, y4.conversationKey, k4.log], ['done', 'antigravity:t1', [['add', 'antigravity:t1', 't1', 'antigravity', cwd], ['settled', 'antigravity:t1', true]]],
+      'on an agy that can delete it, the run starts its temporary conversation, registered with the keeper as any other');
     const busy = fakeApi('claude', { previous: { key: 'claude:old', state: 'background' } });
     const z = await dispatcher(busy.api, keeper((key) => (key === 'claude:old' ? false : null)))(tempTask('claude'), runFor({ previousKey: 'claude:old' }));
     eq(z.outcome, 'done', 'the previous run\'s temporary conversation counted down holds nothing back, though its record says background work runs');
@@ -297,10 +313,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const retired = [];
     const sch = createScheduler({ store, now, machine: 'm-here', machineLabel: 'here', log: () => {}, onRetire: (tk, keys) => retired.push([tk.id, keys]) });
     const mk = (engine) => sch.create({ task: { name: 'Throwaway', prompt: 'Look.', target: { kind: 'new', engine, cwd, settings: {}, temporary: true }, schedule: { type: 'every', minutes: 60 }, tz: 'UTC' } }, { kind: 'user' });
-    const refused = mk('antigravity');
+    const kept = mk('antigravity');
     const made = mk('codex');
-    eq([String(refused.refused || '').split(':')[0], typeof made.id, store.task(made.id).target.temporary], ['temporary-unsupported', 'string', true],
-      'the core keeps the mark on the target, and refuses it for an agent that cannot start temporary conversations');
+    eq([typeof kept.id, store.task(kept.id).target.temporary, typeof made.id, store.task(made.id).target.temporary], ['string', true, 'string', true],
+      'the core keeps the mark on the target, also for Antigravity, whose program deletes from some version on: a run says whether the one there can');
     for (let i = 1; i <= 23; i++) store.putRun(made.id, i * 1000, 1, { runId: `${made.id}-${i * 1000}`, slot: i * 1000, catchUp: false, claimedAt: 1, dispatchedAt: 1, endedAt: 2, outcome: 'done', reason: null, conversationKey: `codex:r${i}`, summary: '', seen: true });
     sch.remove({ id: made.id });
     eq(retired, [], 'none of its conversations is handed to be archived, also when the task is deleted');

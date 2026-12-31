@@ -132,7 +132,9 @@ class SessionListView {
     for (const s of m.sources || []) {
       out.rowIcons[s.id] = s.rowIcons ? Object.fromEntries(Object.entries(s.rowIcons).map(([state, f]) => [state, { light: logoUri(f.light), dark: logoUri(f.dark) }])) : null;
     }
-    out.sources = (m.sources || []).map((s) => ({ id: s.id, label: s.label, create: s.create, temporary: s.temporary === true, temporaryAt: s.temporaryAt || [] }));
+    /* `temporaryWhy`: why the hourglass is off for an agent that cannot delete its conversations now, for its tooltip. */
+    out.sources = (m.sources || []).map((s) => ({ id: s.id, label: s.label, create: s.create, temporary: s.temporary === true, temporaryAt: s.temporaryAt || [],
+      ...(typeof s.temporaryWhy === 'string' && s.temporaryWhy ? { temporaryWhy: s.temporaryWhy } : {}) }));
     if (this.showing) out.showSection = this.showing;
     return out;
   }

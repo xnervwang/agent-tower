@@ -128,14 +128,15 @@ test('forking copies the conversation with session/fork; closing it sends sessio
   assert.deepEqual(agents[0].sent('session/close')[0].params, { sessionId: conv.id });
 });
 
-test('renaming, deleting and rewinding are not offered', async (t) => {
+test('renaming and rewinding are not offered; deleting goes by what agy saved (delete.test.js)', async (t) => {
   const { ag } = setup(t);
   const conv = await ag.createSession(CWD);
   assert.equal(ag.canRename(), false);
   assert.equal(ag.canRewind(), false);
   assert.equal(ag.canForkBefore(), false);
   await assert.rejects(ag.renameSession(conv.id, 'A name'), (e) => e instanceof EngineError && e.code === 'unsupported');
-  await assert.rejects(ag.deleteSession(conv.id), (e) => e instanceof EngineError && e.code === 'unsupported');
+  /* The stand-in here saves no file in agy's data folder: there is nothing of it for `agy conversations clean`. */
+  await assert.rejects(ag.deleteSession(conv.id), (e) => e instanceof EngineError && e.code === 'noConversation');
   assert.equal(conv.status, 'idle', 'the conversation is left as it was');
 });
 

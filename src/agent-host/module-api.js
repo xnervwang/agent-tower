@@ -39,6 +39,9 @@
  *   programHere(engine)    Promise of whether the program of `engine` is on this machine, as the windows decide it
  *                          (chat/src/host/new-engine.js programHere: a channel that names one, or the engine's own
  *                          lookup finds one): true or false, null when the engine is not loaded here or could not say
+ *   deleteRefusal(engine)  Promise of why the program of `engine` cannot delete a conversation now (the registry's
+ *                          deleteRefusal(), from its engine's own deleteRefusal() where it deletes only from some version
+ *                          on), '' when it can; for one not loaded here, why its program cannot as far as is known
  *   options(hostKey)       the settings the conversation offers now, as its options() gives them: [{ id, name, value,
  *                          values: [{ value, name, disabledBy? }] }], [] when the host does not have it open
  *   setOption(hostKey, id, value)
@@ -567,6 +570,15 @@ function createModuleApi(inner) {
     const r = await require('../../chat/src/host/new-engine').programHere(e);
     return r === true || r === false ? r : null;
   }
+  async function deleteRefusal(engine) {
+    const id = String(engine || '');
+    const d = engineRegistry.byId(id);
+    if (!d || !d.deletes || !d.deletesFrom) return engineRegistry.deleteRefusal(id, null);
+    let e = null;
+    try { const b = inner.backend(); e = b && typeof b.engine === 'function' ? b.engine(id) : null; } catch (_) { e = null; }
+    if (!e || typeof e.deleteRefusal !== 'function') return engineRegistry.deleteRefusal(id, null);
+    try { return String((await e.deleteRefusal()) || ''); } catch (err) { return String((err && err.message) || err).slice(0, 300); }
+  }
 
   const api = {
     sessions,
@@ -581,6 +593,7 @@ function createModuleApi(inner) {
     models,
     runsUnasked,
     programHere,
+    deleteRefusal,
     deliver,
     inbound: (engine, id, at) => inboundAt(String(engine || ''), String(id || ''), at || {}),
     setModel,

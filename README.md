@@ -90,7 +90,7 @@ An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alar
 - [Chat pages](docs/chat.md): starting and opening conversations, attaching files and sketches, and the parts of the page all four agents share
 - [Claude Code](docs/claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
 - [Codex](docs/codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
-- [Antigravity](docs/antigravity.md): starting Antigravity conversations, models and modes, messages sent during a turn, when `agy` runs, and its settings, commands and limits
+- [Antigravity](docs/antigravity.md): starting Antigravity conversations, models and modes, messages sent during a turn, when `agy` runs, deleting conversations with `agy` 1.5.19 or later, and its settings, commands and limits
 - [Set up Antigravity](docs/antigravity-setup.md): installing and updating `agy`, signing it in with a Google account or an API key, and its channels
 - [Work plans and supervisors in Antigravity](docs/antigravity-work-plan.md): the work plan plugin, how the model keeps the plan, and Antigravity supervisors
 - [OpenCode](docs/opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock

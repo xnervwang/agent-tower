@@ -98,8 +98,10 @@ module.exports = async ({ eq, tmp }) => {
     eq([word(r), !!r.id, r.id && m.store.task(r.id).target.kind], ['', true, 'new'], 'a model\'s task may start a new conversation each time');
     const temp = m.sched.create({ task: spec({ target: fresh({ temporary: true }) }) }, by(1));
     eq([word(temp), temp.id && m.store.task(temp.id).target.temporary], ['', true], 'or a new temporary one, of an agent that can delete its conversations');
-    eq(word(m.sched.create({ task: spec({ target: fresh({ engine: 'antigravity', temporary: true }) }) }, by(1))), 'temporary-unsupported',
-      'a temporary one of an agent that cannot delete its conversations is refused');
+    /* Antigravity's agy deletes its conversations from 1.5.19 on: a run says whether the one there can
+       (src/agent-host/schedule-dispatch.js), not the task's creation. */
+    eq(word(m.sched.create({ task: spec({ target: fresh({ engine: 'antigravity', temporary: true }) }) }, by(1))), '',
+      'a temporary one of an agent whose program deletes its conversations only from some version on is taken');
     m.sched.approve({ id: r.id, revision: 1 });
     await flush();
     await m.clock.advance(11 * MIN);

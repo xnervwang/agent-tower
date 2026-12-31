@@ -634,7 +634,7 @@ function noteParts(text) {
       }
       nameButton(newTemp, cur.temporary ? (tempOn ? 'Temporary conversation: on. The next one you start is temporary. Click to turn off'
         : 'Temporary conversation: off. Click to make the next conversation you start temporary. It stays out of this list and is deleted after it is closed')
-        : `${cur.label} cannot start temporary conversations`);
+        : `${cur.label} cannot start temporary conversations${cur.temporaryWhy ? `: ${cur.temporaryWhy}` : ''}`);
       fitNew();
     }
     /* The lines under the New bar are drawn again only when what they show changes, as the accounts are: a model comes

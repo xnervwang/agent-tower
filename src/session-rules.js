@@ -223,11 +223,14 @@ function dayOf(ms) {
 
 /*
  * An archived row's countdown. `left` is '' when the row shows its last activity instead, and `hover` then says why.
+ * `refused` is why its source cannot delete it now, as of an agent whose program is too old to (src/session-list.js
+ * capsOf deleteWhy): it is not deleted, and shows no countdown.
  */
-function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
+function deletionOf(row, { days, on = true, now = Date.now(), refused = '' } = {}) {
   if (!row || !row.archived) return null;
   if (!on) return { left: '', soon: false, hover: 'Not deleted automatically: agentTower.sessions.deleteArchived is off' };
   if (row.pinned) return { left: '', soon: false, hover: 'Not deleted automatically: it is pinned' };
+  if (refused && days > 0) return { left: '', soon: false, hover: `Not deleted automatically: ${refused}` };
   const at = deleteDueAt(row, { days, on });
   if (at === null) return null;
   const rule = `${plural(days, 'day')} after it was archived or last active, whichever is later`;

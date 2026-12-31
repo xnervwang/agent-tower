@@ -12,8 +12,8 @@
  *
  * - The window writes enabled.json with newConversations true and deleteAfterMinutes 1.
  * - New Scheduled Task's Each time offers Start a new conversation and Start a new temporary conversation; with the
- *   temporary one chosen and Antigravity as the agent, the form says under the agent that Antigravity cannot start
- *   temporary conversations, and Create says so and makes nothing. With OpenCode, whose conversations run every tool
+ *   temporary one chosen and Antigravity as the agent, whose agy deletes conversations from 1.5.19 on, the form says
+ *   nothing under the agent and Create makes the task (a run of it says whether the agy there can). With OpenCode, whose conversations run every tool
  *   without asking while agentTower.chat.opencode.askPermissions is off, as it is by default, Create asks to confirm
  *   that, and Create Anyway makes a task whose target is temporary; Claude Code's and Codex's forms make theirs with no
  *   such question.
@@ -40,8 +40,6 @@ const CODEX_STAND_IN = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const REPLY = 'A quick look: nothing new.';
 const OC_PROMPT = `Take a quick look.\nPlay: ${JSON.stringify([{ type: 'text', delta: REPLY }])}`;
 const PONG = 'Reply with the single word PONG.';
-const AGY_WHY = 'Antigravity cannot start temporary conversations.';
-const AGY_SAVE = 'Antigravity cannot start temporary conversations. Choose another agent, or Start a new conversation.';
 const COUNTING = /^Temporary conversation: deleted in 1 minute$/;
 const GONE = 'The temporary conversation was deleted';
 const SOURCE = { opencode: 'opencode', claude: 'claude-code', codex: 'codex' };
@@ -82,7 +80,7 @@ async function run(t) {
     const sw = await until(() => { const e = store.enabled(); return e && e.newConversations === true && e.deleteAfterMinutes === 1 ? e : null; }, 15000);
     check(!!sw, `${NAME}: with agentTower.chat.scheduledNewConversations not set, the window tells the host that tasks may start a new conversation, kept a minute once temporary`, store.enabled());
 
-    // P1. The form, Antigravity refused.
+    // P1. The form, Antigravity taken.
     await k.exec('agentTower.newScheduledTask');
     let f = await k.form('New Scheduled Task');
     if (!check(!!f, `${NAME}: New Scheduled Task opens its form`, await k.tabs())) return;
@@ -95,8 +93,9 @@ async function run(t) {
     if (check(engines.includes('antigravity'), `${NAME}: the form offers Antigravity as an agent`, engines)) {
       await f.selectOption('#engine', 'antigravity').catch(() => {});
       await k.fill(f, { name: 'Agy throwaway', prompt: 'Look.', preset: 'daily', time: '06:00', tz: 'UTC' });
-      const why = await until(() => f.evaluate(() => { const e = document.getElementById('temp-why'); return e && !e.hidden && e.getClientRects().length ? e.textContent : null; }).catch(() => null), 10000);
-      check(why === AGY_WHY, `${NAME}: with the temporary choice and Antigravity, the form says under the agent that Antigravity cannot start temporary conversations`, why);
+      /* The page sets the line under the agent as the choice changes (form.js's page script), before fill() returns. */
+      const why = await f.evaluate(() => { const e = document.getElementById('temp-why'); return e && !e.hidden && e.getClientRects().length ? e.textContent : ''; }).catch(() => null);
+      check(why === '', `${NAME}: with the temporary choice and Antigravity, whose agy deletes conversations from 1.5.19 on, the form says nothing under the agent`, why);
       const hint = await f.evaluate(() => { const e = document.querySelector('.p-temp'); return e && e.getClientRects().length ? e.textContent : ''; }).catch(() => '');
       check(/^Each run starts a temporary conversation .* deleted 1 minute after its turn ends, unless you open it from the run\.$/.test(hint),
         `${NAME}: and under Conversation says what a temporary one is, with the minute the setting gives`, hint);
@@ -106,10 +105,12 @@ async function run(t) {
       await shot('scheduled-temp-00-form', { on: w.page, features: ['scheduled-tasks', 'scheduled-temp-conversations'], part: EDITOR,
         expect: 'The New Scheduled Task tab: Name "Agy throwaway"; Conversation set to "Start a new temporary conversation", with the line "Each run starts a temporary conversation and sends '
           + 'it the prompt, marked as coming from this scheduled task. It stays out of the Conversations list and is deleted 1 minute after its turn ends, unless you open it from the run." under it; '
-          + 'Folder (this window\'s folder), Agent "Antigravity" with "Antigravity cannot start temporary conversations." under it, empty Model, Effort and Mode. Nothing cut off or overlapping.' });
-      await f.click('#save');
-      const said = await until(async () => { const r = await k.readForm(f); return r && r.error ? r.error : null; }, 10000);
-      check(said === AGY_SAVE && !store.named('Agy throwaway'), `${NAME}: Create says so, and makes nothing`, said);
+          + 'Folder (this window\'s folder), Agent "Antigravity" with nothing under it, empty Model, Effort and Mode. Nothing cut off or overlapping.' });
+      const { closed } = await k.saveAsked(f, 'New Scheduled Task');
+      const made = closed ? await until(() => store.named('Agy throwaway'), 15000) : null;
+      check(!!made && made.target.engine === 'antigravity' && made.target.temporary === true,
+        `${NAME}: Create makes a task that starts a new temporary Antigravity conversation; a run of it says whether the agy there can delete it`, made || (closed ? null : await k.readForm(f)));
+      f = null;
     }
 
     // P2. A task of each agent.
