@@ -133,3 +133,13 @@ test('the trend reads the open probe\'s three parts one after another', () => {
   assert.strictEqual(get('latency.openLongHistory', { ms: 3800, tabMs: null, historyMs: 1500 }), null, 'a moment not seen gives no part');
   assert.strictEqual(get('latency.openLongDraw', { ms: 3800, tabMs: 400, historyMs: null }), null);
 });
+
+test("a chat page's rows are its view's items, the elements of its log whose data-id is an item's; another frame has none", () => {
+  const rowsIn = (doc) => { const ctx = { document: doc }; vm.createContext(ctx); return vm.runInContext(`(${P.pageRows.toString()})()`, ctx); };
+  const ids = ['i1', 'i2', 'i2-row', 'i3-interrupted', 'c4', 'i10', ''];
+  const log = { querySelectorAll: (sel) => (sel === '[data-id]' ? ids.map((id) => ({ dataset: { id } })) : []) };
+  const page = { body: { dataset: { agent: 'Claude Code' } }, getElementById: (id) => (id === 'log' ? log : null) };
+  assert.strictEqual(rowsIn(page), 3, 'i1, i2 and i10: not the parts of a row (-row, -interrupted) nor other ids');
+  assert.strictEqual(rowsIn({ body: { dataset: {} }, getElementById: () => log }), null, 'a frame with no agent is no chat page');
+  assert.strictEqual(rowsIn({ body: { dataset: { agent: 'Codex' } }, getElementById: () => null }), null, 'a chat frame with no log yet');
+});
