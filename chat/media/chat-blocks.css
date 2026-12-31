@@ -658,6 +658,64 @@ body.vscode-high-contrast .focus-line.tl.goes-on::before {
 #pinned.open .pin-more .codicon {
   transform: rotate(180deg);
 }
+/* The pinned copy of a message someone other than you sent has the line its row has over its words (chat.js
+   P.pinSender, chat-look.css #log .msg.user.peer): the sender's name, what it is to this conversation and the time, on
+   a line of its own over the words, and the sender's round mark at the left of that line, the line and the words 30px
+   in from where your message's words start, as the row's are from its mark. The copy of one a supervisor passed on for
+   you has the words its row has under its box (chat-log.css .relay-by) on a line of its own under the words. */
+#pinned.peer, #pinned.relay {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+#pinned > .pin-from {
+  position: relative;
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  margin-bottom: 3px;
+  line-height: 18px;
+}
+#pinned.peer > .pin-from, #pinned.peer > .pinned-text {
+  margin-left: 30px;
+}
+#pinned > .pin-from > .peer-mark {
+  position: absolute;
+  left: -30px;
+  top: -2px;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--page-bg);
+  background: var(--peer-bar, var(--vscode-descriptionForeground));
+  border-radius: 50%;
+  user-select: none;
+}
+#pinned[data-peer-slot] > .pin-from > .peer-mark {
+  color: #fff;
+}
+#pinned > .pin-from > .time {
+  color: var(--at-ink-strong);
+}
+/* Its time is on that line, so the copy's own time before the words, which a copy without the line has, is not. */
+#pinned.peer > .time {
+  display: none;
+}
+#pinned > .relay-by {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 3px 0 0;
+}
+#pinned > .pin-from[hidden], #pinned > .relay-by[hidden] {
+  display: none;
+}
 
 /* ---------- narrow log ---------- */
 

@@ -119,7 +119,9 @@ test("the group chat draws another conversation's message, a hand-off and a supe
   assert.doesNotMatch(PAGE, /打开主管对话|Open the supervisor ↗|Instruction from supervisor/);
   /* The supervisor goes by its title in the conversation list, and by the title the message carries when the list has
      none; its messages are drawn again as the list changes. */
-  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, LOOK\);/);
+  assert.match(PAGE, /P\.fillRelay\(entry\.sup, sup, \{ name: relayTitle\(sup\), lang, langTag: LANG_TAGS\[lang\], look: LOOK \}\);/);
+  assert.match(PAGE, /function relayTitle\(sup\) \{\n\s*return P\.senderName\(sup, titleBy\) \|\| sup\.title;/);
+  assert.match(PAGE, /function fillRelay\(r, sup, \{ name, lang, langTag, look \}\) \{\n\s*const w = relayWords\(lang, name, look\);/);
   assert.match(PAGE, /for \(const entry of nodes\.values\(\)\) if \(entry\.sup\) paintSupervisor\(entry\);/);
   assert.equal(P.senderName({ sourceId: 'codex', sessionId: 'S1', title: 'Old name' }, new Map([['codex:s1', 'New name']])), 'New name');
 });
