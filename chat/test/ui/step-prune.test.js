@@ -372,3 +372,14 @@ test('the line is drawn as a note of the panel\'s, asks for the steps back when 
   assert.match(FIND, /const steps = none && !earlier && rowsNow\(\)\.some\(\(r\) => has\(r, 'older-steps'\)\);/);
   assert.match(FIND, /earlier \? 'Older messages are not searched' : 'Older steps are not searched'/);
 });
+
+test('an export of the whole conversation has the steps the view left out, and no line about them', async () => {
+  const events = busyTurns(1, 30, 20);
+  const { chat } = setup(events);
+  assert.equal(lines(chat.state.items).length, 1);
+  const w = await chat.wholeItems();
+  assert.equal(w.whole, true);
+  assert.equal(lines(w.items).length, 0);
+  assert.deepEqual(w.items.map(look), wholeView(events).items.map(look), 'row for row');
+  assert.equal(lines(chat.state.items).length, 1, 'the view as it was');
+});

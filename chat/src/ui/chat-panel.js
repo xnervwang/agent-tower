@@ -2165,7 +2165,8 @@ ${files.scripts}
    */
   async wholeEvents() {
     if (!Array.isArray(this.events)) return null;
-    let events = this.events.slice();
+    /* With the steps the view left out back in their places. */
+    let events = turnPages.expand(this.events).slice();
     const held = this.olderHeld;
     if (held && earlierOf(events) === held.before) events = withEarlier(held.events, events) || events;
     if (earlierOf(events) === null) return { events, whole: true };
