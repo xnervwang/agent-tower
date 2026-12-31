@@ -168,11 +168,10 @@ async function run(t) {
   const codexHome = path.join(standDir, 'codex-home');
   fs.mkdirSync(codexHome);
   const claudeLog = path.join(root, 'big-image-claude.jsonl');
-  /* The stand-in claude program's own folder, where it writes its transcript, whose records hold a message whole, its
-     image blocks with them (helper/claude-stand-in.js CLAUDE_STAND_IN_TRANSCRIPT). */
-  const claudeDir = path.join(standDir, 'claude-config');
-  /* The image blocks of the user records of every transcript there: the type and the bytes of each. */
-  const sentImages = () => {
+  /* The image blocks of the user records of the transcripts the stand-in claude program wrote since `since` under its
+     folder `claudeDir` (the run's Claude Code folder: helper/claude-stand-in.js transcriptOf, with
+     CLAUDE_STAND_IN_TRANSCRIPT), whose records hold a message whole: the type and the bytes of each. */
+  const sentImages = (claudeDir, since) => {
     const out = [];
     const walk = (dir) => {
       let names = [];
@@ -181,6 +180,7 @@ async function run(t) {
         const p = path.join(dir, n.name);
         if (n.isDirectory()) { walk(p); continue; }
         if (!n.name.endsWith('.jsonl')) continue;
+        try { if (fs.statSync(p).mtimeMs < since) continue; } catch (_) { continue; }
         let text = '';
         try { text = fs.readFileSync(p, 'utf8'); } catch (_) { continue; }
         for (const line of text.split('\n')) {
@@ -209,7 +209,7 @@ async function run(t) {
   const made = [];
   try {
     await k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in big image', program: process.execPath, args: [CLAUDE_STAND_IN],
-      env: { CLAUDE_STAND_IN_LOG: claudeLog, CLAUDE_STAND_IN_PROFILE: '', CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_CONFIG_DIR: claudeDir } }]);
+      env: { CLAUDE_STAND_IN_LOG: claudeLog, CLAUDE_STAND_IN_PROFILE: '', CLAUDE_STAND_IN_TRANSCRIPT: '1' } }]);
     await k.setting('agentTower.chat.codex.channels', [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(standDir, 'codex.jsonl'), CODEX_HOME: codexHome } }]);
     await k.setting('agentTower.chat.antigravity.channels', [{ name: 'Stand-in', program: process.execPath, args: [AGY_STAND_IN], env: { FAKE_AGY_LOG: path.join(standDir, 'agy.jsonl') } }]);
     await k.setting('files.simpleDialog.enable', true);
@@ -253,9 +253,11 @@ async function run(t) {
         const asked = await pick();
         const three = asked ? await cardsOf(f) || await f.evaluate(readCards).catch(() => null) : null;
         check(asked && fits(three, p), say(`the picture's file of ${fileBytes} bytes picked with Attach file goes in the same way`), { asked, three });
+        const claudeDir = await call('return process.env.CLAUDE_CONFIG_DIR || require("path").join(require("os").homedir(), ".claude");').catch(() => '');
+        const since = Date.now() - 1000;
         await f.fill('#input', 'What is in this picture?');
         await f.press('#input', 'Enter');
-        const got = await until(() => { const x = sentImages(); return x.length ? x : null; }, 30000, 300);
+        const got = await until(() => { const x = claudeDir ? sentImages(claudeDir, since) : []; return x.length ? x : null; }, 30000, 300);
         check(!!got && got.length === 1 && got[0].bytes > 0 && got[0].bytes <= 5 * MB, say('the message sent with it gives the program an image block of no more than 5 MB'), got);
       }
     }
