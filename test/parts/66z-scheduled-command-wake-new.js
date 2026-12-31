@@ -30,8 +30,8 @@ module.exports = async ({ eq }) => {
   eq([err({}), err({ folder: '' }), err({ folder: '/w/else' }), err({ engine: 'nobody' }), err({ wake: 'new-temp', engine: 'antigravity' }), err({ wake: 'new-temp' }), err({ note: ' ' }),
     err({ folder: '/w/kept' }, { newFolders: ['/w/proj', '/w/notes', '/w/kept'] })],
   ['', 'Choose the folder the new conversation works in.', 'Choose the folder the new conversation works in.', 'Choose the agent of the new conversation.',
-    'Antigravity cannot start temporary conversations. Choose another agent, or Start a new conversation.', '', 'Write the message its result comes after.', ''],
-  'a new conversation chosen for Wake needs its folder and agent as a prompt task\'s does, then its message; a kept folder is offered');
+    '', '', 'Write the message its result comes after.', ''],
+  'a new conversation chosen for Wake needs its folder and agent as a prompt task\'s does, then its message; a kept folder is offered; a temporary one of Antigravity is not refused, as its program deletes conversations from agy 1.5.19 on');
   const made = F.taskOf(draft({ model: 'gpt-5.5', mode: 'auto' }), null, { platform: 'linux' });
   const temp = F.taskOf(draft({ wake: 'new-temp' }), null, { platform: 'linux' });
   eq([made.target, made.command.cwd, made.wake, made.prompt, temp.target.temporary],
@@ -59,10 +59,10 @@ module.exports = async ({ eq }) => {
   const editing = Object.assign({}, start, { wake: 'new-temp', target: '', engine: 'antigravity' });
   const e = html({ editing: true, newOn: false, wakeOn: false }, editing);
   eq([/data-target="new"/.test(e), /data-wake="new"/.test(e), /data-temp="true"/.test(e), /<option value="new-temp" selected>Start a new temporary conversation<\/option>/.test(wakeList(e)),
-    /<option value="\/w\/notes" selected>/.test(e), /id="temp-why">Antigravity cannot start temporary conversations/.test(e),
+    /<option value="\/w\/notes" selected>/.test(e), /<p class="hint" id="temp-why" hidden><\/p>/.test(e),
     /id="wake-why">Antigravity cannot start a conversation while no VS Code window is open/.test(e),
     e.includes('Each time its result wakes one, it starts a temporary conversation and sends it the message and the result.')],
-  [true, true, true, true, true, true, true, true], 'one being changed shows its choice and its new conversation\'s fields, with the setting off too, and says what a temporary one is');
+  [true, true, true, true, true, true, true, true], 'one being changed shows its choice and its new conversation\'s fields, with the setting off too, gives no reason against a temporary one of Antigravity, and says what a temporary one is');
   const both = html({ wakeNewOn: true });
   eq([(/class="hint p-new p-temp">([^<]*)</.exec(both) || [])[1] || '', (/class="hint p-new w-temp">([^<]*)</.exec(both) || [])[1] || ''].map((x) => x.slice(0, 40)),
     ['Each run starts a temporary conversation', 'Each time its result wakes one, it start'], 'the prompt task\'s hints keep their classes; those under Wake have their own');
