@@ -8,8 +8,8 @@
  * extension's deactivate() only once it has stopped taking the extension's writes to its global state, so such a write
  * is lost; the next window that opens puts it in from the file, each kind of record as its own module decides
  * (src/host/recent-models.js foldClosingPicks, src/host/prompt-recall.js foldClosingPrompts). Each kind has a folder of
- * its own under the chat pages' folder (chat/src/paths.js root()), with one file in it for each closing process, named
- * after the process's id.
+ * its own in the chat pages' folder (chat/src/paths.js root()), <name>-closing, with one file in it for each closing
+ * process, named after the process's id.
  *
  *   dirOf(name)              the folder of the records named `name`
  *   fileOf(name)             this process's file in it
@@ -24,9 +24,8 @@ const paths = require('../paths');
 const { writeAtomic } = require('../../../src/files');
 
 const FORMAT = 1;
-const FOLDER = 'closing-writes';
 
-const dirOf = (name) => path.join(paths.root(), FOLDER, String(name));
+const dirOf = (name) => path.join(paths.root(), `${name}-closing`);
 const fileOf = (name) => path.join(dirOf(name), `${process.pid}.json`);
 
 function keepClosing(file, data) {
