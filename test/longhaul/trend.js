@@ -34,6 +34,13 @@ const TWICE = 2;
  * These are from the nights 20261225-aec4843aa to 20261231-194e14f94, seven in a row. The night before them is left
  * out: its load ran on a stand-in OpenCode backend that read and rewrote its whole store on every event, since
  * replaced, so the conversation host's CPU and open handles rose on it as on no night after.
+ * host.children's slope is no leak but a step that the sampling makes: each sample opens a new copy of the 300-turn
+ * conversation (probes.js openLong), whose page starts its Claude Code program; once its tab is closed, the program runs
+ * on for the idle stop's 5 minutes (src/engines/claude/conversation.js IDLE_STOP_MS), in a second runner process, as
+ * the first carries its 8 programs (src/agent-host/runner.js CARRY_MAX). The next sample counts those two processes
+ * when it comes before that program stops: in the first hour samples come a little over or under 5 minutes apart, so
+ * the count goes between 9 and 11; after the first reload they come about 300 s apart and count them each time, so
+ * it steps from 9 to 11 once and stays there.
  */
 const BASELINE = Object.freeze({
   'host.rss': { mean: 24.9351, noise: 4.3519 },
