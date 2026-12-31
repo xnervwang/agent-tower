@@ -219,7 +219,9 @@ async function pinOne(t, reloaded) {
     const measure = (tag, off) => until(async () => {
       await c.f.evaluate(scrollToSecond, b).catch(() => false);
       const v = await read();
-      return v && v.theme === tag && v.off === off && v.log && v.pin && v.own && v.sup ? v : null;
+      /* Wait for the pin to show the first sender's message: the log moves to its end when it is drawn, where the pin
+         shows the second sender's, and the pin follows the scroll a frame later. */
+      return v && v.theme === tag && v.off === off && v.log && v.pin && v.pin.words.includes(PEERS.senders[0].words) && v.own && v.sup ? v : null;
     }, 30000, 250);
     for (const [tag, name] of [...THEMES, ['high-contrast', 'Default High Contrast']]) {
       await theme(name);
