@@ -4,7 +4,7 @@
 
 'use strict';
 /* Scheduled tasks that start a new temporary conversation each time, on OpenCode, Claude Code and Codex, in a window of
-   their own: the form's two Each time choices and Antigravity refused for the temporary one, the runs' countdown and
+   their own: the form's two Each time choices and Antigravity taken for the temporary one, the runs' countdown and
    deletion, Open Conversation making one the user's, Delete, and the deletion with VS Code closed
    (lib/scheduled-temp.js). */
 module.exports = {

@@ -68,12 +68,13 @@ test("its rows open, start and fork conversations, offer no rename, and keep Del
 
 /* A temporary-conversation record of a window whose Agent Tower keeps them, every id registered. */
 const temporaries = () => ({ supported: () => true, registered: () => true, answered: () => {} });
-/* A source whose engine says `said` of deleting (its deleteRefusal()), `remove` its deleteSession, the plans in `home`. */
+/* A source whose engine says `said` of deleting (its deleteRefusal(); a function gives it each time), `remove` its
+   deleteSession, the plans in `home`. */
 function made(t, { said = '', remove = async () => ({}), more = {} } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-agy-source-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const removed = [];
-  const engine = { id: 'antigravity', deleteRefusal: async () => said, deleteSession: async (id) => { removed.push(id); return remove(id); } };
+  const engine = { id: 'antigravity', deleteRefusal: async () => (typeof said === 'function' ? said() : said), deleteSession: async (id) => { removed.push(id); return remove(id); } };
   const backend = { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: (id) => (id === ID ? 'antigravity' : ''),
     engine: (id) => (id === 'antigravity' ? engine : null), deleteSession: (id) => engine.deleteSession(id) };
   const s = createEngineSource(AGENTS.find((a) => a.engine === 'antigravity'), deps({ backend, home, temporary: temporaries, create: async () => 'new-id', ...more }));
@@ -105,6 +106,26 @@ test('an agy that can delete: no reason, the temporary conversations start in a 
   assert.deepEqual(r.results.map((x) => x.outcome), ['done']);
   assert.deepEqual(removed, [ID]);
   assert.equal(fs.existsSync(path.join(dir, `${ID}.json`)), false, 'its plan goes with it');
+});
+
+test('a change of its channels has the next listing ask again at once, as another agy may be there now', async (t) => {
+  let now = OLD;
+  const listeners = [];
+  const code = { ...vscode, workspace: { ...vscode.workspace, onDidChangeConfiguration: (fn) => { listeners.push(fn); return { dispose() {} }; } } };
+  const { s } = made(t, { said: () => now, more: { vscode: code } });
+  await s.source.listSessions({ folders: [] });
+  assert.equal(s.source.sessionActions.deleteWhy, OLD);
+  now = '';
+  await s.source.listSessions({ folders: [] });
+  assert.equal(s.source.sessionActions.deleteWhy, OLD, 'within half a minute a listing takes the answer it had');
+  const fired = [];
+  s.source.onDidChangeSessions(() => fired.push(1));
+  for (const fn of listeners) fn({ affectsConfiguration: (k) => k === 'agentTower.chat.codex.channels' });
+  assert.deepEqual(fired, [], "another agent's channels change nothing here");
+  for (const fn of listeners) fn({ affectsConfiguration: (k) => k === 'agentTower.chat.antigravity.channels' });
+  assert.deepEqual(fired, [1], 'its own do: the list lists anew');
+  await s.source.listSessions({ folders: [] });
+  assert.equal(s.source.sessionActions.deleteWhy, undefined, 'and that listing asks again');
 });
 
 test("the engine's refusals of a delete come back refused with its words, as an agy too old, one that keeps no such conversation or left it", async (t) => {

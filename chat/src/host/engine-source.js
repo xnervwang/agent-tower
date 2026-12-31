@@ -1563,6 +1563,16 @@ function createEngineSource(agent, deps) {
     };
   }
 
+  /* Another program in its channels may delete or not: the next listing asks again at once, and the list lists anew. */
+  if (versioned && vscode && vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function') {
+    try {
+      subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+        if (!e || typeof e.affectsConfiguration !== 'function' || !e.affectsConfiguration(`agentTower.chat.${agent.engine}.channels`)) return;
+        refusalAt = 0;
+        sessionsChanged.fire();
+      }));
+    } catch (_) { /* asked again DELETES_KEPT_MS after the last time */ }
+  }
   /* Change events: the engine's list, and the conversations open here. */
   if (deps.backend && typeof deps.backend.onDidChangeSessions === 'function') {
     subs.push(deps.backend.onDidChangeSessions((e) => { if (!e || !e.sessionId || mine(e.sessionId)) sessionsChanged.fire(); }));
