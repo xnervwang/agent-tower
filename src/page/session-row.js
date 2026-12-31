@@ -345,8 +345,10 @@
      short with that room kept, the row keeps none (sl-crowded); it keeps it again once all of those fit and the blank
      before its end with what its title can still give is enough for the room.
      Then what its end wrapped onto the line out of view is left out (sl-out), so that the end is only as wide as what it
-     still shows and the title takes back the rest. What an earlier call left out comes back first, to be measured
-     afresh. */
+     still shows and the title takes back the rest. A row too narrow for its time or Needs input beside its count of
+     processes at its shortest leaves that count out as well, and its end is fitted again with the room the count
+     leaves, rather than the time running over the count. What an earlier call left out comes back first, to be
+     measured afresh. */
   function fitRows(rows) {
     const list = [];
     for (const r of rows || []) {
@@ -354,6 +356,7 @@
       if (!p || !p.end || !r.isConnected || r._editing || r.matches(':hover') || r.classList.contains('sl-hl')) continue;
       list.push(r);
       for (const c of p.end.parentElement.children) if (c.classList.contains('sl-out')) c.classList.remove('sl-out');
+      p.procs.classList.remove('sl-out');
     }
     const turn = [];
     for (const r of list) {
@@ -382,13 +385,27 @@
       if (free + give >= room + 1) turn.push([r, false]);
     }
     for (const [r, on] of turn) r.classList.toggle('sl-crowded', on);
-    const out = [];
-    for (const r of list) {
-      const h = r.offsetHeight;
-      if (!h) continue;
-      for (const c of r._p.end.parentElement.children) if (c !== r._p.end && c.offsetParent !== null && c.offsetTop >= h - 1) out.push(c);
+    const leaveOut = (rs) => {
+      const out = [];
+      for (const r of rs) {
+        const h = r.offsetHeight;
+        if (!h) continue;
+        for (const c of r._p.end.parentElement.children) if (c !== r._p.end && c.offsetParent !== null && c.offsetTop >= h - 1) out.push(c);
+      }
+      for (const c of out) c.classList.add('sl-out');
+    };
+    leaveOut(list);
+    /* The end is never narrower than its time or Needs input, which comes first in it: one wider than the end's room is
+       running over what is before it. */
+    const squeezed = list.filter((r) => {
+      const p = r._p;
+      return !!r.offsetHeight && !p.procs.classList.contains('sl-hidden') && p.end.offsetWidth > p.end.parentElement.clientWidth + 0.5;
+    });
+    for (const r of squeezed) {
+      r._p.procs.classList.add('sl-out');
+      for (const c of r._p.end.parentElement.children) c.classList.remove('sl-out');
     }
-    for (const c of out) c.classList.add('sl-out');
+    leaveOut(squeezed);
   }
 
   return { ICONS, ALARM, ACTS, BARS, STRIPE_WORDS, AWAY_WORDS, awayWords, barOf, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter, columnClasses, fitRows };

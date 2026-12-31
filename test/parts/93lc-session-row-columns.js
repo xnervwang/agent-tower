@@ -9,8 +9,8 @@
  * (src/page/session-list-page.js) and the chat pages' history list (chat/media/history-list.js) both set them from the
  * rows they draw, with the same rule, and both have a row keep that room only while it costs the row nothing it shows
  * (fitRows, sl-crowded), and leave out what a row's end wraps out of view (sl-out), once the rows are drawn and when the
- * list's width changes, the time or Needs input never wrapping; and that a narrow row that waits for you shows the
- * short pill in place of Needs input. The history list's label of a row that runs or waits stays out of
+ * list's width changes, the time or Needs input never wrapping nor running over the count of processes, which gives way
+ * instead; and that a narrow row that waits for you shows the short pill in place of Needs input. The history list's label of a row that runs or waits stays out of
  * the place the time and Needs input share, which draws its children over each other, and comes first at the row's end
  * (history-list.css).
  */
@@ -39,6 +39,12 @@ module.exports = async ({ eq, root }) => {
   [true, true, true, false, false], 'a crowded row keeps no room for the pin or the bell, and no row keeps the room of Needs input');
   eq([/\n\.sl-meta > \.sl-out \{ display: none !important; \}/.test(rowCss), /\.sl-meta::before/.test(rowCss), /\n\.sl-meta > \.sl-end \{ order: 1; height: 100%; \}/.test(rowCss)],
     [true, false, true], 'what a row\'s end wrapped out of view is left out, and its time or Needs input comes first, as tall as the row, so it never wraps');
+  const rowJs = read('src', 'page', 'session-row.js');
+  eq([/\n\.sl-row > \.sl-procs\.sl-out \{ display: none !important; \}/.test(rowCss),
+    /\.sl-row:has\(> \.sl-procs:not\(\.sl-hidden\):not\(\.sl-out\)\) > \.sl-meta \{ --sl-procs-gap:/.test(rowCss),
+    /p\.procs\.classList\.remove\('sl-out'\)/.test(rowJs), /p\.end\.offsetWidth > p\.end\.parentElement\.clientWidth/.test(rowJs),
+    /r\._p\.procs\.classList\.add\('sl-out'\)/.test(rowJs)], [true, true, true, true, true],
+    'a row too narrow for its time beside its count of processes leaves the count out, and its end keeps no room for it then, rather than the time running over it');
   const narrow = rowCss.slice(rowCss.indexOf('@container (max-width: 259px)'));
   eq([/\.sl-row\.sl-needs-input:not\(\.sl-current\) \.sl-needs \{ display: none; \}/.test(narrow),
     /\.sl-row\.sl-needs-input:not\(\.sl-current\):not\(:hover\):not\(\.sl-hl\) \.sl-needs-short \{ display: inline-block; \}/.test(narrow),

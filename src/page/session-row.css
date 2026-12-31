@@ -151,13 +151,15 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-row:has(> .sl-name > .sl-alarm:not([hidden])) > .sl-meta { --sl-name-min: calc(var(--sl-title-min) + 20px); }
 .sl-row:has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: 6.5em; }
 .sl-row:has(> .sl-name > .sl-alarm:not([hidden])):has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: calc(6.5em + 20px); }
-.sl-row:has(> .sl-procs:not(.sl-hidden)) > .sl-meta { --sl-procs-gap: calc(6px + 2.55em); }
+.sl-row:has(> .sl-procs:not(.sl-hidden):not(.sl-out)) > .sl-meta { --sl-procs-gap: calc(6px + 2.55em); }
 .sl-meta > .sl-actions { order: 0; }
 .sl-meta > .sl-end { order: 1; height: 100%; }
 .sl-meta > .sl-mail { order: 2; }
 .sl-meta > .sl-pinned { order: 3; }
 .sl-meta > .sl-away { order: 4; }
 .sl-meta > .sl-out { display: none !important; }
+/* A count of processes the row has no room for beside its time (session-row.js fitRows). */
+.sl-row > .sl-procs.sl-out { display: none !important; }
 /* The time and Needs input share one place, as wide as the one that shows. No row keeps the room of Needs input: the
    icons before the pill of a row that waits for you stand farther left than those of the rows that show their time. */
 .sl-end { display: inline-grid; align-items: center; justify-items: end; }
