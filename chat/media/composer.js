@@ -972,6 +972,109 @@
     return '';
   }
 
+  /* The largest image a message carries, in bytes: the window's line to the conversation host carries a message whole,
+     and holds 8 such images with MAX_DOCUMENTS_BYTES of files (src/agent-host/wire.js FRAME_MAX). A larger one is made
+     smaller on the page (fitImage) before it goes in. */
+  const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+  /* The most of an image's file the extension reads for Attach file and Files and folders, which the page then makes
+     smaller: as much as a message carries of files. A larger one is left out by its size alone. */
+  const IMAGE_READ_MAX = MAX_DOCUMENTS_BYTES;
+  /* The longest side a picture is drawn at when it is made smaller, by the agent of the page, as that agent's own
+     program makes a large image smaller: Claude Code to 2000 pixels on its longest side, OpenCode to fit 2000 by 2000
+     with at most 5 MiB of base64 (its image service's defaults). Codex and Antigravity are given the image at its own
+     size, made smaller only as far as MAX_IMAGE_BYTES needs, and Codex makes it smaller again as it needs. */
+  const IMAGE_FITS = Object.freeze({
+    'Claude Code': Object.freeze({ side: 2000 }),
+    OpenCode: Object.freeze({ side: 2000, bytes: 5 * 1024 * 1024 * 3 / 4 }),
+  });
+  /* What an image added to the message of `agent`'s page may come to: { bytes, side }, at most MAX_IMAGE_BYTES and,
+     where the agent takes a limited amount of files and images in a message, at most `room`, what is left of it; `side`
+     0 where any side does. */
+  function imageFit(agent, room = Infinity) {
+    const f = Object.prototype.hasOwnProperty.call(IMAGE_FITS, agent) ? IMAGE_FITS[agent] : {};
+    const r = Number(room);
+    return { bytes: Math.max(0, Math.floor(Math.min(MAX_IMAGE_BYTES, f.bytes || Infinity, Number.isNaN(r) ? Infinity : r))), side: f.side || 0 };
+  }
+  /* The shortest side a picture is made smaller to: Claude may misread one under 200 pixels (the vision guide's
+     Limitations). */
+  const FIT_LEAST_SIDE = 200;
+  /* The encodings tried at each size, best first: the image's own type where the page can write it (PNG for a GIF),
+     then JPEG at falling quality, as Claude Code does with a picture still too large once resized. */
+  const FIT_QUALITIES = Object.freeze([0.9, 0.8, 0.7]);
+  function fitTypes(type) {
+    const own = type === 'image/jpeg' || type === 'image/webp' ? type : 'image/png';
+    return [...(own === 'image/jpeg' ? [] : [[own, own === 'image/webp' ? FIT_QUALITIES[0] : undefined]]), ...FIT_QUALITIES.map((q) => ['image/jpeg', q])];
+  }
+  /*
+   * `file` as a message may carry it under `fit` (imageFit): the file itself where it is no larger than fit.bytes, else
+   * a smaller picture of it, drawn with its longest side at most fit.side and then smaller still, each size tried in
+   * the encodings of fitTypes(), until one is no larger than fit.bytes. A Promise of { file, width, height } for the
+   * picture made ({ file } for the file itself), or { why }: 'unread' when the page cannot read it as an image, 'size'
+   * when none of the sizes down to FIT_LEAST_SIDE is small enough.
+   *   tools   { decode(file) → a Promise of a picture { width, height, close() }, encode(picture, width, height, type,
+   *           quality) → a Promise of a Blob or null, File }: imageTools() on the page
+   */
+  async function fitImage(file, fit, tools) {
+    const bytes = Number(fit && fit.bytes) || 0;
+    if (!file || !(file.size > bytes)) return { file };
+    let pic = null;
+    try { pic = await tools.decode(file); } catch (_) { pic = null; }
+    if (!pic || !(pic.width > 0) || !(pic.height > 0)) return { why: 'unread' };
+    try {
+      const long = Math.max(pic.width, pic.height);
+      let scale = fit.side > 0 ? Math.min(1, fit.side / long) : 1;
+      const types = fitTypes(file.type);
+      for (;;) {
+        const width = Math.max(1, Math.round(pic.width * scale));
+        const height = Math.max(1, Math.round(pic.height * scale));
+        let least = Infinity;
+        for (const [type, quality] of types) {
+          let blob = null;
+          try { blob = await tools.encode(pic, width, height, type, quality); } catch (_) { blob = null; }
+          if (!blob || !(blob.size > 0)) continue;
+          if (blob.size <= bytes) return { file: new tools.File([blob], file.name || 'image.png', { type: blob.type || type }), width, height };
+          least = Math.min(least, blob.size);
+        }
+        /* No encoding came out at all: the page cannot draw the picture. */
+        if (least === Infinity) return { why: 'unread' };
+        if (Math.max(width, height) <= FIT_LEAST_SIDE) return { why: 'size' };
+        /* The next size down, by how much the smallest encoding was over (the bytes go about with the area), and at
+           least a quarter smaller, so that a few sizes reach FIT_LEAST_SIDE. */
+        const next = scale * Math.min(0.75, Math.max(0.5, Math.sqrt(bytes / least) * 0.95));
+        scale = Math.max(next, FIT_LEAST_SIDE / long);
+      }
+    } finally {
+      if (typeof pic.close === 'function') pic.close();
+    }
+  }
+  /* What fitImage() draws and writes pictures with on a page, from its window `win`: the browser's own decoder, and a
+     canvas the size of the picture made, drawn with its smoothest scaling, on white for a JPEG. */
+  function imageTools(win) {
+    return {
+      decode: (file) => win.createImageBitmap(file),
+      encode: (pic, width, height, type, quality) => {
+        const canvas = typeof win.OffscreenCanvas === 'function' ? new win.OffscreenCanvas(width, height)
+          : Object.assign(win.document.createElement('canvas'), { width, height });
+        const g = canvas.getContext('2d');
+        if (!g) return Promise.resolve(null);
+        if (type === 'image/jpeg') { g.fillStyle = '#ffffff'; g.fillRect(0, 0, width, height); }
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(pic, 0, 0, width, height);
+        return typeof canvas.convertToBlob === 'function' ? canvas.convertToBlob({ type, quality }) : new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+      },
+      File: win.File,
+    };
+  }
+  /* The page's words for an image it left out: one it could not read, one it could not make as small as `bytes`, and
+     one Attach file did not read for its size (IMAGE_READ_MAX). */
+  const megabytes = (n) => `${Math.round((Number(n) || 0) / 10485.76) / 100} MB`;
+  const IMAGE_WORDS = Object.freeze({
+    unread: (name) => `${name || 'That file'} could not be read as an image.`,
+    unfit: (name, bytes) => `${name || 'The image'} could not be made smaller than ${megabytes(bytes)} and was not added.`,
+    unpicked: (name) => `${name || 'The image'} is larger than ${megabytes(IMAGE_READ_MAX)} and was not added.`,
+  });
+
   /* How soon a drag of files that came in without Shift has to leave for the page to take it that VS Code took the drag,
      and how seldom the page then says to hold Shift, as Claude Code's panel tells it. */
   const SHIFT_HINT_MS = 500;
@@ -1746,5 +1849,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
 }));

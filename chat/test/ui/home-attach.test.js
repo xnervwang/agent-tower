@@ -31,8 +31,19 @@ function fakeSketch() {
   return f;
 }
 
-/* The home page's markup with its pictures and, with `codex`, Codex's part made on it as the page's own script makes them. */
-function page({ codex = false } = {}) {
+/* Stand-ins for what a picture is made smaller with (composer.js imageTools): a picture of 3000 by 2000 whose encodings
+   come to `sizeOf(width, height, type)` bytes, and a File that keeps the stand-in reader's data; `drawn` lists the
+   encodings made. */
+function fitTools(sizeOf = () => 1024) {
+  const drawn = [];
+  return { drawn, decode: async () => ({ width: 3000, height: 2000, close() {} }),
+    encode: async (pic, w, h, type) => { drawn.push([w, h, type]); return { size: sizeOf(w, h, type), type }; },
+    File: class { constructor(parts, name, o) { this.name = name; this.type = o.type; this.size = parts[0].size; this.data = PNG; } } };
+}
+
+/* The home page's markup with its pictures and, with `codex`, Codex's part made on it as the page's own script makes them;
+   `tools` what a picture is made smaller with. */
+function page({ codex = false, tools = fitTools() } = {}) {
   const sidebar = require(path.join(__dirname, '..', '..', 'src', 'host', 'chat-sidebar.js'));
   const html = sidebar.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   const icons = JSON.parse(/icons: (\{.*?\}), kit:/.exec(html)[1]);
@@ -56,7 +67,7 @@ function page({ codex = false } = {}) {
   const HOME = require('../../media/codex-home.js');
   const cx = codex ? HOME.create({ api, box, icons, kit: () => null,
     sketch: { row: () => (ha ? ha.sketchRow() : false), offered: () => !!ha && ha.sketchOffered(), open: () => ha && ha.openSketch() } }) : null;
-  ha = HA.create({ doc, win, api, box, C, Sketch: sk.mod, icons: { upload: '<svg></svg>', plus: '<svg></svg>' }, read: (f) => Promise.resolve(urlOf(f)),
+  ha = HA.create({ doc, win, api, box, C, Sketch: sk.mod, icons: { upload: '<svg></svg>', plus: '<svg></svg>' }, read: (f) => Promise.resolve(urlOf(f)), tools,
     codex: cx ? { toast: (t) => cx.toast(t), goal: () => cx.goalOn(), holdDialog: null } : {} });
   const say = (m) => { if (cx) cx.onMessage(m); ha.onMessage(m); };
   if (codex) say({ type: 'homeCodex', on: true, modes: [{ value: 'ask', name: 'Ask for approval', description: '' }], mode: 'ask', title: 'q', learn: true });
@@ -154,17 +165,34 @@ test('a drag of files VS Code takes from the home page because Shift is not held
   assert.equal(p.sent.filter((m) => m.type === 'homeDropHint').length, 1, 'not with Shift held');
 });
 
-test('at most 8 pictures go with a message, and one larger than 5 MB is left out, each said in the page\'s words', async () => {
+test('at most 8 pictures go with a message, each said in the page\'s words, and one larger than 5 MB goes in made smaller for the home page\'s agent', async () => {
   const p = page();
   p.paste(Array.from({ length: 9 }, (_, i) => file(`p${i}.png`)));
   await flush();
   assert.equal(p.cards().length, 8);
   assert.equal(p.note(), 'A message can have at most 8 images.');
   p.ha.take();
-  p.paste([file('big.png', 'image/png', HA.MAX_IMAGE_BYTES + 1)]);
-  await flush();
-  assert.equal(p.cards().length, 0);
-  assert.equal(p.note(), 'big.png is larger than 5 MB and was not added.');
+  /* OpenCode's home page: within 2000 by 2000 and 5 MiB of base64, as OpenCode makes it (composer.js imageFit). */
+  const tools = fitTools((w, h, type) => (type === 'image/png' ? 4 * 1024 * 1024 : 1024));
+  const oc = page({ tools });
+  oc.say({ type: 'homeCodex', on: false, agent: 'OpenCode' });
+  oc.paste([file('big.png', 'image/png', HA.MAX_IMAGE_BYTES + 1)]);
+  for (let i = 0; i < 20 && !oc.cards().length; i++) await flush();
+  assert.deepEqual(oc.cards().map((c) => c.name), ['big.png']);
+  assert.equal(oc.note(), '');
+  assert.deepEqual(tools.drawn, [[2000, 1333, 'image/png'], [2000, 1333, 'image/jpeg']], 'drawn at OpenCode\'s side, a JPEG of it no larger than OpenCode takes');
+  assert.deepEqual(oc.ha.message('').images.map((i) => i.mediaType), ['image/jpeg']);
+  /* Codex's home page: at its own size. */
+  const cxTools = fitTools();
+  const cx = page({ codex: true, tools: cxTools });
+  cx.paste([file('big.png', 'image/png', HA.MAX_IMAGE_BYTES + 1)]);
+  for (let i = 0; i < 20 && !cx.cards().length; i++) await flush();
+  assert.deepEqual([cx.cards().length, cxTools.drawn[0]], [1, [3000, 2000, 'image/png']]);
+  /* One that cannot be made small enough is named as such. */
+  const stuck = page({ tools: fitTools(() => 6 * 1024 * 1024) });
+  stuck.paste([file('noise.png', 'image/png', HA.MAX_IMAGE_BYTES + 1)]);
+  for (let i = 0; i < 200 && !stuck.note(); i++) await flush();
+  assert.deepEqual([stuck.cards().length, stuck.note()], [0, 'noise.png could not be made smaller than 5 MB and was not added.']);
 });
 
 test('the "+" of a home page other than Codex\'s has Attach file and Sketch; Attach file asks the host and what it read goes in', async () => {
@@ -183,14 +211,14 @@ test('the "+" of a home page other than Codex\'s has Attach file and Sketch; Att
   rows[0].click();
   assert.deepEqual(p.sent.pop(), { type: 'homeAttachPick' });
   assert.equal(pop.hidden, true);
-  p.say({ type: 'homeAttachPicked', images: [{ name: 'a.png', dataUrl: `data:image/png;base64,${PNG}` }, { name: 'huge.png', size: HA.MAX_IMAGE_BYTES + 1 }],
+  p.say({ type: 'homeAttachPicked', images: [{ name: 'a.png', dataUrl: `data:image/png;base64,${PNG}` }, { name: 'huge.png', size: 64 * 1024 * 1024 + 1 }],
     documents: [{ kind: 'text', name: 'notes.md', size: 6, data: 'aGVsbG8K' }, { kind: 'pdf', name: 'big.pdf', size: C.MAX_DOCUMENT_BYTES + 1 }], refused: { unsupported: ['x.zip'] } });
   await flush();
   await flush();
   assert.deepEqual(p.cards().map((c) => c.name), ['a.png']);
   assert.deepEqual(p.doc.querySelectorAll('#homeImages .att-chip.att-document').map((c) => c.querySelector('.att-name').textContent), ['notes.md'],
     'a text file picked is a card of its name, as one dropped is');
-  assert.equal(p.note(), C.attachRefusal({ unsupported: ['x.zip'], tooLarge: ['big.pdf'], more: ['huge.png is larger than 5 MB and was not added.'] }, HA.TAKES.other),
+  assert.equal(p.note(), C.attachRefusal({ unsupported: ['x.zip'], tooLarge: ['big.pdf'], more: ['huge.png is larger than 64 MB and was not added.'] }, HA.TAKES.other),
     'and what was left out is named in the words of a drop');
   assert.match(p.note(), /^Couldn’t attach x\.zip\. Only PNG, JPG, GIF, WebP, PDF, and common text files work\./);
   assert.deepEqual(p.ha.message('Read it').documents, [{ kind: 'text', name: 'notes.md', mediaType: 'text/plain', data: 'aGVsbG8K' }], 'it goes with the message');
