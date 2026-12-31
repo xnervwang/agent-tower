@@ -4,7 +4,7 @@
 
 ### New
 
-- With `agy` 1.5.22 or later, `Account & usage` in the **Conversations** sidebar now shows the limits Antigravity reports for its model groups. Each bar shows how much of a limit is left and when it resets. Point to a bar to see which models share the limit. The block doesn't appear if you sign in with a Gemini API key. See [**Account and usage**](docs/antigravity.md#account-and-usage).
+- With `agy` 1.5.22 or later, `Account & usage` in the **Conversations** sidebar now shows the limits Antigravity reports for its model groups. Each bar gives the remaining quota and reset time; point to it to see which models share the limit. The block doesn't appear if you sign in with a Gemini API key. See [**Account and usage**](docs/antigravity.md#account-and-usage).
 
 ### Fixes
 

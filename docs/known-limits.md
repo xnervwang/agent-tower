@@ -38,7 +38,7 @@ Most of Agent Tower is in English; the following parts are also available in Chi
 
 ## What depends on the agent's extension
 
-Agent Tower's own Claude Code and Codex conversations, and its OpenCode conversations on OpenCode 2, support all the features below. With [Antigravity](antigravity.md#limits), you can't rename conversations. Deleting conversations and starting temporary ones both require version 1.5.19 or later of Google's Antigravity CLI (`agy`); the Antigravity block in `Account & usage` requires `agy` 1.5.22 or later. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
+Agent Tower's own Claude Code and Codex conversations, and its OpenCode conversations on OpenCode 2, support all the features below. With [Antigravity](antigravity.md#limits), you can't rename conversations. Starting with version 1.5.19 of Google's Antigravity CLI (`agy`), you can delete conversations and start temporary ones. The Antigravity block in `Account & usage` requires `agy` 1.5.22 or later. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
 
 - In the **Conversations** sidebar: **New in sidebar** to start a conversation in the **Agent Tower Chat** view, [temporary conversations](temporary-conversations.md), renaming and deleting conversations, account and usage information, and the agent's own menu items.
 - In the **Work plan** view and the **Conversations** panel: the pen on a plan row, the [brief](conversations-panel.md#see-where-a-conversation-stands), and a supervisor's suggested answers.
