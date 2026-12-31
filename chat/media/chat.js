@@ -11636,10 +11636,10 @@
           const call = nodes.get(item.toolItem);
           if (call && call.item) fill(call, call.item);
         }
-        /* A command in its lines, words and steps (window.CommandLines), on every page, its hidden characters written as
-           «U+XXXX» (window.CommandOdd.visible). */
+        /* A command in its lines, words and steps (window.CommandLines), on every page. */
         /* On a Claude Code page it is the call's own command, which the user can change before allowing it, and a box the
-           user is typing in is not filled again (window.ClaudeCommandEdit). */
+           user is typing in is not filled again (window.ClaudeCommandEdit). On every page its hidden characters are
+           written as «U+XXXX» (window.CommandOdd.visible). */
         const typed = CE && lines.mono && window.CommandLines ? CE.command(item.requestId, req, decided) : null;
         entry.what.classList.toggle('mono', lines.mono);
         if (typed !== null) { if (!CE.typing(entry.what, item.requestId)) window.CommandLines.fill(entry.what, typed); }
