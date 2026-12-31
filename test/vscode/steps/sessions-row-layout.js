@@ -66,6 +66,15 @@ module.exports = {
         if (R && typeof R.fitRows === 'function') R.fitRows(document.querySelectorAll('.sl-row'));
         return n;
       }, ALARMED);
+      /* The list keeps its rows where they stand while the pointer is on it or a row it highlighted has the focus
+         (session-list-page.js still()), as the click on the pin above can leave it; the focus leaves the list before the
+         pointer rests outside it, which lets the rows move to the list's own order then and there, so that every run
+         measures and pictures them in that order. */
+      const settle = async () => {
+        await sl.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && typeof a.blur === 'function') a.blur(); });
+        await slRest();
+        return sl.evaluate(() => [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row .sl-title')].map((t) => t.textContent.slice(0, 12)).join(' | '));
+      };
       const section = async () => {
         const b = await sl.locator('.sl-section[data-key="ungrouped"]').boundingBox().catch(() => null);
         const side = await sidebarBox().boundingBox().catch(() => null);
@@ -87,8 +96,9 @@ module.exports = {
         for (const [name, want] of WIDTHS) {
           await sideBarWidth(want);
           await clocks();
-          await slRest();
+          const order = await settle();
           await sleep(300);
+          console.log(`  rows ${themeName} ${name}: ${order}`);
           const rows = await sl.evaluate(RL.rowsIn, '.sl-section[data-key="ungrouped"] .sl-row');
           const narrow = name === 'narrow';
           const bad = RL.faultsOf(rows, { narrow, longTitle: L.all });
