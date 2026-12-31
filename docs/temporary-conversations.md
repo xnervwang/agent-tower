@@ -67,6 +67,8 @@ Agent Tower deletes the conversation once those `<n>` minutes have passed. For a
 
 While a temporary conversation's countdown runs, you see this line above the list's sections: `"<title>" will be deleted in <n> minutes.`, where `<n>` is the minutes left. The line appears in the windows of the project where the conversation became temporary. The line has the same three choices. It stays there after you reload the window and after the notification moves to the notification center.
 
+If the agent cannot delete the conversation when the countdown ends or when you choose **Delete Now**, you see the error once: `Couldn’t delete “<title>”:` followed by the reason the agent gave. The line at the top of the list changes to `"<title>" couldn’t be deleted.` and keeps its three choices. Agent Tower makes one automatic retry, when it first lists the conversations after you reload the window; until then, choose **Delete Now** to try again or **Keep** to make it an ordinary conversation. The earlier notification that said the conversation was closed and will be deleted has the same three choices. If you choose **Open**, a new countdown starts the next time you close the conversation. If another program has the conversation open, Agent Tower tries again later on its own without showing a message.
+
 If you choose any option on an old notification or list line for a conversation that has since been deleted, Agent Tower says so and makes no changes. Choosing **Keep** for a conversation you've already kept, or **Delete Now** while it's open again, also only shows a message.
 
 ### What is deleted

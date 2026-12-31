@@ -27,7 +27,8 @@
  * claude, codex or opencode program and no model is used: Claude Code's conversations run on the window test's
  * stand-in claude (chat/helper/claude-stand-in.js), whose turns no picture sends; Codex's on the stand-in app-server
  * (test/fake-codex-app-server.js) with shots/demo-codex.js, which reads the copied rollouts; OpenCode's on the chat
- * window test's fake backend with shots/demo-opencode.js, which holds the pack's OpenCode conversations. Claude Code's
+ * window test's fake backend with shots/demo-opencode.js, which holds the pack's OpenCode conversations; Antigravity's
+ * part of Account & usage comes from the stand-in agy (test/fake-agy.js) on PATH. Claude Code's
  * channel has a made-up API key and a model address that answers nothing. Whatever Agent Tower looks up on PATH
  * rather than in a channel, such as the claude it installs its work plan plugin with, finds the stand-ins too
  * (demoPath()): no claude, codex, opencode or agy of the machine's runs in the demo HOME, where it would write its own
@@ -143,6 +144,16 @@ const CLAUDE_MODEL = /\b(?:[a-z]{2,6}\.anthropic\.)?claude-(?:(?:opus|sonnet|hai
 const standInModels = (text, model) => String(text).replace(CLAUDE_MODEL, model);
 const FAKE_CODEX = path.join(REPO, 'test', 'fake-codex-app-server.js');
 const CODEX_EXTRA = [path.join(SHOTS_DIR, 'demo-codex.js'), path.join(REPO, 'test', 'fake-codex', 'account.js')];
+/* The stand-in agy on the demo window's PATH (demoPath()), whose `usage --json` gives Antigravity's block of Account &
+   usage. It plays agy 1.5.32: from 1.5.22 on agy reports its quota, and before 1.6.2 it loads the work plan plugin
+   with no review of its hooks, which would otherwise show as a notice. */
+const FAKE_AGY = path.join(REPO, 'test', 'fake-agy.js');
+const AGY_VERSION = '1.5.32';
+/* The quota the stand-in agy reports, as FAKE_AGY_USAGE takes it: one group with a weekly limit, part of it left,
+   resetting a few days after the run. The names are made up. */
+const agyUsage = (now = Date.now()) => JSON.stringify([{ name: 'Gemini Models', description: 'Models within this group: Gemini Pro, Gemini Flash',
+  buckets: [{ id: 'gemini-weekly', name: 'Weekly Limit Remaining', window: 'weekly', remaining_fraction: 0.64,
+    reset_time: new Date(now + (3 * 24 + 5) * 3600e3).toISOString().replace(/\.\d+Z$/, 'Z') }] }]);
 /* The programs Agent Tower looks for on PATH, for an engine whose channel names no program of its own or for its work
    plan plugin's install; the demo window's PATH holds none of them but the stand-ins (demoPath()). */
 const AGENT_PROGRAMS = ['claude', 'codex', 'opencode', 'agy'];
@@ -305,10 +316,10 @@ function cleanEnv(root, more) {
 }
 
 /*
- * The PATH of the demo VS Code: `bin` first, where it writes the stand-ins as claude and codex and a link to this node,
- * then each folder of `from` that holds none of AGENT_PROGRAMS. Agent Tower installs its work plan plugin with the
- * first claude on PATH whatever the channels say, and runs a codex or opencode found there for a channel that names
- * none; the machine's own would set itself up in the demo HOME (a wrapper that sets itself up as it first runs writes
+ * The PATH of the demo VS Code: `bin` first, where it writes the stand-ins as claude, codex and agy (FAKE_AGY, whose
+ * quota is agyUsage()) and a link to this node, then each folder of `from` that holds none of AGENT_PROGRAMS. Agent
+ * Tower installs its work plan plugin with the first claude on PATH whatever the channels say, and runs a codex,
+ * opencode or agy found there for a channel that names none; the machine's own would set itself up in the demo HOME (a wrapper that sets itself up as it first runs writes
  * configuration naming its own servers and models there), and its folder often holds other such tools. Returns
  * { path, left }: the PATH, and the folders of `from` left out.
  */
@@ -322,6 +333,8 @@ function demoPath(bin, home, from = process.env.PATH || process.env.Path || '') 
     sh('claude', [`exec ${JSON.stringify(process.execPath)} ${JSON.stringify(STAND_IN)} "$@"`]);
     sh('codex', [`export CODEX_HOME=${JSON.stringify(path.join(home, '.codex'))}`, `export FAKE_CODEX_EXTRA=${JSON.stringify(CODEX_EXTRA.join(path.delimiter))}`,
       `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE_CODEX)} "$@"`]);
+    sh('agy', [`export FAKE_AGY_USAGE=${JSON.stringify(agyUsage())}`,
+      `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE_AGY)} --fake-version=${AGY_VERSION} "$@"`]);
     /* Agent Tower starts its background process with the first node on PATH, which may have been in a folder left out. */
     fs.symlinkSync(process.execPath, path.join(bin, 'node'));
   }

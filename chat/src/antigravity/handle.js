@@ -37,8 +37,8 @@
  *              '' when none is known for it (both the conversation host's, src/engines/contract.js; without them a
  *              start reads those of where it is made, and the log does not say whose they are); now() and log(line);
  *              typedByUser(text), whether a message counts as the user's for lastUserAt (each does when not given);
- *              and ownsSaved(id), whether the agent keeps a conversation of that id where owns() can see it without
- *              asking the agent (none when not given)
+ *              ownsSaved(id), whether the agent keeps a conversation of that id where owns() can see it without
+ *              asking the agent (none when not given); and turnOver(id), told when a turn of conversation `id` is over
  *
  * In the conversation host each window has its own channels and environment, and one process runs the conversations of
  * every window. A start made for a conversation reads those of its window (hooks.inConversation): for its message, for
@@ -290,8 +290,6 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
   let knownSessionCaps = null;
   let promptCaps = {};
   const handles = new Map();
-  /* Conversation id -> the program it was open in here when it closed, for releaseSaved(); at most KNOWN_KEPT. */
-  const closedIn = new Map();
   const commandsOf = new Map();
   const changed = emitter();
   const fireChanged = (sessionId) => changed.fire(sessionId ? { sessionId } : {});
@@ -694,6 +692,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       save();
       const ev = { type: 'pending', items: [] };
       for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
+      if (typeof hooks.turnOver === 'function') { try { hooks.turnOver(id); } catch (e) { log(`turnOver(${id}) failed: ${(e && e.message) || e}`); } }
     }
     function setStatus(status, tool, kind) {
       const waitingTool = status === 'waiting' ? (tool || h.waitingTool) : '';
@@ -1207,11 +1206,6 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
         handles.delete(id);
         save();
         const p = proc;
-        if (p) {
-          closedIn.delete(id);
-          closedIn.set(id, p);
-          while (closedIn.size > KNOWN_KEPT) closedIn.delete(closedIn.keys().next().value);
-        }
         if (p && !p.conn.closed && sessionCaps(p).close) p.conn.request('session/close', { sessionId: id }).catch(() => {});
         fireChanged(id);
         armIdle();
@@ -1450,14 +1444,12 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
 
     /* Before conversation `id` is deleted outside ACP: rejects with an EngineError 'elsewhere' while it is open here, and
        otherwise has the running program close it (session/close, where it offers that), so that the program no longer
-       holds it as open. Resolves once the program answered, or at once with none running, to { closedHere }: whether
-       it was open in the program running now and closed here, which may still count it as open for a while. */
+       holds it as open. Resolves once the program answered, or at once with none running. */
     async releaseSaved(id) {
       const s = String(id || '');
       if (handles.has(s)) throw new EngineError('elsewhere', `It is open in ${NAME} here.`);
       const p = proc;
       if (p && !p.conn.closed && p.info && sessionCaps(p).close) await p.conn.request('session/close', { sessionId: s }).catch(() => {});
-      return { closedHere: !!p && !p.conn.closed && closedIn.get(s) === p };
     },
     /* Forgets conversation `id`, which the agent no longer keeps, as one its dialect deleted outside ACP: owns() and the
        listings kept for when no program runs no longer have it, and the session list is told. */

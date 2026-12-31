@@ -96,10 +96,10 @@ test('no check reads chat.js or chat.css by its name but through page-text.js', 
   assert.deepEqual(found, [], 'read them with chatText.script() and chatText.style() (chat/test/ui/page-text.js)');
 });
 
-test('the plan\'s tab loads the chat.css family, in its order, between the colours and its own sheet', () => {
+test('the plan\'s tab loads the chat.css family, in its order, and the page tip\'s sheet, between the colours and its own sheet', () => {
   const { PlanPreview } = require('../../src/host/plan-preview');
   const html = PlanPreview.prototype.html.call({ vscode: { Uri: { joinPath: (...a) => ({ path: a.map((x) => x.path || x).join('/') }) } }, extensionUri: { path: '/x' }, dirs: {} },
     { cspSource: 'https://w', asWebviewUri: (u) => u.path });
   const sheets = [...html.matchAll(/<link rel="stylesheet" href="[^"]*\/media\/([^"/?]+)/g)].map((m) => m[1]);
-  assert.deepEqual(sheets, ['palette.css', ...pageFiles.chatParts('style').map((e) => e[1]), 'plan-preview.css']);
+  assert.deepEqual(sheets, ['palette.css', ...pageFiles.chatParts('style').map((e) => e[1]), 'claude-page-tip.css', 'plan-preview.css']);
 });

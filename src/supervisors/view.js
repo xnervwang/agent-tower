@@ -111,6 +111,8 @@ const ACTIVE_WHAT = 'open, at work, waiting for you, asking you a question in it
 const FULL_WHY = `Active: ${ACTIVE_WHAT}. A conversation that is none of these doesn't count toward the limit, whichever agent it is.`;
 const ALL_WHY = 'Ticks every conversation listed and every one opened later. Supervisors are never ticked.';
 const NEW_WHY = 'Ticks every conversation that starts from now on, except supervisors. Conversations open now keep their ticks.';
+/* Why a box is greyed out while All, including new ones is on. */
+const ALL_ON_WHY = 'All, including new ones is on, so every conversation that is not a supervisor is ticked. Turn it off to tick them one by one.';
 /* An eye at the row's text size, in the colour of the text around it (.eyes sets a fainter one). */
 const EYE = '<svg viewBox="0 0 16 16" width="1.1em" height="1.1em" aria-hidden="true"><path fill="none" stroke="currentColor" '
   + 'stroke-width="1.3" d="M1.5 8C3.2 5 5.4 3.5 8 3.5S12.8 5 14.5 8C12.8 11 10.6 12.5 8 12.5S3.2 11 1.5 8Z"/>'
@@ -353,7 +355,7 @@ function body(m) {
       + `<span class="pop"><span class="pophead">${esc(head)}</span>${list.slice(0, most).map(one).join('')}${rest}</span></span>`;
   };
   const row = (r) => {
-    const why = r.supervisor ? SUPERVISOR_WHY : lockWhy;
+    const why = r.supervisor ? SUPERVISOR_WHY : lockWhy || (m.all ? ALL_ON_WHY : '');
     const box = `<input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${m.all || r.supervisor || locked ? ' disabled' : ''}${why ? ` aria-label="${esc(why)}"` : ' title="Managed by this conversation"'}>`;
     const env = r.unseen ? `<span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${ENVELOPE}</span>` : '';
     const twice = r.processes ? `<span class="twice" title="${esc(r.processesText)}">${r.processes} processes</span>` : '';
@@ -370,7 +372,7 @@ function body(m) {
   };
   const group = (g) => {
     const on = g.rows.filter((r) => r.ticked).length, free = g.rows.filter((r) => !r.supervisor).length;
-    const why = !free ? 'Every conversation here is a supervisor' : lockWhy;
+    const why = !free ? 'Every conversation here is a supervisor' : lockWhy || (m.all ? ALL_ON_WHY : '');
     const box = `<input type="checkbox" data-group="${esc(g.key)}"${on && on === free ? ' checked' : ''}${m.all || !free || locked ? ' disabled' : ''}${on && on < free ? ' data-mixed="1"' : ''}`
       + `${why ? '' : ` title="${esc(`Every conversation in ${g.name} that is not a supervisor`)}"`}>`;
     return `<div class="group"><label class="ghead"${why ? ` data-why="${esc(why)}"` : ''}>${box}<span class="gname">${esc(g.name)}</span>`
@@ -525,7 +527,9 @@ function shell(content, nonce, cspSource) {
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
 /* The explanation on data-why shows in a box of VS Code's hover colours over the control the pointer is on;
-   a list drawn anew takes it away. */
+   a list drawn anew takes it away. So does the title of anything else, such as the envelope, the dot and a box's
+   tick, which is moved to data-why as the pointer comes onto it, since the browser does not show a webview's title in
+   every VS Code. */
 const tips = typeof agentTowerKit === 'object' && agentTowerKit ? agentTowerKit.labels({ mark: ['data-sup-why', '1'],
   css: 'z-index:10;padding:6px 8px;border-radius:4px;font-size:.92em;'
     + 'background:var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background, #252526));'
@@ -533,7 +537,8 @@ const tips = typeof agentTowerKit === 'object' && agentTowerKit ? agentTowerKit.
     + 'color:var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground, #ccc));' }) : { show() {}, hide() {} };
 let under = null;
 document.addEventListener('mouseover', (e) => {
-  const t = e.target && e.target.closest ? e.target.closest('[data-why]') : null;
+  const t = e.target && e.target.closest ? e.target.closest('[data-why], [title]') : null;
+  if (t && t.getAttribute('title') !== null) { if (t.title) t.dataset.why = t.title; t.removeAttribute('title'); }
   if (t === under) return;
   under = t;
   if (t) tips.show(t, t.dataset.why); else tips.hide();
