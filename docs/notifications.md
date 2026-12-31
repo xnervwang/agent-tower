@@ -12,7 +12,7 @@ A conversation needs you while it waits for you to approve a tool call, answer a
 
 In the [Conversations sidebar](conversations.md#read-a-row), a conversation that needs you has a red dot. If its plan has a question for you, the dot stays green while a turn is still running. The status bar counts each conversation once, across all projects, including the conversation in front of you. An unread reply alone doesn't count, but you can get a notification for it. See [When a notification is shown](#when-a-notification-is-shown).
 
-The badge on the panel's **Conversations** tab shows the same number as the status bar. The **Conversations** sidebar icon's badge and the `Needs input` count in the sidebar's filter menu count only conversations in this window's [project](conversations.md#what-the-list-shows).
+The badge on the panel's **Conversations** tab shows the same number as the status bar. The **Conversations** sidebar icon's badge and the `Needs input` count in the sidebar's filter menu count only conversations in this window's [project](conversations.md#what-the-list-shows). Each scheduled task on this machine [waiting for your approval](scheduled-tasks-models.md#approve-or-reject-a-models-task) adds one to the icon's badge.
 
 ### Which conversations count
 
@@ -197,6 +197,10 @@ There's one exception when you select a supervisor's badge or label. If the supe
 
 In Restricted Mode, if you use any method in [Open the conversation from a notification](#open-the-conversation-from-a-notification), the conversation opens in your current window when its agent can open conversations there. Otherwise, you see `"<title>" is not open in any VS Code window on this machine.`
 
+## When the list archives or deletes conversations
+
+When the **Conversations** list archives or deletes conversations [on its own](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own), you get one notification in the project's focused VS Code window. The notification includes a **Show Archived** button if any conversations were archived. Turning off `agentTower.notifications.enabled` stops these notifications (see [Turn notifications off](#turn-notifications-off)). [Archive and delete conversations](archive-and-delete.md#get-notified-when-the-list-archives-or-deletes) lists the exact messages for archiving or deleting one conversation or several, and for conversations whose agent refuses the deletion.
+
 ## Turn notifications off
 
 You can turn off all notifications or just one kind. The status bar count stays the same.
@@ -211,7 +215,7 @@ All three settings also control [notifications outside VS Code](#notifications-o
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.notifications.enabled` | `true` | Shows notifications; off turns off both kinds below |
+| `agentTower.notifications.enabled` | `true` | Shows notifications; off turns off both kinds below and notifications about conversations the list archives or deletes on its own |
 | `agentTower.notifications.waiting` | `true` | Notifications for conversations waiting for you |
 | `agentTower.notifications.finished` | `true` | Notifications for conversations that stopped with a reply you have not read |
 | `agentTower.systemNotifications` | `false` | Shows [notifications outside VS Code](#notifications-outside-vs-code) when no VS Code window on this machine has focus |

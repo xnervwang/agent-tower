@@ -216,6 +216,8 @@ test("on a Codex page the hover of a conversation's name, a supervisor's include
   assert.deepEqual([P.relayWords('en', 'Fleet lead', 'codex').tip, P.relayWords('zh', 'Fleet lead', 'codex').tip, P.relayWords('en', 'Fleet lead', 'panel').tip],
     ['Open this conversation', '打开这个对话', "Click to open the supervisor's conversation."]);
   const PAGE = require('./page-text').script();
-  assert.match(PAGE, /p\.name\.title = P\.speakerTip\(lang, s, sup, LOOK\);/);
-  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, LOOK\);/);
+  assert.match(PAGE, /P\.fillSender\(entry\.peer, s, \{ title: senderTitle\(s\), sup: supervises\(s\), lang, langTag: LANG_TAGS\[lang\], look: LOOK \}\);/);
+  assert.match(PAGE, /setPart\(p\.name, 'title', speakerTip\(lang, s, sup, look\)\);/);
+  assert.match(PAGE, /P\.fillRelay\(entry\.sup, sup, \{ name: relayTitle\(sup\), lang, langTag: LANG_TAGS\[lang\], look: LOOK \}\);/);
+  assert.match(PAGE, /const w = relayWords\(lang, name, look\);/);
 });

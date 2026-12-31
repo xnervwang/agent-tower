@@ -1571,6 +1571,99 @@
     const m = /[\p{L}\p{N}]/u.exec(String(name || ''));
     return m ? m[0].toLocaleUpperCase() : '?';
   }
+  /* A part's property or data written only where it changes: the pinned copy's parts are filled again at each step of a
+     scroll, and a write before the pin is measured would have the browser lay it out again each frame. */
+  const setPart = (node, key, value) => { if (node[key] !== value) node[key] = value; };
+  const setData = (node, key, value) => { if (node.dataset[key] !== value) node.dataset[key] = value; };
+  const dropData = (node, key) => { if (key in node.dataset) delete node.dataset[key]; };
+  /* Writes the line over a message from sender `s` into its parts `p` { box, name, tag, mark }, as a message's row has
+     it (chat.js paintSender) and its pinned copy too: the sender's name `title`, what the sender is to this
+     conversation (speakerTag), the letter of its round mark, the label's hover, and on the name what a click on it opens
+     (senderOpens). `sup` says the sender supervises this conversation, `lang` is as relayLanguage() gives it, `langTag`
+     the lang attribute for it and `look` the page's look. */
+  function fillSender(p, s, { title, sup, lang, langTag, look }) {
+    setPart(p.box, 'lang', langTag);
+    setPart(p.name, 'textContent', title || '?');
+    const tag = speakerTag(lang, s, sup);
+    setPart(p.tag, 'textContent', tag);
+    setPart(p.tag, 'hidden', !tag);
+    setPart(p.mark, 'textContent', speakerInitial(title));
+    setPart(p.box, 'title', senderWords(lang === 'en' ? 'en' : 'zh', title, sup).full);
+    setData(p.name, 'source', s.sourceId || '');
+    setData(p.name, 'session', s.sessionId || '');
+    for (const [key, value] of [['kind', s.kind], ['tool', s.toolId], ['job', s.job]]) {
+      if (value) setData(p.name, key, String(value)); else dropData(p.name, key);
+    }
+    /* A message Claude Code's SendMessage brought names its sender but no session to open, so its name is no link. */
+    const link = !!s.sessionId || s.kind === 'subagent' || s.kind === 'job';
+    if (link && p.name.getAttribute('href') !== '#') p.name.setAttribute('href', '#');
+    else if (!link && p.name.getAttribute('href') !== null) p.name.removeAttribute('href');
+    setPart(p.name, 'title', speakerTip(lang, s, sup, look));
+  }
+  /* What a click on a sender's name opens, from the name's data (fillSender): a subagent's card, a `claude --bg`
+     session's row on the agent map (its `job`), or the sender's conversation, as a message to the panel; null for a
+     sender with nothing to open. */
+  function senderOpens(d) {
+    if (d.kind === 'subagent') return { show: 'subagent' };
+    if (d.kind === 'job') return { show: 'job', job: d.job || '' };
+    return d.session ? { post: { type: 'openConversation', sourceId: d.source || '', sessionId: d.session } } : null;
+  }
+  /* Writes the small words beside a message supervisor `sup` sent into this conversation (relayWords) into their parts
+     `r` { box, pre, name, post }, under its row's box (chat.js paintSupervisor) and under its pinned copy: `name` is the
+     supervisor's title as the page names it, the other options as for fillSender(). */
+  function fillRelay(r, sup, { name, lang, langTag, look }) {
+    const w = relayWords(lang, name, look);
+    setPart(r.box, 'lang', langTag);
+    setPart(r.pre, 'textContent', w.pre);
+    setPart(r.name, 'textContent', w.name);
+    setPart(r.post, 'textContent', w.post);
+    setPart(r.name, 'hidden', !w.name);
+    setData(r.name, 'source', sup.sourceId || '');
+    setData(r.name, 'session', String(sup.sessionId || ''));
+    setData(r.name, 'title', sup.title || '');
+    setPart(r.name, 'title', w.tip);
+  }
+  /* What a click on a supervisor's name beside its message opens: the supervisor's conversation, as a message to the
+     panel; null for none. */
+  const relayOpens = (d) => (d.session ? { type: 'openSupervisor', sourceId: d.source || '', sessionId: d.session, title: d.title || '' } : null);
+  /* The parts of what the pinned copy of a message says of who sent it, made with `make(tag, cls)`: `from`, the line
+     over the words of one someone other than you sent, with the sender's round mark, its name and what it is to this
+     conversation (`sender`, for fillSender()) and the message's time; and `relay`, the words under the copy of one a
+     supervisor passed on for you (`supervisor`, for fillRelay()). Both start hidden. */
+  function pinSenderParts(make) {
+    const from = make('div', 'pin-from');
+    const mark = make('span', 'peer-mark');
+    mark.setAttribute('aria-hidden', 'true');
+    const box = make('span', 'peer-from'), name = make('a', 'peer-name'), tag = make('span', 'peer-tag');
+    box.append(name, tag);
+    const time = make('span', 'time');
+    from.append(mark, box, time);
+    from.hidden = true;
+    const relay = make('div', 'relay-by');
+    const pre = make('span', 'relay-pre'), rname = make('a', 'relay-name'), post = make('span', 'relay-post');
+    rname.setAttribute('href', '#');
+    relay.append(pre, rname, post);
+    relay.hidden = true;
+    return { from, time, sender: { box, name, tag, mark }, relay, supervisor: { box: relay, pre, name: rname, post } };
+  }
+  /* Fills the parts `parts` (pinSenderParts) for the pinned copy of message `item`, as the message's row says who sent
+     it: the sender's line over the words of one from someone other than you, its time `time`, and the supervisor's
+     words under one a supervisor passed on for you; neither over your own. `speaker(sender)` gives the page's
+     { s, title, sup } for the item's sender (chat.js speakerOf, senderTitle, supervises), `relayName(supervisor)` the
+     supervisor's title; `lang`, `langTag` and `look` are as for fillSender(). Returns the sender as the page names it,
+     whose colours the copy takes, or null. */
+  function pinSender(parts, item, { speaker, relayName, time, lang, langTag, look }) {
+    const who = item && item.sender ? speaker(item.sender) : null;
+    setPart(parts.from, 'hidden', !who);
+    if (who) {
+      fillSender(parts.sender, who.s, { title: who.title, sup: who.sup, lang, langTag, look });
+      setPart(parts.time, 'textContent', time);
+    }
+    const sup = item && item.supervisor;
+    setPart(parts.relay, 'hidden', !sup);
+    if (sup) fillRelay(parts.supervisor, sup, { name: relayName(sup), lang, langTag, look });
+    return who ? who.s : null;
+  }
 
   /* The lines of a permission request, as Claude Code lays one out: the question naming the tool, the call on a line
      of its own (a command in monospace), the command's description, and any other detail. Under a command, the call's
@@ -3679,6 +3772,8 @@
     figurePart,
     figuresInto,
     fileTurn,
+    fillRelay,
+    fillSender,
     findingPath,
     findingsInto,
     findingsView,
@@ -3747,6 +3842,8 @@
     pinIndex,
     pinPlace,
     pinRect,
+    pinSender,
+    pinSenderParts,
     pinTakes,
     planBarCalls,
     planFeedback,
@@ -3761,6 +3858,7 @@
     readFindings,
     readingRow,
     relayLanguage,
+    relayOpens,
     relayWords,
     remarkPicks,
     remarkShape,
@@ -3775,6 +3873,7 @@
     runWords,
     sendWaits,
     senderName,
+    senderOpens,
     senderWords,
     shiftedId,
     sideChanged,
@@ -10249,17 +10348,16 @@
       entry.sup = { box, pre, name, post };
     }
     const lang = relayLang();
-    const w = P.relayWords(lang, P.senderName(sup, titleBy) || sup.title, LOOK);
-    const r = entry.sup;
-    r.box.lang = LANG_TAGS[lang];
-    r.pre.textContent = w.pre;
-    r.name.textContent = w.name;
-    r.post.textContent = w.post;
-    r.name.hidden = !w.name;
-    r.name.dataset.source = sup.sourceId || '';
-    r.name.dataset.session = sup.sessionId;
-    r.name.dataset.title = sup.title || '';
-    r.name.title = w.tip;
+    P.fillRelay(entry.sup, sup, { name: relayTitle(sup), lang, langTag: LANG_TAGS[lang], look: LOOK });
+  }
+  /* The title a supervisor that passed a message on is named by beside it. */
+  function relayTitle(sup) {
+    return P.senderName(sup, titleBy) || sup.title;
+  }
+  /* Opens what supervisor's name `name` beside its message names (P.relayOpens): in the log and over the pin. */
+  function openRelay(name) {
+    const m = P.relayOpens(name.dataset);
+    if (m) api.postMessage(m);
   }
   function paintSupervisors() {
     for (const entry of nodes.values()) if (entry.sup || (entry.item && entry.item.supervisor)) paintSupervisor(entry);
@@ -10342,24 +10440,17 @@
       entry.peer = { box, name, tag, mark };
     }
     const lang = relayLang();
-    const sup = supervises(s);
-    const title = senderTitle(s);
-    const p = entry.peer;
-    p.box.lang = LANG_TAGS[lang];
-    p.name.textContent = title || '?';
-    p.tag.textContent = P.speakerTag(lang, s, sup);
-    p.tag.hidden = !p.tag.textContent;
-    p.mark.textContent = P.speakerInitial(title);
-    p.box.title = P.senderWords(lang === 'en' ? 'en' : 'zh', title, sup).full;
-    p.name.dataset.source = s.sourceId || '';
-    p.name.dataset.session = s.sessionId || '';
-    if (s.kind) p.name.dataset.kind = s.kind; else delete p.name.dataset.kind;
-    if (s.toolId) p.name.dataset.tool = s.toolId; else delete p.name.dataset.tool;
-    if (s.job) p.name.dataset.job = s.job; else delete p.name.dataset.job;
-    /* A message Claude Code's SendMessage brought names its sender but no session to open, so its name is no link. */
-    if (s.sessionId || s.kind === 'subagent' || s.kind === 'job') p.name.setAttribute('href', '#'); else p.name.removeAttribute('href');
-    p.name.title = P.speakerTip(lang, s, sup, LOOK);
+    P.fillSender(entry.peer, s, { title: senderTitle(s), sup: supervises(s), lang, langTag: LANG_TAGS[lang], look: LOOK });
     markSender(entry.el, s);
+  }
+  /* Opens what sender's name `name` names (P.senderOpens), in the log and over the pin alike: a subagent's card, a
+     `claude --bg` session's row on the agent map, or the sender's conversation. */
+  function openSender(name) {
+    const to = P.senderOpens(name.dataset);
+    if (!to) return;
+    if (to.show === 'subagent') showSubagent(name);
+    else if (to.show === 'job') showJob(to.job);
+    else api.postMessage(to.post);
   }
   /* A sender's title (P.senderName); a message Claude Code's SendMessage brought may name none. */
   const senderTitle = (s) => P.senderName(s, titleBy) || (s && !s.sessionId ? 'another Claude Code session' : '');
@@ -10370,6 +10461,11 @@
     const sid = String(s.sessionId).toLowerCase();
     const job = listOf(agentMap.sessions).find((x) => x && typeof x.sessionId === 'string' && x.sessionId.toLowerCase() === sid);
     return job ? { kind: 'job', sourceId: '', sessionId: '', title: String(job.title || job.id), job: String(job.id) } : s;
+  }
+  /* Sender `sender` as a message's row names and colours it, for its pinned copy (P.pinSender). */
+  function pinSpeaker(sender) {
+    const s = speakerOf(sender);
+    return s ? { s, title: senderTitle(s), sup: supervises(s) } : null;
   }
   /* The card of the subagent whose message `name` (a sender's name, chat.js paintSender) heads: the call that started
      it, by its id where the message names it, else the latest call or subagent card of its title; shown and lit as the
@@ -13372,13 +13468,30 @@
   pinMore.hidden = true;
   pinMore.append(icon('chevron-down'));
   let pinOpen = false;
-  pinEl.append(pinTime, pinText, pinMore);
+  /* Who sent the pinned message, as its row says it (P.pinSenderParts): over the words of one someone other than you
+     sent, the line its row has over them, and under one a supervisor passed on for you, the words its row has under its
+     box. A click on a name there opens what the row's name opens, not the message. */
+  const pinWho = P.pinSenderParts(el);
+  pinEl.append(pinWho.from, pinTime, pinText, pinMore, pinWho.relay);
   pinMore.addEventListener('click', (e) => {
     e.stopPropagation();
     pinOpen = !pinOpen;
     updatePin();
   });
   pinMore.addEventListener('keydown', (e) => e.stopPropagation());
+  pinWho.sender.name.addEventListener('click', (e) => {
+    if (pinWho.sender.name.getAttribute('href') === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openSender(pinWho.sender.name);
+  });
+  pinWho.supervisor.name.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openRelay(pinWho.supervisor.name);
+  });
+  /* Enter on a name opens it as a click does, rather than going to the message. */
+  for (const name of [pinWho.sender.name, pinWho.supervisor.name]) name.addEventListener('keydown', (e) => e.stopPropagation());
   log.after(pinEl);
   let pinFrame = 0;
   let pinnedId = '';
@@ -13436,9 +13549,13 @@
       if (pinText.dataset.time !== at) pinText.dataset.time = at;
       pinEl.classList.toggle('open', pinOpen && e.item.id === pinnedId);
       pinEl.classList.toggle('supervisor', !!e.item.supervisor);
+      pinEl.classList.toggle('relay', !!e.item.supervisor);
       pinEl.classList.toggle('peer', !!e.item.sender);
-      if (e.item.sender) markSender(pinEl, e.item.sender);
-      else { pinEl.classList.remove('peer-sup'); delete pinEl.dataset.peerColor; }
+      /* The sender as its row names it (speakerOf), whose colours the copy takes as the row's mark does. */
+      const lang = relayLang();
+      const s = P.pinSender(pinWho, e.item, { speaker: pinSpeaker, relayName: relayTitle, time: at, lang, langTag: LANG_TAGS[lang], look: LOOK });
+      if (s) markSender(pinEl, s);
+      else { pinEl.classList.remove('peer-sup'); delete pinEl.dataset.peerColor; delete pinEl.dataset.peerSlot; }
     };
     /* On a Codex page, the room the pin needs: its height with the message it would show (one line or two, so measured
        with that text in it), its 8px from the top, and a line of that message's turn below it; with less, only the
@@ -20568,9 +20685,7 @@
     const peer = target.closest('a.peer-name');
     if (peer) {
       e.preventDefault();
-      if (peer.dataset.kind === 'subagent') showSubagent(peer);
-      else if (peer.dataset.kind === 'job') showJob(peer.dataset.job || '');
-      else if (peer.dataset.session) api.postMessage({ type: 'openConversation', sourceId: peer.dataset.source || '', sessionId: peer.dataset.session });
+      openSender(peer);
       return;
     }
     /* On a Codex page a notice opened folds again at a click on its text, unless the click
@@ -20583,7 +20698,7 @@
     const relay = target.closest('a.relay-name');
     if (relay) {
       e.preventDefault();
-      if (relay.dataset.session) api.postMessage({ type: 'openSupervisor', sourceId: relay.dataset.source || '', sessionId: relay.dataset.session, title: relay.dataset.title || '' });
+      openRelay(relay);
       return;
     }
     /* A file your words name with an @ opens in the editor, as the Claude Code panel's chip opens it. */

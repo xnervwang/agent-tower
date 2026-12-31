@@ -508,7 +508,9 @@ function row(m, r) {
   const decide = r.can.approve || r.can.reject ? `<div class="l3 decide">${['approve', 'reject'].filter((a) => r.can[a])
     .map((a) => `<button class="${a === 'approve' ? 'primary' : ''}" data-act="${a}" data-id="${esc(r.id)}">${DECIDE[a]}</button>`).join('')}</div>` : '';
   const runs = r.open ? (r.runs.length ? `<ol class="runs">${r.runs.map((x) => runHtml(x, r.id)).join('')}</ol>` : '<p class="runs none">No runs yet.</p>') : '';
-  return `<li class="task${r.attention ? ' attention' : ''}${r.unseen ? ' unseen' : ''}" data-task="${esc(r.id)}">`
+  /* The task the window asks the page to scroll to (window.js showTasks), marked until the page says it did. */
+  const reveal = m.reveal && m.reveal.id === r.id && typeof m.reveal.token === 'string' ? ` data-reveal="${esc(m.reveal.token)}"` : '';
+  return `<li class="task${r.attention ? ' attention' : ''}${r.unseen ? ' unseen' : ''}" data-task="${esc(r.id)}"${reveal}>`
     + `<div class="l1"><button class="twist${r.open ? ' open' : ''}" data-toggle="${esc(r.id)}" aria-expanded="${r.open}" title="${r.open ? 'Hide' : 'Show'} the latest runs">${icon('arrow')}</button>`
     + `${r.number ? `<span class="num" title="Task #${r.number}">#${r.number}</span>` : ''}<span class="name" title="${esc(r.name)}">${esc(r.name)}</span>${unseen}<span class="acts">${acts}</span></div>`
     + `<div class="l2">${target}${next ? '<span class="sep">·</span>' : ''}${next}</div>${freq}`
@@ -630,7 +632,18 @@ const vscode = acquireVsCodeApi();
 const FOCUS_KEYS = [['data-fold'], ['data-toggle'], ['data-open'], ['data-run', 'data-id'], ['data-log', 'data-id'], ['data-act', 'data-id']];
 const focusOf = () => { const a = document.activeElement, b = document.getElementById('body'); if (!a || !b || a === b || !b.contains(a)) return null; for (const ks of FOCUS_KEYS) if (a.hasAttribute(ks[0])) return [a.tagName.toLowerCase(), ks, ks.map((k) => a.getAttribute(k))]; return null; };
 const refocus = (f) => { if (!f) return; for (const n of document.getElementById('body').querySelectorAll(f[0] + '[' + f[1][0] + ']')) if (f[1].every((k, i) => n.getAttribute(k) === f[2][i])) { n.focus({ preventScroll: true }); return; } };
-const apply = (html) => { const f = focusOf(); document.getElementById('body').innerHTML = html; refocus(f); };
+/* A task the window marked to be scrolled to (data-reveal) is brought into view once for each mark, and the window is
+   told, so that it stops marking it. */
+let revealed = '';
+const toReveal = () => {
+  const el = document.querySelector('#body [data-reveal]');
+  if (!el || el.dataset.reveal === revealed) return;
+  revealed = el.dataset.reveal;
+  el.scrollIntoView({ block: 'center' });
+  vscode.postMessage({ type: 'revealed', token: revealed });
+};
+const apply = (html) => { const f = focusOf(); document.getElementById('body').innerHTML = html; refocus(f); toReveal(); };
+toReveal();
 /* A body that arrives while a press on it is under way waits until the press ends, as a button or link replaced
    between its press and its release gets no click; it is drawn after the click, the last one to arrive. */
 let held = null, pressing = false;
