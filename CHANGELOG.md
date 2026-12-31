@@ -6,6 +6,10 @@
 
 - When conversations in the **Conversations** view are archived or deleted on their own, the focused window of the project [shows one notification](docs/archive-and-delete.md#get-notified-when-the-list-archives-or-deletes) with the counts and the first few titles. If any conversations were archived, select **Show Archived** to go to **Archived sessions**. If any were deleted, the notification says they're gone for good.
 
+### Changes
+
+- When you open or start an Antigravity conversation with `agy` older than 1.5.15, Agent Tower now warns that `agy` deletes all but your 500 most recent saved conversations at startup. For 1.5.15 through 1.5.19, it warns instead that the Antigravity app's conversations appear in Agent Tower but fail with `trajectory not found` when you send a message. The warning appears once per affected version and has a [**How to Update**](docs/antigravity-setup.md#update-antigravity-cli) button. There's no warning for 1.5.20 or later or if Agent Tower can't read the version.
+
 ### Fixes
 
 - You can now open a scheduled task that needs your approval from a notification in the focused VS Code window, even if the conversation that asked for it runs in the background with no tab open. The **Agent Tower - Conversations** and **Scheduled tasks** badges count waiting tasks, and a supervisor's list shows the count for each conversation that asked for one. Previously, only **Scheduled tasks** and the requesting conversation's chat card showed the task, so it could go unnoticed and never run.
