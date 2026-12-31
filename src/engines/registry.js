@@ -313,7 +313,7 @@ const ENGINES_GIVEN = [
     acp: true,
     signIn: true,
     renames: false,
-    /* With `agy conversations clean <id> --yes`, which deletes a conversation agy saved in ~/.gemini/antigravity-cli and
+    /* With `agy conversations clean --yes <id>`, which deletes a conversation agy saved in ~/.gemini/antigravity-cli and
        its subagents, and is there from agy 1.5.19 on (Antigravity's CLI changelog, 1.5.19). ACP offers no delete. */
     deletes: true,
     deletesFrom: '1.5.19',
