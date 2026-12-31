@@ -169,7 +169,7 @@
       zh: ['agy 1.5.19 起，Delete... 能删除 Antigravity 对话。'],
       'zh-tw': ['agy 1.5.19 起，Delete... 能刪除 Antigravity 對話。'] }),
     tip('antigravity-usage', 'antigravity.md#account-and-usage', ['antigravityOffered'], {
-      en: ['From agy 1.5.22, Account & usage shows your Antigravity quota.'],
+      en: ['Account & usage shows Antigravity\'s quota from agy 1.5.22.'],
       zh: ['agy 1.5.22 起，Account & usage 列出 Antigravity 的剩余额度。'],
       'zh-tw': ['agy 1.5.22 起，Account & usage 列出 Antigravity 的剩餘額度。'] }),
     tip('all-runs', 'scheduled-tasks-manage.md#see-all-of-a-tasks-runs', ['scheduledTasks'], {
