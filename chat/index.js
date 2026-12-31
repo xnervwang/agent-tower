@@ -1028,8 +1028,11 @@ function start(context, log, gate, channel, core) {
   subs.push(claudePlan);
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* Antigravity's work plan plugin (src/host/antigravity-work-plan.js): installed at activation, turned off in the token
-     mode's Interface features. */
-  const antigravityPlan = createAntigravityWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
+     mode's Interface features; agy is asked whether it keeps the plugin off for a review of its hooks through the
+     Antigravity engine, once the engines are made. */
+  const antigravityPlan = createAntigravityWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
+    engine: () => (backend && typeof backend.engine === 'function' ? backend.engine('antigravity') : null),
+    engines: () => (backend && typeof backend.engines === 'function' ? backend.engines() : []) });
   subs.push(antigravityPlan);
   antigravityPlan.start().catch((e) => log(`Antigravity work plan: ${(e && e.message) || e}`));
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
@@ -4981,12 +4984,13 @@ function start(context, log, gate, channel, core) {
         setModel: (id, args) => modelChanges.setModel(id, args),
         records: titleRecords,
         /* Claude Code's plugin runs its hooks on Node, so its plans have no row above them. Codex's plugin has its own
-           row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice). */
+           row: the install, the hooks to trust (src/host/codex-work-plan.js planNotice); Antigravity's has one while agy
+           keeps the plugin off for a review of its hooks (src/host/antigravity-work-plan.js planNotice). */
         onDidChangeHost: hostChanged.event,
         /* What the conversation host's state file says of each Claude Code and Codex conversation it runs, for the rows
            no page of this window shows, as for the OpenCode source. */
         hosted: async (engine) => hostStates(engine),
-        planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : null),
+        planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine === 'antigravity' ? antigravityPlan.planNotice() : null),
         /* Claude Code's, Codex's and Antigravity's plugins keep a brief while the token mode gives them the plan and the
            brief. */
         brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,
@@ -5004,7 +5008,7 @@ function start(context, log, gate, channel, core) {
           return { dispose() { for (const d of both) d.dispose(); } };
         },
         onDidChangePlanNotice: (fn) => {
-          const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
+          const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn), antigravityPlan.onDidChange(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };
         },
         /* While another extension's copy of the work plan plugin keeps the plans, they are read from its folder. */

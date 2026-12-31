@@ -30,6 +30,22 @@ Run `agy plugin disable agent-work-plan` to turn the plugin off without removing
 
 Agent Tower disables the plugin in Interface features mode and enables it again when you pick another token mode. If you turned the plugin off with `agy plugin disable`, it stays off, even when you change the token mode. Unless `agy` loads the plugin, Antigravity conversations have no work plan and cannot be [supervisors](supervisor.md).
 
+## Review the work plan plugin
+
+If `agy` 1.6.2 or later lists `agent-work-plan` as off even though your [token mode](token-costs.md#choose-a-token-mode) and Antigravity settings allow it, Agent Tower treats the plugin as waiting for review. You see `Work plan plugin off in Antigravity` above the plan in each Antigravity conversation. Point to the row for review steps. Clicking it does nothing.
+
+Agent Tower installs `agent-work-plan` by copying it to `~/.gemini/config/plugins/agent-work-plan`. You approve its hooks yourself. In `agy` 1.6.2 or later, `/plugin` shows a plugin's hooks and the commands they run before you install or enable it, and a plugin marked `needs review` stays off until you do.
+
+Once per VS Code window, Agent Tower shows the warning `Antigravity is keeping the work plan plugin off. Until agy loads it, Antigravity conversations have no work plan and cannot be supervisors. Review the hook commands for agent-work-plan in agy's /plugin menu or in the Antigravity app.`
+
+1. Choose **Open Antigravity CLI** in the warning or run `agy` in a terminal.
+2. Type `/plugin`, open the **Installed** tab and select `agent-work-plan`.
+3. Press `Space` and read the commands its hooks run. Press `y` to confirm.
+
+In the Antigravity app, open **Plugins**, then **Installed**. Choose **Enable** from the **⋮** menu beside `agent-work-plan`. Read the commands for the local shell hooks in the dialog and confirm.
+
+**Open Antigravity CLI** runs `agy` in a VS Code terminal with the program, arguments and environment variables from the first channel in `agentTower.chat.antigravity.channels`. To see whether the plugin is on, Agent Tower runs `agy plugin list --json` on that channel after it installs or updates the plugin, when it first shows an Antigravity conversation's plan, when that terminal closes, and once a minute while the plugin waits for review. The row goes away when `agy` lists the plugin as enabled.
+
 ## Supervisors and skills
 
 In a trusted workspace with the work plan on, you can [make an Antigravity conversation a supervisor](supervisor.md#make-a-conversation-a-supervisor) if `agy` has loaded Agent Tower's copy of the work plan plugin. The supervisor uses `run_command` to make its requests with the plugin's `steward-relay.js` and to read a conversation's state, open plan rows and latest reply with `steward-peek.js`. Like a Claude Code supervisor, it can make every request listed under [Ask a supervisor to act](supervisor.md#ask-a-supervisor-to-act).

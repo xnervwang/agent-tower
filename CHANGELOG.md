@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.29.3 - 2026-12-31
+
+### Fixes
+
+- With `agy` 1.6.7 or later, deleting an Antigravity conversation just after its tab closes now works: if `agy` skips the conversation because it is still marked `active`, Agent Tower waits up to 15 seconds for the mark to clear and tries once more. Previously, **Delete...** in **Conversations** or **Delete Now** on a temporary conversation's notification could leave the conversation in place, with the error shown for a conversation open in another process. See [**Delete an Antigravity conversation**](docs/antigravity.md#delete-an-antigravity-conversation).
+- When `agy` 1.6.2 or later holds the work plan plugin until you review its hooks, Antigravity conversations now show a row above the plan saying so. Point to the row for the review steps, or choose **Open Antigravity CLI** in the warning each VS Code window shows once. Previously, nothing said why Antigravity conversations had no work plan and could not be supervisors. See [**Review the work plan plugin**](docs/antigravity-work-plan.md#review-the-work-plan-plugin).
+
 ## 2.29.2 - 2026-12-31
 
 ### Changes

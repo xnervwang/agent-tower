@@ -73,3 +73,24 @@ test('the host reads the settings the window wrote, and looks at the plugin agai
   t = 1500;
   assert.deepEqual([cached, on.loaded()], [false, true]);
 });
+
+test('while agy keeps the plugin off for a review of its hooks, neither the window nor the host gives Antigravity supervise; reviewed, both do', async () => {
+  const user = tmp(), storage = tmp();
+  const { vscode } = fake.create();
+  const home = plugin.homeIn({}, user);
+  /* A made-up engine as a window sees it, answering what `agy plugin list --json` says of the plugin. */
+  const agy = { enabled: false, pluginReview: async () => ({ applies: true, version: '1.6.2', listed: true, enabled: agy.enabled, path: plugin.pluginDir(home), command: 'agy plugin list --json', failed: '' }) };
+  const plan = createAntigravityWorkPlan({ vscode, storage, find: PY, userHome: user, platform: 'linux', machine: 'm1', everyMs: 0, engine: () => agy });
+  const host = () => {
+    const checks = createChecks(hostApi(), { engines: ['antigravity'], antigravityHome: () => home });
+    try { return checks.registry.get('antigravity').features.includes('supervise'); } finally { checks.dispose(); }
+  };
+  try {
+    await plan.start();
+    await plan.checkReview();
+    const held = [plan.planOn(true), host()];
+    agy.enabled = true;
+    await plan.checkReview();
+    assert.deepEqual({ held, reviewed: [plan.planOn(true), host()] }, { held: [false, false], reviewed: [true, true] });
+  } finally { plan.dispose(); }
+});

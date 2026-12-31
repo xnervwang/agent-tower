@@ -1,6 +1,6 @@
 {
   "id": "antigravity-delete",
-  "what": "Antigravity conversations deleted with agy conversations clean from agy 1.5.19 on: Delete... on a row asks first and deletes it, and the New bar's hourglass starts a temporary Antigravity conversation that Delete Now deletes; with an older agy Delete... asks nothing, deletes nothing and says why, the hourglass is off and says why, and an archived row's hover says it is not deleted automatically and why",
+  "what": "Antigravity conversations deleted with agy conversations clean from agy 1.5.19 on: Delete... on a row asks first and deletes it, and the New bar's hourglass starts a temporary Antigravity conversation that Delete Now deletes; with an older agy Delete... asks nothing, deletes nothing and says why, the hourglass is off and says why, and an archived row's hover says it is not deleted automatically and why; with agy 1.6.7, which leaves a conversation its summary database still marks active, Delete... right after a conversation's tab closed waits for agy to let go of it and deletes it",
   "steps": [
     "antigravity-delete"
   ],
