@@ -263,8 +263,21 @@ module.exports = async ({ eq, tmp }) => {
     m.d.always = { outcome: 'skipped', reason: 'target-gone: its conversation was archived' };
     await m.clock.advance(1 * MIN);
     const st = m.store.state(id);
-    eq([wakes(m, id), st.status, st.pausedReason, st.wakePending], [['given-up', 'given-up'], 'paused', 'target-gone', undefined], 'a conversation gone gives up every wake of the task and pauses it');
+    eq([wakes(m, id), st.status, st.pausedReason, st.wakePending], [['given-up', 'given-up'], 'active', null, undefined], 'a conversation gone gives up every wake of the task, which keeps running');
     eq(m.told.filter((d) => d.wake && d.wake.state === 'given-up').length, 1, 'the host hears of it once');
+    m.sched.stop();
+  }
+  {
+    /* Whether the conversation is there is looked at as a wake is about to go, not before the command runs. */
+    const m = make({ gone: true });
+    m.sched.start();
+    const { id } = m.sched.create({ task: cmd() });
+    await runOnce(m, result(2));
+    const st = m.store.state(id);
+    eq([m.cmds.runs.length, m.d.calls.length, wakes(m, id), recs(m, id)[0].wake.reason.split(':')[0], st.status, st.pausedReason],
+      [1, 0, ['given-up'], 'target-gone', 'active', null], 'a command whose conversation targetGone() says is gone runs, and its result is given up unsent, the task running on');
+    await runOnce(m, result(3));
+    eq([m.cmds.runs.length, wakes(m, id), m.store.state(id).status], [2, ['given-up', 'given-up'], 'active'], 'and at its next time it runs again');
     m.sched.stop();
   }
   {
