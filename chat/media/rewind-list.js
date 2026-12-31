@@ -14,6 +14,11 @@
  * cl-dialog-box classes of claude-extras.css, the cl-rewind ones for the list), for a page without that part: chat.js
  * makes one for an OpenCode page. The page loads it as window.RewindList, before claude-extras.js, which takes it as
  * it starts, and after claude-signs.js, whose cross the dialog's close button draws.
+ *
+ * When the page's view begins after the conversation's start (its log offers Show older messages), the list ends with
+ * Show older messages too, as the panel's does: it reads your messages before the view's from the host a page at a
+ * time, without changing the view, and adds them under the others; picking one of them goes back to before it as
+ * picking any other does.
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
@@ -44,6 +49,15 @@
     return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
   }
 
+  /* Show older messages as the panel's list words it, before and while it reads, and the line under it once it has
+     read: none were there, or the read failed. */
+  const OLDER = 'Show older messages';
+  const LOADING = 'Loading older messages\u2026';
+  const NO_OLDER = 'No older messages to rewind to';
+  const OLDER_FAILED = 'Couldn\u2019t load older messages. Try again.';
+  /* How many lists have been drawn, which numbers each one, so that a box drawn again takes its keys for the last. */
+  let draws = 0;
+
   /*
    * Fills `content`, the content of dialog box `box`, with the list of `list` (typedMessages(), oldest first), or says
    * there is nothing to go back to. `el(tag, cls, text)` makes its parts; `time` is the host's time, which each
@@ -51,49 +65,145 @@
    * on the box, as the panel's new look keeps it there: the latest message is the current one, on the list's hover
    * fill, the arrows pressed on the box move the current one and Enter picks it, and the pointer makes the row under it
    * current. With the focus on a row, which a click gives it, the arrows move the focus from row to row.
+   *
+   * With `older` ({ read(from) }), your messages before the view's are there to read, and Show older messages follows
+   * the list, as the panel has it: pressed, it says Loading older messages… and reads a page at a time (`read`
+   * resolves to { prompts, from }, `prompts` the messages of a page as `list` has them, `from` what the next read
+   * goes on from, null at the conversation's start; `from` null for the first page) until a page has one of them or
+   * none are left, then adds them under the others. The current row moves to the first of them unless it moved while they were
+   * read; once none are left the button goes, saying "No older messages to rewind to" when this read found none, and a
+   * read that fails says "Couldn't load older messages. Try again." and leaves the button to try again. The arrows
+   * pressed on the button move the current row as on the box.
+   *
+   * Returns the list drawn ({ current() }, the message of the current row, null with none). Drawn again in the same
+   * box with it as `previous`, as the panel's list follows the conversation's messages, the list is the one of `list`
+   * alone, its read of the older messages begun again, and the current row is the same message (the same words sent
+   * at the same time), or the oldest left when that one is no longer listed; the focus that was inside the list goes
+   * to the box, and the keys the box takes go to the list drawn last.
    */
-  function draw({ el, content, box, list, time, ids, pick }) {
+  function draw({ el, content, box, list, time, ids, pick, older = null, previous = null }) {
     const doc = content.ownerDocument || document;
-    if (!list.length) { content.replaceChildren(el('p', 'cl-dialog-message', EMPTY)); return; }
+    const token = String(++draws);
+    box.dataset.rewindDraw = token;
+    const kept = previous && typeof previous.current === 'function' ? previous.current() : null;
+    const focused = !!previous && content.contains(doc.activeElement);
+    const read = older && typeof older.read === 'function' ? older.read : null;
+    if (!list.length && !read) {
+      content.replaceChildren(el('p', 'cl-dialog-message', EMPTY));
+      if (focused) box.focus();
+      return { current: () => null };
+    }
     const ul = el('div', 'cl-rewind-list');
     ul.setAttribute('role', 'listbox');
     ul.setAttribute('aria-label', 'Messages');
-    for (const m of list.slice().reverse()) {
-      const row = el('button', 'cl-rewind-row');
-      row.type = 'button';
-      row.addEventListener('click', () => pick(m.id));
-      row.setAttribute('role', 'option');
-      row.dataset.itemId = m.id;
-      row.append(el('span', 'cl-rewind-text', String(m.text || '').trim()), el('span', 'cl-rewind-ago', agoText(time - Number(m.at || 0))));
-      ul.append(row);
-    }
-    ul.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-      e.preventDefault();
-      const rows = [...ul.querySelectorAll('.cl-rewind-row')];
-      const i = rows.indexOf(doc.activeElement);
-      const next = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
-      if (next) next.focus();
-    });
-    content.replaceChildren(ul);
-    const rows = [...ul.querySelectorAll('.cl-rewind-row')];
+    const rows = [];
+    /* The message of each row. */
+    const msgs = [];
+    const listed = new Set();
     let now = 0;
     const mark = (i) => {
+      if (!rows.length) return;
       now = Math.max(0, Math.min(rows.length - 1, i));
       rows.forEach((r, j) => r.classList.toggle('cl-current', j === now));
       ul.setAttribute('aria-activedescendant', rows[now].id);
       if (typeof rows[now].scrollIntoView === 'function') rows[now].scrollIntoView({ block: 'nearest' });
     };
-    rows.forEach((r, j) => {
-      r.id = `${ids}-${j}`;
-      r.addEventListener('mousemove', () => { if (now !== j) mark(j); });
+    /* Rows for `these`, newest first, after those listed already. */
+    const add = (these) => {
+      for (const m of these) {
+        if (listed.has(m.id)) continue;
+        listed.add(m.id);
+        const row = el('button', 'cl-rewind-row');
+        row.type = 'button';
+        row.addEventListener('click', () => pick(m.id));
+        row.setAttribute('role', 'option');
+        row.dataset.itemId = m.id;
+        row.append(el('span', 'cl-rewind-text', String(m.text || '').trim()), el('span', 'cl-rewind-ago', agoText(time - Number(m.at || 0))));
+        const j = rows.length;
+        row.id = `${ids}-${j}`;
+        row.addEventListener('mousemove', () => { if (now !== j) mark(j); });
+        rows.push(row);
+        msgs.push(m);
+        ul.append(row);
+      }
+    };
+    ul.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const i = rows.indexOf(doc.activeElement);
+      const next = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+      if (next) next.focus();
     });
-    mark(0);
+    add(list.slice().reverse());
+    const empty = el('p', 'cl-dialog-message', EMPTY);
+    const parts = [rows.length ? ul : empty];
+
+    let btn = null;
+    if (read) {
+      const wrap = el('div', 'cl-rewind-older');
+      btn = el('button', 'earlier-btn cl-rewind-older-btn', OLDER);
+      btn.type = 'button';
+      const note = el('p', 'cl-rewind-note');
+      note.setAttribute('role', 'status');
+      note.hidden = true;
+      wrap.append(btn, note);
+      parts.push(wrap);
+      /* What the next read goes on from: undefined before the first, null once none are left. */
+      let from;
+      let busy = false;
+      const say = (text) => { note.textContent = text; note.hidden = !text; };
+      const open = () => !!doc.body && doc.body.contains(box) && content.contains(wrap);
+      btn.addEventListener('click', async () => {
+        if (busy) return;
+        busy = true;
+        btn.textContent = LOADING;
+        btn.setAttribute('aria-disabled', 'true');
+        say('');
+        const was = now;
+        const had = rows.length;
+        let at = from === undefined ? null : from;
+        let got = [];
+        let failed = false;
+        try {
+          do {
+            const r = (await read(at)) || {};
+            at = r.from || null;
+            got = typedMessages(r.prompts).filter((m) => !listed.has(m.id));
+            from = at;
+          } while (!got.length && at && open());
+        } catch (_) { failed = true; }
+        busy = false;
+        if (!open()) return;
+        btn.textContent = OLDER;
+        btn.removeAttribute('aria-disabled');
+        if (failed) { say(OLDER_FAILED); return; }
+        if (got.length) {
+          add(got.slice().reverse());
+          if (!had) content.replaceChildren(ul, wrap);
+          if (now === was) mark(had);
+        } else say(NO_OLDER);
+        if (from === null) {
+          const lost = doc.activeElement === btn;
+          btn.remove();
+          if (lost) box.focus();
+        }
+      });
+    }
+
+    content.replaceChildren(...parts);
+    if (kept) {
+      const again = msgs.findIndex((m) => String(m.text || '') === String(kept.text || '') && Number(m.at || 0) === Number(kept.at || 0));
+      mark(again >= 0 ? again : rows.length - 1);
+    } else mark(0);
+    if (focused) box.focus();
     box.addEventListener('keydown', (e) => {
-      if (e.target !== box || !box.contains(ul)) return;
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(now + (e.key === 'ArrowDown' ? 1 : -1)); }
+      if (box.dataset.rewindDraw !== token || !rows.length || !box.contains(ul)) return;
+      const arrow = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+      if (e.target !== box && !(arrow && btn && e.target === btn)) return;
+      if (arrow) { e.preventDefault(); mark(now + (e.key === 'ArrowDown' ? 1 : -1)); }
       else if (e.key === 'Enter') { e.preventDefault(); rows[now].click(); }
     });
+    return { current: () => (rows.length ? { id: msgs[now].id, text: msgs[now].text, at: msgs[now].at } : null) };
   }
 
   /* The cross a Claude Code page's dialog draws (claude-signs.js), loaded on every page. */
@@ -104,8 +214,11 @@
    * The dialog. deps: el(tag, cls, text); userMessages() the page's messages of yours ({ id, text, at, wakeup, origin,
    * sender, sending, hidden }, oldest first), read each time it opens; now() the host's time; rewindTo(id) goes back to
    * before message `id`; input, the message box, focused again when the dialog closes; before(), run as it opens, to
-   * close the page's other boxes. Esc, the close button and a press outside the box close it; picking a message closes
-   * it and then goes back.
+   * close the page's other boxes; hasOlder(), read as it opens, whether the page's view begins after the conversation's
+   * start, and readOlder(from) the read of draw()'s `older` that then gives your messages before the view's. Esc, the
+   * close button and a press outside the box close it; picking a message closes it and then goes back. refresh(), once
+   * the page's view was drawn anew while it is open (its rows' ids moved), draws the list again from the messages as
+   * they are then, the current row kept (draw()'s `previous`).
    */
   function create(deps) {
     const { el } = deps;
@@ -150,16 +263,30 @@
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) close(); });
       document.addEventListener('keydown', onKey, true);
       document.body.append(cover);
-      const d = { cover, box, seq: ++seq };
+      const d = { cover, box, content, seq: ++seq, drawn: null };
       dialog = d;
       box.focus();
+      paint(d);
+    }
+    /* The list of dialog `d` from the page's messages as they are now, after the one drawn before. */
+    function paint(d) {
       const list = typedMessages(typeof deps.userMessages === 'function' ? deps.userMessages() : []);
       const time = typeof deps.now === 'function' ? deps.now() : Date.now();
-      draw({ el, content, box, list, time, ids: `cl-rewind-${d.seq}`,
+      d.drawn = draw({ el, content: d.content, box: d.box, list, time, ids: `cl-rewind-${d.seq}`, older: olderOf(deps), previous: d.drawn,
         pick: (id) => { close(); if (typeof deps.rewindTo === 'function') deps.rewindTo(id); } });
     }
-    return { open, close, dialogOpen: () => !!dialog };
+    function refresh() {
+      if (dialog) paint(dialog);
+    }
+    return { open, close, refresh, dialogOpen: () => !!dialog };
   }
 
-  return { typedMessages, agoText, draw, create, TITLE, EMPTY, NOT_TYPED };
+  /* draw()'s `older` from a page's hasOlder() and readOlder(from), or null while the view begins at the conversation's
+     start or the page cannot read before it. */
+  function olderOf(deps) {
+    return deps && typeof deps.readOlder === 'function' && typeof deps.hasOlder === 'function' && deps.hasOlder() === true
+      ? { read: (from) => deps.readOlder(from) } : null;
+  }
+
+  return { typedMessages, agoText, draw, create, olderOf, TITLE, EMPTY, NOT_TYPED, OLDER, LOADING, NO_OLDER, OLDER_FAILED };
 }));

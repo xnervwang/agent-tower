@@ -1497,6 +1497,24 @@ body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-rewind-box > .cl-dialog-co
   color: var(--at-ink-quiet);
   white-space: nowrap;
 }
+/* Show older messages under the list, centred 12px below it, the button the log's top has (chat-log.css
+   .earlier-btn), as the panel draws the same button in both places; the line of what the read found under it. */
+.cl-rewind-older {
+  display: grid;
+  justify-items: center;
+  margin-top: 12px;
+}
+.cl-rewind-older-btn[aria-disabled="true"] {
+  cursor: default;
+}
+.cl-rewind-note {
+  margin: 12px 0 0;
+  color: var(--at-ink-quiet);
+  text-align: center;
+}
+.cl-rewind-note[hidden] {
+  display: none;
+}
 /* /tags: each key's values as a list of rows, the one picked checked; /output-style: the styles as rows, the current
    one checked, Build a custom style below them, and its form a step at a time. */
 .cl-tag-key {
