@@ -54,13 +54,16 @@ module.exports = {
       check(!!await slWait((r) => all.every((t) => !!slFind(r, t, 'ungrouped'))), 'the four rows are listed', await slRows().catch(() => null));
       await slAct(L.all, 'pin', 'ungrouped');
       pinned = !!await slWait((r) => (slFind(r, L.all, 'ungrouped') || {}).pinned);
-      /* The stand-in sources give no alarm clock: the two rows' clocks are uncovered, as the row draws one. */
+      /* The stand-in sources give no alarm clock: the two rows' clocks are uncovered, as the row draws one, and the rows
+         are fitted again, as the page does once it draws a row that changed (session-row.js fitRows). */
       const clocks = () => sl.evaluate((titles) => {
         let n = 0;
         for (const r of document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')) {
           const a = r.querySelector('.sl-alarm');
           if (a && titles.includes(r.querySelector('.sl-title').textContent)) { a.hidden = false; n++; }
         }
+        const R = window.agentTowerSessionRow;
+        if (R && typeof R.fitRows === 'function') R.fitRows(document.querySelectorAll('.sl-row'));
         return n;
       }, ALARMED);
       const section = async () => {

@@ -47,7 +47,9 @@ function rowsOf() {
 }
 
 async function run(t) {
-  const { page, call, check, shot, until, sleep } = t;
+  const { page, call, ext, check, shot, until, sleep } = t;
+  const where = await ext('return api.test.sidebar();');
+  if (!check(!!where && where.viewId === 'agentTower.chat.sidebarSecondary', 'the chat view, which the history list opens over, is in the secondary side bar', where)) return;
   const picture = async (name, opts) => { await page.mouse.move(2, 450); await shot(name, { part: PART, ...opts }); };
   /* The frame of the side bar's page that has `selector`. */
   const inView = (selector, ms) => until(async () => {
