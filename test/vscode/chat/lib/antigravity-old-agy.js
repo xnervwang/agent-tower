@@ -62,7 +62,6 @@ async function run(t) {
     const done = await until(async () => { const s = await snap(o.id); return s && s.activity === 'stopped' && s.lastReplyAt ? s : null; }, 30000, 300);
     return { ...o, answered: !!done };
   };
-  const pictured = (name, expect) => shot(name, { on: page, part: '.notifications-toasts', features: ['antigravity-old-agy'], expect });
   const made = [];
   try {
     await clear();
@@ -78,7 +77,7 @@ async function run(t) {
     check(!!a.f && a.answered, `old agy ${OLD}: the conversation opens and agy answers while the warning is shown`, { id: a.id, snapshot: a.id ? await snap(a.id) : null });
     if (one.length) {
       await page.mouse.move(2, 450);
-      await pictured('antigravity-old-agy-01-light', `A warning notification at the bottom right, in a light theme, with the time in square brackets first: "Antigravity CLI (agy) ${OLD} ${PRUNES} each time it starts, including conversations pinned or archived in Agent Tower. ${UPDATE}." and a "${BUTTON}" button. Not: a modal dialog, cut-off words, or two such notifications.`);
+      await shot('antigravity-old-agy-01-light', { on: page, part: '.notifications-toasts', features: ['antigravity-old-agy'], expect: `A warning notification at the bottom right, in a light theme, with the time in square brackets first: "Antigravity CLI (agy) ${OLD} ${PRUNES} each time it starts, including conversations pinned or archived in Agent Tower. ${UPDATE}." and a "${BUTTON}" button. Not: a modal dialog, cut-off words, or two such notifications.` });
     }
     await k.close(a.id);
     await clear();
@@ -99,7 +98,7 @@ async function run(t) {
     check(two.length === 1 && two[0].includes(PRUNES) && c.answered, `another old agy ${OTHER}: the warning is shown once more, for that version, and the conversation answers`, { toasts: await toasts() });
     if (two.length) {
       await page.mouse.move(2, 450);
-      await pictured('antigravity-old-agy-02-dark', `The same warning notification in a dark theme, naming agy ${OTHER}, with its "${BUTTON}" button, its words readable light on dark. Not: a modal dialog or cut-off words.`);
+      await shot('antigravity-old-agy-02-dark', { on: page, part: '.notifications-toasts', features: ['antigravity-old-agy'], expect: `The same warning notification in a dark theme, naming agy ${OTHER}, with its "${BUTTON}" button, its words readable light on dark. Not: a modal dialog or cut-off words.` });
     }
     await k.close(c.id);
     await clear();
@@ -113,11 +112,11 @@ async function run(t) {
       `agy ${LISTING}: the warning says it ${LISTS}, which fail with "trajectory not found", asks for 1.5.20, and the conversation answers`, { toasts: await toasts() });
     if (three.length) {
       await page.mouse.move(2, 450);
-      await pictured('antigravity-old-agy-03-listing-dark', `A warning notification at the bottom right, in a dark theme: "Antigravity CLI (agy) ${LISTING} ${LISTS}, and they appear in Agent Tower but fail with "trajectory not found" when you send a message. ${UPDATE}." and a "${BUTTON}" button. Not: the words about deleting conversations, a modal dialog or cut-off words.`);
+      await shot('antigravity-old-agy-03-listing-dark', { on: page, part: '.notifications-toasts', features: ['antigravity-old-agy'], expect: `A warning notification at the bottom right, in a dark theme: "Antigravity CLI (agy) ${LISTING} ${LISTS}, and they appear in Agent Tower but fail with "trajectory not found" when you send a message. ${UPDATE}." and a "${BUTTON}" button. Not: the words about deleting conversations, a modal dialog or cut-off words.` });
       await setTheme('light');
       if ((await told(LISTING)).length === 1) {
         await page.mouse.move(2, 450);
-        await pictured('antigravity-old-agy-04-listing-light', `The same notification about agy ${LISTING} in a light theme, its words dark on light, with its "${BUTTON}" button. Not: cut-off words.`);
+        await shot('antigravity-old-agy-04-listing-light', { on: page, part: '.notifications-toasts', features: ['antigravity-old-agy'], expect: `The same notification about agy ${LISTING} in a light theme, its words dark on light, with its "${BUTTON}" button. Not: cut-off words.` });
       }
     }
     await k.close(d.id);
