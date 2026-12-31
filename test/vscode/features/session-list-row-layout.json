@@ -1,6 +1,6 @@
 {
   "id": "session-list-row-layout",
-  "what": "Rows with several marks at once (an alarm clock, a yellow count of questions, badges, a count of processes, the window or terminal icon, the pin, the bell, Needs input and the time) at the side bar's narrowest, a middle and a wide width, in a dark and a light theme: no two parts of a row overlap or reach past it, each kind of icon at the rows' end stands in one column, each row shows its time whole or Needs input, and at the narrowest a long title is cut short while its icons and badges stay whole",
+  "what": "Rows with several marks at once (an alarm clock, a yellow count of questions, badges, a count of processes, the window or terminal icon, the pin, the bell, Needs input and the time) at the side bar's narrowest, a middle and a wide width, in a dark and a light theme: no two parts of a row overlap or reach past it, a row that waits for you shows Needs input or at the narrowest a short pill, every badge, count and icon a row has shows whole while there is room for it, each kind of icon at the rows' end stands in one column down the rows whose end shows the same thing, and at the narrowest a long title is cut short",
   "steps": [
     "sessions-row-layout"
   ],

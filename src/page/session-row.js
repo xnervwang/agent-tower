@@ -181,6 +181,9 @@
       /* As the Claude Code panel's session row: one waiting for you that is not the current row says so where its time
          goes (session-row.css). */
       const needs = el('span', 'sl-needs', 'Needs input');
+      /* The same pill, short, in a row too narrow for the words (session-row.css). */
+      const ask = el('span', 'sl-needs-short', '?');
+      ask.setAttribute('aria-hidden', 'true');
       const mail = el('span', 'sl-mail');
       const box = el('span', 'sl-actions');
       const parts = { stripe, img, dot, alarm, title, marks, procs, pinned, away, time, needs, mail };
@@ -192,9 +195,10 @@
         box.appendChild(b);
         parts[act === 'unarchive' ? 'restore' : act] = b;
       }
-      /* The time and Needs input share one place at the row's end (session-row.css .sl-end). */
+      /* The time and Needs input, long or short, share one place at the row's end (session-row.css .sl-end). */
       const end = el('span', 'sl-end');
-      end.append(time, needs);
+      end.append(time, needs, ask);
+      parts.end = end;
       meta.append(away, pinned, mail, end, box);
       r.append(stripe, logo, name, procs, meta);
       r._p = parts;
@@ -317,5 +321,58 @@
     return { makeRow, fillRow, markTitle };
   }
 
-  return { ICONS, ALARM, ACTS, BARS, STRIPE_WORDS, AWAY_WORDS, awayWords, barOf, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter };
+  /* The classes of a list's root that keep the icons at its rows' end in columns (session-row.css), each with whether
+     it is on, from the rows the list draws: rows with a window or terminal icon keep the bell's room while one of them
+     has a reply not read, and the pin's while one of them is pinned; and pinned rows keep the bell's room while one of
+     them has a reply not read. */
+  function columnClasses(rows) {
+    const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
+    const any = (fn) => list.some(fn);
+    return [['sl-away-unread', any((r) => !!r.away && !!r.unread)], ['sl-pinned-unread', any((r) => !!r.pinned && !!r.unread)],
+      ['sl-away-pinned', any((r) => !!r.away && !!r.pinned)]];
+  }
+
+  /* The rows the classes of columnClasses keep the room of an icon on, with the part of the row that keeps it while the
+     row does not have that icon: the bell's and the pin's (session-row.css). */
+  const KEPT = [['.sl-away-unread .sl-row:not([data-away=""]), .sl-pinned-unread .sl-row[data-pinned="1"]', 'mail'],
+    ['.sl-away-pinned .sl-row:not([data-away=""])', 'pinned']];
+
+  /* A row keeps the room of an icon other rows have at their end only while that room costs it nothing it shows. Once a
+     badge, a count of its plan's waits, a label, its count of processes or an icon of its end is left out or cut short
+     with that room kept, the row keeps none (sl-crowded); it keeps it again once all of those fit and the blank before
+     its end with what its title can still give is enough for the room. Rows under the pointer or the arrow keys, being
+     renamed, or not drawn are left as they are. The page calls this once it has drawn or filtered its rows and when its
+     width changes. */
+  function fitRows(rows) {
+    const turn = [];
+    for (const r of rows || []) {
+      const p = r && r._p;
+      if (!p || !p.end || !r.isConnected || r._editing) continue;
+      const lacks = KEPT.filter(([sel, part]) => r.matches(sel) && (part === 'mail' ? !p.mail.firstChild : p.pinned.classList.contains('sl-hidden'))).length;
+      const crowded = r.classList.contains('sl-crowded');
+      if (!lacks) { if (crowded) turn.push([r, false]); continue; }
+      const h = r.offsetHeight;
+      if (!h || r.matches(':hover') || r.classList.contains('sl-hl')) continue;
+      const meta = p.end.parentElement;
+      const slot = (c) => (c === p.mail && !p.mail.firstChild) || (c === p.pinned && p.pinned.classList.contains('sl-hidden'));
+      /* Drawn, and wrapped onto the line under the row's, out of view. */
+      const down = (c) => c.offsetParent !== null && c.offsetTop >= h - 1;
+      const lost = [...p.marks.children].some(down) || [...meta.children].some((c) => !slot(c) && down(c))
+        || (!p.procs.classList.contains('sl-hidden') && p.procs.scrollWidth > p.procs.clientWidth + 1);
+      if (!crowded) { if (lost) turn.push([r, true]); continue; }
+      if (lost) continue;
+      const name = p.title.parentElement;
+      const icon = (p.away.classList.contains('sl-hidden') ? p.pinned : p.away).offsetWidth;
+      const room = lacks * (icon + (parseFloat(getComputedStyle(meta).columnGap) || 0));
+      const shownProcs = !p.procs.classList.contains('sl-hidden');
+      const before = Math.max(name.offsetLeft + name.offsetWidth, shownProcs ? p.procs.offsetLeft + p.procs.offsetWidth : 0);
+      const lefts = [...meta.children].filter((c) => c.offsetParent !== null && c.offsetWidth > 0 && !down(c)).map((c) => c.offsetLeft);
+      const free = (lefts.length ? Math.min(...lefts) : meta.offsetLeft + meta.offsetWidth) - before - (parseFloat(getComputedStyle(r).columnGap) || 0);
+      const give = p.title.offsetWidth - (parseFloat(getComputedStyle(p.title).minWidth) || 0);
+      if (free + give >= room + 1) turn.push([r, false]);
+    }
+    for (const [r, on] of turn) r.classList.toggle('sl-crowded', on);
+  }
+
+  return { ICONS, ALARM, ACTS, BARS, STRIPE_WORDS, AWAY_WORDS, awayWords, barOf, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter, columnClasses, fitRows };
 }));

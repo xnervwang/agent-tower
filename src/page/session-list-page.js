@@ -422,6 +422,7 @@ function noteParts(text) {
   const notes = el('div', 'sl-notes');
   top.append(newRow, tools, searchBox, notes);
   const body = el('div', 'sl-body');
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitColumns()).observe(body);
   const nullText = el('div', 'sl-empty sl-hidden', 'No conversations yet');
   /* Until the agents have listed their conversations once: a turning ring over the words, as Claude Code's view. */
   const loadingBox = el('div', 'sl-loading sl-hidden');
@@ -578,13 +579,9 @@ function noteParts(text) {
     }
     for (const [k, se] of sectionEls) if (!keys.has(k)) { se.remove(); sectionEls.delete(k); }
     for (const se of [account, ...sectionEls.values()]) se.classList.toggle('sl-open', !ui.collapsed[se.dataset.key]);
-    root.classList.toggle('sl-away-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.away && row.unread)));
-    root.classList.toggle('sl-pinned-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.pinned && row.unread)));
-    /* So that the icons at the rows' end stand in columns (session-row.css): rows with a window or terminal icon keep the
-       pin's room while one of them is pinned, and rows with an icon there keep the room of Needs input while one of them
-       waits for you. */
-    root.classList.toggle('sl-away-pinned', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.away && row.pinned)));
-    root.classList.toggle('sl-end-needs', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.needs && (row.away || row.pinned || row.unread))));
+    /* So that the icons at the rows' end stand in columns, as the chat pages' history list keeps them too
+       (session-row.js columnClasses). */
+    for (const [cls, on] of agentTowerSessionRow.columnClasses((model.sections || []).flatMap((sec) => sec.rows || []))) root.classList.toggle(cls, on);
     filter();
     front();
     selection = new Set([...selection].filter((k) => rowsOf(k).length));
@@ -796,7 +793,12 @@ function noteParts(text) {
     unmatched.classList.toggle('sl-hidden', !byFilter);
     noneText.classList.toggle('sl-hidden', !(on && shown === 0 && !model.empty) || byFilter);
     wantDetail();
+    fitColumns();
   }
+
+  /* A row keeps the room of the icons other rows have at their end only while it costs the row nothing it shows
+     (session-row.js fitRows): once the rows are drawn or filtered, and when the list's width changes. */
+  function fitColumns() { agentTowerSessionRow.fitRows(body.querySelectorAll('.sl-row')); }
 
   /* The host asks the source to read the dot and unread mark of rows on screen that it has not read yet. */
   function wantDetail() {

@@ -157,17 +157,14 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-meta > .sl-mail { order: 2; }
 .sl-meta > .sl-pinned { order: 3; }
 .sl-meta > .sl-away { order: 4; }
-/* The time and Needs input share one place, as wide as the one that shows. While a row with an icon at its end waits
-   for you, every row with one there keeps the room of Needs input in that place, the pill there but not drawn, so that
-   the icons before it stand in the same columns on every row (sl-end-needs, set by the page). */
+/* The time and Needs input share one place, as wide as the one that shows. No row keeps the room of Needs input: the
+   icons before the pill of a row that waits for you stand farther left than those of the rows that show their time. */
 .sl-end { display: inline-grid; align-items: center; justify-items: end; }
 .sl-end > * { grid-area: 1 / 1; }
-.sl-end-needs .sl-row:not(:hover):not(.sl-hl):is(:not(.sl-needs-input), .sl-current):is(:not([data-away=""]), [data-pinned="1"], [data-unread="1"]) .sl-needs {
-  display: inline-block; visibility: hidden;
-}
 /* While a row with a window or terminal icon is pinned, every row with such an icon keeps the room of the pin, so that
-   the icons stand in one column (sl-away-pinned, set by the page). */
-.sl-away-pinned .sl-row:not([data-away=""]) .sl-pinned.sl-hidden { display: flex !important; visibility: hidden; }
+   the icons stand in one column (sl-away-pinned, set by the page), unless keeping it would leave out something the row
+   shows (sl-crowded, session-row.js fitRows). */
+.sl-away-pinned .sl-row:not([data-away=""]):not(.sl-crowded) .sl-pinned.sl-hidden { display: flex !important; visibility: hidden; }
 /* The time keeps the width of its longest form (11mo) and sits at the right, so the pin and the envelope before it stay
    in one column whatever the time says. In Recently closed the word "closed" before it adds the same width to every
    row. */
@@ -184,14 +181,23 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .vscode-high-contrast .sl-needs, .vscode-high-contrast-light .sl-needs { background: none; outline-color: var(--vscode-contrastBorder); }
 .sl-row.sl-needs-input:not(.sl-current) .sl-needs { display: inline-block; }
 .sl-row.sl-needs-input:not(.sl-current) .sl-time { display: none; }
+/* The same pill, short: a question mark in a pill as wide as a time, which a narrow row shows in place of Needs input
+   (at the end of this file), so that its icons stay in the columns of the rows that show their time. */
+.sl-needs-short { display: none; font-size: .9em; font-weight: 500; white-space: nowrap; min-width: 2.8em; box-sizing: border-box; text-align: center;
+  border-radius: 1em; outline: 1px solid var(--vscode-widget-border, color-mix(in srgb, var(--vscode-foreground) 25%, transparent)); outline-offset: -1px;
+  background: color-mix(in srgb, var(--vscode-foreground) 17%, transparent); }
+.vscode-light .sl-needs-short { background: color-mix(in srgb, var(--vscode-foreground) 15%, transparent); }
+.vscode-high-contrast .sl-needs-short, .vscode-high-contrast-light .sl-needs-short { background: none; outline-color: var(--vscode-contrastBorder); }
 /* The icon at the end of a row for where else it is open: another VS Code window or a terminal. */
 .sl-away { display: inline-flex; color: var(--vscode-foreground); }
 .sl-away svg.sl-icon { width: 14px; height: 14px; }
 /* The envelope of an unread reply, right before the time and after a pinned row's pin, where it stays in one column.
    Only a row with an envelope gives up room for it. While a row open somewhere else has one, every such row keeps that
-   room, so their window and terminal icons stay in one column too, and pinned rows do the same for their pins. */
+   room, so their window and terminal icons stay in one column too, and pinned rows do the same for their pins; a row
+   where that room would leave out something it shows keeps none (sl-crowded, session-row.js fitRows). */
 .sl-mail { display: none; flex: none; width: 14px; align-items: center; }
-.sl-mail:not(:empty), .sl-away-unread .sl-row:not([data-away=""]) .sl-mail, .sl-pinned-unread .sl-row[data-pinned="1"] .sl-mail { display: inline-flex; }
+.sl-mail:not(:empty), .sl-away-unread .sl-row:not([data-away=""]):not(.sl-crowded) .sl-mail,
+.sl-pinned-unread .sl-row[data-pinned="1"]:not(.sl-crowded) .sl-mail { display: inline-flex; }
 /* The hover buttons replace the time, the mark and the envelope only while the pointer or the arrow keys are on the
    row, so the title can use that space the rest of the time. */
 .sl-actions { display: none; gap: 1px; }
@@ -207,16 +213,11 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-act:hover { background: var(--vscode-toolbar-hoverBackground); }
 .sl-mark { background: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, .33)); color: inherit; border-radius: 2px; }
 .sl-editing { outline: 1px solid var(--vscode-focusBorder); border-radius: 3px; padding: 0 2px; min-width: 20px; cursor: text; user-select: text; text-overflow: clip; }
-/* A narrow row, as in the side bar at its narrowest: what it shows comes before keeping the columns. Its end keeps no
-   room for Needs input, and a row that waits for you shows its time there, its red dot saying it waits, since the pill
-   would push the time past the row's edge; nor for a pin it does not have, which would leave its own window or
-   terminal icon out to keep an empty place; the room of the bell stays, so that those icons still stand in a column.
-   The title gives way down to a letter, so that the icons at the end fit beside it. Those that still do not fit go
-   whole, farthest from the time first (.sl-meta). */
+/* A narrow row, as in the side bar at its narrowest. A row that waits for you shows the short pill in place of Needs
+   input, which would take the room of its title and its marks. The title gives way down to a letter, so that the icons
+   at the end fit beside it. Those that still do not fit go whole, farthest from the time first (.sl-meta). */
 @container (max-width: 259px) {
   .sl-name, .sl-meta { --sl-title-min: 1.5em; }
-  .sl-away-pinned .sl-row:not([data-away=""]) .sl-pinned.sl-hidden { display: none !important; }
-  .sl-end-needs .sl-row:not(:hover):not(.sl-hl):is(:not(.sl-needs-input), .sl-current):is(:not([data-away=""]), [data-pinned="1"], [data-unread="1"]) .sl-needs { display: none; }
   .sl-row.sl-needs-input:not(.sl-current) .sl-needs { display: none; }
-  .sl-row.sl-needs-input:not(.sl-current):not(:hover):not(.sl-hl) .sl-time { display: inline; }
+  .sl-row.sl-needs-input:not(.sl-current):not(:hover):not(.sl-hl) .sl-needs-short { display: inline-block; }
 }
