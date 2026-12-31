@@ -16,6 +16,7 @@ body[data-off~="timestamps"] .notice > .time,
 body[data-off~="timestamps"] .sys-line .time,
 body[data-off~="timestamps"] .reasoning > summary > .time,
 body[data-off~="timestamps"] #pinned > .time,
+body[data-off~="timestamps"] #pinned > .pin-from > .time,
 body[data-off~="timestamps"] .elapsed,
 body[data-off~="timestamps"] .day-line {
   display: none;
