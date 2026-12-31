@@ -45,13 +45,13 @@ Agent Tower may set `agentTower.sessions.deleteArchived` or `agentTower.sessions
 
 ### Get notified when the list archives or deletes
 
-For each check that archives or deletes at least one conversation, the focused window of the project shows one notification on this machine. A check that does neither shows none, even if an agent refused a deletion.
+When a check archives or deletes at least one conversation, you get one notification on this machine, in the project window that has focus. There's no notification when nothing is archived or deleted, even if an agent refuses a deletion.
 
-If no window of the project has focus, Agent Tower keeps the notification for the first one to get focus. No other window shows it. Kept notifications appear as one: the counts add up and titles from the earliest check come first. Agent Tower drops a kept notification after 24 hours or if the window that ran the check closes or reloads before any window shows it.
+If none of the project's windows has focus, the next one to become active shows the notification. If several notifications are waiting, that window shows one notification that totals each of these separately across the checks whose notifications are waiting: conversations archived, conversations deleted and deletions an agent refused. Within each action, it lists the titles from the earliest check first. A waiting notification expires 24 hours after its check. Agent Tower also drops it if the window that ran that check closes or reloads before the notification is shown.
 
-The words follow the time, with archiving first if the check did both:
+What the notification says depends on what the checks did. If it reports both archiving and deleting, archiving comes first. Each action lists at most three titles. `<days>` is the value of `agentTower.sessions.archiveAfterDays` that the checks used; if they used different values, the notification leaves out `inactive for <days> days or more`:
 
-| What the check did | The notification says |
+| What the check did | The notification says, for example |
 | --- | --- |
 | Archived one conversation | `Archived “<title>”, inactive for <days> days or more. You can unarchive it in Archived sessions.` |
 | Archived several conversations | `Archived <N> conversations inactive for <days> days or more: “<title>”, “<title>” and “<title>”. You can unarchive them in Archived sessions.` |
@@ -61,13 +61,13 @@ The words follow the time, with archiving first if the check did both:
 | Also had one deletion refused | `Couldn’t delete “<title>”: <reason>` |
 | Also had several deletions refused | `Couldn’t delete <N> conversations. The Agent Tower output channel lists them with the reasons.` |
 
-Titles are cut to 60 characters, as in the **Delete** dialog. `<days>` is `agentTower.sessions.archiveAfterDays`. If kept checks used different values, the notification leaves out `inactive for <days> days or more`. Refusals use the same words as when you delete by hand.
+Titles are cut to 60 characters, as in the [**Delete** dialog](#delete-a-conversation). The refusal messages in the last two rows also appear when an agent refuses a deletion you request with **Delete...**.
 
-If any conversations were archived, **Show Archived** is the only button. It brings the **Conversations** sidebar into view, unfolds **Archived sessions**, turns off the status filter and search, and scrolls to that section. Agents hidden in the filter menu stay hidden. To restore a conversation, choose **Unarchive** on its row. Deletions alone have no button.
+If any conversations were archived, **Show Archived** is the only button. When you choose it, the **Conversations** sidebar comes into view with **Archived sessions** expanded. The [filter menu](conversations.md#narrow-the-list) choices and the search are cleared, and the list scrolls to that section. Agents you hid with the [agent filter](conversations.md#show-only-some-agents) stay hidden. To restore a conversation, choose **Unarchive** on its row. If no conversations were archived, the notification has no button.
 
-Turning off `agentTower.notifications.enabled` drops these notifications too (see [Notifications](notifications.md#turn-notifications-off)). `agentTower.notifications.waiting` and `agentTower.notifications.finished` don't affect them. They never appear as operating system notifications (`agentTower.systemNotifications`).
+Turning off `agentTower.notifications.enabled` drops these notifications too (see [Notifications](notifications.md#turn-notifications-off)). `agentTower.notifications.waiting` and `agentTower.notifications.finished`, which control the notifications for conversations that wait for you or stop with a reply you haven't read, don't affect the notifications about archiving and deleting. Even when `agentTower.systemNotifications` is on, you don't get operating system notifications for these checks.
 
-The **Agent Tower** channel of the **Output** panel still lists each check in lines such as `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`.
+The **Agent Tower** channel of the **Output** panel still logs each check with entries like `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`.
 
 ### See when a conversation is deleted
 
