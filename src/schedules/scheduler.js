@@ -81,7 +81,8 @@
  * its record marked `retired`. The user's delete of such a task hands every conversation of it not handed yet, and so
  * does a model's delete of one its conversation made; a model's delete that only stops the task hands none. A task
  * whose new conversations are temporary (target
- * `temporary`, only of an agent that can delete its conversations, registry.js deletes; else temporary-unsupported)
+ * `temporary`, only of an agent that can delete its conversations, registry.js deletes; else temporary-unsupported; a
+ * program too old to delete them fails a run instead, src/agent-host/schedule-dispatch.js)
  * hands none at all: its conversations are deleted, not archived (src/agent-host/schedule-temps.js).
  *
  * Who changes a task: requests are made `by` the user (the windows) or by a model ({ kind: 'model', key, title?,

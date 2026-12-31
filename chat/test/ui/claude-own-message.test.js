@@ -30,7 +30,7 @@ test('the fill is the text colour a tenth of the way into the colour under it, 7
   assert.strictEqual(rule(`${P} #pinned`), '--own-ink: 10%; --own-fill: color-mix(in srgb, var(--at-fg) var(--own-ink), var(--page-bg)); --own-bg: color-mix(in srgb, var(--own) 18%, var(--own-fill));');
   assert.strictEqual(rule('body.vscode-light[data-agent] #pinned'), '--own-ink: 7%; --own-bg: color-mix(in srgb, var(--own) 12%, var(--own-fill));');
   assert.strictEqual(rule('body.vscode-high-contrast[data-agent] #pinned'), '--own-ink: 0%; --own-bg: var(--page-bg);');
-  assert.strictEqual(rule('body[data-off~="userMessageEdge"][data-agent] #pinned:not(.supervisor)'), '--own-bg: var(--own-fill);', 'the fill alone with the bar off');
+  assert.strictEqual(rule('body[data-off~="userMessageEdge"][data-agent] #pinned:not(.supervisor, .peer)'), '--own-bg: var(--own-fill);', 'the fill alone with the bar off');
 });
 
 test('the box has 7px above and below, 11px after, its words 12px in, and a 1px edge with the 3px bar outside a high contrast theme', () => {
@@ -126,7 +126,8 @@ test('the sheet comes after chat.css and claude-row-look.css, whose rules for yo
 });
 
 test('every rule but the code\'s and the first message\'s room is for every agent\'s page, on body[data-agent], which is as specific as body[data-look="panel"]', () => {
-  const heads = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g).flatMap((h) => h.split(',')).map((h) => h.trim());
+  /* Split at the commas between selectors, not at those of a list inside :not(). */
+  const heads = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g).flatMap((h) => h.split(/,(?![^()]*\))/)).map((h) => h.trim());
   assert.ok(heads.length >= 40);
   for (const h of heads) {
     /* The property the fold buttons are sized by, registered so that it holds the box's own line height. */

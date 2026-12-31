@@ -202,6 +202,41 @@ test('the window records a Claude Code and an OpenCode conversation\'s typed mes
   assert.match(index, /if \(PROMPT_KINDS\.includes\(inner\.engine\)\) \{ const kind = inner\.engine; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/);
   assert.deepEqual(Object.keys(require('../../src/host/prompt-recall').KEYS).sort(), ['claude', 'codex', 'opencode'], 'the agents whose typed messages are kept');
   assert.match(index, /promptHistory: \['claude', 'opencode'\]\.includes\(conv\.engine\) \? \(\) => recall\.list\(conv\.engine, conv\.cwd\) : undefined,/);
-  assert.match(index, /const kept = recall \? recall\.flush\(\)\.catch\(\(\) => \{\}\) : Promise\.resolve\(\);/);
+  assert.match(index, /const kept = recall \? recall\.flush\(\{ closing: closingWrites\.fileOf\('prompts'\) \}\)\.catch\(\(\) => \{\}\) : Promise\.resolve\(\);/);
   assert.match(index, /return Promise\.all\(\[(?:\w+, )*kept, backend\.dispose\(\)\]\)/);
+});
+
+test("the messages a closing window writes go to its file too, and the next window puts in those its global state does not hold, after what it holds", async () => {
+  const dir = tmp();
+  const file = path.join(dir, '5151.json');
+  /* The closing window: one message written a while ago, two typed since. */
+  const closing = memoOf();
+  const r = R.createPromptRecall({ memo: closing, file: '', timers: timersOf() });
+  r.record('opencode', 'written before', A);
+  await r.flush();
+  r.record('opencode', 'typed last', A);
+  r.record('claude', 'typed in Claude Code', A);
+  await r.flush({ closing: file });
+  const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(kept.pending, { opencode: ['typed last'], claude: [{ text: 'typed in Claude Code', folder: A }] }, 'what the last write held');
+  await r.flush({ closing: path.join(dir, '5152.json') });
+  assert.ok(!fs.existsSync(path.join(dir, '5152.json')), 'with nothing new no file is written');
+
+  /* The next window, whose global state has the write before the closing one and, from another window since, one more. */
+  const next = memoOf({ [R.KEYS.opencode]: ['written before', 'from another window'] });
+  await R.foldClosingPrompts(next, dir);
+  assert.deepEqual(next.m.get(R.KEYS.opencode), ['written before', 'from another window', 'typed last'], 'put after what it holds');
+  assert.deepEqual(next.m.get(R.KEYS.claude), [{ text: 'typed in Claude Code', folder: A }]);
+  assert.ok(!fs.existsSync(file), 'the file is taken out');
+  assert.deepEqual(await R.createPromptRecall({ memo: next, file: '', timers: timersOf() }).list('opencode', B), ['written before', 'from another window', 'typed last']);
+
+  /* A window whose global state did take the closing write: nothing changes. */
+  fs.writeFileSync(file, JSON.stringify(kept));
+  const took = memoOf({ [R.KEYS.opencode]: ['written before', 'typed last'], [R.KEYS.claude]: [{ text: 'typed in Claude Code', folder: A }] });
+  await R.foldClosingPrompts(took, dir);
+  assert.equal(took.updates, 0, 'nothing is written where the messages are there');
+  assert.ok(!fs.existsSync(file));
+  await R.foldClosingPrompts(took, path.join(dir, 'none'));
+  await R.foldClosingPrompts(null, dir);
+  assert.equal(took.updates, 0);
 });

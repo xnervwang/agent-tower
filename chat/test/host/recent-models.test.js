@@ -293,6 +293,9 @@ test('the picks a closing window keeps go to its file too, and the next window p
   await recent.foldClosingPicks(kept, path.join(dir, 'none'));
   await recent.foldClosingPicks(null, dir);
   assert.equal(kept.writes.length, writes);
+  /* The folder the window gives (chat/index.js) keeps its name: a file an earlier version wrote there as it closed is
+     read by the next window whatever its version. */
+  assert.equal(require('../../src/host/closing-writes').dirOf('opencode-picks'), path.join(require('../../src/paths').root(), 'opencode-picks-closing'));
 });
 
 /* An OpenCode conversation with its page, the page's Recent models a part that records what it is told. */

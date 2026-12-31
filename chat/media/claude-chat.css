@@ -808,7 +808,7 @@ body[data-agent="Claude Code"] #status:not([data-retry]) > .st-word {
 body.vscode-high-contrast[data-look="panel"] #pinned {
   border-width: 1px 1px 1px 3px;
 }
-body.vscode-high-contrast[data-look="panel"][data-off~="userMessageEdge"] #pinned:not(.supervisor) {
+body.vscode-high-contrast[data-look="panel"][data-off~="userMessageEdge"] #pinned:not(.supervisor, .peer) {
   border-left-width: 1px;
 }
 body.vscode-high-contrast[data-look="panel"] #pinned::before {

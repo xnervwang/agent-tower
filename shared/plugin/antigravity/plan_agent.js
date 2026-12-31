@@ -92,9 +92,6 @@ const SELF_ENV = 'ANTIGRAVITY_CONVERSATION_ID';
    (shared/copies.json), and the injection does not remind the conversation of its title (inject-work-plan title_due).
    The other agents' plan_agent do not set it. */
 const RENAMES = false;
-/* agy cannot delete a conversation (src/engines/registry.js deletes), so none can be temporary: steward-relay refuses
-   --open --temp, since a supervisor opens a conversation of its own agent. The other agents' plan_agent do not set it. */
-const TEMPORARY = false;
 const NO_GROUPING = 'its conversations are kept by id, not by project';
 
 /* The MCP server in the plugin's mcp_config.json, and its name to the model: Antigravity puts the plugin's name in front
@@ -405,7 +402,7 @@ function fixture_session_meta(originator, { cwd = '/work/repo' } = {}) {
 
 module.exports = {
   AGENT, SETTING_PREFIX, SOURCE_ID, PLUGIN_DIR_NAME, DATA_ENV, WRITE_REFUSED, FALLBACK, EXTRA_DEFAULTS, SESSION_ID,
-  EXAMPLE_SESSION_ID, TURN_FIELD, SELF_ENV, RENAMES, TEMPORARY, NO_GROUPING, MCP_SERVER, MCP_NAME, MCP_TOOLS, PLAN_TOOLS,
+  EXAMPLE_SESSION_ID, TURN_FIELD, SELF_ENV, RENAMES, NO_GROUPING, MCP_SERVER, MCP_NAME, MCP_TOOLS, PLAN_TOOLS,
   WAITING_ON_WORD, QUESTION_WORD, AWAITS_WORD, AWAITS_TITLE_WORD, NOTE_WORD, WAITING_ON_NONE, SESSION_HINT, READ_HINT,
   WINDOWS_BARE, POWERSHELL_ONLY, POWERSHELL_SINGLE, CHANGING_TOOLS, SHELL_TOOLS, TOLD_BY, MAYBE_CALL, MAYBE_USER,
   AFTER_OFFER, MAINTAIN_SKILL, STOP_REENTERS, BRIEF_AFTER_MOVES, REMIND_EVENT, PANEL_FIXED, PANEL_ENV,

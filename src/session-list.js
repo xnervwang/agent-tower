@@ -129,6 +129,20 @@ const byAgent = (list) => list.map((x, i) => [x, i]).sort((a, b) => agentRank(a[
 const CHAT_SOURCES = Object.freeze(engineRegistry.ENGINES.filter((d) => d.ownSource).flatMap((d) => d.sourceIds));
 /* The agents with an extension of their own, whose panel a row may say has the conversation open. */
 const OFFICIAL = Object.freeze(engineRegistry.ids((d) => !!d.officialExtension));
+/* How long a conversation Agent Tower's background process holds with no tab, and nothing to do, keeps its row's mark
+   (rowView `held`), in minutes: until that process lets it go, once no window has shown it for the host's time
+   (src/agent-host/host.js IDLE_CONVERSATION_MS); or, for an engine that stops such a conversation's program sooner
+   (src/engines/registry.js stopsUnshownProgram), until its program stops (src/engines/claude/conversation.js
+   IDLE_STOP_MS). */
+const HELD_MINUTES = Object.freeze({ host: 30, program: 5 });
+/* The hover's lines for such a row: where it is, and when it stops and what starts it again there, a message from
+   another conversation (src/agent-host/host-messages.js wakeOf) or a scheduled task's run (schedule-dispatch.js). */
+const heldLines = (sourceId) => {
+  const d = engineRegistry.bySource(sourceId);
+  const minutes = d && d.stopsUnshownProgram ? HELD_MINUTES.program : HELD_MINUTES.host;
+  return ['Open in the Agent Tower background process, no tab open',
+    `Stops once no window has shown it for ${minutes} minutes with nothing to do; a message from another conversation or a scheduled task starts it again`];
+};
 /* The levels a source may grade an Account & usage bar at (docs/protocol.md): below its warning, from it, and at its
    limit. */
 const BAR_LEVELS = Object.freeze(['normal', 'high', 'full']);
@@ -246,9 +260,16 @@ function capsOf(source) {
   /* `openAsSet`: a row that names no place opens at the first of `open`, which follows a setting of the source's, even
      when the conversation was last closed elsewhere in this window, as Claude Code's session list honours its
      preferred location. */
+  /* `deleteWhy`, with `delete`: why the source cannot delete a conversation now, such as an agent's program too old to.
+     The rows keep Delete..., which says it, and the list deletes nothing of the source's on its own. */
+  const del = sources.get(a, 'delete') === true;
+  const deleteWhy = del ? str(sources.get(a, 'deleteWhy'), 300) : '';
   return { open: places(sources.get(a, 'open')), ...(sources.get(a, 'openAsSet') === true ? { openAsSet: true } : {}), create, temporary, rename: sources.get(a, 'rename') === true,
-    delete: sources.get(a, 'delete') === true, close: sources.get(a, 'close') === true, stop: sources.get(a, 'stop') === true, own };
+    delete: del, ...(deleteWhy ? { deleteWhy } : {}), close: sources.get(a, 'close') === true, stop: sources.get(a, 'stop') === true, own };
 }
+
+/* Why `source`, which keeps temporary conversations, cannot have one now (src/sources.js temporaryWhy). */
+const temporaryWhy = sources.temporaryWhy;
 
 /* For a row whose source is no longer registered. */
 const NO_SOURCE = Object.freeze({ caps: { open: [], rename: false, delete: false, close: false, stop: false }, label: sources.labelOf(null), temp: false });
@@ -978,7 +999,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       try {
         const s = settings();
         const groupIds = new Set(store.groups().map((g) => g.id));
-        const archived = [], deleted = [], refused = [];
+        const archived = [], deleted = [], refused = [], held = [];
         for (const e of entries()) {
           const st = lists.get(e.id);
           if (!st || !st.complete) continue;
@@ -986,7 +1007,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           const due = mine.filter((r) => rules.archiveDue(r, { days: +s.archiveAfterDays, now: now(), groups: groupIds }));
           if (due.length) { store.archive(due.map((r) => [r.sourceId, r.sessionId]), true, { keepPin: true }); archived.push(...due); }
           const gone = mine.filter((r) => rules.deleteDue(r, { days: +s.deleteAfterDays, on: s.deleteArchived !== false, now: now() }));
-          if (gone.length && capsOf(e.source).delete) {
+          /* A source that cannot delete now says why, which its rows' hover says too (buildModel): none is deleted, nor
+             asked to be, and the log says so; the notification of the pass leaves them out, as nothing was tried. */
+          const cannot = capsOf(e.source).deleteWhy;
+          if (gone.length && cannot) for (const r of gone) held.push({ title: r.title || r.sessionId, sessionId: r.sessionId, outcome: 'refused', reason: cannot });
+          else if (gone.length && capsOf(e.source).delete) {
             const results = await deleteWithResources(e, gone.map((r) => r.sessionId), {});
             for (const r of results) (r.outcome === 'done' ? deleted : refused).push(Object.assign({ title: (rows.get(keyOf(e.id, r.sessionId)) || {}).title || r.sessionId }, r));
             dropDeleted(e, results);
@@ -996,7 +1021,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         store.flush();
         if (archived.length) say(`session list: archived ${archived.length} conversation${archived.length === 1 ? '' : 's'} inactive for ${s.archiveAfterDays} days or more`);
         if (deleted.length) say(`session list: deleted ${deleted.length} archived conversation${deleted.length === 1 ? '' : 's'}: ${deleted.map((d) => `"${d.title}"`).join(', ')}`);
-        if (refused.length) say(`session list: left alone ${refused.map((d) => `"${d.title}" (${d.reason || d.outcome})`).join(', ')}`);
+        if (refused.length || held.length) say(`session list: left alone ${[...refused, ...held].map((d) => `"${d.title}" (${d.reason || d.outcome})`).join(', ')}`);
         /* What the pass did, for the notification of it (src/sweep-words.js), when it archived or deleted any: how many of
            each, the first titles of each as the Delete dialog quotes them, and the one conversation its agent did not
            delete with the reason, as a deletion by hand tells it (notDeleted). */
@@ -1025,7 +1050,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   let tempTimer = null, tempDeleting = null;
   const tempRetry = createTempRetry({ now });
   const graceMs = () => Math.max(1, Math.min(1440, Math.round(+settings().tempMinutes) || 10)) * 60e3;
-  const canTemp = (sourceId) => { const e = entryOf(sourceId); return !!e && sources.supports(e.source, 'temporary'); };
+  const canTemp = (sourceId) => { const e = entryOf(sourceId); return !!e && sources.supports(e.source, 'temporary') && !temporaryWhy(e.source); };
   /* The New bar's hourglass, kept here for the window rather than in its page, which is made again each time the view
      is shown: while it is on, the next conversation the user starts in this window is temporary, from the bar or from
      any other New Conversation entry of the window (takeTemporaryNext), and then it turns off. `seq` is the number of
@@ -1112,7 +1137,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function addTemporary(sourceId, sessionId, { by = 'source' } = {}) {
     if (host.trusted && !host.trusted()) return { ok: false, reason: 'this window is in Restricted Mode' };
     if (!sources.usableId(sourceId) || !sources.usableId(sessionId)) return { ok: false, reason: 'that is not a conversation id' };
-    if (!canTemp(sourceId)) return { ok: false, reason: 'that agent has no temporary conversations' };
+    if (!canTemp(sourceId)) {
+      const e = entryOf(sourceId), why = e ? temporaryWhy(e.source) : '';
+      return { ok: false, reason: why ? `${sources.labelOf(e.source)} cannot start temporary conversations: ${why}` : 'that agent has no temporary conversations' };
+    }
     if (isTemporary(sourceId, sessionId)) { if (by !== 'supervisor') tempSeenHere.add(keyOf(sourceId, sessionId)); return { ok: true, reason: '' }; }
     const r = rows.get(keyOf(sourceId, sessionId));
     if (r && tooOldToAdd(r, now())) return { ok: false, reason: 'only a new conversation can be made temporary this way' };
@@ -1536,7 +1564,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (!e) return 'gone';
     const caps = capsOf(e.source);
     const can = temporary ? caps.temporary : caps.create;
-    if (temporary && !can.length) { warn(`${sources.labelOf(e.source)} cannot start temporary conversations.`); return 'nowhere'; }
+    if (temporary && !can.length) { warn(`${sources.labelOf(e.source)} cannot start temporary conversations${caps.deleteWhy ? `: ${caps.deleteWhy}` : ''}.`); return 'nowhere'; }
     /* This is the next conversation the hourglass made temporary. */
     if (temporary) armTemp(false);
     const at = can.includes(where) ? where : can[0];
@@ -1712,6 +1740,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return '';
   }
 
+  /* Why row `r` cannot be deleted now: its own blocker (rules.deleteBlocker), else its source's (capsOf deleteWhy), as
+     of an agent whose program is too old to delete; '' when it can. */
+  const blockerOf = (r) => {
+    const own = rules.deleteBlocker(r);
+    if (own) return own;
+    const e = r ? entryOf(r.sourceId) : null;
+    return e ? capsOf(e.source).deleteWhy : '';
+  };
+
   async function remove(keys) {
     const want = keys.map((k) => rows.get(k)).filter(Boolean);
     /* As in the Claude Code panel, nothing is deleted while any of them is open; the dialog names the first such. */
@@ -1720,8 +1757,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       try { await vscode.window.showWarningMessage(`Can’t delete ${quoted(held)} yet`, { modal: true, detail: heldWords(held) }); } catch (_) { /* dismissed */ }
       return 'held';
     }
-    const blocked = want.map((r) => [r, rules.deleteBlocker(r)]).filter(([, why]) => why);
-    const go = want.filter((r) => !rules.deleteBlocker(r));
+    const blocked = want.map((r) => [r, blockerOf(r)]).filter(([, why]) => why);
+    const go = want.filter((r) => !blockerOf(r));
     if (!go.length) { if (blocked.length) notDeleted([[blocked[0][0], blocked[0][1]]]); return 'nothing'; }
     const one = go.length === 1;
     const lines2 = [`This removes ${one ? 'it' : 'them'} from this computer. You can’t undo this. `
@@ -1769,9 +1806,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const failed = [];
     const kept = [];
     /* A row that came to be held, pinned or running while the confirmation was up is left alone, and said so. */
-    for (const r of go) { const why = rules.deleteBlocker(rows.get(r.key) || r); if (why) failed.push([r, why]); }
+    for (const r of go) { const why = blockerOf(rows.get(r.key) || r); if (why) failed.push([r, why]); }
     for (const e of entries()) {
-      const mine = go.filter((r) => r.sourceId === e.id && !rules.deleteBlocker(rows.get(r.key) || r));
+      const mine = go.filter((r) => r.sourceId === e.id && !blockerOf(rows.get(r.key) || r));
       if (!mine.length) continue;
       const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), keeps.has(e.id) ? { keepScratch: true } : {});
       /* An agent's own refusal may already begin with the words the message begins with. */
@@ -2210,7 +2247,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (named.has(placePid(x))) continue;
       for (const d of processLines.detailNow(x, now())) where.push(`  ${d}`);
     }
-    if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
+    /* Held by the background process this window runs it in (`inHost`), with no tab here, no other place and nothing
+       running or waiting in it: the row ends in that process's icon (awayOf 'background'), and its hover says where it
+       is and when it stops (heldLines), in Recently closed and in its group alike. One that runs a turn, background
+       work or waits has the dot of it instead. */
+    const held = !!r.inHost && !r.elsewhere.length && !rules.busy(r);
+    if (held) where.push(...heldLines(r.sourceId));
+    else if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
     const deps = depsOf(r);
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
@@ -2225,7 +2268,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       deps,
       badges: r.badges, branch: r.branch, worktree: r.worktree, project: r.project, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
-      here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'), alive: rules.programRuns(r),
+      here: r.here, elsewhere: r.elsewhere.length > 0, away: held ? 'background' : awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'), alive: rules.programRuns(r),
       /* The panel that has it, as its source names it, for the hover of the icon at the row's end. */
       ...(awayOf(r.elsewhere) === 'panel' ? { awayWhere: panelHere(r.elsewhere).label } : {}),
       ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
@@ -2253,7 +2296,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* The icon at the row's end for where else it is open: 'window' for another VS Code window, 'panel' for the official
      Claude Code or Codex panel in this window, whose tab a click brings to the front (opening()), 'background' for the
      agent's own background process alone, 'terminal' for anything else (a terminal, a command-line run, a desktop app),
-     '' for nowhere. */
+     '' for nowhere. A row the background process this window runs it in holds idle with no tab, whose place is not in
+     its `elsewhere`, has 'background' too (rowView `held`). */
   const panelHere = (places) => places.find((x) => x.thisWindow === true && !!x.official) || null;
   const awayOf = (places) => (!places.length ? '' : places.some((x) => x.kind === 'vscode') ? 'window'
     : panelHere(places) ? 'panel' : places.every((x) => x.background === true) ? 'background' : 'terminal');
@@ -2287,7 +2331,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const groups = store.groups().map((g, i, all) => ({ id: g.id, name: g.name, made: true, first: i === 0, last: i === all.length - 1, folded: g.folded }));
     const groupOf = new Map(groups.map((g) => [g.id, g]));
     const per = { groups: new Set(groupOf.keys()),
-      sources: new Map(entries().map((e) => [e.id, { caps: capsOf(e.source), label: sources.labelOf(e.source), temp: sources.supports(e.source, 'temporary') }])) };
+      sources: new Map(entries().map((e) => [e.id, { caps: capsOf(e.source), label: sources.labelOf(e.source), temp: sources.supports(e.source, 'temporary') && !temporaryWhy(e.source) }])) };
     const parts = rules.sections(visible, { groups, recent: +s.recentlyClosed || 0, before: placed });
     /* An archived row counts down to its deletion with the same rule and settings as sweep(), the hourly check. */
     const deleting = { days: +s.deleteAfterDays, on: s.deleteArchived !== false, now: now() };
@@ -2296,12 +2340,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       key: p.key, label: p.label, kind: p.key.startsWith('group:') ? 'group' : p.key, groupId: p.groupId || '',
       made: !!p.made, first: !!(groupOf.get(p.groupId) || {}).first, last: !!(groupOf.get(p.groupId) || {}).last, folded: !!(groupOf.get(p.groupId) || {}).folded,
       rows: (p.key === 'closed' ? p.rows.map((r) => [r, 0]) : nest(p.rows)).map(([r, d]) => Object.assign(
-        rowView(r, p.label, d, per, p.key === 'archived' ? rules.deletionOf(r, deleting) : undefined),
+        rowView(r, p.label, d, per, p.key === 'archived' ? rules.deletionOf(r, { ...deleting, refused: (per.sources.get(r.sourceId) || NO_SOURCE).caps.deleteWhy || '' }) : undefined),
         p.key === 'closed' ? { time: `closed ${age(r.closedAt, now())}` } : {})),
     }));
     const shown = byAgent(entries());
+    /* `temporaryWhy`: why the hourglass is off for an agent that starts temporary conversations but cannot delete them
+       now (capsOf deleteWhy). */
     const srcs = shown.map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), rowIcons: sources.rowIconsOf(e.source), create: c.create,
-      temporary: c.temporary.length > 0, temporaryAt: c.temporary }; });
+      temporary: c.temporary.length > 0, temporaryAt: c.temporary, ...(c.temporary.length || !c.deleteWhy ? {} : { temporaryWhy: c.deleteWhy }) }; });
     const accounts = [];
     for (const e of shown) {
       const info = accountRaw(e);
@@ -2598,7 +2644,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         const e = entryOf(r.sourceId);
         const caps = e ? capsOf(e.source) : { delete: false };
         const given = typeof it.why === 'string' ? it.why.slice(0, 200) : '';
-        const why = given || rules.deleteBlocker(r) || (caps.delete ? 'nothing the list holds now' : 'its agent does not delete conversations');
+        const why = given || rules.deleteBlocker(r) || (caps.delete ? caps.deleteWhy || 'nothing the list holds now' : 'its agent does not delete conversations');
         say(`session list: Delete... left out of the menu of ${r.sourceId} ${r.sessionId}: ${why}; here ${r.here}, open elsewhere ${r.elsewhere.length}, `
           + `activity ${r.activity || 'none'}, running ${r.running === true}, pinned ${!!r.pinned}, detail ${!!r.detail}`);
       }
@@ -2712,5 +2758,5 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   return sessionList;
 }
 
-module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, SWEEP_TITLES, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY,
+module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, SWEEP_TITLES, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY, HELD_MINUTES, heldLines,
   NEW_ORDER, byAgent, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, viewMark, IMPORT_AT };

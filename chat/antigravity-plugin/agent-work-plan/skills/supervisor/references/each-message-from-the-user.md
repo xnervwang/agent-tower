@@ -83,9 +83,9 @@ To pass something on to a conversation you lead:
    (step 3), add no prefix of your own.
 7. Tell the user in one line what you sent and to whom, without asking a question. If the script says it was not sent,
    say why in the same line; do not send it another way. Agent Tower's background process stops a conversation's program
-   after 30 minutes with nothing pending and no VS Code window showing the conversation. While the background process
-   runs, a plain send to a conversation you lead that it stopped starts the conversation again in the background and
-   delivers the message. If the conversation is temporary and its tab has closed, or if another
+   after 30 minutes, or 5 minutes for Claude Code, with nothing pending and no VS Code window showing the conversation.
+   While the background process runs, a plain send to a conversation you lead that it stopped starts the conversation
+   again in the background and delivers the message. If the conversation is temporary and its tab has closed, or if another
    program has it open, your send does not start the conversation and the script says why. If the background process is
    not running and no window shows the conversation, a plain send says the conversation is not open. Use `--resume` with
    the message only when a plain send says the conversation is not open (see "Renaming, closing and opening

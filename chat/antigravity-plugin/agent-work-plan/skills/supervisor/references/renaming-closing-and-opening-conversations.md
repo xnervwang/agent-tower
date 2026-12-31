@@ -83,10 +83,10 @@ background process deletes it from disk after its last turn ends and no tab show
 then, you can still send it messages. A new message or turn cancels the countdown. It starts again when that turn ends.
 If the user opens the tab, the conversation becomes theirs. When the user closes the tab, Agent Tower asks whether to
 keep the conversation, delete it now or open it again. With `agentTower.chat.runInBackground` off, Agent Tower deletes
-the conversation after the grace period following tab closure. An Antigravity conversation cannot be temporary, so with
-no `--agent`, or with `--agent antigravity`, the script refuses `--temp`, prints a line starting with `Not done:
-Antigravity conversations cannot be temporary`, and opens no conversation; tell the user and open it without `--temp`
-only if they want an ordinary conversation.
+the conversation after the grace period following tab closure. An Antigravity conversation can be temporary only with
+`agy` 1.5.19 or later where it starts: with an older `agy`, or one whose version cannot be read, `--temp` with no
+`--agent`, or with `--agent antigravity`, prints `Not done:` with the reason and opens no conversation; tell the user and
+open it without `--temp` only if they want an ordinary conversation.
 
 Use `--worktree <name>` when another conversation is editing the repository and the user wants separate edits and
 commits. Omit it for the user's current checkout or branch. Include the worktree name with the folder, agent, model and

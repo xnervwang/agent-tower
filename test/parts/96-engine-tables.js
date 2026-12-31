@@ -101,8 +101,8 @@ module.exports = async ({ eq, root, tmp }) => {
         ['antigravity', 'antigravity', 'Antigravity', 'agent-work-plan-agent-tower', path.join(home, '.gemini'), path.join(home, '.gemini')]],
       'the chat pages register a source of their own for Claude Code, Codex and Antigravity, each with its plans folder in its home');
     eq(es.AGENTS.map((a) => [a.engine, a.rename, a.remove, a.temporary]),
-      [['claude', undefined, undefined, undefined], ['codex', undefined, undefined, undefined], ['antigravity', false, false, false]],
-      "Antigravity's rows offer no Rename, no Delete and no temporary conversation, as agy can neither rename nor delete one; the others' offer all three");
+      [['claude', undefined, undefined, undefined], ['codex', undefined, undefined, undefined], ['antigravity', false, undefined, undefined]],
+      "Antigravity's rows offer no Rename, as agy cannot rename one, and keep Delete and the temporary conversations, which go by the agy there (engine-source.js deleteWhy); the others' offer all three");
     eq(es.AGENTS.find((a) => a.engine === 'codex').extension, 'openai.chatgpt', "the notice that Codex is missing points at OpenAI's extension");
     const { sessionOf } = R('src', 'session-list.js');
     const s = sessionOf({ sessionId: 'x1', title: 't', elsewhere: [...FOUR, 'nope'].map((e) => ({ kind: 'panel', label: e, official: e })) });

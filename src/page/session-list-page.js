@@ -429,6 +429,7 @@ function noteParts(text) {
   const notes = el('div', 'sl-notes');
   top.append(newRow, tools, searchBox, notes);
   const body = el('div', 'sl-body');
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitColumns()).observe(body);
   const nullText = el('div', 'sl-empty sl-hidden', 'No conversations yet');
   /* Until the agents have listed their conversations once: a turning ring over the words, as Claude Code's view. */
   const loadingBox = el('div', 'sl-loading sl-hidden');
@@ -591,8 +592,9 @@ function noteParts(text) {
     const asked = ask && typeof ask.key === 'string' && typeof ask.token === 'string' && ask.token !== sectionShown && sectionEls.has(ask.key) ? ask : null;
     if (asked) { sectionShown = asked.token; Object.assign(ui, showingSection(ui, asked.key)); keep(); }
     for (const se of [account, ...sectionEls.values()]) se.classList.toggle('sl-open', !ui.collapsed[se.dataset.key]);
-    root.classList.toggle('sl-away-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.away && row.unread)));
-    root.classList.toggle('sl-pinned-unread', (model.sections || []).some((sec) => (sec.rows || []).some((row) => row.pinned && row.unread)));
+    /* So that the icons at the rows' end stand in columns, as the chat pages' history list keeps them too
+       (session-row.js columnClasses). */
+    for (const [cls, on] of agentTowerSessionRow.columnClasses((model.sections || []).flatMap((sec) => sec.rows || []))) root.classList.toggle(cls, on);
     filter();
     front();
     /* Its last row shown, then its header, each brought in with the block nearest: the header ends at the top of the list
@@ -632,7 +634,7 @@ function noteParts(text) {
       }
       nameButton(newTemp, cur.temporary ? (tempOn ? 'Temporary conversation: on. The next one you start is temporary. Click to turn off'
         : 'Temporary conversation: off. Click to make the next conversation you start temporary. It stays out of this list and is deleted after it is closed')
-        : `${cur.label} cannot start temporary conversations`);
+        : `${cur.label} cannot start temporary conversations${cur.temporaryWhy ? `: ${cur.temporaryWhy}` : ''}`);
       fitNew();
     }
     /* The lines under the New bar are drawn again only when what they show changes, as the accounts are: a model comes
@@ -812,7 +814,12 @@ function noteParts(text) {
     unmatched.classList.toggle('sl-hidden', !byFilter);
     noneText.classList.toggle('sl-hidden', !(on && shown === 0 && !model.empty) || byFilter);
     wantDetail();
+    fitColumns();
   }
+
+  /* A row keeps the room of the icons other rows have at their end only while it costs the row nothing it shows
+     (session-row.js fitRows): once the rows are drawn or filtered, and when the list's width changes. */
+  function fitColumns() { agentTowerSessionRow.fitRows(body.querySelectorAll('.sl-row')); }
 
   /* The host asks the source to read the dot and unread mark of rows on screen that it has not read yet. */
   function wantDetail() {

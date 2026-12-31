@@ -189,9 +189,9 @@ To pass something on to a conversation you lead:
    say why in the same line; do not send it another way. A plain send still reaches a conversation whose agent is
    running in Agent Tower's background process after its tab closes, and no tab opens for it: the user sees the message,
    marked as yours, when they open the conversation. Agent Tower's background process stops a conversation's program
-   after 30 minutes with nothing pending and no VS Code window showing the conversation. While the background process
-   runs, a plain send to a conversation you lead that it stopped starts the conversation again in the background and
-   delivers the message. If the conversation is temporary and its tab has closed, or if another
+   after 30 minutes, or 5 minutes for Claude Code, with nothing pending and no VS Code window showing the conversation.
+   While the background process runs, a plain send to a conversation you lead that it stopped starts the conversation
+   again in the background and delivers the message. If the conversation is temporary and its tab has closed, or if another
    program has it open, your send does not start the conversation and the script says why. If the background process is
    not running and no window shows the conversation, a plain send says the conversation is not open. Use `--resume` with
    the message only when a plain send says the conversation is not open (see "Renaming, closing and opening
@@ -448,8 +448,10 @@ EOF
 Name the model by its id, as `steward-peek.js` lists a conversation's choices: `opus` for Claude Code, the slug for
 Codex, `<provider>/<model>` for OpenCode. Agent Tower checks the model and the effort against what that agent lists. For
 one it does not list, the script prints `Not done:` with the models and efforts the agent can start with, and nothing is
-opened; tell the user and open it with another only if they choose one. An Antigravity conversation cannot be temporary,
-so the script refuses `--agent antigravity` with `--temp`. On `Opened:` the script says which agent, model and effort
+opened; tell the user and open it with another only if they choose one. An Antigravity conversation can be temporary
+only with `agy` 1.5.19 or later where it starts: with an older `agy`, or one whose version cannot be read, `--agent
+antigravity` with `--temp` prints `Not done:` with the reason and opens nothing; tell the user and open it without
+`--temp` only if they want an ordinary conversation. On `Opened:` the script says which agent, model and effort
 the conversation started with only if you gave `--agent` or `--model`. For another agent's conversation it prints its
 key, `Its key: <source id>:<session id>`; name the conversation by that key from then on.
 

@@ -104,6 +104,10 @@
       en: ['Close a tab while a turn runs: it carries on in the background.'],
       zh: ['回合进行中关掉标签页也没关系，它在后台接着跑。'],
       'zh-tw': ['回合進行中關閉分頁也沒關係，它會在背景繼續執行。'] }),
+    tip('background-held', 'conversations.md#read-a-row', ['runInBackground'], {
+      en: ['An undimmed row with a terminal icon is open in the background.'],
+      zh: ['行尾有终端图标、标题没变暗：后台还开着这个对话，没开标签页。'],
+      'zh-tw': ['行尾有終端圖示、標題沒變暗：背景還開著這個對話，沒開分頁。'] }),
     tip('steer-plan', 'work-plan.md#steer-the-plan', ['workPlan'], {
       en: ['Say "close 3" to close row 3 of the conversation\'s work plan.'],
       zh: ['用行号指挥工作计划，比如说「close 3」或「2.1 先不做」。'],
@@ -160,6 +164,10 @@
       en: ['Pick Antigravity on the New bar to chat with Google\'s agent.'],
       zh: ['在 New 栏选 Antigravity，就能和 Google 的 agent 对话。'],
       'zh-tw': ['在 New 列選 Antigravity，就能和 Google 的 agent 對話。'] }),
+    tip('antigravity-delete', 'antigravity.md#delete-an-antigravity-conversation', ['antigravityOffered'], {
+      en: ['From agy 1.5.19, Delete... removes Antigravity conversations.'],
+      zh: ['agy 1.5.19 起，Delete... 能删除 Antigravity 对话。'],
+      'zh-tw': ['agy 1.5.19 起，Delete... 能刪除 Antigravity 對話。'] }),
     tip('all-runs', 'scheduled-tasks-manage.md#see-all-of-a-tasks-runs', ['scheduledTasks'], {
       en: ['Show All Runs on a scheduled task lists every run it has made.'],
       zh: ['定时任务那一行的 Show All Runs 列出它的每一次运行。'],

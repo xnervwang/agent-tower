@@ -112,9 +112,9 @@ reaches that conversation as their own message.
 === step7
 7. Tell the user in one line what you sent and to whom, without asking a question. If the tool says it was not sent, say
    why in the same line; do not send it another way. Agent Tower's background process stops a conversation's program
-   after 30 minutes with nothing pending and no VS Code window showing the conversation. While the background process
-   runs, a plain send to a conversation you lead that it stopped starts the conversation again in the background and
-   delivers the message. If the conversation is temporary and its tab has closed, or if another
+   after 30 minutes, or 5 minutes for Claude Code, with nothing pending and no VS Code window showing the conversation.
+   While the background process runs, a plain send to a conversation you lead that it stopped starts the conversation
+   again in the background and delivers the message. If the conversation is temporary and its tab has closed, or if another
    program has it open, your send does not start the conversation and the tool says why. If the background process is
    not running and no window shows the conversation, a plain send says the conversation is not open. Use
    `supervise_resume` with the message only when a plain send says the conversation is not open (below). When the tool
@@ -215,8 +215,10 @@ tab shows it. It waits for the grace period (`agentTower.temporaryConversations.
 default). Until then, you can still send it messages. A new message or turn cancels the countdown. It starts again when
 that turn ends. If the user opens the tab, the conversation becomes theirs. When the user closes the tab, Agent Tower
 asks whether to keep the conversation, delete it now or open it again. With `agentTower.chat.runInBackground` off, Agent
-Tower deletes the conversation after the grace period following tab closure. An Antigravity conversation cannot be
-temporary, so the tool refuses `temp` with `agent` `antigravity`. Only the user makes an existing conversation
+Tower deletes the conversation after the grace period following tab closure. An Antigravity conversation can be
+temporary only with `agy` 1.5.19 or later where it starts: with an older `agy`, or one whose version cannot be read,
+`temp` with `agent` `antigravity` comes back `Not done:` with the reason, and nothing is opened; tell the user and open
+it without `temp` only if they want an ordinary conversation. Only the user makes an existing conversation
 temporary, in the session list.
 
 When another conversation is editing the repository, set `worktree` in `supervise_open` to keep edits and commits

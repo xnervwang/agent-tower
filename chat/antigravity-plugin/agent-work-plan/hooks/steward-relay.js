@@ -101,10 +101,10 @@
  * made temporary from here. --agent names the agent of the new conversation, claude, codex, antigravity or opencode
  * (supervising.AGENTS); without it the conversation is one of this steward's own agent. --model and --effort name the
  * model and the thinking effort it starts with: Agent Tower checks them against what that agent lists, and refuses one it
- * does not list with the choices, which the script prints after "Not done:"; --effort needs --model. When the new
- * conversation's agent cannot have temporary conversations (supervising.NOT_TEMPORARY, or plan_agent.TEMPORARY false for
- * this steward's own, as for Antigravity, whose agy cannot delete one), the script refuses --temp before it writes a
- * request, and nothing is opened. --worktree <name> has Agent Tower make a git worktree for the new conversation first,
+ * does not list with the choices, which the script prints after "Not done:"; --effort needs --model. Whether the new
+ * conversation's agent can have a temporary one is for the window or the conversation host that starts it to say, as
+ * they read that agent's program (an agy before 1.5.19, or one whose version cannot be read, deletes none): they
+ * refuse --temp with the reason, which the script prints after "Not done:", and nothing is opened. --worktree <name> has Agent Tower make a git worktree for the new conversation first,
  * in the main work tree of <folder>'s repository at .claude/worktrees/<name>, on a new branch <name> from --base <ref>
  * or else <folder>'s HEAD, register it as the conversation's own resource, so that deleting the conversation offers to
  * remove it, and open the conversation in it; the window's first folder then need only be in that repository. The
@@ -301,9 +301,6 @@ const BARE_HINT = ' %s was read as a Claude Code session id; name a Codex conver
   + 'antigravity:<session id> and an OpenCode one opencode:<session id>.';
 const TEMPORARY = ' It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed.';
 const NOT_TEMPORARY = ' It could not be made temporary (%s).';
-/* For --open --temp from a steward whose agent's conversations cannot be temporary (plan_agent.TEMPORARY). */
-const NO_TEMPORARY = 'Not done: %s conversations cannot be temporary, and the conversation you open would be one, so nothing '
-  + 'was opened. Tell the user, and open it without --temp only if they want an ordinary conversation.';
 /* How the tab of a conversation --open or --resume opened came up (the answer's "shown"). */
 const SHOWN = {
   none: ' No tab was opened for it: it runs in the background, and the user sees it when they open it.',
@@ -1253,14 +1250,6 @@ function run(argv) {
       return 1;
     }
   }
-  if (temporary && own(chosen, 'agent') && supervising.NOT_TEMPORARY.includes(chosen.agent)) {
-    print(fmt(NO_TEMPORARY, supervising.AGENTS[chosen.agent]));
-    return 1;
-  }
-  if (temporary && !own(chosen, 'agent') && !truthy('TEMPORARY' in A ? A.TEMPORARY : true)) {
-    print(fmt(NO_TEMPORARY, A.AGENT));
-    return 1;
-  }
   let other = !opening && !handing && !switching && !naming && steward_table.is_other(steward_table.managed_id(target));
   if (other && !steward_table.allowed(target)) {
     print(fmt('Not done: a supervisor cannot send to conversations of %s.', steward_table.label_of(target)));
@@ -1465,7 +1454,7 @@ function shared(action, me, given, text, data, said_at_ms, asking, other, named 
 Object.assign(module.exports, {
   WAIT_SECONDS, OPEN_WAIT_SECONDS, OPEN_WORKTREE_WAIT_SECONDS, RESUME_WAIT_SECONDS, OTHER_WAIT_SECONDS, SUGGESTED, WINDOWS_DIR, FLAGS, ROW, ARCHIVE_MAX,
   TRANSFER_MAX, MAX_REASON, LIST, SWITCHES, VALUED, MODIFIERS, OPEN_CHOICE, started_with, GONE, SHARED, NOT_MANAGED, BARE_HINT, TEMPORARY, NOT_TEMPORARY,
-  NO_TEMPORARY, SHOWN, NOT_SHOWN, LEADS, NOT_TICKED, NOT_TICKED_UNSAID, MADE_ROOM, DONE, DRAFTED_HERE, DRAFT_NOT, HANDED, NOT_HANDED, NOTHING_LISTED,
+  SHOWN, NOT_SHOWN, LEADS, NOT_TICKED, NOT_TICKED_UNSAID, MADE_ROOM, DONE, DRAFTED_HERE, DRAFT_NOT, HANDED, NOT_HANDED, NOTHING_LISTED,
   windows, SCRIPT, caller, not_run, folders, stamped, window_lines, stewards_table, handoff_check, made_room, ticked_said,
   input_given, resume_said, written, read_input, USAGE, gone, named_key, hinted, archive, said_at, transfer, model,
   suggest_title, whole_list, main, shared,

@@ -13,8 +13,10 @@
  *     the new conversation's fields;
  *   - the temporary one makes a task whose target is a new conversation marked temporary; an edit between the two is
  *     a change of the target, and a temporary task opens with its choice made;
- *   - an agent that cannot start temporary conversations (Antigravity) says so on its option and under the agent once
- *     the temporary choice is made, and such a task is not saved;
+ *   - an agent that cannot start temporary conversations says so on its option and under the agent once the temporary
+ *     choice is made, and such a task is not saved; every agent's program deletes conversations now, Antigravity's from
+ *     agy 1.5.19 on, so no option says so and a temporary task of Antigravity is saved: a run of it says whether the agy
+ *     there can delete its conversation (98tt-schedule-temp);
  *   - in the view such a task names its folder and agent as a temporary conversation, a run whose conversation counts
  *     down says how long it has left, and one whose conversation was deleted says so in place of Open Conversation;
  *     its history tab (history.js) says the same, and Open Conversation there or in the view of one deleted, also since
@@ -52,16 +54,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'under Each time the form offers both a new conversation and a new temporary conversation');
   eq([/<option value="new-temp"/.test(htmlOf(null, false)), /<option value="new"/.test(htmlOf(null, false))], [false, false], 'with the setting off it offers neither');
   const agentOpts = (on.match(/<select name="engine" id="engine">([\s\S]*?)<\/select>/) || ['', ''])[1];
-  eq([/<option value="antigravity"[^>]*data-temp-why="Antigravity cannot start temporary conversations\."[^>]*>Antigravity<\/option>/.test(agentOpts),
-    /<option value="(claude|codex|opencode)"[^>]*data-temp-why/.test(agentOpts)], [true, false],
-  'an agent that cannot start temporary conversations says so on its option; the others carry nothing');
+  eq([/<option value="antigravity"[^>]*>Antigravity<\/option>/.test(agentOpts), /data-temp-why/.test(agentOpts)], [true, false],
+    'no option says its agent cannot start temporary conversations: Antigravity\'s program deletes them from agy 1.5.19 on');
   const made = F.taskOf(d(), null);
   eq([made.target, F.taskOf(d({ target: 'new' }), null).target.temporary], [{ kind: 'new', engine: 'codex', cwd: '/w/budget', settings: { model: '', effort: '', permissionMode: '' }, temporary: true }, undefined],
     'the temporary choice makes a task whose new conversation is temporary; the other leaves the mark out');
   const paths = folders.map((f) => f.path);
   eq([F.draftError(d(), { folders: paths, now: NOW }), F.draftError(d({ engine: 'antigravity' }), { folders: paths, now: NOW }), F.draftError(d({ target: 'new', engine: 'antigravity' }), { folders: paths, now: NOW })],
-    ['', 'Antigravity cannot start temporary conversations. Choose another agent, or Start a new conversation.', ''],
-    'a temporary conversation of an agent that cannot start one is refused; the same agent for a new conversation is not');
+    ['', '', ''], 'a temporary conversation of Antigravity is not refused in the form, nor a new one');
   const kept = { id: 'aaaaaaaaaac1', revision: 2, name: 'Throwaway', tz: LA, schedule: { type: 'cron', cron: '3 9 * * 1-5' }, prompt: 'Look.', catchUp: true, whenClosed: true,
     target: { kind: 'new', engine: 'codex', cwd: '/w/budget', settings: { model: '', effort: '', permissionMode: '' }, temporary: true } };
   const edit = htmlOf(kept, false);
@@ -89,10 +89,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     forms.open(null);
     const tab = panels[0];
     await tab.send({ type: 'save', draft: d({ engine: 'antigravity' }) });
-    eq([calls.length, tab.said[tab.said.length - 1], tab.disposed], [0, { type: 'error', text: 'Antigravity cannot start temporary conversations. Choose another agent, or Start a new conversation.', fault: true }, false],
-      'a temporary task of Antigravity is not saved, and the form says why');
-    await tab.send({ type: 'save', draft: d({ engine: 'claude' }) });
-    eq([calls.length, calls[0] && calls[0].target.temporary, tab.disposed], [1, true, true], 'one of Claude Code is saved, temporary');
+    eq([calls.length, calls[0] && calls[0].target.engine, calls[0] && calls[0].target.temporary, tab.disposed], [1, 'antigravity', true, true],
+      'a temporary task of Antigravity is saved, temporary');
     forms.dispose();
   }
 

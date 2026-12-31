@@ -132,6 +132,18 @@ function supports(source, name) {
   try { return Array.isArray(features) && features.includes(name); } catch (_) { return false; }
 }
 
+/* Why `source`, which keeps temporary conversations (feature 'temporary'), cannot have one now: the reason its
+   `sessionActions` give for not deleting conversations now (`deleteWhy`, with `delete`), as with an agy before 1.5.19,
+   since a temporary one would stay on disk once closed. '' when it can, and for a source that keeps none. The session
+   list and a window's supervisors (src/supervisors/window.js open) both go by it. */
+function temporaryWhy(source) {
+  if (!supports(source, 'temporary')) return '';
+  let a = get(source, 'sessionActions');
+  if (typeof a === 'function') { try { a = a.call(source); } catch (_) { a = null; } }
+  const why = get(a, 'delete') === true ? get(a, 'deleteWhy') : '';
+  return typeof why === 'string' ? why.slice(0, 300) : '';
+}
+
 /* For members added after protocol 1: called only when the source lists them in `features`. */
 function optional(source, name) {
   if (!supports(source, name)) return null;
@@ -560,6 +572,6 @@ async function prefill(source, sessionId, text, waitMs) {
 
 module.exports = {
   PROTOCOL, ACCEPTS, FEATURES, STATES, ACTIVITIES, MAX_ID, MAX_CONVERSATIONS, MAX_STEWARDS, MAX_STEWARD_TITLE, MAX_MANAGED, REFUSED,
-  emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf, rowIconsOf, stewardIconOf, ROW_ICON_STATES, STEWARD_ICON_STATES, MISSING_ICON,
+  emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, temporaryWhy, optional, call, listen, labelOf, extensionOf, logoOf, rowIconsOf, stewardIconOf, ROW_ICON_STATES, STEWARD_ICON_STATES, MISSING_ICON,
   planFileOf, planDirOf, planReadDirsOf, noticeOf, stewardOf, stewardsOf, managedBy, keepsStewards, prefill, PREFILL_OUTCOMES, timeZoneOf, conversation, conversations, Registry, Focus,
 };

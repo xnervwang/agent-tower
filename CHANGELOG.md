@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.29.0 - 2026-12-30
+
+### New
+
+- With `agy` 1.5.19 or later, you can delete Antigravity conversations with **Delete...**, and Agent Tower deletes archived ones on its own. Temporary Antigravity conversations work too, including ones that scheduled tasks and supervisors start. On older versions of `agy`, Agent Tower doesn't delete conversations or start temporary ones, leaves **Make Temporary...** out of the row menu, and asks you to update; see [**Delete an Antigravity conversation**](docs/antigravity.md#delete-an-antigravity-conversation).
+- The **Conversations** sidebar now shows a terminal icon at the end of the row when an idle conversation is open only in Agent Tower's background process. Hover over the row in **Recently closed** or in its group to see when the conversation stops and what starts it again.
+
+### Fixes
+
+- Closing an Antigravity tab now leaves the conversation listed as open in the **Conversations** sidebar while its turn continues in Agent Tower's background process. Previously, the sidebar moved it straight to **Recently closed**.
+- In the **Conversations** sidebar and the **Session History** conversation list, the icons at the ends of rows now line up when space allows, whether or not a row has a pin or a bell. The time stays fully visible at any width, and a short pill with a question mark replaces `Needs input` on rows narrower than about 260 pixels.
+- On a new Claude Code, OpenCode or Codex chat page, Up in the message box now also brings back the messages you typed in the last minute or so before you reloaded or closed the window.
+- Turning off `agentTower.chat.userMessageEdge` now removes the left bar only from your own messages. A pinned message from another conversation keeps its bar in the sender's colour instead of a thin, invisible edge.
+
 ## 2.28.0 - 2026-12-30
 
 ### New

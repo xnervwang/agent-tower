@@ -782,10 +782,10 @@ function request_model(caller, key, ...rest) {
 // The agents a supervisor can open a conversation of, by the engine id an open names (Agent Tower's
 // src/engines/registry.js), with their names.
 const AGENTS = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode' };
-// The source id of each agent's conversations, and the agents whose conversations cannot be temporary: agy cannot
-// delete a conversation.
+// The source id of each agent's conversations. Whether one of them can be temporary is the window's or the conversation
+// host's to say, which read the agent's program there (an agy before 1.5.19 deletes none): a temporary one is asked for
+// of any agent, and a refusal comes back with the reason.
 const AGENT_SOURCE = { claude: 'claude-code', codex: 'codex', antigravity: 'antigravity', opencode: 'opencode' };
-const NOT_TEMPORARY = ['antigravity'];
 const ROW = /^[0-9]+(\.[0-9]+)*$/;
 // Agent Tower archives at most this many in one request, and moves at most this many.
 const ARCHIVE_MAX = 50;
@@ -937,10 +937,6 @@ function request_open(caller, folder, text, ...rest) {
   if (truthy(tab) && truthy(show)) return _refused(local, 'show', 'give tab or show, not both.');
   const own_source = steward_table.parse(me)[0];
   const opens = agent || Object.keys(AGENT_SOURCE).find((a) => AGENT_SOURCE[a] === own_source) || '';
-  if (truthy(temp) && NOT_TEMPORARY.includes(opens)) {
-    return _refused(local, 'temp', pct('%s conversations cannot be temporary, so nothing was opened. Tell the user, and open it '
-      + 'without temp only if they want an ordinary conversation.', AGENTS[opens]));
-  }
   local.agent = opens;
   local.temp = truthy(temp);
   const more = Object.assign(truthy(temp) ? { temp: true } : {}, truthy(tab) ? { tab: true } : {}, truthy(show) ? { show: true } : {}, chosen);
@@ -1312,7 +1308,7 @@ module.exports = {
   _result, _refused, _send, _start, _request, _target, _not_a_key, _no_caller, _source_refused, request_relay,
   request_manage, request_take_lead, request_hand_over, MAX_MODEL_TEXT, MODEL_CLAIMED_WAIT, SAID_FIRST, _model_text,
   _effort_words, request_model, _model_said, _said_line, _said, describe, succeeded,
-  AGENTS, AGENT_SOURCE, NOT_TEMPORARY, ARCHIVE_MAX, TRANSFER_MAX, MAX_REASON, ACTION_CLAIMED_WAIT, ACTION_KINDS,
+  AGENTS, AGENT_SOURCE, ARCHIVE_MAX, TRANSFER_MAX, MAX_REASON, ACTION_CLAIMED_WAIT, ACTION_KINDS,
   request_open, request_resume, request_close, request_archive, request_transfer, request_draft,
   WORKTREE_NAME, MAX_BASE, IN_WORKTREE, worktree_fault, in_worktree,
 };

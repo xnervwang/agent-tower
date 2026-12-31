@@ -35,7 +35,8 @@
  *                         (startsWithoutWindow); '' for an agent whose it can
  *   tempText(engine)      why a task cannot start a temporary conversation of that agent, as the form says it by the
  *                         agent and on Save: its agent cannot start temporary conversations (src/engines/registry.js
- *                         deletes); '' for an agent that can
+ *                         deletes); '' for an agent that can, also one that can only with a recent enough program
+ *                         (deletesFrom), whose run says so when the program is older (src/agent-host/schedule-dispatch.js)
  *   tempRunText(temp, now)
  *                         what a run of a task whose new conversations are temporary says of its conversation
  *                         (schedules.list's `temporary`, src/agent-host/schedule-temps.js): how long it has left while

@@ -16,7 +16,8 @@
  *   deleted   by an engine that deletes temporary conversations itself (deleteTemporary: Claude Code's, which takes its
  *             plan files and scratch folder with it, and Codex's, whose plan files for it and each sub-agent go next,
  *             as chat/src/host/engine-source.js removeTemporary removes them), else by the engine's deleteSession
- *             (OpenCode's, which deletes its sub-agents' sessions too), its plan files and scratch folder and those of
+ *             (OpenCode's, which deletes its sub-agents' sessions too, and Antigravity's, with `agy conversations
+ *             clean`, which deletes its subagents), its plan files and scratch folder and those of
  *             each sub-agent's session removed next (chat/src/workplan removePlan, removeScratch), as
  *             chat/src/host/temporary.js remover does; the sub-agents' sessions are the ones the engine names before
  *             the delete (subagentsOf: their parents from OpenCode's session list), as a window's are its records';
@@ -74,7 +75,8 @@ async function deleteTemporary({ engine, id, cwd = '', backend, letGo, planOf, r
     try { await e.deleteSession(id); } catch (err) { if (!GONE.test(said(err))) return { outcome: 'failed', reason: said(err) }; }
     for (const x of [id, ...subagents]) {
       const dir = dirOf(x);
-      try { if (dir) workplan.removePlan(x, dir); } catch (err) { say(`the plan files of ${x}: ${said(err)}`); }
+      /* OpenCode's ses_ ids, or Antigravity's UUIDs, as Codex's threads are: each removes only names of its own shape. */
+      try { if (dir) { workplan.removePlan(x, dir); workplan.removeThreadPlan(x, dir); } } catch (err) { say(`the plan files of ${x}: ${said(err)}`); }
       try { workplan.removeScratch(x); } catch (err) { say(`the scratch folder of ${x}: ${said(err)}`); }
     }
   }

@@ -28,12 +28,14 @@ module.exports = async ({ eq, root }) => {
   };
   const docs = fs.readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md'));
 
-  /* A supervisor opens a conversation of any agent in supervising.AGENTS; only those in NOT_TEMPORARY cannot be
-     temporary, whichever agent the supervisor is. */
+  /* A supervisor opens a conversation of any agent in supervising.AGENTS, temporary or not: whether one can be temporary
+     is for the window or the conversation host that starts it to say, by the agent's program there (an agy before
+     1.5.19 deletes none), so no page says an agent's conversations cannot be. */
   const supervising = read('shared/plugin/hooks/supervising.js');
   const agents = Object.keys(JSON.parse(supervising.match(/const AGENTS = (\{[^}]*\});/)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"')));
-  const notTemp = JSON.parse(supervising.match(/const NOT_TEMPORARY = (\[[^\]]*\]);/)[1].replace(/'/g, '"'));
-  eq([agents.length > 1, notTemp], [true, ['antigravity']], 'supervising.js lets a supervisor open any agent, and Antigravity conversations cannot be temporary');
+  eq([agents.length > 1, /\bNOT_TEMPORARY\s*=/.test(supervising)], [true, false], 'supervising.js lets a supervisor open any agent, and turns down no temporary one by its agent');
+  const never = docs.flatMap((f) => doc(f).split('\n').filter((l) => /Antigravity conversations cannot be \[?temporary/i.test(l)).map(() => f));
+  eq(never, [], 'no page says Antigravity conversations cannot be temporary');
   const onlyOwn = docs.flatMap((f) => doc(f).split('\n').filter((l) => /Antigravity \[?supervisor\]?(?:\([^)]*\))? (?:starts|opens) only Antigravity/i.test(l)).map(() => f));
   eq(onlyOwn, [], 'no page says an Antigravity supervisor starts only Antigravity conversations');
 
