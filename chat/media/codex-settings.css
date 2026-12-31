@@ -761,3 +761,28 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   gap: 8px;
   padding: 12px 0;
 }
+
+/* The tooltip the page draws for a control named by its title (codex-settings.js), in Codex's tooltip's box, as on a
+   Codex page (codex-chrome.css .cx-tip-codex). */
+.cs-tip {
+  position: fixed;
+  z-index: 80;
+  box-sizing: border-box;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 5px 12px;
+  border: 1px solid color-mix(in oklab, var(--vscode-foreground) 5%, transparent);
+  border-radius: 16px;
+  background: var(--vscode-dropdown-background, var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background)));
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+  box-shadow: 0 8px 18px rgb(15 23 42 / 20%);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+.cs-tip[hidden] { display: none; }
+body.vscode-light .cs-tip, body.vscode-high-contrast-light .cs-tip {
+  border-color: color-mix(in oklab, var(--vscode-dropdown-background, var(--vscode-editor-background)) 5%, transparent);
+  background: var(--vscode-foreground);
+  color: var(--vscode-dropdown-background, var(--vscode-editor-background));
+}
