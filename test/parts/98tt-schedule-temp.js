@@ -228,6 +228,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   /* ── A run's dispatch ── */
   const dispatchOf = H('schedule-dispatch.js');
+  const words = require(path.join(root, 'src', 'scheduled-tasks', 'words.js'));
   const { scheduledPrefix } = require(path.join(root, 'chat', 'src', 'timer-line.js'));
   function fakeApi(engine, { deliver = 'submitted', previous = null } = {}) {
     const listeners = new Set();
@@ -280,12 +281,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a2.api.windows = () => 1;
     a2.api.deleteRefusal = async (engine) => (engine === 'antigravity' ? OLD : 'not this one');
     const y2 = await dispatcher(a2.api, keeper())(tempTask('antigravity'), runFor());
-    eq([y2.outcome, String(y2.reason || ''), a2.said.created.length], ['failed', `temporary-unsupported: Antigravity cannot start temporary conversations: ${OLD}`, 0],
+    eq([y2.outcome, String(y2.reason || ''), words.reasonText(y2.reason), a2.said.created.length],
+      ['failed', `temporary-unsupported: ${OLD}`, `its agent cannot start temporary conversations (${OLD})`, 0],
       'with one, a temporary conversation of Antigravity on an agy too old to delete it fails the run with the reason, starting nothing');
     const a3 = fakeApi('antigravity');
     a3.api.windows = () => 1;
     const y3 = await dispatcher(a3.api, keeper())(tempTask('antigravity'), runFor());
-    eq([y3.outcome, String(y3.reason || '').startsWith('temporary-unsupported: Antigravity cannot start temporary conversations: Antigravity CLI deletes conversations only from 1.5.19 on'), a3.said.created.length],
+    eq([y3.outcome, String(y3.reason || '').startsWith('temporary-unsupported: Antigravity CLI deletes conversations only from 1.5.19 on'), a3.said.created.length],
       ['failed', true, 0], 'so does one where the host cannot say which agy it runs');
     const a4 = fakeApi('antigravity');
     a4.api.windows = () => 1;

@@ -394,7 +394,8 @@ function create(opts = {}) {
     if (temp && desc.deletesFrom) {
       let why = '';
       try { why = typeof api.deleteRefusal === 'function' ? String((await api.deleteRefusal(t.engine)) || '') : registry.deleteRefusal(t.engine, null); } catch (err) { why = said(err); }
-      if (why) return out('failed', `temporary-unsupported: ${desc.label} cannot start temporary conversations: ${why}`);
+      /* The run's line reads "its agent cannot start temporary conversations (<why>)" (src/scheduled-tasks/words.js). */
+      if (why) return out('failed', `temporary-unsupported: ${why}`);
     }
     let dir = false;
     try { dir = fs.statSync(t.cwd).isDirectory(); } catch (_) { dir = false; }
