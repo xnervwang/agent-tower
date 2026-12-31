@@ -237,7 +237,7 @@ async function pinOne(t, reloaded) {
       check(!!on && !!off && same(on.sup, off.sup) && off.sup.width === '3px' && (tag === 'high-contrast' || off.sup.color === PURPLE[tag]),
         `pinned sender, ${tag}: the supervisor's message keeps its 3px purple bar with the setting off`, { on: on && on.sup, off: off && off.sup });
       if (tag !== 'high-contrast') {
-        await shot(`claude-peer-colors-0${tag === 'dark' ? 3 : 4}-pin-edge-off-${tag}`, { features: ['claude-peer-colors'], part: common.EDITOR,
+        await shot(tag === 'dark' ? 'claude-peer-colors-03-pin-edge-off-dark' : 'claude-peer-colors-04-pin-edge-off-light', { features: ['claude-peer-colors'], part: common.EDITOR,
           expect: `A Claude Code page in a ${tag} theme with agentTower.chat.userMessageEdge off: pinned over the top of the log, the message from Alpha build ("The build is green on main.") with a 3px blue bar down its left edge; under it the end of the answer's lines "Step … of the rollout is done."; a little over halfway down, the message from Bravo docs with its green round mark holding a white B, its name over its words in a grey bubble, then "Page … of the guide is read." Not: the pinned copy with no bar or a thin grey edge at its left.` });
       }
     }
