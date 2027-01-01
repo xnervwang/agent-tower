@@ -55,9 +55,11 @@
  *                                       status it had
  *
  * CLOSE_MS bounds the closing of the window, and the wait for the process to end once the run is over. The default
- * time limit grows with the steps a run takes, so that it fits a run of a few steps as well as one of every step:
- * BASE_MIN is well over the time it takes to open the window and to run the longest step, and STEP_MIN many
- * times what a step takes in the middle, also on Windows, where steps take longer than on Linux.
+ * time limit grows with the steps a run takes, so that it fits a run of a few steps as well as one of every step.
+ * BASE_MIN is not derived from the longest step, which takes about 14 minutes on Linux: it is held at 90 minutes until
+ * whole runs of every step on each of the three systems have recorded the times of the steps as they are cut now, and
+ * is to be set from those. STEP_MIN is many times what a step takes in the middle, also on Windows, where steps take
+ * longer than on Linux.
  */
 const fs = require('fs');
 const path = require('path');

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,10 +8,10 @@
  * official extension openai.chatgpt, installed into the run's profile at OFFICIAL) and in Agent Tower's Codex page,
  * both in editor tabs of one width.
  *
- * The cases are shared between two steps (PARTS), cx-compare and cx-compare-work-items, and each step pictures its
- * own cases with run(t, step).
- * Either runs only when AGENT_TOWER_CHAT_UI_STEPS names it: run.js then installs OFFICIAL beside Agent Tower and calls
- * prepare() before the window starts, which writes the cases of both steps into the run's CODEX_HOME. A run of every
+ * The cases are shared between the steps of STEPS, cx-compare, cx-compare-turns, cx-compare-work-items and
+ * cx-compare-work-live, and each step pictures its own cases with run(t, step).
+ * Each runs only when AGENT_TOWER_CHAT_UI_STEPS names it: run.js then installs OFFICIAL beside Agent Tower and calls
+ * prepare() before the window starts, which writes the cases of every step into the run's CODEX_HOME. A run of every
  * step leaves them out with a note, since they need the official extension from the marketplace.
  *
  * A case is a made-up conversation, written by a module of test/vscode/chat/compare/ (every .js file there; each
@@ -56,10 +56,25 @@ const officialPackage = require('./official-package');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CASES = path.join(ROOT, 'test', 'vscode', 'chat', 'compare');
 const STEP = 'cx-compare';
-/* The cases are split so that a run on a slower machine can give each step its own window: cx-compare the
-   conversations as written (jumps, row-fold, user-side), cx-compare-work-items the work items, most of them with a
-   turn run on the model stand-in. */
-const PARTS = Object.freeze({ [STEP]: (mod) => mod !== 'work-items', 'cx-compare-work-items': (mod) => mod === 'work-items' });
+/*
+ * The steps the cases are cut into, so that a run spread over machines takes them side by side, each by the case it
+ * starts at (`<module>/<name>`, '' for the first case): a step takes the cases from its first up to the next step's, in
+ * the order casesOf() gives them, so a run of every step pictures them in the same order as one step would.
+ * cx-compare the conversations as written up to the user's own messages (drop, focus-fold, jumps, row-fold, and
+ * user-side from a one-line message to a hook that blocked one), cx-compare-turns the rest of user-side (notices,
+ * handoffs, compaction, a turn's ends and its session's errors, review, a model change, forks), cx-compare-work-items
+ * the work items of finished turns, and cx-compare-work-live those only a running turn shows (work-items' live-…
+ * cases, each with a turn on the model stand-in).
+ */
+const STEPS = Object.freeze({
+  [STEP]: '',
+  'cx-compare-turns': 'user-side/tower-notice',
+  'cx-compare-work-items': 'work-items/warm-up',
+  'cx-compare-work-live': 'work-items/live-approval-command',
+});
+/* How long a picture waits for a page that keeps changing as it is pictured (a live step's { moving: true }) to hold
+   still, before it is taken as it stands. */
+const MOVING_MS = 3000;
 /* The official Codex extension the comparisons run against; AGENT_TOWER_CHAT_CODEX_OFFICIAL names another (an
    id@version, or a .vsix); without it, lib/official-package.js pick() uses the package for this version that sits
    beside the repository. */
@@ -71,8 +86,8 @@ const PROVIDER = 'compare';
 const OPEN_MS = 90000;
 
 const official = () => officialPackage.pick(OFFICIAL, 'AGENT_TOWER_CHAT_CODEX_OFFICIAL');
-/* Whether this run takes either step. */
-const wanted = (picked) => !!picked && Object.keys(PARTS).some((p) => picked.has(p));
+/* Whether this run takes any of the steps. */
+const wanted = (picked) => !!picked && Object.keys(STEPS).some((p) => picked.has(p));
 
 /* Every UUID in a rollout's text, whether of the conversation, a turn or an item. Agent Tower's copy has each of them
    changed by towerId(), so that the two copies share no id. */
@@ -87,11 +102,16 @@ function towerId(id) {
 /* Every case of the modules in CASES, with its module's name, that AGENT_TOWER_CHAT_CX_COMPARE matches by
    `<module>/<name>`. Two modules may not give the same conversation id: the one written last would take the other's
    place in both pages, which would then never show what the other module's case waits for. (Cases of one module may
-   share one.) */
-function casesOf({ cwd, now, dir = CASES }) {
+   share one.) Given `steps` (STEPS, or a table like it), each case also gets the `step` that takes it, by the order of
+   every case, those AGENT_TOWER_CHAT_CX_COMPARE leaves out too; a step whose first case is not there, or comes before
+   the one of a step listed earlier, is refused, since the steps around it would take its cases. */
+function casesOf({ cwd, now, dir = CASES, steps = null }) {
   const only = process.env.AGENT_TOWER_CHAT_CX_COMPARE ? new RegExp(process.env.AGENT_TOWER_CHAT_CX_COMPARE) : null;
   const out = [];
   const ids = new Map();
+  const starts = steps ? Object.entries(steps) : [];
+  const every = new Set();
+  let at = 0;
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort()) {
     const mod = file.slice(0, -3);
     for (const c of require(path.join(dir, file)).cases({ cwd, now })) {
@@ -101,10 +121,17 @@ function casesOf({ cwd, now, dir = CASES }) {
         if (was && was.split('/')[0] !== mod) throw new Error(`${mod}/${c.name}: its conversation ${r.id} is also ${was}'s; give each module its own conversation ids`);
         if (!was) ids.set(String(r.id).toLowerCase(), `${mod}/${c.name}`);
       }
-      if (only && !only.test(`${mod}/${c.name}`)) continue;
-      out.push({ ...c, module: mod, key: `${mod}/${c.name}` });
+      const key = `${mod}/${c.name}`;
+      every.add(key);
+      const from = starts.findIndex(([, first], i) => i > 0 && first === key);
+      if (from >= 0 && from < at) throw new Error(`the step ${starts[at][0]} starts at ${starts[at][1]}, before ${key}, the first case of ${starts[from][0]}, a step listed before it`);
+      if (from >= 0) at = from;
+      if (only && !only.test(key)) continue;
+      out.push({ ...c, module: mod, key, ...(steps ? { step: starts[at][0] } : {}) });
     }
   }
+  const missing = starts.filter(([, first], i) => i > 0 && !every.has(first));
+  if (missing.length) throw new Error(`the first case of ${missing.map(([s, f]) => `${s} (${f})`).join(', ')} is not among the cases`);
   return out;
 }
 
@@ -334,7 +361,7 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
   const model = await startModel();
   fs.mkdirSync(codexHome, { recursive: true });
   writeConfig(path.join(codexHome, 'config.toml'), model.url);
-  const cases = casesOf({ cwd: folder, now });
+  const cases = casesOf({ cwd: folder, now, steps: STEPS });
   /* What a module adds to config.toml, such as an MCP server its cases call. */
   const extra = [...new Set(cases.map((c) => c.module))].map((m) => require(path.join(CASES, `${m}.js`)))
     .filter((m) => typeof m.config === 'function').map((m) => m.config({ cwd: folder }));
@@ -675,9 +702,38 @@ function joined(holes) {
   return [...by.values()];
 }
 
+/*
+ * Takes a picture with shoot() ({ buf, img }, `img` the picture decoded) every `every` ms, for up to `ms`, until two in
+ * a row show the part `box` of it the same, the boxes holesOf() gives for each left out, and not one colour; with
+ * `moving`, also until `movingMs` have gone and the last one is not one colour, the page then pictured as it stands.
+ * With no `box`, the first picture. { buf, steady, asItStands, left, moved }: `buf` the last picture, `steady` whether
+ * one of those came, `asItStands` whether it was the time of a moving page, `left` the holes left out of the last two
+ * that matched, `moved` the box the last two that differed differ within.
+ */
+async function holdStill({ shoot, box, holesOf = async () => [], moving = false, movingMs = MOVING_MS, ms = 20000, every = 400 }) {
+  let last = null, buf = null, left = [], moved = null, asItStands = false;
+  const began = Date.now();
+  const steady = await until(async () => {
+    const got = await shoot();
+    buf = got.buf;
+    if (!box) return true;
+    const now = blank(got.img, box) ? null : { img: got.img, holes: await holesOf() };
+    const holes = now && last ? [...now.holes, ...last.holes] : [];
+    const same = !!now && !!last && areaOf(now.img, box, holes).equals(areaOf(last.img, box, holes));
+    if (now && last && !same) moved = differ(now.img, last.img, box, holes);
+    if (same) left = holes;
+    last = now;
+    asItStands = !same && moving && !!now && Date.now() - began >= movingMs;
+    return same || asItStands;
+  }, ms, every);
+  return { buf, steady: !!steady, asItStands, left, moved };
+}
+
 /* A picture of the editor area to `file` (of the whole window when the part cannot be cut out), the whole window
-   beside it as <file>-window.png, and the visible text of `frame` as <file>.txt. */
-async function picture(t, file, frame) {
+   beside it as <file>-window.png, and the visible text of `frame` as <file>.txt. `moving`: the page keeps changing as
+   it is pictured (a reply or a command's output coming in), so it is waited on to hold still for MOVING_MS only, and
+   then pictured as it stands once the editor area is not one colour. */
+async function picture(t, file, frame, { moving = false } = {}) {
   const { page } = t;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   await dismissDialogs(page);
@@ -690,20 +746,10 @@ async function picture(t, file, frame) {
      spinner in its header while any of its conversations has a turn running, one waiting for an approval too) is left
      out of that comparison, so that a page otherwise at rest is pictured at once. */
   const box = await page.$(EDITOR).then((h) => h && h.boundingBox()).catch(() => null);
-  let last = null, buf = null, left = [], moved = null;
-  const steady = await until(async () => {
-    buf = await page.screenshot();
-    if (!box) return true;
-    const img = pixels.decode(buf);
-    const now = blank(img, box) ? null : { img, holes: await movingIn(frame) };
-    const holes = now && last ? [...now.holes, ...last.holes] : [];
-    const same = !!now && !!last && areaOf(now.img, box, holes).equals(areaOf(last.img, box, holes));
-    if (now && last && !same) moved = differ(now.img, last.img, box, holes);
-    if (same) left = holes;
-    last = now;
-    return same;
-  }, 20000, 400);
+  const { buf, steady, asItStands, left, moved } = await holdStill({ box, moving, holesOf: () => movingIn(frame),
+    shoot: async () => { const b = await page.screenshot(); return { buf: b, img: box ? pixels.decode(b) : null }; } });
   fs.writeFileSync(full, buf || await page.screenshot());
+  if (asItStands) console.log(`  note  cx-compare: ${path.basename(file)}: pictured as it stands, still changing after ${MOVING_MS / 1000} s${moved ? ` (the last two pictures differ within ${boxWords(moved)})` : ''}`);
   if (!steady) console.log(`  note  cx-compare: ${path.basename(file)}: the editor area did not hold still${moved ? ` (the last two pictures differ within ${boxWords(moved)})` : ''}, or stayed one colour`);
   else if (left.length) console.log(`  note  cx-compare: ${path.basename(file)}: held still except for what keeps moving: ${joined(left).map((h) => `${h.what} at ${boxWords(h)}`).join('; ')}`);
   const el = await page.$(EDITOR);
@@ -775,7 +821,10 @@ async function boxOf(frame, side) {
  *                          width, named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
  *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait; a side's
  *                          { in, text } waits until the part `in` names (PAGE_TEXT) no longer shows it
- *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
+ *   { picture: name }      a picture named <side>-<name>.png once the page is at rest; with moving: true, of a page that
+ *                          keeps changing while it is pictured (a reply streaming in, a command printing as it runs),
+ *                          taken once the page has held still or MOVING_MS have gone, not once what comes in has
+ *                          ended (picture())
  *   { measure: name, parts: { <part>: what } }   once the page is at rest, where each part stands (PLACE_OF), written
  *                          to <side>-<name>.json and noted: `what` is a text, the part being the innermost element
  *                          drawn that holds it, or { selector }, or a list of those, the first found, or
@@ -940,8 +989,8 @@ async function live(t, frame, side, steps, dir, got) {
       for (const [k, v] of Object.entries(placed)) if (!v) missing.push(`${side}: ${s.measure}: no ${k} on the page`);
     }
     if (s.picture) {
-      await settled(frame, 8000);
-      got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame));
+      if (!s.moving) await settled(frame, 8000);
+      got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame, { moving: !!s.moving }));
       if (side === 'tower') await checksAt(t, frame, s.picture);
     }
   }
@@ -980,7 +1029,7 @@ async function checksAt(t, frame, at) {
    and what did not come. */
 async function pair(t, c, dir) {
   t.current = c;
-  const got = { case: c.key, note: c.note || '', official: {}, tower: {}, missing: [] };
+  const got = { case: c.key, step: c.step, note: c.note || '', official: {}, tower: {}, missing: [] };
   for (const [side, open, id] of [['official', openOfficial, c.officialId], ['tower', openTower, c.towerId]]) {
     const frame = await open(t, id, c.ready);
     if (!frame) {
@@ -1052,7 +1101,7 @@ async function recentMarks(t) {
 /* Closes the tabs of Codex's own page (openOfficial), which are not Agent Tower's chat tabs. */
 const closeOfficial = (call) => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.scheme === "openai-codex"); if (t.length) await vscode.window.tabGroups.close(t); return t.length;').catch(() => 0);
 
-/* `part` the step (PARTS) whose cases it pictures. */
+/* `part` the step (STEPS) whose cases it pictures. */
 async function run(t, part = STEP) {
   const { check, shot, out, prepared } = t;
   if (!prepared) {
@@ -1063,11 +1112,11 @@ async function run(t, part = STEP) {
   if (!check(!!installed, `Codex's own extension is installed beside Agent Tower for the comparisons (${official()})`, installed)) return;
   console.log(`  note  ${part}: Codex's own extension ${installed}`);
   const index = { official: installed, cases: [] };
-  /* index.json lists the cases of both steps: what the other step wrote there stays. */
+  /* index.json lists the cases of every step the run took: what the other steps wrote there stays. */
   const indexFile = path.join(out, 'compare', 'index.json');
   let others = [];
-  try { others = JSON.parse(fs.readFileSync(indexFile, 'utf8')).cases.filter((g) => !PARTS[part](String(g.case).split('/')[0])); } catch (_) { /* none yet */ }
-  for (const c of prepared.cases.filter((x) => PARTS[part](x.module))) {
+  try { others = JSON.parse(fs.readFileSync(indexFile, 'utf8')).cases.filter((g) => g.step !== part); } catch (_) { /* none yet */ }
+  for (const c of prepared.cases.filter((x) => x.step === part)) {
     const dir = path.join(out, 'compare', c.module, c.name);
     const got = await pair(t, c, dir);
     index.cases.push(got);
@@ -1079,10 +1128,12 @@ async function run(t, part = STEP) {
   const both = index.cases.filter((g) => g.official.start && g.tower.start).length;
   check(both === index.cases.length, `${part}: each case shows in both Codex's own page and Agent Tower's (${both} of ${index.cases.length})`,
     index.cases.filter((g) => g.missing.length).map((g) => ({ case: g.case, missing: g.missing })));
-  const last = 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.';
-  if (part !== STEP) { await shot('cx-compare-work-items-last', { features: ['codex compare'], part: EDITOR, expect: last }); return; }
-  await recentMarks(t);
-  await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR, expect: last });
+  const last = { features: ['codex compare'], part: EDITOR, expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' };
+  if (part === STEP) await recentMarks(t);
+  /* Each step's last picture, by the name chat/features lists it under. */
+  const lastOf = { [STEP]: () => shot('cx-compare-last', last), 'cx-compare-turns': () => shot('cx-compare-turns-last', last),
+    'cx-compare-work-items': () => shot('cx-compare-work-items-last', last), 'cx-compare-work-live': () => shot('cx-compare-work-live-last', last) };
+  await lastOf[part]();
 }
 
-module.exports = { run: ownTabsClosed(run, closeOfficial), closeOfficial, PAGE_TEXT, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };
+module.exports = { run: ownTabsClosed(run, closeOfficial), closeOfficial, PAGE_TEXT, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, holdStill, MOVING, STEP, STEPS, MOVING_MS, OFFICIAL };

@@ -91,6 +91,11 @@ function standIn({ eq, tmp, full, common }) {
     'where a class of machine cannot run the steps that name the package\'s build, their families keep to segments of their own');
   eq(split.segments.map((s) => [s.name, s.classes.join(',')]).filter(([n]) => /^(chat-01|chat-02|corpus-01|restricted)$/.test(n)),
     [['corpus-01', 'fleet'], ['chat-01', 'fleet,pool'], ['chat-02', 'fleet'], ['restricted', 'fleet']], 'each segment lists the classes that can run it');
+  const joined = full.plan({ paths: [dir, before], chat, coreTable, os: 'linux', limit: 10, config: { classes: [{ name: 'ec2', slots: 5, together: true }] } });
+  eq([joined.segments.map((s) => `${s.name} ${s.fixed}`), full.text(joined).filter((l) => /one job|^ {2}ec2-[15] /.test(l))],
+    [['corpus-01 360', 'corpus-02 360', 'chat-01 85', 'chat-02 85', 'look 200', 'restricted 15'], ['  ec2 runs each slot\'s segments as one job: 1 chat, 2 corpus, 1 look; 1 take nothing',
+      '  ec2-1 chat        18.4 min  chat-01 chat-02 restricted', '  ec2-5 -            0.0 min  -']],
+    'each segment says the time a run of it spends before its first step and on the base step, or outside the steps; the summary says how the slots of a class that runs together were given');
 
   const mac = plan({ os: 'darwin', limit: 6.5 });
   eq([mac.left.filter((l) => /corpus/.test(l.step)).map((l) => l.step), mac.segments.filter((s) => s.kind === 'core').map((s) => `${s.name}: ${s.steps.join(' ')}`)],
@@ -117,6 +122,36 @@ function queue({ eq, full }) {
   eq([q.slots.map((s) => `${s.name} ${s.end}: ${s.segments.map((x) => `${x.name}@${x.start}`).join(' ')}`), q.end, q.slowest, q.slotSeconds, q.busySeconds, q.unplaced],
     [['fleet-1 490: s2@100 s3@410 s4@470', 'pool-1 205: s1@0', 'pool-2 0: '], 490, { slot: 'fleet-1', segments: ['s2', 's3', 's4'] }, 695, 595, ['s5']],
     'the slot free first takes the longest segment left that its class can run, after its boot, at its speed and with its overhead; one no class can run is said');
+  together({ eq, full });
+}
+
+/* A class whose every slot runs all its segments in one job. */
+function together({ eq, full }) {
+  const line = (q) => q.slots.map((s) => `${s.name} ${s.group === undefined ? '' : `${s.group || '-'} `}${s.end}: ${s.segments.map((x) => `${x.name}@${x.start}`).join(' ')}`);
+  const seg = (name, kind, seconds, fixed, args = []) => ({ name, kind, seconds, fixed, args, tags: [] });
+  const one = [seg('p1', 'corpus', 150, 20), seg('c1', 'chat', 100, 10), seg('c2', 'chat', 60, 10), seg('p2', 'corpus', 40, 20), seg('k1', 'core', 30, 5),
+    seg('k2', 'core', 30, 5), seg('r', 'restricted', 5, 3, ['--restricted'])];
+  const ec2 = (slots, more = {}) => full.classesOf({ classes: [{ name: 'ec2', slots, together: true, ...more }] }, 'linux');
+  const q = full.simulate(one, ec2(3, { overhead: 7 }));
+  eq([line(q), q.end, q.split], [['ec2-1 chat 162: c1@0 c2@107 r@157', 'ec2-2 corpus 177: p1@0 p2@157', 'ec2-3 core 62: k1@0 k2@37'], 177, { ec2: { chat: 1, corpus: 1, core: 1 } }],
+    'a slot of a class that runs together takes segments of one group, the restricted run with the chat ones; it pays the overhead once, and a segment that joins its kind\'s run does not count again the time before the first step');
+  eq(line(full.simulate([seg('c', 'chat', 100, 10), seg('s', 'chat', 50, 5, ['--steward']), seg('d', 'chat', 40, 10)], ec2(1))), ['ec2-1 chat 180: c@0 s@100 d@150'],
+    'a segment with options of its own is a run of its own in the job, and counts its whole time');
+  const lead = [seg('a', 'chat', 100, 0), seg('b', 'chat', 30, 0), seg('c', 'chat', 30, 0), seg('p', 'corpus', 200, 0)];
+  const trimmed = full.simulate(lead, ec2(4));
+  eq([line(trimmed), trimmed.split], [['ec2-1 chat 160: a@0 b@100 c@130', 'ec2-2 corpus 200: p@0', 'ec2-3 - 0: ', 'ec2-4 - 0: '], { ec2: { chat: 1, corpus: 1 } }],
+    'the slots go to the groups so that the queue ends earliest, and no more of them than end it as early: those that would only make a slot end earlier that does not end last take nothing');
+  const even = [seg('a', 'chat', 100, 0), seg('b', 'chat', 100, 0), seg('c', 'chat', 100, 0), seg('p', 'corpus', 90, 0)];
+  eq(full.simulate(even, ec2(10)).split, { ec2: { chat: 3, corpus: 1 } }, 'a group gets a slot for each segment that would otherwise make the queue end later');
+  const mixed = full.classesOf({ classes: [{ name: 'lane', slots: 2, together: true, cannot: ['corpus'] }, { name: 'big', slots: 1, cannot: ['chat', 'core', 'restricted'] }] }, 'linux');
+  const m = full.simulate(one, mixed);
+  eq([line(m), m.split], [['lane-1 chat 155: c1@0 c2@100 r@150', 'lane-2 core 55: k1@0 k2@30', 'big-1 190: p1@0 p2@150'], { lane: { chat: 1, core: 1 } }],
+    'only the groups a class can run get its slots, beside a class that does not run together');
+  const alone = full.simulate([seg('x', 'chat', 50, 10), seg('y', 'chat', 40, 10)], ec2(1, { overhead: 5 }), { alone: true });
+  eq([line(alone), alone.split], [['ec2-1 100: x@0 y@55'], undefined], 'the steps runs left to be run alone are each a job of its own, on a class that runs together too');
+  const refused = (c) => { try { full.classesOf({ classes: [c] }, 'linux'); return ''; } catch (e) { return e.message; } };
+  eq([full.classesOf({ classes: [{ name: 'a' }] }, 'linux')[0].together, /together "yes": it takes true or false/.test(refused({ name: 'a', together: 'yes' }))], [false, true],
+    'a class runs together only when it says so, and together takes true or false');
 }
 
 function realTables({ eq, tmp, root, full }) {
@@ -131,13 +166,13 @@ function realTables({ eq, tmp, root, full }) {
   eq([names.filter((n) => full.CORPUS_STEPS.test(n)).length > 0, names.filter((n) => ccCompare.wanted(new Set([n]))).length > 0], [true, true],
     'some steps read the test corpus, and some make one (lib/cc-compare.js wanted())');
   const acc = full.acceptance();
-  eq([acc.steps.filter((n) => !chatSteps.STEPS[n]), acc.subset], [[], { 'cc-compare': 'cc-compare-mid' }],
+  eq([acc.steps.filter((n) => !chatSteps.STEPS[n]), acc.subset], [[], { 'cc-compare': ['cc-compare-mid', 'cc-compare-mid-marks'] }],
     'the steps that only take pictures to compare with Claude Code\'s own panel are steps, and the one whose pictures another takes is found from lib/cc-compare.js');
   const named = (o) => full.plan({ release: true, ...o }).segments.flatMap((s) => s.steps).filter((n) => acc.steps.includes(n)).sort();
   eq([named({ os: 'linux' }), named({ os: 'win32' }), named({ os: 'darwin' }), named({ os: 'linux', acceptance: 'linux' }), named({ os: 'win32', acceptance: 'linux' }),
-    named({ os: 'darwin', acceptance: 'darwin' })], [[], [], [], ['cc-compare-mid', 'cc-compare-side', 'cc-compare-wide', 'cc-probe-askback', 'cc-probe-askrows', 'cc-probe-askwait', 'cc-probe-box', 'cc-probe-calls', 'cc-probe-controls', 'cc-probe-ends', 'cc-probe-history'], [],
-    ['cc-compare-mid', 'cc-compare-side', 'cc-compare-wide', 'cc-probe-askback', 'cc-probe-askrows', 'cc-probe-askwait', 'cc-probe-box', 'cc-probe-calls', 'cc-probe-controls', 'cc-probe-ends', 'cc-probe-history']],
-  'no plan names them unless it is one of the comparison, and then only on the system it names, and not cc-compare, whose pictures cc-compare-mid takes');
+    named({ os: 'darwin', acceptance: 'darwin' })], [[], [], [], ['cc-compare-mid', 'cc-compare-mid-marks', 'cc-compare-side', 'cc-compare-side-marks', 'cc-compare-wide', 'cc-compare-wide-marks', 'cc-probe-askback', 'cc-probe-askrows', 'cc-probe-askwait', 'cc-probe-box', 'cc-probe-calls', 'cc-probe-controls', 'cc-probe-ends', 'cc-probe-history'], [],
+    ['cc-compare-mid', 'cc-compare-mid-marks', 'cc-compare-side', 'cc-compare-side-marks', 'cc-compare-wide', 'cc-compare-wide-marks', 'cc-probe-askback', 'cc-probe-askrows', 'cc-probe-askwait', 'cc-probe-box', 'cc-probe-calls', 'cc-probe-controls', 'cc-probe-ends', 'cc-probe-history']],
+  'no plan names them unless it is one of the comparison, and then only on the system it names, and not cc-compare, whose pictures cc-compare-mid and cc-compare-mid-marks take');
   for (const os of full.SYSTEMS) {
     const p = full.plan({ os, release: true });
     const named = p.segments.filter((s) => s.runner === 'chat' && !s.args.length).flatMap((s) => s.steps);

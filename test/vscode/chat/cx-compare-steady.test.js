@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,11 +7,13 @@
  * How lib/cx-compare.js picture() decides that a page is at rest: two pictures of the editor area taken one after the
  * other are the same once the boxes of moving elements are left out (MOVING finds them, areaOf leaves them out). A
  * change anywhere else, including the rest of a running row, still counts. When the pictures do not match, differ()
- * gives the box around the pixels that changed, which the step's log names.
+ * gives the box around the pixels that changed, which the step's log names. holdStill() takes the pictures: a page that
+ * keeps changing as it is pictured (moving) is taken as it stands after a short while, not after its content ends,
+ * and never while the editor area is one colour.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { areaOf, differ, MOVING } = require('./lib/cx-compare');
+const { areaOf, differ, holdStill, MOVING } = require('./lib/cx-compare');
 
 /* A decoded picture, every pixel grey but the pixels `set` ([x, y]), which are red. */
 function picture(w, h, set = []) {
@@ -61,4 +63,41 @@ test('MOVING() finds only elements on screen with an endless animation running',
     { x: 310, y: 500, width: 7, height: 7, what: 'pulse::before on div.tool.tl.state-running' },
     { x: 30, y: 600, width: 120, height: 18, what: 'shimmer on span.loading-shimmer' },
   ], "the spinner once for both its animations, the running row's pulsing dot alone, and the shimmer");
+});
+
+/* holdStill()'s pictures: 40 by 80 pixels, the editor area all of it. One with a red pixel where blank() looks is not
+   one colour; `n` puts another red pixel higher up, so that two with different `n` differ. */
+const AREA = { x: 0, y: 0, width: 40, height: 80 };
+const shown = (n) => picture(40, 80, [[0, 40], [n % 40, 10]]);
+const shooter = (list) => {
+  let i = 0;
+  const shoot = async () => { const img = list(i); i++; return { buf: Buffer.from(String(i)), img }; };
+  return { shoot, count: () => i };
+};
+
+test('holdStill() takes a page that holds still at its second picture, whether or not it is marked moving', async () => {
+  for (const moving of [false, true]) {
+    const s = shooter(() => shown(1));
+    const got = await holdStill({ shoot: s.shoot, box: AREA, moving, movingMs: 100000, every: 5 });
+    assert.deepEqual([got.steady, got.asItStands, s.count(), String(got.buf)], [true, false, 2, '2'], `moving: ${moving}`);
+  }
+});
+
+test('holdStill() waits out a page that keeps changing unless it is marked moving, which is taken as it stands after movingMs', async () => {
+  const still = shooter((i) => shown(i));
+  const waited = await holdStill({ shoot: still.shoot, box: AREA, ms: 300, every: 5 });
+  assert.deepEqual([waited.steady, waited.asItStands], [false, false], 'a page not marked moving is never taken as at rest while it changes');
+  const moving = shooter((i) => shown(i));
+  const began = Date.now();
+  const got = await holdStill({ shoot: moving.shoot, box: AREA, moving: true, movingMs: 60, ms: 20000, every: 5 });
+  const took = Date.now() - began;
+  assert.deepEqual([got.steady, got.asItStands, String(got.buf)], [true, true, String(moving.count())], 'it is the last picture, taken as the page stands');
+  assert.ok(took >= 60 && took < 5000, `it is taken once movingMs have gone, not at the time limit (${took} ms)`);
+  assert.ok(got.moved, 'the box the last two pictures differ within is given');
+});
+
+test('holdStill() takes no picture of a moving page while its editor area is one colour', async () => {
+  const s = shooter((i) => (i < 30 ? picture(40, 80) : shown(i)));
+  const got = await holdStill({ shoot: s.shoot, box: AREA, moving: true, movingMs: 10, ms: 20000, every: 5 });
+  assert.deepEqual([got.steady, got.asItStands, String(got.buf)], [true, true, '31'], 'the first picture that is not one colour, past movingMs');
 });

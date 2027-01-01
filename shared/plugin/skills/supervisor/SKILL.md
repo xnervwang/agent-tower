@@ -194,9 +194,13 @@ left of `->` is the state then. Send only to conversations that were working, we
 work running in that list. A work plan row in progress does not count on its own here. The user often pauses a
 conversation on purpose with a row still in progress, and a message would start it again.
 
-Even with `agentTower.chat.resumeInterruptedTurns` on, the conversations you lead get no notice from Agent Tower asking
-them to continue. Resume the interrupted conversations from your last list whether or not you get a notice for your own
-work.
+With `agentTower.chat.resumeInterruptedTurns` on, Agent Tower contacts each interrupted conversation you lead and asks
+it to continue. When you get the supervisor notice for that update or restart, resume only the conversations it says
+Agent Tower could not resume (see "Conversations Agent Tower resumed after an update or restart").
+
+If the setting is off, use your last list to resume the interrupted conversations yourself. Use that list too if you see
+"Agent Tower moved to a newer build" or "This machine restarted at" before the supervisor notice arrives. If your
+message reaches the conversation first, Agent Tower skips it.
 
 Before you send, read the conversation once (see "Reading a conversation"). Check that its last turn was cut off and
 that no turn has started since. A message starts a conversation that is not running even if no tab is open.
@@ -207,7 +211,7 @@ waits it had running. Ask it to check what ended while it was stopped: read the 
 which of the `claude --bg` sessions it started are still running. Ask it to then restart the waits it still needs and
 carry on with its task. Mark these requests as your own as step 3 under "Each message from the user" directs.
 
-Tell the user in one line which conversations you resumed and how many you left out.
+Tell the user in one line which conversations Agent Tower resumed, which you resumed yourself and how many you left out.
 
 {{ask-question}}
 
@@ -444,6 +448,22 @@ user and it runs no background work. You get this notice once per stop, after th
 with no alarm set by the conversation.
 
 {{stopped-peek}}
+
+### Conversations Agent Tower resumed after an update or restart
+
+If Agent Tower tried to resume conversations you lead, you get one notice for that update or restart. It begins
+"Supervisor notice from Agent Tower, not a message from the user:". An update notice gives both versions when known and
+the UTC time the new background process asked the earlier one to stop. After a machine restart, the UTC time in the
+notice is when the machine started again.
+
+The notice gives the name from your list and the key for each conversation Agent Tower resumed. Do not resume those
+conversations. For each conversation Agent Tower could not resume, the notice gives the reason: the background process
+could not open it, the conversation did not accept the notice, or the turn the notice was meant to start had not begun
+60 seconds after Agent Tower sent it. Check and resume those conversations as directed under
+"Each message from the user".
+
+When the notice leaves you nothing to resume, read a conversation only to get its latest reply. If nothing needs the
+user, reply with a single dash.
 
 ### A turn that ended with an error
 

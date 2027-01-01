@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -12,7 +12,7 @@
  * look for among the log's children, is where it was. A block starts only where no style rule joins a row to the row
  * before it. What walks the rows walks them through the blocks: in the log's order, the next and the previous row, the
  * row a node is in, how many there are.
- * The window step typing-lag-long times the keys on a long conversation.
+ * The window steps typing-lag-long-codex, -claude and -opencode time the keys on a long conversation.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
