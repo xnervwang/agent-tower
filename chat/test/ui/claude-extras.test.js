@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -179,6 +179,26 @@ test('the clock says the minutes left while the cache is warm and shows alone on
   assert.equal(tip.hidden, true);
   p.cl.onMessage({ type: 'claudeCache', record: null });
   assert.equal(clock.hidden, true);
+});
+
+test('the clock\'s words go when the clock is hidden, and do not show again with it until the pointer comes back onto it', () => {
+  let now = 60000;
+  const p = page({ now: () => now });
+  const clock = byClass(p.tools, 'cl-cache');
+  const tip = byClass(clock, 'cl-cache-tip');
+  p.cl.paintModel({ key: 'opus\nmedium\n', picked: false });
+  p.cl.onMessage({ type: 'claudeCache', record: { messageId: 'm1', anchorAt: 0, ttl: '5m', ttlMs: 300000 } });
+  clock.fire('mouseenter');
+  assert.equal(tip.hidden, false, 'the words show with the pointer on the clock');
+  p.cl.paintModel({ key: 'opus\nhigh\n', picked: false });
+  assert.equal(clock.hidden, true, 'a change of effort hides the warm clock');
+  assert.equal(tip.hidden, true, 'and its words with it, as the Claude Code panel drops the clock and its words together');
+  now = 80000;
+  p.cl.onMessage({ type: 'claudeCache', record: { messageId: 'm2', anchorAt: 70000, ttl: '5m', ttlMs: 300000 } });
+  assert.equal(clock.hidden, false, 'the clock is back after a call made after the change');
+  assert.equal(tip.hidden, true, 'without its words, the pointer not having come onto it since');
+  clock.fire('mouseenter');
+  assert.equal(tip.hidden, false);
 });
 
 test('a record that comes with the page, before any reply here, leaves the clock and the pill\'s line out while warm, as the Claude Code panel does not trust it', () => {

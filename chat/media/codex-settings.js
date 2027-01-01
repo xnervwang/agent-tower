@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -1146,13 +1146,29 @@
     });
     /* A control named only by its title (the list's fold, a section in a folded list, Reload, a row's remove, a
        server's settings) has its title drawn as Codex's tooltip while the pointer is on it, as the browser does not
-       show a webview's title in every VS Code: lent as data-tip, and given back when the pointer leaves. */
-    let tipBox = null, lent = null;
+       show a webview's title in every VS Code: lent as data-tip, and given back when the pointer leaves. While the tip
+       shows, the control refers to it with aria-describedby, as Codex's tooltip is referred to by its trigger, and a
+       change to the page that takes the control out (a section drawn again) or hides it takes the tip away, which would
+       otherwise stay until the pointer next moves. That check reads no layout. */
+    let tipBox = null, lent = null, tipWatch = null;
+    const describedBy = (node, id, on) => {
+      const ids = String(node.getAttribute('aria-describedby') || '').split(/\s+/).filter((x) => x && x !== id);
+      if (on) ids.push(id);
+      if (ids.length) node.setAttribute('aria-describedby', ids.join(' '));
+      else node.removeAttribute('aria-describedby');
+    };
     const giveBack = () => {
+      if (tipWatch) { tipWatch.disconnect(); tipWatch = null; }
+      if (lent && tipBox) describedBy(lent, tipBox.id, false);
       if (lent && lent.getAttribute('title') === null && lent.dataset.tip) lent.setAttribute('title', lent.dataset.tip);
       if (lent) delete lent.dataset.tip;
       lent = null;
       if (tipBox) tipBox.hidden = true;
+    };
+    const watchTip = () => {
+      if (tipWatch || typeof win.MutationObserver !== 'function') return;
+      tipWatch = new win.MutationObserver(() => { if (lent && (!lent.isConnected || lent.closest('[hidden]'))) giveBack(); });
+      tipWatch.observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
     };
     doc.addEventListener('mouseover', (e) => {
       const node = e.target && e.target.closest ? e.target.closest('button[title], [role="button"][title], label[title], [data-tip]') : null;
@@ -1162,13 +1178,15 @@
       node.dataset.tip = node.getAttribute('title');
       node.removeAttribute('title');
       lent = node;
-      if (!tipBox) { tipBox = doc.createElement('div'); tipBox.className = 'cs-tip'; tipBox.setAttribute('role', 'tooltip'); doc.body.append(tipBox); }
+      if (!tipBox) { tipBox = doc.createElement('div'); tipBox.className = 'cs-tip'; tipBox.setAttribute('role', 'tooltip'); tipBox.id = 'cs-tip'; doc.body.append(tipBox); }
       tipBox.textContent = node.dataset.tip;
       tipBox.hidden = false;
       const at = node.getBoundingClientRect(), w = tipBox.offsetWidth, h = tipBox.offsetHeight;
       const pageW = doc.documentElement.clientWidth, pageH = doc.documentElement.clientHeight;
       tipBox.style.left = `${Math.round(Math.max(6, Math.min(at.left + at.width / 2 - w / 2, pageW - w - 6)))}px`;
       tipBox.style.top = `${Math.round(at.bottom + 6 + h <= pageH - 6 ? at.bottom + 6 : Math.max(6, at.top - h - 6))}px`;
+      describedBy(node, tipBox.id, true);
+      watchTip();
     });
     doc.addEventListener('mouseleave', giveBack);
     doc.addEventListener('mousedown', giveBack, true);

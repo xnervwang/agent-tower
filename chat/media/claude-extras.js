@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -2020,6 +2020,9 @@
       const cold = w.kind === 'cold';
       const left = w.kind === 'warm' && !inDoubt();
       clock.hidden = !cold && !left;
+      /* The panel drops the clock and its words together, so a clock shown again has them only once the pointer comes
+         onto it again. */
+      if (clock.hidden) clockTip.hidden = true;
       clock.classList.toggle('cold', cold);
       clock.classList.toggle('compacted', cold && w.reason === 'compacted');
       clockLeft.hidden = !left;
