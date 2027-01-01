@@ -66,6 +66,7 @@ By default, the plan runs the window test once on Linux, as a look run (`test/vs
 - `overhead`: seconds added to each segment.
 - `boot`: seconds before the class can start, 0 when left out.
 - `cannot`: the segment kinds the class doesn't run (`chat`, `corpus`, `restricted`, `core`, `look`). Add `build-id` to keep the class off segments with checks that name the package build.
+- `together`: `true` if each slot runs all of its segments as one job, one run of a test with their steps combined. Each slot then runs one group of segments (corpus, chat with the Restricted Mode run, core, or look). The planner decides how many slots each group gets, counts start-up time and `overhead` once per job, and leaves idle any slot that wouldn't make the run finish sooner.
 
 To give each system its own classes, put a `{ "classes": [...] }` object under each of the keys `linux`, `win32` and `darwin`: `{ "linux": { "classes": [...] }, ... }`. Without `--machines`, one slot runs everything. This `machines.json` gives every system the same two classes:
 

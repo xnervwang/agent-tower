@@ -16,8 +16,10 @@
  *
  *   --times         the records of step times (step-times.json) of earlier runs: files, or folders searched past their
  *                   rerun/ folders; each may be given more than once, or several in one separated as in PATH
- *   --machines      the classes of machine, { classes: [{ name, slots, speed, overhead, boot, cannot }] }, or one such by
- *                   system ({ linux: { classes }, … }); with none, one slot that runs anything
+ *   --machines      the classes of machine, { classes: [{ name, slots, speed, overhead, boot, cannot, together }] }, or one
+ *                   such by system ({ linux: { classes }, … }); with none, one slot that runs anything. A class with
+ *                   together: true runs each slot's segments in one job, and the plan chooses how many of its slots run
+ *                   corpus, chat, core or look segments (lib/full-plan.js simulate())
  *   --limit         the most a chat or core segment is expected to take, in minutes (30; 25 on macOS)
  *   --corpus-limit  the same for a segment that makes a conversation corpus (25)
  *   --most          the most steps a segment names (19)
