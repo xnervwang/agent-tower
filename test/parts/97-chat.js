@@ -103,7 +103,8 @@ module.exports = async ({ ok, bad, note, tmp, root }) => {
   };
 
   let failed = 0;
-  /* A file that ran out of its limit fails once, with what it was doing; the TAP line of its killed process says no more. */
+  /* A file that ran out of its limit fails once, with what it was doing; the TAP line of its killed process says no more.
+     On Windows that line names the file with backslashes, the reporter with forward slashes. */
   const outOfTime = new Set();
   let block = null;
   const said = () => { if (block) { failed++; bad(`chat unit test file ${block.join('\n        ')}`); block = null; } };
@@ -116,7 +117,7 @@ module.exports = async ({ ok, bad, note, tmp, root }) => {
   for (const r of results) {
     if (r.directive === 'TODO') note(`chat unit test marked todo${r.passed ? ', and it passes now' : ''}: ${r.name}: ${r.reason}`);
     else if (r.directive === 'SKIP') note(`chat unit test skipped: ${r.name}: ${r.reason}`);
-    else if (!r.passed && !outOfTime.has(r.name)) { failed++; bad(`chat unit test: ${r.name}${where(r.file)}${r.error ? `: ${r.error}` : ''}`); }
+    else if (!r.passed && !outOfTime.has(r.name.replace(/\\/g, '/'))) { failed++; bad(`chat unit test: ${r.name}${where(r.file)}${r.error ? `: ${r.error}` : ''}`); }
   }
   if (late) bad(`the chat unit tests did not finish within ${LIMIT_MS / 1000} s and were stopped`);
   else if (code !== 0 && !failed) bad(`node --test on chat/test ended with ${code}: ${text.slice(-600)}`);

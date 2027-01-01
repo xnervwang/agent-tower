@@ -120,7 +120,7 @@ test('is quick', () => {});
     '--test-reporter=tap', '--test-reporter-destination=stdout', `--test-reporter=${limits.reporterUrl(repo)}`, '--test-reporter-destination=stderr',
     'chat/test/a-waits.test.js'], { cwd: repo, encoding: 'utf8', timeout: 60000, killSignal: 'SIGKILL',
     env: { ...process.env, AGENT_TOWER_UNIT_FILE_SECONDS: '3', UNIT_LIMITS_PID_FILE: pidFile } });
-  eq([one.status, /^not ok \d+ - chat\/test\/a-waits\.test\.js$/m.test(one.stdout), /^# file limits: chat\/test\/a-waits\.test\.js did not end within its limit of 3 s/m.test(one.stderr),
+  eq([one.status, /^not ok \d+ - chat[\\/]+test[\\/]+a-waits\.test\.js$/m.test(one.stdout), /^# file limits: chat\/test\/a-waits\.test\.js did not end within its limit of 3 s/m.test(one.stderr),
     /^# {3}tests started and not finished: "waits for an answer"$/m.test(one.stderr)], [1, true, true, true],
   `a node --test of the one file fails it at its limit and says what it was doing: ${String(one.stderr).slice(0, 600)}`);
 
