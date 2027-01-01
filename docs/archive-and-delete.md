@@ -49,11 +49,11 @@ When a check archives or deletes at least one conversation, you get one notifica
 
 If none of the project's windows has focus, the next one to become active shows the notification. If several notifications are waiting, that window shows one notification that totals each of these separately across the checks whose notifications are waiting: conversations archived, conversations deleted and deletions an agent refused. Within each action, it lists the titles from the earliest check first. A waiting notification expires 24 hours after its check. Agent Tower also drops it if the window that ran that check closes or reloads before the notification is shown.
 
-When [`agentTower.sessions.hideBackground`](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) is on (the default), the **Conversations** list hides background runs, sub-agents and empty conversations. Background runs include `claude --bg` sessions and runs started with `claude -p`, `codex exec` or `opencode run`. They also include the threads Codex starts on its own to review an approval request, compact or review. The checks archive and delete hidden conversations by the same rules as conversations the list shows. With the setting off, the list shows these conversations and the notification names them by title like any other conversation.
+When [`agentTower.sessions.hideBackground`](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) is on (the default), the **Conversations** list hides background runs, sub-agents and empty conversations. Background runs include `claude --bg` sessions and runs started with `claude -p`, `codex exec` or `opencode run`. They also include threads Codex starts on its own to check a pending approval request, compact a conversation or run a code review. The checks archive and delete hidden conversations by the same rules as conversations the list shows. With the setting off, the list shows these conversations and the notification names them by title like any other conversation.
 
 What the notification says depends on what the checks did. If it reports both archiving and deleting, archiving comes first. Each action lists at most three titles. The sentence with the titles names and counts only conversations the list shows.
 
-For hidden conversations, the notification gives counts by agent and kind, such as `2 OpenCode sub-agents` or `1 empty OpenCode conversation`. It puts those counts in one sentence for each action, after any titles for that action. If only hidden conversations were archived, there's no sentence about unarchiving them.
+For hidden conversations, the notification gives counts by agent and kind, such as `2 OpenCode sub-agents` or `1 empty OpenCode conversation`. For each action, the counts appear in one sentence after any titles. If only hidden conversations were archived, there's no sentence about unarchiving them.
 
 `<days>` is the value of `agentTower.sessions.archiveAfterDays` that the checks used; if they used different values, the notification leaves out `inactive for <days> days or more`:
 
@@ -79,7 +79,7 @@ If any conversations were archived, **Show Archived** is the only button. You ge
 
 Turning off `agentTower.notifications.enabled` drops these notifications too (see [Notifications](notifications.md#turn-notifications-off)). `agentTower.notifications.waiting` and `agentTower.notifications.finished`, which control the notifications for conversations that wait for you or stop with a reply you haven't read, don't affect the notifications about archiving and deleting. Even when `agentTower.systemNotifications` is on, you don't get operating system notifications for these checks.
 
-The **Agent Tower** channel of the **Output** panel still logs each check with entries like `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`. The archived count includes hidden conversations. The deletion and refusal entries name every conversation by title, including the hidden ones.
+The **Agent Tower** channel of the **Output** panel still logs each check with entries like `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`. The archive entry counts visible and hidden conversations together without listing titles. Entries for deleted conversations and for deletions an agent refused give the title of each one.
 
 ### See when a conversation is deleted
 
