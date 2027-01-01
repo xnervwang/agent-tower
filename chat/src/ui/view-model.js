@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -1096,6 +1096,14 @@ const END_NOTICES = {
   reasoningOnly: ['info', "The model's reply had reasoning but no text."],
   toolUse: ['info', 'The turn ended while the model still wanted to call tools.'],
 };
+/* Whether a turn in progress that ends with turnEnd `ev` gets a notice in the log on a page of `engine` (endTurn): an
+   error but one that says the agent's program quit (exitOf), told in a box over the log, and a Codex safety stop
+   (`banner`), told by the banner over the message box; or an end of END_NOTICES but a stop on a page that ends the
+   turn with its own Interrupted row. */
+function endsWithNotice(ev, engine) {
+  if (ev.reason === 'error') return !exitOf(ev.error, engine) && !(ev.error && ev.error.banner === true);
+  return !!END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(engine));
+}
 
 /* The outcomes a toolResult may carry (src/engines/contract.js): the user declined the call, stopped it, approved a plan
    or kept the agent planning. */
@@ -1585,9 +1593,10 @@ function endTurn(s, ev, at) {
   const exit = ev.reason === 'error' ? exitOf(ev.error, s.engine) : null;
   if (exit) {
     s = { ...s, exited: { at, turn: turn.id, ...exit } };
-  } else if (ev.reason === 'error' && ev.error && ev.error.banner === true) {
+  } else if (!endsWithNotice(ev, s.engine)) {
     /* A Codex turn stopped for a safety reason: its page tells of it by the banner over the message box, with no row in
-       the log, as Codex's page does (src/engines/codex/mapper.js errorOf). */
+       the log, as Codex's page does (src/engines/codex/mapper.js errorOf); and a turn that ended as it should, or that
+       you stopped on a page that ends it with its own Interrupted row, has no notice either. */
   } else if (ev.reason === 'error') {
     /* Codex's page tells of its usage limit as information, not as an error. `turnError`: an error's notice has Copy
        error, Try again and Show Logs drawn under it, as the Claude Code panel does. A failure because the server was
@@ -1615,7 +1624,7 @@ function endTurn(s, ev, at) {
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
       ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(atLimit ? { limit: true } : {}), ...(busy ? { errorKind: 'serverBusy' } : auth ? { errorKind: 'auth' } : {}), ...cause, ...missing,
         ...(installOf(ev.error) ? { install: installOf(ev.error) } : {}) }) }).s;
-  } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
+  } else {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
   }
@@ -3941,11 +3950,274 @@ function changedItems(prev, next) {
 /** Whether `text` is a quiet reply (QUIET). */
 const isQuietReply = (text) => QUIET.test(String(text == null ? '' : text));
 
+/* ---------- the rows events make ---------- */
+
+/* The kinds of item that are steps, the work between the messages and replies; every other kind is of those. */
+const STEP_KINDS = new Set(['tool', 'reasoning', 'permission', 'question', 'dialog', 'subagent']);
+
+/*
+ * { prompts, steps, rows }: the items the view that reduceAll() builds from `events` has on a page of `engine`, each a
+ * row the page draws (media/chat.js upsert), a hidden one too, counted from the events without building the view,
+ * which takes a few hundred times as long (src/host/turn-pages.js counts a long conversation's rows with it). `rows`
+ * are all of them. `steps` are the rows of STEP_KINDS: the calls, the runs of thinking, the requests (permissions,
+ * questions and dialogs) and the rows of subagents, which Claude Code's panel leaves out first once a long
+ * conversation has too many; `prompts` the others, the rows the panel keeps: your messages and what is drawn as a
+ * message, the runs of reply text, the notices of a turn and of its end, its figures, the agent's own rows (`other`),
+ * the asides and the compactions. The line over the first row after steps left out (OLDER_STEPS) is one of `rows` and
+ * of neither kind, as the panel draws its own line there among the rows it keeps, a message of neither kind.
+ *
+ * It follows reduce() case by case: a text or thinking delta extends the row before it while that row is of its kind,
+ * phase and reply; a turn that ends, by its turnEnd or by the next turnStart, adds its figures and, where endTurn()
+ * has one, its notice; a call's result, a subagent's step and a question make a row only where reduce() finds no row of
+ * their call before them. Where reduce() looks at the rows it has (a message given again under the id of one shown, a
+ * task's end that takes the place of its turn's own line), the events before say what those rows are.
+ *
+ * With `byTurn` it also gives each turn's rows, those of the events from its turnStart to the next one's (`turns`, one
+ * for each turnStart, in order) and the rows of the events before the first (`head`), each { prompts, steps, rows }:
+ * the figures and the notice of a turn that the next turnStart ends are that turn's.
+ */
+function rowKinds(events, engine = 'opencode', byTurn = false) {
+  const e = ENGINES.includes(engine) ? engine : 'opencode';
+  let prompts = 0;
+  let steps = 0;
+  let rows = 0;
+  const head = { prompts: 0, steps: 0, rows: 0 };
+  const spans = [];
+  let span = head;
+  /* The turn in progress, by its count; 0 while none. */
+  let turn = 0;
+  let turns = 0;
+  /* What the last row is where a delta or the next message looks at it: { kind, phase, reply, closed, timed } for a
+     run of text or thinking, { kind: 'own', origin } for a turn's own line; null for any other row. */
+  let last = null;
+  /* Rows came before any turn, which the next one takes. */
+  let loose = false;
+  /* Steps were left out (stepsLeftOut): the first such place gets its line over the next row but a turn's figures. */
+  let noteDue = false;
+  let noted = false;
+  let hidden = new Set();
+  const tools = new Set();
+  const children = new Map();
+  const others = new Set();
+  const shown = new Set();
+  const held = new Set();
+  let compacting = false;
+  /* The words of the last user row and the turn it is in (0 before any), for a message a hook blocked. */
+  let lastUser = null;
+
+  const row = (kind, at = null) => {
+    if (noteDue && kind !== 'figures') { rows++; span.rows++; noteDue = false; noted = true; }
+    if (STEP_KINDS.has(kind)) { steps++; span.steps++; } else { prompts++; span.prompts++; }
+    rows++;
+    span.rows++;
+    last = at;
+  };
+  /* A row a message makes, which before any turn the next one takes: a user row with its words and the id it is shown
+     under, or (`text` null) an aside or a notice. */
+  const messageRow = (text, id = '') => {
+    row(text === null ? 'aside' : 'user');
+    if (text !== null) lastUser = { text: String(text).trim(), turn };
+    if (id) shown.add(id);
+    if (!turn) loose = true;
+  };
+  const startTurn = () => {
+    turn = ++turns;
+    hidden = new Set();
+    if (lastUser && lastUser.turn === 0) lastUser = { ...lastUser, turn };
+  };
+  const ensureTurn = () => { if (!turn) { startTurn(); loose = false; } };
+  const endTurn = (ev) => {
+    if (endsWithNotice(ev, e)) row('notice');
+    row('figures');
+    turn = 0;
+    last = null;
+  };
+  const messageRows = (ev) => {
+    const text = String(ev.text || '');
+    const mid = typeof ev.messageId === 'string' && ev.messageId ? ev.messageId.slice(0, 200) : '';
+    if (ev.synthetic === true) {
+      if (ev.hook === true && ev.origin === 'stop-hook') {
+        if (turn && last && last.kind === 'text') last = { ...last, closed: true };
+        return;
+      }
+      if (typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin]) {
+        const own = !!turn && !!last && last.kind === 'own' && (!last.origin || last.origin === ev.origin);
+        if (ev.origin === 'task-notification') {
+          if (ev.noLine === true) return;
+          const task = taskNoticeOf(text);
+          if (task && task.result && e !== 'claude') messageRow(task.result);
+          else if (own) { last = null; return; }
+          messageRow(null);
+          return;
+        }
+        if (ev.origin === 'scheduled' && e === 'claude' && mid && shown.has(mid)) return;
+        /* An event and a subagent's words are drawn with no id of the message's. */
+        messageRow(ev.origin === 'event' ? null : text, ['event', 'subagent-report', 'subagent-message'].includes(ev.origin) ? '' : mid);
+        return;
+      }
+      if (text.startsWith(NOTICE_HEAD)) {
+        const [said, after] = splitEnd(text);
+        const { jobs, other } = jobResults(said);
+        for (const j of jobs) messageRow(String(j.result || ''));
+        if (other || !jobs.length) messageRow(null);
+        if (after) messageRows({ type: 'userMessage', text: after, messageId: ev.messageId });
+        return;
+      }
+      if (ev.hook === true && text.trim()) messageRow(null);
+      return;
+    }
+    const [said, after] = splitEnd(text);
+    if (after && ev.held !== true) {
+      messageRows({ ...ev, text: said, messageId: '' });
+      messageRows({ ...ev, text: after });
+      return;
+    }
+    /* Held, it is no row until a turn takes it up; held again once taken up, it is in the log already. */
+    if (ev.held === true && mid) { if (!shown.has(mid)) held.add(mid); return; }
+    const wasHeld = !!mid && held.delete(mid);
+    const task = taskNoticeOf(said);
+    if (task) {
+      if (task.result && e !== 'claude') messageRow(task.result);
+      messageRow(null);
+      return;
+    }
+    const id = mid && ev.ownId !== true ? mid : '';
+    if (id && !wasHeld && e !== 'codex' && shown.has(id)) return;
+    /* A notice another extension sent is drawn as an aside, under no id of the message's. */
+    const notice = !!noticeParts(said);
+    messageRow(notice ? null : said, notice ? '' : id);
+  };
+  const deltaRows = (kind, ev) => {
+    const reply = replyIdOf(ev);
+    const timed = kind === 'reasoning' && Number.isFinite(ev.durationMs) && ev.durationMs >= 0;
+    if (!ev.delta) {
+      if (kind !== 'reasoning' || !timed) return;
+      if (turn && last && last.kind === 'reasoning' && !last.timed) { last = { ...last, timed: true }; return; }
+      if (ev.durationMs < THOUGHT_SHOWN_MS) return;
+      ensureTurn();
+      row('reasoning', { kind, phase: '', reply, closed: false, timed: true });
+      return;
+    }
+    ensureTurn();
+    const phase = kind === 'text' ? phaseOf(ev) : '';
+    if (last && last.kind === kind && last.phase === phase && !last.closed && (!reply || !last.reply || last.reply === reply)) {
+      if (timed) last = { ...last, timed: true };
+      return;
+    }
+    if (last && last.closed && !String(ev.delta).replace(/^\n+/, '')) return;
+    row(kind, { kind, phase, reply, closed: false, timed });
+  };
+
+  for (const ev of Array.isArray(events) ? events : []) {
+    const t = ev && typeof ev.type === 'string' ? ev.type : '';
+    switch (t) {
+      case 'turnStart': {
+        if (turn) endTurn({ reason: 'endTurn' });
+        span = { prompts: 0, steps: 0, rows: 0 };
+        spans.push(span);
+        const wasLoose = loose;
+        loose = false;
+        startTurn();
+        last = null;
+        const origin = ev.unsolicited === true && typeof ev.origin === 'string' && ORIGIN_NOTES[ev.origin] ? ev.origin : '';
+        if (ev.unsolicited === true && !wasLoose && ev.origin !== 'notice' && ownTurnNote(e, origin)) row('notice', { kind: 'own', origin });
+        break;
+      }
+      case 'turnEnd':
+        if (turn) endTurn(ev);
+        else {
+          loose = false;
+          if (ev.reason === 'error') row('notice');
+        }
+        break;
+      case 'userMessage':
+        messageRows(ev);
+        break;
+      case 'userMessageWithdrawn':
+        if (typeof ev.messageId === 'string') held.delete(ev.messageId);
+        break;
+      case 'text':
+      case 'reasoning':
+        deltaRows(t, ev);
+        break;
+      case 'toolCall':
+        ensureTurn();
+        if (e === 'claude' && HIDDEN_TOOLS.has(ev.name)) { hidden.add(ev.id); break; }
+        row('tool');
+        tools.add(ev.id);
+        break;
+      case 'toolResult':
+        if ((turn && hidden.has(ev.id)) || tools.has(ev.id)) break;
+        row('tool');
+        tools.add(ev.id);
+        break;
+      case 'permission':
+        if (!turn && !(e === 'claude' || subagentOf(ev))) ensureTurn();
+        row('permission');
+        break;
+      case 'question': {
+        if (!turn && !(e === 'claude' || subagentOf(ev))) ensureTurn();
+        const named = typeof ev.toolId === 'string' && ev.toolId && tools.has(ev.toolId);
+        if (!named && turn && asksAlone({ engine: e }, ev)) {
+          row('tool');
+          tools.add(typeof ev.toolId === 'string' && ev.toolId ? ev.toolId : `ask:${String(ev.requestId || '')}`);
+        }
+        row('question');
+        break;
+      }
+      case 'dialog':
+        ensureTurn();
+        row('dialog');
+        break;
+      case 'compaction':
+        if (!['running', 'completed', 'failed', 'cancelled'].includes(ev.status)) break;
+        if (!compacting) row('compaction');
+        compacting = ev.status === 'running';
+        break;
+      case 'subagent': {
+        const id = typeof ev.childId === 'string' ? ev.childId : '';
+        if (!id) break;
+        if (ev.sent === true) { row('subagent'); break; }
+        const c = children.get(id) || { toolId: '', drawn: false };
+        if (typeof ev.toolId === 'string' && ev.toolId) c.toolId = ev.toolId;
+        if (!c.drawn) {
+          c.drawn = true;
+          if (!(c.toolId && tools.has(c.toolId))) row('subagent');
+        }
+        children.set(id, c);
+        break;
+      }
+      case 'other': {
+        const kind = String(ev.kind || '');
+        if (kind === 'hook/completed' || !oneLine(ev.title || kind || 'Event', 300)) break;
+        const id = typeof ev.id === 'string' ? ev.id : '';
+        const blocked = kind === 'promptBlocked' && ev.detail && typeof ev.detail.prompt === 'string' ? ev.detail.prompt.trim() : '';
+        if (blocked && !(id && others.has(id)) && !(lastUser && lastUser.turn === turn && lastUser.text === blocked)) {
+          row('user');
+          lastUser = { text: blocked, turn };
+        }
+        if (id && others.has(id)) break;
+        row('other');
+        if (id) others.add(id);
+        break;
+      }
+      case 'stepsLeftOut':
+        last = null;
+        if (!noted) noteDue = true;
+        break;
+      default:
+        break;
+    }
+  }
+  return byTurn ? { prompts, steps, rows, head, turns: spans } : { prompts, steps, rows };
+}
+
 module.exports = {
   WAKEUP_LINE,
   installOf,
   sentAttachments,
   isQuietReply,
+  rowKinds,
   initialState,
   reduce,
   reduceAll,
