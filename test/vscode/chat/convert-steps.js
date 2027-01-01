@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -33,10 +33,18 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const S = require('./lib/step-source');
+const LICENSE = require('../../lib/license-header');
 
 const HERE = __dirname;
 const REL = 'test/vscode/chat';
-const HEADER = '// BSD 3-Clause License\n// Copyright (c) 2026, Xnerv Wang\n// All rights reserved.\n\n\'use strict\';\n';
+/* What a step's file starts with: the license header (test/lib/license-header.js) of this year, or, for the file it
+   writes again (`was`, its text), of the year that file was made and this one; then 'use strict'. */
+const STRICT = "\n'use strict';\n";
+const headerOf = (was = '') => {
+  const year = LICENSE.thisYear();
+  const had = was ? LICENSE.read(was) : null;
+  return LICENSE.header(LICENSE.years(had ? had.made : year, year)) + STRICT;
+};
 
 /* ---- reading ---------------------------------------------------------------------------------------------------- */
 
@@ -148,8 +156,8 @@ const fromSteps = (text) => text.replace(/require\('(\.{1,2}\/[^']*)'\)/g, (m, r
   return `require('${back.startsWith('.') ? back : `./${back}`}')`;
 });
 
-function stepFile({ order, needs, runs, onlyPicked, inline, comment = '', requires = [], params = [], call = '' }) {
-  const lines = [HEADER.trimEnd()];
+function stepFile({ order, needs, runs, onlyPicked, inline, comment = '', requires = [], params = [], call = '', was = '' }) {
+  const lines = [headerOf(was).trimEnd()];
   if (comment) lines.push(comment.trimEnd());
   for (const [name, rel] of requires) lines.push(`const ${name} = require(${q(rel)});`);
   lines.push('module.exports = {', `  order: ${order},`, `  needs: ${list(needs)},`);
@@ -171,13 +179,14 @@ function callOf(text) {
 
 /* The comment of a step's file, as stepFile() writes it. */
 const commentOf = (text) => {
-  const body = text.startsWith(HEADER) ? text.slice(HEADER.length) : text;
+  const had = LICENSE.read(text);
+  const body = had && text.startsWith(STRICT, had.length) ? text.slice(had.length + STRICT.length) : text;
   return body.slice(0, Math.max(0, body.search(/^(?:module\.exports|const \w+ = require)/m)));
 };
 const norm = (x) => (x && typeof x.call === 'string' ? { ...x, call: x.call.replace(/\s+/g, ' ') } : x);
 
 /* A step's line of run.js as the file it would be. */
-function asFile(r, { order, needs, requireBindings, context, comment = null }) {
+function asFile(r, { order, needs, requireBindings, context, comment = null, was = '' }) {
   const requires = [];
   const params = [];
   for (const n of r.names) {
@@ -187,7 +196,7 @@ function asFile(r, { order, needs, requireBindings, context, comment = null }) {
   }
   const dedent = (text, indent) => text.split('\n').map((l) => (l.startsWith(indent) ? l.slice(indent.length) : l.trimStart())).join('\n');
   const call = fromSteps(r.call).split('\n').map((l, i) => (i ? `  ${l.startsWith(r.indent) ? l.slice(r.indent.length) : l.trimStart()}` : l)).join('\n');
-  return { text: stepFile({ order, needs, runs: r.runs, onlyPicked: r.onlyPicked, comment: comment === null ? dedent(r.comment, r.indent) : comment, requires, params, call }), call };
+  return { text: stepFile({ order, needs, runs: r.runs, onlyPicked: r.onlyPicked, comment: comment === null ? dedent(r.comment, r.indent) : comment, requires, params, call, was }), call };
 }
 
 /* ---- three ways ------------------------------------------------------------------------------------------------- */
@@ -367,7 +376,7 @@ function convert(dir = HERE, { base: given = '', theirs: givenTheirs = '', dryRu
     const got = ours.call === null ? { conflict: true } : threeWay(norm(ours), norm(theirs), norm(before));
     if (got.conflict) { left.push(`${name}: its line in run.js (line ${r.site.line}) and steps/${name}.js differ`); continue; }
     if (!same(got.value, norm(ours))) {
-      const made = asFile(r, { order: file.order, needs: file.needs, requireBindings: bindings, context, comment: commentOf(file.text) });
+      const made = asFile(r, { order: file.order, needs: file.needs, requireBindings: bindings, context, comment: commentOf(file.text), was: file.text });
       if (!made) { left.push(`${name}: its line in run.js uses names the step context does not give`); continue; }
       writes.set(`steps/${name}.js`, made.text);
       said.updated.push(`${name} (its call, from run.js)`);
@@ -385,7 +394,7 @@ function convert(dir = HERE, { base: given = '', theirs: givenTheirs = '', dryRu
       if (got.conflict) { keepEntries.push([name, needs]); left.push(`${name}: the NEEDS table gives it ${list(needs)}, steps/${name}.js ${list(file.needs)}`); continue; }
       if (!same(got.value, file.needs)) {
         const text = writes.get(`steps/${name}.js`) || file.text;
-        writes.set(`steps/${name}.js`, text.replace(/^ {2}needs: .*,$/m, `  needs: ${list(got.value)},`));
+        writes.set(`steps/${name}.js`, LICENSE.restamp(text.replace(/^ {2}needs: .*,$/m, `  needs: ${list(got.value)},`)));
         said.updated.push(`${name} (its needs, from the NEEDS table)`);
       }
     }
@@ -591,4 +600,4 @@ if (require.main === module) {
   process.exitCode = r.left.length ? 1 : 0;
 }
 
-module.exports = { convert, olderWay, legacyNeeds, lineSteps, placeOrders, threeWay, stepFile, callOf };
+module.exports = { convert, olderWay, legacyNeeds, lineSteps, placeOrders, threeWay, stepFile, callOf, commentOf };
