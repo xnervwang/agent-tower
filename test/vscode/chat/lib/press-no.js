@@ -11,7 +11,15 @@
  * check says what the page saw of the press: the pointer events that reached it and their targets, and whether the
  * card pressed is still in the page or was drawn again with its request still open. No is then pressed in the page
  * itself (a click event sent to the button), so that the checks after it still find the card answered.
+ *
+ * The failure's detail, and that of a step's check that the turn ends (turnEndsDetail), also carry the last lines of
+ * the stand-in program's answers file (helper/claude-stand-in.js: its log's name with `.answers` after it), which say
+ * whether the program got the answer: the file stays in the run's temporary folder, which a test machine taken down
+ * after the run takes with it, while the check's detail is in the run's output.
  */
+const fs = require('fs');
+const path = require('path');
+
 const DENY = '.permission:not(.settled) .perm-actions > button[data-decision="deny"]:not([disabled])';
 /* The page's note of the press, under this name on its window. */
 const NOTE = '__agentTowerTestPressNo';
@@ -63,21 +71,36 @@ function read(key) {
   };
 }
 
+/* The last `last` lines of the answers file of the stand-in whose log is `log`, each as it was written (JSON, or the
+   line itself when it is not), or words saying there is no such file. */
+function answersIn(log, last = 8) {
+  if (!log) return 'no answers file: no stand-in log given';
+  const file = `${log}.answers`;
+  let text = '';
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return `no answers file: ${path.basename(file)} (${e.code || e.message})`; }
+  return text.split('\n').filter(Boolean).slice(-last).map((l) => { try { return JSON.parse(l); } catch (_) { return l; } });
+}
+
+/* The detail of a step's check that the turn of page `f` ends: the page's last words and the stand-in's last answers. */
+async function turnEndsDetail(f, log) {
+  return { page: await f.evaluate(() => document.body.innerText.slice(-300)), answers: answersIn(log) };
+}
+
 /*
  * Presses No on the first open card of page `f` that has one, waiting up to 30 seconds for such a card, and checks that
- * the card takes the press, `what` naming the card in the check. t: { check, until }. Resolves whether the press was
- * taken; false too when no card came.
+ * the card takes the press, `what` naming the card in the check, `log` the stand-in's log. t: { check, until }.
+ * Resolves whether the press was taken; false too when no card came.
  */
-async function pressNo(t, f, what) {
+async function pressNo(t, f, what, log) {
   const { check, until } = t;
   const marked = await until(async () => (await f.evaluate(mark, [DENY, NOTE])) || null, 30000, 100);
-  if (!marked) { check(false, `${what}: an open card has No to press`, await f.evaluate(() => document.body.innerText.slice(-300))); return false; }
+  if (!marked) { check(false, `${what}: an open card has No to press`, await turnEndsDetail(f, log)); return false; }
   await f.locator(DENY).first().click();
   const took = await until(async () => { const r = await f.evaluate(read, NOTE); return r.taken ? r : null; }, 5000, 100);
-  if (check(!!took, `${what}: the card takes the press of No, dimming its answers or answered`, took || await f.evaluate(read, NOTE))) return true;
+  if (check(!!took, `${what}: the card takes the press of No, dimming its answers or answered`, { ...(took || await f.evaluate(read, NOTE)), answers: answersIn(log) })) return true;
   await f.locator(DENY).first().dispatchEvent('click').catch(() => {});
   await until(async () => ((await f.evaluate(read, NOTE)).taken ? true : null), 5000, 100);
   return false;
 }
 
-module.exports = { pressNo, DENY };
+module.exports = { pressNo, answersIn, turnEndsDetail, DENY };

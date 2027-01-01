@@ -21,7 +21,7 @@ const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
 const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
 const { widthTo } = require('./editor-room');
-const { pressNo } = require('./press-no');
+const { pressNo, answersIn } = require('./press-no');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
@@ -77,7 +77,7 @@ async function run(t) {
     const open = await page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; }).catch(() => '');
     if (open.includes(HOOKS_DIALOG)) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Cancel$/ }).first().click({ timeout: 5000 }).catch(() => {});
   };
-  const deny = async (what) => { await putAway(); await pressNo(t, f, what); };
+  const deny = async (what) => { await putAway(); await pressNo(t, f, what, log); };
   let id = '';
   let f = null;
   try {
@@ -123,7 +123,7 @@ async function run(t) {
 
     await deny('the heredoc');
     const idle = await until(async () => { const x = await f.evaluate(readLog); return x.status === 'idle' && x.calls.length >= 2 ? x : null; }, 30000, 300);
-    if (!check(!!idle, 'the turn ends once both are denied, a row with its time line for each command', await f.evaluate(readLog))) return;
+    if (!check(!!idle, 'the turn ends once both are denied, a row with its time line for each command', { page: await f.evaluate(readLog), answers: answersIn(log) })) return;
     const lined = idle.calls.filter((x) => x.figures);
     check(lined.length >= 2 && lined.every((x) => x.right <= idle.right + 1 && x.whole && /cost /.test(x.figures)),
       'each command\'s time line, the cost among its figures, stays inside the log\'s column, each of its parts whole', { right: idle.right, calls: idle.calls });
