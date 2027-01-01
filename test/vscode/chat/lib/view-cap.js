@@ -336,7 +336,7 @@ async function run(t) {
       await sleep(400);
     }
     const look = { features: ['view cap'], part: '#workbench\\.parts\\.editor',
-      expect: codex ? `A chat page of a long made-up ${name} conversation at the end of its log after turns of many shell calls came in: the last turn's calls, each a row, and its reply "busy reply N"; nothing broken in the rows.`
+      expect: codex ? `A chat page of a long made-up ${name} conversation at the end of its log after turns as Codex's engine replays them came in: the turn of "codex 59" with its thought, its reply "codex reply 59", a Shell row of echo hi with its output, an Edit of a.txt with its change and a row of the files the turn changed, then "codex 60" and the error it failed with; nothing broken in the rows.`
         : `A chat page of a long made-up ${name} conversation at the end of its log after short turns came in: each a message "message N" and its reply "reply N"; nothing broken in the rows.` };
     if (engine === 'codex') await shot('view-cap-codex', look);
     else if (engine === 'opencode') await shot('view-cap-opencode', look);
