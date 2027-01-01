@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -14,7 +14,9 @@
  *                                 fork (forkedFromId), and createdAt
  *   thread/fork                   a new thread with the turns up to lastTurnId or before beforeTurnId, each keeping its
  *                                 id, with the request's model and config.model_reasoning_effort, else config.toml's
- *   thread/turns/list             the turns kept, oldest first; with itemsView notLoaded, without their items
+ *   thread/turns/list             the turns kept, a page at a time as Codex 0.177 gives them (turns-page.js): newest
+ *                                 first with sortDirection desc, `limit` of them, and a cursor for the ones before;
+ *                                 their items only with itemsView full
  *   thread/revert                 drops beforeTurnId and every later turn
  *   turn/start                    "hold", or a text that begins "hold ", runs until fake/release (it then completes) or
  *                                 turn/interrupt, a queued one too; "reroute" is
@@ -39,6 +41,7 @@
 const fs = require('fs');
 /* The model provider the stand-in reports for a conversation (thread-provider.js). */
 const PROVIDER = require('./thread-provider');
+const { turnsPage, byIndex } = require('./turns-page');
 
 const stateFile = process.env.FAKE_CONV_STATE || '';
 const read = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return {}; } };
@@ -164,8 +167,8 @@ function handle(method, params, fake) {
     case 'thread/turns/list': {
       const s = read();
       if (!s[id]) return false;
-      const full = params.itemsView === 'full';
-      fake.reply({ data: s[id].turns.map((t) => ({ id: t.id, status: 'completed', items: full ? t.items : [], startedAt: t.startedAt, completedAt: t.startedAt, error: null })), nextCursor: null });
+      const turns = s[id].turns.map((t) => ({ id: t.id, status: 'completed', items: t.items, startedAt: t.startedAt, completedAt: t.startedAt, error: null }));
+      fake.reply(turnsPage(byIndex(turns), params, { threadId: id }));
       return true;
     }
     case 'thread/fork': {

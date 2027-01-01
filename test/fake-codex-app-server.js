@@ -55,6 +55,7 @@
 const fs = require('fs');
 const path = require('path');
 const PROVIDER = require('./fake-codex/thread-provider');
+const pages = require('./fake-codex/turns-page');
 
 const logFile = process.env.FAKE_CODEX_LOG || '';
 const GRANULAR = Object.freeze({ granular: { sandbox_approval: false, rules: false, skill_approval: false, request_permissions: true, mcp_elicitations: true } });
@@ -198,23 +199,9 @@ async function runTurn(threadId, turnId, text) {
 
 const extras = (process.env.FAKE_CODEX_EXTRA || '').split(path.delimiter).filter(Boolean).map((f) => require(f));
 
-/* A page of thread/turns/list of thread `t`, as Codex 0.177 gives it: each turn's place in the rollout is told by its
-   index, so that a turn added later comes after the places the cursors given before name. */
-function turnsPage(t, params) {
-  const place = (i) => (i + 1) * 10;
-  const cursorOf = (at) => JSON.stringify({ requestedThreadId: t.id, rolloutOrdinal: at, includeAnchor: false, scope: { kind: 'turns' } });
-  let at = null;
-  try { at = params.cursor ? JSON.parse(params.cursor).rolloutOrdinal : null; } catch (_) { at = null; }
-  const all = t.turns.map((turn, i) => ({ turn, at: place(i) }));
-  if (!Number.isInteger(at) || (all.length && at > all[all.length - 1].at)) at = null;
-  const desc = params.sortDirection === 'desc';
-  const list = desc ? all.filter((x) => at === null || x.at < at).reverse() : all.filter((x) => at === null || x.at > at);
-  const limit = Number(params.limit) > 0 ? Number(params.limit) : list.length;
-  const page = list.slice(0, limit);
-  const full = params.itemsView === 'full';
-  return { data: page.map((x) => ({ ...x.turn, items: full ? x.turn.items : [], itemsView: full ? 'full' : 'notLoaded' })),
-    nextCursor: list.length > page.length ? cursorOf(page[page.length - 1].at) : null };
-}
+/* A page of thread/turns/list of thread `t`, as Codex 0.177 gives it (fake-codex/turns-page.js): each turn's place in
+   the rollout is told by its index, so that a turn added later comes after the places the cursors given before name. */
+const turnsPage = (t, params) => pages.turnsPage(pages.byIndex(t.turns), params, { threadId: t.id });
 
 function handle(msg) {
   const { id, method, params = {} } = msg;
