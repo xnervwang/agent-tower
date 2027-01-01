@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -77,6 +77,14 @@ function pageRows() {
   let n = 0;
   for (const e of log.querySelectorAll('[data-id]')) if (/^i\d+$/.test(e.dataset.id)) n++;
   return n;
+}
+
+/* In a frame: the chat page it is, its agent and its conversation's id ("Codex 019…"), as the report names the page
+   that keeps the most rows; null in a frame that is no chat page. */
+function pageName() {
+  const d = document.body && document.body.dataset;
+  if (!d || !d.agent || !document.getElementById('log')) return null;
+  return `${d.agent} ${d.conversation || '(no conversation)'}`;
 }
 
 /*
@@ -366,14 +374,15 @@ function create(t) {
     }
   }
 
-  /* The DOM nodes of the chat pages, the most rows one of them keeps (pageRows()) and the rows of the session list. */
+  /* The DOM nodes of the chat pages, the most rows one of them keeps (pageRows()) and that page (pageName()), and the
+     rows of the session list. */
   async function counts() {
-    let pages = 0, max = 0, sum = 0, rowsMax = null;
+    let pages = 0, max = 0, sum = 0, rowsMax = null, rowsPage = null;
     for (const fr of t.page.frames()) {
       const n = await fr.evaluate(() => (document.body && document.body.dataset.agent && document.getElementById('log') ? document.getElementsByTagName('*').length : null)).catch(() => null);
       if (Number.isFinite(n)) { pages++; max = Math.max(max, n); sum += n; }
       const r = await fr.evaluate(pageRows).catch(() => null);
-      if (Number.isFinite(r)) rowsMax = Math.max(rowsMax === null ? 0 : rowsMax, r);
+      if (Number.isFinite(r) && (rowsMax === null || r > rowsMax)) { rowsMax = r; rowsPage = await fr.evaluate(pageName).catch(() => null); }
     }
     let rows = null;
     try {
@@ -381,7 +390,7 @@ function create(t) {
       if (await sl.show()) rows = await sl.sl.evaluate(() => document.querySelectorAll('.sl-row').length);
       await call('await vscode.commands.executeCommand("workbench.action.closeSidebar"); return true;').catch(() => {});
     } catch (_) { rows = null; }
-    return { chatPages: pages, chatDomMax: max, chatDomSum: sum, chatRowsMax: rowsMax, listRows: rows };
+    return { chatPages: pages, chatDomMax: max, chatDomSum: sum, chatRowsMax: rowsMax, chatRowsMaxPage: rowsPage, listRows: rows };
   }
 
   /* One sample: each part in turn, a failed one as { error }. */
@@ -446,4 +455,4 @@ function create(t) {
   return { setup, sample, quick, snapshot, profile, pageSnapshot, pageProfile, pages, close, processes, get probeId() { return probe && probe.id; } };
 }
 
-module.exports = { create, adapt, KEYS, OPEN_TIMED, historyWatch, pageRows };
+module.exports = { create, adapt, KEYS, OPEN_TIMED, historyWatch, pageRows, pageName };

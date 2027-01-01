@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -20,6 +20,7 @@ const path = require('path');
 const { nodeLauncher } = require('./launcher-home');
 const { createSuperviseChecks } = require('../../src/host/supervise');
 const { supervisorsFolder } = require('../supervisors-folder');
+const { stoppedRuns } = require('./stopped-runs');
 
 const plugin = require('../../opencode-plugin/agent-work-plan/index.js');
 
@@ -219,6 +220,22 @@ test('supervise_list and supervise_peek run the shared scripts, and supervise_li
   assert.equal((await f.tool('supervise_peek').execute({ key: CX }, ctx)).content.split('\n').pop(), 'The parser is ported.');
   assert.deepEqual((await f.tool('supervise_peek').execute({ key: OC, said: true }, ctx)).content.split('\n'), ['2026-12-01 10:00:00 UTC:', '  Write the docs for the flag.']);
   assert.match((await f.tool('supervise_peek').execute({ key: 'not a key' }, ctx)).content, /^Not done: not a key is neither a Claude Code session id nor a key/);
+});
+
+test('supervise_list and supervise_peek, with no time limit of their own, get the plugin\'s 15 seconds or the shorter one AGENT_TOWER_CHAT_SCRIPT_TIMEOUT_MS gives; a tool with its own limit keeps it', async (t) => {
+  makeEnv(t);
+  const f = fakeCtx();
+  const stop = await plugin.setup(f.ctx);
+  t.after(stop);
+  await turn(f, SUP);
+  const ctx = { sessionID: SUP };
+  const reads = async () => [(await f.tool('supervise_list').execute({}, ctx)).content, (await f.tool('supervise_peek').execute({ key: OC }, ctx)).content];
+  for (const [given, ms] of [[undefined, 15000], [2000, 2000], ['60000', 15000], ['abc', 15000]]) {
+    const said = `Not done: the tool did not finish within ${ms / 1000} seconds.`;
+    assert.deepEqual(await stoppedRuns(given, reads), { result: [said, said], limits: [ms, ms] }, `AGENT_TOWER_CHAT_SCRIPT_TIMEOUT_MS=${given}`);
+  }
+  const relay = await stoppedRuns(2000, async () => (await f.tool('supervise_relay').execute({ to: OC, text: 'Go on.' }, ctx)).content);
+  assert.deepEqual(relay, { result: 'Unclear whether it was done: the tool did not finish within 75 seconds. Do not call it again for the same thing.', limits: [75000] });
 });
 
 test('with no Node to run supervise-tool.js the tools say so and write no request', async (t) => {

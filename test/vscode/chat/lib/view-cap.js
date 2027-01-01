@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -19,8 +19,11 @@
  * brought back count on top of the cap, so the next turns put none back until they take the view over that; a turn the
  * reader is on keeps its rows; a bookmarked reply that went is still in the Bookmarks panel, and Show in session brings
  * it back and goes to it; a step back from the first of your messages in the view brings the one before it back and
- * goes to it; and nothing goes while a turn is written, its earliest calls going once it ends. The steps that go before
- * whole turns are lib/steps-cap.js's. What each check saw is in <out>/view-cap-<agent>.json.
+ * goes to it; and nothing goes while a turn is written, its earliest calls going once it ends. On a Codex page also:
+ * turns as Codex's engine replays them (no usage, a row of the files a turn changed, now and then one that failed)
+ * count every row the page draws, so that after each of them the view is within OVER rows over the cap, and the log
+ * has an element for each row of the view. The steps that go before whole turns are lib/steps-cap.js's. What each
+ * check saw is in <out>/view-cap-<agent>.json.
  */
 const fs = require('fs');
 const path = require('path');
@@ -45,6 +48,21 @@ function turn(n) {
   ];
 }
 const turns = (from, to) => { const out = []; for (let n = from; n <= to; n++) out.push(...turn(n)); return out; };
+/* A turn as Codex's engine replays one (src/engines/codex/mapper.js historyEvents): no usage; its message, a thought, a
+   reply, a command, a change of a file and the row of the files the turn changed, seven rows with its figures; every
+   tenth one failed, three rows: its message, the error and its figures. */
+function codexTurn(n) {
+  const at = Date.now() - 1800e3 + n * 1000;
+  const out = [{ type: 'turnStart', turnId: `x${n}`, at }, { type: 'userMessage', messageId: `ux${n}`, text: `codex ${n}`, at }];
+  if (n % 10 === 0) return [...out, { type: 'turnEnd', turnId: `x${n}`, reason: 'error', error: { kind: 'contextTooLong', message: 'Your input exceeds the context window of this model.' }, at: at + 1 }];
+  return [...out, { type: 'reasoning', delta: 'Thinking.', at }, { type: 'text', delta: `codex reply ${n}`, replyId: `mx${n}`, at },
+    { type: 'toolCall', id: `xc${n}`, name: 'shell', input: { command: 'echo hi', cwd: '/w' }, at }, { type: 'toolResult', id: `xc${n}`, content: 'hi\n', isError: false, at },
+    { type: 'toolCall', id: `xf${n}`, name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Update File: /w/a.txt\n@@ -1 +1 @@\n-old\n+new\n*** End Patch', path: '/w/a.txt' }, at },
+    { type: 'toolResult', id: `xf${n}`, content: '/w/a.txt', isError: false, at },
+    { type: 'other', kind: 'turn/diff/updated', id: `diff:x${n}`, turnId: `x${n}`, title: 'Changed a.txt (+1 -1)', status: 'done',
+      text: 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+new\n', at },
+    { type: 'turnEnd', turnId: `x${n}`, reason: 'endTurn', at: at + 5 }];
+}
 /* A turn of `calls` shell calls before its reply: calls + 3 rows; without its end with `open`. */
 function busy(n, calls = CALLS, open = false) {
   const at = Date.now() - 3600e3 + n * 1000;
@@ -86,8 +104,8 @@ const OPEN = `
   chat.replay(arg.events);
   const info = () => {
     const users = chat.state.items.filter((i) => i.kind === 'user').map((i) => i.text);
-    const kinds = Array.isArray(chat.events) ? pages.kindsOf(chat.events) : { prompts: -1, steps: -1 };
-    return { rows: Array.isArray(chat.events) ? pages.rowsOf(chat.events) : -1, prompts: kinds.prompts, steps: kinds.steps,
+    const kinds = Array.isArray(chat.events) ? pages.kindsOf(chat.events, chat.state.engine) : { prompts: -1, steps: -1 };
+    return { rows: Array.isArray(chat.events) ? pages.rowsOf(chat.events, chat.state.engine) : -1, prompts: kinds.prompts, steps: kinds.steps,
       line: pages.stepLine(kinds.prompts) + (chat.fetchedRows || 0), olderSteps: chat.state.items.filter((i) => i.olderSteps === true).length, items: chat.state.items.length,
       shown: chat.state.items.filter((i) => i.kind !== 'figures' && i.hidden !== true).length, earlier: !!chat.state.earlier,
       held: chat.olderHeld ? chat.olderHeld.events.length : 0, fetched: chat.fetchedRows || 0, reading: chat.readingId || '', asked: asked.slice(),
@@ -130,6 +148,14 @@ function logState() {
   const b = log.querySelector('.earlier button');
   return { rows: rows.length, first: msg(), last: lastMsg(), top: log.scrollTop, height: log.scrollHeight, view: log.clientHeight,
     atEnd: log.scrollHeight - log.clientHeight - log.scrollTop < 30, older: !!b && !b.hidden && b.getClientRects().length > 0 && /Show older messages/.test(b.textContent) };
+}
+/* In the page: the elements of the log that draw a row of the view, each with the row's id (i<n>, media/chat.js), those
+   inside another row too (a turn's figures on its reply's line). */
+function drawnRows() {
+  const log = document.getElementById('log');
+  let n = 0;
+  for (const e of log.querySelectorAll('[data-id]')) if (/^i\d+$/.test(e.dataset.id)) n++;
+  return n;
 }
 /* In the page: how far below the log's top the row with the words `words` (whole words) starts, or null without one. */
 function offsetOf(words) {
@@ -285,12 +311,32 @@ async function run(t) {
       `view-cap: on a ${name} page, the row the reader is on stays where it is on the screen as the turns above it go`, { target, placed, offset, before: before.first, after: moved && moved.first });
 
     if (engine === 'claude') await claudeOnly({ t, chat, info, live, steady, note, check, shot, b, sleep, toEdge, over });
-    else {
+    else if (codex) {
+      /* Turns as Codex's engine replays them come in, each counted by every row the page draws. */
+      await chat.evaluate(toEnd);
+      await sleep(400);
+      /* The most rows after a turn, less those brought back, which count on top of the cap; the first turn after which
+         the host counts other than the rows its view has. */
+      let most = 0;
+      let off = null;
+      let s = await info();
+      for (let k = 1; k <= 60; k++) {
+        s = await live(codexTurn(k));
+        most = Math.max(most, s.items - s.fetched);
+        if (!off && s.rows !== s.items) off = { k, rows: s.rows, items: s.items };
+      }
+      await chat.evaluate(toEnd);
+      await steady();
+      const drawn = await chat.evaluate(drawnRows);
+      note('replayed', { most, off, s, drawn });
+      check(!off && most <= CAP + OVER && s.earlier, `view-cap: on a ${name} page, turns as Codex's engine replays them count every row it draws: after each, at most ${CAP + OVER} rows besides those brought back`, { most, off, s });
+      check(drawn === s.items, `view-cap: and the ${name} page's log has an element for each row of the view`, { drawn, items: s.items });
+    } else {
       await chat.evaluate(toEnd);
       await sleep(400);
     }
     const look = { features: ['view cap'], part: '#workbench\\.parts\\.editor',
-      expect: codex ? `A chat page of a long made-up ${name} conversation at the end of its log after turns of many shell calls came in: the last turn's calls, each a row, and its reply "busy reply N"; nothing broken in the rows.`
+      expect: codex ? `A chat page of a long made-up ${name} conversation at the end of its log after turns as Codex's engine replays them came in: the turn of "codex 59" with its thought, its reply "codex reply 59", a Shell row of echo hi with its output, an Edit of a.txt with its change and a row of the files the turn changed, then "codex 60" and the error it failed with; nothing broken in the rows.`
         : `A chat page of a long made-up ${name} conversation at the end of its log after short turns came in: each a message "message N" and its reply "reply N"; nothing broken in the rows.` };
     if (engine === 'codex') await shot('view-cap-codex', look);
     else if (engine === 'opencode') await shot('view-cap-opencode', look);

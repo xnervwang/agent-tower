@@ -1,13 +1,15 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * The load of the long run (test/longhaul/run.js), on stand-ins alone: the stand-in claude program
- * (test/vscode/chat/helper/claude-stand-in.js), the stand-in Codex app-server (test/fake-codex-app-server.js) and the
- * chat's fake OpenCode backend (chat/test/vscode/fake-backend.js). In one window, with agentTower.chat.runInBackground
- * on, the conversations of CONVERSATIONS are opened, each in a tab, and a lead (an OpenCode conversation) is made their
+ * (test/vscode/chat/helper/claude-stand-in.js), the stand-in Codex app-server (test/fake-codex-app-server.js, which keeps
+ * its conversations across its app-servers and gives a long one's turns a page at a time, as Codex does, so that a Codex
+ * page opened again reads the latest turns first) and the chat's fake OpenCode backend
+ * (chat/test/vscode/fake-backend.js). In one window, with agentTower.chat.runInBackground on, the conversations of
+ * CONVERSATIONS are opened, each in a tab, and a lead (an OpenCode conversation) is made their
  * supervisor in the supervisors' table, as the Supervisor panel writes it. Then, all from one seeded generator
  * (test/corpus/words.js rng), so that one seed gives the same load each night:
  *
@@ -102,7 +104,7 @@ function channels({ gates, logs }) {
     'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [CLAUDE_STAND_IN],
       env: { T7_BG_GATES: gates, CLAUDE_STAND_IN_LOG: path.join(logs, 'claude-stand-in.jsonl'), CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_STAND_IN_CHAIN: '1' } }],
     'agentTower.chat.codex.channels': [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN],
-      env: { FAKE_CODEX_LOG: path.join(logs, 'codex-stand-in.jsonl'), FAKE_CODEX_KEEP: path.join(logs, 'codex-keep.json') } }],
+      env: { FAKE_CODEX_LOG: path.join(logs, 'codex-stand-in.jsonl'), FAKE_CODEX_KEEP: path.join(logs, 'codex-keep.json'), FAKE_CODEX_PAGES: '1' } }],
   };
 }
 

@@ -44,12 +44,18 @@
  * its ids go on from. An app-server started later with the same file, as after a window's reload, reads them back:
  * thread/resume and thread/read give a thread it knows as it is, turns and all, and the ids it makes are none of the
  * kept ones. Without it, each app-server starts knowing no thread, and resumes one with the one earlier turn below.
+ * With FAKE_CODEX_PAGES set as well, thread/turns/list pages a kept thread's turns as Codex 0.177 does
+ * (src/engines/codex/history-read.js): newest first with sortDirection 'desc', `limit` turns a page, with their items
+ * only for itemsView 'full', and a cursor that is JSON naming a place in the rollout (rolloutOrdinal), the turns before
+ * it coming next; so a long conversation opens from its latest turns, as on Codex. Without it there is no
+ * thread/turns/list, as on an older Codex, and a conversation is read whole.
  * FAKE_CODEX_START_MS is how many milliseconds thread/start takes to answer, as Codex takes a while to make a thread
  * (at once without it).
  */
 const fs = require('fs');
 const path = require('path');
 const PROVIDER = require('./fake-codex/thread-provider');
+const pages = require('./fake-codex/turns-page');
 
 const logFile = process.env.FAKE_CODEX_LOG || '';
 const GRANULAR = Object.freeze({ granular: { sandbox_approval: false, rules: false, skill_approval: false, request_permissions: true, mcp_elicitations: true } });
@@ -193,6 +199,10 @@ async function runTurn(threadId, turnId, text) {
 
 const extras = (process.env.FAKE_CODEX_EXTRA || '').split(path.delimiter).filter(Boolean).map((f) => require(f));
 
+/* A page of thread/turns/list of thread `t`, as Codex 0.177 gives it (fake-codex/turns-page.js): each turn's place in
+   the rollout is told by its index, so that a turn added later comes after the places the cursors given before name. */
+const turnsPage = (t, params) => pages.turnsPage(pages.byIndex(t.turns), params, { threadId: t.id });
+
 function handle(msg) {
   const { id, method, params = {} } = msg;
   const reply = (result) => send({ id, result });
@@ -253,6 +263,11 @@ function handle(msg) {
     case 'thread/read':
       if (unkept.has(params.threadId)) return fail(`no rollout found for thread id ${params.threadId}`);
       return reply({ thread: threads.get(params.threadId) || { ...thread(params.threadId, '/w'), model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test' } });
+    case 'thread/turns/list': {
+      if (!keepFile || !process.env.FAKE_CODEX_PAGES) return fail(`unknown method ${method}`);
+      const t = threads.get(params.threadId);
+      return t ? reply(turnsPage(t, params)) : fail(`no rollout found for thread id ${params.threadId}`);
+    }
     case 'config/read': return reply({ config: { skills: { config: JSON.parse(process.env.FAKE_CODEX_SKILLS || '[]') } } });
     case 'turn/start': {
       const turnId = `turn-${++seq}`;

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -69,7 +69,7 @@ const OPEN = `
   chat.post = (m) => { if (m && m.type === 'reset') resets.push({ drop: m.drop || 0, moves: Array.isArray(m.moves) ? m.moves.length : 0 }); return post(m); };
   const info = () => {
     const items = chat.state.items;
-    const k = pages.kindsOf(chat.events || []);
+    const k = pages.kindsOf(chat.events || [], chat.state.engine);
     const users = items.filter((i) => i.kind === 'user').map((i) => i.text);
     const line = items.findIndex((i) => i.olderSteps === true);
     return { prompts: k.prompts, steps: k.steps, line: pages.stepLine(k.prompts) + (chat.fetchedRows || 0), fetched: chat.fetchedRows || 0,

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -926,7 +926,8 @@ async function statusWithConfig({ server, home, source = SOURCE, python, platfor
  * `channel` (the default one when not given) and the CODEX_HOME it runs with. `python` left out is found with
  * findPython; `source` and `stage` left out are this extension's plugin and the Agent Tower folder. ctx.agentTowerHome, for
  * tests, stands for <home>/.agent-tower; ctx.storageDir is where an earlier build may have downloaded a Python;
- * ctx.platform, for tests, stands for this system. In tests, o.build replaces this build in install().
+ * ctx.platform, for tests, stands for this system. In tests, o.build replaces this build in install(), and o.cacheStarts
+ * codex-starts.js codexStarts in install()'s look at Codex's cache.
  *
  * pluginStatus with `python` on Linux and macOS also keeps this machine's Python file while Codex's copy is current
  * (keepRecord): it is marked as rewritten once it is an hour old (pythons.js MARK_EVERY_MS), or written when it is
@@ -960,7 +961,8 @@ function create(api) {
         return st;
       }),
       installPlugin: (o = {}) => on(o, async (server, home) => install({ server, home, agentTowerHome: aph(), source: src(o), python: await pythonOf(o),
-        load: o.load === undefined ? true : o.load, stage: o.stage, installed: o.installed || undefined, build: o.build || undefined, ...here(o) })),
+        load: o.load === undefined ? true : o.load, stage: o.stage, installed: o.installed || undefined, build: o.build || undefined,
+        cacheStarts: o.cacheStarts || undefined, ...here(o) })),
       pluginHooks: (o = {}) => on(o, (server, home) => hookStatus({ server, cwds: o.cwds, home, source: src(o) })),
       trustPluginHooks: (o = {}) => on(o, (server, home) => trustHooks({ server, cwds: o.cwds, shown: o.shown, home, source: src(o) })),
       setPluginLoaded: (o = {}) => on(o, (server, home) => setLoaded({ server, enabled: o.enabled, home })),

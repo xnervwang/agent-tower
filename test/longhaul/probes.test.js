@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -142,4 +142,13 @@ test("a chat page's rows are its view's items, the elements of its log whose dat
   assert.strictEqual(rowsIn(page), 3, 'i1, i2 and i10: not the parts of a row (-row, -interrupted) nor other ids');
   assert.strictEqual(rowsIn({ body: { dataset: {} }, getElementById: () => log }), null, 'a frame with no agent is no chat page');
   assert.strictEqual(rowsIn({ body: { dataset: { agent: 'Codex' } }, getElementById: () => null }), null, 'a chat frame with no log yet');
+});
+
+test('the page that keeps the most rows is named by its agent and its conversation; another frame is none', () => {
+  const nameIn = (doc) => { const ctx = { document: doc }; vm.createContext(ctx); return vm.runInContext(`(${P.pageName.toString()})()`, ctx); };
+  const log = {};
+  assert.strictEqual(nameIn({ body: { dataset: { agent: 'Codex', conversation: 'th-1' } }, getElementById: (id) => (id === 'log' ? log : null) }), 'Codex th-1');
+  assert.strictEqual(nameIn({ body: { dataset: { agent: 'Codex' } }, getElementById: () => log }), 'Codex (no conversation)');
+  assert.strictEqual(nameIn({ body: { dataset: {} }, getElementById: () => log }), null, 'a frame with no agent');
+  assert.strictEqual(nameIn({ body: { dataset: { agent: 'Codex', conversation: 'th-1' } }, getElementById: () => null }), null, 'no log yet');
 });

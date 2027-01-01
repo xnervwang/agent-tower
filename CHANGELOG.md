@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.30.5 - 2027-01-01
+
+### Fixes
+
+- Codex pages now drop the oldest whole turns once the log passes 700 rows. On Claude Code, OpenCode and Antigravity pages, notices, the agent's own rows and compactions now count toward the 600-row limit for messages and replies. Previously, Codex pages grew to about 1,000 rows before dropping turns, and the other pages hid steps too soon because progress on a subagent's call row counted as extra steps. See [**A tab kept open for a long time**](docs/chat.md#a-tab-kept-open-for-a-long-time).
+
 ## 2.30.4 - 2027-01-01
 
 ### Fixes
