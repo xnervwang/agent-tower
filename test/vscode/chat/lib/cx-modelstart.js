@@ -44,7 +44,7 @@ const os = require('os');
 const path = require('path');
 const { sideLeftAsFound } = require('./editor-room');
 const { ownTabsClosed } = require('./own-tabs');
-const { pointerAway } = require('./pointer-away');
+const { seenAt } = require('./pointer-away');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -433,11 +433,29 @@ async function run(t) {
               'cx-modelstart: home: once Codex answers, the home page\'s model button shows config.toml\'s unlisted model under its own name, at the default model\'s default effort, not Custom', now);
             check(!!r && r.nameWidth <= 200 && r.nameFull > r.nameWidth && r.overflow === 'ellipsis' && r.effortIn && r.inBox && Math.abs(r.width - r.copyWidth) <= 1,
               'cx-modelstart: home: the long name is cut short at 200px with an ellipsis and followed by the effort, the button sits inside the message box, and the row keeps room for it', now);
-            /* The pointer onto the page's margin first: left over the box's buttons, by a step before or where the side
-               bar needed no dragging, a button that moves under it as the page lays out has a mouseleave, which ends
-               the hover's delay (codex-home.js hover). */
-            const away = await pointerAway(page, home, until);
-            check(!!away, 'cx-modelstart: home: the pointer is on the page\'s margin, off its buttons, before the model button is hovered');
+            /* The pointer onto the page first, where none of its controls is under it: left over the box's buttons, by
+               a step before or where the side bar needed no dragging, a button that moves under it as the page lays out
+               has a mouseleave, which ends the hover's delay (codex-home.js hover). In from the page's left edge, which
+               the side bar's sash takes; moved there once the page has it under the pointer. */
+            const bareAt = async () => {
+              const el = await home.frameElement().catch(() => null);
+              const box = el && await el.boundingBox().catch(() => null);
+              const at = box && await home.evaluate(() => {
+                const bare = (e) => !!e && !e.closest('button, a, input, textarea, select, [role="button"]');
+                for (const h of [0.2, 0.35, 0.5, 0.1]) {
+                  const p = [24, Math.round(innerHeight * h)];
+                  if (bare(document.elementFromPoint(p[0], p[1]))) return { p, w: innerWidth, h: innerHeight };
+                }
+                return null;
+              }).catch(() => null);
+              if (!at) return { seen: false, box };
+              await page.mouse.move(box.x + at.p[0] * box.width / at.w, box.y + at.p[1] * box.height / at.h);
+              const seen = !!(await until(async () => (await home.evaluate(seenAt, at.p).catch(() => false)) || null, 3000, 50));
+              const hovered = seen ? [] : await home.evaluate(() => [...document.querySelectorAll(':hover')].map((e) => e.id || e.tagName.toLowerCase()).slice(-3)).catch(() => null);
+              return { seen, at: at.p, box, hovered };
+            };
+            const bare = await bareAt();
+            check(bare.seen, 'cx-modelstart: home: the pointer is on the page, off its controls, before the model button is hovered', bare);
             /* The document the pointer comes onto is marked, so that a page drawn again meanwhile is told apart. */
             const mark = `hover-${Date.now()}`;
             await home.evaluate((m) => { window.__cxHoverMark = m; const b = document.getElementById('homeModel'); if (b) b.dispatchEvent(new MouseEvent('mouseenter')); }, mark).catch(() => {});
