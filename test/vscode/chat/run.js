@@ -162,8 +162,9 @@
  * too. After the summary
  * line each step with a failed check runs once more alone, with the steps it needs, in a window of its own, up to
  * --reruns <n> of them (10; 0 runs none), its results in <out>/rerun (lib/reruns.js); the steps are then listed as
- * passed alone, failing alone or not run alone, also in <out>/reruns.json. A failed check keeps a screenshot and each
- * frame's visible text in <out>/failures, and VS Code's logs are copied to <out>/vscode-logs at the end. --no-shots (or
+ * passed alone, failing alone or not run alone, also in <out>/reruns.json. A failed check keeps each frame's visible
+ * text, asked for as it fails, and a screenshot in <out>/failures, and VS Code's logs are copied to <out>/vscode-logs at the
+ * end. --no-shots (or
  * AGENT_TOWER_CHAT_UI_SHOTS=off) leaves out the steps' pictures in <out>/shots, for a run whose pictures are not looked
  * at; the failures' are kept. Exits non-zero
  * if a step fails alone too or could not run alone, and with --reruns 0 if a check fails. The steps and the closing of
@@ -723,19 +724,31 @@ async function main() {
   /* The window once it opens, and the name of the step under way (set by `step` below). */
   let win = null, stepNow = RUN || 'start';
   LIVE.step = () => stepNow;
-  /* A failed check saves the window as it was at that moment: <out>/failures/<n>-<step>.png, and beside it a .json with
-     the check and each frame's address and visible text. */
+  /* A failed check saves the window as near that moment as it can: <out>/failures/<n>-<step>.png, and beside it a
+     .json with the check, the time it failed (checkedAt), and each frame's address and visible text. Each frame's text
+     is asked for before check() returns, so before the step goes on and changes the page, and the screenshot right
+     after; readMs and shotMs are how long after the check each text and the screenshot came back. The step goes on
+     meanwhile: the screenshot, taken at some point within shotMs, may already show what the step did next, and so may
+     a text that came back late. */
   const KEPT_FAILURES = 20;
   const keeping = [];
-  const keepFailure = async (n, what, prefix = '') => {
+  const keepFailure = (n, what, prefix = '') => {
     const at = stepNow;
-    const base = path.join(OUT, 'failures', `${prefix}${String(n).padStart(2, '0')}-${at}`);
-    fs.mkdirSync(path.dirname(base), { recursive: true });
-    await win.page.screenshot({ path: `${base}.png`, timeout: 10000 }).catch(() => {});
-    const frames = await Promise.all(win.page.frames().map(async (f) => ({ url: f.url(),
-      text: String(await Promise.race([f.evaluate(() => (document.body ? document.body.innerText : '')).catch((e) => `not read: ${e.message}`),
-        sleep(5000).then(() => 'not read: no answer in 5 s')])).slice(0, 20000) })));
-    fs.writeFileSync(`${base}.json`, JSON.stringify({ check: what, step: at, frames }, null, 2));
+    const checkedAt = Date.now();
+    let reads;
+    try {
+      reads = win.page.frames().map((f) => ({ url: f.url(),
+        text: Promise.race([f.evaluate(() => (document.body ? document.body.innerText : '')).catch((e) => `not read: ${e.message}`),
+          sleep(5000).then(() => 'not read: no answer in 5 s')]).then((text) => ({ text: String(text).slice(0, 20000), readMs: Date.now() - checkedAt })) }));
+    } catch (e) { return Promise.reject(e); }
+    return (async () => {
+      const base = path.join(OUT, 'failures', `${prefix}${String(n).padStart(2, '0')}-${at}`);
+      fs.mkdirSync(path.dirname(base), { recursive: true });
+      await win.page.screenshot({ path: `${base}.png`, timeout: 10000 }).catch(() => {});
+      const shotMs = Date.now() - checkedAt;
+      const frames = await Promise.all(reads.map(async (r) => ({ url: r.url, ...(await r.text) })));
+      fs.writeFileSync(`${base}.json`, JSON.stringify({ check: what, step: at, checkedAt: new Date(checkedAt).toISOString(), shotMs, frames }, null, 2));
+    })();
   };
   /* A check lib/known.js lists is skipped when it fails, with its reason, and kept as failures/skip-<n>-<step>. */
   const check = (cond, what, detail) => {
