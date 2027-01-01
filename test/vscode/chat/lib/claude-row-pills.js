@@ -54,13 +54,14 @@ function readRow() {
     status: document.body.dataset.status || '', log: (document.getElementById('log') || {}).textContent || '' };
 }
 
-/* In the page: true once it has opened, the block it opens with taken away as its first rows are drawn (media/chat.js
-   dropSplash) and its mode list filled from the options the host sends after those rows (src/ui/chat-panel.js
-   sendReset); else null. The page's HTML has the message box and an empty mode list from its first frame, before its
-   script runs, so a page found by them may not have its modes yet. */
-function opened() {
+/* In the page: true once its mode list is filled from the options the host sends after the first rows
+   (src/ui/chat-panel.js sendReset); else null. The page's HTML has an empty mode list. lib/t7-bg-kit.js gives the page
+   once those rows are drawn and the row of buttons under the box is in sight, which waits for the models the host
+   sends after the options, but only for OPENING_MS (media/chat.js): a host that is slower than that leaves the row in
+   sight before the options may have come. */
+function modesIn() {
   const mode = document.getElementById('mode');
-  return !document.getElementById('atSplash') && !!mode && mode.options.length > 0 ? true : null;
+  return !!mode && mode.options.length > 0 ? true : null;
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -78,12 +79,12 @@ async function run(t) {
   const sizeTo = async (px) => (await widthTo({ page, call, until }, () => c.f, px, { most: 0.8, least: 0.1, tries: 6,
     hit: (w) => Math.abs(w - px) <= 2 })).width;
   try {
-    // Plan mode at 262px, before any background work, once the page has opened.
-    const open = await until(() => c.f.evaluate(opened).catch(() => null), 30000, 100);
+    // Plan mode at 262px, before any background work, once the page has its modes.
+    const came = await until(() => c.f.evaluate(modesIn).catch(() => null), 30000, 100);
     const was = await c.f.evaluate(() => document.getElementById('mode').value);
     const modes = await c.f.evaluate(() => [...document.getElementById('mode').options].map((o) => o.value));
     const hasPlan = await c.f.evaluate(() => { const s = document.getElementById('mode'); if (![...s.options].some((o) => o.value === 'plan')) return false; s.value = 'plan'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; });
-    if (check(hasPlan, 'the mode list has Plan', { opened: !!open, modes })) {
+    if (check(hasPlan, 'the mode list has Plan', { modesCame: !!came, modes })) {
       const w = await sizeTo(262);
       /* The row has settled: the fitting's steps no longer change. */
       let last = '';
