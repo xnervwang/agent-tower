@@ -17,25 +17,22 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-
-/* The start times of the codex programs running, for each look at Codex's cache (codex-work-plan.js lookAtOldCaches,
-   and the engine's install after it installs): none, as in this test's world, where the stand-in app-server runs as
-   Node. No check here is about that look, so none depends on what it finds; without this each look would read every
-   process of this machine in /proc and take what runs there. The windows get it as cacheStarts. The engine's
-   installPlugin hands install() no cacheStarts, so codex-starts.js gives it too, set before anything loads
-   plugin-strays.js or plugin-python.js, which take codexStarts from it as they load. */
-let startsAsked = 0;
-const NO_CODEX = async () => { startsAsked++; return []; };
-require('../../../src/engines/codex/codex-starts').codexStarts = NO_CODEX;
-let procReads = 0;
-const readdirSync = fs.readdirSync;
-fs.readdirSync = function (dir, ...rest) { if (dir === '/proc') procReads++; return readdirSync.call(this, dir, ...rest); };
-
 const fake = require('./fake-vscode');
 const { createCodexWorkPlan, localOpener, olderInstalled, COMMANDS } = require('../../src/host/codex-work-plan');
 const plugin = require('../../../src/engines/codex/plugin');
 const names = require('../../../src/engines/codex/plugin-names');
 const { PY } = require('./fake-codex-engine');
+
+/* The start times of the codex programs running, for each look at Codex's cache (codex-work-plan.js lookAtOldCaches,
+   and the engine's install after it installs): none, as in this test's world, where the stand-in app-server runs as
+   Node. No check here is about that look, so none depends on what it finds; without this each look would read every
+   process of this machine in /proc and take what runs there. Each window gets it as cacheStarts, and hands it to every
+   engine method (windowOf). */
+let startsAsked = 0;
+const NO_CODEX = async () => { startsAsked++; return []; };
+let procReads = 0;
+const readdirSync = fs.readdirSync;
+fs.readdirSync = function (dir, ...rest) { if (dir === '/proc') procReads++; return readdirSync.call(this, dir, ...rest); };
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
