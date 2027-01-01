@@ -30,7 +30,9 @@ module.exports = async ({ eq, tmp, root }) => {
   'a step\'s time alone is its own and that of every step it needs, followed through, one with no time counting nothing; none when the step itself has no time');
 
   const calls = [];
-  const spawnOne = async (step, n, dir) => { calls.push([step, n, path.basename(dir)]); return { status: 0, text: passing }; };
+  /* A step alone passes by a check of its own (chat.ownOf), under its head. */
+  const alone = (step) => `  step  ${step}\n  ok    a${passing}`;
+  const spawnOne = async (step, n, dir) => { calls.push([step, n, path.basename(dir)]); return { status: 0, text: alone(step) }; };
   const secs = { long: 1290, short: 120, edge: 600 };
   const got = await chat.rerunAll({ failed: new Map([['long', 2], ['unknown', 1], ['short', 1], ['edge', 1]]), limit: 10, out: '/o', spawnOne,
     seconds: (s) => (s in secs ? secs[s] : null), elsewhere: () => ({ runner: 'chat', args: ['--restricted'] }) });
@@ -45,7 +47,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(said.filter((l) => l.startsWith('  rerun  not run alone: ')),
     ['  rerun  not run alone: long (about 22 min alone by the step times, more than 10 min: it runs alone on another machine (test/vscode/full-plan.js --reruns-from))'],
     'the report says so on its own line');
-  const lim = await chat.rerunAll({ failed: new Map([['long', 1], ['p', 1], ['q', 1]]), limit: 1, out: '/o', spawnOne: async () => ({ status: 0, text: passing }),
+  const lim = await chat.rerunAll({ failed: new Map([['long', 1], ['p', 1], ['q', 1]]), limit: 1, out: '/o', spawnOne: async (step) => ({ status: 0, text: alone(step) }),
     seconds: (s) => (s === 'long' ? 900 : null) });
   eq([lim.passedAlone.map((r) => r.step), lim.notRerun.map((r) => [r.step, /another machine|more than 1 steps failed/.exec(r.why)[0], !!r.elsewhere])],
     [['p'], [['long', 'another machine', true], ['q', 'more than 1 steps failed', false]]],
@@ -62,6 +64,7 @@ module.exports = async ({ eq, tmp, root }) => {
     "const a = process.argv.slice(2), out = a[a.indexOf('--out') + 1];",
     "fs.mkdirSync(out, { recursive: true });",
     "fs.writeFileSync(path.join(out, 'called.json'), JSON.stringify({ steps: process.env.AGENT_TOWER_UI_STEPS }));",
+    "console.log('── ' + process.env.AGENT_TOWER_UI_STEPS.slice(1, -1)); console.log('  ok    a'); console.log('  ok    b');",
     "console.log('\\nlook run: 2 passed, 0 failed, 0 notes; x');",
   ].join('\n'));
   const out = path.join(dir, 'core');

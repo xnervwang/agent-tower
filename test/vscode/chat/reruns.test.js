@@ -61,7 +61,7 @@ test('the failed steps run alone in their order, up to the limit, and are sorted
   const calls = [];
   const spawnOne = async (step, n, dir) => {
     calls.push([step, n, path.basename(dir)]);
-    if (step === 'x') return { status: 0, text: `  step  x${summary(5, 0, 0)}` };
+    if (step === 'x') return { status: 0, text: `  step  x\n  ok    a${summary(5, 0, 0)}` };
     if (step === 'y') return { status: 1, text: `  step  y\n  FAIL  y breaks: detail${summary(3, 1, 0)}` };
     if (step === 'gone') return { status: 1, text: `  step  gone${summary(4, 0, 0)}` };
     if (step === 'crash') throw new Error('no node');
@@ -82,6 +82,39 @@ test('the failed steps run alone in their order, up to the limit, and are sorted
   assert.deepStrictEqual(cut.failsAlone.map((r) => r.why), ['it ended before its summary line']);
   const empty = await reruns.rerunAll({ failed: new Map([['v', 1]]), limit: 4, out: '/o', spawnOne: async () => ({ status: 0, text: summary(0, 0, 0) }) });
   assert.deepStrictEqual([empty.passedAlone, empty.notRerun.map((r) => r.why)], [[], ['alone it ran no check']]);
+});
+
+/* What a step that needs a corpus prints alone when it is given none, after the step it needs. */
+const NO_CORPUS = ['  note  AGENT_TOWER_CHAT_UI_STEPS (^corpus-x$) picks new-conversation, corpus-x', '  step  new-conversation',
+  ...['a', 'b', 'c', 'd', 'e'].map((x) => `  ok    ${x}`), '  step  corpus-x',
+  '  note  corpus-x: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run', '  note  codex-net-guard: 0 ran through the guard'].join('\n');
+
+test('what a step did itself is read from the lines under its own head: its checks, and a note of its that it was not run', () => {
+  assert.deepStrictEqual(reruns.ownOf(`${NO_CORPUS}${summary(5, 0, 0)}`, 'corpus-x'),
+    { checks: 0, passed: 0, notRun: 'corpus-x: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run' });
+  assert.deepStrictEqual(reruns.ownOf(`${NO_CORPUS}${summary(5, 0, 0)}`, 'new-conversation'), { checks: 5, passed: 5, notRun: '' });
+  const mixed = ['  step  a', '  ok    one', '  step  b.c', '  ok    two', '  FAIL  three: x', '  skip  four: known',
+    '  note  b.c: the rest of the step is not run here', '  note  a: not run here', '  step  d', '  note  d: not run here (D_SKIP is set): it runs elsewhere'].join('\r\n');
+  assert.deepStrictEqual([reruns.ownOf(mixed, 'b.c'), reruns.ownOf(mixed, 'bXc'), reruns.ownOf(mixed, 'd')],
+    [{ checks: 3, passed: 1, notRun: '' }, null, { checks: 0, passed: 0, notRun: 'd: not run here (D_SKIP is set): it runs elsewhere' }],
+    'a note about part of the step, or another step\'s note, is not the step saying it was not run');
+  assert.deepStrictEqual(reruns.ownOf('── a\n  ok    x\n\n── b\n', 'a', /^── (.+)$/), { checks: 1, passed: 1, notRun: '' }, 'another runner\'s heads');
+});
+
+test('a step alone passes only by a check of its own, not by those of the steps it needs', async () => {
+  const texts = {
+    'corpus-x': `${NO_CORPUS}${summary(5, 0, 0)}`,
+    bare: `  step  new-conversation\n  ok    a\n  ok    b\n  step  bare${summary(2, 0, 0)}`,
+    missing: `  step  new-conversation\n  ok    a${summary(1, 0, 0)}`,
+    own: `  step  new-conversation\n  ok    a\n  step  own\n  ok    b${summary(2, 0, 0)}`,
+  };
+  const got = await reruns.rerunAll({ failed: new Map(Object.keys(texts).map((s) => [s, 1])), limit: 10, out: '/o', spawnOne: async (step) => ({ status: 0, text: texts[step] }) });
+  assert.deepStrictEqual(got.passedAlone.map((r) => [r.step, r.alone]), [['own', { passed: 2, failed: 0, skipped: 0 }]]);
+  assert.deepStrictEqual(got.notRerun.map((r) => [r.step, r.why]), [
+    ['corpus-x', 'alone it was not run (corpus-x: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run)'],
+    ['bare', 'alone it ran no check of its own; the 2 checks that passed came from the steps it needs'],
+    ['missing', 'alone it did not begin; the 1 check that passed came from the steps it needs']]);
+  assert.strictEqual(reruns.exitCode(got), 1, 'and the run fails, as for any step not run alone');
 });
 
 test('only what failed alone, or could not run alone, fails the run', () => {
