@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -2008,7 +2008,7 @@ function createOpenCode(opts = {}) {
       },
       /* The saved conversation as AgentEvents, for the UI to redraw (empty for one created in this window): of a long one
          its latest turns, and with `opts.before` the turns before them, a page at a time (host/turn-pages.js). */
-      history(opts) { return Promise.resolve(turnPages.historyPage(h.events.slice(), opts)); },
+      history(opts) { return Promise.resolve(turnPages.historyPage(h.events.slice(), opts, 'opencode')); },
       checkBackground() { checkBackground(); },
       /* Whether one subagent can be stopped on its own (stopSubagent()): where OpenCode offers session/close (2.x), which
          interrupts a session it runs no turn of over ACP, as its terminal interface's Interrupt subagent does. Stopping

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -1926,9 +1926,11 @@ ${files.scripts}
     const fetched = this.fetchedRows;
     const cap = turnPages.SHOWN_ROWS + fetched;
     const steps = this.dropsSteps();
-    const kinds = turnPages.kindsOf(list);
+    /* The rows as this page draws them (turnPages.rowsOf), its agent's. */
+    const engine = this.state.engine;
+    const kinds = turnPages.kindsOf(list, engine);
     /* What a turn counts for: its prompts and replies, or on a Codex page all its rows. */
-    const measure = steps ? (evs) => turnPages.kindsOf(evs).prompts : (evs) => turnPages.rowsOf(evs);
+    const measure = steps ? (k) => k.prompts : (k) => k.prompts + k.steps;
     const turnsOver = steps ? kinds.prompts > cap : kinds.prompts + kinds.steps > cap + OVER;
     const stepsOver = steps && kinds.steps > turnPages.stepLine(kinds.prompts) + fetched;
     if (!turnsOver && !stepsOver) return false;
@@ -1936,14 +1938,13 @@ ${files.scripts}
     if (!starts.length || view.items.length !== this.state.items.length) return false;
     const items = this.state.items;
     const read = /^i(\d+)$/.exec(this.readingId || '');
-    const end = (k) => (k + 1 < starts.length ? starts[k + 1] : list.length);
     /* The turns that go: from the first, until the rest are within the cap, or OVER_ROWS under it. */
     let k = 0;
     if (turnsOver && starts.length > 1) {
       const goal = steps ? cap - OVER : cap;
       let left = 0;
       let all = 0;
-      const rows = starts.map((at, j) => { const evs = list.slice(at, end(j)); const n = { own: measure(evs), all: turnPages.rowsOf(evs) }; left += n.own; all += n.all; return n; });
+      const rows = turnPages.turnKinds(list, engine).map((t) => { const n = { own: measure(t), all: t.prompts + t.steps }; left += n.own; all += n.all; return n; });
       while (k < starts.length - 1 && left > goal && all - rows[k].all >= OVER) { left -= rows[k].own; all -= rows[k].all; k++; }
       /* Nor past a turn whose request waits, whose call runs or whose subagent works. */
       const turnOf = (i) => { let t = 0; while (t + 1 < before.length && before[t + 1] <= i) t++; return t; };
@@ -1987,7 +1988,7 @@ ${files.scripts}
     /* The steps that go from the turns that stay: from the earliest, not from the turn of work still under way on, nor
        from the row the page reads on. */
     let cut = null;
-    const after = turnPages.kindsOf(events);
+    const after = turnPages.kindsOf(events, engine);
     const line = turnPages.stepLine(after.prompts) + fetched;
     if (steps && after.steps > line) {
       const readAt = read ? Number(read[1]) - 1 : -1;
@@ -2034,7 +2035,7 @@ ${files.scripts}
      (turnPages.stepLine), as Claude Code's panel draws a long conversation (step-prune.js): not from the turn of work
      still under way on, nor from a turn not over, nor from the last OVER_ROWS rows. Null when none go. */
   leftSteps(events) {
-    const kinds = turnPages.kindsOf(events);
+    const kinds = turnPages.kindsOf(events, this.state.engine);
     const line = turnPages.stepLine(kinds.prompts);
     if (kinds.steps <= line) return null;
     const OVER = turnPages.OVER_ROWS;
@@ -2051,7 +2052,7 @@ ${files.scripts}
      read where it was and the line's place taken by the first step back. Returns whether any came back. */
   stepsBack() {
     if (this.disposed || this.replaying || this.loadingEarlier || !Array.isArray(this.events)) return false;
-    const back = turnPages.stepsBack(this.events, turnPages.OLDER_ROWS);
+    const back = turnPages.stepsBack(this.events, turnPages.OLDER_ROWS, this.state.engine);
     if (!back) return false;
     const { view, rows } = stepPrune.rowsBuilt(back.events, this.bareView(), this.now());
     const items = this.state.items;
@@ -2090,7 +2091,7 @@ ${files.scripts}
      ones still held after it go in this.olderHeld.next. */
   heldPage() {
     const held = this.olderHeld;
-    const p = turnPages.page(held.events, turnPages.OLDER_ROWS);
+    const p = turnPages.page(held.events, turnPages.OLDER_ROWS, this.state.engine);
     if (!p) { held.next = null; return held.events; }
     held.next = { events: p.older, before: p.older.length };
     return p.shown;
@@ -2105,7 +2106,7 @@ ${files.scripts}
     this.fetchedRows = 0;
     this.readingId = '';
     if (!this.dropsSteps()) return events;
-    const p = turnPages.latestPage(events);
+    const p = turnPages.latestPage(events, turnPages.SHOWN_ROWS, this.state.engine);
     if (p) this.olderHeld = { events: p.older, before: p.older.length };
     const shown = p ? p.shown : events;
     return this.leftSteps(shown) || shown;
@@ -2139,7 +2140,7 @@ ${files.scripts}
         if (!events) return;
         const had = this.state.items.length;
         /* The rows brought back count on top of the view's cap (trimView). */
-        this.fetchedRows += Math.max(0, turnPages.rowsOf(events) - turnPages.rowsOf(this.events));
+        this.fetchedRows += Math.max(0, turnPages.rowsOf(events, this.state.engine) - turnPages.rowsOf(this.events, this.state.engine));
         if (local) this.olderHeld = this.olderHeld && this.olderHeld.next;
         this.state = this.rebuilt(events);
         this.events = events;
@@ -2244,7 +2245,7 @@ ${files.scripts}
       /* The held turns' items, and where each turn begins among them. */
       if (!ask.turns) ask.turns = this.turnItems(ask.held);
       const t = ask.turns;
-      const c = turnPages.cut(ask.held.slice(0, at), turnPages.OLDER_ROWS);
+      const c = turnPages.cut(ask.held.slice(0, at), turnPages.OLDER_ROWS, this.state.engine);
       const begin = c ? c.older.length : 0;
       const itemAt = (i) => (i <= 0 ? 0 : i >= ask.held.length ? t.view.items.length : t.items[t.starts.indexOf(i)]);
       const lo = itemAt(begin);
