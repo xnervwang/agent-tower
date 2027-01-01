@@ -1,13 +1,17 @@
 {
   "id": "codex-compare",
-  "what": "Each made-up Codex conversation of test/vscode/chat/compare/ opens in Codex's own page (the official extension installed beside Agent Tower) and in Agent Tower's Codex page, each alone in an editor tab of the same width, with a picture of each at the start and at each place the case names, for reading the two side by side; one step shows the conversations as written and another the work items, and each runs only if the run's list of steps includes it",
+  "what": "Each made-up Codex conversation of test/vscode/chat/compare/ opens in Codex's own page (the official extension installed beside Agent Tower) and in Agent Tower's Codex page, each alone in an editor tab of the same width, with a picture of each at the start and at each place the case names, for reading the two side by side; the cases are cut into the steps cx-compare (the conversations as written up to the user's own messages), cx-compare-turns (the rest of the user's side: notices, compaction, a turn's ends and errors, review, forks), cx-compare-work-items (the work items of finished turns) and cx-compare-work-live (those only a running turn shows), so that a run spread over machines takes them side by side, and each runs only if the run's list of steps includes it",
   "steps": [
     "cx-compare",
-    "cx-compare-work-items"
+    "cx-compare-turns",
+    "cx-compare-work-items",
+    "cx-compare-work-live"
   ],
   "looks": [
     "cx-compare-last",
-    "cx-compare-work-items-last"
+    "cx-compare-turns-last",
+    "cx-compare-work-items-last",
+    "cx-compare-work-live-last"
   ],
   "settings": [],
   "commands": [],

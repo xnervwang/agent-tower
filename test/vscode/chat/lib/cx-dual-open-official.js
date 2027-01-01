@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -16,9 +16,9 @@
  *                           box, sends nothing, and refuses Set Goal with a message saying where it is open. Codex's
  *                           page then runs a slow turn (A2), during which pressing Stop or Esc in the tab does not
  *                           stop it, and a turn that updates its plan (A3); the tab shows each once it ends.
- *   Codex's page lets go    its tab closes (its window too, quit as its user quits it, when Codex keeps the lock with no
- *                           tab): the tab here opens the conversation by itself, with A1 to A3, and sends T1, which
- *                           carries all three.
+ *   Codex's page lets go    its tab closes and its window is quit, as its user quits it (Codex keeps the lock while that
+ *                           window is open, tab or no tab): the tab here opens the conversation by itself, with A1 to
+ *                           A3, and sends T1, which carries all three.
  *   Agent Tower holds it    Codex's page opens it and tries to send a message, which never reaches the model. A slow
  *                           turn here (T2) runs to its end while Codex's page presses Stop; Stop here ends the next one
  *                           (T3), and T4 goes after it. Set, Pause, Resume and Clear Goal each change the goal here;
@@ -50,6 +50,8 @@ const SHOWN_MS = 30000;
 const LET_GO_MS = 100000;
 /* How long Codex's window has to end by itself once it is asked to quit. */
 const QUIT_MS = 60000;
+/* How long the message a refused goal command tells the user may take to come. */
+const TOLD_MS = 5000;
 const CHANNEL = 'Codex dual check';
 const M = Object.freeze({
   A1: 'Dual check A1: the first message, from Codex\'s page',
@@ -270,6 +272,13 @@ async function run(t) {
      lock file has gone. Another process may have taken it since, as the tab here does once it is let go. */
   const letGoBy = (was) => { const s = lockNow('waiting for it to be let go'); return lockList ? Array.isArray(s.holders) && !(was.holders || []).some((p) => s.holders.includes(p)) : !s.file; };
   const told = async () => ((await ext('return api.test.told();').catch(() => [])) || []);
+  /* Waits up to TOLD_MS until the messages told since `from` (a length of told()) include one that matches each of
+     `want`; resolves with those messages, whether or not they all came. */
+  const toldSince = async (from, want) => {
+    let got = [];
+    await until(async () => { got = (await told()).slice(from); return want.every((re) => got.some((x) => re.test(x))) || null; }, TOLD_MS);
+    return got;
+  };
   const rowOf = async () => ((await ext('return (await api.test.sessions()).find((x) => x.id === arg) || null;', id).catch(() => null)) || null);
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
 
@@ -293,10 +302,12 @@ async function run(t) {
   };
   const offWith = (re, ms = 30000) => until(async () => (await offFrames()).find((x) => re.test(x.r.text)) || null, ms);
   const offRoute = (route) => v.call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "chatgpt.conversationEditor"); return true;', `openai-codex://route${route}`).catch(() => false);
-  /* Types `words` into Codex's composer and presses Enter: false when the page shows no composer. */
-  const offType = async (words) => {
-    const chat = await offWith(COMPOSER, 20000);
-    if (!chat) return false;
+  /* Types `words` into Codex's composer and presses Enter: false when the page shows no composer. With `orHeld`, for a
+     conversation open here, a page that shows Codex's notice that it is open in another app and no composer is not
+     waited on for one: that page has no composer to show. */
+  const offType = async (words, { orHeld = false } = {}) => {
+    const chat = await offWith(orHeld ? new RegExp(`${COMPOSER.source}|${HELD_TEXT.source}`) : COMPOSER, 20000);
+    if (!chat || !COMPOSER.test(chat.r.text)) return false;
     await chat.f.locator('[contenteditable="true"], textarea').first().click({ timeout: 10000 }).catch(() => {});
     await v.page.keyboard.type(words).catch(() => {});
     await v.page.keyboard.press('Enter').catch(() => {});
@@ -399,8 +410,7 @@ async function run(t) {
     /* Set Goal here is refused with a message that says where the conversation is open. */
     const toldBefore = (await told()).length;
     const set1 = await goalCmd('setGoal', GOAL);
-    await sleep(1500);
-    const said1 = (await told()).slice(toldBefore);
+    const said1 = await toldSince(toldBefore, [/^Not (set|changed): /]);
     result.phases.heldGoal = { set: set1, told: said1, goal: await goalOf(), lock: lockNow('Set Goal while Codex\'s page has it') };
     check(set1 === false && said1.some((x) => /^Not (set|changed): /.test(x) && (lockList ? /Codex's panel in another editor window/.test(x) : /another Codex process|open in/.test(x)) && /Change its goal there/.test(x)) && !result.phases.heldGoal.goal,
       `cx-dual-open-official: Set Goal on the conversation Codex's page has is refused, in words that say ${lockList ? 'it is open in Codex\'s panel in another window' : 'another Codex process has it'} and to change it there`,
@@ -441,9 +451,11 @@ async function run(t) {
     const openHere = async () => { const x = await towerNow(); return !!x && !x.held && !x.inert; };
     const goneThere = async () => (letGoBy(heldBy) || await openHere() ? true : null);
     await offTabs();
-    const tabClosedAt = Date.now();
-    let letGo = await until(goneThere, LET_GO_MS);
-    result.phases.officialLetGo = { holders: heldBy.holders, byTab: !!letGo, afterTab: letGo ? Math.round((Date.now() - tabClosedAt) / 1000) : null };
+    /* Codex's page keeps the conversation while its window is open, with no tab showing it, and lets it go once the
+       window is quit; so the window is quit as soon as its tab is closed, as its user quits it, with no wait for the
+       tab alone to let it go. `byTab` says whether it had let go by then. */
+    let letGo = !!(await goneThere());
+    result.phases.officialLetGo = { holders: heldBy.holders, byTab: letGo, afterTab: letGo ? 0 : null };
     if (!letGo) {
       result.phases.officialLetGo.quitMs = await offQuit();
       const closedAt = Date.now();
@@ -486,10 +498,13 @@ async function run(t) {
     if (!v) await offOpen('cx-dual-open-official-2');
     await offRoute(`/local/${id}`);
     await offWith(new RegExp(M.A1.slice(0, 30).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 40000);
-    await sleep(3000);
+    /* Once the page has tried to take the conversation it shows Codex's notice that it is open in another app, or a
+       composer. */
+    await offWith(new RegExp(`${HELD_TEXT.source}|${COMPOSER.source}`), 20000);
     const shownThere = await offKeep('04-official-while-tower-has-it');
-    const o1Typed = await offType(M.O1).catch(() => false);
-    await sleep(5000);
+    const o1Typed = await offType(M.O1, { orHeld: true }).catch(() => false);
+    /* A message Codex's page typed has this long to reach the model, were the page to send it. */
+    if (o1Typed) await sleep(5000);
     const here7 = await towerNow();
     result.phases.officialRefused = { held: shownThere.some((r) => HELD_TEXT.test(r.text)), typed: o1Typed, sent: asked(M.O1).length, page: here7, lock: lockNow('Codex\'s page tried O1'),
       officialText: (shownThere.find((r) => r.text.includes(M.A1.slice(0, 30))) || {}).text || '' };
@@ -504,7 +519,7 @@ async function run(t) {
     const t2 = await until(() => asked(M.T2, 'tower')[0] || null, 30000);
     await sleep(1500);
     part = 'official-refused';
-    const o1bTyped = await offType(M.O1B).catch(() => false);
+    const o1bTyped = await offType(M.O1B, { orHeld: true }).catch(() => false);
     if (v) await v.page.keyboard.press('Escape').catch(() => {});
     part = 'tower';
     const t2Shown = t2 && await frameOf((r) => has(r.replies, `Done: ${M.T2}`) && r.status !== 'working', SLOW_MS + 30000);
@@ -588,8 +603,7 @@ async function run(t) {
     const k10 = (await told()).length;
     const resumed = await goalCmd('resumeGoal');
     const cleared = await goalCmd('clearGoal');
-    await sleep(1500);
-    const said10 = (await told()).slice(k10);
+    const said10 = await toldSince(k10, [/^Not resumed: /, /^Not cleared: /]);
     result.phases.heldGoal2 = { resumed, cleared, told: said10, goal: await goalOf(), lock: lockNow('Resume and Clear Goal while Codex\'s page has it') };
     const place = (x) => (lockList ? /Codex's panel in another editor window/.test(x) : /another Codex process|open in/.test(x)) && /Change its goal there/.test(x);
     check(resumed === false && cleared === false && said10.some((x) => /^Not resumed: /.test(x) && place(x)) && said10.some((x) => /^Not cleared: /.test(x) && place(x)),
