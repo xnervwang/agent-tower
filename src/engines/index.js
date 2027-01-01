@@ -24,7 +24,7 @@
 const { ENGINE_IDS, REWIND_MODES, EngineError } = require('./contract');
 const registry = require('./registry');
 const startChoice = require('./start-choice');
-const { NOT_ASKED } = require('../list-wanted');
+const { NOT_ASKED, markListed } = require('../list-wanted');
 
 /* The ids of an engine no other engine's ids look like (registry.js idShape): an id none of them owns that has one
    goes to that engine. */
@@ -128,7 +128,8 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     if (err === undefined) modelFailures.delete(eid);
     else modelFailures.set(eid, String((err && err.message) || err || 'the list could not be read').slice(0, 2000));
   };
-  /* [[engine id, list]] of `name` asked of every engine loaded, or of engine `only` alone when it is named. */
+  /* [[engine id, list, asked]] of `name` asked of every engine loaded, or of engine `only` alone when it is named;
+     `asked` true where the list is the engine's answer from its program: it did not fail, nor answer NOT_ASKED. */
   async function gather(name, what, ...args) {
     return gatherOf('', name, what, ...args);
   }
@@ -136,9 +137,10 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     const lists = await Promise.all([...loaded].filter(([eid]) => !only || eid === only).map(([eid, e]) => Promise.resolve().then(() => e[name](...args)).then(
       (l) => {
         /* An answer the engine gave without asking its program (src/list-wanted.js NOT_ASKED): its last failure stays. */
-        if (!(l && l[NOT_ASKED])) failedLast.delete(`${eid}\0${name}`);
+        const asked = !(l && l[NOT_ASKED]);
+        if (asked) failedLast.delete(`${eid}\0${name}`);
         if (name === 'listModels') noteModels(eid);
-        return [eid, Array.isArray(l) ? l : []];
+        return [eid, Array.isArray(l) ? l : [], asked && Array.isArray(l)];
       },
       (err) => {
         if (name === 'listModels') noteModels(eid, err);
@@ -146,7 +148,7 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
         if (failedLast.get(`${eid}\0${name}`) !== line) log(line);
         failedLast.set(`${eid}\0${name}`, line);
         try { if (onListError) onListError(eid, err); } catch (_) { /* still listed */ }
-        return [eid, []];
+        return [eid, [], false];
       })));
     return lists;
   }
@@ -182,10 +184,13 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
   };
 
   return {
-    /* `opts.folders`: the window's folders, for an engine that lists by folder (Claude Code's). */
+    /* `opts.folders`: the window's folders, for an engine that lists by folder (Claude Code's). The answer names the
+       engines whose own list it holds (src/list-wanted.js LISTED). */
     listSessions: async (opts = {}) => {
       const out = [];
-      for (const [eid, l] of await gather('listSessions', 'conversations', opts)) {
+      const whole = [];
+      for (const [eid, l, asked] of await gather('listSessions', 'conversations', opts)) {
+        if (asked) whole.push(eid);
         for (const s of l) {
           const id = s && String(s.id || s.sessionId || '');
           if (!id) continue;
@@ -193,7 +198,7 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
           out.push({ ...s, engine: eid });
         }
       }
-      return out;
+      return markListed(out, whole);
     },
     onDidChangeSessions(fn) {
       const subs = [];

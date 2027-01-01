@@ -101,7 +101,10 @@
  * conversation's turn to end are tried again once that turn has ended and SETTLE_MS more have passed (the core's
  * onIdle), and every wake that waits when more windows are connected than before (wakeWindows). A wake given up, and the
  * first of a failure no longer sent because the same result woke the conversation three times in a row, are told to the
- * user at once in one window as a failure that wakes nobody is.
+ * user at once in one window as a failure that wakes nobody is. One given up because its conversation is gone (the
+ * core's target-gone, the task still running its command) is told instead to that conversation's lead supervisor, as
+ * the supervisors' table names it (src/supervisors/leads.js leadNow), when it has one, as a notice of the supervisors
+ * goes (src/supervisors/service.js tell, through deliver()); the window is told when there is none or it did not take it.
  *
  * A run is handed to dispatch(task, run, api), which opts.dispatch or setDispatch() replace. With opts.deliver (main.js
  * gives it) the dispatch is schedule-dispatch.js's, which sends the prompt to the conversation; without, the default
@@ -112,9 +115,12 @@
  * the real path of its folder with whether the windows trust it (trust.js trustOf), unless the window gave that. A task
  * paused because its conversation's mode grew wider takes the mode it is in now when the user resumes it, as the user's
  * new approval of it; one paused because its folder changed takes the folder's real path now. A target
- * conversation counts as gone when the session table (module-api.js sessions(), after a fresh listing) lists
- * conversations of its agent and not it; with no conversation of that agent listed, or LIST_CUT_AT or more of them (a
- * list that long may have been cut short, as Codex's is), that cannot be told and the run goes on.
+ * conversation counts as gone when the session table (module-api.js sessions(), after a fresh listing) holds its
+ * agent's whole list (wholeList()) and lists conversations of that agent and not it. Without that whole list (the
+ * host's first listing not ended yet, as just after the host started, when the table has only the conversations the
+ * host has open; the agent's listing failed, or answered without asking its program), with no conversation of that
+ * agent listed, or with LIST_CUT_AT or more of them (a list that long may have been cut short, as Codex's is), that
+ * cannot be told and the run goes on.
  *
  * The module returns { holdsHost(), onHoldsHost(fn), setDispatch(fn), targetGone(task), archive(), scheduler, requests, temps, dispose() }
  * (archive() looks at the conversations to archive now): holdsHost() is true while the keeper has a temporary
@@ -173,7 +179,8 @@
  *     that would run more unasked than the one that asked pauses the task at its run, else none, so that one that would
  *     run every tool unasked does.
  *
- * opts: base (dirs.js folder), dirs, info ({ build, version, installed } of this host, for the writer stamps), dispatch,
+ * opts: base (dirs.js folder), dirs, shared (the shared folder of the supervisors' table, by default src/files.js
+ * sharedHome()), info ({ build, version, installed } of this host, for the writer stamps), dispatch,
  * deliver (true, or schedule-dispatch.js's opts), autostart, uninstalled (true, or launcher.js kept()'s opts), log,
  * permissionOf(key) (by default the mode moduleApi record() gives), and for the checks now, timers, machine,
  * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf, archiveMs, tempPassMs (the keeper's passMs;
@@ -241,11 +248,12 @@ function create(opts = {}) {
     /* The last list of a profile that could not be read, said once while it lasts. */
     let unsureSaid = '';
 
-    /* opts.fresh false: the session table as it was last read, as it is for each command's run. */
-    async function targetGone(task, o = {}) {
+    async function targetGone(task) {
       const t = task.target || {};
       if (t.kind !== 'conversation') return null;
-      if (o.fresh !== false) { try { if (typeof api.relist === 'function') await api.relist(); } catch (_) { /* the rows listed before */ } }
+      try { if (typeof api.relist === 'function') await api.relist(); } catch (_) { /* the rows listed before */ }
+      /* A table without its agent's whole list, as the host has before its first listing ends, lists only some. */
+      try { if (typeof api.wholeList === 'function' && api.wholeList(t.engine) !== true) return null; } catch (_) { return null; }
       let rows = [];
       try { rows = api.sessions() || []; } catch (_) { return null; }
       const mine = rows.filter((r) => r && r.engine === t.engine);
@@ -305,6 +313,8 @@ function create(opts = {}) {
       const label = `${Number(task.number) > 0 ? `#${task.number} ` : ''}"${String(task.name || '').slice(0, 100)}"`;
       const word = String(doc.reason || '').split(':')[0].trim();
       const detail = String(doc.reason || '').split(':').slice(1).join(':').trim();
+      /* A result given up because the conversation it wakes is gone. */
+      let gone = false;
       /* One that wakes a conversation, or a new one each time: a result given up, or the first failure no longer sent for
          being the same. */
       if (task.target.kind === 'conversation' || task.target.kind === 'new') {
@@ -313,7 +323,10 @@ function create(opts = {}) {
         const was = prev ? prev.wake.state : '';
         const title = task.target.kind === 'new' ? `a new ${task.target.temporary === true ? 'temporary ' : ''}conversation` : `"${String(task.target.title || 'its conversation').slice(0, 100)}"`;
         const why = w ? String(w.reason || '').split(':').slice(1).join(':').trim() : '';
-        if (w && w.state === 'given-up' && was !== 'given-up') text = `The result of scheduled task ${label} did not reach ${title}: ${why || 'it could not be delivered'}.`;
+        gone = !!w && task.target.kind === 'conversation' && String(w.reason || '').split(':')[0].trim() === 'target-gone';
+        if (w && w.state === 'given-up' && was !== 'given-up') {
+          text = `The result of scheduled task ${label} did not reach ${title}: ${why || 'it could not be delivered'}.${gone ? ' The task keeps running; edit it to wake another conversation.' : ''}`;
+        }
         else if (w && w.state === 'suppressed' && was !== 'suppressed') text = `Scheduled task ${label} failed again with the same result, so it no longer wakes ${title} until the result changes.`;
       }
       else if (failedRun(doc) && !failedRun(before[before.length - 1])) {
@@ -326,9 +339,30 @@ function create(opts = {}) {
         const was = n - count(doc);
         if (n >= 3 && was < 3) text = `Scheduled task ${label} has not run ${n} times in a row: ${String(doc.reason || '').split(':').slice(1).join(':').trim()}.`;
       }
-      if (!text || !(Number(safe(() => api.windows())) > 0) || typeof api.windowAction !== 'function') return;
+      if (!text) return;
+      if (gone && await toLead(task, text)) { scheduler.markTold({ id: task.id, runIds: [doc.runId] }); return; }
+      if (!(Number(safe(() => api.windows())) > 0) || typeof api.windowAction !== 'function') return;
       const got = await api.windowAction('notice', { taskId: task.id, runId: doc.runId, slot: doc.slot, text, log: (doc.command && !doc.command.logGone && doc.command.log) || '' }, {});
       if (got && (got.outcome === 'shown' || got.shown === true)) scheduler.markTold({ id: task.id, runIds: [doc.runId] });
+    }
+    /* Tells `text` of command task `task` to the lead supervisor of the conversation it wakes, as the supervisors' notices
+       go; whether that supervisor took it. */
+    async function toLead(task, text) {
+      if (typeof api.deliver !== 'function' || typeof api.sessionKeyOf !== 'function' || typeof api.hostKeyOf !== 'function') return false;
+      const table = require('../supervisors/table');
+      let to = '';
+      try {
+        const k = api.sessionKeyOf(task.target.key);
+        const st = table.state(path.join(opts.shared || require('../files').sharedHome(), 'supervisors'));
+        const lead = k ? require('../supervisors/leads').leadNow(st.table, st.leads, k, table.stewardsOf(st.table, k)) : '';
+        const p = lead ? require('../supervisors/keys').parse(lead) : null;
+        to = p ? api.hostKeyOf(p.sourceId, p.sessionId) : '';
+      } catch (_) { to = ''; }
+      if (!to) return false;
+      let d = null;
+      try { d = await api.deliver(to, require('../../chat/src/notices').withEnd(`${table.NOTICE_HEAD}, not a message from the user: ${text}`)); } catch (_) { d = null; }
+      if (d && d.outcome === 'submitted') { say(`scheduled tasks: the lead supervisor ${to} of task ${task.id}'s conversation was told that it is gone`); return true; }
+      return false;
     }
 
     /* ---------- the system's entry ---------- */

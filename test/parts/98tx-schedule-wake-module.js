@@ -84,8 +84,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   answers.push({ outcome: 'skipped', reason: 'target-gone: its conversation was archived' });
   await runOnce(plain.id, failed(2));
   await until(() => notices.length > 0);
-  eq([notices.length, notices[0].text], [1, 'The result of scheduled task #1 "Build check" did not reach "Build triage": its conversation was archived.'], 'a result given up is told in a window');
-  await w.module('schedules.resume', { id: plain.id });
+  eq([notices.length, notices[0].text], [1, 'The result of scheduled task #1 "Build check" did not reach "Build triage": its conversation was archived. The task keeps running; edit it to wake another conversation.'],
+    'a result given up is told in a window');
+  eq((await w.module('schedules.list', {})).tasks.find((x) => x.task.id === plain.id).state.status, 'active', 'its conversation gone, the task keeps running');
   for (let i = 0; i < 4; i++) await runOnce(plain.id, failed(3));
   await until(() => notices.length > 1);
   await wait(100);

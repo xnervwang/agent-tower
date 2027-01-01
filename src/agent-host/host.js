@@ -1964,16 +1964,17 @@ function createHost(deps) {
      engine finds it open in that host's program, run by another host than this one, which it names as a place it is
      open in elsewhere (`elsewhere` kind 'other', "the Agent Tower background process", or 'vscode', "another VS Code
      window", src/engines/claude/sessions.js placeOf()); those places are left out, so that the session list does not
-     show it as open elsewhere. An agent's own panel (`official`) and the other kinds of place stay. */
+     show it as open elsewhere. An agent's own panel (`official`) and the other kinds of place stay. The rows keep the
+     engines whose whole list they hold (src/list-wanted.js LISTED). */
   function relayedRows(rows) {
     if (!Array.isArray(rows) || ![...records.values()].some((r) => r.relay)) return rows;
-    return rows.map((r) => {
+    return require('../list-wanted').carryListed(rows, rows.map((r) => {
       if (!r || typeof r !== 'object' || !r.id || !Array.isArray(r.elsewhere) || !r.elsewhere.length) return r;
       const rec = records.get(keyOf(String(r.engine || ''), String(r.id)));
       if (!rec || !rec.relay) return r;
       const kept = r.elsewhere.filter((e) => !e || e.official || (e.kind !== 'other' && e.kind !== 'vscode'));
       return kept.length === r.elsewhere.length ? r : { ...r, elsewhere: kept };
-    });
+    }));
   }
   /* The record of conversation `id` while the earlier host still has it, else null. */
   const relayedOf = (id) => {
