@@ -46,11 +46,14 @@
  *                end: the sidebar's page is drawn again as after it went to another conversation and back, here by a
  *                reload of window A, the stand-in giving the same history each time (test/fake-codex/scope.js)
  *
- * Window B is closed at the end, the channel setting and the IDE context switch are put back, and the tabs close.
+ * Window B is closed at the end, the channel setting and the IDE context switch are put back, the tabs close, and the
+ * secondary side bar the sidebar's conversation opened in is left shown or closed as the step found it
+ * (lib/editor-room.js sideLeftAsFound).
  */
 const fs = require('fs');
 const path = require('path');
 const { readJsonLines } = require('../../../lib/jsonl');
+const { sideLeftAsFound } = require('./editor-room');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -439,4 +442,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readPage };
+module.exports = { run: sideLeftAsFound(run), readPage };
