@@ -2313,8 +2313,9 @@ function createHost(deps) {
    * turn that began after the stop in which its agent made a call, thought or said something. What its program does of
    * its own for the stop itself is no going on: the notice of the background task the stop ended, and the reply the
    * program writes itself for the stopped turn. A turn of its own that runs with none of that in it yet is judged once
-   * it ends, RESUME_TAKE_MS at most, beside the others. Each opens here first where it is not open. The notice goes as the conversation's own notices do (sendNotice(), where it
-   * has one), so that the page draws it as Agent Tower's and the turn it starts is not the user's.
+   * it ends, RESUME_TAKE_MS at most, beside the others. Each opens here first where it is not open. The notice goes as
+   * the conversation's own notices do (sendNotice(), where it has one), so that the page draws it as Agent Tower's and
+   * the turn it starts is not the user's.
    *
    * A conversation a supervisor of the supervisors' table leads is told too, and so is the supervisor when the stop cut
    * off its own turn. Its lead (src/supervisors/leads.js leadNow()) then gets one supervisor notice for all of the
