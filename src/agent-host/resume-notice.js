@@ -1,14 +1,16 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * The notice Agent Tower sends a conversation whose turn an update of Agent Tower or a restart of the machine cut off,
  * while agentTower.chat.resumeInterruptedTurns is on, as it is by default (the user turns it off who would rather start
- * a stopped conversation again by hand). It asks the conversation to look at what ended while it was stopped and carry on, as a supervisor asks the
- * conversations it leads (shared/plugin/skills/supervisor/SKILL.md); one a supervisor leads is left to that supervisor.
- * The host sends it (host.js resumeCut()); this file has what that reads and writes:
+ * a stopped conversation again by hand). It asks the conversation to look at what ended while it was stopped and carry
+ * on, as a supervisor asks the conversations it leads (shared/plugin/skills/supervisor/SKILL.md). One a supervisor leads
+ * is sent it too, and the lead supervisor then gets one supervisor notice (leadText()) naming the ones it resumed and
+ * the ones it could not, with why, so that the supervisor resumes only those.
+ * The host sends them (host.js resumeCut()); this file has what that reads and writes:
  *
  *   <base>/resume-turns.json        the setting as a window last wrote it, { format, on, at }: each window writes it as
  *                                   it starts and when the setting changes (writeSetting()), and the host reads it as
@@ -229,8 +231,10 @@ const utc = (ms) => { const d = new Date(ms); return `${d.getUTCFullYear()}-${pa
  * background process was stopped as the machine shut down, 0 where not known, and `bootAt` when the machine started
  * again). It ends with Agent Tower's end line (withEnd).
  */
+const versionsOf = ({ from = '', to = '' }) => (from && to && from !== to ? ` from ${from} to ${to}` : '');
+
 function noticeText({ cause, at = 0, from = '', to = '', stoppedAt = 0, bootAt: boot = 0 }) {
-  const versions = from && to && from !== to ? ` from ${from} to ${to}` : '';
+  const versions = versionsOf({ from, to });
   const stopped = 'stopped your last turn and any background commands or waits you had running.';
   let what = `An Agent Tower update${versions} ${stopped} This happened at ${utc(at)}, when the new background process asked the earlier process to stop.`;
   if (cause === 'restart') {
@@ -243,5 +247,36 @@ function noticeText({ cause, at = 0, from = '', to = '', stoppedAt = 0, bootAt: 
   return withEnd(`${NOTICE_HEAD} ${what} ${ask}`);
 }
 
+/* The longest title a supervisor notice gives a conversation. */
+const MAX_TITLE = 100;
+/*
+ * The supervisor notice for the lead supervisor of conversations that stop `stop` cut off (noticeText() takes the same
+ * fields): `resumed`, [{ key, title }], the ones that took the notice and started a turn; `failed`, [{ key, title,
+ * reason }], the ones that could not be opened or did not take it. Each is named by its key in the supervisors' table.
+ * `tools` words it for a supervisor with the supervise_* tools. It begins as the supervisors' notices do
+ * (src/supervisors/table.js NOTICE_HEAD) and ends with Agent Tower's end line (withEnd); with nothing failed, it ends
+ * as a notice of changes does, with when to read a conversation and how to answer one that needs nothing.
+ */
+function leadText(stop, { resumed = [], failed = [], tools = false } = {}) {
+  const table = require('../supervisors/table');
+  const who = (c) => (c.title ? `"${String(c.title).slice(0, MAX_TITLE)}" (${c.key})` : c.key);
+  const cause = stop.cause === 'restart'
+    ? `A machine restart stopped the turns of conversations you lead.${Number(stop.bootAt) > 0 ? ` The machine started again at ${utc(Number(stop.bootAt))}.` : ''}`
+    : `An Agent Tower update${versionsOf(stop)} at ${utc(Number(stop.at) || 0)} stopped the turns of conversations you lead.`;
+  const parts = [cause];
+  if (resumed.length) {
+    const one = resumed.length === 1;
+    parts.push(`Agent Tower resumed ${one ? 'this one' : 'these'}, sending ${one ? 'it' : 'each'} a notice to carry on: ${resumed.map(who).join(', ')}. `
+      + `Do not resume ${one ? 'it' : 'them'} yourself.`);
+  }
+  if (failed.length) {
+    const one = failed.length === 1;
+    parts.push(`Agent Tower could not resume ${one ? 'this one' : 'these'}: ${failed.map((c) => `${who(c)}: ${c.reason}`).join('; ')}. `
+      + `Resume ${one ? 'it' : 'them'} yourself, as the supervisor skill says.`);
+  }
+  const tail = failed.length ? '' : tools ? table.PEEK_TOOLS : table.PEEK_SKILL;
+  return withEnd(`${table.NOTICE_HEAD}, not a message from the user: ${parts.join(' ')}${tail}`);
+}
+
 module.exports = { FORMAT, SETTING, SETTING_FILE, AT_WORK_DIR, TOLD_DIR, AT_WORK, WRITE_MS, BOOT_SLACK_MS, BOOT_ENV, NOTICE_HEAD,
-  bootAt, writeSetting, readSetting, createAtWork, takeLeft, createClaims, noticeText };
+  bootAt, writeSetting, readSetting, createAtWork, takeLeft, createClaims, noticeText, leadText };

@@ -2,6 +2,10 @@
 
 ## 2.30.2 - 2026-12-31
 
+### Changes
+
+- With `agentTower.chat.resumeInterruptedTurns` on, Agent Tower now asks conversations your supervisor leads to continue if an Agent Tower update or a machine restart interrupts them, then tells your supervisor which conversations it resumed and which your supervisor still needs to resume, with a reason for each failure. Previously, Agent Tower left those conversations to your supervisor; if the same event stopped your supervisor, they waited until it was opened again and ran a turn. See [**Resume stopped turns**](docs/background.md#resume-stopped-turns).
+
 ### Fixes
 
 - On Claude Code and OpenCode chat pages, a permission request card now shows the correct number of lines left to scroll when a shell command is too long to fit. As soon as the card changes size, the count beside the down arrow includes the lines hidden by the row beneath the scroll box. Previously, Agent Tower counted with the row hidden, so the card could show `29 more lines` instead of 31 until the next layout. See [**Permission requests**](docs/chat.md#permission-requests).

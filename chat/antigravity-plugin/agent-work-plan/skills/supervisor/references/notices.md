@@ -64,6 +64,21 @@ Read its latest reply and plan with `steward-peek.js` to judge whether it is stu
 is stuck, send it a message the usual way to carry on, or tell the user. Do not change its plan, close its rows, or
 restart or close the conversation because of this notice.
 
+### Conversations Agent Tower resumed after an update or restart
+
+If Agent Tower tried to resume conversations you lead, you get one notice for that update or restart. It begins
+"Supervisor notice from Agent Tower, not a message from the user:". For an update, it gives both versions when known and
+the UTC time the new background process asked the earlier one to stop. For a machine restart, it gives the UTC time the
+machine started again.
+
+The notice gives the name from your list and the key for each conversation Agent Tower resumed. Do not resume those
+conversations. For each conversation Agent Tower could not resume, the notice says why: Agent Tower could not open it in
+the background process, the conversation did not take its notice, or the turn for its notice had not started 60 seconds
+after Agent Tower sent it. Check and resume those conversations as directed under "Each message from the user".
+
+If the notice lists no conversation for you to resume, read a conversation only if you need its latest reply. If
+nothing needs the user, reply with a single dash.
+
 ### A turn that ended with an error
 
 In "Conversations you manage changed:", a line can say that a conversation's "last turn ended with an error at <HH:MM>

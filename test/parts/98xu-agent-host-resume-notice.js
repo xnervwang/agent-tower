@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -11,18 +11,23 @@
  *
  *   - an update, where the newer host has the earlier build's host stop all it has (host.js stopEarlier()): the
  *     conversation whose turn ran there and the one with work in the background are each told once, by a message that
- *     begins as Agent Tower's notices do and says it was an update and when; an idle one, one idle with a work plan row
- *     in progress, one with a message that waited behind its turn (which goes on here), and one a supervisor leads are
- *     not; with the setting off none is;
+ *     begins as Agent Tower's notices do and says it was an update and when; so are the ones a supervisor leads, the
+ *     supervisor too when its own turn was cut off, it after the ones it leads; an idle one, one idle with a work plan row
+ *     in progress and one with a message that waited behind its turn (which goes on here) are not. The lead supervisor
+ *     gets one supervisor notice for them all, naming those that took the notice and the one that did not, with why;
+ *     with the setting off none is told and the supervisor gets nothing;
  *   - a hand-over that carries a message whose turn was cut off after it began to answer, which the conversation cannot
  *     resume (carried.js 'partial'): told once; one the conversation resumes (resumeInterrupted()) is not;
  *   - a restart of the machine: a host a signal stops leaves on disk the conversations it had at work, and a host that
- *     starts after the machine's boot tells each once, saying the machine restarted and when its host was stopped; the
- *     next host tells none again; one that starts on a machine that did not restart since, and one with the setting off,
- *     tell none.
+ *     starts after the machine's boot tells each once, saying the machine restarted and when its host was stopped, and
+ *     the lead supervisor of the one it leads, which was idle and not open, is opened and told once; the next host
+ *     tells none again, nor does one that reads the same file after it (the claims of resume-notice.js createClaims()),
+ *     and the supervisor is not told again; one that starts on a machine that did not restart since, and one with the
+ *     setting off, tell none, the supervisor neither.
  *
  * The setting is the file the windows write (resume-notice.js SETTING_FILE), written here as a window writes it. The
- * moments are fixed by the checks: a turn is held until the check ends it or a host stops it.
+ * moments are fixed by the checks: a turn is held until the check ends it or a host stops it, and a host is done with
+ * a stop once it logs how many it resumed (DONE).
  */
 const fs = require('fs');
 const path = require('path');
@@ -50,14 +55,20 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const setting = (base, on) => fs.writeFileSync(path.join(base, 'resume-turns.json'), `${JSON.stringify({ format: 1, on, at: Date.now() })}\n`);
   /* The notices of Agent Tower's in conversation `id`'s record. */
   const noticesIn = (records, id) => ((records.get(id) || { events: [] }).events.filter((e) => e.type === 'userMessage' && String(e.text || '').startsWith(HEAD)));
-  /* Puts conversation `id` of the opencode engine on a supervisor's list in the shared folder's table, as the Supervisor panel does. */
-  const leadIt = (id) => {
+  const SUP_HEAD = 'Supervisor notice from Agent Tower, not a message from the user:';
+  /* The supervisor notices in conversation `id`'s record that tell of conversations a stop cut off. */
+  const leadNoticesIn = (records, id) => ((records.get(id) || { events: [] }).events.filter((e) => e.type === 'userMessage'
+    && String(e.text || '').startsWith(SUP_HEAD) && /stopped the turns of conversations you lead/.test(String(e.text || ''))).map((e) => String(e.text)));
+  const ocKey = (id) => require(path.join(root, 'src', 'supervisors', 'keys.js')).keyOf(require(path.join(root, 'src', 'engines', 'registry.js')).sourceIdOf('opencode'), id);
+  /* Puts the OpenCode conversations of `list` ([{ id, name }]) on the list of OpenCode conversation `sup` in the shared
+     folder's table, under those names, as the Supervisor panel does; it is their lead, the only supervisor. */
+  const leadBy = (sup, list) => {
     const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
-    const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
-    const key = keys.keyOf(require(path.join(root, 'src', 'engines', 'registry.js')).sourceIdOf('opencode'), id);
-    table.setManaged('7a3c1e2f-0b4d-4e6a-9c8b-1d2e3f405162', [key], { [key]: 'led' }, { dir: path.join(process.env.AGENT_WORK_PLAN_HOME, 'supervisors') });
-    return key;
+    table.setManaged(ocKey(sup), list.map((c) => ocKey(c.id)), Object.fromEntries(list.map((c) => [ocKey(c.id), c.name])),
+      { dir: path.join(process.env.AGENT_WORK_PLAN_HOME, 'supervisors') });
   };
+  /* The line a host logs once it is done with the conversations a stop cut off, the lead supervisors told. */
+  const DONE = /^b\d: the conversations whose turn (an update of Agent Tower|a restart of this machine) cut off: /;
   /* A work plan with a row in progress for OpenCode conversation `id`, where the chat pages keep its plan. */
   const planWith = (id) => {
     const file = require(path.join(root, 'chat', 'src', 'workplan')).planPath(id);
@@ -75,6 +86,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const hosts = [];
     /* The turns HOLD began, by conversation id: end(reason). */
     const turns = new Map();
+    /* The conversations whose program takes no notice of the engine's own (sendNotice() resolves with null, as a Codex
+       conversation's does while Codex cannot run it), and the order in which the hosts sent Agent Tower's notices. */
+    const refuse = new Set();
+    const noticeOrder = [];
     const engineFor = () => {
       const fake = createFakeEngine({ store });
       const wrapped = new Map();
@@ -125,6 +140,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
             turns.set(conv.id, end);
           });
         };
+        w.sendNotice = (text) => {
+          noticeOrder.push(conv.id);
+          return refuse.has(conv.id) ? Promise.resolve(null) : w.send(text);
+        };
         w.abort = () => { const end = turns.get(conv.id); if (end) end('aborted'); conv.abort(); };
         w.queued = async () => held.map((h) => ({ messageId: h.messageId, text: h.text, attachments: [] }));
         w.takeBack = async (messageId) => {
@@ -170,12 +189,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     };
     const newer = () => hosts.find((h) => h.build === 'b2' && !h.exited);
     const told = (id) => noticesIn(store.records, id).length;
+    const leadTold = (id) => leadNoticesIn(store.records, id);
+    const done = () => logs.filter((l) => DONE.test(l)).length;
     const tearDown = async () => {
       for (const end of [...turns.values()]) end('endTurn');
       for (const w of windows) await w.dispose();
       for (const h of hosts) if (!h.exited) await h.close();
     };
-    return { base, d, store, logs, hosts, turns, told, makeHost, window, newer, tearDown };
+    return { base, d, store, logs, hosts, turns, told, leadTold, done, refuse, noticeOrder, makeHost, window, newer, tearDown };
   }
   const made = async (k, w, words) => {
     const conv = await w.createSession(k.base, {});
@@ -211,27 +232,44 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const queued = await holding(k, w1);
       queued.conv.send('queued behind the turn').catch(() => {});
       await until(() => (h1.records.get(queued.key) || { held: new Set() }).held.size === 1);
+      /* A supervisor whose own turn runs, and three conversations it leads whose turns run: one takes no notice. */
+      const sup = await holding(k, w1);
       const led = await holding(k, w1);
-      leadIt(led.id);
+      const led2 = await holding(k, w1);
+      const refused = await holding(k, w1);
+      k.refuse.add(refused.id);
+      leadBy(sup.id, [{ id: led.id, name: 'Port the parser' }, { id: led2.id, name: 'Fix the flaky test' }, { id: refused.id, name: 'Write the guide' }]);
       const w2 = k.window('b2', 200, NEW);
       await w2.listSessions();
       await until(() => h1.exited, 15000);
       const h2 = k.newer();
       const here = (c) => !!h2 && !!h2.records.get(c.key) && !h2.records.get(c.key).relay;
-      const all = [busy, left, idle, planned, queued, led];
+      const all = [busy, left, idle, planned, queued, sup, led, led2, refused];
       await until(() => all.every(here), 15000);
       eq([h1.exited === true, all.every(here)], [true, true], 'the earlier build\'s host stops all it has and exits, and each conversation opens in the newer host');
-      await until(() => k.told(busy.id) >= 1 && k.told(left.id) >= 1, 8000);
-      await wait(1500);
-      eq({ busy: k.told(busy.id), left: k.told(left.id), idle: k.told(idle.id), planned: k.told(planned.id), queued: k.told(queued.id), led: k.told(led.id), plan },
-        { busy: 1, left: 1, idle: 0, planned: 0, queued: 0, led: 0, plan: true },
-        'the conversation whose turn ran and the one with background work are each told once; not an idle one, one idle with a plan row in progress, one whose waiting message goes on here, or one a supervisor leads');
-      eq([k.logs.some((l) => l.startsWith(`b2: ${led.key}: a supervisor leads it`)), k.logs.some((l) => l.startsWith(`b2: ${queued.key}: it went on after`))], [true, true],
-        'the one a supervisor leads is left to it, and the one whose waiting message went on here counts as gone on, as the newer host logs');
-      const note = stoppedNote(k);
+      await until(() => k.done() >= 1, 15000);
+      eq({ busy: k.told(busy.id), left: k.told(left.id), idle: k.told(idle.id), planned: k.told(planned.id), queued: k.told(queued.id), sup: k.told(sup.id), led: k.told(led.id), led2: k.told(led2.id), plan },
+        { busy: 1, left: 1, idle: 0, planned: 0, queued: 0, sup: 1, led: 1, led2: 1, plan: true },
+        'the conversation whose turn ran, the one with background work, the supervisor and the two it leads that take notices are each told once; not an idle one, one idle with a plan row in progress, or one whose waiting message goes on here');
+      const sent = (id) => k.noticeOrder.indexOf(id);
+      eq({ refused: k.noticeOrder.filter((id) => id === refused.id).length, supLast: [led, led2, refused].every((c) => sent(c.id) >= 0 && sent(c.id) < sent(sup.id)) },
+        { refused: 1, supLast: true }, 'the one that takes no notice is sent it once, and the supervisor is told after each of the conversations it leads');
+      eq(k.logs.some((l) => l.startsWith(`b2: ${queued.key}: it went on after`)), true, 'the one whose waiting message went on here counts as gone on, as the newer host logs');
+      /* The newer host's state.json is written a moment after it changes (state.js). */
+      const note = await until(() => stoppedNote(k), 8000);
       const text = String((noticesIn(k.store.records, busy.id)[0] || {}).text || '');
       eq([!!note, /An Agent Tower update stopped your last turn/.test(text), !!note && text.includes(utc(note.at)), /machine restart/i.test(text), /claude --bg/.test(text)], [true, true, true, false, true],
         'the notice says an Agent Tower update stopped its last turn, at the time the earlier host was asked to stop, and asks it to check the work it left running');
+      const toSup = k.leadTold(sup.id);
+      const body = toSup[0] || '';
+      const cut = body.indexOf('could not resume');
+      const resumedPart = cut >= 0 ? body.slice(0, cut) : body;
+      const failedPart = cut >= 0 ? body.slice(cut) : '';
+      eq({ notices: toSup.length, update: /An Agent Tower update at /.test(body) && !!note && body.includes(utc(note.at)),
+        resumed: resumedPart.includes(`"Port the parser" (${ocKey(led.id)})`) && resumedPart.includes(`"Fix the flaky test" (${ocKey(led2.id)})`) && !resumedPart.includes('Write the guide'),
+        failed: failedPart.includes(`"Write the guide" (${ocKey(refused.id)}): it did not take the notice`), others: [busy, left, idle, queued].some((c) => body.includes(c.id)) },
+      { notices: 1, update: true, resumed: true, failed: true, others: false },
+      'the lead supervisor gets one notice: an update at the time the earlier host was asked to stop cut off the conversations it leads; the two that took the notice are named as resumed, and the one that did not with why; none it does not lead');
       eq(k.store.records.get(queued.id).events.filter((e) => e.type === 'userMessage' && e.text === 'queued behind the turn' && e.held !== true).length, 1,
         'the message that waited behind the stopped turn is sent once here, as before');
     } catch (e) {
@@ -248,14 +286,17 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await h1.listen();
       const w1 = k.window('b1', 100, OLD);
       const busy = await holding(k, w1);
+      const sup = await made(k, w1, 'hello');
+      const led = await holding(k, w1);
+      leadBy(sup.id, [{ id: led.id, name: 'Port the parser' }]);
       const w2 = k.window('b2', 200, NEW);
       await w2.listSessions();
       await until(() => h1.exited, 15000);
       const h2 = k.newer();
-      await until(() => !!h2 && !!h2.records.get(busy.key) && !h2.records.get(busy.key).relay, 15000);
-      await wait(1500);
-      eq([h1.exited === true, k.told(busy.id), k.logs.some((l) => /resumeInterruptedTurns is off/.test(l))], [true, 0, true],
-        'with the setting off, the conversation whose turn the update stopped is not told, and the newer host logs why');
+      await until(() => [busy, led].every((c) => !!h2 && !!h2.records.get(c.key) && !h2.records.get(c.key).relay), 15000);
+      await until(() => k.logs.some((l) => /resumeInterruptedTurns is off/.test(l)), 15000);
+      eq([h1.exited === true, k.told(busy.id), k.told(led.id), k.leadTold(sup.id).length, k.logs.some((l) => /resumeInterruptedTurns is off/.test(l))], [true, 0, 0, 0, true],
+        'with the setting off, neither the conversation whose turn the update stopped nor the one a supervisor leads is told, the supervisor gets no notice, and the newer host logs why');
     } catch (e) {
       bad(`an update with the setting off: ${(e && e.stack) || e}; host log: ${tail(k)}`);
     } finally { await k.tearDown(); }
@@ -295,7 +336,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
   /* ── A restart of the machine ── */
   /* Runs a host the machine's shutdown stops (a signal), with a conversation whose turn runs, one with work in the
-     background and an idle one, then a host that starts after it on a machine whose boot is `bootAt()`. */
+     background, an idle one, and an idle supervisor that leads one whose turn runs, then a host that starts after it on
+     a machine whose boot is `bootAt()`. The files the stopped host left are copied to `kept` before the next host
+     takes them. */
   async function restart(name, { on = true, bootAt } = {}) {
     const k = setUp(name);
     setting(k.base, on);
@@ -306,29 +349,39 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const left = await made(k, w1, 'leave');
     await until(() => h1.busy(left.key));
     const idle = await made(k, w1, 'hello');
+    const sup = await made(k, w1, 'hello');
+    const led = await holding(k, w1);
+    leadBy(sup.id, [{ id: led.id, name: 'Port the parser' }]);
     /* Its record of what is at work is on disk a moment after it changes. */
     await wait(400);
     await w1.dispose();
     const stoppedAt = Date.now();
     await h1.close({ signal: true });
+    const atWork = path.join(k.d.run, 'at-work');
+    const kept = path.join(k.base, 'kept-at-work');
+    fs.cpSync(atWork, kept, { recursive: true });
     const h2 = k.makeHost('b1', OLD, { bootAt: () => bootAt(stoppedAt) });
     await h2.listen();
     const w2 = k.window('b1', 100, OLD);
     await w2.listSessions();
-    return { k, h2, w2, busy, left, idle, stoppedAt };
+    return { k, h2, w2, busy, left, idle, sup, led, stoppedAt, atWork, kept };
   }
   {
     let r = null;
     try {
       r = await restart('resume-restart', { bootAt: (at) => at + 30000 });
       const { k } = r;
-      await until(() => k.told(r.busy.id) >= 1 && k.told(r.left.id) >= 1, 8000);
-      await wait(1000);
-      eq({ busy: k.told(r.busy.id), left: k.told(r.left.id), idle: k.told(r.idle.id) }, { busy: 1, left: 1, idle: 0 },
-        'after a restart, the conversation whose turn ran and the one with background work are each told once, and the idle one is not');
+      await until(() => k.done() >= 1, 15000);
+      eq({ busy: k.told(r.busy.id), left: k.told(r.left.id), idle: k.told(r.idle.id), led: k.told(r.led.id), sup: k.told(r.sup.id) }, { busy: 1, left: 1, idle: 0, led: 1, sup: 0 },
+        'after a restart, the conversation whose turn ran, the one with background work and the one a supervisor leads are each told once; the idle one and the idle supervisor are not');
       const text = String((noticesIn(k.store.records, r.busy.id)[0] || {}).text || '');
       eq([/A machine restart stopped your last turn/.test(text), text.includes(utc(r.stoppedAt)) || text.includes(utc(r.stoppedAt + 60000)), text.includes(utc(r.stoppedAt + 30000)), /Agent Tower update/.test(text)],
         [true, true, true, false], 'the notice says a machine restart stopped its last turn, when its background process was stopped and when the machine started again');
+      const toSup = k.leadTold(r.sup.id);
+      eq({ notices: toSup.length, restart: /A machine restart stopped the turns of conversations you lead/.test(toSup[0] || '') && (toSup[0] || '').includes(utc(r.stoppedAt + 30000)),
+        resumed: (toSup[0] || '').includes(`"Port the parser" (${ocKey(r.led.id)})`) && !/could not resume/.test(toSup[0] || ''), opened: !!r.h2.records.get(r.sup.key) },
+      { notices: 1, restart: true, resumed: true, opened: true },
+      'its lead supervisor, idle and not open, is opened and gets one notice that a machine restart cut off the conversation it leads, when the machine started again, and that Agent Tower resumed it');
       await r.w2.dispose();
       await r.h2.close();
       const h3 = k.makeHost('b1', OLD, { bootAt: () => r.stoppedAt + 30000 });
@@ -336,14 +389,28 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const w3 = k.window('b1', 100, OLD);
       await w3.listSessions();
       await wait(1500);
-      eq({ busy: k.told(r.busy.id), left: k.told(r.left.id) }, { busy: 1, left: 1 }, 'the host after that tells neither again');
+      eq({ busy: k.told(r.busy.id), left: k.told(r.left.id), led: k.told(r.led.id), sup: k.leadTold(r.sup.id).length }, { busy: 1, left: 1, led: 1, sup: 1 },
+        'the host after that tells none again, nor the supervisor');
+      /* A host that reads the same file after another took it, as two hosts that start at once may. */
+      await w3.dispose();
+      await h3.close();
+      fs.cpSync(r.kept, r.atWork, { recursive: true });
+      const h4 = k.makeHost('b1', OLD, { bootAt: () => r.stoppedAt + 30000 });
+      await h4.listen();
+      const w4 = k.window('b1', 100, OLD);
+      await w4.listSessions();
+      await until(() => k.done() >= 2, 15000);
+      eq({ done: k.done(), busy: k.told(r.busy.id), left: k.told(r.left.id), led: k.told(r.led.id), sup: k.leadTold(r.sup.id).length,
+        already: [r.busy, r.left, r.led].every((c) => k.logs.some((l) => l === `b1: ${c.key}: told already that a restart of this machine cut off its turn`)) },
+      { done: 2, busy: 1, left: 1, led: 1, sup: 1, already: true },
+      'a host that reads the same file again tells none again, each told already, and the supervisor gets no second notice');
     } catch (e) {
       bad(`a restart: ${(e && e.stack) || e}; host log: ${r ? tail(r.k) : ''}`);
     } finally { if (r) await r.k.tearDown(); }
   }
   for (const [name, opts, why] of [
-    ['resume-no-restart', { bootAt: (at) => at - 3600e3 }, 'a host a signal stopped on a machine that did not restart since: none is told'],
-    ['resume-restart-off', { on: false, bootAt: (at) => at + 30000 }, 'a restart with the setting off: none is told'],
+    ['resume-no-restart', { bootAt: (at) => at - 3600e3 }, 'a host a signal stopped on a machine that did not restart since: none is told, the supervisor neither'],
+    ['resume-restart-off', { on: false, bootAt: (at) => at + 30000 }, 'a restart with the setting off: none is told, the supervisor neither'],
   ]) {
     let r = null;
     try {
@@ -351,8 +418,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => !!r.h2.records.size || true, 500);
       await wait(1500);
       const files = (() => { try { return fs.readdirSync(path.join(r.k.d.run, 'at-work')).filter((n) => n.endsWith('.json')).length; } catch (_) { return 0; } })();
-      eq({ busy: r.k.told(r.busy.id), left: r.k.told(r.left.id), idle: r.k.told(r.idle.id), files: files <= 1 },
-        { busy: 0, left: 0, idle: 0, files: true }, why);
+      eq({ busy: r.k.told(r.busy.id), left: r.k.told(r.left.id), idle: r.k.told(r.idle.id), led: r.k.told(r.led.id), sup: r.k.leadTold(r.sup.id).length, files: files <= 1 },
+        { busy: 0, left: 0, idle: 0, led: 0, sup: 0, files: true }, why);
     } catch (e) {
       bad(`${why}: ${(e && e.stack) || e}; host log: ${r ? tail(r.k) : ''}`);
     } finally { if (r) await r.k.tearDown(); }
