@@ -17,10 +17,18 @@
  *
  * The steps, each taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude Code's
  * extension (OFFICIAL) from the marketplace beside Agent Tower:
- *   cc-compare        every state, in Dark Modern, in an editor tab about 700px wide, to check each state can be made
- *   cc-compare-side   every state in each of the four themes, in the secondary side bar about 300px wide
- *   cc-compare-mid    the same in an editor tab about 700px wide
- *   cc-compare-wide   the same in an editor tab as wide as the editor area (the side bars closed): 1200px or more
+ *   cc-compare             every state, in Dark Modern, in an editor tab about 700px wide, to check each state can be
+ *                          made
+ *   cc-compare-side        every state but those of MARKED in each of the four themes, in the secondary side bar about
+ *                          300px wide
+ *   cc-compare-side-marks  the states of MARKED the same way
+ *   cc-compare-mid         the states of cc-compare-side the same way in an editor tab about 700px wide
+ *   cc-compare-mid-marks   the states of MARKED the same way
+ *   cc-compare-wide        the states of cc-compare-side the same way in an editor tab as wide as the editor area (the
+ *                          side bars closed): 1200px or more
+ *   cc-compare-wide-marks  the states of MARKED the same way
+ * Each place's states are cut into two steps by MARKED, the states also pictured at their marks, whose pictures take as
+ * long as all the others', so that a spread run (test/vscode/lib/full-plan.js) takes the two side by side.
  * AGENT_TOWER_CHAT_CC_COMPARE, `states=<a,b>;themes=<a,b>;places=<a,b>` with any of the three left out, narrows or
  * changes what each of them takes (the keys of STATES, THEMES and PLACES). The cc-probe steps (lib/cc-probe.js,
  * lib/cc-probe-steps.js) run on the same preparation and open their states through `internals`.
@@ -103,11 +111,17 @@ const RECENT_MS = 30000;
    RECENT_LEAST apart, between it and two seconds before now. */
 const RECENT_ROOM_MS = 15000;
 const QUEUED = 'Also update the changelog once the build is done.';
+/* The states pictured at their marks besides where they open (marksOf()), and the others. */
+const MARKED = Object.freeze(['entries', 'tools', 'long']);
+const UNMARKED = Object.freeze(STATE_NAMES.filter((s) => !MARKED.includes(s)));
 const STEPS = Object.freeze({
   'cc-compare': { states: STATE_NAMES, themes: ['dark'], places: ['mid'] },
-  'cc-compare-side': { states: STATE_NAMES, themes: Object.keys(THEMES), places: ['side'] },
-  'cc-compare-mid': { states: STATE_NAMES, themes: Object.keys(THEMES), places: ['mid'] },
-  'cc-compare-wide': { states: STATE_NAMES, themes: Object.keys(THEMES), places: ['wide'] },
+  'cc-compare-side': { states: UNMARKED, themes: Object.keys(THEMES), places: ['side'] },
+  'cc-compare-side-marks': { states: MARKED, themes: Object.keys(THEMES), places: ['side'] },
+  'cc-compare-mid': { states: UNMARKED, themes: Object.keys(THEMES), places: ['mid'] },
+  'cc-compare-mid-marks': { states: MARKED, themes: Object.keys(THEMES), places: ['mid'] },
+  'cc-compare-wide': { states: UNMARKED, themes: Object.keys(THEMES), places: ['wide'] },
+  'cc-compare-wide-marks': { states: MARKED, themes: Object.keys(THEMES), places: ['wide'] },
 });
 const wanted = (picked) => !!picked && (Object.keys(STEPS).some((s) => picked.has(s)) || Object.keys(probeSteps.STEPS).some((s) => picked.has(s))
   || picked.has('claude-esc-official') || picked.has('typing-lag-official'));
@@ -880,16 +894,22 @@ async function run(t, step) {
     mine.filter((c) => c.missing.length).map((c) => ({ cell: `${c.place}/${c.state}`, missing: c.missing })));
   const off = mine.flatMap((c) => (c.off || []).map((x) => `${c.place}/${c.state}: ${x}`));
   check(off.length === 0, `${step}: just before and just after each picture, both pages are where its state opens (the end of the log, a subagent's row) or at its mark (the log's start, or the words scrolled into view with no box around them)`, off.slice(0, 40));
+  /* Made by the steps that take the empty state. */
   const lists = mine.filter((c) => c.state === 'empty');
   /* The ages are compared when the made-up ones are a minute apart, which minuteStart() keeps within one minute. */
   const minute = !!prep.recent && prep.recent.apart === data.RECENT_APART;
-  check(lists.every((c) => c.recent && c.recent.same && (!minute || c.recent.sameAges)), `${step}: a new conversation's page lists the same latest conversations on both pages, the made-up ones newest first${minute ? ', each with the same age' : ''}`,
-    lists.map((c) => ({ cell: c.place, recent: c.recent })));
+  if (p.states.includes('empty')) {
+    check(lists.every((c) => c.recent && c.recent.same && (!minute || c.recent.sameAges)), `${step}: a new conversation's page lists the same latest conversations on both pages, the made-up ones newest first${minute ? ', each with the same age' : ''}`,
+      lists.map((c) => ({ cell: c.place, recent: c.recent })));
+  }
   const last = { features: ['claude-compare'], part: EDITOR,
     expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' };
   if (step === 'cc-compare') await t.shot('cc-compare-last', last);
   else if (step === 'cc-compare-side') await t.shot('cc-compare-side-last', last);
+  else if (step === 'cc-compare-side-marks') await t.shot('cc-compare-side-marks-last', last);
   else if (step === 'cc-compare-mid') await t.shot('cc-compare-mid-last', last);
+  else if (step === 'cc-compare-mid-marks') await t.shot('cc-compare-mid-marks-last', last);
+  else if (step === 'cc-compare-wide-marks') await t.shot('cc-compare-wide-marks-last', last);
   else await t.shot('cc-compare-wide-last', last);
 }
 
@@ -897,5 +917,5 @@ async function run(t, step) {
 const UNDO_STEPS = Object.freeze(['menu-undo-official', 'menu-undo-probe']);
 const wantedAll = (picked) => wanted(picked) || (!!picked && UNDO_STEPS.some((s) => picked.has(s)));
 
-module.exports = { run, prepare, writeWrapper, rewriteWrapper, makeCorpus, wanted: wantedAll, official, plan, join, panelTrust, STEPS, STATES: STATE_NAMES, THEMES, PLACES, OFFICIAL,
-  internals: { layout, fit, sideWidth, frameIn, shown, open, send, picture, finish, inTheme, keepWhy, regionOf, pictureRegion, outerBox, PLACES, THEMES, QUEUED } };
+module.exports = { run, prepare, writeWrapper, rewriteWrapper, makeCorpus, wanted: wantedAll, official, plan, join, panelTrust, STEPS, STATES: STATE_NAMES, MARKED, THEMES, PLACES, OFFICIAL,
+  internals: { layout, fit, sideWidth, frameIn, shown, open, send, picture, finish, inTheme, keepWhy, regionOf, pictureRegion, outerBox, marksOf, PLACES, THEMES, QUEUED } };

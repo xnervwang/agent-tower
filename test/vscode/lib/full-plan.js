@@ -101,16 +101,20 @@ const chatTable = () => chatSteps.STEPS;
 /*
  * The steps that check nothing and only take pictures of Agent Tower's Claude Code page beside Claude Code's own panel,
  * to accept the page against it: lib/cc-compare.js STEPS and lib/cc-probe-steps.js STEPS (the cc-probe steps), whose
- * heads say the pictures are read by whoever judges them. { steps, subset }: `subset` maps each of them whose pictures another one's
- * take too (its states, themes and places each among the other's) to that other one, so a plan names only the other.
+ * heads say the pictures are read by whoever judges them. { steps, subset }: `subset` maps each of lib/cc-compare.js's
+ * steps whose pictures others take too (each picture, a place, a state and a theme, among those of one of them) to
+ * those of them that take some, so a plan names only those. The steps are taken from the one of the fewest pictures
+ * (the first by name on a tie), and one is left out when the steps not left out so far take all its pictures, so that
+ * no picture is left to none.
  */
-function acceptance() {
-  const all = ccCompare.STEPS;
-  const within = (a, b) => ['states', 'themes', 'places'].every((k) => a[k].every((x) => b[k].includes(x)));
+function acceptance(all = ccCompare.STEPS) {
+  const pictures = (p) => new Set(p.places.flatMap((place) => p.states.flatMap((state) => p.themes.map((theme) => `${place}/${state}/${theme}`))));
+  const of = Object.fromEntries(Object.entries(all).map(([n, p]) => [n, pictures(p)]));
   const subset = {};
-  for (const [n, p] of Object.entries(all)) {
-    const by = Object.entries(all).find(([m, q]) => m !== n && within(p, q) && !within(q, p));
-    if (by) subset[n] = by[0];
+  for (const n of Object.keys(all).sort((a, b) => of[a].size - of[b].size || (a < b ? -1 : 1))) {
+    const kept = Object.keys(all).filter((m) => m !== n && !subset[m]);
+    if (![...of[n]].every((x) => kept.some((m) => of[m].has(x)))) continue;
+    subset[n] = kept.filter((m) => [...of[n]].some((x) => of[m].has(x)));
   }
   return { steps: [...Object.keys(all), ...Object.keys(ccProbeSteps.STEPS)], subset };
 }
@@ -243,7 +247,7 @@ function chatNames({ table = chatTable(), release = false, corpus = true, backen
     if (chatSteps.BASE.includes(s.name)) continue;
     if (!s.inline && !(s.runs || []).includes(backend)) left.push({ step: s.name, why: `it does not run on the ${backend} backend` });
     else if (acc.steps.includes(s.name) && !compare) left.push({ step: s.name, why: 'it only takes pictures to compare with Claude Code\'s own panel, planned only by --acceptance on one system' });
-    else if (acc.subset[s.name]) left.push({ step: s.name, why: `its pictures are among those of ${acc.subset[s.name]}` });
+    else if (acc.subset[s.name]) left.push({ step: s.name, why: `its pictures are among those of ${acc.subset[s.name].join(' and ')}` });
     else if (s.onlyPicked && !release) left.push({ step: s.name, why: 'it runs only where it is named, and the plan is not for a release' });
     else if (CORPUS_STEPS.test(s.name) && !corpus) left.push({ step: s.name, why: 'it reads the test corpus, and this system runs no step that does' });
     else names.push(s.name);

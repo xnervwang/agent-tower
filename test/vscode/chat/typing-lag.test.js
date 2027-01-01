@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -217,9 +217,19 @@ test('the made-up long conversation is the same each time: mostly shell commands
   for (const engine of ['codex', 'opencode']) assert.ok(shaped.history(engine, { rows: 200 }).some((e) => e.type === 'toolCall'), engine);
 });
 
-test('run.js takes typing-lag-long only when the run\'s list of steps names it, with the window\'s folder', () => {
-  const file = require('path').join(__dirname, 'steps', 'typing-lag-long.js');
-  const step = require(file);
-  assert.deepStrictEqual([step.runs, step.onlyPicked], [['fake'], true], 'it runs on the fake backend, only where AGENT_TOWER_CHAT_UI_STEPS picks it');
-  assert.match(require('fs').readFileSync(file, 'utf8'), /run: \(\{[^}]*\}\) => require\('\.\.\/lib\/typing-lag'\)\.run\(\{[^}]*folder: p\.folder, root,[^}]*long: true \}\),/);
+test('run.js takes each typing-lag-long step only when the run\'s list of steps names it, with the window\'s folder, one page a step', () => {
+  const path = require('path');
+  assert.deepStrictEqual(L.LONG_STEPS, { 'typing-lag-long-codex': 'Codex', 'typing-lag-long-claude': 'Claude Code', 'typing-lag-long-opencode': 'OpenCode' },
+    'a step for each page that has ceilings, in the order they run');
+  assert.deepStrictEqual(Object.values(L.LONG_STEPS).sort(), Object.keys(L.LONG_LIMITS).sort());
+  const orders = [];
+  for (const name of Object.keys(L.LONG_STEPS)) {
+    const file = path.join(__dirname, 'steps', `${name}.js`);
+    const step = require(file);
+    orders.push(step.order);
+    assert.deepStrictEqual([step.runs, step.onlyPicked], [['fake'], true], `${name} runs on the fake backend, only where AGENT_TOWER_CHAT_UI_STEPS picks it`);
+    assert.match(require('fs').readFileSync(file, 'utf8'), new RegExp(`run: \\(\\{[^}]*\\}\\) => require\\('\\.\\.\\/lib\\/typing-lag'\\)\\.run\\(\\{[^}]*folder: p\\.folder, root,[^}]*long: '${name}' \\}\\),`), name);
+  }
+  assert.deepStrictEqual(orders, [...orders].sort((a, b) => a - b), 'the steps run in the order of LONG_STEPS');
+  assert.ok(!require('fs').existsSync(path.join(__dirname, 'steps', 'typing-lag-long.js')), 'no step takes all three pages');
 });
