@@ -213,14 +213,17 @@ function createAntigravity(opts = {}) {
       typedByUser: (text) => !notTyped(text) && !isTowerTurn(text),
       /* A turn used some of the quota: the Account & usage part reads it again. */
       turnOver: (id) => { if (usage) usage.turnOver(id); },
-      /* A conversation agy keeps in its data folder: its conversations/ or brain/ folder has an entry of that name. */
+      /* A conversation agy keeps in its data folder: its conversations/ or brain/ folder has an entry of that name.
+         null when neither folder could be read, which tells nothing of it. */
       ownsSaved(id) {
+        let read = false;
         for (const sub of ['conversations', 'brain']) {
           let names = [];
           try { names = fs.readdirSync(path.join(dataHome, sub)); } catch (_) { continue; }
+          read = true;
           if (names.some((n) => n === id || n.startsWith(`${id}.`))) return true;
         }
-        return false;
+        return read ? false : null;
       },
     },
   });
