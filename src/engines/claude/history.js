@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -121,7 +121,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
+const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PROGRAM_WORDS, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
   promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, thoughtMarkOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf,
   rowEndOf, ranOutcome, skillFileOf, skillLoadOf, commandNameOf } = require('./mapper');
 const { patchOf, uncountedWrite } = require('./edit-patch');
@@ -1369,11 +1369,13 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const failing = failedCall(r);
       if (!failing) failed = null;
       const reply = replyOf(m);
+      /* Words of the <synthetic> model are the program's own (mapper.js PROGRAM_WORDS). */
+      const own = model === '<synthetic>' ? PROGRAM_WORDS : {};
       const beside = besideWordsOf(content);
       for (const b of content) {
         if (!b) continue;
         if (b.type === 'text' && b.text) {
-          const ev = { type: 'text', delta: String(b.text), at, ...reply };
+          const ev = { type: 'text', delta: String(b.text), at, ...reply, ...own };
           out.push(ev);
           if (failing) failed = { ev, words: String(b.text), status: num(r.apiErrorStatus), call: typeof r.error === 'string' ? r.error : '' };
         } else if (b.type === 'thinking') {

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -295,4 +295,20 @@ module.exports = async ({ eq, tmp, root }) => {
     ['turnEnd', 'error', { kind: 'auth', message: CRED }],
   ], 'replayed, a failed call that is the last reply of its turn is the error the turn ends with, as live, and one the model went on after is a reply');
   eq(failures.find((e) => e.type === 'turnEnd').error, live400.find((e) => e.type === 'turnEnd').error, 'the error of a turn whose call failed is the same replayed as live');
+
+  /* The words the program writes itself with no model call, a reply of the <synthetic> model such as "No response
+     requested." for a turn the user stopped, are marked byProgram, live and replayed; the model's words are not. */
+  const byProgram = (evs) => evs.filter((e) => e.type === 'text').map((e) => [String(e.delta), e.byProgram === true]);
+  eq(byProgram(mapped([reply('msg_fake_p', [{ type: 'text', text: 'Hello.' }], 1), result(2)])), [['Hello.', false]], 'live, the model\'s words are not the program\'s');
+  eq(byProgram(mapped([reply('msg_fake_q', [], 1, { message: { model: '<synthetic>', id: 'syn-fake-q', role: 'assistant', content: [{ type: 'text', text: 'No response requested.' }] } }), result(2)])),
+    [['No response requested.', true]], 'live, a reply the program makes up is marked as the program\'s words');
+  const stopped = await historyOf(transcript('program-words-replay', [
+    typed(ID(41), null, 'Run the tests.', 0),
+    kept(ID(42), ID(41), 'msg_fake_r', [{ type: 'text', text: 'Running them.' }], 1),
+    rec({ parentUuid: ID(42), type: 'user', uuid: ID(43), timestamp: iso(2), message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user]' }] } }),
+    rec({ parentUuid: ID(43), type: 'assistant', uuid: ID(44), timestamp: iso(30), message: { id: 'syn-fake-s', model: '<synthetic>', role: 'assistant', stop_reason: 'stop_sequence',
+      stop_sequence: '', type: 'message', usage: { input_tokens: 0, output_tokens: 0 }, content: [{ type: 'text', text: 'No response requested.' }] }, isApiErrorMessage: false }),
+  ]));
+  eq(byProgram(stopped), [['Running them.', false], ['No response requested.', true]],
+    'replayed, the reply the program writes for a turn the user stopped is marked as the program\'s words, and the model\'s are not');
 };

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.30.6 - 2027-01-01
+
+### Fixes
+
+- A Claude Code conversation now gets a notice asking the agent to continue if its only messages since the interruption are the two Claude Code writes on restart. Agent Tower posts the notice in the conversation by default (`agentTower.chat.resumeInterruptedTurns`) when one of its updates or a machine restart interrupts a turn or background work, unless the conversation has resumed on its own. Previously, Agent Tower mistook the note about a stopped background command and the `No response requested.` reply to the interrupted turn for progress, so it skipped the notice and the conversation stayed stopped until you typed a message. See [**Resume stopped turns**](docs/background.md#resume-stopped-turns).
+
 ## 2.30.5 - 2027-01-01
 
 ### Fixes
