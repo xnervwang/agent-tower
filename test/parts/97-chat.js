@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,15 +7,17 @@
  * Runs the chat pages' own unit tests: every *.test.js under chat/test/, and under test/vscode/chat/ those of the chat
  * window test (its step table, step log and fake backend). Each test that fails is reported by name with its file and
  * the first line of its error. A test file that leaves a conversation or a timer running keeps its process alive, and
- * the runner waits for it. After FILE_LIMIT_MS the runner reports such a file as timed out; after LIMIT_MS the whole
- * run is stopped, along with every process it started. The temporary folders the tests make go into this suite's
- * scratch folder, which is removed when the suite ends.
+ * the runner would wait for it: each file has a time limit of its own, set by how long it usually takes on this
+ * machine (test/lib/file-limits.js), and one that runs out of it fails with the tests it had not finished, its last
+ * output and what kept it going, and is ended with what it started. After LIMIT_MS the whole run is stopped, along
+ * with every process it started. The temporary folders the tests make go into this suite's scratch folder, which is
+ * removed when the suite ends.
  */
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const limits = require('../lib/file-limits');
 
-const FILE_LIMIT_MS = 240000;
 const LIMIT_MS = 600000;
 
 function testFiles(root, dir) {
@@ -74,7 +76,11 @@ module.exports = async ({ ok, bad, note, tmp, root }) => {
   /* Each test file's readings of made-up /proc folders run in its own process (test/lib/scan-here-preload.js): a child
      that a machine busy with the whole suite keeps past its time limit fails a test that is not about it. */
   const preload = path.join(root, 'test', 'lib', 'scan-here-preload.js');
-  const child = cp.spawn(process.execPath, ['--test', '--test-reporter=tap', `--test-timeout=${FILE_LIMIT_MS}`, '--require', preload, ...files], {
+  /* What the reporter of the files' time limits says of the files that ran out of them, one block of TAP comments each. */
+  const limitsOut = path.join(temp, 'file-limits.txt');
+  const child = cp.spawn(process.execPath, ['--require', preload, '--require', path.join(root, 'test', 'lib', 'file-limits-preload.js'),
+    '--test', `--test-timeout=${limits.BACKSTOP_MS}`, '--test-reporter=tap', '--test-reporter-destination=stdout',
+    `--test-reporter=${path.join(root, 'test', 'lib', 'file-limits-reporter.js')}`, `--test-reporter-destination=${limitsOut}`, ...files], {
     cwd: root, env: (() => { const e = { ...process.env, TMPDIR: temp, TMP: temp, TEMP: temp, HOME: home, USERPROFILE: home }; for (const k of ['CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME']) delete e[k]; return e; })(), detached: process.platform !== 'win32', windowsHide: true,
   });
   const out = [];
@@ -97,10 +103,20 @@ module.exports = async ({ ok, bad, note, tmp, root }) => {
   };
 
   let failed = 0;
+  /* A file that ran out of its limit fails once, with what it was doing; the TAP line of its killed process says no more. */
+  const outOfTime = new Set();
+  let block = null;
+  const said = () => { if (block) { failed++; bad(`chat unit test file ${block.join('\n        ')}`); block = null; } };
+  for (const line of (fs.existsSync(limitsOut) ? fs.readFileSync(limitsOut, 'utf8') : '').split(/\r?\n/)) {
+    const head = /^# file limits: (\S+) did not end within its limit/.exec(line);
+    if (head) { said(); outOfTime.add(head[1]); block = [line.slice('# file limits: '.length)]; } else if (block && line.startsWith('#   ')) block.push(line.slice(4));
+    else { said(); if (line.startsWith('# file limits: ')) note(line.slice(2)); }
+  }
+  said();
   for (const r of results) {
     if (r.directive === 'TODO') note(`chat unit test marked todo${r.passed ? ', and it passes now' : ''}: ${r.name}: ${r.reason}`);
     else if (r.directive === 'SKIP') note(`chat unit test skipped: ${r.name}: ${r.reason}`);
-    else if (!r.passed) { failed++; bad(`chat unit test: ${r.name}${where(r.file)}${r.error ? `: ${r.error}` : ''}`); }
+    else if (!r.passed && !outOfTime.has(r.name)) { failed++; bad(`chat unit test: ${r.name}${where(r.file)}${r.error ? `: ${r.error}` : ''}`); }
   }
   if (late) bad(`the chat unit tests did not finish within ${LIMIT_MS / 1000} s and were stopped`);
   else if (code !== 0 && !failed) bad(`node --test on chat/test ended with ${code}: ${text.slice(-600)}`);
