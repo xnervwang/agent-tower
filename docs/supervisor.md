@@ -321,7 +321,7 @@ When a conversation's turn ends with an error, for example a timed-out or refuse
 
 Agent Tower also notifies the lead when it stops one of the conversation's processes. See [Stop the old process](#stop-the-old-process).
 
-When Agent Tower gives up on a scheduled task's command result because the conversation is gone, it sends the lead a notice and shows you the same warning in VS Code only if the lead does not take the notice (see [When the conversation cannot take the result](scheduled-tasks-commands.md#when-the-conversation-cannot-take-the-result)).
+Agent Tower notifies the lead when it cannot deliver a scheduled command's result because the conversation is gone. You see the same warning in VS Code only if no lead accepts it (see [When the conversation cannot take the result](scheduled-tasks-commands.md#when-the-conversation-cannot-take-the-result)).
 
 ### When plan rows close
 
