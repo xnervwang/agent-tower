@@ -92,7 +92,10 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     own.refresh();
     const said = new Map(own.getChildren().map((e) => own.getTreeItem(e)).map((i) => [i.label.replace(/^\d+\. /, ''), i.description]));
     const doing = said.get('Rewrite the parser') || '', todo = said.get('Update the changelog') || '';
-    eq([/^for 10m · \d\d\/\d\d \d\d:\d\d$/.test(doing), /^\d\d\/\d\d \d\d:\d\d$/.test(todo)], [true, true],
+    /* The year is written only for a time outside the current year, as just after New Year an hour ago can be. */
+    const year = (ms) => (new Date(ms).getFullYear() === new Date(now).getFullYear() ? '' : `${new Date(ms).getFullYear()}/`);
+    const at = (ms) => `${year(ms)}\\d\\d/\\d\\d \\d\\d:\\d\\d`;
+    eq([new RegExp(`^for 10m · ${at(now - 3 * 3600e3)}$`).test(doing), new RegExp(`^${at(now - 3600e3)}$`).test(todo)], [true, true],
       'a doing row gives its duration before the time it was opened, since a narrow view cuts a description from its end; a todo row shows only the time it was opened');
   }
 
