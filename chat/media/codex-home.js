@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -1219,7 +1219,7 @@
       clearTimeout(tipTimer);
       if (tipWatch) { tipWatch.disconnect(); tipWatch = null; }
       if (tipBox) { tipBox.remove(); tipBox = null; }
-      if (tipFor && tipFor.getAttribute('aria-describedby') === tipFor.dataset.homeTipId) tipFor.removeAttribute('aria-describedby');
+      if (tipFor && tipFor.dataset.homeTipId) CH.describedBy(tipFor, tipFor.dataset.homeTipId, false);
       tipFor = null;
     };
     /* Whether `btn` is still in the page and visible: not removed, not hidden, and not inside a hidden element. */
@@ -1277,7 +1277,8 @@
         tipBox.dataset.side = side === 'top' ? (fitsOver || !fitsUnder ? 'top' : 'bottom') : (fitsUnder || !fitsOver ? 'bottom' : 'top');
         tipBox.style.top = (tipBox.dataset.side === 'top' ? Math.max(TIP_EDGE, over) : under) + 'px';
       }
-      if (!btn.hasAttribute('aria-describedby')) { btn.dataset.homeTipId = tipBox.id; btn.setAttribute('aria-describedby', tipBox.id); }
+      btn.dataset.homeTipId = tipBox.id;
+      CH.describedBy(btn, tipBox.id, true);
       tipFor = btn;
       watchTip();
     };

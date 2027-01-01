@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -199,20 +199,28 @@ async function otherDialogs(t, chat, post, at, now) {
          a control there refers to it with aria-describedby (codex-chrome.js watchTip). */
       const tipUp = () => chat.evaluate(() => {
         const b = document.querySelector('#log .cx-review-btn');
-        const id = b && b.getAttribute('aria-describedby');
-        const box = id && document.getElementById(id);
-        return box && box.getClientRects().length ? true : null;
+        const ids = b ? String(b.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean) : [];
+        return ids.some((id) => { const box = document.getElementById(id); return !!box && box.getClientRects().length > 0; }) || null;
       });
       let shown = await until(tipUp, 1500) ? 'focus' : '';
       if (!shown) { await chat.hover('#log .cx-review-btn', { timeout: 3000 }).catch(() => {}); shown = await until(tipUp, 3000) ? 'hover' : ''; }
       await chat.evaluate(() => { const b = document.querySelector('#log .cx-review-btn'); if (b) b.dataset.cxDrawnBefore = '1'; });
       await post(cx.viewOf(turn, now));
+      /* `left`: the hover boxes showing that no control's aria-describedby (a list of ids) names; `tips`: the words of
+         each hover box showing. */
       const orphans = () => chat.evaluate(() => {
-        const described = new Set([...document.querySelectorAll('[aria-describedby]')].map((e) => e.getAttribute('aria-describedby')));
-        return { replaced: !document.querySelector('[data-cx-drawn-before]'), left: [...document.querySelectorAll('.cx-tip')].filter((x) => x.getClientRects().length && !described.has(x.id)).map((x) => x.textContent) };
+        const described = new Set([...document.querySelectorAll('[aria-describedby]')].flatMap((e) => e.getAttribute('aria-describedby').split(/\s+/)));
+        const showing = [...document.querySelectorAll('.cx-tip')].filter((x) => x.getClientRects().length);
+        return { replaced: !document.querySelector('[data-cx-drawn-before]'), left: showing.filter((x) => !described.has(x.id)).map((x) => x.textContent), tips: showing.map((x) => x.textContent) };
       });
       const after = await until(async () => { const r = await orphans(); return r.replaced && !r.left.length ? r : null; }, 3000) || await orphans();
       check(!!shown && after.replaced && !after.left.length, 'its hover goes away once the log is redrawn without that button', { shown, ...after });
+      /* The reply's … button is named only by its title: with the pointer on it the log draws that as its tip
+         (codex-timeline.js showTip), which … refers to as well. After the redraw … is where the Auto-review stats button
+         was, so a pointer left there can come onto it without a move. */
+      await chat.hover('#log .reply-more', { timeout: 3000 }).catch(() => {});
+      const more = await until(async () => { const r = await orphans(); return r.tips.includes('More actions') ? r : null; }, 3000) || await orphans();
+      check(more.tips.includes('More actions') && !more.left.length, 'the pointer on the reply\'s … button shows its "More actions" tip, which the button refers to with aria-describedby', more);
       await cx.pointerAway(chat);
     }
   }

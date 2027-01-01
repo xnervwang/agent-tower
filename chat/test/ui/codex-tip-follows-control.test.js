@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,11 +7,14 @@
  * A Codex page's hover boxes disappear with their controls (media/codex-chrome.js tip, showTip, watchTip). A box that
  * is showing goes when its control is removed or hidden, as a reply's Auto-review stats button is removed when the log
  * is redrawn, and a box whose delay ends after its control is gone is never drawn. A box whose control stays keeps
- * showing through other changes to the page.
+ * showing through other changes to the page. While it shows, its control refers to it with aria-describedby, beside
+ * any words of the control's own it refers to already. The same holds for the tips the log draws for a button named
+ * only by its title (media/codex-timeline.js showTip), such as a reply's … More actions.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const CH = require('../../media/codex-chrome.js');
+const CT = require('../../media/codex-timeline.js');
 
 /* Simple selectors (tag, #id, .classes, [attr]) and descendant selectors, enough for create() and the log. */
 function matchPart(e, sel) {
@@ -153,7 +156,7 @@ function page() {
   };
   const tips = () => doc.body.children.filter((c) => c.nodeType === 1 && c.classList.contains('cx-tip'));
   const review = (n) => hear({ type: 'cxChromeTurnExtras', turns: [{ turnId: 't1', autoReview: { rejectedCount: n } }] });
-  return { doc, win, log, reply, hear, run, changed, tips, review, restore: () => Object.assign(global, saved) };
+  return { doc, win, log, reply, hear, run, changed, tips, review, el, restore: () => Object.assign(global, saved) };
 }
 
 test('a reply\'s Auto-review stats hover, shown for keyboard focus, goes once the log is redrawn without the button', () => {
@@ -243,5 +246,71 @@ test('a hover box stays through other changes to the page while its control stay
     assert.equal(btn.getAttribute('aria-describedby'), p.tips()[0].id, 'still describing its control');
     btn.fire('blur');
     assert.equal(p.tips().length, 0, 'it goes as the focus leaves, as before');
+  } finally { p.restore(); }
+});
+
+test('a control that words of its own describe is described by its hover box as well while that shows', () => {
+  const p = page();
+  try {
+    p.review(1);
+    const btn = p.log.querySelector('.cx-review-btn');
+    btn.setAttribute('aria-describedby', 'own-words');
+    p.doc.keys = true;
+    btn.focus();
+    assert.equal(p.tips().length, 1);
+    assert.deepEqual(btn.getAttribute('aria-describedby').split(' '), ['own-words', p.tips()[0].id], 'its own words and the hover box');
+    btn.fire('blur');
+    assert.equal(p.tips().length, 0);
+    assert.equal(btn.getAttribute('aria-describedby'), 'own-words', 'its own words stay once the box goes');
+  } finally { p.restore(); }
+});
+
+/* The page of page() with the log's part of it (media/codex-timeline.js), and a reply whose … button is named only by
+   its title, as chat.js draws it; over(node) is the pointer coming onto `node`. */
+function withLog() {
+  const p = page();
+  CT.create({ el: p.el, icon: (n) => p.el('i', `codicon codicon-${n}`), entries: () => [], head: () => null, now: () => 0 });
+  const more = p.log.querySelector('.reply-more');
+  more.setAttribute('title', 'More actions');
+  const over = (node) => { for (const fn of p.doc.listeners.mouseover || []) fn({ type: 'mouseover', target: node }); };
+  return { ...p, more, over };
+}
+
+test('the tip the log draws for a button named only by its title is described by that button while it shows', () => {
+  const p = withLog();
+  try {
+    p.over(p.more);
+    assert.equal(p.tips().length, 1, 'the pointer on … shows its tip');
+    const box = p.tips()[0];
+    assert.equal(box.textContent, 'More actions');
+    assert.ok(box.id, 'the tip has an id');
+    assert.equal(p.more.getAttribute('aria-describedby'), box.id, 'and … refers to it');
+    p.over(p.doc.body);
+    assert.equal(p.tips().length, 0, 'the pointer off … takes the tip away');
+    assert.equal(p.more.getAttribute('aria-describedby'), null, 'and … refers to nothing more');
+    p.more.setAttribute('aria-describedby', 'own-words');
+    p.over(p.more);
+    assert.deepEqual(p.more.getAttribute('aria-describedby').split(' '), ['own-words', p.tips()[0].id], 'beside words of the button\'s own');
+    p.over(p.doc.body);
+    assert.equal(p.more.getAttribute('aria-describedby'), 'own-words');
+  } finally { p.restore(); }
+});
+
+test('the log\'s tip goes when the log is redrawn without its button, and stays through other changes', () => {
+  const p = withLog();
+  try {
+    p.over(p.more);
+    p.log.append(p.reply());
+    p.changed(p.log);
+    assert.equal(p.tips().length, 1, 'a new reply in the log leaves it');
+    p.more.closest('[data-id]').setAttribute('hidden', '');
+    p.changed(p.more.closest('[data-id]'));
+    assert.equal(p.tips().length, 0, 'hiding the reply takes it away');
+    p.more.closest('[data-id]').removeAttribute('hidden');
+    p.over(p.more);
+    assert.equal(p.tips().length, 1);
+    p.log.replaceChildren();
+    p.changed(p.log);
+    assert.deepEqual(p.tips().map((t) => t.textContent), [], 'redrawing the log without … takes its tip away');
   } finally { p.restore(); }
 });
