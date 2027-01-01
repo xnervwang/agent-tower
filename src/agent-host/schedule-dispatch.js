@@ -28,8 +28,10 @@
  *   2. Has the conversation open in the host, opened with the task's engine alone (host.js open() `engine`), so that an
  *      id the router would give another engine, its default among them, is not opened (open-failed): one temporary
  *      with its tab closed and its deletion counting down (closed-temps.js) is gone (skipped, target-gone, which pauses
- *      a task that sends a prompt and gives up a command's results), and one archived in a window's session list is
- *      opened and sent to as any other; one another process
+ *      a task that sends a prompt and gives up a command's results), and so is one its agent says it has no
+ *      conversation of as it is opened (the error's `absent`, src/engines/contract.js: Claude Code and Antigravity by
+ *      where they keep their conversations, Codex by its app-server's answer, OpenCode by its whole list), whatever the
+ *      session table could tell of it; one archived in a window's session list is opened and sent to as any other; one another process
  *      has open (a terminal, Claude Code's own panel) is skipped, target-busy-elsewhere; with no engines it is failed,
  *      engines-not-loaded.
  *   3. Waits while a turn runs, and SETTLE_MS more once it ends, as a wake-up does (src/engines/codex/wakeup.js); one
@@ -195,6 +197,11 @@ function create(opts = {}) {
     if (rec) return rec;
     try { await api.open(t.sessionId, { engine: t.engine }); } catch (e) {
       const code = e && e.code;
+      /* Its agent has no conversation of that id (src/engines/contract.js `absent`). */
+      if (e && e.absent === true) {
+        say(`the conversation ${t.key} is gone: ${said(e)}`);
+        return out('skipped', `target-gone: ${registry.labelOf(String(t.engine || '')) || 'its agent'} has no such conversation`);
+      }
       if (code === 'elsewhere') return out('skipped', `target-busy-elsewhere: ${said(e)}`);
       if (code === 'notConfigured') return out('failed', 'engines-not-loaded: the conversation host has no engines loaded');
       return out('failed', `open-failed: ${said(e)}`);

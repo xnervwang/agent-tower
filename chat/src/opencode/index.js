@@ -2410,8 +2410,10 @@ function createOpenCode(opts = {}) {
     return out.slice(0, limit);
   }
 
+  /* Session `id` as session/list gives it; null once the whole list was read without it, undefined when it was not (an
+     OpenCode that lists none, or more pages than are read). */
   async function findSession(p, id, cwd) {
-    if (!sessionCaps(p).list) return null;
+    if (!sessionCaps(p).list) return undefined;
     let cursor;
     for (let i = 0; i < 20; i++) {
       const params = {};
@@ -2423,7 +2425,7 @@ function createOpenCode(opts = {}) {
       cursor = r && r.nextCursor;
       if (!cursor) return null;
     }
-    return null;
+    return undefined;
   }
 
   const opening = new Map();
@@ -2480,7 +2482,8 @@ function createOpenCode(opts = {}) {
     let title = '';
     if (!dir) {
       const s = await findSession(p, id);
-      if (!s) throw new server.OpenCodeError('noConversation', `OpenCode has no conversation ${id}`);
+      /* `absent` once OpenCode's whole list was read without it (src/engines/contract.js). */
+      if (!s) throw Object.assign(new server.OpenCodeError('noConversation', `OpenCode has no conversation ${id}`), s === null ? { absent: true } : {});
       dir = s.cwd;
       title = mapper.normalizeTitle(s.title);
     }
