@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -390,6 +390,17 @@ function createSessionIndex(deps) {
     },
     service,
     stamp,
+    /* Interrupts the turn the background service runs in session `id`, as its terminal interface's Escape does (the
+       service's session.interrupt, which stops only a turn that process runs); resolves to whether one was running.
+       With no service running there is no such turn: a private server runs none. */
+    async interrupt(id) {
+      if (await store()) return false;
+      const svc = await service();
+      if (!svc) return false;
+      const v = await fromService(svc, `/api/session/${encodeURIComponent(id)}/interrupt`, { method: 'POST' });
+      const d = v && typeof v === 'object' && v.data && typeof v.data === 'object' ? v.data : v;
+      return !!d && d.interrupted === true;
+    },
     /* Marks the turn of `id` that ended at `idle` as seen. */
     async view(id, idle) {
       const own = await store();

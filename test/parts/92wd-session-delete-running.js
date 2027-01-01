@@ -216,6 +216,30 @@ module.exports = async ({ eq, tmp, root }) => {
     l2.dispose();
   }
 
+  /* ── A turn OpenCode's background service runs, no tab of it anywhere: not `live`, its source marks it stoppable ── */
+  {
+    const t = setup();
+    const oc = source('opencode', 'OpenCode', [conv('ses_svc', { title: 'Runs in the service', activity: 'working', running: true, stoppable: true,
+      hover: ['A turn runs in OpenCode\'s background service'] })]);
+    t.entries.push({ id: 'opencode', source: oc });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    t.control.answer('Delete “Runs in the service”?', 'Stop and Delete');
+    await list.act('delete', [key('opencode', 'ses_svc')]);
+    eq([t.asked, oc.calls], [
+      [['Delete “Runs in the service”?', `${DETAIL_ONE('OpenCode')}\n\n${STOPS_ONE}`, ['Stop and Delete']]],
+      [['stop', ['ses_svc'], { discardHeld: true }], ['delete', ['ses_svc']]]],
+    'one confirmation, then its source stops it and deletes it');
+    list.dispose();
+    const t2 = setup();
+    const oc2 = source('opencode', 'OpenCode', [conv('ses_svc', { title: 'Runs in the service', activity: 'working', running: true, stoppable: true })]);
+    t2.entries.push({ id: 'opencode', source: oc2 });
+    const l2 = L.createSessionList(t2.host, { now, since: now0 - 300 * DAY });
+    await l2.refresh();
+    eq(rowOf(l2, key('opencode', 'ses_svc')).ctx.stoppable, true, 'its menu has Stop...');
+    l2.dispose();
+  }
+
   /* ── An agent that stops nothing, and work that has left its agent's program ── */
   {
     const t = setup();

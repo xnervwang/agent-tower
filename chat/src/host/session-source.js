@@ -43,7 +43,9 @@
  *              own, and on one the conversation host runs with no window showing it while its turn runs or waits, or
  *              its background work runs there, which opens here with no page first (engine-source.js does the same):
  *              what src/host/conversation-stop.js stops for OpenCode. OpenCode's program, which other conversations
- *              share, goes on.
+ *              share, goes on. A turn OpenCode's background service runs for another client (its web or desktop
+ *              client, or a terminal interface whose tab has closed) is listed as running, and Stop... has the service
+ *              interrupt it, as that client's own stop does.
  */
 
 const fs = require('fs');
@@ -63,6 +65,14 @@ const FEATURES = Object.freeze(['sessions', 'sessionImport', 'sessionSeen', 'ses
 const DB_POLL_MS = 3000;
 /* The place a row the conversation host keeps open is open in (rowOf), as engine-source.js BACKGROUND_PLACE reads it. */
 const HOST_PLACE = 'the Agent Tower background process';
+/* A row's hover line while OpenCode's background service runs a turn of it for none of the places it lists, and what
+   Stop... says interrupting that turn stops and leaves running. */
+const SERVICE_LINE = "A turn runs in OpenCode's background service";
+const SERVICE_PLAN = Object.freeze({ stops: ["its turn in OpenCode's background service"],
+  keeps: ["OpenCode's background service, which runs the turns of OpenCode's other clients too"], held: [], kept: '' });
+/* How long after a Stop... interrupted such a turn the listings read the service again each time, until it no longer
+   runs it: the rows otherwise take it in only at the next scan (SCAN_MS). */
+const INTERRUPT_READ_MS = 30000;
 /* Where a session action's `args` from Agent Tower has a supervisor's conversation open: { background }, a tab behind
    the one in front; { unshown }, no tab; {} as the user opens it. */
 const placeOf = (args) => (args && args.unshown === true ? { unshown: true } : args && args.background === true ? { background: true } : {});
@@ -502,6 +512,13 @@ function createSessionSource(deps) {
   /* Whether a row not open here offers Stop...: the host runs it with no window showing it, and its turn runs or waits
      there, or its background work runs. */
   const stoppableThere = (id, host) => !!host && ['working', 'waiting', 'background'].includes(host.activity) && opensUnshown(id);
+  /* Whether OpenCode's background service runs a turn of record `r` for a client that none of its `places` is (its web
+     or desktop client, or a terminal interface whose tab has closed), as reading `at` says: its row runs that turn, and
+     Stop... interrupts it there (stopInService()), as that client's own stop does. */
+  const inService = (r, places, at = reading) => !!r && r.busy === true && at.active.has(r.id) && !places.length && typeof deps.index.interrupt === 'function';
+  /* The conversations whose turn the service was asked to interrupt, id -> when: each listing reads the service again
+     until it no longer runs them, for at most INTERRUPT_READ_MS. */
+  const interrupted = new Map();
   function rowOf(r, known, far, trees, branches, locked, hosted) {
     const here = deps.manager.has(r.id) ? deps.manager.snapshot(r.id) : null;
     const away = far.get(r.id);
@@ -547,10 +564,14 @@ function createSessionSource(deps) {
     } else if (places.some((p) => p.running)) {
       row.activity = 'working';
       row.running = true;
+    } else if (!state && inService(r, places)) {
+      row.activity = 'working';
+      row.running = true;
     } else {
       row.activity = 'stopped';
       row.running = false;
     }
+    const service = !state && !places.length && row.running;
     if (places.length) row.elsewhere = places;
     if (host && host.kept) row.live = true;
     /* The conversation host holding it while this window has no page of it open is named as Claude Code's and Codex's
@@ -569,13 +590,13 @@ function createSessionSource(deps) {
     }
     const processes = (here ? 1 : 0) + (locked && !locked.has(r.id) ? 0 : deps.holder(r.id) ? 1 : 0) + places.length;
     if (processes > 1) row.processes = processes;
-    const hover = backgroundLines(here && here.background);
+    const hover = [...backgroundLines(here && here.background), ...(service ? [SERVICE_LINE] : [])];
     if (hover.length) row.hover = hover;
     /* Its backgroundCount, as engine-source.js toSession sets it. */
     const work = backgroundCount(here);
     if (work) row.backgroundCount = work;
     if (deps.canFork && deps.canFork(r.id) && !r.parentId) row.actions = ['fork'];
-    if (here ? stoppableHere(r.id, here) : stoppableThere(r.id, host)) row.stoppable = true;
+    if (here ? stoppableHere(r.id, here) : stoppableThere(r.id, host) || service) row.stoppable = true;
     let steward = false;
     try { steward = typeof deps.steward === 'function' && deps.steward(r.id) === true; } catch (_) { steward = false; }
     if (steward) row.steward = true;
@@ -588,6 +609,11 @@ function createSessionSource(deps) {
     const mark = (what) => { took.push([what, now()]); };
     startWatching();
     if (!reading.at) { await rescan().catch(() => {}); mark('looking for OpenCode elsewhere'); }
+    /* A turn Stop... interrupted in the background service leaves the rows as soon as the service no longer runs it. */
+    if (interrupted.size) {
+      await rescan().catch(() => {});
+      for (const [id, at] of [...interrupted]) if (!reading.active.has(id) || now() - at > INTERRUPT_READ_MS) interrupted.delete(id);
+    }
     const { dirs, trees } = await scope(folders);
     mark('the worktrees');
     let records;
@@ -682,8 +708,31 @@ function createSessionSource(deps) {
       if (held) held.openIn = places[0].label;
       return `it is in use elsewhere (${places[0].label}); close it there first`;
     }
-    if (r.busy && fresh.active.has(id)) return 'it is running a turn';
+    if (r.busy && fresh.active.has(id)) return "it is running a turn in OpenCode's background service";
     return '';
+  }
+
+  /* Whether OpenCode's background service runs a turn of `id` now for none of the places it is open in, read afresh. */
+  async function serviceTurn(id) {
+    if (typeof deps.index.interrupt !== 'function') return false;
+    const r = typeof deps.index.find === 'function' ? await deps.index.find(id) : (await deps.index.all({ fresh: true })).find((x) => x.id === id);
+    if (!r) return false;
+    const fresh = await rescan().catch(() => reading);
+    return inService(r, deps.elsewhere.placesOf(r, fresh), fresh);
+  }
+  /* Stop... on such a turn: the service interrupts it (session-index.js interrupt()), as the terminal interface's Escape
+     does. What it left running outside OpenCode goes on, and no message waits here to go in. */
+  async function stopInService(id) {
+    log(`stopping ${id} from the session list: interrupting its turn in OpenCode's background service`);
+    try { await deps.index.interrupt(id); } catch (e) {
+      const why = `OpenCode's background service did not interrupt it: ${String((e && e.message) || e).slice(0, 200)}`;
+      log(`stopping ${id}: ${why}`);
+      return { sessionId: id, outcome: 'failed', reason: why };
+    }
+    interrupted.set(id, now());
+    own = true;
+    await rescan().catch(() => {});
+    return { sessionId: id, outcome: 'done', reason: '' };
   }
 
   const canTemporary = () => {
@@ -767,8 +816,10 @@ function createSessionSource(deps) {
       }
       /* Stop... once the user confirmed it (docs/protocol.md): the messages that wait to go in are dropped with
          `discardHeld`, and kept otherwise, to run once the turn has stopped. One the conversation host runs with no
-         window showing it opens here with no page first (loaded()). */
+         window showing it opens here with no page first (loaded()); a turn OpenCode's background service runs for
+         another client is interrupted there (stopInService()). */
       case 'stop': {
+        if (!deps.manager.has(id) && (await serviceTurn(id))) return stopInService(id);
         if (!(await loaded(id))) return { sessionId: id, outcome: 'refused', reason: 'Not stopped: it is not open in this window.' };
         const discard = !!args && args.discardHeld === true;
         log(`stopping ${id} from the session list${discard ? ', discarding the messages that wait to go in' : ''}`);
@@ -854,10 +905,15 @@ function createSessionSource(deps) {
 
     /* What Stop... stops and leaves running in each conversation open here, and the messages that wait to go in, for its
        confirmation (docs/protocol.md describeStop). One the conversation host runs with no window showing it opens here
-       with no page first, as the 'stop' action opens it; one that cannot be opened here is left out. */
+       with no page first, as the 'stop' action opens it; a turn OpenCode's background service runs for another client
+       is said as the one that stops; one that cannot be opened here is left out. */
     async describeStop(sessionIds) {
       const out = [];
       for (const id of (Array.isArray(sessionIds) ? sessionIds : []).map(String).slice(0, 20)) {
+        if (!deps.manager.has(id) && (await serviceTurn(id).catch(() => false))) {
+          out.push({ sessionId: id, stops: [...SERVICE_PLAN.stops], keeps: [...SERVICE_PLAN.keeps], held: [], kept: '' });
+          continue;
+        }
         const conv = (await loaded(id)) ? convOf(id) : null;
         if (!conversationStop.canStop('opencode', conv)) continue;
         try { out.push({ sessionId: id, ...(await conversationStop.planOf({ engine: 'opencode', conv, snap: deps.manager.snapshot(id) })) }); } catch (e) {

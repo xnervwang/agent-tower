@@ -124,3 +124,31 @@ test('Claude Code: the same through the engine source', async (t) => {
   assert.deepEqual((await claude.runSessionAction('delete', [CC], {})).results, [{ sessionId: CC, outcome: 'done', reason: '' }]);
   assert.deepEqual(w.calls, [['openUnshown', CC], ['letGo', CC], ['deleteSession', CC]], 'stopped, it is let go of here, then deleted');
 });
+
+test('OpenCode: a turn its background service runs, with no tab of it anywhere: Stop... interrupts it there, and Delete... once it stopped', async () => {
+  const SVC = 'ses_0runsInTheService0000';
+  let active = new Set([SVC]);
+  const calls = [];
+  const records = [{ id: SVC, title: 'Runs in the service', cwd: '/w', parentId: '', createdAt: 100, lastActiveAt: 300, lastReplyAt: 300, viewedAt: 0, archivedAt: 0, busy: true }];
+  const source = createSessionSource({
+    index: { list: async () => records, all: async () => records, find: async (x) => records.find((r) => r.id === x) || null, stamp: async () => 's1', invalidate: () => {},
+      interrupt: async (x) => { calls.push(['interrupt', x]); const was = active.has(x); active = new Set([...active].filter((y) => y !== x)); return was; } },
+    elsewhere: { scan: async () => ({ at: 1, procs: [], tabs: new Map(), active: new Set(active) }), placesOf: () => [], kindOf: () => 'user', noteRuns: () => ({}) },
+    manager: { has: () => false, snapshot: () => null, get: () => null, ids: () => [], unshown: () => false, letGo: () => false },
+    hosted: async () => [], goesOn: () => true, hostUnshown: () => false, openUnshown: async (x) => { calls.push(['openUnshown', x]); },
+    ours: () => false, holder: () => null, otherWindows: async () => [], open: async () => true, create: async () => '', canRename: () => true, rename: async () => {},
+    remove: async (x) => { calls.push(['remove', x]); }, canFork: () => false, fork: async () => {}, platform: 'linux', commands: {},
+    setInterval: () => 0, clearInterval: () => {},
+  });
+  const [row] = (await source.listSessions({ folders: ['/w'] })).sessions;
+  assert.deepEqual([row.activity, row.running, row.stoppable, row.elsewhere, row.hover],
+    ['working', true, true, undefined, ['A turn runs in OpenCode\'s background service']], 'its row runs a turn, says where, and offers Stop...');
+  assert.deepEqual(await source.describeStop([SVC]), [{ sessionId: SVC, stops: ['its turn in OpenCode\'s background service'],
+    keeps: ['OpenCode\'s background service, which runs the turns of OpenCode\'s other clients too'], held: [], kept: '' }], 'what stopping it stops, with nothing opened here');
+  assert.deepEqual((await source.runSessionAction('stop', [SVC], { discardHeld: true })).results, [{ sessionId: SVC, outcome: 'done', reason: '' }]);
+  assert.deepEqual(calls, [['interrupt', SVC]], 'the service interrupts it, as its terminal interface does; it is not opened here');
+  const [after] = (await source.listSessions({ folders: ['/w'] })).sessions;
+  assert.deepEqual([after.activity, after.stoppable], ['stopped', undefined], 'once interrupted its row no longer runs');
+  assert.deepEqual((await source.runSessionAction('delete', [SVC], {})).results, [{ sessionId: SVC, outcome: 'done' }]);
+  assert.deepEqual(calls, [['interrupt', SVC], ['remove', SVC]], 'then it is deleted');
+});

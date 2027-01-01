@@ -146,7 +146,7 @@ Before anything stops, the `Stop "<title>"?` dialog lists work under `This stops
 |---|---|
 | Claude Code | The turn, background commands, Monitors and background sub-agents stop, then the `claude` process stops. The dialog shows its process ID. If the conversation follows a `claude` process an earlier Agent Tower background process left running, that process stops instead. |
 | Codex | The turn, the background commands it and its sub-agents run, and its sub-agents' turns stop. Other Codex conversations share the app-server, so it keeps running. |
-| OpenCode | The turn stops, as do commands it moved to the background (Linux only) and sub-agents OpenCode can stop individually. Other conversations share OpenCode's program, so it keeps running. |
+| OpenCode | The turn stops, as do commands it moved to the background (Linux only) and sub-agents OpenCode can stop individually. Other conversations share OpenCode's program, so it keeps running. **Stop...** also appears when OpenCode's own background service runs a turn for another of its clients, such as its web client, and no tab, terminal or window has the conversation open; the service then interrupts that turn, as that client's own stop does. |
 | Antigravity | The turn stops. Other Antigravity conversations share `agy`, so it keeps running. |
 
 Work started outside the agent's program keeps running: commands detached with `nohup` or `setsid`, `claude -p` workers and `claude --bg` sessions. Each has its own **Stop** on its card in the conversation's [Agent map](chat.md#agent-map).
