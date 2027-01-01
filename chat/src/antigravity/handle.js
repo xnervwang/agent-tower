@@ -38,7 +38,8 @@
  *              start reads those of where it is made, and the log does not say whose they are); now() and log(line);
  *              typedByUser(text), whether a message counts as the user's for lastUserAt (each does when not given);
  *              ownsSaved(id), whether the agent keeps a conversation of that id where owns() can see it without
- *              asking the agent (none when not given); and turnOver(id), told when a turn of conversation `id` is over
+ *              asking the agent (none when not given; null when that place could not be read); and turnOver(id), told
+ *              when a turn of conversation `id` is over
  *
  * In the conversation host each window has its own channels and environment, and one process runs the conversations of
  * every window. A start made for a conversation reads those of its window (hooks.inConversation): for its message, for
@@ -1440,6 +1441,13 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       if (!SESSION_ID.test(s)) return false;
       if (handles.has(s) || known.has(s)) return true;
       return !!(await ownsSaved(s));
+    },
+    /* Whether the agent is known to have no conversation `id`: none open, listed or made here, and hooks.ownsSaved()
+       read its place and found none. Without ownsSaved, or with its place unreadable, that cannot be told. */
+    async absent(id) {
+      const s = String(id || '');
+      if (!SESSION_ID.test(s) || handles.has(s) || known.has(s) || typeof hooks.ownsSaved !== 'function') return false;
+      return (await ownsSaved(s)) === false;
     },
 
     /* Before conversation `id` is deleted outside ACP: rejects with an EngineError 'elsewhere' while it is open here, and

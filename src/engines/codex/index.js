@@ -2089,6 +2089,12 @@ function createEngine(ctx = {}) {
           return again();
         });
       } catch (e) {
+        /* No record of it where every channel keeps its conversations: Codex has none of that id (contract.js
+           `absent`). A channel of another CODEX_HOME may keep it, and then that cannot be told. */
+        if (!kept && NO_RECORD.test(String((e && e.message) || '')) && e && typeof e === 'object') {
+          const home = homeOfChannel(channel);
+          if (channelsOf().every((c) => homeOfChannel(c) === home)) { try { e.absent = true; } catch (_) { /* a frozen error stays as it is */ } }
+        }
         if (!kept || !NO_RECORD.test(String((e && e.message) || ''))) throw e;
         unsent.drop(id);
         throw Object.assign(new EngineError('notKept', 'Codex keeps a conversation only once its first message is sent, and this one had none'), { engine: ID, temporary: kept.temporary });
