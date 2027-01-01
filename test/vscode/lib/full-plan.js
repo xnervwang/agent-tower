@@ -40,6 +40,14 @@
  * configuration on a tie) takes the first segment left in the queue that its class can run, and a slot whose class can
  * run none of those left takes no more. On a slot a segment takes its time times the class's speed, and the class's
  * overhead; a slot is free first after its class's boot time.
+ * A class that runs `together` is one whose every slot runs all its segments in one job (one machine that runs the
+ * runner once with their steps joined, and the restricted run after it): a slot of it takes segments of one group
+ * (GROUPS) only, pays the class's overhead once, and a segment that joins a run of its own kind already on the slot
+ * does not count again the time a run spends before its first step and on the base step, or outside the core window
+ * test's steps (the segment's `fixed`); a segment with options of its own (--restricted, --look) is a run of its own.
+ * How many of such a class's slots go to each group is chosen (splitOf()): given one at a time, each to the group that
+ * leaves the queue best, the fewest that end it as early as the most that still make it better. The steps runs left to
+ * be run alone (rerunPlan()) are each a job of their own, on such a class's slots as on any other's.
  */
 const fs = require('fs');
 const path = require('path');
@@ -93,6 +101,10 @@ const BUILD_ID = ['claude-node-upgrade', 'host-mix', 'host-handover', 'host-hand
 /* The kinds of segment, and the tags a segment can have; a class of machine names those it cannot run in `cannot`. */
 const KINDS = ['chat', 'corpus', 'restricted', 'core', 'look'];
 const TAGS = ['build-id'];
+/* The group of each kind of segment, for a class that runs `together`: the segments of one slot of it share one job,
+   so they are of one group. A corpus run gives each of its steps the corpus for its home, the core window test is
+   another runner, and a look run runs it with --look; the restricted run goes after a chat run in the job. */
+const GROUPS = { chat: 'chat', restricted: 'chat', corpus: 'corpus', core: 'core', look: 'look' };
 /* The backend the chat window test runs on in a whole run. */
 const BACKEND = 'fake';
 
@@ -124,10 +136,11 @@ function acceptance(all = ccCompare.STEPS) {
 
 /**
  * The classes of machine of `config` for `os`: the configuration is { classes: [...] }, or one such by system,
- * { linux: { classes }, win32: …, darwin: … }. A class is { name, slots, speed, overhead, boot, cannot }: its number of
- * slots (segments it runs at once), the factor of a segment's time on it, the seconds each segment adds (copying the
- * tree, installing, fetching results), the seconds before its first segment can start, and the kinds of segment and
- * tags it cannot run. With no configuration, one slot that runs anything.
+ * { linux: { classes }, win32: …, darwin: … }. A class is { name, slots, speed, overhead, boot, cannot, together }: its
+ * number of slots (segments it runs at once), the factor of a segment's time on it, the seconds each segment adds
+ * (copying the tree, installing, fetching results), the seconds before its first segment can start, the kinds of
+ * segment and tags it cannot run, and whether each slot runs all its segments in one job (simulate(); its overhead is
+ * then the job's). With no configuration, one slot that runs anything.
  */
 function classesOf(config, os) {
   const raw = config && (Array.isArray(config.classes) ? config.classes : config[os] && config[os].classes);
@@ -142,8 +155,9 @@ function classesOf(config, os) {
     const num = (k, d, ok) => { const v = c[k] === undefined ? d : c[k]; if (typeof v !== 'number' || !Number.isFinite(v) || !ok(v)) bad(`(${c.name}) has ${k} ${JSON.stringify(c[k])}`); return v; };
     const cannot = c.cannot === undefined ? [] : c.cannot;
     if (!Array.isArray(cannot) || cannot.some((k) => !KINDS.includes(k) && !TAGS.includes(k))) bad(`(${c.name}) has cannot ${JSON.stringify(c.cannot)}: it takes ${[...KINDS, ...TAGS].join(', ')}`);
+    if (c.together !== undefined && typeof c.together !== 'boolean') bad(`(${c.name}) has together ${JSON.stringify(c.together)}: it takes true or false`);
     return { name: c.name, slots: num('slots', 1, (v) => Number.isInteger(v) && v > 0), speed: num('speed', 1, (v) => v > 0),
-      overhead: num('overhead', 0, (v) => v >= 0), boot: num('boot', 0, (v) => v >= 0), cannot: [...cannot] };
+      overhead: num('overhead', 0, (v) => v >= 0), boot: num('boot', 0, (v) => v >= 0), cannot: [...cannot], together: c.together === true };
   });
 }
 
@@ -272,7 +286,7 @@ function chatSegments({ names, needs, est, base, corpusBase = base, limit, corpu
   const fits = (seg, it, cap) => !apart(seg, it) && seg.steps.length + it.steps.length <= most && seg.seconds + it.seconds <= cap;
   const fullest = (list, it, cap) => list.reduce((best, s) => (fits(s, it, cap) && (!best || s.seconds > best.seconds) ? s : best), null);
   const put = (seg, it) => { seg.steps.push(...it.steps); seg.seconds += it.seconds; for (const t of it.tags) if (!seg.tags.includes(t)) seg.tags.push(t); };
-  const open = (list, kind, it) => { const seg = { kind, steps: [], seconds: kind === 'corpus' ? corpusBase : base, tags: [] }; list.push(seg); put(seg, it); };
+  const open = (list, kind, it) => { const fixed = kind === 'corpus' ? corpusBase : base; const seg = { kind, steps: [], seconds: fixed, fixed, tags: [] }; list.push(seg); put(seg, it); };
   const corpusSegs = [], chatSegs = [];
   for (const it of longestFirst(items.filter((x) => x.kind === 'maker'))) {
     const seg = fullest(corpusSegs, it, corpusLimit);
@@ -294,15 +308,15 @@ function chatSegments({ names, needs, est, base, corpusBase = base, limit, corpu
 function coreSegments({ how, t, est, outside, limit, most }) {
   if (how === 'none') return [];
   const total = t.names.reduce((s, n) => s + est[n].seconds, 0);
-  if (how === 'whole') return [{ kind: 'core', steps: [...t.names], seconds: total + outside, tags: [], whole: true }];
+  if (how === 'whole') return [{ kind: 'core', steps: [...t.names], seconds: total + outside, fixed: outside, tags: [], whole: true }];
   const items = t.names.map((id, order) => ({ id, order, seconds: est[id].seconds, needs: t.needs[id] || [] }));
   for (let n = 1; n <= items.length; n++) {
     const shards = common.pack(items, n);
     if (common.longest(shards) + outside <= limit && shards.every((s) => s.ids.length <= most)) {
-      return shards.filter((s) => s.ids.length).map((s) => ({ kind: 'core', steps: s.ids, seconds: s.seconds + outside, tags: [] }));
+      return shards.filter((s) => s.ids.length).map((s) => ({ kind: 'core', steps: s.ids, seconds: s.seconds + outside, fixed: outside, tags: [] }));
     }
   }
-  return items.map((x) => ({ kind: 'core', steps: [x.id], seconds: x.seconds + outside, tags: [] }));
+  return items.map((x) => ({ kind: 'core', steps: [x.id], seconds: x.seconds + outside, fixed: outside, tags: [] }));
 }
 
 /* Names the segments: chat-01, corpus-01, core or core-01, look, and the run's own name; within a kind from the
@@ -320,7 +334,7 @@ function named(segs, classes, order) {
       const pattern = s.whole || s.run ? '' : common.exact(s.steps);
       const args = s.run ? [`--${s.run}`] : kind === 'look' ? ['--look'] : [];
       const env = pattern ? { [runner === 'core' ? 'AGENT_TOWER_UI_STEPS' : 'AGENT_TOWER_CHAT_UI_STEPS']: pattern } : {};
-      out.push({ name, kind, runner, steps: s.steps, pattern, args, env, seconds: Math.round(s.seconds * 10) / 10, tags: s.tags,
+      out.push({ name, kind, runner, steps: s.steps, pattern, args, env, seconds: Math.round(s.seconds * 10) / 10, fixed: Math.round((s.fixed || 0) * 10) / 10, tags: s.tags,
         classes: classes.filter((c) => runs(c, s)).map((c) => c.name) });
     });
   }
@@ -329,31 +343,89 @@ function named(segs, classes, order) {
 
 /* ── the queue ── */
 
-/** The segments `segs`, longest first, handed out over the slots of `classes` as each slot is free: { slots, end, slowest,
-    slotSeconds, busySeconds, unplaced }. */
-function simulate(segs, classes) {
-  const slots = classes.flatMap((c) => Array.from({ length: c.slots }, (_, k) => ({ name: `${c.name}-${k + 1}`, cls: c, free: c.boot, segments: [], done: false })));
+/* The queue of `segs` over the slots of `classes`, a class that runs `together` with its slots given to the groups as
+   `split` says ({ class: { group: slots } }; a slot given to none takes nothing). With `alone` such a class's slots
+   are as any other's: each segment is a job of its own. */
+function queueOf(segs, classes, split, alone) {
+  const slots = [];
+  for (const c of classes) {
+    const groups = c.together && !alone ? Object.keys(split[c.name]).flatMap((g) => Array(split[c.name][g]).fill(g)) : [];
+    for (let k = 0; k < c.slots; k++) {
+      slots.push({ name: `${c.name}-${k + 1}`, cls: c, group: c.together && !alone ? groups[k] || null : undefined, free: c.boot, segments: [], kinds: [], done: false });
+    }
+  }
+  const takes = (slot, s) => runs(slot.cls, s) && (slot.group === undefined || slot.group === GROUPS[s.kind]);
   const left = [...segs];
   for (;;) {
     const open = slots.filter((x) => !x.done);
     if (!left.length || !open.length) break;
     const slot = open.reduce((best, x) => (x.free < best.free ? x : best));
-    const i = left.findIndex((s) => runs(slot.cls, s));
+    const i = left.findIndex((s) => takes(slot, s));
     if (i < 0) { slot.done = true; continue; }
     const [s] = left.splice(i, 1);
-    const took = s.seconds * slot.cls.speed + slot.cls.overhead;
+    /* A segment of a job already on the slot: the class's overhead is paid, and one with no options of its own joins
+       the run of its kind when the job has one. */
+    const joins = slot.group !== undefined && slot.segments.length > 0;
+    const plain = !(s.args && s.args.length);
+    const shared = joins && plain && slot.kinds.includes(s.kind) ? s.fixed || 0 : 0;
+    const took = (s.seconds - shared) * slot.cls.speed + (joins ? 0 : slot.cls.overhead);
     slot.segments.push({ name: s.name, start: Math.round(slot.free * 10) / 10, end: Math.round((slot.free + took) * 10) / 10 });
+    if (plain) slot.kinds.push(s.kind);
     slot.free += took;
   }
   const unplaced = left.map((s) => s.name);
   const used = slots.filter((x) => x.segments.length);
-  const out = slots.map((x) => ({ name: x.name, class: x.cls.name, segments: x.segments,
+  const out = slots.map((x) => ({ name: x.name, class: x.cls.name, ...(x.group === undefined ? {} : { group: x.group }), segments: x.segments,
     end: x.segments.length ? x.segments[x.segments.length - 1].end : 0,
     busy: Math.round(x.segments.reduce((t, s) => t + s.end - s.start, 0) * 10) / 10 }));
   const slowest = out.reduce((best, x) => (x.end > best.end ? x : best), out[0] || { end: 0, name: '', segments: [] });
   return { slots: out, end: slowest.end, slowest: { slot: slowest.name, segments: slowest.segments.map((s) => s.name) },
     slotSeconds: Math.round(used.reduce((t, x) => t + x.free, 0) * 10) / 10,
     busySeconds: Math.round(out.reduce((t, x) => t + x.busy, 0) * 10) / 10, unplaced };
+}
+
+/*
+ * How many slots of each class of `classes` that runs `together` go to each group, for the queue of `segs`:
+ * { class: { group: slots } }, the groups in the order of GROUPS. A queue is better than another when fewer segments
+ * are left to no slot, then when the ends of its slots, from the latest down and compared one by one, are earlier.
+ * From no slot given, one slot at a time goes to the group, of a class with a slot still to give, that leaves the queue
+ * best (the first class and group on a tie), while one leaves it better; then one slot at a time is taken back, the
+ * one whose going leaves it best, while the queue still leaves as few segments to no slot and ends as early: the
+ * slots it takes back only made slots end earlier that do not end last. The slots not given take nothing, and the
+ * queue says so.
+ */
+function splitOf(segs, classes) {
+  const order = [...new Set(Object.values(GROUPS))];
+  const mine = classes.filter((c) => c.together);
+  let split = Object.fromEntries(mine.map((c) => [c.name,
+    Object.fromEntries(order.filter((g) => segs.some((s) => GROUPS[s.kind] === g && runs(c, s))).map((g) => [g, 0]))]));
+  const score = (sp) => { const q = queueOf(segs, classes, sp, false); return [q.unplaced.length, ...q.slots.map((x) => x.end).sort((a, b) => b - a)]; };
+  const better = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const x = a[i] || 0, y = b[i] || 0; if (x !== y) return x < y; } return false; };
+  const moved = (sp, c, g, by) => ({ ...sp, [c]: { ...sp[c], [g]: sp[c][g] + by } });
+  const given = (sp, c) => Object.values(sp[c.name]).reduce((t, n) => t + n, 0);
+  /* The best of the splits `next` gives from the current one that `ok` takes, or null for none. */
+  const step = (next, ok) => {
+    let pick = null;
+    for (const sp of next()) { const s = score(sp); if (ok(s) && (!pick || better(s, pick.score))) pick = { split: sp, score: s }; }
+    return pick;
+  };
+  let now = score(split);
+  const add = () => mine.filter((c) => given(split, c) < c.slots).flatMap((c) => Object.keys(split[c.name]).map((g) => moved(split, c.name, g, 1)));
+  for (let p = step(add, (s) => better(s, now)); p; p = step(add, (s) => better(s, now))) ({ split, score: now } = p);
+  const kept = (s) => s[0] === now[0] && s[1] === now[1];
+  const back = () => mine.flatMap((c) => Object.keys(split[c.name]).filter((g) => split[c.name][g] > 0).map((g) => moved(split, c.name, g, -1)));
+  for (let p = step(back, kept); p; p = step(back, kept)) ({ split } = p);
+  return split;
+}
+
+/** The segments `segs`, longest first, handed out over the slots of `classes` as each slot is free: { slots, end, slowest,
+    slotSeconds, busySeconds, unplaced, split }. The slots of a class that runs `together` are given to the groups by
+    splitOf() (`split`), and each says its `group`; with `alone` (the steps runs left to be run alone) they are as any
+    other's. */
+function simulate(segs, classes, { alone = false } = {}) {
+  if (alone || !classes.some((c) => c.together)) return queueOf(segs, classes, {}, alone);
+  const split = splitOf(segs, classes);
+  return { ...queueOf(segs, classes, split, false), split };
 }
 
 /* ── the plan ── */
@@ -397,13 +469,13 @@ function plan({ os, paths = [], config = null, limit, corpusLimit = CORPUS_LIMIT
   const segs = [
     ...chatSegments({ names, needs, est: chatEst.estimates, base: base + before.chat.seconds, corpusBase: base + before.corpus.seconds,
       limit: opts.limit * 60, corpusLimit: opts.corpusLimit * 60, most: opts.most, split }),
-    ...opts.runs.map((r) => ({ kind: r === 'restricted' ? 'restricted' : 'chat', name: r, run: r, steps: [r], seconds: chatEst.estimates[r].seconds + before[r].seconds, tags: [] })),
+    ...opts.runs.map((r) => ({ kind: r === 'restricted' ? 'restricted' : 'chat', name: r, run: r, steps: [r], seconds: chatEst.estimates[r].seconds + before[r].seconds, fixed: before[r].seconds, tags: [] })),
     ...coreSegments({ how: opts.core, t: coreTable, est: coreEst.estimates, outside: outside.seconds, limit: opts.limit * 60, most: opts.most }),
   ];
   if (opts.look) {
     const lookEst = estimate(coreTable.names, Object.fromEntries(SYSTEMS.map((s) => [s, Object.keys(coreTimes.look[s]).length ? coreTimes.look[s] : coreTimes.by[s]])), os);
     const lookOutside = outsideOn(Object.fromEntries(SYSTEMS.map((s) => [s, coreTimes.lookOutside[s] !== null ? coreTimes.lookOutside[s] : coreTimes.outside[s]])), os, lookEst.factors);
-    segs.push({ kind: 'look', steps: [...coreTable.names], seconds: coreTable.names.reduce((t, n) => t + lookEst.estimates[n].seconds, 0) + lookOutside.seconds, tags: [], whole: true });
+    segs.push({ kind: 'look', steps: [...coreTable.names], seconds: coreTable.names.reduce((t, n) => t + lookEst.estimates[n].seconds, 0) + lookOutside.seconds, fixed: lookOutside.seconds, tags: [], whole: true });
   }
   const order = new Map([...names, ...coreTable.names].map((n, i) => [n, i]));
   const segments = named(segs, classes, order);
@@ -441,7 +513,8 @@ function aloneKind(runner, step, args) {
  * The plan of the steps that the runs whose results `paths` holds (folders searched for reruns.json, or such files)
  * did not run alone because they take too long alone (the `elsewhere` of an entry of notRerun): a segment each that
  * runs that step alone (`alone`, so that it runs none of its own failed steps alone again), handed out over the classes
- * of `config` for `os` as a plan of a whole run is. A step two runs left, with the same options, is run once.
+ * of `config` for `os` as a plan of a whole run is, each a job of its own, on a class that runs `together` too. A step
+ * two runs left, with the same options, is run once.
  * { kind, os, reruns, classes, segments, queue, read, skipped }: `read` the files read, `skipped` those that could not be.
  */
 function rerunPlan({ os, paths = [], config = null }) {
@@ -468,7 +541,7 @@ function rerunPlan({ os, paths = [], config = null }) {
       env: { [x.runner === 'core' ? 'AGENT_TOWER_UI_STEPS' : 'AGENT_TOWER_CHAT_UI_STEPS']: pattern }, seconds: Math.round(x.seconds * 10) / 10, tags,
       alone: true, from: x.from, classes: classes.filter((c) => runs(c, { kind, tags })).map((c) => c.name) };
   });
-  return { kind: 'agent-tower-full-plan', os, reruns: true, classes, segments, queue: simulate(segments, classes), read, skipped };
+  return { kind: 'agent-tower-full-plan', os, reruns: true, classes, segments, queue: simulate(segments, classes, { alone: true }), read, skipped };
 }
 
 /** The lines that say rerunPlan() `p` for a reader. */
@@ -508,7 +581,13 @@ function text(p) {
   }
   lines.push(`queue: ends at ${minutes(p.queue.end)} on ${p.queue.slowest.slot || 'no slot'} (${p.queue.slowest.segments.join(', ')}); `
     + `slot time ${minutes(p.queue.slotSeconds)}, busy ${minutes(p.queue.busySeconds)}`);
-  for (const s of p.queue.slots) lines.push(`  ${s.name.padEnd(16)} ${minutes(s.end).padStart(9)}  ${s.segments.map((x) => x.name).join(' ') || '-'}`);
+  for (const [c, groups] of Object.entries(p.queue.split || {})) {
+    const given = Object.values(groups).reduce((t, n) => t + n, 0), all = (p.classes.find((x) => x.name === c) || { slots: given }).slots;
+    lines.push(`  ${c} runs each slot's segments as one job: ${Object.entries(groups).map(([g, n]) => `${n} ${g}`).join(', ') || 'none'}${all > given ? `; ${all - given} take nothing` : ''}`);
+  }
+  for (const s of p.queue.slots) {
+    lines.push(`  ${(s.group === undefined ? s.name : `${s.name} ${s.group || '-'}`).padEnd(16)} ${minutes(s.end).padStart(9)}  ${s.segments.map((x) => x.name).join(' ') || '-'}`);
+  }
   if (p.queue.unplaced.length) lines.push(`no class of machine can run: ${p.queue.unplaced.join(', ')}`);
   return lines;
 }
@@ -519,6 +598,6 @@ function readConfig(file) {
   try { return JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')); } catch (e) { throw new Error(`--machines ${file} cannot be read: ${e.message}`); }
 }
 
-module.exports = { SYSTEMS, DEFAULTS, ACCEPTANCE_OS, acceptance, CORPUS_LIMIT, MOST, FACTOR, MIN_COMMON, FLOOR, DEFAULT_STEP, DEFAULT_OUTSIDE, CORPUS_STEPS, BUILD_ID, KINDS, TAGS,
-  classesOf, timesBySystem, ratio, estimate, familiesOf, chatNames, chatSegments, coreSegments, simulate, plan, text, readConfig,
+module.exports = { SYSTEMS, DEFAULTS, ACCEPTANCE_OS, acceptance, CORPUS_LIMIT, MOST, FACTOR, MIN_COMMON, FLOOR, DEFAULT_STEP, DEFAULT_OUTSIDE, CORPUS_STEPS, BUILD_ID, KINDS, TAGS, GROUPS,
+  classesOf, timesBySystem, ratio, estimate, familiesOf, chatNames, chatSegments, coreSegments, simulate, splitOf, plan, text, readConfig,
   RERUNS_FILE, aloneKind, rerunPlan, rerunText };
