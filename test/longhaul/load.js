@@ -7,8 +7,9 @@
  * The load of the long run (test/longhaul/run.js), on stand-ins alone: the stand-in claude program
  * (test/vscode/chat/helper/claude-stand-in.js), the stand-in Codex app-server (test/fake-codex-app-server.js, which keeps
  * its conversations across its app-servers and gives a long one's turns a page at a time, as Codex does, so that a Codex
- * page opened again reads the latest turns first) and the chat's fake OpenCode backend (chat/test/vscode/fake-backend.js). In one window, with agentTower.chat.runInBackground
- * on, the conversations of CONVERSATIONS are opened, each in a tab, and a lead (an OpenCode conversation) is made their
+ * page opened again reads the latest turns first) and the chat's fake OpenCode backend
+ * (chat/test/vscode/fake-backend.js). In one window, with agentTower.chat.runInBackground on, the conversations of
+ * CONVERSATIONS are opened, each in a tab, and a lead (an OpenCode conversation) is made their
  * supervisor in the supervisors' table, as the Supervisor panel writes it. Then, all from one seeded generator
  * (test/corpus/words.js rng), so that one seed gives the same load each night:
  *
