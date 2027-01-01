@@ -9,9 +9,9 @@
  * leaves the secondary side bar shown or closed as a step found it, however the step ends, and checks that it did;
  * widthTo() follows a page that is built again while it lays it out, starts from a share it is given, lays out with a
  * step's own layout and returns the share that produced the width; laidOut() reads the width only once the step's own
- * layout is done. And over the step files of test/vscode/chat/lib/ but Codex's (cx-*): every one that opens a
- * conversation in the side bar leaves the side bar as it found it, and none reads a page's width after a layout as soon
- * as it differs from the width before, as soon as it is near the share the group was given, or after a sleep. Then, on
+ * layout is done. And over the step files of test/vscode/chat/lib/: every one that opens a conversation in the side
+ * bar leaves the side bar as it found it, Codex's (cx-*) too; and none but Codex's reads a page's width after a layout
+ * as soon as it differs from the width before, as soon as it is near the share the group was given, or after a sleep. Then, on
  * a stand-in of the window's chat tabs: however a step ends, ownTabsClosed() (test/vscode/chat/lib/own-tabs.js) closes
  * the chat tabs it opened, found by their ids, leaves the tabs of earlier steps open and puts the
  * editor area back to one group. Last, Codex's step files: every step of test/vscode/chat/run.js that opens a Codex
@@ -99,9 +99,9 @@ function fakeWindow({ area = 1088, lag = 2, start = 393, side = false, rebuild =
 }
 
 /* The step files of the chat window test but Codex's, with their text. */
-function stepFiles(root) {
+function stepFiles(root, { codex = false } = {}) {
   const lib = path.join(root, 'test', 'vscode', 'chat', 'lib');
-  return fs.readdirSync(lib).filter((n) => n.endsWith('.js') && !n.startsWith('cx-') && n !== 'editor-room.js')
+  return fs.readdirSync(lib).filter((n) => n.endsWith('.js') && (codex || !n.startsWith('cx-')) && n !== 'editor-room.js')
     .map((n) => ({ name: n, text: fs.readFileSync(path.join(lib, n), 'utf8') }));
 }
 
@@ -216,16 +216,17 @@ module.exports = async ({ eq, root }) => {
 
   // The step files.
   const files = stepFiles(root);
-  /* Where a step opens the chat's side bar view or a conversation in it: the commands, or a focus of the view. Session
-     History opens the view to show its list over it, and a TODO comment's link starts its conversation there. */
-  const OPENS = /newConversationInSidebar|agentTower\.chat\.openSidebar|viewId\}?\.focus|viewId \+ "\.focus"|arg \+ "\.focus"|sidebarSecondary\.focus|\$\{VIEW\}\.focus|agentTower\.chat\.showHistory|agentTower\.chat\.implementTodo/g;
+  /* Where a step opens the chat's side bar view or a conversation in it: the commands, a Codex conversation's among
+     them, or a focus of the view. Session History opens the view to show its list over it, and a TODO comment's link
+     starts its conversation there. */
+  const OPENS = /newConversationInSidebar|newCodexConversationInSidebar|agentTower\.chat\.openSidebar|viewId\}?\.focus|viewId \+ "\.focus"|arg \+ "\.focus"|sidebarSecondary\.focus|\$\{VIEW\}\.focus|agentTower\.chat\.showHistory|agentTower\.chat\.implementTodo/g;
   const lastOpen = (s) => { let at = -1; for (const m of s.matchAll(OPENS)) at = m.index; return at; };
   /* A step that opens the view in its own window (t.open()) or starts its own VS Code (t.instance()) closes it. */
-  const ownWindow = (s) => /await t\.(?:open\(\)|instance\()/.test(s) && !/newConversationInSidebar/.test(s.replace(/w\.call\([^\n]*/g, ''));
+  const ownWindow = (s) => /await t\.(?:open\(\)|instance\()/.test(s) && !/new(?:Codex)?ConversationInSidebar/.test(s.replace(/w\.call\([^\n]*/g, ''));
   /* Leaves the side bar as it found it through lib/editor-room.js, or closes it after the last place it opens it. */
   const puts = (s) => /sideLeftAsFound|sideKept|sideBarAway/.test(s) || s.lastIndexOf('closeAuxiliaryBar') > lastOpen(s);
-  eq(files.filter((f) => lastOpen(f.text) >= 0 && !ownWindow(f.text) && !puts(f.text)).map((f) => f.name), [],
-    'every step file but Codex\'s that opens a conversation in the side bar leaves the side bar as it found it');
+  eq(stepFiles(root, { codex: true }).filter((f) => lastOpen(f.text) >= 0 && !ownWindow(f.text) && !puts(f.text)).map((f) => f.name), [],
+    'every step file that opens a conversation in the side bar, Codex\'s too, leaves the side bar as it found it');
   const weak = [
     ['reads the width as soon as it differs from the one before', /\b(?:n|fw|x|w|v) !== was\b|\.view !== before\b|width - before\) > 0\.5/],
     ['reads the width as soon as it is near the share the group was given', /share \* area \* 0\.2|area \* share \* 0\.2|area \* share\) < 30/],

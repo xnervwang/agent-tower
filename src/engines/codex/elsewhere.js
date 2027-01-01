@@ -38,8 +38,11 @@
  *                      keeps the lock. An unnamed holder, such as Codex's own panel off Linux or a process on another
  *                      machine sharing CODEX_HOME, is tracked through the conversation's lock file, which Codex removes
  *                      when it lets the conversation go: a lock file seen on one check and gone on a later one means the
- *                      conversation was released. With an unnamed holder and no lock file on the first check, the
- *                      conversation cannot be followed and is not watched.
+ *                      conversation was released. Codex keeps the file open for as long as it holds the conversation, so
+ *                      on Windows, where a file can be opened so as to share it with no other process (fileOpen), a lock
+ *                      file no process has open is one its holder left behind as it ended without removing it (it
+ *                      crashed or was killed): the conversation is released then too. With an unnamed holder and no lock
+ *                      file on the first check, the conversation cannot be followed and is not watched.
  *                      While the conversation is held, the holder writes its rollout as turns run. Each check that
  *                      finds the rollout's size or time changed fires onDidChangeSessions { sessionId: id }, so that a
  *                      tab showing its history reads it again. The rollout's path comes from Codex, read quietly (no
@@ -73,7 +76,8 @@
  * ctx, besides what the engine reads: watchMs (in place of the 2-second watch), listScanMs (in place of 15 seconds),
  * snapshotMs (in place of SNAPSHOT_MS: how long the lock list read for one listing is reused by the listings after it),
  * goneRecordMs (in place of LET_GO_MS for the records kept after a reload), recordBeatMs (in place of RECORD_BEAT_MS),
- * now() (in place of Date.now() for the host records and for when this window woke).
+ * now() (in place of Date.now() for the host records and for when this window woke), fileOpen(file) (in place of
+ * fileOpen() below).
  */
 const fs = require('fs');
 const os = require('os');
@@ -127,6 +131,21 @@ function processesOf(hs) {
 /* A row's places as one string to compare: each one's process, label and whether a turn runs there. */
 const signOf = (hs, runs) => hs.map((h) => `${h.pid}:${h.place.label}|${h.kind === 'exec' || runs}`).join('\n');
 
+/* libuv's flag for opening a file shared with no other process, which Node names no constant for (UV_FS_O_EXLOCK, on
+   Windows only). */
+const SHARE_NONE = 0x10000000;
+/* Whether a process has `file` open: true, false, or null where this system cannot tell or the file cannot be read.
+   Only Windows tells, by refusing (EBUSY) to open it shared with no one while another process has it open. The file is
+   closed again at once: a Codex process that opens it in that moment is refused, and reports that it could not open the
+   lock file. */
+function fileOpen(file, platform = process.platform) {
+  if (platform !== 'win32') return null;
+  let fd;
+  try { fd = fs.openSync(file, fs.constants.O_RDONLY | SHARE_NONE); } catch (e) { return e && e.code === 'EBUSY' ? true : null; }
+  try { fs.closeSync(fd); } catch (_) { /* closed */ }
+  return false;
+}
+
 /* A no-break space before the unit: VS Code's confirmation wraps its detail at spaces. */
 const sizeText = (bytes) => (bytes < 1024 ? `${bytes}\u00a0B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 102.4) / 10}\u00a0KB` : `${Math.round(bytes / 104857.6) / 10}\u00a0MB`);
 
@@ -139,6 +158,7 @@ function create(api) {
   const sees = () => { try { return fs.existsSync(path.join(proc, 'locks')); } catch (_) { return false; } };
   const clock = () => (typeof ctx.now === 'function' ? ctx.now() : Date.now());
   const beatMs = Number.isFinite(ctx.recordBeatMs) ? ctx.recordBeatMs : H.RECORD_BEAT_MS;
+  const openNow = typeof ctx.fileOpen === 'function' ? ctx.fileOpen : fileOpen;
   /* Whether the window of record `rec` runs: from /proc where there is one, its extension host started by the time it
      last wrote the record, else as holders.js recordRuns() says, by its extension host's id alone while this window has
      just woken (`waking`). */
@@ -255,7 +275,14 @@ function create(api) {
          it does not list, which Codex's refusal showed is there. */
       let byFile = false;
       if (!h && !w.known) {
-        byFile = fs.existsSync(lockFileOf(id));
+        const file = lockFileOf(id);
+        byFile = fs.existsSync(file);
+        if (byFile && openNow(file) === false) {
+          watched.delete(id);
+          log(`${id}: no process has its lock file open, so its holder ended without removing it: it can be opened here`);
+          api.fireSessions({ sessionId: id, released: true });
+          continue;
+        }
         if (byFile && !w.file) { w.file = true; log(`${id}: its holder is not named here, so it is followed by its lock file`); }
         if (!byFile && !w.file) {
           watched.delete(id);
@@ -696,4 +723,4 @@ function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
   };
 }
 
-module.exports = { create, stoppedPlaces, sizeText, LIST_SCAN_MS };
+module.exports = { create, stoppedPlaces, sizeText, fileOpen, LIST_SCAN_MS };

@@ -77,6 +77,13 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(reruns.lines({ passedAlone: [], failsAlone: [], notRerun: [] }, { out: '/o' }).slice(-1), ['VS Code window after the reruns: 0 passed alone, 0 fails alone, 0 not run alone'],
     'without --look the last line starts as the window test\'s summary line does');
 
+  /* A step that alone prints none of its own checks under its head, only those of the step it needs before it. */
+  const needs = await reruns.rerunAll({ failed: new Map([['needy', 1], ['mine', 1]]), limit: 4, out,
+    spawnOne: async (step) => ({ status: 0, text: step === 'needy' ? `── first-start\n  ok    a\n\n── needy${summary(1, 0, 0)}` : `── mine\n  ok    a${summary(1, 0, 0)}` }) });
+  eq([needs.passedAlone.map((r) => r.step), needs.notRerun.map((r) => [r.step, r.why])],
+    [['mine'], [['needy', 'alone it ran no check of its own; the 1 check that passed came from the steps it needs']]],
+    'a step passes alone only by a check under its own head, not by those of the step it needs');
+
   const none = tmp('window-reruns-none');
   const off = await reruns.afterStage({ failed: new Map([['x', 1]]), limit: 0, argv: [], out: none, exe: '', script, say: () => { throw new Error('said something'); } });
   const clean = await reruns.afterStage({ failed: new Map(), limit: 10, argv: [], out: none, exe: '', script, say: () => { throw new Error('said something'); } });

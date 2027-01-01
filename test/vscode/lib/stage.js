@@ -66,4 +66,4 @@ function windowStage(script, args, { label, shots, env = process.env, failed = n
   });
 }
 
-module.exports = { windowStage, SUMMARY };
+module.exports = { windowStage, SUMMARY, HEAD };

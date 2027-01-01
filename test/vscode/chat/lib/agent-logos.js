@@ -17,7 +17,9 @@
  * agent's letter icon (logo.js tabDrawings), the last framed as the session list's row of a conversation with no tab: a row of a
  * conversation open in a tab and stopped, the white letter, C, X or O, on a square of the agent's colour with no dot (a
  * row of the Conversations view, the framed one once the conversation has stopped running); the button, the menus and
- * Account & usage, which name no conversation, the letter in a rounded frame, both in the agent's colour. An agent whose program is not installed has its letter white on a grey square there instead
+ * Account & usage, which name no conversation, the letter in a rounded frame, both in the agent's colour; with the
+ * system's colours forced, each mark of the Claude Code page, those rows' letter icons among them, still shows
+ * (lib/forced-sweep.js). An agent whose program is not installed has its letter white on a grey square there instead
  * (logo.js MISSING), but the New bar's agent menu leaves it out: Antigravity in this window, whose channel names no
  * program and whose home has no agy. A Claude Code
  * page shows Claude Code's official wordmark, packed with them; the title bar's Codex button draws Codex's logo in one
@@ -45,6 +47,7 @@ const url = require('url');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CHAT_ROOT = path.join(ROOT, 'chat');
 const { logoFiles, tabDrawings, missingDrawing } = require(path.join(CHAT_ROOT, 'src', 'host', 'logo.js'));
+const FS = require('./forced-sweep');
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const CODEX_STAND_IN = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 /* What the stand-in app-server adds for this step: the folder's threads in its list, and their names. */
@@ -795,6 +798,17 @@ async function run(t) {
         else if (agent === 'claude') await shot('agent-logos-10-claude-empty-dark', { on: page, part: EDITOR, features: ['agent logos'], expect });
         else if (which === 'light') await shot('agent-logos-11-codex-empty-light', { on: page, part: EDITOR, features: ['agent logos'], expect });
         else await shot('agent-logos-12-codex-empty-dark', { on: page, part: EDITOR, features: ['agent logos'], expect });
+      }
+      /* The Claude Code page with the system's colours forced: each of its marks still shows, the letter icons of the
+         other agents' rows among them, which keep their own colours unless a rule gives them one (lib/forced-sweep.js). */
+      if (agent === 'claude') {
+        const inSight = await f.evaluate(() => [...document.querySelectorAll('#recent .recent-row .recent-mark')]
+          .filter((m) => { const b = m.getBoundingClientRect(); return m.getClientRects().length > 0 && b.bottom > 0 && b.top < innerHeight; })
+          .map((m) => m.getAttribute('data-agent'))).catch(() => []);
+        if (check(inSight.some((a) => a && a !== NAMES.claude), 'logos: on the new Claude Code conversation\'s empty page another agent\'s row and its letter icon are in sight', inSight)) {
+          try { await FS.sweep({ page, check }, f, 'a new Claude Code conversation\'s empty page, its latest conversations those of three agents'); }
+          finally { await page.emulateMedia({ forcedColors: 'none' }).catch(() => {}); }
+        }
       }
       await closeTab(id);
     }

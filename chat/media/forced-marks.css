@@ -13,6 +13,7 @@
    - an icon cut out of a fill in the button text colour on a button, the text colour elsewhere;
    - a switch outside a Claude Code or OpenCode page as claude-look.css draws the panel's;
    - the line between the model menu's sections, the model in use's check and a row's caret in the text colour;
+   - the letter icon that starts a row of an empty page's latest conversations in the text colour;
    - an agent's logo with a file for each theme as the one for the forced ground.
    Last of the page's sheets, after every one whose rules for these marks it overrides. */
 @media (forced-colors: active) {
@@ -119,6 +120,13 @@
     color: CanvasText !important;
   }
   .tool-head > .tool-state .ended-caret {
+    stroke: CanvasText !important;
+  }
+
+  /* The agent's mark a row of an empty page's latest conversations starts with (chat-box.css #recent .recent-mark): the
+     letter icon, its frame and its letter stroked in the agent's colour, in the text colour; a packed logo, drawn by
+     its fills alone, keeps them. */
+  #recent .recent-mark [stroke]:not([stroke="none"]) {
     stroke: CanvasText !important;
   }
 }
