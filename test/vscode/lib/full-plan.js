@@ -88,7 +88,8 @@ const CORPUS_STEPS = /^corpus-/;
  * test/parts checks that each name is a step and that every step whose code fetches the released package is here.
  */
 const BUILD_ID = ['claude-node-upgrade', 'host-mix', 'host-handover', 'host-handover-codex', 'host-handover-each', 'host-handover-mix',
-  'host-handover-queued', 'host-handover-resume', 'version-side-by-side', 'version-side-by-side-builds'];
+  'host-handover-queued', 'host-handover-resume', 'version-side-by-side', 'version-side-by-side-close', 'version-side-by-side-builds',
+  'version-side-by-side-builds-reload'];
 /* The kinds of segment, and the tags a segment can have; a class of machine names those it cannot run in `cannot`. */
 const KINDS = ['chat', 'corpus', 'restricted', 'core', 'look'];
 const TAGS = ['build-id'];

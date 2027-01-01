@@ -1,12 +1,14 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * Two builds of Agent Tower side by side in one VS Code, as a window left open over a closed laptop lid goes on with
- * the build it started with after a newer one is installed, for test/vscode/chat/run.js (step version-side-by-side,
- * which runs only when AGENT_TOWER_CHAT_UI_STEPS names it: it watches for about 20 minutes).
+ * the build it started with after a newer one is installed, for test/vscode/chat/run.js: steps version-side-by-side
+ * and version-side-by-side-close, which run only when AGENT_TOWER_CHAT_UI_STEPS names them. Each step opens the two
+ * windows below in a VS Code of its own (STEPS); version-side-by-side then watches both running, for about 14 minutes,
+ * and version-side-by-side-close waits for the windows' first passes after they started and watches A close, about 13.
  *
  * A VS Code of its own (run.js ownWindow()) has the released package (lib/host-mix.js oldPackage()) in window A, with
  * agentTower.chat.runInBackground on, Codex on the stand-in app-server and Claude Code on the stand-in claude program;
@@ -19,10 +21,10 @@
  * runs Codex's own codex program on the run's Codex home whenever the run also compares with Codex's extension, and
  * that program writes its databases there, which the watch below would count.
  *
- * From 2 minutes after B opened, a watcher here, outside VS Code, counts for 12 minutes every time a file or folder is
- * written, made, removed or replaced (a folder of another inode) under what Agent Tower writes outside its extension
- * (watchedRoots()): the home folder's .claude, .claude.json, .agent-tower, .agent-work-plan and Antigravity's .gemini,
- * the chat pages' folder (AGENT_TOWER_CHAT_HOME), Codex's (CODEX_HOME) and the user data's
+ * version-side-by-side: from 2 minutes after B opened, a watcher here, outside VS Code, counts for 12 minutes every
+ * time a file or folder is written, made, removed or replaced (a folder of another inode) under what Agent Tower writes
+ * outside its extension (watchedRoots()): the home folder's .claude, .claude.json, .agent-tower, .agent-work-plan and
+ * Antigravity's .gemini, the chat pages' folder (AGENT_TOWER_CHAT_HOME), Codex's (CODEX_HOME) and the user data's
  * globalStorage/xnervwang.agent-tower. It takes a stat of each every second and keeps fs.watch's events beside them.
  * 12 minutes take in the Claude Code work plan plugin's check every 10 minutes, about 140 of the Codex plugin's 5-second
  * checks and 24 of the hosts' 30-second ones. Then:
@@ -39,12 +41,17 @@
  *     twice: the list names each file written on a period with that period, so that a file a new build writes over and
  *     over is caught here before it reaches a user.
  * B telling the user that an older window keeps changing the plugin is logged as a note: no build does it yet.
- * A then closes, and for 3 minutes: within the first minute B may put each copy of the plugin in place once, and after
- * it nothing is written.
  *
- * What it writes into <out>: version-side-by-side.json, with which build each window runs, every path written during
- * each watch with its counts, and the windows' and the host's log lines it read; the host's log; and the VS Code's
- * logs (vscode-logs-vs).
+ * version-side-by-side-close: A closes once both windows have made their first pass of the Claude Code work plan since
+ * they started, so that B meets the close with what a window left open that long leaves: B's start removes the earlier
+ * copy's Python files and this machine's Python record with them, the released build's pass, OLD_PASS_MS after A
+ * started, makes the record again (OLD_MARK below), and B's pass after it says that the copy keeps the records a window
+ * of an earlier build still rewrites (KEEPS). Once both are seen A closes, and for 3 minutes: within the first minute
+ * B may put each copy of the plugin in place once, and after it nothing is written.
+ *
+ * What each step writes into <out>: <step>.json, with which build each window runs, every path written during each
+ * watch with its counts, and the windows' and the host's log lines it read; the host's log, <step>-host.log; and the
+ * VS Code's logs (vscode-logs-<own>, STEPS).
  */
 const fs = require('fs');
 const path = require('path');
@@ -59,6 +66,13 @@ const CHAT = `const e = vscode.extensions.getExtension("${ID}"); const ex = e.is
 const SETTLE_MS = 2 * 60000;
 const WATCH_MS = 12 * 60000;
 const AFTER_MS = 3 * 60000;
+/* The steps of this file, each with the name of its VS Code (run.js ownWindow()), and `watch` for the one that
+   watches both windows running or `close` for the one that watches A close; the first picture of window B's log is
+   taken by the one that watches both. */
+const STEPS = {
+  'version-side-by-side': { own: 'vs', part: 'watch', shot: true },
+  'version-side-by-side-close': { own: 'vsc', part: 'close', shot: false },
+};
 
 /*
  * The files written on a period of their own, by the path under the watched folders (forward slashes) and how often:
@@ -90,6 +104,11 @@ const HEARTBEATS = [
  */
 const OLD_MARK = /(^|\/)marketplace\/claude\/agent-work-plan\/hooks\/pythons(\/[^/]+)?$/;
 const OLD_PASS_MS = 10 * 60000;
+/* The line the build under test logs at its pass once the copy keeps a Python record that a window of an earlier build
+   rewrote lately (chat/src/host/claude-work-plan.js saidPython), and how long after B opened version-side-by-side-close
+   waits for it and for the record: both windows' first pass after they started, and 5 minutes more. */
+const KEEPS = /Python records that a window of an earlier build still rewrites/;
+const PASS_WAIT_MS = OLD_PASS_MS + 5 * 60000;
 const oldMarks = (rel, c, ms) => OLD_MARK.test(rel) && c.made <= 1 && !c.removed && !c.replaced && c.written <= Math.ceil(ms / OLD_PASS_MS);
 const allowed = (rel, ms) => {
   const h = HEARTBEATS.find((x) => x.re.test(rel));
@@ -217,23 +236,67 @@ async function withLogFilter(w, words, take, sleep) {
 const versionIn = (dir) => { try { return String(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version || ''); } catch (_) { return ''; } };
 const buildIdIn = (dir) => { try { return String(JSON.parse(fs.readFileSync(path.join(dir, 'build-id.json'), 'utf8')).id || ''); } catch (_) { return ''; } };
 
-/* t: { check, shot, until, sleep, frameWith, ownWindow, root, folder, vsix, code, out } */
-async function run(t) {
+/* The conversations of window `a` in `opened` that a step still closes as it ends: none once A has closed, since their
+   tabs went with it and close() would ask A's extension host, which is gone, twice, each until its time is up. */
+const leftOpen = (opened, a) => (a && a.page && a.page.isClosed() ? [] : opened);
+
+/*
+ * The part of version-side-by-side-close after both windows are open (run()): waits, up to PASS_WAIT_MS after B opened,
+ * for the released build's pass to make this machine's Python record in Claude Code's copy again and for B's log,
+ * `bLog`, to say that the copy keeps it (KEEPS); then closes A and watches for 3 minutes: within the first minute B may
+ * put each copy of the plugin in place once, and after it none of the copies and none of the user's files are written.
+ */
+async function closeOlder({ check, until, sleep, msg, a, homes, user, bLog, bOpenedAt, roots, rel, copies, users, report }) {
+  // C1. Both windows' first pass since they started.
+  const pythons = path.join(homes.home, '.agent-tower', 'marketplace', 'claude', 'agent-work-plan', 'hooks', 'pythons');
+  const records = () => { try { return fs.readdirSync(pythons); } catch (_) { return []; } };
+  const keeps = () => (chatLogs(user)[bLog] || []).filter((l) => KEEPS.test(l));
+  const passed = bLog ? await until(() => (records().length && keeps().length ? true : null), Math.max(0, bOpenedAt + PASS_WAIT_MS - Date.now()), 2000) : null;
+  report.passes = { records: records(), keeps: keeps(), bLog, afterMs: Date.now() - bOpenedAt };
+  check(!!passed, msg('before A closes, the released build\'s pass has made this machine\'s Python record in Claude Code\'s copy again, and B\'s log says the copy keeps it'),
+    report.passes);
+
+  // V4. A closes; in the first minute B may put each copy of the plugin in place once, and after it nothing of
+  // those is written.
+  const w2 = watcher(roots);
+  w2.start();
+  const closedAt = Date.now();
+  await a.call('setTimeout(() => vscode.commands.executeCommand("workbench.action.closeWindow"), 200); return true;').catch(() => {});
+  check(!!(await until(() => a.page.isClosed() || null, 30000)), msg('window A closes, and B goes on'));
+  await sleep(Math.max(0, 60000 - (Date.now() - closedAt)));
+  const first = w2.stop();
+  const w3 = watcher(roots);
+  w3.start();
+  await sleep(AFTER_MS - 60000);
+  const rest = w3.stop();
+  report.after = { firstMinute: Object.fromEntries(Object.entries(first).map(([p, c]) => [rel(p), c])), rest: Object.fromEntries(Object.entries(rest).map(([p, c]) => [rel(p), c])) };
+  /* A copy put in place once gives each of its files one write or one replacement, or one removal and one making. */
+  const twice = Object.entries(first).filter(([p, c]) => copies.some((dir) => under(p, dir)) && Math.max(c.written + c.replaced, c.made, c.removed) > 1).map(([p, c]) => [rel(p), c]);
+  check(twice.length === 0, msg('once A is gone, in the first minute B puts each copy of the plugin in place at most once'), twice.slice(0, 40));
+  const later = Object.entries(rest).filter(([p, c]) => (copies.some((dir) => under(p, dir)) || users.includes(p)) && times(c) > 0).map(([p, c]) => [rel(p), c]);
+  check(later.length === 0, msg('and after it neither the plugin\'s copies nor the user\'s configuration files are written'), later.slice(0, 40));
+}
+
+/* t: { check, shot, until, sleep, frameWith, ownWindow, root, folder, vsix, code, out }; `step` one of STEPS. */
+async function run(t, step = 'version-side-by-side') {
   const { check, until, sleep } = t;
+  const at = STEPS[step];
+  if (!at) throw new Error(`version-side-by-side: no step ${JSON.stringify(step)}; the steps are ${Object.keys(STEPS).join(', ')}`);
+  const msg = (what) => `${step}: ${what}`;
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
   const { readClaim } = require(path.join(ROOT, 'src', 'agent-host', 'handoff.js'));
 
   let older = '';
-  try { older = await oldPackage(path.join(t.root, 'old-package')); } catch (e) { check(false, `version-side-by-side: the released package ${OLD_VERSION} is available`, e.message); return; }
-  const own = t.ownWindow('vs', { vsix: older, settings: { 'agentTower.chat.runInBackground': true,
-    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: path.join(t.root, 'version-side-by-side-codex.jsonl') } }] } });
+  try { older = await oldPackage(path.join(t.root, 'old-package')); } catch (e) { check(false, msg(`the released package ${OLD_VERSION} is available`), e.message); return; }
+  const own = t.ownWindow(at.own, { vsix: older, settings: { 'agentTower.chat.runInBackground': true,
+    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: path.join(t.root, `${step}-codex.jsonl`) } }] } });
   const homes = { home: own.home, agentHome: own.env.AGENT_TOWER_CHAT_HOME, codexHome: own.env.CODEX_HOME };
   const base = own.base;
   const d = dirs(base);
-  const exts = path.join(t.root, 'exts-vs');
+  const exts = path.join(t.root, `exts-${at.own}`);
   const user = own.user;
-  const report = { old: older, tested: t.vsix, running: null, watched: {}, after: {}, logs: {} };
+  const report = { step, old: older, tested: t.vsix, running: null, watched: {}, passes: null, after: {}, logs: {} };
   const copies = pluginCopies(homes);
   const users = userFiles(homes);
   let a = null, b = null;
@@ -243,7 +306,7 @@ async function run(t) {
     a = await own.start();
     const oldDir = installedIn(exts);
     const oldVersion = versionIn(oldDir);
-    check(await a.ext('return api.test.usesHost();') === true, 'version-side-by-side: window A, on the released package, runs its conversations in the conversation host');
+    check(await a.ext('return api.test.usesHost();') === true, msg('window A, on the released package, runs its conversations in the conversation host'));
     const tabs = () => a.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
       .map((x) => x.input.uri.path.split("/")[1]);`).catch(() => []);
     const fresh = async (command) => {
@@ -262,23 +325,24 @@ async function run(t) {
       const c = f ? await f.evaluate(idleCount, text).catch(() => -1) : -1;
       return c >= n ? c : null;
     }, 60000);
-    const cc = await common.open({ page: a.page, call: a.call, check, until, folder: t.folder, root: t.root }, 'vs');
+    const cc = await common.open({ page: a.page, call: a.call, check, until, folder: t.folder, root: t.root }, at.own);
     if (cc) { opened.push(cc); await cc.send('Say the single word sidebyside'); }
-    check(!!cc && !!(await cc.ended('sidebyside')), 'version-side-by-side: in window A a Claude Code conversation answers and is idle');
+    check(!!cc && !!(await cc.ended('sidebyside')), msg('in window A a Claude Code conversation answers and is idle'));
     const oc = await fresh('agentTower.chat.newConversation');
-    check(!!oc && !!(await say(oc, 'Say: side by side')) && !!(await answered(oc, 'side by side', 2)), 'version-side-by-side: an OpenCode conversation answers and is idle');
+    check(!!oc && !!(await say(oc, 'Say: side by side')) && !!(await answered(oc, 'side by side', 2)), msg('an OpenCode conversation answers and is idle'));
     const cxStart = await fresh('agentTower.chat.newCodexConversation');
     const fc = cxStart ? await say(cxStart, 'Hello from the side-by-side step') : null;
     const cx = fc ? await until(async () => { const id = await fc.evaluate(() => document.body.dataset.conversation || '').catch(() => ''); return id && id !== cxStart ? id : null; }, 30000) || cxStart : '';
-    check(!!cx && !!(await answered(cx, 'Running it.')), 'version-side-by-side: a Codex conversation answers and is idle');
+    check(!!cx && !!(await answered(cx, 'Running it.')), msg('a Codex conversation answers and is idle'));
 
     // V2. The package under test into the same folders, A not reloaded, and window B in the same VS Code. Each
     // window's chat log names the build it activated.
     const r = t.code(['--install-extension', t.vsix, `--extensions-dir=${exts}`, `--user-data-dir=${user}`, '--force'], own.env);
-    check(r.status === 0, 'version-side-by-side: the package under test installs into window A\'s folders, A not reloaded', r.out);
-    b = await a.openWindow({ name: 'vs-new' });
+    check(r.status === 0, msg('the package under test installs into window A\'s folders, A not reloaded'), r.out);
+    b = await a.openWindow({ name: `${at.own}-new` });
+    const bOpenedAt = Date.now();
     const bExt = (body, arg, ms) => b.call(`${CHAT} ${body}`, arg, ms);
-    check(!!(await until(() => bExt('return !!(api && api.test);').catch(() => false), 90000)), 'version-side-by-side: window B opens in the same VS Code with Agent Tower in it');
+    check(!!(await until(() => bExt('return !!(api && api.test);').catch(() => false), 90000)), msg('window B opens in the same VS Code with Agent Tower in it'));
     const running = (w) => w.call(`const e = vscode.extensions.getExtension("${ID}"); return e ? { version: e.packageJSON.version, dir: e.extensionPath } : null;`).catch(() => null);
     const ra = await running(a), rb = await running(b);
     const newDir = installedIn(exts);
@@ -293,15 +357,21 @@ async function run(t) {
     const hit = await activated((h) => ofA(h).length > 0 && ofB(h).length > 0) || [];
     report.running = { oldDir, oldVersion, newDir, newVersion, built, a: ra, b: rb, activated: hit };
     check(!!ra && !!rb && ra.version === oldVersion && rb.dir === newDir && !!built,
-      'version-side-by-side: A runs the released package and B the installed package under test, which holds its build id', report.running);
+      msg('A runs the released package and B the installed package under test, which holds its build id'), report.running);
     check(ofA(hit).length > 0 && ofB(hit).length > 0 && ofA(hit)[0][0] !== ofB(hit)[0][0],
-      'version-side-by-side: B\'s chat log names that build id as it activates, and A\'s names the released version and no build id', hit);
-    await withLogFilter(b, `activated ${newVersion}`, () => t.shot('vs1-new-window-build', { on: b.page, part: '#workbench\\.parts\\.panel', features: ['version side by side'],
-      expect: `Window B's Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding "activated ${newVersion}", and a line "activated ${newVersion}, build ${built}": the version and the build id of the package under test.` }), sleep);
-
-    // V3. Settle, then watch both windows for 12 minutes.
+      msg('B\'s chat log names that build id as it activates, and A\'s names the released version and no build id'), hit);
+    if (at.shot) {
+      await withLogFilter(b, `activated ${newVersion}`, () => t.shot('vs1-new-window-build', { on: b.page, part: '#workbench\\.parts\\.panel', features: ['version side by side'],
+        expect: `Window B's Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding "activated ${newVersion}", and a line "activated ${newVersion}, build ${built}": the version and the build id of the package under test.` }), sleep);
+    }
     const roots = watchedRoots(homes, [user]);
     const rel = (p) => { const r0 = roots.find((x) => under(p, x)); return r0 ? `${path.basename(r0)}/${path.relative(r0, p).split(path.sep).join('/')}` : p; };
+    if (at.part === 'close') {
+      await closeOlder({ check, until, sleep, msg, a, homes, user, bLog: (ofB(hit)[0] || [])[0] || '', bOpenedAt, roots, rel, copies, users, report });
+      return;
+    }
+
+    // V3. Settle, then watch both windows for 12 minutes.
     await sleep(SETTLE_MS);
     const hostLog = path.join(d.run, 'host.log');
     const hostAt = (() => { try { return fs.statSync(hostLog).size; } catch (_) { return 0; } })();
@@ -312,15 +382,15 @@ async function run(t) {
     const got = w1.stop();
     report.watched = Object.fromEntries(Object.entries(got).map(([p, c]) => [rel(p), c]));
     const userWrites = users.map((f) => [f, times(got[f])]).filter(([, n]) => n > 0);
-    check(userWrites.length === 0, 'version-side-by-side: in 12 minutes of both windows running, the user\'s own configuration files are not written', userWrites);
+    check(userWrites.length === 0, msg('in 12 minutes of both windows running, the user\'s own configuration files are not written'), userWrites);
     const copyAll = Object.entries(got).filter(([p, c]) => copies.some((dir) => under(p, dir)) && times(c) > 0).map(([p, c]) => [rel(p), c]);
     const marks = copyAll.filter(([r, c]) => oldMarks(r, c, WATCH_MS));
     const copyWrites = copyAll.filter((x) => !marks.includes(x));
-    if (marks.length) console.log(`  note  version-side-by-side: the released build marked this machine's Python record as rewritten: ${JSON.stringify(marks)}`);
-    check(copyWrites.length === 0, 'version-side-by-side: and no copy of the work plan plugin is replaced or written', copyWrites.slice(0, 40));
+    if (marks.length) console.log(`  note  ${msg(`the released build marked this machine's Python record as rewritten: ${JSON.stringify(marks)}`)}`);
+    check(copyWrites.length === 0, msg('and no copy of the work plan plugin is replaced or written'), copyWrites.slice(0, 40));
     const said = Object.fromEntries(Object.entries(chatLogs(user)).map(([f, l]) => [f, l.slice(logsAt[f] || 0)]));
     const installs = Object.entries(said).map(([f, l]) => [f, l.filter((x) => INSTALLED.test(x))]).filter(([, l]) => l.length);
-    check(installs.length === 0, 'version-side-by-side: neither window logs that it installed or copied the work plan plugin', installs);
+    check(installs.length === 0, msg('neither window logs that it installed or copied the work plan plugin'), installs);
     let hostLines = [];
     try { hostLines = fs.readFileSync(hostLog, 'utf8').slice(hostAt).split(/\r?\n/); } catch (_) { hostLines = []; }
     report.logs = { windows: Object.fromEntries(Object.entries(said).map(([f, l]) => [f, l.slice(-200)])), host: hostLines.slice(-300) };
@@ -330,37 +400,17 @@ async function run(t) {
     const handovers = hostLines.filter((l) => l.includes('handing the host over'));
     const removedClaimed = claimed ? hostLines.filter((l) => l.includes(`removed ${claimed},`)) : [];
     check(relaunched.length === 0 && handovers.length <= 1 && removedClaimed.length === 0,
-      'version-side-by-side: the host stops no Claude Code program for a change of how its channel starts, hands over at most once, and keeps the copy of the claimed build',
+      msg('the host stops no Claude Code program for a change of how its channel starts, hands over at most once, and keeps the copy of the claimed build'),
       { relaunched: relaunched.slice(0, 5), handovers, removedClaimed, claimed });
     const loud = Object.entries(got).filter(([p]) => !copies.some((dir) => under(p, dir)) && !users.includes(p))
       .map(([p, c]) => ({ p: rel(p), n: times(c), max: allowed(rel(p), WATCH_MS) })).filter((x) => x.n > x.max);
-    check(loud.length === 0, 'version-side-by-side: no other file is written more often than its period allows, and a file with no period at most twice', loud.slice(0, 40));
+    check(loud.length === 0, msg('no other file is written more often than its period allows, and a file with no period at most twice'), loud.slice(0, 40));
     const told = Object.values(said).flat().filter((l) => /plugin/i.test(l) && /older (build|window)|another build/i.test(l));
-    console.log(`  note  version-side-by-side: window B ${told.length ? 'told' : 'did not tell'} the user that an older window keeps changing the work plan plugin (no build does this yet)`);
-
-    // V4. A closes; in the first minute B may put each copy of the plugin in place once, and after it nothing of
-    // those is written.
-    const w2 = watcher(roots);
-    w2.start();
-    const closedAt = Date.now();
-    await a.call('setTimeout(() => vscode.commands.executeCommand("workbench.action.closeWindow"), 200); return true;').catch(() => {});
-    check(!!(await until(() => a.page.isClosed() || null, 30000)), 'version-side-by-side: window A closes, and B goes on');
-    await sleep(Math.max(0, 60000 - (Date.now() - closedAt)));
-    const first = w2.stop();
-    const w3 = watcher(roots);
-    w3.start();
-    await sleep(AFTER_MS - 60000);
-    const rest = w3.stop();
-    report.after = { firstMinute: Object.fromEntries(Object.entries(first).map(([p, c]) => [rel(p), c])), rest: Object.fromEntries(Object.entries(rest).map(([p, c]) => [rel(p), c])) };
-    /* A copy put in place once gives each of its files one write or one replacement, or one removal and one making. */
-    const twice = Object.entries(first).filter(([p, c]) => copies.some((dir) => under(p, dir)) && Math.max(c.written + c.replaced, c.made, c.removed) > 1).map(([p, c]) => [rel(p), c]);
-    check(twice.length === 0, 'version-side-by-side: once A is gone, in the first minute B puts each copy of the plugin in place at most once', twice.slice(0, 40));
-    const later = Object.entries(rest).filter(([p, c]) => (copies.some((dir) => under(p, dir)) || users.includes(p)) && times(c) > 0).map(([p, c]) => [rel(p), c]);
-    check(later.length === 0, 'version-side-by-side: and after it neither the plugin\'s copies nor the user\'s configuration files are written', later.slice(0, 40));
+    console.log(`  note  ${msg(`window B ${told.length ? 'told' : 'did not tell'} the user that an older window keeps changing the work plan plugin (no build does this yet)`)}`);
   } finally {
-    try { fs.writeFileSync(path.join(t.out, 'version-side-by-side.json'), JSON.stringify(report, null, 2)); } catch (_) { /* not kept */ }
-    try { fs.copyFileSync(path.join(d.run, 'host.log'), path.join(t.out, 'version-side-by-side-host.log')); } catch (_) { /* none */ }
-    for (const c of opened) await c.close().catch(() => {});
+    try { fs.writeFileSync(path.join(t.out, `${step}.json`), JSON.stringify(report, null, 2)); } catch (_) { /* not kept */ }
+    try { fs.copyFileSync(path.join(d.run, 'host.log'), path.join(t.out, `${step}-host.log`)); } catch (_) { /* none */ }
+    for (const c of leftOpen(opened, a)) await c.close().catch(() => {});
     if (b) await b.close().catch(() => {});
     await stopHostFirstOnWindows({ askHost, d, base, until });
     if (a) await a.close().catch(() => {});
@@ -371,4 +421,4 @@ async function run(t) {
 }
 
 module.exports = { run, watcher, allowed, oldMarks, chatLogs, HEARTBEATS, userFiles, pluginCopies, watchedRoots, INSTALLED, times, under, installedIn, versionIn, buildIdIn,
-  withLogFilter, SETTLE_MS, WATCH_MS, AFTER_MS };
+  withLogFilter, SETTLE_MS, WATCH_MS, AFTER_MS, STEPS, KEEPS, PASS_WAIT_MS, closeOlder, leftOpen };
