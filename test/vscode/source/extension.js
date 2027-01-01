@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -49,6 +49,9 @@ function activate(context) {
     calls: [], seen: [], imported: { archived: [], groups: [], pinned: [], colors: {} }, account: null, sessionsNotice: null, made: 0,
     /* What describeStop answers for each conversation it is asked about, { stops, keeps, held, kept }, or null for none. */
     stopPlan: null,
+    /* configure({ stopEnds: true }): a stop ends what runs in the conversation, whose row then lists it stopped. Off, a
+       stop changes nothing in the rows, which the steps after sessions-stop find as they were. */
+    stopEnds: false,
     /* Conversations whose tab gets '' from sessionForTab, as a source answers before it knows which
        conversation a tab shows. */
     unknownTabs: [],
@@ -220,6 +223,7 @@ function activate(context) {
           if (panels.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in a tab' };
           list.delete(id);
         } else if (action === 'delete') { const p = panels.get(id); if (p) p.dispose(); list.delete(id); }
+        else if (action === 'stop' && state.stopEnds) { Object.assign(c, { state: 'idle', activity: 'stopped', running: false }); delete c.waitingFor; }
         return { sessionId: id, outcome: 'done' };
       });
       changed.fire();
