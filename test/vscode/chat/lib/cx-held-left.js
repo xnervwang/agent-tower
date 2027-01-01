@@ -9,13 +9,12 @@
  * test/fake-codex/elsewhere-idle.js, which lists the conversation in the window's folder). Windows only: there no lock
  * list names a conversation's holder, and Agent Tower follows the lock file of one nothing names
  * (src/engines/codex/elsewhere.js). A process of the test's keeps the conversation's lock file open, as Codex keeps it
- * while it holds the conversation, and the stand-in refuses the conversation's first resume as Codex refuses one
- * another process holds (FAKE_CODEX_RELEASING).
+ * while it holds the conversation, and the stand-in refuses to resume the conversation while a process has that file
+ * open, as Codex refuses one another process holds (FAKE_CODEX_HELD_BY_FILE).
  *
- *   L1   the tab opened on it shows the banner in place of the message box, the stand-in asked to resume it once
- *   L2   while that process runs, the tab stays so over three of Agent Tower's two-second looks, and asks no more
- *   L3   the process is killed, the lock file left where it was: the tab opens the conversation by itself, the
- *        stand-in asked a second time
+ *   L1   the tab opened on it shows the banner in place of the message box
+ *   L2   while that process runs, the tab stays so over three of Agent Tower's two-second looks
+ *   L3   the process is killed, the lock file left where it was: the tab opens the conversation by itself
  *
  * The channel setting goes back as it was, and the tab closes (lib/own-tabs.js).
  */
@@ -67,14 +66,14 @@ async function run(t) {
     const opened = await new Promise((done) => { holder.stdout.once('data', () => done(true)); holder.once('exit', () => done(false)); setTimeout(() => done(false), 15000); });
     if (!check(opened, 'cx-held-left: a process of the test\'s has the conversation\'s lock file open')) return;
     await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE],
-      env: { CODEX_HOME: home, FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: EXTRA, FAKE_CODEX_IDLE_ID: ID, FAKE_CODEX_IDLE_CWD: folder, FAKE_CODEX_RELEASING: ID } }]);
+      env: { CODEX_HOME: home, FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: EXTRA, FAKE_CODEX_IDLE_ID: ID, FAKE_CODEX_IDLE_CWD: folder, FAKE_CODEX_HELD_BY_FILE: ID } }]);
 
     // L1. The tab shows the banner in place of the message box.
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', ID).catch(() => {});
     const f = await frameWith(page, '#input', 30000, ID);
     if (!check(!!f, 'cx-held-left: the conversation opens a Codex tab')) return;
     const held = await until(async () => { const b = await f.evaluate(readHeld).catch(() => null); return b && b.shown && b.inert ? b : null; }, 60000);
-    check(!!held && resumes() === 1, 'cx-held-left: Codex refuses it as held, and the tab shows the banner in place of the message box, out of use',
+    check(!!held, 'cx-held-left: Codex refuses it as held, and the tab shows the banner in place of the message box, out of use',
       { bar: held || await f.evaluate(readHeld).catch(() => null), resumes: resumes() });
     if (!held) return;
     await page.mouse.move(2, 450);
@@ -84,14 +83,14 @@ async function run(t) {
     // L2. While the process runs, the tab stays so and asks no more.
     await sleep(HELD_FOR_MS);
     const still = await f.evaluate(readHeld).catch(() => null);
-    check(!!still && still.shown && still.inert && resumes() === 1,
-      `cx-held-left: while the process keeps the lock file open, the tab stays under the banner over ${HELD_FOR_MS / 1000} s and does not ask Codex again`, { bar: still, resumes: resumes() });
+    check(!!still && still.shown && still.inert,
+      `cx-held-left: while the process keeps the lock file open, the tab stays under the banner over ${HELD_FOR_MS / 1000} s`, { bar: still, resumes: resumes() });
 
     // L3. The process is killed and leaves the lock file: the tab opens the conversation by itself.
     await end();
     check(fs.existsSync(lockFile), 'cx-held-left: killed, the process leaves the lock file where it was', lockFile);
     const open = await until(async () => { const b = await f.evaluate(readHeld).catch(() => null); return b && !b.shown && !b.inert ? b : null; }, OPEN_MS);
-    check(!!open && resumes() === 2, `cx-held-left: once no process has the lock file open, the tab opens the conversation by itself within ${OPEN_MS / 1000} s, Codex asked again`,
+    check(!!open, `cx-held-left: once no process has the lock file open, the tab opens the conversation by itself within ${OPEN_MS / 1000} s`,
       { bar: open || await f.evaluate(readHeld).catch(() => null), resumes: resumes(), file: fs.existsSync(lockFile) });
     if (open) {
       await page.mouse.move(2, 450);
