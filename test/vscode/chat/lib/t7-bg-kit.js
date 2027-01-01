@@ -10,8 +10,9 @@
  * of gates: a turn of helper/stand-in-turns/t7-bg-*.js waits at a gate until the step opens it (open()), so that the
  * step looks at the page while the turn's work is at that point. The workspace folder is marked trusted as Claude Code
  * records it, with the engine's own trustFolder(), since the page would otherwise ask first. The step gets the
- * conversation once its page has opened, as the user first sees it, not as soon as the page's HTML is there. close()
- * closes the tab and puts the channel setting back.
+ * conversation once its page has opened, as the user first sees it, not as soon as the page's HTML is there, and
+ * refind() gives its page again the same way after a reload or once its tab is opened again. close() closes the tab
+ * and puts the channel setting back.
  */
 const fs = require('fs');
 const path = require('path');
@@ -111,14 +112,20 @@ async function conversation(t, name, env = {}) {
   const f = id ? await until(() => pageOf(id), 30000) : null;
   const agent = f ? await f.evaluate(() => document.body.dataset.agent || '') : '';
   if (!check(!!f && agent === 'Claude Code', `${name}: New Claude Code Conversation opens a Claude Code chat page in a tab of its own`, { id, page: !!f, agent })) { await close(); return null; }
+  /* Waits for page `fr`, just found, to open (openState()), for OPEN_MS: true once it has, with a note of how long that
+     took; false after a failed check that says what it waited for. `which` names the page in the check and the note. */
+  const opens = async (fr, which) => {
+    const found = Date.now();
+    const opened = await until(async () => { const s = await fr.evaluate(openState).catch(() => null); return s && s.open ? s : null; }, OPEN_MS, 100);
+    const waited = Date.now() - found;
+    if (!check(!!opened, `${name}: ${which} opens, the block it shows while it opens taken away`,
+      { waitedFor: `#atSplash gone or hidden (media/chat.js dropSplash), ${OPEN_MS} ms from when the page was found`, waitedMs: waited,
+        detached: fr.isDetached(), now: await fr.evaluate(openState).catch((e) => `not read: ${e.message}`) })) return false;
+    console.log(`  note  ${name}: ${which} had opened ${waited} ms after it was found (lib/t7-bg-kit.js)`);
+    return true;
+  };
   await f.evaluate(watchErrors);
-  const found = Date.now();
-  const opened = await until(async () => { const s = await f.evaluate(openState).catch(() => null); return s && s.open ? s : null; }, OPEN_MS, 100);
-  const waited = Date.now() - found;
-  if (!check(!!opened, `${name}: the chat page opens, the block it shows while it opens taken away`,
-    { waitedFor: `#atSplash gone or hidden (media/chat.js dropSplash), ${OPEN_MS} ms from when the page was found`, waitedMs: waited,
-      detached: f.isDetached(), now: await f.evaluate(openState).catch((e) => `not read: ${e.message}`) })) { await close(); return null; }
-  console.log(`  note  ${name}: the chat page had opened ${waited} ms after it was found (lib/t7-bg-kit.js)`);
+  if (!(await opens(f, 'the chat page'))) { await close(); return null; }
   const c = {
     f, id, gates, close,
     /* Opens gate `gate` of the stand-in's turn, with `words` for it to read. */
@@ -132,11 +139,14 @@ async function conversation(t, name, env = {}) {
       return !!await until(() => c.f.evaluate((w) => (document.getElementById('input').value !== w ? true : null), text).catch(() => null), 15000, 200);
     },
     state: () => c.f.evaluate(pageState),
-    /* The conversation's chat page again, as after a reload of the window: c.f, or null when it does not come. */
+    /* The conversation's chat page again, as after a reload of the window, found within `ms` and then given as
+       conversation() gives it, once it has opened: c.f, or null when it does not come, and null after a failed check
+       that says why when it comes and does not open (c.f is then the page that came). */
     refind: async (ms = 60000) => {
       c.f = await until(() => pageOf(id), ms);
-      if (c.f) await c.f.evaluate(watchErrors).catch(() => {});
-      return c.f;
+      if (!c.f) return null;
+      await c.f.evaluate(watchErrors).catch(() => {});
+      return (await opens(c.f, 'the chat page found again')) ? c.f : null;
     },
     /* What the stand-in read, line by line ({ received }), from its log. */
     received: () => { try { return fs.readFileSync(path.join(gates, 'stand-in.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => 'received' in l).map((l) => l.received); } catch (_) { return []; } },
