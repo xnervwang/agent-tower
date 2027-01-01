@@ -557,8 +557,9 @@
     s.shown = true;
     s.state = st;
     paintRow(s, st);
-    /* A row held but not shown until now had no height to measure it by. */
-    if (hidden && st.hold) { st = of(); s.state = st; paintRow(s, st); }
+    /* A row not shown until now took no room from the box, which gives way to it (flex-shrink), nor had a height to hold
+       it by: the lines are counted again with it shown, in the same task, so no frame shows the first count. */
+    if (hidden) { st = of(); s.state = st; paintRow(s, st); }
     paintHold(s, st.hold);
   }
   /* Lays the card out for its view: on a new command, and once the view, the card's width or its text size changes while
