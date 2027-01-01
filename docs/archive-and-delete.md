@@ -121,7 +121,12 @@ If any selected conversation is open somewhere, or is still running or waiting f
 - **Terminal**: `It’s open in a terminal. Close it there first.`
 - **Claude Desktop**: `It’s open in <place>. Archive it there first.`
 - **Another VS Code window or program**: `It’s open in <place>. Close it there first.`
-- **Running or waiting for you**: `It’s still running. Delete it once it stops.`
+- **Running, where its agent can't stop it from this window**: `It’s still running. Delete it once it stops.`
+- **Running only work it started outside its agent's program**, such as a detached command, which **Stop...** leaves running: `Work it started outside <agent> is still running. Its Agent map stops that work.`
+
+You can delete a running conversation if no window or program has a tab open for it and its agent can stop it from this window. Its turn can continue in Agent Tower's background process after you close its tab. The conversation also counts as running while it waits for you to answer a question or respond to a permission request, or while its own background work runs. Its row's right-click menu offers both **Stop...** and **Delete...**. When you choose **Delete...**, the dialog names the running conversations. For one conversation, it says `It’s still running. Stop and Delete stops it first, and discards any messages waiting to go in.` If two conversations in your selection are running, it says `Still running: “<title>” and “<title>”. Stop and Delete stops them first, and discards any messages waiting to go in.`
+
+**Stop and Delete** replaces **Delete**. When you confirm, Agent Tower stops each running conversation as it would if you chose **Stop...** and then **Stop and Discard Messages**. It deletes each one once its row shows it has stopped. If its agent refuses or fails to stop it, the conversation stays in the list and you see `Couldn’t delete “<title>”: it did not stop: <reason>`. If the conversation is still running 15 seconds after its agent said it stopped, it stays in the list with the error `Couldn’t delete “<title>”: it was still running after it was stopped`. Agent Tower deletes the other conversations in your selection. If you choose **Cancel**, Agent Tower stops and deletes nothing.
 
 In either `Delete …?` dialog, choose **Delete** to confirm. Each conversation leaves the list once its agent reports it deleted. An agent can refuse or fail to delete a conversation. A conversation that became pinned, open or running while the dialog was open also stays in the list.
 
