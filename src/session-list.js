@@ -150,6 +150,10 @@ const BAR_LEVELS = Object.freeze(['normal', 'high', 'full']);
    figures (chat/src/host/claude-account.js). */
 const IN_PLACE = Object.freeze({ 'agentTower.chat.openClaudeAccountUsage': 'agentTower.chat.claudeAccountUsageView' });
 const KINDS = ['user', 'background', 'subagent', 'empty'];
+/* Whether the list hides row `r` for its kind, under settings `s`: a background run, a sub-agent or an empty
+   conversation while agentTower.sessions.hideBackground is on. The notification of a pass counts such rows rather than
+   naming them (sweep). */
+const hidesKind = (s, r) => !!s.hideBackground && r.kind !== 'user';
 /* The theme colour of each title colour: VS Code has no chart colour for pink or cyan. */
 const THEME_COLOR = { red: 'charts.red', blue: 'charts.blue', green: 'charts.green', yellow: 'charts.yellow', purple: 'charts.purple',
   orange: 'charts.orange', pink: 'terminal.ansiBrightMagenta', cyan: 'terminal.ansiCyan' };
@@ -713,7 +717,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, archiveSetAt: rec.archiveSetAt, pinned: rec.pinned, color: rec.color,
           seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) || others.length || (own.live && rules.busy(own)) ? 0 : closedAt.get(k) || 0,
           temp: rec.temp || (away ? away.temp : null), tempIn: away ? away.project : '',
-          hidden: !!(rec.temp || away) || (s.hideBackground && x.kind !== 'user') }));
+          hidden: !!(rec.temp || away) || hidesKind(s, x) }));
       }
     }
     /* Of the rows closed lately, the CLOSED_KEEP newest count as closed. */
@@ -1013,7 +1017,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           if (gone.length && cannot) for (const r of gone) held.push({ title: r.title || r.sessionId, sessionId: r.sessionId, outcome: 'refused', reason: cannot });
           else if (gone.length && capsOf(e.source).delete) {
             const results = await deleteWithResources(e, gone.map((r) => r.sessionId), {});
-            for (const r of results) (r.outcome === 'done' ? deleted : refused).push(Object.assign({ title: (rows.get(keyOf(e.id, r.sessionId)) || {}).title || r.sessionId }, r));
+            for (const r of results) {
+              const row = rows.get(keyOf(e.id, r.sessionId)) || {};
+              (r.outcome === 'done' ? deleted : refused).push(Object.assign({ title: row.title || r.sessionId, sourceId: e.id, kind: row.kind || 'user' }, r));
+            }
             dropDeleted(e, results);
           }
         }
@@ -1024,13 +1031,31 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         if (refused.length || held.length) say(`session list: left alone ${[...refused, ...held].map((d) => `"${d.title}" (${d.reason || d.outcome})`).join(', ')}`);
         /* What the pass did, for the notification of it (src/sweep-words.js), when it archived or deleted any: how many of
            each, the first titles of each as the Delete dialog quotes them, and the one conversation its agent did not
-           delete with the reason, as a deletion by hand tells it (notDeleted). */
+           delete with the reason, as a deletion by hand tells it (notDeleted). A row the list hides for its kind
+           (hidesKind) is not named, as the user finds it nowhere in the list: `background` counts those rows by agent
+           and kind, [{ agent, kind, n }], and `refusedBackground` gives the agent, kind and reason of the one not
+           deleted when it is such a row. Both are left out when the pass had no such row. */
         if ((archived.length || deleted.length) && typeof host.swept === 'function') {
           const why = (d) => String(d.reason || d.outcome).replace(/^Not deleted:\s*/, '');
+          const agentOf = (sourceId) => { const en = entryOf(sourceId); return en ? sources.labelOf(en.source).slice(0, 40) : String(sourceId).slice(0, 40); };
+          const shown = (list) => list.filter((r) => !hidesKind(s, r));
+          const counted = (list) => {
+            const out = [];
+            for (const r of list.filter((x) => hidesKind(s, x))) {
+              const agent = agentOf(r.sourceId);
+              const had = out.find((c) => c.agent === agent && c.kind === r.kind);
+              if (had) had.n += 1; else out.push({ agent, kind: r.kind, n: 1 });
+            }
+            return out;
+          };
+          const background = { archived: counted(archived), deleted: counted(deleted) };
+          const one = refused.length === 1 ? refused[0] : null;
           try {
-            host.swept({ days: +s.archiveAfterDays, archived: archived.length, deleted: deleted.length, refused: refused.length,
-              titles: { archived: archived.slice(0, SWEEP_TITLES).map(quoted), deleted: deleted.slice(0, SWEEP_TITLES).map(quoted) },
-              refusedLine: refused.length === 1 ? `${quoted(refused[0])}: ${why(refused[0])}` : '' });
+            host.swept(Object.assign({ days: +s.archiveAfterDays, archived: archived.length, deleted: deleted.length, refused: refused.length,
+              titles: { archived: shown(archived).slice(0, SWEEP_TITLES).map(quoted), deleted: shown(deleted).slice(0, SWEEP_TITLES).map(quoted) },
+              refusedLine: one && !hidesKind(s, one) ? `${quoted(one)}: ${why(one)}` : '' },
+            background.archived.length || background.deleted.length ? { background } : {},
+            one && hidesKind(s, one) ? { refusedBackground: { agent: agentOf(one.sourceId), kind: one.kind, why: why(one).slice(0, 300) } } : {}));
           } catch (e) { say(`session list: telling of the pass: ${(e && e.message) || e}`); }
         }
         return { ran: true, archived: archived.length, deleted: deleted.length, refused: refused.length };
