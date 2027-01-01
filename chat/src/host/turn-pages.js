@@ -14,8 +14,9 @@
  * items the view model builds from them, each a row the page draws, counted from the events alone
  * (view-model.js rowKinds). kindsOf() counts them in Claude Code's panel's two kinds: the prompts and replies (your
  * messages, the runs of reply text, the notices, a turn's figures, the agent's own rows, the asides and the
- * compactions) and the steps between them (the calls, the runs of thinking, the requests and the subagents' rows).
- * Every function here that counts rows takes the page's agent last.
+ * compactions) and the steps between them (the calls, the runs of thinking, the requests and the subagents' rows);
+ * the line where steps were left out is a row of neither. Every function here that counts rows takes the page's agent
+ * last.
  *
  * As that panel does, the two kinds have lines of their own: SHOWN_ROWS for the prompts and replies, and for the
  * steps stepLine() of the prompts and replies kept, at least STEP_ROWS. A kind that goes over its line is brought
@@ -44,20 +45,20 @@ const vm = require('../ui/view-model');
 
 /* { prompts, steps }: the rows `events` make of each kind on a page of `engine`. */
 function kindsOf(events, engine) {
-  return vm.rowKinds(events, engine);
+  const k = vm.rowKinds(events, engine);
+  return { prompts: k.prompts, steps: k.steps };
 }
 
+/* All the rows `events` make on a page of `engine`. */
 function rowsOf(events, engine) {
-  const k = kindsOf(events, engine);
-  return k.prompts + k.steps;
+  return vm.rowKinds(events, engine).rows;
 }
 
-/* The rows of each turn of `events` on a page of `engine`, one { prompts, steps } for each turnStart in order
+/* The rows of each turn of `events` on a page of `engine`, one { prompts, steps, rows } for each turnStart in order
    (turnStarts): those of the events from it to the next one, with the figures that the next one ends it with. */
 function turnKinds(events, engine) {
   return vm.rowKinds(events, engine, true).turns;
 }
-const both = (k) => k.prompts + k.steps;
 
 /* The line of the steps beside `prompts` rows of prompts and replies, as Claude Code's panel draws it. */
 function stepLine(prompts) {
@@ -110,9 +111,9 @@ function cut(events, rows, engine) {
   if (starts.length < 2) return null;
   const per = turnKinds(list, engine);
   let from = starts.length - 1;
-  let n = both(per[from]);
+  let n = per[from].rows;
   while (from > 0) {
-    const more = both(per[from - 1]);
+    const more = per[from - 1].rows;
     if (n + more > rows) break;
     n += more;
     from--;

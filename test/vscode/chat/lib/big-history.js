@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -119,7 +119,7 @@ const OPEN = `
   globalThis.__agentTowerLongHistory = { chat, panel, sent, asked,
     items: () => ({ all: chat.state.items.length, rows: vm.toView(chat.state).items.filter((i) => i.kind !== 'figures').length }),
     go: () => { holding = false; const at = Date.now(); for (const m of held.splice(0)) real.postMessage(m); return at; } };
-  const kinds = turnPages.kindsOf(chat.events || []);
+  const kinds = turnPages.kindsOf(chat.events || [], chat.state.engine);
   return { replayMs, items: view.items.length, rows: view.items.filter((i) => i.kind !== 'figures').length, bytes: JSON.stringify(view).length,
     prompts: kinds.prompts, steps: kinds.steps, olderSteps: view.items.filter((i) => i.olderSteps === true).length };
 `;

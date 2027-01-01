@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -40,7 +40,7 @@ const LINE = 'Older steps are not shown';
 
 const users = (items) => items.filter((i) => i.kind === 'user').map((i) => i.text);
 const resets = (panel) => panel.posted.filter((m) => m.type === 'reset');
-const kinds = (chat) => pages.kindsOf(chat.events);
+const kinds = (chat) => pages.kindsOf(chat.events, chat.state.engine);
 const lines = (items) => items.filter((i) => i.olderSteps === true);
 /* An item as the page draws it, without its id, which gives its place. */
 const look = (it) => `${it.kind}|${it.text || ''}|${it.name || ''}|${it.summary || ''}`;
@@ -91,11 +91,12 @@ function within(part, whole) {
   return { ok: k === mine.length, out };
 }
 
-test('the rows of two kinds: messages, replies, errors and figures; calls, thoughts, requests and subagents; with a line of their own for the steps', () => {
+test('the rows of two kinds: messages, replies, notices, figures and the agent\'s own rows; calls, thoughts, requests and subagents; with a line of their own for the steps', () => {
   assert.deepEqual(pages.kindsOf(busy(1, 3)), { prompts: 4, steps: 3 }, 'its message, its remark, its reply and its figures; three calls');
   assert.deepEqual(pages.kindsOf(busy(1, 0, { thought: true })), { prompts: 3, steps: 1 }, 'the remark right after the thought is a row of its own');
-  assert.deepEqual(pages.kindsOf([{ type: 'text', delta: 'a' }, { type: pages.STEPS_LEFT, events: [] }, { type: 'text', delta: 'b' }]), { prompts: 2, steps: 0 },
-    'the words on either side of steps left out are rows of their own');
+  const cut = [{ type: 'text', delta: 'a' }, { type: pages.STEPS_LEFT, events: [] }, { type: 'text', delta: 'b' }];
+  assert.deepEqual(pages.kindsOf(cut), { prompts: 2, steps: 0 }, 'the words on either side of steps left out are rows of their own');
+  assert.equal(pages.rowsOf(cut), 3, 'and the line over the words after them is a row of neither kind');
   assert.equal(pages.rowsOf(busy(1, 3)), 7);
   assert.equal(pages.stepLine(100), 500, '600 less the prompts and replies');
   assert.equal(pages.stepLine(500), 300, 'never under 300');
@@ -103,12 +104,14 @@ test('the rows of two kinds: messages, replies, errors and figures; calls, thoug
 });
 
 test('a replay is drawn from its latest turns once its messages and replies make more than 600 rows, down to 500', () => {
+  /* Each turn the next one ends: its message, its reply and its figures; the last one, still going, has no figures. */
   const t = (n) => [{ type: 'turnStart', turnId: `t${n}` }, { type: 'userMessage', text: `m${n}` }, { type: 'text', delta: `r${n}` }];
   const all = []; for (let n = 1; n <= 400; n++) all.push(...t(n));
-  assert.equal(pages.latestCut(all.slice(0, 300 * 3)), null, '600 rows fit');
+  assert.equal(pages.latestCut(all.slice(0, 200 * 3)), null, '599 rows fit');
+  assert.notEqual(pages.latestCut(all.slice(0, 201 * 3)), null, '602 do not');
   const c = pages.latestCut(all);
   assert.equal(pages.kindsOf(c.latest).prompts, 500);
-  assert.equal(c.latest[0].turnId, 't151');
+  assert.equal(c.latest[0].turnId, 't234');
   assert.equal(c.older.length + c.latest.length, all.length);
   const p = pages.latestPage(all);
   assert.deepEqual(p.shown[0], { type: 'earlierHistory', before: c.older.length });

@@ -1930,8 +1930,8 @@ ${files.scripts}
     const engine = this.state.engine;
     const kinds = turnPages.kindsOf(list, engine);
     /* What a turn counts for: its prompts and replies, or on a Codex page all its rows. */
-    const measure = steps ? (k) => k.prompts : (k) => k.prompts + k.steps;
-    const turnsOver = steps ? kinds.prompts > cap : kinds.prompts + kinds.steps > cap + OVER;
+    const measure = steps ? (k) => k.prompts : (k) => k.rows;
+    const turnsOver = steps ? kinds.prompts > cap : turnPages.rowsOf(list, engine) > cap + OVER;
     const stepsOver = steps && kinds.steps > turnPages.stepLine(kinds.prompts) + fetched;
     if (!turnsOver && !stepsOver) return false;
     const { starts, items: before, view } = this.turnItems(list);
@@ -1944,7 +1944,7 @@ ${files.scripts}
       const goal = steps ? cap - OVER : cap;
       let left = 0;
       let all = 0;
-      const rows = turnPages.turnKinds(list, engine).map((t) => { const n = { own: measure(t), all: t.prompts + t.steps }; left += n.own; all += n.all; return n; });
+      const rows = turnPages.turnKinds(list, engine).map((t) => { const n = { own: measure(t), all: t.rows }; left += n.own; all += n.all; return n; });
       while (k < starts.length - 1 && left > goal && all - rows[k].all >= OVER) { left -= rows[k].own; all -= rows[k].all; k++; }
       /* Nor past a turn whose request waits, whose call runs or whose subagent works. */
       const turnOf = (i) => { let t = 0; while (t + 1 < before.length && before[t + 1] <= i) t++; return t; };

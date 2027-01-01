@@ -3956,13 +3956,15 @@ const isQuietReply = (text) => QUIET.test(String(text == null ? '' : text));
 const STEP_KINDS = new Set(['tool', 'reasoning', 'permission', 'question', 'dialog', 'subagent']);
 
 /*
- * { prompts, steps }: the items the view that reduceAll() builds from `events` has on a page of `engine`, each a row the
- * page draws (media/chat.js upsert), a hidden one too, counted from the events without building the view, which takes
- * a few hundred times as long (src/host/turn-pages.js counts a long conversation's rows with it). `steps` are the rows
- * of STEP_KINDS: the calls, the runs of thinking, the requests (permissions, questions and dialogs) and the rows of
- * subagents, which Claude Code's panel leaves out first once a long conversation has too many; `prompts` the others:
- * your messages and what is drawn as a message, the runs of reply text, the notices of a turn and of its end, its
- * figures, the agent's own rows (`other`), the asides and the compactions, the rows the panel keeps.
+ * { prompts, steps, rows }: the items the view that reduceAll() builds from `events` has on a page of `engine`, each a
+ * row the page draws (media/chat.js upsert), a hidden one too, counted from the events without building the view,
+ * which takes a few hundred times as long (src/host/turn-pages.js counts a long conversation's rows with it). `rows`
+ * are all of them. `steps` are the rows of STEP_KINDS: the calls, the runs of thinking, the requests (permissions,
+ * questions and dialogs) and the rows of subagents, which Claude Code's panel leaves out first once a long
+ * conversation has too many; `prompts` the others, the rows the panel keeps: your messages and what is drawn as a
+ * message, the runs of reply text, the notices of a turn and of its end, its figures, the agent's own rows (`other`),
+ * the asides and the compactions. The line over the first row after steps left out (OLDER_STEPS) is one of `rows` and
+ * of neither kind, as the panel draws its own line there among the rows it keeps, a message of neither kind.
  *
  * It follows reduce() case by case: a text or thinking delta extends the row before it while that row is of its kind,
  * phase and reply; a turn that ends, by its turnEnd or by the next turnStart, adds its figures and, where endTurn()
@@ -3971,14 +3973,15 @@ const STEP_KINDS = new Set(['tool', 'reasoning', 'permission', 'question', 'dial
  * task's end that takes the place of its turn's own line), the events before say what those rows are.
  *
  * With `byTurn` it also gives each turn's rows, those of the events from its turnStart to the next one's (`turns`, one
- * for each turnStart, in order) and the rows of the events before the first (`head`), each { prompts, steps }: the
- * figures and the notice of a turn that the next turnStart ends are that turn's.
+ * for each turnStart, in order) and the rows of the events before the first (`head`), each { prompts, steps, rows }:
+ * the figures and the notice of a turn that the next turnStart ends are that turn's.
  */
 function rowKinds(events, engine = 'opencode', byTurn = false) {
   const e = ENGINES.includes(engine) ? engine : 'opencode';
   let prompts = 0;
   let steps = 0;
-  const head = { prompts: 0, steps: 0 };
+  let rows = 0;
+  const head = { prompts: 0, steps: 0, rows: 0 };
   const spans = [];
   let span = head;
   /* The turn in progress, by its count; 0 while none. */
@@ -4003,8 +4006,10 @@ function rowKinds(events, engine = 'opencode', byTurn = false) {
   let lastUser = null;
 
   const row = (kind, at = null) => {
-    if (noteDue && kind !== 'figures') { prompts++; span.prompts++; noteDue = false; noted = true; }
+    if (noteDue && kind !== 'figures') { rows++; span.rows++; noteDue = false; noted = true; }
     if (STEP_KINDS.has(kind)) { steps++; span.steps++; } else { prompts++; span.prompts++; }
+    rows++;
+    span.rows++;
     last = at;
   };
   /* A row a message makes, which before any turn the next one takes: a user row with its words and the id it is shown
@@ -4108,7 +4113,7 @@ function rowKinds(events, engine = 'opencode', byTurn = false) {
     switch (t) {
       case 'turnStart': {
         if (turn) endTurn({ reason: 'endTurn' });
-        span = { prompts: 0, steps: 0 };
+        span = { prompts: 0, steps: 0, rows: 0 };
         spans.push(span);
         const wasLoose = loose;
         loose = false;
@@ -4204,7 +4209,7 @@ function rowKinds(events, engine = 'opencode', byTurn = false) {
         break;
     }
   }
-  return byTurn ? { prompts, steps, head, turns: spans } : { prompts, steps };
+  return byTurn ? { prompts, steps, rows, head, turns: spans } : { prompts, steps, rows };
 }
 
 module.exports = {

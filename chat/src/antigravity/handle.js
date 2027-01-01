@@ -1072,7 +1072,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       },
       /* The conversation as the agent replayed it when it was opened (empty for one started here), of a long one its
          latest turns, and with `opts.before` the turns before them (host/turn-pages.js). */
-      history(o) { return Promise.resolve(turnPages.historyPage(h.events.slice(), o, 'antigravity')); },
+      history(o) { return Promise.resolve(turnPages.historyPage(h.events.slice(), o, dialect.id)); },
       remoteFields: ['programVersion', 'runsNow'],
       /* Whether the conversation's program runs now (src/engines/contract.js runsNow): it is loaded on the program that
          runs, as the listing gives `live`. */

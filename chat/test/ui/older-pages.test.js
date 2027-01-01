@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -60,15 +60,14 @@ function setup(events, { engine = 'claude', older = null } = {}) {
   return { panel, chat, conversation, asked };
 }
 
-test('rows are counted about as the view makes them: each message and call, each run of reply or thinking, and a turn\'s figures', () => {
+test('rows are counted as the view makes them: each message and call, each run of reply or thinking, and a turn\'s figures', () => {
   assert.equal(pages.rowsOf(turn(1)), 3, 'a message, its reply and the figures');
   assert.equal(pages.rowsOf([{ type: 'usage', costUsd: 2 }, ...turn(1), ...turn(2)]), 6, 'the cost of turns left out makes no row');
   assert.equal(pages.rowsOf([{ type: 'text', delta: 'a' }, { type: 'text', delta: 'b' }, { type: 'reasoning', delta: 'c' }, { type: 'toolCall', id: 'x' },
     { type: 'toolResult', id: 'x' }, { type: 'text', delta: 'd' }, { type: 'usage' }]), 4);
   const events = longHistory('claude', { rows: 1500 });
   const made = vm.reduceAll(events, vm.initialState(), 0).items.length;
-  const counted = pages.rowsOf(events);
-  assert.ok(Math.abs(made - counted) / made < 0.2, `${counted} rows counted, ${made} made`);
+  assert.equal(pages.rowsOf(events), made);
 });
 
 test('a replay is cut before a whole turn, its latest turns within the rows given, the last one however long; one that fits is not cut', () => {
@@ -117,7 +116,7 @@ test('OpenCode\'s history() gives its latest turns, then the turns before each p
   assert.deepEqual(pages.historyPage(all, { before: all.length + 1 }), []);
   assert.deepEqual(pages.historyPage(all, { before: 0 }), []);
   assert.deepEqual(pages.historyPage(turns(1, 3)), turns(1, 3), 'a short one whole');
-  assert.match(OPENCODE, /history\(opts\) \{ return Promise\.resolve\(turnPages\.historyPage\(h\.events\.slice\(\), opts\)\); \},/);
+  assert.match(OPENCODE, /history\(opts\) \{ return Promise\.resolve\(turnPages\.historyPage\(h\.events\.slice\(\), opts, 'opencode'\)\); \},/);
 });
 
 test('a long Claude Code replay is drawn from its latest rows; Show older messages brings the rest a page at a time with shift, and the view ends as the whole one', async () => {
@@ -125,7 +124,7 @@ test('a long Claude Code replay is drawn from its latest rows; Show older messag
   const whole = vm.reduceAll(events, vm.initialState(), 0);
   const { panel, chat } = setup(events);
   assert.equal(chat.state.earlier !== null, true);
-  const k = pages.kindsOf(chat.events);
+  const k = pages.kindsOf(chat.events, 'claude');
   assert.ok(k.prompts <= pages.SHOWN_ROWS - pages.OVER_ROWS && k.steps <= pages.stepLine(k.prompts) - pages.OVER_ROWS, `${k.prompts} and ${k.steps} rows drawn first`);
   assert.equal(resets(panel).pop().head.earlier, true);
   assert.equal(caps(panel).earlier, true, 'offered without the conversation\'s history()');
@@ -152,7 +151,7 @@ test('a long Claude Code replay is drawn from its latest rows; Show older messag
 
 test('an OpenCode replay is cut the same way; a Codex one is left to its engine', () => {
   const long = historyFor(longHistory('opencode', { rows: 1500 })).events;
-  const k = pages.kindsOf(setup(long, { engine: 'opencode' }).chat.events);
+  const k = pages.kindsOf(setup(long, { engine: 'opencode' }).chat.events, 'opencode');
   assert.ok(k.prompts <= pages.SHOWN_ROWS - pages.OVER_ROWS && k.steps <= pages.stepLine(k.prompts) - pages.OVER_ROWS);
   const codex = historyFor(longHistory('codex', { rows: 1500 })).events;
   const cx = setup(codex, { engine: 'codex' }).chat;

@@ -7,7 +7,8 @@
  * The rows a long conversation's cap counts (src/host/turn-pages.js rowsOf, kindsOf, turnKinds) are the rows its chat
  * page draws: on the page of each agent (Claude Code, Codex, OpenCode, Antigravity), for every kind of row, the view
  * that view-model.js builds from the events has as many items as the count says, in the same two kinds, the
- * messages and replies and the steps, and each turn as many as the count gives it. The page draws each item of the
+ * messages and replies and the steps (the line where steps were left out being a row of neither), and each turn as
+ * many as the count gives it. The page draws each item of the
  * view as one row (media/chat.js upsert): the rows of a Codex turn as the long run's stand-in Codex keeps one, a turn
  * that failed among them, are all counted, and a Codex tab kept open that puts its earliest turns back holds no more
  * rows than its cap lets it.
@@ -26,11 +27,14 @@ const codexMapper = require('../../../src/engines/codex/mapper');
 
 const ROOT = path.join(__dirname, '..', '..');
 const ENGINES = ['claude', 'codex', 'opencode', 'antigravity'];
-/* The kinds of item Claude Code's panel counts as steps, the rest being messages and replies. */
+/* The kinds of item Claude Code's panel counts as steps, the rest being messages and replies but for the line over the
+   first row after steps left out, a row of neither kind. */
 const STEP_KINDS = new Set(['tool', 'reasoning', 'permission', 'question', 'dialog', 'subagent']);
 
 const base = (engine) => vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
-const kindsOfItems = (items) => ({ prompts: items.filter((i) => !STEP_KINDS.has(i.kind)).length, steps: items.filter((i) => STEP_KINDS.has(i.kind)).length });
+const kindsOfItems = (items) => ({ prompts: items.filter((i) => !STEP_KINDS.has(i.kind) && i.olderSteps !== true).length,
+  steps: items.filter((i) => STEP_KINDS.has(i.kind)).length, rows: items.length });
+const kindsOnly = ({ prompts, steps }) => ({ prompts, steps });
 
 /* The items the view built from `events` one at a time makes in each turn: those an event from a turnStart to the next
    one makes, but the figures and the notice of the turn the next turnStart ends, which are that turn's. */
@@ -57,7 +61,7 @@ for (const c of CASES) {
   test(`${c.name}: every page's count is the rows its view has, of each kind and in each turn`, () => {
     for (const engine of ENGINES) {
       const view = vm.reduceAll(c.events, base(engine), 0);
-      assert.deepEqual(pages.kindsOf(c.events, engine), kindsOfItems(view.items), `${engine}: ${view.items.map((i) => i.kind).join(' ')}`);
+      assert.deepEqual(pages.kindsOf(c.events, engine), kindsOnly(kindsOfItems(view.items)), `${engine}: ${view.items.map((i) => i.kind).join(' ')}`);
       assert.equal(pages.rowsOf(c.events, engine), view.items.length, engine);
       assert.deepEqual(pages.turnKinds(c.events, engine), itemsByTurn(c.events, engine), `${engine}, by turn`);
     }
@@ -87,7 +91,7 @@ function standInTurns(n) {
 
 test("the stand-in Codex's turns are counted whole: seven rows for a turn that ran, three for one that failed", () => {
   const events = standInTurns(10);
-  const rows = pages.turnKinds(events, 'codex').map((k) => k.prompts + k.steps);
+  const rows = pages.turnKinds(events, 'codex').map((k) => k.rows);
   assert.deepEqual(rows, [7, 7, 7, 7, 7, 7, 7, 7, 7, 3]);
   const view = vm.reduceAll(events, base('codex'), 0);
   assert.equal(pages.rowsOf(events, 'codex'), view.items.length);
