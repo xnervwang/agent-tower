@@ -178,6 +178,31 @@ test("another agent's conversation says only how long ago too, and then every ro
   assert.deepEqual(rows.map((r) => r.getAttribute('aria-label')), ['Mine, 2m', 'Theirs, OpenCode, 19m', 'Waits, Codex, needs input'], 'the agent said to a screen reader');
 });
 
+test("with the system's colours forced, the letter icon a row starts with is stroked in the text colour, and a packed logo keeps its fills", () => {
+  const forced = fs.readFileSync(path.join(ROOT, 'media', 'forced-marks.css'), 'utf8');
+  const at = forced.indexOf('@media (forced-colors: active) {\n');
+  const block = forced.slice(at, forced.indexOf('\n}\n', at));
+  const sel = '#recent .recent-mark [stroke]:not([stroke="none"])';
+  const open = block.indexOf(`\n  ${sel} {\n`);
+  assert.ok(at >= 0 && open > 0, 'forced-marks.css has a rule for the stroked parts of a row\'s mark under the forced colours');
+  const body = block.slice(open, block.indexOf('\n  }', open));
+  assert.match(body, /\n {4}stroke: CanvasText !important;/, 'in the text colour, as the model menu\'s check and a row\'s caret are');
+  const marksOf = (engine) => [...(/<template id="agentMarks">([\s\S]*?)<\/template>/.exec(welcomeOf(pageHtml(engine))) || ['', ''])[1]
+    .matchAll(/<svg data-agent="([^"]+)" class="recent-mark"[^>]*>([\s\S]*?)<\/svg>(?=<svg data-agent=|$)/g)].map((m) => ({ agent: m[1], drawing: m[2] }));
+  for (const engine of ['claude', 'opencode', 'antigravity']) {
+    const marks = marksOf(engine);
+    assert.equal(marks.length, 4, `${engine}: a mark for each agent`);
+    for (const { agent, drawing } of marks) {
+      const stroked = [...drawing.matchAll(/<(?:rect|path)\b[^>]*\bstroke="(#[0-9a-f]{6})"/gi)];
+      assert.ok(stroked.length >= 2, `${engine}, ${agent}: the letter icon's frame and letter are stroked in the agent's colour by their stroke attribute, which the rule names`);
+      assert.doesNotMatch(drawing, /style="[^"]*stroke/, `${engine}, ${agent}: and by no style of their own`);
+    }
+  }
+  for (const { agent, drawing } of marksOf('codex')) {
+    assert.doesNotMatch(drawing, /\bstroke="(?!none")/, `codex, ${agent}: a packed logo has no stroke the rule would draw`);
+  }
+});
+
 test('a click on a row opens that conversation', () => {
   const { paint, recent, posted, now } = paintRecentIn('OpenCode');
   paint([{ id: 'x1', title: 'One', agent: 'OpenCode', at: now - 60e3 }]);
