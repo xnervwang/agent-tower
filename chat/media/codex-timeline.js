@@ -2128,7 +2128,9 @@
     }
     /* A request rerouted to reduce the risk of cyber abuse ends its line with a button, whose tip holds the warning and
        stays while the pointer moves into it, so that its link can be clicked: chatgpt.com/cyber, which opens in the
-       browser (reroutedWarning). */
+       browser (reroutedWarning). The tip shows whenever the pointer or the focus is in the box that holds both
+       (codex-timeline.css), so the button refers to it all along, and it goes with the box. */
+    let rerouteSeq = 0;
     function paintReroute(entry, warn) {
       if (!warn) { if (entry.cxReroute) entry.cxReroute.hidden = true; return; }
       if (!entry.cxReroute) {
@@ -2138,6 +2140,8 @@
         btn.append(icon('info'));
         const pop = el('span', 'cx-reroute-tip');
         pop.setAttribute('role', 'tooltip');
+        pop.id = `cx-reroute-tip-${++rerouteSeq}`;
+        btn.setAttribute('aria-describedby', pop.id);
         box.append(btn, pop);
         entry.cxDivider.append(box);
         entry.cxReroute = box;

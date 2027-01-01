@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -21,8 +21,9 @@
  *                       Claude Code panel's new look lays out its own, the API key step, and a failed sign-in's reason
  *                       over the question
  *   cx-chrome-settings  the Codex Settings tab with a ChatGPT sign-in: the sections with their names and the button that
- *                       folds them, the choices as small buttons with a list, Speed in General, Codex instructions,
- *                       Reload hooks only in Hooks, which opened at a configuration layer shows that layer's lists open
+ *                       folds them, a folded section's name its tooltip, which the section refers to and which goes
+ *                       when the list is drawn again, the choices as small buttons with a list, Speed in General,
+ *                       Codex instructions, Reload hooks only in Hooks, which opened at a configuration layer shows that layer's lists open
  *                       and the others folded, Usage & billing as Codex's page has it; in groups 390 and 250 pixels
  *                       wide the list of sections still unfolded, narrowing in the narrower one, and no section
  *                       scrolling sideways or with a button past its column, Review delivery's Inline and Detached
@@ -846,6 +847,30 @@ async function runSettings(t) {
       'the button folds the list to its icons, each section\'s name then its hover', folded && { fold: folded.fold, sections: folded.sections, width: [general.navWidth, folded.navWidth] });
     await shot('cxt2-codex-settings-folded', { features: ['cx-chrome-settings'], part: '#workbench\\.parts\\.editor',
       expect: 'The same Codex Settings tab with the list down the left folded to a narrow column of icons, no section names, the button at its top showing the sidebar-off icon; General still on the right, wider now.' });
+    /* Folded, a section's name is its hover, drawn as Codex's tooltip (codex-settings.js): the section refers to it while
+       it shows, and the list drawn again under the pointer leaves no tip that no control refers to. */
+    const csTip = () => tab.evaluate(() => {
+      const t = document.querySelector('.cs-tip');
+      if (!t || t.hidden) return { shown: false };
+      const by = t.id ? [...document.querySelectorAll('[aria-describedby]')].filter((e) => e.getAttribute('aria-describedby').split(/\s+/).includes(t.id))
+        .map((e) => e.getAttribute('aria-label') || e.className) : [];
+      return { shown: true, words: t.textContent, by };
+    });
+    await tab.hover('.nav-item >> nth=1', { timeout: 5000 }).catch(() => {});
+    const navTip = await until(async () => { const x = await csTip(); return x.shown ? x : null; }, 3000) || await csTip();
+    check(navTip.shown && navTip.words === 'Configuration' && navTip.by.includes('Configuration'),
+      'the pointer on a folded section shows its name as Codex\'s tooltip, which the section refers to with aria-describedby', navTip);
+    await tab.evaluate(() => {
+      for (const b of document.querySelectorAll('.nav-item')) b.dataset.cxDrawnBefore = '1';
+      const on = document.querySelector('.nav-item[aria-current="page"]');
+      if (on) on.click();
+    });
+    const navLeft = await until(async () => {
+      const fresh = await tab.evaluate(() => !document.querySelector('.nav-item[data-cx-drawn-before]'));
+      const x = await csTip();
+      return fresh && (!x.shown || x.by.length) ? x : null;
+    }, 3000) || await csTip();
+    check(!navLeft.shown || navLeft.by.length > 0, 'the list drawn again under the pointer leaves no tip that no control refers to', navLeft);
     await tab.click('.nav-fold');
     /* Personalization, Hooks and the rest: Reload hooks is in Hooks alone. */
     const visit = async (label) => {
