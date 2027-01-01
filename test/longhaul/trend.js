@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -16,8 +16,12 @@
  * by design of the load (an open chat page fills up to the rows it keeps, as Claude Code's panel keeps them, and gives
  * its oldest steps and turns back to the host past that, chat/src/host/turn-pages.js; the conversation host
  * keeps each open conversation's events; the load starts conversations as it goes), so it is the rise beyond the
- * baseline's that is growth. A metric with a `limit` is also judged by the highest value it took on the night: over the
- * limit is suspected growth, baseline or not. Once BASELINE holds figures, they alone judge, and a metric without an entry there is not judged; while it is
+ * baseline's that is growth. A metric whose `by` is 'max' is judged the same way by the highest value it took on the
+ * night in place of its slope: one that climbs to a level and comes down again has a slope that says more about when it
+ * peaked than how high. A metric with a `limit` is also judged by the highest value it kept on two regular samples in
+ * a row, of the same page where the samples name one: over the limit is suspected growth, baseline or not, as a page
+ * that no longer gives its rows back stays over it, while one over it on a single sample gave them back by the next.
+ * Once BASELINE holds figures, they alone judge, and a metric without an entry there is not judged; while it is
  * empty, the figures come from the first BASELINE_NIGHTS nights of the history.
  */
 const { cpuShare } = require('./procs');
@@ -25,7 +29,7 @@ const { SHOWN_ROWS, STEP_ROWS, OVER_ROWS } = require('../../chat/src/host/turn-p
 
 /* The most rows a chat page keeps: SHOWN_ROWS of prompts and replies and STEP_ROWS of steps beside them at most
    (turn-pages.js stepLine), and OVER_ROWS more it may let come over before it gives its oldest steps or turns back to
-   the host at the end of a turn (chat/src/ui/chat-panel.js trimView). A Codex page keeps fewer. */
+   the host at the end of a turn (chat/src/ui/chat-panel.js trimView). */
 const PAGE_ROWS_LIMIT = SHOWN_ROWS + STEP_ROWS + OVER_ROWS;
 
 /* The nights the first week has, which give the numbers alone. */
@@ -49,6 +53,8 @@ const TWICE = 2;
  * when it comes before that program stops: in the first hour samples come a little over or under 5 minutes apart, so
  * the count goes between 9 and 11; after the first reload they come about 300 s apart and count them each time, so
  * it steps from 9 to 11 once and stays there.
+ * counts.chatDomSum's entry, whose `by` is 'max', is the mean and the standard deviation of the night's highest value,
+ * from the same nights' samples.
  */
 const BASELINE = Object.freeze({
   'host.rss': { mean: 24.9351, noise: 4.3519 },
@@ -84,7 +90,7 @@ const BASELINE = Object.freeze({
   'latency.relay': { mean: 11.4392, noise: 10.8835 },
   'counts.probeDom': { mean: 8.3779, noise: 1.3898 },
   'counts.chatDomMax': { mean: 8.3779, noise: 1.3898 },
-  'counts.chatDomSum': { mean: -6451.6233, noise: 6507.2819 },
+  'counts.chatDomSum': { mean: 273712.4286, noise: 9690.4996 },
   'counts.listRows': { mean: 18.006, noise: 0.0009 },
   'pages.heapUsed': { mean: -0.4819, noise: 5.6617 },
   'pages.domNodes': { mean: 154448.5552, noise: 18397.4802 },
@@ -164,13 +170,15 @@ const METRICS = Object.freeze([
   { key: 'latency.relay', label: "A supervisor's message reaching its conversation", unit: 'ms', who: 'host', judged: true, get: (s) => num(at(s, 'latency', 'relay', 'ms')) },
   { key: 'counts.probeDom', label: 'DOM nodes of the 600-row page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'probeDom')) },
   { key: 'counts.chatDomMax', label: 'DOM nodes of the largest chat page', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomMax')) },
-  /* All the chat pages' together: the largest is the 600-row page most of a night, which does not grow. */
-  { key: 'counts.chatDomSum', label: 'DOM nodes of all the chat pages', unit: 'nodes', who: 'page', judged: true, get: (s) => num(at(s, 'counts', 'chatDomSum')) },
-  /* probes.js pageRows(): the rows in the log of the chat page that keeps the most. A page fills up to the rows it keeps
-     and stops there, so how far it has filled is no growth; a page past PAGE_ROWS_LIMIT is one whose turns no longer go
-     back, which a night's highest value shows (summarize() max). */
+  /* All the chat pages' together: the largest is the 600-row page most of a night, which does not grow. The sum climbs
+     as the pages fill and comes down again, peaking between the second hour and the fourth on different nights, so it
+     is judged by its highest value. */
+  { key: 'counts.chatDomSum', label: 'DOM nodes of all the chat pages', unit: 'nodes', who: 'page', judged: true, by: 'max', get: (s) => num(at(s, 'counts', 'chatDomSum')) },
+  /* probes.js pageRows(): the rows in the log of the chat page that keeps the most, and that page (pageName()). A page
+     fills up to the rows it keeps and stops there, so how far it has filled is no growth; a page past PAGE_ROWS_LIMIT
+     on two samples in a row is one whose turns no longer go back (summarize() held). */
   { key: 'counts.chatRowsMax', label: 'Rows kept by the chat page that keeps the most', unit: 'rows', who: 'page', judged: false, limit: PAGE_ROWS_LIMIT,
-    get: (s) => num(at(s, 'counts', 'chatRowsMax')) },
+    get: (s) => num(at(s, 'counts', 'chatRowsMax')), where: (s) => at(s, 'counts', 'chatRowsMaxPage') },
   { key: 'counts.listRows', label: 'Rows of the conversation list', unit: 'rows', who: 'list', judged: true, get: (s) => num(at(s, 'counts', 'listRows')) },
   /* probes.js pages(): the largest figure over the chat pages, each the whole renderer's of its page. */
   { key: 'pages.heapUsed', label: "The busiest page renderer's JS heap used", unit: 'MB', who: 'pages', judged: true, get: (s) => mbOf(at(s, 'pages', 'heapUsedMax')) },
@@ -189,8 +197,9 @@ function parseSamples(text) {
   return out;
 }
 
-/* Each metric's points: { <key>: [{ t, v, kind, reload }] }, `t` in hours from the start of the load. A regular
-   sample's CPU share is taken from the regular sample before it; one around a reload from the sample just before it. */
+/* Each metric's points: { <key>: [{ t, v, kind, reload }] }, `t` in hours from the start of the load, with `where`
+   (a string or null) for a metric that names where its value was taken. A regular sample's CPU share is taken from
+   the regular sample before it; one around a reload from the sample just before it. */
 function series(samples) {
   const out = Object.fromEntries(METRICS.map((m) => [m.key, []]));
   let prev = null;
@@ -199,7 +208,9 @@ function series(samples) {
     for (const m of METRICS) {
       let v = null;
       try { v = m.get(s, prev); } catch (_) { v = null; }
-      out[m.key].push({ t, v: Number.isFinite(v) ? v : null, kind: s.kind || 'sample', reload: s.reload || 0 });
+      const point = { t, v: Number.isFinite(v) ? v : null, kind: s.kind || 'sample', reload: s.reload || 0 };
+      if (m.where) { let w = null; try { w = m.where(s); } catch (_) { w = null; } point.where = typeof w === 'string' && w ? w : null; }
+      out[m.key].push(point);
     }
     prev = s;
   }
@@ -227,7 +238,8 @@ const round = (x, d = 3) => (Number.isFinite(x) ? Math.round(x * 10 ** d) / 10 *
  * A night's summary of each metric from `samples`: { warmupHours, hours, samples, metrics: { <key>: { n, first, last,
  * diff, slope, intercept, max, maxAt, reloads: [{ reload, before, after }] } } }. Only the regular samples at or after
  * `warmupHours` go into the fit and the first and last values; `max` is the highest value of any sample of the night,
- * the warm-up's and the reloads' included, and `maxAt` the hour it came at (null with no value).
+ * the warm-up's and the reloads' included, and `maxAt` the hour it came at (null with no value), with `maxWhere` for a
+ * metric that names where. A metric with a `limit` also has `held`, `heldAt` and `heldWhere` (held()).
  */
 function summarize(samples, { warmupHours = 1 } = {}) {
   const ser = series(samples);
@@ -244,16 +256,33 @@ function summarize(samples, { warmupHours = 1 } = {}) {
     }
     metrics[m.key] = { n: judged.length, first: judged.length ? judged[0].v : null, last: judged.length ? judged[judged.length - 1].v : null,
       diff: judged.length ? round(judged[judged.length - 1].v - judged[0].v, 3) : null,
-      slope: f ? round(f.slope, 4) : null, intercept: f ? round(f.intercept, 3) : null, ...highest(all), reloads };
+      slope: f ? round(f.slope, 4) : null, intercept: f ? round(f.intercept, 3) : null, ...highest(all, !!m.where),
+      ...(Number.isFinite(m.limit) ? held(all, !!m.where) : {}), reloads };
   }
   return { warmupHours, hours: round(hours, 3), samples: samples.length, metrics };
 }
 
-/* The highest value of series `points` and the hour of its first sample: { max, maxAt }, both null with no value. */
-function highest(points) {
+/* The highest value of series `points` and the hour of its first sample: { max, maxAt }, both null with no value, and
+   `maxWhere` with `where`. */
+function highest(points, where = false) {
   let top = null;
   for (const x of points) if (x.v !== null && (top === null || x.v > top.v)) top = x;
-  return { max: top ? top.v : null, maxAt: top ? round(top.t, 3) : null };
+  return { max: top ? top.v : null, maxAt: top ? round(top.t, 3) : null, ...(where ? { maxWhere: top ? top.where : null } : {}) };
+}
+
+/* The highest value series `points` kept on two regular samples in a row, the lower of the two, of the same place
+   where they name one: { held, heldAt }, heldAt the hour of the first of them, both null without two such samples;
+   `heldWhere` with `where`. */
+function held(points, where = false) {
+  const regular = points.filter((x) => x.kind === 'sample' && x.v !== null);
+  let top = null;
+  for (let i = 1; i < regular.length; i++) {
+    const a = regular[i - 1], b = regular[i];
+    if ((a.where || null) !== (b.where || null)) continue;
+    const v = Math.min(a.v, b.v);
+    if (top === null || v > top.v) top = { v, t: a.t, where: a.where || null };
+  }
+  return { held: top ? top.v : null, heldAt: top ? round(top.t, 3) : null, ...(where ? { heldWhere: top ? top.where : null } : {}) };
 }
 
 /* The standard deviation of `values` (numbers), or null for fewer than two. */
@@ -264,14 +293,17 @@ function stdev(values) {
   return Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length - 1));
 }
 
+/* What a night is judged by for metric `m`: its slope, or the highest value it took for one whose `by` is 'max'. */
+const judgedBy = (m) => (m.by === 'max' ? 'max' : 'slope');
+
 /* Each metric's { mean, noise } from `history` (night summaries, oldest first): the mean and the standard deviation of
-   its slope over the first BASELINE_NIGHTS nights, where they all have a slope for it. */
+   its slope (or its highest value, judgedBy()) over the first BASELINE_NIGHTS nights, where they all have one. */
 function baselineOf(history) {
   const first = history.slice(0, BASELINE_NIGHTS);
   const out = {};
   if (first.length < BASELINE_NIGHTS) return out;
   for (const m of METRICS) {
-    const slopes = first.map((h) => at(h, 'metrics', m.key, 'slope'));
+    const slopes = first.map((h) => at(h, 'metrics', m.key, judgedBy(m)));
     if (slopes.every(Number.isFinite)) out[m.key] = { mean: round(slopes.reduce((a, x) => a + x, 0) / slopes.length, 4), noise: round(stdev(slopes), 4) };
   }
   return out;
@@ -281,8 +313,9 @@ const noiseOf = (history) => Object.fromEntries(Object.entries(baselineOf(histor
 
 /*
  * The verdict on night `night` (summarize()'s) given the nights before it, `history` (oldest first): { line, judged,
- * suspected: [{ key, label, who, slope, noise, why }] }. `line` is the report's first line: "numbers only" while there
- * is no normal variation for any metric (the first week), else "flat" or "suspected growth: " and the metrics.
+ * suspected: [{ key, label, who, slope (max, held), noise, why }] }. `line` is the report's first line: "numbers only"
+ * while there is no normal variation for any metric (the first week), else "flat" or "suspected growth: " and the
+ * metrics.
  */
 function verdict(night, history = [], { baseline = BASELINE } = {}) {
   const base = Object.keys(baseline).length ? baseline : baselineOf(history);
@@ -293,25 +326,28 @@ function verdict(night, history = [], { baseline = BASELINE } = {}) {
     const b = base[m.key];
     const nz = b && Number.isFinite(b.noise) ? b.noise : null;
     const mean = b && Number.isFinite(b.mean) ? b.mean : 0;
-    const slope = at(night, 'metrics', m.key, 'slope');
-    if (nz === null || !Number.isFinite(slope)) continue;
+    const by = judgedBy(m);
+    const value = at(night, 'metrics', m.key, by);
+    if (nz === null || !Number.isFinite(value)) continue;
     judged++;
     const floor = Math.max(nz, 1e-9);
-    const over = round(slope - mean, 4);
-    const prevSlope = at(before, 'metrics', m.key, 'slope');
-    const prevOver = Number.isFinite(prevSlope) ? round(prevSlope - mean, 4) : null;
+    const over = round(value - mean, 4);
+    const prevValue = at(before, 'metrics', m.key, by);
+    const prevOver = Number.isFinite(prevValue) ? round(prevValue - mean, 4) : null;
+    const what = by === 'max' ? `the highest value ${value} ${m.unit}` : `slope ${value} ${m.unit}/h`;
     const why = [];
-    if (over > K * floor) why.push(`slope ${slope} ${m.unit}/h is ${over} over the baseline's ${mean}, over ${K} times the normal variation ${nz}`);
-    if (over > TWICE * floor && prevOver !== null && prevOver > TWICE * floor) why.push(`it rose beyond the baseline's ${mean} by over ${TWICE} times the normal variation ${nz} on this night (${slope}) and the one before (${prevSlope})`);
-    if (why.length) suspected.push({ key: m.key, label: m.label, who: m.who, slope, mean, noise: nz, why: why.join('; ') });
+    if (over > K * floor) why.push(`${what} is ${over} over the baseline's ${mean}, over ${K} times the normal variation ${nz}`);
+    if (over > TWICE * floor && prevOver !== null && prevOver > TWICE * floor) why.push(`it rose beyond the baseline's ${mean} by over ${TWICE} times the normal variation ${nz} on this night (${value}) and the one before (${prevValue})`);
+    if (why.length) suspected.push({ key: m.key, label: m.label, who: m.who, [by]: value, mean, noise: nz, why: why.join('; ') });
   }
   for (const m of METRICS.filter((x) => Number.isFinite(x.limit))) {
-    const top = at(night, 'metrics', m.key, 'max');
-    if (!Number.isFinite(top)) continue;
+    const kept = at(night, 'metrics', m.key, 'held');
+    if (!Number.isFinite(kept)) continue;
     judged++;
-    const when = at(night, 'metrics', m.key, 'maxAt');
-    if (top > m.limit) suspected.push({ key: m.key, label: m.label, who: m.who, max: top, limit: m.limit,
-      why: `it reached ${top} ${m.unit}${Number.isFinite(when) ? ` at ${when} h` : ''}, over its limit ${m.limit}` });
+    const when = at(night, 'metrics', m.key, 'heldAt');
+    const where = at(night, 'metrics', m.key, 'heldWhere');
+    if (kept > m.limit) suspected.push({ key: m.key, label: m.label, who: m.who, held: kept, limit: m.limit,
+      why: `it kept ${kept} ${m.unit} or more on two samples in a row${Number.isFinite(when) ? ` from ${when} h` : ''}${where ? ` (${where})` : ''}, over its limit ${m.limit}` });
   }
   if (!judged) return { line: `numbers only: night ${history.length + 1} of the ${BASELINE_NIGHTS} the first week takes before any metric is judged`, judged, suspected };
   if (!suspected.length) return { line: 'flat', judged, suspected };

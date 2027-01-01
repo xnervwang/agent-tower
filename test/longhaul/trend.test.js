@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -126,7 +126,8 @@ test('the written baseline judges alone: the nights the history keeps do not mov
   const judged = T.METRICS.filter((m) => m.judged).map((m) => m.key);
   assert.ok(Object.keys(T.BASELINE).length > 0, 'BASELINE has the first week\'s figures');
   for (const [k, v] of Object.entries(T.BASELINE)) assert.ok(Number.isFinite(v.mean) && Number.isFinite(v.noise) && v.noise >= 0, k);
-  const steady = { metrics: Object.fromEntries(judged.filter((k) => T.BASELINE[k]).map((k) => [k, { slope: T.BASELINE[k].mean }])) };
+  const by = (k) => (T.METRICS.find((m) => m.key === k).by === 'max' ? 'max' : 'slope');
+  const steady = { metrics: Object.fromEntries(judged.filter((k) => T.BASELINE[k]).map((k) => [k, { [by(k)]: T.BASELINE[k].mean }])) };
   /* Later nights only, all far off the baseline: the verdict still reads the written figures. */
   const odd = Array.from({ length: 7 }, () => ({ metrics: Object.fromEntries(judged.map((k) => [k, { slope: 1e6 }])) }));
   assert.strictEqual(T.verdict(steady, odd).line, 'flat', 'each judged metric at its baseline mean is flat whatever nights came before');
@@ -144,9 +145,43 @@ test("a chat page's rows are judged by the night's highest count: up to the cap 
   const past = T.summarize(withRows((t) => (t > 3 ? 1001 : 640)), { warmupHours: 1 });
   const v = T.verdict(past, [], { baseline: {} });
   assert.match(v.line, /^suspected growth: counts\.chatRowsMax \(page\)$/);
-  assert.match(v.suspected[0].why, /reached 1001 rows at 3\.083 h, over its limit 1000/);
+  assert.match(v.suspected[0].why, /kept 1001 rows or more on two samples in a row from 3\.083 h, over its limit 1000/);
   /* The same with the written baseline: the limit needs none. */
   assert.match(T.verdict(past, []).line, /counts\.chatRowsMax \(page\)/);
+});
+
+test('a page over the rows\' limit on one sample only gave its rows back by the next and is no growth; one over it on two in a row is, named', () => {
+  const withRows = (rows, page = () => undefined) => night(4, () => 400).map((s, i) => ({ ...s, counts: { chatRowsMax: rows(s.t / 3600, i), chatRowsMaxPage: page(s.t / 3600, i) } }));
+  const once = T.summarize(withRows((t, i) => (i === 47 ? 1189 : 800)), { warmupHours: 1 });
+  const m = once.metrics['counts.chatRowsMax'];
+  assert.deepStrictEqual([m.max, m.maxAt, m.held], [1189, 3.917, 800], 'the highest sample, and the most it kept on two in a row');
+  assert.strictEqual(T.verdict(once, []).line, 'flat');
+  /* Over the limit on two samples in a row, but on two pages: neither page kept it. */
+  const two = (page) => T.summarize(withRows((t, i) => (i === 40 || i === 41 ? 1100 : 800), page), { warmupHours: 1 });
+  const apart = two((t, i) => (i === 41 ? 'Codex b' : 'Codex a'));
+  assert.strictEqual(apart.metrics['counts.chatRowsMax'].held, 800);
+  assert.strictEqual(T.verdict(apart, []).line, 'flat', 'two pages over it one sample each');
+  const same = two(() => 'Codex a');
+  assert.deepStrictEqual([same.metrics['counts.chatRowsMax'].held, same.metrics['counts.chatRowsMax'].heldWhere], [1100, 'Codex a']);
+  assert.match(T.verdict(same, []).suspected[0].why, /kept 1100 rows or more on two samples in a row from 3\.333 h \(Codex a\), over its limit 1000/);
+});
+
+test("all the chat pages' DOM is judged by the night's highest value: a late peak's slope is no growth, a level past the week's is", () => {
+  const m = T.METRICS.find((x) => x.key === 'counts.chatDomSum');
+  assert.strictEqual(m.by, 'max');
+  const withSum = (sum) => night(4, () => 400).map((s) => ({ ...s, counts: { chatDomSum: sum(s.t / 3600) } }));
+  const base = { 'counts.chatDomSum': { mean: 270000, noise: 10000 } };
+  /* Up to a peak at 3.4 h and down again: a steep slope over the judged hours, at the week's level. */
+  const late = T.summarize(withSum((t) => Math.round(t < 3.4 ? 40000 + 65000 * t : 261000 - 150000 * (t - 3.4))), { warmupHours: 1 });
+  assert.ok(late.metrics['counts.chatDomSum'].slope > 30000, `slope ${late.metrics['counts.chatDomSum'].slope}`);
+  assert.strictEqual(T.verdict(late, [], { baseline: base }).line, 'flat');
+  const high = T.summarize(withSum((t) => Math.round(40000 + 90000 * t)), { warmupHours: 1 });
+  const v = T.verdict(high, [], { baseline: base });
+  assert.match(v.line, /^suspected growth: counts\.chatDomSum \(page\)$/);
+  assert.match(v.suspected[0].why, /the highest value 400000 nodes is 130000 over the baseline's 270000/);
+  /* The first week takes the highest values, not the slopes. */
+  const week = [263000, 270000, 276000, 263000, 286000, 286000, 268000].map((max) => ({ metrics: { 'counts.chatDomSum': { max, slope: -1 } } }));
+  assert.strictEqual(Math.round(T.baselineOf(week)['counts.chatDomSum'].mean), 273143);
 });
 
 test("the rows' limit is the page's own cap, the rows of each kind it keeps and those it lets come over before its steps or turns go back", () => {

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -19,7 +19,8 @@
  * of chat/ it came from, through the bundle's source map run.js kept in maps/.
  *
  * The second prints trend.js BASELINE for the first week of nights in the folder, from --from on when it is given: each
- * metric's mean slope and its standard deviation between those nights.
+ * metric's mean slope (or highest value, for one judged by it) and its standard deviation between those nights, each
+ * night summarized again from its samples.jsonl, so that a figure the summary.json of an older night lacks is there.
  */
 const fs = require('fs');
 const path = require('path');
@@ -60,15 +61,16 @@ function profiles(dir, run, n = 12) {
 }
 
 /* The summaries of the nights in `dir` whose folder names sort before `before`, oldest first. */
-function history(dir, before = '\uffff') {
+function history(dir, before = '\uffff', { again = false } = {}) {
   if (!dir || !fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter((n) => n < before).sort()
-    .map((n) => ({ name: n, s: readJson(path.join(dir, n, 'summary.json')) }))
+    .map((n) => ({ name: n, s: (again && fs.existsSync(path.join(dir, n, 'samples.jsonl')) && summaryOf(path.join(dir, n)).summary) || readJson(path.join(dir, n, 'summary.json')) }))
     .filter((x) => x.s && x.s.metrics && x.s.complete !== false).map((x) => ({ ...x.s, night: x.name }));
 }
 
-/* Writes summary.json, the charts and REPORT.md of night folder `dir`; returns { verdict, summary }. */
-function write(dir, { historyDir = '', warmupHours = null } = {}) {
+/* Night folder `dir` read and summarized from its samples.jsonl and run.json: { run, samples, warm, summary }, the
+   warm-up `warmupHours` or the run's. */
+function summaryOf(dir, warmupHours = null) {
   const run = readJson(path.join(dir, 'run.json')) || {};
   let text = '';
   try { text = fs.readFileSync(path.join(dir, 'samples.jsonl'), 'utf8'); } catch (_) { text = ''; }
@@ -76,6 +78,12 @@ function write(dir, { historyDir = '', warmupHours = null } = {}) {
   const warm = Number.isFinite(warmupHours) ? warmupHours : Number.isFinite(run.warmupMinutes) ? run.warmupMinutes / 60 : 1;
   const summary = T.summarize(samples, { warmupHours: warm });
   summary.complete = !run.stoppedEarly && samples.length > 0;
+  return { run, samples, warm, summary };
+}
+
+/* Writes summary.json, the charts and REPORT.md of night folder `dir`; returns { verdict, summary }. */
+function write(dir, { historyDir = '', warmupHours = null } = {}) {
+  const { run, samples, warm, summary } = summaryOf(dir, warmupHours);
   summary.commit = run.commit || '';
   const prof = profiles(dir, run);
   if (Object.keys(prof).length) summary.profiles = Object.fromEntries(Object.entries(prof).map(([k, v]) => [k, { buckets: v.buckets, rows: v.rows }]));
@@ -180,9 +188,9 @@ function main(argv) {
   const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : ''; };
   if (opt('--noise')) {
     const from = opt('--from');
-    const past = history(opt('--noise')).filter((p) => !from || p.night >= from);
+    const past = history(opt('--noise'), '\uffff', { again: true }).filter((p) => !from || p.night >= from);
     const b = T.baselineOf(past);
-    console.log(`/* From the nights ${past.slice(0, T.BASELINE_NIGHTS).map((p) => p.night).join(', ')}: each slope's mean and standard deviation. */`);
+    console.log(`/* From the nights ${past.slice(0, T.BASELINE_NIGHTS).map((p) => p.night).join(', ')}: each slope's (or highest value's) mean and standard deviation. */`);
     console.log(`const BASELINE = Object.freeze({\n${Object.entries(b).map(([k, v]) => `  '${k}': { mean: ${v.mean}, noise: ${v.noise} },`).join('\n')}\n});`);
     return 0;
   }
