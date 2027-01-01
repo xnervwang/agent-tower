@@ -192,9 +192,10 @@ test('is quick', () => {});
   `a node --test of the one file fails it at its limit and says what it was doing: ${String(one.stderr).slice(0, 600)}`);
 
   /* A file whose process is stuck before its preload runs, as one stuck while node starts would be: a preload given
-     ahead of it waits in the files' processes alone (node --test has no NODE_TEST_CONTEXT). */
+     ahead of it waits in the files' processes alone (node --test has no NODE_TEST_CONTEXT). Where the reporter cannot
+     find the process to end it (Windows has no ps), it ends itself, failing, after 15 s. */
   fs.writeFileSync(path.join(repo, 'test', 'lib', 'stuck-first-preload.js'),
-    "'use strict';\nif (process.env.NODE_TEST_CONTEXT) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000);\n");
+    "'use strict';\nif (process.env.NODE_TEST_CONTEXT) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000); process.exit(1); }\n");
   fs.writeFileSync(path.join(repo, 'chat', 'test', 'd-early.test.js'), "require('node:test')('never runs', () => {});\n");
   const t1 = Date.now();
   const first = cp.spawnSync(process.execPath, ['--require', path.join(repo, 'test', 'lib', 'stuck-first-preload.js'), '--require', path.join(repo, 'test', 'lib', 'file-limits-preload.js'),
