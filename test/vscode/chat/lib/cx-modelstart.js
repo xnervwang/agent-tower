@@ -44,6 +44,7 @@ const os = require('os');
 const path = require('path');
 const { sideLeftAsFound } = require('./editor-room');
 const { ownTabsClosed } = require('./own-tabs');
+const { pointerAway } = require('./pointer-away');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -432,6 +433,11 @@ async function run(t) {
               'cx-modelstart: home: once Codex answers, the home page\'s model button shows config.toml\'s unlisted model under its own name, at the default model\'s default effort, not Custom', now);
             check(!!r && r.nameWidth <= 200 && r.nameFull > r.nameWidth && r.overflow === 'ellipsis' && r.effortIn && r.inBox && Math.abs(r.width - r.copyWidth) <= 1,
               'cx-modelstart: home: the long name is cut short at 200px with an ellipsis and followed by the effort, the button sits inside the message box, and the row keeps room for it', now);
+            /* The pointer onto the page's margin first: left over the box's buttons, by a step before or where the side
+               bar needed no dragging, a button that moves under it as the page lays out has a mouseleave, which ends
+               the hover's delay (codex-home.js hover). */
+            const away = await pointerAway(page, home, until);
+            check(!!away, 'cx-modelstart: home: the pointer is on the page\'s margin, off its buttons, before the model button is hovered');
             /* The document the pointer comes onto is marked, so that a page drawn again meanwhile is told apart. */
             const mark = `hover-${Date.now()}`;
             await home.evaluate((m) => { window.__cxHoverMark = m; const b = document.getElementById('homeModel'); if (b) b.dispatchEvent(new MouseEvent('mouseenter')); }, mark).catch(() => {});
