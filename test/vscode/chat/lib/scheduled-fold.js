@@ -34,13 +34,15 @@ const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* In the view's page: each group as its head shows it, and the ids of the tasks listed under it. */
 function readHeads() {
   const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  /* An element's hover text, which the page moves from its title to data-tip as it draws a body. */
+  const tip = (n) => (n ? n.getAttribute('data-tip') || n.getAttribute('title') || '' : '');
   return [...document.querySelectorAll('#body .group')].map((g) => {
     const h = g.querySelector('button.ghead');
     const badge = h && h.querySelector('.new');
     const arrow = h && h.querySelector('svg');
     return { name: t(g.querySelector('.gname')), here: !!g.querySelector('.here'), button: !!h, key: h ? h.getAttribute('data-fold') : null,
       expanded: h ? h.getAttribute('aria-expanded') : null, folded: g.classList.contains('folded'), count: t(h && h.querySelector('.count')),
-      look: t(badge), lookTitle: badge ? badge.title : '', label: h ? h.getAttribute('aria-label') : '', title: h ? h.title : '',
+      look: t(badge), lookTitle: tip(badge), label: h ? h.getAttribute('aria-label') : '', title: tip(h),
       turned: arrow ? getComputedStyle(arrow).transform !== 'none' : null, focused: !!h && document.activeElement === h,
       rows: [...g.querySelectorAll('li.task')].map((r) => r.dataset.task) };
   });

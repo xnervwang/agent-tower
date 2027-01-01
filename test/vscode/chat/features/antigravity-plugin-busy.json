@@ -1,0 +1,15 @@
+{
+  "id": "antigravity-plugin-busy",
+  "what": "Antigravity's work plan plugin put in place again while agy runs in its folder, as agy's MCP server does, which on Windows keeps the folder from being renamed: a change of the token mode installs it all the same, written over the older copy in its folder, with no warning, and the conversation still answers",
+  "steps": [
+    "antigravity-plugin-busy"
+  ],
+  "looks": [
+    "antigravity-plugin-busy-01-answers"
+  ],
+  "settings": [
+    "agentTower.chat.antigravity.channels"
+  ],
+  "commands": [],
+  "views": []
+}
