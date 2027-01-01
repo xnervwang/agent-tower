@@ -9,12 +9,14 @@
  * stand-in (helper/claude-stand-in.js), the editor shows Implement with Claude Code over the comment, and selecting it
  * starts a Claude Code conversation in the chat sidebar whose first message, Codex's request, names the file, the line
  * and the comment, and reaches the program; with `opencode`, Implement with OpenCode does the same with the fake
- * backend's OpenCode; with `off` the file shows no link. The settings are put back and the file removed at the end.
+ * backend's OpenCode; with `off` the file shows no link. The settings are put back and the file removed at the end, and
+ * the secondary side bar shown or closed as the step found it (lib/editor-room.js sideLeftAsFound).
  */
 const fs = require('fs');
 const path = require('path');
 const { helpers } = require('./window');
 const { namesFileAt } = require('./file-path-match');
+const { sideLeftAsFound } = require('./editor-room');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -105,4 +107,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+module.exports = { run: sideLeftAsFound(run) };

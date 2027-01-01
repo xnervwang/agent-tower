@@ -18,7 +18,9 @@
  *                        get once read); once the reading goes on, the list reads again
  *   goals on the screen  the first listing reads the goal (thread/goal/get) of the Codex rows inside the list's view
  *                        only, each once; scrolled a screen down, the rows that came into view are read, and those read
- *                        before are not; a goal set by another codex on a conversation whose row is out of view is not
+ *                        before are not (the top rows of the list are the step's own newest Codex conversations, so
+ *                        that both screens hold Codex rows whatever the corpus and the steps before wrote into the
+ *                        folder); a goal set by another codex on a conversation whose row is out of view is not
  *                        read until the row is scrolled into view, and again only once Codex lists the conversation
  *                        with a new time; its badge then comes without the row moving or the list changing its order
  *   other folders        the machine's newest conversations from other folders, which Codex returns along with the
@@ -49,6 +51,10 @@ const SIDEBAR = '#workbench\\.parts\\.sidebar';
 const PER_ROW = ['thread/items/list', 'thread/goal/get', 'thread/turns/list'];
 const LIST_MS = 180000;
 const GOAL_OBJECTIVE = 'Keep the corpus tidy';
+/* The step's own newest conversations of the window's folder (codex-list-shapes.js `newest`): more rows than the list's
+   first screen holds, so that the screen under it starts with some of them too, and fewer than SYNC_READS, so that the
+   list reads them all before it answers and the rows it reads after are the older ones. */
+const NEWEST = Math.min(40, SYNC_READS - 10);
 
 /* The codex program of the newest openai.chatgpt-* folder under `exts`, as helper/codex-log-proxy.js finds it. */
 function codexIn(exts) {
@@ -129,9 +135,10 @@ async function run(t) {
      could reach beyond it): a model provider on 127.0.0.1, which the step never asks, and analytics, the metrics
      exporter and the plugins feature off. */
   require(path.join(ROOT, 'test', 'vscode', 'lib', 'codex-net-guard.js')).writeLocalConfig(codexHome);
-  /* The second folder's conversations in the last half hour, so that they stay the newest of the machine whatever the
-     corpus holds; the first folder's on a day of their own, whose times do not tick over while the step runs. */
-  const made = shapes.write({ codexHome, folders: [folderA, folderB], syncReads: SYNC_READS, otherAt: Date.now() - 32 * 60000 });
+  /* The second folder's conversations in the last half hour, so that they stay among the newest of the machine whatever
+     the corpus holds; the first folder's on a day of their own, whose times do not tick over while the step runs, but
+     for `newest`, which end now, after every conversation the steps before wrote. */
+  const made = shapes.write({ codexHome, folders: [folderA, folderB], syncReads: SYNC_READS, otherAt: Date.now() - 32 * 60000, newest: NEWEST, newestAt: Date.now() });
   const log = path.join(t.out, 'corpus-cx-list-requests.jsonl');
   const gate = path.join(root, 'corpus-cx-list-gate');
   const requests = () => { try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
@@ -165,7 +172,7 @@ async function run(t) {
     const byId = (rs) => new Map((rs || []).filter((r) => r.section !== 'closed' && r.section !== 'archived').map((r) => [r.id, r]));
 
     /* ── rows not read yet ── */
-    const listed = await waitRows((r) => made.many.every((x) => byId(r).has(x)), LIST_MS);
+    const listed = await waitRows((r) => [...made.newest, ...made.many].every((x) => byId(r).has(x)), LIST_MS);
     check(!!listed, 'corpus-cx-list: the window\'s Codex conversations are listed', { listed: listed ? listed.length : null });
 
     /* ── goals on the screen ── */
@@ -180,7 +187,8 @@ async function run(t) {
     const firstView = await until(allRead, 30000) || [];
     const first = goalReads();
     const listedCodex = (listed || []).filter((r) => r.source === 'codex' && r.section !== 'closed').length;
-    seen.goals = { listedCodex, first: { rowsInView, inView: firstView.length, reads: first.length, distinct: new Set(first).size } };
+    seen.goals = { listedCodex, first: { rowsInView, inView: firstView.length, reads: first.length, distinct: new Set(first).size,
+      newestInView: firstView.filter((x) => made.newest.includes(x)).length } };
     check(firstView.length > 0 && first.length === new Set(first).size && first.length <= 2 * firstView.length && first.length < listedCodex / 2,
       'corpus-cx-list: the first listing reads the goals of the Codex rows inside the list\'s view, once each, and of no other listed row', seen.goals.first);
     await list.sl.evaluate(() => { const r = document.querySelector('.sl-root'); r.scrollTop += r.clientHeight; });
@@ -273,6 +281,9 @@ async function run(t) {
     /* ── a goal read once its row comes into view ── */
     {
       const target = made.many[made.many.length - 1];
+      /* From the top of the list, as the first listing had it: the picture of the sub-agents scrolled the view down to
+         them, and below them the list may end within a screen. */
+      await list.sl.evaluate(() => { document.querySelector('.sl-root').scrollTop = 0; }).catch(() => {});
       await list.away();
       /* A Codex row more than a screen below the view, with its goal not read yet. */
       const far = await list.sl.evaluate(([read, not]) => {

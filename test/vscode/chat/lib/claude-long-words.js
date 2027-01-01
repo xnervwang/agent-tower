@@ -36,7 +36,7 @@ const { WORDS, BEFORE, DONE } = require('../helper/stand-in-turns/claude-long-wo
 const LC = require('../../../../chat/media/claude-line-cut.js');
 const DF = require('../../../../chat/media/claude-diff-fold.js');
 const COL = require('./claude-long-words-columns');
-const { widthTo } = require('./editor-room');
+const { widthTo, sideBarAwayFor } = require('./editor-room');
 
 /* Each page width and theme, with the columns the panel's rows below were measured at for it (PANEL_ROWS). */
 const WIDTHS = Object.freeze([[393, 'Default Dark Modern', 'dark', 41], [346, 'Default Dark Modern', 'dark', 34], [346, 'Default Light Modern', 'light', 34],
@@ -435,4 +435,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readWords, expectedOf, keptRows, smallEditor, PANEL_ROWS, WIDE_SIZE };
+module.exports = { run: sideBarAwayFor(run), readWords, expectedOf, keptRows, smallEditor, PANEL_ROWS, WIDE_SIZE };

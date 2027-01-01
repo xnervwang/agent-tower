@@ -11,14 +11,17 @@
  *   many      `many` conversations of the first folder, newer than the sub-agents, so that the list reads the newest
  *             SYNC_READS of them before it answers and the others after it (src/engines/codex/session-list.js)
  *   held      the oldest of `many` past SYNC_READS, which the list reads after it answers
- *   other     `other` conversations of the second folder, the newest of all, so that Codex gives them with the newest
- *             conversations of the machine to a window of the first folder
+ *   other     `other` conversations of the second folder, the newest of all but `newest`, so that Codex gives them with
+ *             the newest conversations of the machine to a window of the first folder
+ *   newest    `newest` conversations of the first folder, a second apart, the last of them ending a second before
+ *             `newestAt`: written just before a window opens, they are the newest of the machine, so that the top of
+ *             the window's list is Codex rows whatever else the folder holds
  *   parent, kid      a conversation of the first folder and a sub-agent it spawned
  *   orphan    a sub-agent of the first folder whose parent's conversation is not written
  *
- * write({ codexHome, folders: [first, second], many, other, syncReads, start, otherAt }) returns the ids of what it writes,
- * the first folder's conversations dated from `start` and the second folder's from `otherAt` (by default after the
- * first folder's last);
+ * write({ codexHome, folders: [first, second], many, other, syncReads, start, otherAt, newest, newestAt }) returns the
+ * ids of what it writes, the first folder's conversations but `newest` dated from `start` and the second folder's from
+ * `otherAt` (by default after the first folder's last);
  * orphan({ codexHome, folder, at }) writes one such orphan in `folder` for generate.js (the shape subagent-orphan of its
  * manifest).
  * Each file's modification time is the time of its last line, as Codex leaves it.
@@ -28,7 +31,7 @@ const path = require('path');
 
 const MINUTE = 60000;
 /* Ids as Codex makes them (version 7 UUIDs), numbered: `kind` 1 for `many`, 2 for `other`, 3 for `parent`, `kid`,
-   `orphan` and the orphan's missing parent, 4 for the orphan of generate.js. */
+   `orphan` and the orphan's missing parent, 4 for the orphan of generate.js, 5 for `newest`. */
 const idOf = (kind, n) => `019c${String(kind).padStart(4, '0')}-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
 function rollout(codexHome, { id, cwd, at, source, words }) {
@@ -53,9 +56,10 @@ function rollout(codexHome, { id, cwd, at, source, words }) {
 
 const spawned = (parent, nickname) => ({ subagent: { thread_spawn: { parent_thread_id: parent, depth: 1, agent_nickname: nickname, agent_role: null } } });
 
-function write({ codexHome, folders, many = 60, other = 30, syncReads = 50, start = Date.UTC(2026, 11, 1, 9), otherAt = start + (101 + many) * MINUTE }) {
+function write({ codexHome, folders, many = 60, other = 30, syncReads = 50, start = Date.UTC(2026, 11, 1, 9), otherAt = start + (101 + many) * MINUTE,
+  newest = 0, newestAt = Date.now() }) {
   const [first, second] = folders;
-  const out = { many: [], held: [], other: [], parent: idOf(3, 1), kid: idOf(3, 2), orphan: idOf(3, 3), missingParent: idOf(3, 9) };
+  const out = { many: [], held: [], other: [], newest: [], parent: idOf(3, 1), kid: idOf(3, 2), orphan: idOf(3, 3), missingParent: idOf(3, 9) };
   /* The sub-agents and their conversation, older than `many`. */
   rollout(codexHome, { id: out.parent, cwd: first, at: start, source: 'vscode', words: 'Split the parser into two passes.' });
   rollout(codexHome, { id: out.kid, cwd: first, at: start + MINUTE, source: spawned(out.parent, 'Kepler'), words: 'Write the first pass.' });
@@ -70,6 +74,12 @@ function write({ codexHome, folders, many = 60, other = 30, syncReads = 50, star
     const id = idOf(2, n);
     rollout(codexHome, { id, cwd: second, at: otherAt + (n - 1) * MINUTE, source: 'vscode', words: `Look into issue ${n} of the second folder.` });
     out.other.push(id);
+  }
+  /* A rollout ends 30 s after it starts (rollout()). */
+  for (let n = 1; n <= newest; n++) {
+    const id = idOf(5, n);
+    rollout(codexHome, { id, cwd: first, at: newestAt - 31000 - (newest - n) * 1000, source: 'vscode', words: `Sort the newest notes, part ${n}.` });
+    out.newest.push(id);
   }
   return out;
 }

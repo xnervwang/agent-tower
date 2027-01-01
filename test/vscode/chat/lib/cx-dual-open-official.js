@@ -16,8 +16,9 @@
  *                           box, sends nothing, and refuses Set Goal with a message saying where it is open. Codex's
  *                           page then runs a slow turn (A2), during which pressing Stop or Esc in the tab does not
  *                           stop it, and a turn that updates its plan (A3); the tab shows each once it ends.
- *   Codex's page lets go    its tab closes (its window too, when Codex keeps the lock with no tab): the tab here opens
- *                           the conversation by itself, with A1 to A3, and sends T1, which carries all three.
+ *   Codex's page lets go    its tab closes (its window too, quit as its user quits it, when Codex keeps the lock with no
+ *                           tab): the tab here opens the conversation by itself, with A1 to A3, and sends T1, which
+ *                           carries all three.
  *   Agent Tower holds it    Codex's page opens it and tries to send a message, which never reaches the model. A slow
  *                           turn here (T2) runs to its end while Codex's page presses Stop; Stop here ends the next one
  *                           (T3), and T4 goes after it. Set, Pause, Resume and Clear Goal each change the goal here;
@@ -47,6 +48,8 @@ const GOAL_MS = 6000;
 const SHOWN_MS = 30000;
 /* How long Codex keeps a conversation's lock after it lets the conversation go, plus a margin. */
 const LET_GO_MS = 100000;
+/* How long Codex's window has to end by itself once it is asked to quit. */
+const QUIT_MS = 60000;
 const CHANNEL = 'Codex dual check';
 const M = Object.freeze({
   A1: 'Dual check A1: the first message, from Codex\'s page',
@@ -305,6 +308,22 @@ async function run(t) {
     note(`cx-dual-open-official: Codex ${await v.call('const x = vscode.extensions.getExtension("openai.chatgpt"); return x ? x.packageJSON.version : "";').catch(() => '')} in VS Code ${name}`);
   };
   const offClose = async () => { if (v) { const x = v; v = null; await x.close().catch(() => {}); } };
+  /* Codex's window closed as its user closes it: asked to quit, and given QUIT_MS to end by itself before close() ends
+     what is left. close() alone ends the window's process tree at once (lib/window.js), which can end Codex's app-server
+     before it lets the conversation go; off Linux its lock file is then left behind, and that file going is the only
+     sign of the release another process gets (src/engines/codex/elsewhere.js). close() then copies its logs and ends
+     what is left. Resolves with the milliseconds the window took to end, or null when it had not ended in QUIT_MS. */
+  const offQuit = async () => {
+    if (!v) return null;
+    const { proc } = v;
+    const ended = () => !proc || proc.exitCode !== null || proc.signalCode !== null;
+    const askedAt = Date.now();
+    await v.call('setTimeout(() => vscode.commands.executeCommand("workbench.action.quit"), 200); return true;').catch(() => false);
+    const done = await until(() => ended() || null, QUIT_MS, 500);
+    const ms = done ? Date.now() - askedAt : null;
+    await offClose();
+    return ms;
+  };
   const offTabs = () => (v ? v.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => false) : false);
 
   /* ── this window's Codex page ── */
@@ -426,7 +445,7 @@ async function run(t) {
     let letGo = await until(goneThere, LET_GO_MS);
     result.phases.officialLetGo = { holders: heldBy.holders, byTab: !!letGo, afterTab: letGo ? Math.round((Date.now() - tabClosedAt) / 1000) : null };
     if (!letGo) {
-      await offClose();
+      result.phases.officialLetGo.quitMs = await offQuit();
       const closedAt = Date.now();
       /* Off Linux Codex's app-server let go of it about 45 s after its window closed. */
       letGo = await until(goneThere, LET_GO_MS);

@@ -453,10 +453,17 @@ async function transcripts(t) {
     const names = [...new Set([projectName(given), projectName(folder), projectName(real)])];
     const want = (name) => ['~', '.claude', 'projects', name].join(path.sep);
     const kept = path.basename(path.dirname(o.transcript));
-    check(!!row && row[1] === want(kept) && path.dirname(o.transcript) === path.join(home, '.claude', 'projects', kept) && names.includes(kept),
-    `the info box's Transcripts row names the folder of the session's transcript from the home folder: ${want(names[0])}`, { info, transcript: o.transcript, home });
+    /* The folder as the projects folder lists it, which the box shows. A file system that matches names whatever the
+       case of their letters puts the transcript into a folder an earlier step made from the step's own path (C--a-…,
+       where the program's path gives c--a-…), and that folder keeps its name; with no folder of exactly that name the
+       transcript can only be in one whose name differs in case. */
+    let listed = [];
+    try { listed = fs.readdirSync(path.join(home, '.claude', 'projects')); } catch (_) { /* none */ }
+    const onDisk = listed.find((n) => n === kept) || listed.find((n) => n.toLowerCase() === kept.toLowerCase()) || kept;
+    check(!!row && row[1] === want(onDisk) && path.dirname(o.transcript) === path.join(home, '.claude', 'projects', kept) && names.includes(kept),
+    `the info box's Transcripts row names the folder of the session's transcript from the home folder: ${want(onDisk)}`, { info, transcript: o.transcript, home, onDisk });
     await shot('claude-transcripts-01-info', { features: ['claude-info-transcripts'], part: EDITOR,
-      expect: `A Claude Code chat tab with the message "${o.words}" and the reply "${reply.REPLY}". Above the message box, opened from its "ℹ" button, a box of rows, each a grey label and its value; one of them is Transcripts with the value "${want(names[0])}" (it may wrap onto a second line in the box), starting with "~" and not with the home folder's full path, while Project above it is the folder's full path.` });
+      expect: `A Claude Code chat tab with the message "${o.words}" and the reply "${reply.REPLY}". Above the message box, opened from its "ℹ" button, a box of rows, each a grey label and its value; one of them is Transcripts with the value "${want(onDisk)}" (it may wrap onto a second line in the box), starting with "~" and not with the home folder's full path, while Project above it is the folder's full path.` });
 
     // CT2. A click on it copies what it shows.
     await call('await vscode.env.clipboard.writeText(""); return true;');

@@ -15,6 +15,10 @@
  *   sideBarAway   For a step about the editor area's room, the side bar a step before it left shown, all the same:
  *                 it closes the side bar while it is shown, once it is gone from the layout, and returns the function
  *                 that shows it again as it was.
+ *   sideBarAwayFor  A step's run() that lays a page in a tab out to a width, run with the side bar closed: a side bar
+ *                 a step before it left shown, up to 560px of a window 1440px wide, leaves an editor area in which a
+ *                 group beside an empty one at its least width cannot be the width asked. Closed once it is gone from
+ *                 the layout, before the step lays anything out, and left as the step found it however the step ends.
  *   widthTo       The chat's group the share of the editor area that leaves page `f` `px` wide, an empty group beside
  *                 it. First, with the layout as the step found it, it takes how much narrower the page's webview frame
  *                 is than the editor group under it, the same in a window whatever the group's width. After each
@@ -99,6 +103,18 @@ async function sideBarAway({ page, call, until }) {
     await call(sideCommand(true)).catch(() => {});
     await until(async () => (await sideShown(page)) || null, 10000, 100);
   };
+}
+
+/* Step `run` (t: { page, call, check, until }) with the secondary side bar closed while it runs, left as found. */
+function sideBarAwayFor(run) {
+  return sideLeftAsFound(async (t) => {
+    if (await sideShown(t.page)) {
+      await t.call(sideCommand(false)).catch(() => {});
+      const gone = await t.until(async () => !(await sideShown(t.page)) || null, 10000, 100);
+      t.check(!!gone, 'the secondary side bar a step before left shown is closed for the step, which lays a page beside the editor area out to a width');
+    }
+    return run(t);
+  });
 }
 
 /* The page's frame now: `f` itself, or what the function `f` finds. */
@@ -241,4 +257,4 @@ async function laidOut(t, f, act, ms = 10000, { high = false } = {}) {
   return w;
 }
 
-module.exports = { sideKept, sideLeftAsFound, sideBarAway, sideShown, widthTo, laidOut, settledWidth };
+module.exports = { sideKept, sideLeftAsFound, sideBarAway, sideBarAwayFor, sideShown, widthTo, laidOut, settledWidth };
