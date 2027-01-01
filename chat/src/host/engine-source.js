@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -27,7 +27,7 @@
  *                  for Codex its work plan and wake-up in the plan folder among them, and once Codex has deleted it,
  *                  those files go too (src/workplan removeThreadPlan); for Claude Code what its engine deletes besides
  *                  the transcript. One the engine refuses because another process holds it is refused rather than
- *                  failed
+ *                  failed. One Stop... opened here with no page is let go of here first, once nothing runs in it
  *   stop           Stop... on a row (describeStop, the 'stop' action): what chat/src/host/conversation-stop.js stops for
  *                  the agent, for a conversation open here, or one the conversation host runs with no window showing
  *                  it while its turn or background work runs there, which opens here with no page first
@@ -747,6 +747,9 @@ function createEngineSource(agent, deps) {
   };
   /* Whether the conversation host has the conversation open with no window showing it (deps.hostUnshown). */
   const hostUnshown = (sessionId) => { try { return typeof deps.hostUnshown === 'function' && deps.hostUnshown(sessionId) === true; } catch (_) { return false; } };
+  /* Whether the session manager has it open here with no page since it opened it that way (session-manager.js
+     openUnshown). */
+  const unshownHere = (sessionId) => { try { return typeof deps.manager.unshown === 'function' && deps.manager.unshown(sessionId) === true; } catch (_) { return false; } };
   /* A conversation that runs in the conversation host takes a message without a page: one of a restored tab not shown
      yet, and one whose agent goes on there after its tab closed, opens here with no page (deps.openUnshown), and no tab
      comes to the front. With the conversations in this window, a restored tab is brought to the front (deps.load). */
@@ -1154,8 +1157,17 @@ function createEngineSource(agent, deps) {
       }
       if (action === 'delete') {
         if (args && args.temporary === true) return removeTemporary(id, args);
-        if (deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
-        const snap = await listSessions({ folders: [] }).then((r) => r.sessions.find((s) => s.sessionId === id), () => null);
+        /* One open here with no page, as Stop... opens one the conversation host runs (loaded()), is let go of here
+           once nothing runs in it, which its snapshot here says sooner than the host's state file does. */
+        let letGo = false;
+        if (deps.manager.has(id)) {
+          if (!unshownHere(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
+          if (toConversation(snapshotOf(id) || {}).activity !== 'stopped') return { sessionId: id, outcome: 'refused', reason: 'it is still running' };
+          deps.manager.letGo(id);
+          if (deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
+          letGo = true;
+        }
+        const snap = letGo ? null : await listSessions({ folders: [] }).then((r) => r.sessions.find((s) => s.sessionId === id), () => null);
         if (snap && (snap.activity === 'working' || snap.activity === 'waiting')) return { sessionId: id, outcome: 'refused', reason: 'it is running in another process' };
         let r = null;
         /* keepScratch: the scratch folders stay, for Agent Tower to remove those the user leaves ticked. */

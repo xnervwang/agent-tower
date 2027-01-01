@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -4646,8 +4646,10 @@ function start(context, log, gate, channel, core) {
     holder: (id) => locks.holder(id),
     locked: () => locks.locked(),
     otherWindows: () => windows.readAll(),
-    /* A conversation whose tab or window closed during a turn runs on in the conversation host. */
+    /* A conversation whose tab or window closed during a turn runs on in the conversation host, where Stop... reaches it
+       once it has opened here with no page. */
     hosted: async () => hostStates('opencode'),
+    goesOn: (id) => outlivesPage(id), hostUnshown, openUnshown: (id) => openUnshown(id),
     steward: (id) => supervisorMarks.has(id),
     onPoll: () => supervisorMarks.check(),
     open: (id, where, how) => openSession(id, where, { fromList: true, ...placeHow(how) }),

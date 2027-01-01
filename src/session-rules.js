@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -187,6 +187,16 @@ function archiveDue(row, { days, now = Date.now(), groups = null } = {}) {
   return last > 0 && now - last >= days * DAY_MS;
 }
 
+/* Whether a conversation still runs with nothing open on it: no tab here and no other window or program has it, and
+   its agent still runs it (`live`) with a turn running, a wait for an answer or background work, as the conversation
+   host does after its tab closed. Its row's menu then has Stop..., and Delete... stops it first once the user confirms
+   (src/session-list.js stopsNow). */
+const runsUnshown = (row) => !!row && !row.here && !(row.elsewhere && row.elsewhere.length) && !!row.live && busy(row);
+/* Whether all that runs in a conversation nothing has open is work that has left its agent's program, as a command it
+   detached: its agent no longer runs it (not `live`), and only background work is said to run. Stop... leaves such
+   work running, and the conversation's Agent map stops it. */
+const leftRunning = (row) => !!row && !row.here && !(row.elsewhere && row.elsewhere.length) && !row.live && row.activity === 'background';
+
 /* Why a conversation cannot be deleted now, or '' when it can. Any conversation can be deleted by hand, archived or not,
    as in the Claude Code panel's Sessions view; only an archived one is deleted on its own (deleteDueAt). */
 function deleteBlocker(row) {
@@ -262,4 +272,4 @@ function matchesIds(query) {
 }
 
 module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, programRuns, layerOf, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
-  deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };
+  runsUnshown, leftRunning, deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };
