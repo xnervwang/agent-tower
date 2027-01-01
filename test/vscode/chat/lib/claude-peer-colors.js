@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -20,6 +20,7 @@
  * one, in a dark, a light and a high contrast theme. The settings and the theme go back as they were.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { PEERS } = require('../helper/stand-in-turns/claude-peer-colors');
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']];
@@ -159,7 +160,8 @@ async function longOne(t, reloaded) {
 
 /* In the page: whether agentTower.chat.userMessageEdge is off, the theme, and the left edges ({ width, color }) of the
    first sender's message in the log, of the pinned copy while it shows that message, of the user's own message and of
-   the supervisor's, with the colour of the first sender's round mark. */
+   the supervisor's, with the colour of the first sender's round mark and one screen pixel in page pixels (`px`,
+   screen-px.js). */
 function readEdges(first) {
   const shown = (n) => !!n && n.getClientRects().length > 0;
   const edge = (n) => (n ? { width: getComputedStyle(n).borderLeftWidth, color: getComputedStyle(n).borderLeftColor } : null);
@@ -173,6 +175,7 @@ function readEdges(first) {
   return {
     off: (document.body.dataset.off || '').split(/\s+/).includes('userMessageEdge'),
     theme: (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '',
+    px: 1 / window.devicePixelRatio,
     log: row ? edge(row.querySelector('.user-box')) : null,
     mark: mark ? getComputedStyle(mark).backgroundColor : '',
     pin: pinned ? { ...edge(pinned), words: (pinned.querySelector('.pinned-text') || {}).textContent || '' } : null,
@@ -230,14 +233,19 @@ async function pinOne(t, reloaded) {
       await setting('agentTower.chat.userMessageEdge', false);
       const off = await measure(tag, true);
       const same = (x, y) => !!x && !!y && x.width === y.width && x.color === y.color;
+      /* A bar is its box's left edge, drawn 3px wide on whole screen pixels: 2.88px where the window is zoomed out, as
+         the macOS runners' is (screen-px.js). No bar is an edge of a pixel at most, the hairline a high contrast theme
+         gives every box, or one that is not drawn. */
+      const bar = (e, v) => !!e && SP.isEdge(e.width, 3, v.px);
+      const barless = (e, v) => !!e && (parseFloat(e.width) <= SP.edge(1, v.px) + 0.02 || /rgba\(.*, 0\)$|transparent/.test(e.color));
       check(!!on && !!off && same(on.log, off.log),
         `pinned sender, ${tag}: with agentTower.chat.userMessageEdge off another conversation's message in the log keeps its left edge as it is with the setting on`, { on: on && on.log, off: off && off.log });
-      check(!!on && !!off && on.pin.words.includes(PEERS.senders[0].words) && same(on.pin, off.pin) && off.pin.width === '3px' && off.pin.color === off.mark,
-        `pinned sender, ${tag}: with the setting off the pinned copy of another conversation's message keeps its 3px bar in its sender's colour, as with the setting on`, { on: on && on.pin, off: off && off.pin, mark: off && off.mark });
-      check(!!on && !!off && on.own.width === '3px' && (parseFloat(off.own.width) <= 1 || /rgba\(.*, 0\)$|transparent/.test(off.own.color)),
-        `pinned sender, ${tag}: the user's own message has its bar with the setting on and none with it off`, { on: on && on.own, off: off && off.own });
-      check(!!on && !!off && same(on.sup, off.sup) && off.sup.width === '3px' && (tag === 'high-contrast' || off.sup.color === PURPLE[tag]),
-        `pinned sender, ${tag}: the supervisor's message keeps its 3px purple bar with the setting off`, { on: on && on.sup, off: off && off.sup });
+      check(!!on && !!off && on.pin.words.includes(PEERS.senders[0].words) && same(on.pin, off.pin) && bar(off.pin, off) && off.pin.color === off.mark,
+        `pinned sender, ${tag}: with the setting off the pinned copy of another conversation's message keeps its 3px bar in its sender's colour, as with the setting on`, { on: on && on.pin, off: off && off.pin, mark: off && off.mark, px: off && off.px });
+      check(!!on && !!off && bar(on.own, on) && barless(off.own, off),
+        `pinned sender, ${tag}: the user's own message has its bar with the setting on and none with it off`, { on: on && on.own, off: off && off.own, px: off && off.px });
+      check(!!on && !!off && same(on.sup, off.sup) && bar(off.sup, off) && (tag === 'high-contrast' || off.sup.color === PURPLE[tag]),
+        `pinned sender, ${tag}: the supervisor's message keeps its 3px purple bar with the setting off`, { on: on && on.sup, off: off && off.sup, px: off && off.px });
       const expect = `A Claude Code page in a ${tag} theme with agentTower.chat.userMessageEdge off: pinned over the top of the log, the message from Alpha build ("The build is green on main.") with a 3px blue bar down its left edge; under it the end of the answer's lines "Step … of the rollout is done."; a little over halfway down, the message from Bravo docs with its green round mark holding a white B, its name over its words in a grey bubble, then "Page … of the guide is read." Not: the pinned copy with no bar or a thin grey edge at its left.`;
       if (tag === 'dark') await shot('claude-peer-colors-03-pin-edge-off-dark', { features: ['claude-peer-colors'], part: common.EDITOR, expect });
       else if (tag === 'light') await shot('claude-peer-colors-04-pin-edge-off-light', { features: ['claude-peer-colors'], part: common.EDITOR, expect });

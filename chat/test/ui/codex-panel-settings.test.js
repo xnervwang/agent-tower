@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -113,6 +113,43 @@ test('the sections are listed with their names, as Codex\'s page lists them, and
   assert.deepEqual([fold().getAttribute('aria-label'), nav.classList.contains('folded'), nav.querySelectorAll('.nav-item')[2].title], ['Expand settings navigation', true, 'Personalization']);
   fold().click();
   assert.equal(names()[0], 'General');
+});
+
+test('a title drawn as Codex\'s tooltip is described by its control while it shows, and goes when the list is drawn again or hidden', () => {
+  const p = page();
+  const observers = new Set();
+  p.doc.defaultView.MutationObserver = class {
+    constructor(fn) { this.fn = fn; }
+    observe() { observers.add(this); }
+    disconnect() { observers.delete(this); }
+  };
+  const changed = () => { for (const o of [...observers]) o.fn([]); };
+  const over = (n) => n.dispatchEvent(p.doc.event('mouseover'));
+  const tip = () => p.doc.querySelector('.cs-tip');
+  const fold = () => p.doc.querySelector('.nav-fold');
+  const first = fold();
+  over(first);
+  assert.equal(tip().hidden, false, 'the pointer on the list\'s fold shows its title as the tip');
+  assert.equal(tip().textContent, 'Collapse settings navigation');
+  assert.ok(tip().id, 'the tip has an id');
+  assert.equal(first.getAttribute('aria-describedby'), tip().id, 'and the fold refers to it');
+  over(p.main);
+  assert.equal(tip().hidden, true);
+  assert.equal(first.getAttribute('aria-describedby'), null, 'the fold refers to it no more once the pointer leaves');
+  assert.equal(first.getAttribute('title'), 'Collapse settings navigation', 'and has its title back');
+  over(first);
+  p.main.append(p.doc.createElement('div'));
+  changed();
+  assert.equal(tip().hidden, false, 'a change elsewhere in the page leaves it');
+  p.doc.querySelectorAll('.nav-item')[1].click();
+  changed();
+  assert.notEqual(fold(), first, 'a section picked draws the list again');
+  assert.equal(tip().hidden, true, 'which takes away the tip of the fold it drew before');
+  over(fold());
+  assert.equal(tip().hidden, false);
+  p.doc.getElementById('nav').hidden = true;
+  changed();
+  assert.equal(tip().hidden, true, 'hiding the list takes it away too');
 });
 
 test('only Hooks has a reload button in its heading, Codex\'s Reload hooks', () => {

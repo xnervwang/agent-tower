@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -2128,7 +2128,9 @@
     }
     /* A request rerouted to reduce the risk of cyber abuse ends its line with a button, whose tip holds the warning and
        stays while the pointer moves into it, so that its link can be clicked: chatgpt.com/cyber, which opens in the
-       browser (reroutedWarning). */
+       browser (reroutedWarning). The tip shows whenever the pointer or the focus is in the box that holds both
+       (codex-timeline.css), so the button refers to it all along, and it goes with the box. */
+    let rerouteSeq = 0;
     function paintReroute(entry, warn) {
       if (!warn) { if (entry.cxReroute) entry.cxReroute.hidden = true; return; }
       if (!entry.cxReroute) {
@@ -2138,6 +2140,8 @@
         btn.append(icon('info'));
         const pop = el('span', 'cx-reroute-tip');
         pop.setAttribute('role', 'tooltip');
+        pop.id = `cx-reroute-tip-${++rerouteSeq}`;
+        btn.setAttribute('aria-describedby', pop.id);
         box.append(btn, pop);
         entry.cxDivider.append(box);
         entry.cxReroute = box;
@@ -3427,19 +3431,45 @@
     /* ---- tips drawn over the page, in place of the browser's own ---- */
 
     let tipBox = null;
+    let tipSeq = 0;
+    let tipWatch = null;
     function tip(node, text) {
       if (!node) return;
       node.removeAttribute('title');
       if (text) node.dataset.tip = text; else delete node.dataset.tip;
     }
+    /* Puts the tip's id in `node`'s aria-describedby (`on`), or takes it out, keeping the ids already there, as the
+       hover boxes of codex-chrome.js do (describedBy there). */
+    function describedBy(node, id, on) {
+      const ids = String(node.getAttribute('aria-describedby') || '').split(/\s+/).filter((x) => x && x !== id);
+      if (on) ids.push(id);
+      if (ids.length) node.setAttribute('aria-describedby', ids.join(' '));
+      else node.removeAttribute('aria-describedby');
+    }
+    /* While a tip shows, a change to the page that removes its control, or hides it with the hidden attribute, takes
+       the tip away: a control taken out as the log is redrawn fires no event that would, the pointer's next mouseover
+       aside, and one showing its tip for the focus (data-tip-focus) has no focusout. The check reads no layout, so a
+       page that keeps changing while a tip shows (a reply streaming under the pointer) is not laid out for it. */
+    function watchTip() {
+      if (tipWatch || typeof MutationObserver !== 'function' || !document.body) return;
+      tipWatch = new MutationObserver(() => {
+        const node = tipBox && tipBox.cxFor;
+        if (node && (!node.isConnected || (typeof node.closest === 'function' && node.closest('[hidden]')))) hideTip();
+      });
+      tipWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+    }
     /* A file's path (data-tip-mono, linkEl) is written in the editor's font, centred over the link as Codex's page
-       puts the tip of a file's link, under it where there is no room above. */
+       puts the tip of a file's link, under it where there is no room above. The tip describes its control while it
+       shows, as Codex's tooltips do. */
     function showTip(node) {
-      if (!tipBox) { tipBox = el('div', 'cx-tip'); tipBox.setAttribute('role', 'tooltip'); document.body.append(tipBox); }
+      if (tipBox && tipBox.cxFor !== node) hideTip();
+      if (!tipBox) { tipBox = el('div', 'cx-tip'); tipBox.setAttribute('role', 'tooltip'); tipBox.id = `cx-tl-tip-${++tipSeq}`; document.body.append(tipBox); }
       const mono = node.dataset.tipMono === 'true';
       tipBox.classList.toggle('cx-tip-mono', mono);
       tipBox.textContent = node.dataset.tip;
       tipBox.cxFor = node;
+      describedBy(node, tipBox.id, true);
+      watchTip();
       tipBox.hidden = false;
       const at = node.getBoundingClientRect();
       const w = tipBox.offsetWidth;
@@ -3453,7 +3483,13 @@
     }
     /* A tip that goes takes its box out of the page, so that the page keeps no hidden box beside the one its own controls'
        hovers use (codex-chrome.js). */
-    const hideTip = () => { if (tipBox) { tipBox.remove(); tipBox = null; } };
+    const hideTip = () => {
+      if (tipWatch) { tipWatch.disconnect(); tipWatch = null; }
+      if (!tipBox) return;
+      if (tipBox.cxFor) describedBy(tipBox.cxFor, tipBox.id, false);
+      tipBox.remove();
+      tipBox = null;
+    };
     /* A control the rest of the page names only with a title (a button, or a label standing for one, such as Send, Stop,
        a reply's Copy or a banner's Dismiss) lends it as its tip while the pointer is on it, as the browser does not show
        a webview's title in every VS Code; the title goes back when the pointer leaves, a new one the page set meanwhile

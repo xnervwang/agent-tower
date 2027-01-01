@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -15,7 +15,8 @@
  *                  header showing it whole, clear of its buttons; "Link copied!" is a toast with no button, the working directory's copy keeps
  *                  its x; /approve's rows are each a line of the action over a line of its reason, both cut with an
  *                  ellipsis, the action in the menu's font; and the hover of a row of the rail's list holds the first
- *                  220 characters of a long message, with no ellipsis after them
+ *                  220 characters of a long message, with no ellipsis after them, the row and the list's button each
+ *                  referring to its hover box, and none left that no control refers to once the list is drawn again
  */
 const cx = require('./cx-timeline-rows');
 
@@ -52,6 +53,15 @@ function readTip() {
   const t = document.querySelector('.rail-tip');
   if (!t) return null;
   return [...t.children].map((c) => ({ cls: c.className, words: c.textContent }));
+}
+
+/* In the page: each box of the rail showing, its words and the controls (their id, else their classes) that refer to
+   it with aria-describedby, a list of ids. */
+function readRailRefs() {
+  const by = (id) => [...document.querySelectorAll('[aria-describedby]')]
+    .filter((e) => e.getAttribute('aria-describedby').split(/\s+/).includes(id)).map((e) => e.id || e.className);
+  return [...document.querySelectorAll('.rail-tip')].filter((t) => t.getClientRects().length)
+    .map((t) => ({ id: t.id, words: t.textContent, by: t.id ? by(t.id) : [] }));
 }
 
 /* In the page: each toast's words and its buttons. */
@@ -180,6 +190,18 @@ async function run(t) {
     check(!!main && !/…$/.test(main.words), 'with no ellipsis after them', main);
     await shot('cxm3-rail-tip', { features: ['codex rail row hover'], part: EDITOR,
       expect: 'A Codex conversation with the list of the user\'s messages open beside the log at the right and the pointer on its second row: left of the list a dark box with a time on its first line and under it the start of the long message, about three lines, its last word cut off with no "…" after it.' });
+    /* The box is described by the row under the pointer; the list drawn again with new rows under the pointer leaves no
+       box that no control refers to; and the list's button, the pointer resting on it, is described by its own box. */
+    const onRow = await chat.evaluate(readRailRefs);
+    check(onRow.length === 1 && onRow[0].by.some((x) => /\boutline-row\b/.test(x)), 'the row under the pointer refers to its hover box with aria-describedby', onRow);
+    await chat.evaluate(() => { for (const r of document.querySelectorAll('#outline .outline-row')) r.dataset.cxDrawnBefore = '1'; });
+    await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), view);
+    const redrawn = () => chat.evaluate(() => !document.querySelector('#outline [data-cx-drawn-before]') && document.querySelectorAll('#outline .outline-row.outline-user').length >= 2);
+    const left = await until(async () => { const x = await chat.evaluate(readRailRefs); return (await redrawn()) && x.every((r) => r.by.length) ? x : null; }, 3000) || await chat.evaluate(readRailRefs);
+    check((await redrawn()) && left.every((r) => r.by.length), 'with the list drawn again under the pointer, no hover box of the rail is left that no control refers to', left);
+    await chat.hover('#navBtn', { timeout: 5000 }).catch(() => {});
+    const onNav = await until(async () => { const x = await chat.evaluate(readRailRefs); return x.some((r) => r.by.includes('navBtn')) ? x : null; }, 5000) || await chat.evaluate(readRailRefs);
+    check(onNav.some((r) => /^Your messages in this conversation/.test(r.words) && r.by.includes('navBtn')), 'the pointer resting on the list\'s button shows its box, which the button refers to', onNav);
     await sleep(200);
     await page.keyboard.press('Escape').catch(() => {});
   } finally {
@@ -188,4 +210,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readTitle, readTip };
+module.exports = { run, readTitle, readTip, readRailRefs };

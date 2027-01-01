@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -32,8 +32,9 @@
  *   cx-messages-review   /review's menu with no branch to compare with is Review uncommitted changes alone, and with
  *                        branches or when they could not be read heads them with Review against a base branch, its rows
  *                        words alone; a review request has Review mode under its message at its right; a review
- *                        comment's row shows its card over it; a plugin a message names is drawn as the plugin in the
- *                        message's words, which opens the Plugins section of Codex Settings
+ *                        comment's row shows its card over it and refers to it while it shows; a plugin a message
+ *                        names is drawn as the plugin in the message's words, which opens the Plugins section of Codex
+ *                        Settings
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -851,7 +852,9 @@ async function reviewStep(t) {
       if (!h || h.hidden) return null;
       const r = document.querySelector('#log .cx-comments .cx-comment').getBoundingClientRect(), card = document.querySelector('#log .cx-comments').getBoundingClientRect();
       const hr = h.getBoundingClientRect(), head = h.querySelector('.cx-comment-hover-head');
-      return { head: head ? [...head.children].map((c) => c.textContent.trim()).join(' ') : '', badge: (h.querySelector('.cx-comment-badge') || {}).textContent || '',
+      const refs = String(document.querySelector('#log .cx-comments .cx-comment').getAttribute('aria-describedby') || '').split(/\s+/);
+      return { id: h.id, described: !!h.id && refs.includes(h.id),
+        head: head ? [...head.children].map((c) => c.textContent.trim()).join(' ') : '', badge: (h.querySelector('.cx-comment-badge') || {}).textContent || '',
         line: head ? getComputedStyle(head).borderBottomStyle : '', title: (h.querySelector('.cx-comment-hover-title') || {}).textContent || '',
         body: (h.querySelector('.cx-comment-hover-body') || {}).textContent || '', onBody: h.parentElement === document.body,
         gap: Math.round(r.top - hr.bottom), insetLeft: Math.round(hr.left - card.left), insetRight: Math.round(card.right - hr.right) };
@@ -860,11 +863,14 @@ async function reviewStep(t) {
       "pointing at a comment's row shows its card: its priority and where it is, then its title and its words", tip);
     check(!!tip && tip.gap >= 0 && tip.insetLeft >= 0 && tip.insetRight >= 0 && Math.abs(tip.insetLeft - tip.insetRight) <= 1,
       'the card ends over the row, not on it, in the middle of the comments\' card and inside it', tip);
+    check(!!tip && tip.described, 'while it shows, the row refers to the card with aria-describedby, as Codex\'s tooltip is referred to by its row', tip);
     await shot('cxm13-review-comment-card', { features: ['codex review comment card'], part: EDITOR,
       expect: 'The same review, the pointer on the comments\' first row "P1 The total leaves out refunds expenses/budgets.py:2", which is lit. Over it floats a card: "P1" in a small box and "expenses/budgets.py:2" on its first line, a line across under that, then "The total leaves out refunds" and under it "The refunds are never taken off, so the total is too high whenever a row is a refund.". The card is narrower than the comments\' card by the same width on both sides and ends a little above the row, which it does not cover; it may cover the comments\' heading and the Review mode line above.' });
     await chat.hover('#input');
     const away = await until(() => chat.evaluate(() => { const h = document.querySelector('.cx-comment-hover'); return !h || h.hidden ? true : null; }), 3000);
     check(!!away, 'the card goes when the pointer leaves the row', away);
+    const unref = await chat.evaluate(() => document.querySelector('#log .cx-comments .cx-comment').getAttribute('aria-describedby'));
+    check(!!tip && !!tip.id && !String(unref || '').split(/\s+/).includes(tip.id), 'and the row refers to it no more', { id: tip && tip.id, unref });
     /* The pointer going from the row straight out of the page: noted, not checked. */
     const again = await chat.$('#log .cx-comments .cx-comment');
     if (again) await again.hover();

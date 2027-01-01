@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,7 +10,8 @@
  * conversation (chat/src/ui/chat-panel.js ownsMessage).
  *
  * First the page shown before is kept on the screen as page-rebuild.js does it (its load event late, so that VS Code
- * keeps the next page in its hidden frame until that page is built again): a draft typed on it is kept as its own
+ * keeps the pages the side bar is given next, the opening block's and the next conversation's, in its hidden frame
+ * until the next conversation's page is built again; lateLoadAgain): a draft typed on it is kept as its own
  * conversation's draft and not as the next one's, a message sent on it does not reach the next conversation and stays
  * in its box (no panel takes it, media/chat.js sendTaken), and the page gets none of the next conversation's messages;
  * the next conversation's own page then sends, its box empty again at once. Then, with no such help, a draft typed
@@ -25,28 +26,55 @@ const { sideLeftAsFound } = require('./editor-room');
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
 
-/* Runs in the frame of the side bar's webview (VS Code's pre/index.html): as page-rebuild.js lateLoad, the page on the
-   screen gets a load event once the next chat page that is not conversation `from`'s is written into the hidden
-   frame, so that VS Code keeps showing it; armed again on each call. window.__atLateAgain says whether it fired. */
+/*
+ * Runs in the frame of the side bar's webview (VS Code's pre/index.html), `from` being the conversation whose page is
+ * on the screen. VS Code writes each page it is given into a hidden frame of its own ('pending-frame'), then arms one
+ * timer of 200 ms for the whole webview and hooks that page's load event, either of which shows the page in place of
+ * the one on the screen; a load event of any of its frames stops the timer. As page-rebuild.js lateLoad, the page on
+ * the screen gets a load event, as it would if it were still loading, but at the moment VS Code hooks the hidden
+ * page's load event, just after it armed the timer: the timer stops, and the hidden page's own load event then finds
+ * none and shows nothing, however soon that page loads. Every page VS Code writes there is held so, among them the
+ * opening block's page the side bar shows first while the next conversation opens (chat/src/host/chat-editor.js
+ * splash), which loads at once and would otherwise take the place of the page on the screen whenever the next
+ * conversation takes longer to open than that page takes to load. Once the next conversation's chat page is held (a
+ * page with the message box whose conversation is not `from`), no later page is, so that the one built again for it
+ * (chat/src/ui/page-rebuild.js) shows. window.__atLateAgain says whether that page was held, for which conversation,
+ * and how many pages were. Armed again on each call.
+ */
 function lateLoadAgain(from) {
-  const state = { armed: true, fired: false, conversation: '' };
+  const state = { armed: true, fired: false, conversation: '', held: 0 };
   window.__atLateAgain = state;
+  const hold = (frame) => {
+    if (!state.armed || window.__atLateAgain !== state || frame.id !== 'pending-frame') return;
+    const doc = frame.contentDocument;
+    const conversation = doc && doc.body ? doc.body.dataset.conversation || '' : '';
+    if (conversation === from) return;
+    const shown = document.getElementById('active-frame');
+    if (!shown || !shown.contentWindow) return;
+    shown.contentWindow.dispatchEvent(new Event('load'));
+    state.held++;
+    if (!conversation || !doc.getElementById('input')) return;
+    state.armed = false;
+    state.fired = true;
+    state.conversation = conversation;
+  };
   const seen = new WeakSet();
   const watch = (frame) => {
     if (seen.has(frame) || !frame.contentWindow) return;
     seen.add(frame);
-    frame.contentWindow.addEventListener('DOMContentLoaded', () => setTimeout(() => {
-      if (!state.armed || window.__atLateAgain !== state || frame.id !== 'pending-frame') return;
-      const doc = frame.contentDocument;
-      const conversation = doc && doc.body ? doc.body.dataset.conversation || '' : '';
-      if (!conversation || conversation === from || !doc.getElementById('input')) return;
-      const shown = document.getElementById('active-frame');
-      if (!shown || !shown.contentWindow) return;
-      state.armed = false;
-      state.fired = true;
-      state.conversation = conversation;
-      shown.contentWindow.dispatchEvent(new Event('load'));
-    }, 0));
+    /* The first DOMContentLoaded is that of the empty page VS Code loads into the frame (fake.html) and then writes the
+       page it was given into; it hooks that page's load event on the same window afterwards. */
+    frame.contentWindow.addEventListener('DOMContentLoaded', () => {
+      const own = frame.contentWindow;
+      if (!own || own.__atHolds) return;
+      own.__atHolds = true;
+      const add = own.addEventListener;
+      own.addEventListener = function heldAdd(type, ...rest) {
+        const r = add.call(this, type, ...rest);
+        if (type === 'load') hold(frame);
+        return r;
+      };
+    });
   };
   for (const f of document.querySelectorAll('iframe')) watch(f);
   new MutationObserver(() => { for (const f of document.querySelectorAll('iframe')) watch(f); }).observe(document.body, { childList: true });
@@ -135,12 +163,10 @@ async function run(t) {
     const y = (await call(NEW_IN_SIDEBAR)) || '';
     if (!check(!!y && y !== x.id, 'another new conversation takes the side bar', { x: x.id, y })) return;
     const late = await until(() => host.evaluate(() => (window.__atLateAgain && window.__atLateAgain.fired ? { ...window.__atLateAgain } : null)), 15000, 50);
-    if (!late) {
-      console.log('  note  side-page-id: VS Code wrote the side bar\'s next page into no hidden frame of its webview, so the page shown got no load event; the part with the page shown before kept on the screen is left out');
-      return;
-    }
+    if (!check(!!late, 'the new conversation\'s page is written into a hidden frame of the side bar\'s webview and held there, the page shown before on the screen',
+      await host.evaluate(() => window.__atLateAgain || null).catch(() => null))) return;
     const xShown = await x.f.frameElement().then((e) => e.isVisible()).catch(() => false);
-    if (!check(xShown && (await current()) === y, 'the side bar holds the new conversation while the page shown before is still on the screen', { xShown, current: await current(), y })) return;
+    if (!check(xShown && (await current()) === y, 'the side bar holds the new conversation while the page shown before is still on the screen', { xShown, current: await current(), y, held: late.held })) return;
     const tok = `p${Date.now().toString(36)}`;
     await x.f.click('#input');
     await x.f.type('#input', `Say: typed on the page before ${tok}`, { delay: 5 });

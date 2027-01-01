@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -351,6 +351,23 @@ test("a request rerouted for cyber risk ends its line with a button whose tip's 
   assert.deepEqual(posted.at(-1), { type: 'openLink', href: 'https://chatgpt.com/cyber' });
   assert.ok(findIn(entry.el, /\bcx-divider-info\b/).hidden, 'no plain ⓘ beside it');
   assert.match(CSS, /\.cx-reroute:hover \.cx-reroute-tip,\n\.cx-reroute:focus-within \.cx-reroute-tip \{\n\s*display: block;/, 'the tip stays while the pointer is in it');
+});
+
+/* The tip shows whenever the pointer or the focus is in its box, so the button refers to it all along, and it goes with
+   the box, which holds the button too. */
+test('the rerouted line\'s tip is described by its button and sits in the button\'s box', () => {
+  const entry = { el: el('div', 'tool other') };
+  const { p } = page(() => []);
+  const text = 'Heads up, your request was re-routed to reduce cyber-abuse risk.\nThink this is a mistake? Request a review at chatgpt.com/cyber or report via /feedback';
+  p.paintOther(entry, { kind: 'other', otherKind: 'model/rerouted', title: 'Your request was routed to gpt-5.', text });
+  const btn = findIn(entry.el, /\bcx-reroute-btn\b/);
+  const tip = findIn(entry.el, /\bcx-reroute-tip\b/);
+  assert.equal(tip.getAttribute('role'), 'tooltip');
+  assert.ok(tip.id, 'the tip has an id');
+  assert.equal(btn.getAttribute('aria-describedby'), tip.id, 'which the button refers to');
+  assert.equal(tip.parent, btn.parent, 'in the box that holds the button');
+  p.paintOther(entry, { kind: 'other', otherKind: 'model/rerouted', title: 'Your request was routed to gpt-5.', text: `${text}\nA third line.` });
+  assert.equal(btn.getAttribute('aria-describedby'), tip.id, 'new words keep the one reference');
 });
 
 /* ---------- M145: a compaction ---------- */

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -13961,21 +13961,42 @@
   /* On Codex's page the rail's buttons and the rows of its list are described in a box the page draws:
      each button in its words, after a moment; a row at once, with its message's time and first RAIL_TIP_CHARS
      characters, left of the list at the row's height, or over the list under the row where the page has no room on
-     the list's left. */
+     the list's left. The box describes its button or row while it shows, as Codex's tooltips do (codex-chrome.js
+     describedBy), and goes once a change to the page takes that out or hides it: the list drawn again, closed, or the
+     rail hidden, none of which fires mouseleave. That check reads no layout. */
   if (LOOK === 'codex') {
     let tipBox = null, tipTimer = 0;
-    const hideTip = () => { clearTimeout(tipTimer); if (tipBox) { tipBox.remove(); tipBox = null; } };
+    let tipSeq = 0, tipWatch = null;
+    const describedBy = window.CodexChrome ? window.CodexChrome.describedBy : null;
+    const gone = (x) => !x.isConnected || !!x.closest('[hidden]');
+    const hideTip = () => {
+      clearTimeout(tipTimer);
+      if (tipWatch) { tipWatch.disconnect(); tipWatch = null; }
+      if (!tipBox) return;
+      if (describedBy) describedBy(tipBox._for, tipBox.id, false);
+      tipBox.remove();
+      tipBox = null;
+    };
+    const watchTip = () => {
+      if (tipWatch || typeof MutationObserver !== 'function') return;
+      tipWatch = new MutationObserver(() => { if (tipBox && gone(tipBox._for)) hideTip(); });
+      tipWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+    };
     const showTip = (target, lines, placeAt) => {
       hideTip();
-      if (!target.isConnected) return;
+      if (gone(target)) return;
       tipBox = el('div', 'cx-tip rail-tip');
       tipBox.setAttribute('role', 'tooltip');
+      tipBox.id = `cx-rail-tip-${++tipSeq}`;
+      tipBox._for = target;
       for (const [cls, text] of lines) if (text) tipBox.appendChild(el('div', cls, text));
       document.body.appendChild(tipBox);
       const b = tipBox.getBoundingClientRect();
       const at = placeAt(target.getBoundingClientRect(), b);
       tipBox.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - b.width - 8))}px`;
       tipBox.style.top = `${Math.max(8, Math.min(at.top, window.innerHeight - b.height - 8))}px`;
+      if (describedBy) describedBy(target, tipBox.id, true);
+      watchTip();
     };
     const besideRail = (r, b) => ({ left: r.left - b.width - 6, top: r.top + (r.height - b.height) / 2 });
     for (const id of ['railTop', 'railPrev', 'navBtn', 'railNext', 'railBottom']) {
@@ -13993,7 +14014,6 @@
         const list = outlineEl.getBoundingClientRect();
         return list.left - b.width - 4 >= 8 ? { left: list.left - b.width - 4, top: r.top } : { left: list.left + 4, top: r.bottom + 2 };
       });
-      if (tipBox) tipBox._for = row;
     });
     outlineList.addEventListener('mouseleave', hideTip);
     outlineList.addEventListener('scroll', hideTip);

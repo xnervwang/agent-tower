@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -443,6 +443,17 @@
     return t === was ? was : t.trim();
   }
 
+  /* Puts the id of a hover card in `node`'s aria-describedby (`on`), or takes it out, keeping the ids already there, as
+     the hover boxes of codex-chrome.js do (describedBy there). */
+  function describedBy(node, id, on) {
+    const ids = String(node.getAttribute('aria-describedby') || '').split(/\s+/).filter((x) => x && x !== id);
+    if (on) ids.push(id);
+    if (ids.length) node.setAttribute('aria-describedby', ids.join(' '));
+    else node.removeAttribute('aria-describedby');
+  }
+  /* Numbers the hover cards of the pages made here, so that each has an id of its own. */
+  let hoverSeq = 0;
+
   /*
    * What the page calls in a Codex conversation. deps: el(tag, cls, text), icon(name), linkFile(href) (media/chat.js),
    * api (the webview's), input (the message box), render() to draw the message box's cards again, note(text) to say
@@ -682,20 +693,41 @@
      * The card a review comment's row shows while the pointer or the focus is on it, as Codex's page draws it over the
      * row: its priority and where it is, a line, then its title and its words; as wide as the comments' card less
      * HOVER_INSET at each side, HOVER_GAP above the row, or under it where there is no room above. One card serves
-     * every row, on the page's body so that no reply's edge cuts it.
+     * every row, on the page's body so that no reply's edge cuts it. While it shows, its row refers to it with
+     * aria-describedby, as Codex's tooltip is referred to by its trigger; a change to the page that takes the row out
+     * (the reply drawn again, Show N more comments) or hides it takes the card away, since neither fires mouseleave or
+     * blur. That check reads no layout.
      */
     const HOVER_INSET = 32;
     const HOVER_GAP = 12;
     let hoverCard = null;
-    const hideHover = () => { if (hoverCard) hoverCard.hidden = true; };
+    let hoverFor = null;
+    let hoverWatch = null;
+    const hideHover = () => {
+      if (hoverWatch) { hoverWatch.disconnect(); hoverWatch = null; }
+      if (hoverFor) { describedBy(hoverFor, hoverCard.id, false); hoverFor = null; }
+      if (hoverCard) hoverCard.hidden = true;
+    };
+    const watchHover = () => {
+      if (hoverWatch || typeof MutationObserver !== 'function') return;
+      hoverWatch = new MutationObserver(() => {
+        if (hoverFor && (!hoverFor.isConnected || (typeof hoverFor.closest === 'function' && hoverFor.closest('[hidden]')))) hideHover();
+      });
+      hoverWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+    };
     function showHover(row, c, path) {
       if (!hoverCard) {
         if (typeof document === 'undefined' || !document.body) return;
         hoverCard = el('div', 'cx-comment-hover');
         hoverCard.setAttribute('role', 'tooltip');
+        hoverCard.id = `cx-comment-hover-${++hoverSeq}`;
         document.body.append(hoverCard);
         if (typeof document.addEventListener === 'function') document.addEventListener('scroll', hideHover, true);
       }
+      if (hoverFor && hoverFor !== row) describedBy(hoverFor, hoverCard.id, false);
+      hoverFor = row;
+      describedBy(row, hoverCard.id, true);
+      watchHover();
       const head = el('div', 'cx-comment-hover-head');
       if (c.priority) head.append(el('span', 'cx-comment-badge', c.priority));
       head.append(el('span', 'cx-comment-hover-where', commentWhere(c, path)));

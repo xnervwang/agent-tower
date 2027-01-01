@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.30.4 - 2027-01-01
+
+### Fixes
+
+- On Codex conversation pages, screen readers now read Agent Tower's hover text as the control's description while the hover box is visible. This applies to buttons named only by their titles (including those in **Codex Settings**), buttons and outline rows in the rail beside the conversation, review comment rows and **ⓘ** icons on log rows that report rerouted requests. Controls such as the **Speed** row in the model list keep their own descriptions alongside the hover text. Redrawing the log or outline, switching sections in **Codex Settings** or showing more review comments closes the box if its control disappears or is hidden. Previously, screen readers did not connect hover boxes to their controls, and clicking **Auto-review stats**, for example, could leave `More actions` from a reply's **…** button on screen until you moved the pointer. See [**On the conversation page**](docs/codex.md#on-the-conversation-page).
+- On Claude Code conversation pages, the prompt cache clock's hover text now disappears with the clock when you change the model, the effort or thinking. When the clock returns, the text appears only on hover. Previously, it stayed open and reappeared with the clock even if the pointer was elsewhere.
+
 ## 2.30.3 - 2027-01-01
 
 ### Changes

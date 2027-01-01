@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -82,6 +82,7 @@ class FakeEl {
   replaceWith(...kids) { const p = this.parent; const i = p.childNodes.indexOf(this); detach(this); put(p, i, kids.map(node)); }
   remove() { detach(this); }
   contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; }
+  get isConnected() { let x = this; while (x.parent) x = x.parent; return x === document.body; }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
   hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); }
@@ -214,6 +215,56 @@ test('a review comment\'s row shows Codex\'s card on hover: its priority and whe
   assert.ok(at >= 0, 'the head\'s rule');
   assert.match(CM_CSS.slice(at, CM_CSS.indexOf('}', at)), /border-bottom: 1px solid/, 'a line under the head');
   md.remove();
+});
+
+test('a review comment\'s card is described by its row while it shows, and goes when the row is drawn away or hidden', () => {
+  const observers = new Set();
+  global.MutationObserver = class {
+    constructor(fn) { this.fn = fn; }
+    observe() { observers.add(this); }
+    disconnect() { observers.delete(this); }
+  };
+  const changed = () => { for (const o of [...observers]) o.fn([]); };
+  const cm = M.create({ el, icon, api: { postMessage: () => {} }, inFolder: (p) => p.replace('/w/', '') });
+  const said = cm.takeComments('Found one:\n::code-comment{title="Restore the budget record filter" body="It skips every budget record." '
+    + 'file="/w/expenses/budgets.py" start=19 priority=1}\n::code-comment{title="Guard" body="No check." file="/w/a.py" start=3}\nDone.');
+  const md = el('div', 'md');
+  for (const part of said.split(/\n\n+/)) md.append(el('p', '', part));
+  document.body.append(md);
+  let hover = null;
+  try {
+    cm.fileLinks(md);
+    const card = md.querySelector('.cx-comments');
+    const [row, other] = card.querySelectorAll('button.cx-comment');
+    row.dispatch('mouseenter');
+    hover = document.body.querySelectorAll('.cx-comment-hover').find((h) => !h.hidden);
+    assert.ok(hover, 'the card shows');
+    assert.ok(hover.id, 'the card has an id');
+    assert.equal(row.getAttribute('aria-describedby'), hover.id, 'its row refers to it');
+    other.dispatch('focus');
+    assert.equal(row.getAttribute('aria-describedby'), null, 'the row it left refers to it no more');
+    assert.equal(other.getAttribute('aria-describedby'), hover.id, 'the row with the focus does');
+    other.dispatch('blur');
+    assert.equal(other.getAttribute('aria-describedby'), null, 'nor once the focus leaves');
+    row.dispatch('mouseenter');
+    document.body.append(el('div'));
+    changed();
+    assert.equal(hover.hidden, false, 'a change elsewhere in the page leaves it');
+    card.setAttribute('hidden', '');
+    changed();
+    assert.equal(hover.hidden, true, 'hiding the comments takes it away');
+    assert.equal(row.getAttribute('aria-describedby'), null);
+    card.removeAttribute('hidden');
+    row.dispatch('mouseenter');
+    assert.equal(hover.hidden, false);
+    md.replaceChildren();
+    changed();
+    assert.equal(hover.hidden, true, 'the reply drawn again without its comments takes it away');
+  } finally {
+    delete global.MutationObserver;
+    md.remove();
+    if (hover) hover.remove();
+  }
 });
 
 test('a plugin you named in a message is its icon and its name in the link colour, with no @ and no card, and opens the Plugins settings', () => {

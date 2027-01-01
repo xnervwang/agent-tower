@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -573,13 +573,13 @@ test('a conversation opens while Codex lists its models, and has its efforts onc
 test('a hover box shows at once for the focus come from the keys, and describes its control while it shows, as Codex\'s', () => {
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /target\.addEventListener\('focus', \(\) => \{\n\s+let keys = false;\n\s+try \{ keys = target\.matches\(':focus-visible'\); \} catch \(_\) \{ keys = false; \}\n\s+if \(keys\) showTip\(target, lines, opts\);/);
-  assert.match(own, /if \(!target\.hasAttribute\('aria-describedby'\)\) \{ target\.dataset\.cxTipId = tipBox\.id; target\.setAttribute\('aria-describedby', tipBox\.id\); \}/);
-  assert.match(own, /if \(tipFor && tipFor\.getAttribute\('aria-describedby'\) === tipFor\.dataset\.cxTipId\) tipFor\.removeAttribute\('aria-describedby'\);/, 'and no more once it goes');
+  assert.match(own, /target\.dataset\.cxTipId = tipBox\.id;\n\s+describedBy\(target, tipBox\.id, true\);/);
+  assert.match(own, /if \(tipFor && tipFor\.dataset\.cxTipId\) describedBy\(tipFor, tipFor\.dataset\.cxTipId, false\);/, 'and no more once it goes');
   const home = read('media', 'codex-home.js');
   assert.match(home, /const keysOn = \(el\) => \{ try \{ return el\.matches\(':focus-visible'\); \} catch \(_\) \{ return false; \} \};/);
   assert.match(home, /btn\.addEventListener\('focus', \(\) => \{ if \(keysOn\(btn\)\) showTip\(btn, lines, opts\); \}\);/, 'the home page\'s as well');
-  assert.match(home, /if \(!btn\.hasAttribute\('aria-describedby'\)\) \{ btn\.dataset\.homeTipId = tipBox\.id; btn\.setAttribute\('aria-describedby', tipBox\.id\); \}/);
-  assert.match(home, /if \(tipFor && tipFor\.getAttribute\('aria-describedby'\) === tipFor\.dataset\.homeTipId\) tipFor\.removeAttribute\('aria-describedby'\);/);
+  assert.match(home, /btn\.dataset\.homeTipId = tipBox\.id;\n\s+CH\.describedBy\(btn, tipBox\.id, true\);/);
+  assert.match(home, /if \(tipFor && tipFor\.dataset\.homeTipId\) CH\.describedBy\(tipFor, tipFor\.dataset\.homeTipId, false\);/);
 });
 
 function rule(sel) {
