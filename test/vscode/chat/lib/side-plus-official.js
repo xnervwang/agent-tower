@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -170,11 +170,13 @@ async function run(t) {
     await v.call('await vscode.commands.executeCommand("claude-vscode.sidebar.open"); return true;').catch(() => {});
     await cc.internals.sideWidth(v, 320).catch(() => {});
     const sessions = () => { try { return fs.readFileSync(calls, 'utf8').split('\n').filter((l) => / --input-format /.test(` ${l} `)).length; } catch (_) { return 0; } };
-    /* The + in the view's title bar, else the command it runs. */
+    /* The + in the view's title bar, else the command it runs. The pointer goes to the side bar's title bar first,
+       where its actions are: the middle of the side bar is the view's webview, in a layer VS Code puts over the part
+       from outside it, so a hover of the part never reaches it and waits out Playwright's timeout. */
     const plus = async () => {
       const b = v.page.locator(`${SIDE} .title-actions .action-label[aria-label^="New Session"]`).first();
-      await v.page.locator(SIDE).first().hover().catch(() => {});
-      if (await b.count().catch(() => 0)) { try { await b.click({ timeout: 8000 }); return 'the + in the title bar'; } catch (_) { /* below */ } }
+      const hovered = await v.page.locator(`${SIDE} .composite.title`).first().hover({ timeout: 5000 }).then(() => '', (e) => String((e && e.message) || e).split('\n')[0].slice(0, 160));
+      if (await b.count().catch(() => 0)) { try { await b.click({ timeout: 8000 }); return hovered ? `the + in the title bar, its title bar not hovered first: ${hovered}` : 'the + in the title bar'; } catch (_) { /* below */ } }
       await v.call('await vscode.commands.executeCommand("claude-vscode.sideBar.newSession"); return true;').catch(() => {});
       return 'claude-vscode.sideBar.newSession';
     };
