@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -56,7 +56,7 @@
  *
  * CLOSE_MS bounds the closing of the window, and the wait for the process to end once the run is over. The default
  * time limit grows with the steps a run takes, so that it fits a run of a few steps as well as one of every step:
- * BASE_MIN is well over the time it takes to open the window and to run the longest step, cc-probe, and STEP_MIN many
+ * BASE_MIN is well over the time it takes to open the window and to run the longest step, and STEP_MIN many
  * times what a step takes in the middle, also on Windows, where steps take longer than on Linux.
  */
 const fs = require('fs');

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -27,8 +27,8 @@
  *                   Linux and Windows); --core whole on Linux plans it beside the look run
  *   --look, --no-look  whether a --look run of the core window test is planned, in one segment (on by default on Linux)
  *   --acceptance    a plan of the comparison with Claude Code's own panel: the steps that only take pictures for it
- *                   (cc-probe and the cc-compare steps but one whose pictures another takes) are named, and only on
- *                   the system given (linux when none is); with no --acceptance no plan names them
+ *                   (the cc-probe steps, and the cc-compare steps but one whose pictures another takes) are named, and
+ *                   only on the system given (linux when none is); with no --acceptance no plan names them
  *   --runs          the runs of the chat window test with an option of their own to plan (restricted)
  *   --out           where to write the plan, as JSON; without it the plan goes to standard output
  *   --text          print a summary for a reader to standard output, in place of the JSON

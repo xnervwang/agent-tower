@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -22,8 +22,8 @@
  *   cc-compare-mid    the same in an editor tab about 700px wide
  *   cc-compare-wide   the same in an editor tab as wide as the editor area (the side bars closed): 1200px or more
  * AGENT_TOWER_CHAT_CC_COMPARE, `states=<a,b>;themes=<a,b>;places=<a,b>` with any of the three left out, narrows or
- * changes what each of them takes (the keys of STATES, THEMES and PLACES). Step cc-probe (lib/cc-probe.js) runs on the
- * same preparation and opens its states through `internals`.
+ * changes what each of them takes (the keys of STATES, THEMES and PLACES). The cc-probe steps (lib/cc-probe.js,
+ * lib/cc-probe-steps.js) run on the same preparation and open their states through `internals`.
  *
  * They run on a conversation corpus (test/vscode/lib/corpus.js): the one given to run.js, or else one made with the
  * test corpus's generator, its defaults and a few long conversations (makeCorpus(): test/corpus/generate.js, seed 1).
@@ -70,6 +70,7 @@ const { LIVE } = require('../helper/stand-in-turns/cc-compare');
 const { widthTo } = require('./editor-room');
 const scroll = require('./cc-scroll');
 const officialPackage = require('./official-package');
+const probeSteps = require('./cc-probe-steps');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const WRAPPER_SOURCE = path.join(__dirname, '..', 'helper', 'claude-wrapper.cs');
@@ -108,7 +109,8 @@ const STEPS = Object.freeze({
   'cc-compare-mid': { states: STATE_NAMES, themes: Object.keys(THEMES), places: ['mid'] },
   'cc-compare-wide': { states: STATE_NAMES, themes: Object.keys(THEMES), places: ['wide'] },
 });
-const wanted = (picked) => !!picked && (Object.keys(STEPS).some((s) => picked.has(s)) || picked.has('cc-probe') || picked.has('claude-esc-official') || picked.has('typing-lag-official'));
+const wanted = (picked) => !!picked && (Object.keys(STEPS).some((s) => picked.has(s)) || Object.keys(probeSteps.STEPS).some((s) => picked.has(s))
+  || picked.has('claude-esc-official') || picked.has('typing-lag-official'));
 /* The longest a page may take to show a state. */
 const OPEN_MS = 90000;
 const GAP = 8;

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -135,8 +135,8 @@ function realTables({ eq, tmp, root, full }) {
     'the steps that only take pictures to compare with Claude Code\'s own panel are steps, and the one whose pictures another takes is found from lib/cc-compare.js');
   const named = (o) => full.plan({ release: true, ...o }).segments.flatMap((s) => s.steps).filter((n) => acc.steps.includes(n)).sort();
   eq([named({ os: 'linux' }), named({ os: 'win32' }), named({ os: 'darwin' }), named({ os: 'linux', acceptance: 'linux' }), named({ os: 'win32', acceptance: 'linux' }),
-    named({ os: 'darwin', acceptance: 'darwin' })], [[], [], [], ['cc-compare-mid', 'cc-compare-side', 'cc-compare-wide', 'cc-probe'], [],
-    ['cc-compare-mid', 'cc-compare-side', 'cc-compare-wide', 'cc-probe']],
+    named({ os: 'darwin', acceptance: 'darwin' })], [[], [], [], ['cc-compare-mid', 'cc-compare-side', 'cc-compare-wide', 'cc-probe-askback', 'cc-probe-askrows', 'cc-probe-askwait', 'cc-probe-box', 'cc-probe-calls', 'cc-probe-controls', 'cc-probe-ends', 'cc-probe-history'], [],
+    ['cc-compare-mid', 'cc-compare-side', 'cc-compare-wide', 'cc-probe-askback', 'cc-probe-askrows', 'cc-probe-askwait', 'cc-probe-box', 'cc-probe-calls', 'cc-probe-controls', 'cc-probe-ends', 'cc-probe-history']],
   'no plan names them unless it is one of the comparison, and then only on the system it names, and not cc-compare, whose pictures cc-compare-mid takes');
   for (const os of full.SYSTEMS) {
     const p = full.plan({ os, release: true });
