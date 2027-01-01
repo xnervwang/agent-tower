@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -112,12 +112,14 @@ async function run(t) {
     return barShows(agent);
   };
   /* A + in a view's title bar, clicked; `part` is the side bar it is in. With no such button on the screen, the command
-     it runs. */
+     it runs. The pointer goes to the side bar's title bar first, where its actions are. Not to the middle of the side
+     bar: a view's webview lies there, in a layer VS Code puts over the part from outside it, so a hover of the part
+     never reaches it and waits out Playwright's timeout. */
   const titlePlus = async (part, command) => {
     const button = page.locator(`${part} .title-actions .action-label[aria-label^="New Session"]`).first();
     if (await button.count().catch(() => 0)) {
-      await page.locator(part).first().hover().catch(() => {});
-      try { await button.click({ timeout: 8000 }); return 'click'; } catch (_) { /* below */ }
+      const hovered = await page.locator(`${part} .composite.title`).first().hover({ timeout: 5000 }).then(() => '', (e) => String((e && e.message) || e).split('\n')[0].slice(0, 160));
+      try { await button.click({ timeout: 8000 }); return hovered ? `click, its title bar not hovered first: ${hovered}` : 'click'; } catch (_) { /* below */ }
     }
     await exec(command)();
     return 'command';

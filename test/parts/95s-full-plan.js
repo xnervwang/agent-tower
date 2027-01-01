@@ -131,13 +131,13 @@ function realTables({ eq, tmp, root, full }) {
   eq([names.filter((n) => full.CORPUS_STEPS.test(n)).length > 0, names.filter((n) => ccCompare.wanted(new Set([n]))).length > 0], [true, true],
     'some steps read the test corpus, and some make one (lib/cc-compare.js wanted())');
   const acc = full.acceptance();
-  eq([acc.steps.filter((n) => !chatSteps.STEPS[n]), acc.subset], [[], { 'cc-compare': 'cc-compare-mid' }],
+  eq([acc.steps.filter((n) => !chatSteps.STEPS[n]), acc.subset], [[], { 'cc-compare': ['cc-compare-mid', 'cc-compare-mid-marks'] }],
     'the steps that only take pictures to compare with Claude Code\'s own panel are steps, and the one whose pictures another takes is found from lib/cc-compare.js');
   const named = (o) => full.plan({ release: true, ...o }).segments.flatMap((s) => s.steps).filter((n) => acc.steps.includes(n)).sort();
   eq([named({ os: 'linux' }), named({ os: 'win32' }), named({ os: 'darwin' }), named({ os: 'linux', acceptance: 'linux' }), named({ os: 'win32', acceptance: 'linux' }),
-    named({ os: 'darwin', acceptance: 'darwin' })], [[], [], [], ['cc-compare-mid', 'cc-compare-side', 'cc-compare-wide', 'cc-probe-askback', 'cc-probe-askrows', 'cc-probe-askwait', 'cc-probe-box', 'cc-probe-calls', 'cc-probe-controls', 'cc-probe-ends', 'cc-probe-history'], [],
-    ['cc-compare-mid', 'cc-compare-side', 'cc-compare-wide', 'cc-probe-askback', 'cc-probe-askrows', 'cc-probe-askwait', 'cc-probe-box', 'cc-probe-calls', 'cc-probe-controls', 'cc-probe-ends', 'cc-probe-history']],
-  'no plan names them unless it is one of the comparison, and then only on the system it names, and not cc-compare, whose pictures cc-compare-mid takes');
+    named({ os: 'darwin', acceptance: 'darwin' })], [[], [], [], ['cc-compare-mid', 'cc-compare-mid-marks', 'cc-compare-side', 'cc-compare-side-marks', 'cc-compare-wide', 'cc-compare-wide-marks', 'cc-probe-askback', 'cc-probe-askrows', 'cc-probe-askwait', 'cc-probe-box', 'cc-probe-calls', 'cc-probe-controls', 'cc-probe-ends', 'cc-probe-history'], [],
+    ['cc-compare-mid', 'cc-compare-mid-marks', 'cc-compare-side', 'cc-compare-side-marks', 'cc-compare-wide', 'cc-compare-wide-marks', 'cc-probe-askback', 'cc-probe-askrows', 'cc-probe-askwait', 'cc-probe-box', 'cc-probe-calls', 'cc-probe-controls', 'cc-probe-ends', 'cc-probe-history']],
+  'no plan names them unless it is one of the comparison, and then only on the system it names, and not cc-compare, whose pictures cc-compare-mid and cc-compare-mid-marks take');
   for (const os of full.SYSTEMS) {
     const p = full.plan({ os, release: true });
     const named = p.segments.filter((s) => s.runner === 'chat' && !s.args.length).flatMap((s) => s.steps);
