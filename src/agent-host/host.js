@@ -345,6 +345,9 @@ const QUEUE_READ_MS = 5000;
    host a window started is configured well within this; one the launcher started at boot or login waits this long
    before its first scheduled run, which is nothing beside the minutes the schedules are counted in. */
 const NO_WINDOW_WAIT_MS = 30000;
+/* How long a conversation sent the notice that a stop cut off its turn (resumeCut()) may take to start the turn the
+   notice begins, a program that was not running started first, before its lead supervisor is told it may not have. */
+const RESUME_TAKE_MS = 60000;
 
 /* The backend calls a window may make through `call`. */
 const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear',
@@ -444,9 +447,10 @@ function pendingItems(ev) {
  *   keptSentMs (KEPT_SENT_MS)
  *   uninstallCheckMs       how often a host with no window looks whether the extension was uninstalled (30 s)
  *   shared                 optional: the shared folder whose session list records say which conversations are
- *                          temporary and closed (closed-temps.js), and whose supervisors' table says which a supervisor
- *                          leads (resumeCut()); sharedHome() when not given
+ *                          temporary and closed (closed-temps.js), and whose supervisors' table says which supervisor
+ *                          leads a conversation (resumeCut()); sharedHome() when not given
  *   bootAt()               when this machine started (resume-notice.js bootAt(); test seam)
+ *   resumeTakeMs           RESUME_TAKE_MS (test seam)
  *   atWorkMs               how long after a change the record of the conversations at work is written
  *                          (resume-notice.js WRITE_MS; test seam)
  *   onExit()               called once, after the host has closed
@@ -2298,16 +2302,25 @@ function createHost(deps) {
   }
 
   /*
-   * Tells each conversation of `list` ([{ key, engine, id, cwd }]) that stop `stop` cut off its turn: an update
+   * Tells each conversation of `list` ([{ key, engine, id, cwd, stop? }]) that stop `stop` cut off its turn: an update
    * ({ cause: 'update', at, from?, to? }, `at` when the earlier host was asked to stop, or when it handed over) or a
-   * restart of the machine ({ cause: 'restart', at, stoppedAt, bootAt }, resume-notice.js takeLeft()). Only while
-   * agentTower.chat.resumeInterruptedTurns is on, as the windows last wrote it, and once for each conversation and stop
-   * (claimResume). Not one a supervisor of the supervisors' table manages: its lead resumes it, as the supervisor skill
-   * says. Not one whose turn this host went on with (resumedHere), nor one that has gone on since the stop: a turn runs,
-   * a message is on its way to it, or its record has a turn or a message after the stop (as what waited behind its turn
-   * in the earlier host, sent again here once it is open, goingOn). Each opens here first where it is not open. The
-   * notice goes as the conversation's own notices do (sendNotice(), where it has one), so that the page draws it as
-   * Agent Tower's and the turn it starts is not the user's.
+   * restart of the machine ({ cause: 'restart', at, stoppedAt, bootAt }, resume-notice.js takeLeft()); an item's own
+   * `stop`, of the same cause, stands for `stop` for that one, as the several files one restart left give theirs. Only
+   * while agentTower.chat.resumeInterruptedTurns is on, as the windows last wrote it, and once for each conversation and
+   * stop (claimResume). Not one whose turn this host went on with (resumedHere), nor one that has gone on since the stop:
+   * a turn runs, a message is on its way to it, or its record has a turn or a message after the stop (as what waited
+   * behind its turn in the earlier host, sent again here once it is open, goingOn; or its supervisor's message). Each
+   * opens here first where it is not open. The notice goes as the conversation's own notices do (sendNotice(), where it
+   * has one), so that the page draws it as Agent Tower's and the turn it starts is not the user's.
+   *
+   * A conversation a supervisor of the supervisors' table leads is told too, and so is the supervisor when the stop cut
+   * off its own turn. Its lead (src/supervisors/leads.js leadNow()) then gets one supervisor notice for all of the
+   * list's conversations it leads (resume-notice.js leadText()): the ones that took the notice, and, with why, the ones
+   * that could not be opened, did not take it or had not started its turn within RESUME_TAKE_MS, which the supervisor
+   * resumes itself (the supervisor skill). It goes through the host's deliver(), the supervisor opened here first when
+   * it is not open (host-messages.js wakeOf()), once the notices have gone; a supervisor that leads some of the list
+   * is told of its own stop only after each of those took its notice or did not, so that in the turn that notice starts
+   * it finds them going on already. Ones left as they are (gone on, told already) are in no supervisor's notice.
    */
   async function resumeCut(list, stop) {
     const items = (Array.isArray(list) ? list : []).filter((c) => c && c.key && c.id && c.engine);
@@ -2317,39 +2330,107 @@ function createHost(deps) {
       log(`${items.length} conversation(s) whose turn ${what} cut off are not told: ${resumeNotice.SETTING} is off`);
       return;
     }
-    /* After this, a turn or a message counts as the conversation going on. */
-    const since = stop.cause === 'restart' ? Number(stop.bootAt) || Number(stop.at) || 0 : Number(stop.at) || 0;
-    const name = `${stop.cause}-${Math.round(Number(stop.at) || 0)}`;
-    let table = null;
-    try { table = require('../supervisors/table').read(path.join(deps.shared || require('../files').sharedHome(), 'supervisors')); } catch (_) { table = null; }
-    const managed = (c) => {
-      if (!table) return false;
-      try {
-        const sk = require('../supervisors/keys').keyOf(engineRegistry.sourceIdOf(c.engine), c.id);
-        return !!sk && require('../supervisors/table').stewardsOf(table, sk).length > 0;
-      } catch (_) { return false; }
+    const table = require('../supervisors/table');
+    const skeys = require('../supervisors/keys');
+    let st = null;
+    try { st = table.state(path.join(deps.shared || require('../files').sharedHome(), 'supervisors')); } catch (_) { st = null; }
+    const skOf = (c) => { try { return skeys.keyOf(engineRegistry.sourceIdOf(c.engine), c.id) || ''; } catch (_) { return ''; } };
+    /* Its lead supervisor's key in the table, '' for one no supervisor leads. */
+    const leadOf = (c) => {
+      const sk = skOf(c);
+      if (!st || !sk) return '';
+      try { return require('../supervisors/leads').leadNow(st.table, st.leads, sk, table.stewardsOf(st.table, sk)) || ''; } catch (_) { return ''; }
     };
-    const wentOn = (rec) => !turnOver(rec.conv) || [...handedAt.values()].some((h) => h.rec === rec) || rec.receipts.size > 0
+    const titleOf = (lead, sk, rec) => String((st && st.table[lead] && st.table[lead].names && st.table[lead].names[sk]) || (rec && rec.conv.title) || '');
+    const leads = new Set(items.map(leadOf).filter(Boolean));
+    const isLead = (c) => leads.has(skOf(c));
+    /* By lead: [{ key, title, reason? }], no reason for one that took the notice. */
+    const report = new Map();
+    const counts = { resumed: 0, failed: 0, left: 0 };
+    const note = (c, rec, reason) => {
+      if (reason) counts.failed += 1; else counts.resumed += 1;
+      const lead = leadOf(c);
+      if (!lead) return;
+      if (!report.has(lead)) report.set(lead, []);
+      report.get(lead).push({ key: skOf(c), title: titleOf(lead, skOf(c), rec), ...(reason ? { reason } : {}) });
+    };
+    const wentOn = (rec, since) => !turnOver(rec.conv) || [...handedAt.values()].some((h) => h.rec === rec) || rec.receipts.size > 0
       || rec.ring.all().some((ev) => !!ev && (ev.type === 'turnStart' || (ev.type === 'userMessage' && ev.held !== true)) && Number(ev.at) > since);
-    for (const c of items) {
-      if (closing) return;
-      if (resumedHere.has(c.key)) { log(`${c.key}: its turn went on here; it is not told that ${what} cut it off`); continue; }
-      if (managed(c)) { log(`${c.key}: a supervisor leads it, and resumes it; it is not told that ${what} cut off its turn`); continue; }
+    const takeMs = deps.resumeTakeMs > 0 ? deps.resumeTakeMs : RESUME_TAKE_MS;
+    /* Tells `c`: the promise of when it took the notice or did not; null for one left as it is, false for one that could
+       not be opened. */
+    const tell = async (c) => {
+      const s = c.stop && c.stop.cause === stop.cause ? c.stop : stop;
+      /* After this, a turn or a message counts as the conversation going on. */
+      const since = s.cause === 'restart' ? Number(s.bootAt) || Number(s.at) || 0 : Number(s.at) || 0;
+      const name = `${s.cause}-${Math.round(Number(s.at) || 0)}`;
+      if (resumedHere.has(c.key)) { log(`${c.key}: its turn went on here; it is not told that ${what} cut it off`); return null; }
       let rec = records.get(c.key);
       if (!rec || rec.relay) {
-        try { rec = await openRecord(c.id, c.cwd, undefined, c.engine); } catch (e) { log(`${c.key}: opening it to tell it that ${what} cut off its turn: ${(e && e.message) || e}`); continue; }
+        try { rec = await openRecord(c.id, c.cwd, undefined, c.engine); } catch (e) {
+          const why = String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200);
+          log(`${c.key}: opening it to tell it that ${what} cut off its turn: ${why}`);
+          note(c, null, `it could not be opened in the conversation host: ${why}`);
+          return false;
+        }
       }
       if (rec.goingOn) await Promise.resolve(rec.goingOn).catch(() => {});
-      if (records.get(c.key) !== rec || closing) continue;
-      if (wentOn(rec)) { log(`${c.key}: it went on after ${what} cut off its turn; it is not told`); continue; }
-      if (!claimResume(c.key, name)) { log(`${c.key}: told already that ${what} cut off its turn`); continue; }
-      const text = resumeNotice.noticeText(stop);
+      if (records.get(c.key) !== rec || closing) return null;
+      if (wentOn(rec, since)) { log(`${c.key}: it went on after ${what} cut off its turn; it is not told`); return null; }
+      if (!claimResume(c.key, name)) { log(`${c.key}: told already that ${what} cut off its turn`); return null; }
+      const text = resumeNotice.noticeText(s);
       log(`${c.key}: telling it that ${what} cut off its turn`);
-      try {
-        const sent = typeof rec.conv.sendNotice === 'function' ? rec.conv.sendNotice(text) : rec.conv.send(text);
-        Promise.resolve(sent).then((end) => { if (end === null) log(`${c.key}: it did not take the notice that ${what} cut off its turn`); }, (e) => log(`${c.key}: the notice that ${what} cut off its turn: ${(e && e.message) || e}`));
-      } catch (e) { log(`${c.key}: the notice that ${what} cut off its turn: ${(e && e.message) || e}`); }
+      /* Taken once the turn it begins starts, heard from before it is sent. */
+      return new Promise((resolve) => {
+        let timer = null;
+        const done = (reason) => {
+          if (!heard) return;
+          eventListeners.delete(heard);
+          heard = null;
+          if (timer) clearTimeout(timer);
+          if (reason) log(`${c.key}: ${reason}`);
+          note(c, rec, reason);
+          resolve();
+        };
+        let heard = (x) => { if (x && x.key === rec.key && x.ev && x.ev.type === 'turnStart') done(''); };
+        eventListeners.add(heard);
+        try {
+          const sent = typeof rec.conv.sendNotice === 'function' ? rec.conv.sendNotice(text) : rec.conv.send(text);
+          Promise.resolve(sent).then((end) => done(end === null ? 'it did not take the notice' : ''),
+            (e) => done(`the notice failed: ${String((e && e.message) || e).slice(0, 200)}`));
+        } catch (e) { done(`the notice failed: ${String((e && e.message) || e).slice(0, 200)}`); }
+        if (heard) {
+          timer = setTimeout(() => done(`it had not started the turn of the notice ${Math.round(takeMs / 1000)} s after it was sent`), takeMs);
+          if (typeof timer.unref === 'function') timer.unref();
+        }
+      });
+    };
+    for (const group of [items.filter((c) => !isLead(c)), items.filter(isLead)]) {
+      const taking = [];
+      for (const c of group) {
+        if (closing) return;
+        const t = await tell(c);
+        if (t) taking.push(t); else if (t === null) counts.left += 1;
+      }
+      await Promise.all(taking);
     }
+    if (closing) return;
+    let toldLeads = 0;
+    for (const [lead, rows] of report) {
+      const p = skeys.parse(lead);
+      const api = moduleApi();
+      const hk = p ? api.hostKeyOf(p.sourceId, p.sessionId) : '';
+      const text = resumeNotice.leadText(stop, { resumed: rows.filter((r) => !r.reason), failed: rows.filter((r) => r.reason), tools: skeys.usesTools(lead) });
+      let got = null;
+      try {
+        got = !hk ? { outcome: 'notReceived', reason: 'its agent does not run in the conversation host' }
+          : (await require('./host-messages').wakeOf(api, { inbound: false, log })({ sourceId: p.sourceId, sessionId: p.sessionId })) || await api.deliver(hk, text);
+      } catch (e) { got = { outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) }; }
+      const ok = !!got && (got.outcome === 'submitted' || got.outcome === 'uncertain');
+      if (ok) toldLeads += 1;
+      log(`the lead supervisor ${hk || lead} ${ok ? 'is told' : `could not be told (${(got && got.reason) || 'no answer'})`} of ${rows.length} conversation(s) whose turn ${what} cut off`);
+    }
+    log(`the conversations whose turn ${what} cut off: ${counts.resumed} resumed, ${counts.failed} not resumed, ${counts.left} left as they were; ${toldLeads} lead supervisor(s) told`);
   }
   /* The texts in `rec`'s queue, read after its first `queue` event; [] for a conversation that keeps none, null for one
      whose queue did not come within QUEUE_READ_MS. Whether that event came is the ring's types to tell (ring.js has()),
@@ -3307,13 +3388,15 @@ function createHost(deps) {
       });
     }
     /* What a host that a restart of this machine stopped had at work, told once the engines are loaded and have taken on
-       what was left (resume-notice.js takeLeft(), resumeCut()). */
+       what was left (resume-notice.js takeLeft(), resumeCut()): what every such host left, in one go, so that a
+       supervisor gets one notice for the restart; each with the stop of the file it came from. */
     {
       let left = [];
       try { left = resumeNotice.takeLeft({ run: d.run, instanceId, alive: (pid, start) => procStart.alive(pid, start), boot: bootOf(), log }); } catch (e) { log(`reading what an earlier host had at work: ${(e && e.message) || e}`); }
       if (left.length) {
         const gate = leftStopped;
-        Promise.all([gate, configured]).then(async () => { for (const x of left) await resumeCut(x.conversations, x); })
+        const stopOf = (x) => ({ cause: x.cause, at: x.at, stoppedAt: x.stoppedAt, bootAt: x.bootAt });
+        Promise.all([gate, configured]).then(() => resumeCut(left.flatMap((x) => x.conversations.map((c) => ({ ...c, stop: stopOf(x) }))), stopOf(left[0])))
           .catch((e) => log(`telling the conversations a restart cut off: ${(e && e.stack) || e}`));
       }
     }

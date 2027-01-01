@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -11,19 +11,24 @@
  * (host.js stopEarlier()), as lib/host-handover-each.js does.
  *
  * In its host two Claude Code conversations: one runs a turn whose command is held until the step writes a file, one is
- * idle. The package under test is installed over that build with --force and the window only reloaded. Then:
+ * idle. The supervisors' table makes the idle one the lead supervisor of the busy one, as the Supervisor panel does.
+ * The package under test is installed over that build with --force and the window only reloaded. Then:
  *
  *   - the earlier host stops both and exits, and each opens in the newer host;
- *   - the busy conversation's page shows one Agent Tower notice that says Agent Tower was updated, folded as Agent
- *     Tower's (its mark and name), not as a message of the user's; its claude program read the notice once;
- *   - the idle conversation's page shows none.
+ *   - the busy conversation, led by a supervisor, is told all the same: its page shows one Agent Tower notice that says
+ *     Agent Tower was updated, folded as Agent Tower's (its mark and name), not as a message of the user's; its claude
+ *     program read the notice once;
+ *   - the idle conversation's page shows no such notice; as the busy one's lead, its claude program read one supervisor
+ *     notice that the update stopped the conversations it leads and that Agent Tower resumed the busy one, named as the
+ *     table names it, and the newer host logs that it told that supervisor.
  *
  * Then the setting is turned off, the busy conversation runs a held turn again, and the package under test is installed
- * once more as a build of its own and the window reloaded: the conversation is stopped again, and no second notice
- * comes; the newest host logs that the setting is off.
+ * once more as a build of its own and the window reloaded: the conversation is stopped again, no second notice comes,
+ * and its supervisor gets no second supervisor notice; the newest host logs that the setting is off.
  *
- * It takes the picture hr1-resume-notice of the busy conversation's page with the notice. It prints a timeline of what
- * it did and what the hosts logged, and copies the host log and the window's logs into the run's folder.
+ * It takes the picture hr1-resume-notice of the busy conversation's page with the notice, and hr2-lead-notice of the
+ * supervisor's page with its notice. It prints a timeline of what it did and what the hosts logged, and copies the host
+ * log and the window's logs into the run's folder. The supervisors' table is put back as it was.
  */
 const fs = require('fs');
 const path = require('path');
@@ -36,6 +41,12 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const EDITOR = '#workbench\\.parts\\.editor';
 const TRANSCRIPT = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
 const HEAD = 'Agent Tower notice, not a message from the user:';
+/* How the supervisor notice of the conversations a stop cut off begins, and what it says (resume-notice.js leadText()). */
+const LEAD_HEAD = 'Supervisor notice from Agent Tower, not a message from the user:';
+const LEAD_WORDS = 'stopped the turns of conversations you lead';
+/* The names the supervisors' table gives the two. */
+const LEAD_TITLE = 'Resume lead';
+const BUSY_TITLE = 'Held build';
 /* How long the earlier host may take to stop its conversations and exit, and each conversation to open in the newer
    host (lib/host-handover-each.js MOVE_MS). */
 const MOVE_MS = 120000;
@@ -66,6 +77,10 @@ async function run(t) {
   const d = dirs(base);
   const hostLog = path.join(d.run, 'host.log');
   const settingFile = path.join(base, 'resume-turns.json');
+  /* The supervisors' table of the window's home (src/files.js sharedHome()), and what it held before the step. */
+  const tableFile = path.join(t.home, '.agent-work-plan', 'supervisors', 'stewards.json');
+  let tableBefore = null;
+  try { tableBefore = fs.readFileSync(tableFile, 'utf8'); } catch (_) { tableBefore = null; }
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
@@ -107,6 +122,9 @@ async function run(t) {
   const hostLogLines = () => hostLines(hostLog, logFrom);
   /* How many times a claude program read Agent Tower's notice (the stand-in's log of what it read). */
   const noticesRead = (c) => (c ? c.received() : []).filter((x) => typeof x.received === 'string' && x.received.includes(HEAD)).length;
+  /* What a claude program read of the supervisor notices that tell of conversations a stop cut off. */
+  const leadNotices = (c) => (c ? c.received() : []).map((x) => (typeof x.received === 'string' ? x.received : ''))
+    .filter((s) => s.includes(LEAD_HEAD) && s.includes(LEAD_WORDS));
   /* Installs the package under test over the window's build, reloads the window and waits for the newer host to run
      alone, the build `before` its predecessor's: { pid, build }. With `own`, that package is made a build of its own. */
   const update = async (before, beforePid, own) => {
@@ -134,6 +152,14 @@ async function run(t) {
     const idle = await common.open(tOf, name, TRANSCRIPT);
     if (idle) { opened.push(idle); await idle.send('Say the single word idlebefore'); }
     check(!!idle && !!(await idle.ended('idlebefore')), `${label}: another answers and is idle`);
+    /* The idle one leads the busy one, as the Supervisor panel writes the table; a Claude Code conversation's key there
+       is its session id in lower case (src/supervisors/keys.js). */
+    const bKey = busy.id.toLowerCase(), iKey = idle.id.toLowerCase();
+    fs.mkdirSync(path.dirname(tableFile), { recursive: true });
+    fs.writeFileSync(`${tableFile}.tmp`, JSON.stringify({ version: 5,
+      stewards: { [iKey]: { manages: [bKey], at: Date.now(), title: LEAD_TITLE, names: { [bKey]: BUSY_TITLE }, paths: {} } },
+      leads: { [bKey]: { lead: iKey, term: 1, at: Date.now(), why: 'first' } }, tickets: {} }));
+    fs.renameSync(`${tableFile}.tmp`, tableFile);
     await sleep(1500);
     const first = hostProcesses(base);
     const oldBuild = buildOfProc(first[0]);
@@ -159,6 +185,20 @@ async function run(t) {
       `${label}: a claude program read the notice once, and the idle conversation's page shows none`, { read: noticesRead(busy), idle: idleSaw });
     check(hostLogLines().some((l) => l.pid === h2.pid && l.text === `claude:${busy.id}: telling it that an update of Agent Tower cut off its turn`),
       `${label}: the newer host logs that it told the busy conversation`);
+    const leadTold = await until(() => (leadNotices(idle).length >= 1 ? leadNotices(idle) : null), 90000) || leadNotices(idle);
+    const leadText = leadTold[0] || '';
+    const cut = leadText.indexOf('could not resume');
+    check(leadTold.length === 1 && /An Agent Tower update( from \S+ to \S+)? at \d{4}-\d\d-\d\d \d\d:\d\d UTC stopped the turns of conversations you lead/.test(leadText)
+      && (cut < 0 ? leadText : leadText.slice(0, cut)).includes(`"${BUSY_TITLE}" (${bKey})`) && cut < 0,
+      `${label}: as its lead, the idle conversation's claude program read one supervisor notice that the update stopped the conversations it leads and that Agent Tower resumed the busy one, named as the table names it`,
+      { read: leadTold.map((s) => s.slice(0, 600)) });
+    check(hostLogLines().some((l) => l.pid === h2.pid && l.text.startsWith(`the lead supervisor claude:${idle.id} is told of 1 conversation(s) whose turn an update of Agent Tower cut off`)),
+      `${label}: the newer host logs that it told the busy conversation's lead supervisor`);
+    const lf = await front(idle.id);
+    if (lf) await lf.evaluate(() => { const n = [...document.querySelectorAll('#log details.aside')].pop(); if (n) n.scrollIntoView({ block: 'center' }); }).catch(() => {});
+    await w.page.mouse.move(2, 450);
+    await t.shot('hr2-lead-notice', { on: w.page, part: EDITOR, features: ['host handover resume notice'],
+      expect: `A Claude Code chat tab in front, of the idle conversation: its message "Say the single word idlebefore" and the reply "idlebefore"; below them a folded notice with Agent Tower's mark (a dark rounded square with three coloured parts) at its left and a time, over one grey line that starts by saying an Agent Tower update stopped the turns of conversations you lead; then the agent's reply to it. The notice is not drawn as a message of the user's (no user bubble with its words). No blank page, no error notice.` });
     const bf = await front(busy.id);
     if (bf) await bf.evaluate(() => { const n = [...document.querySelectorAll('#log details.aside.tower-notice')].pop(); if (n) n.scrollIntoView({ block: 'center' }); }).catch(() => {});
     await w.page.mouse.move(2, 450);
@@ -183,6 +223,7 @@ async function run(t) {
     const after = await noticesOf(busy.id, () => true, 10000);
     check(!!offLogged && updatedNotices(after).length === 1 && noticesRead(busy) === 1,
       `${label}: with the setting off, the update that stopped the busy conversation again sends no notice, and the newest host logs why`, { offLogged: !!offLogged, notices: after, read: noticesRead(busy) });
+    check(leadNotices(idle).length === 1, `${label}: with the setting off, its supervisor gets no second supervisor notice`, { read: leadNotices(idle).map((s) => s.slice(0, 300)) });
     out = { h2, h3 };
   } finally {
     const lines = hostLogLines();
@@ -203,6 +244,10 @@ async function run(t) {
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
     for (const f of [path.join(d.run, 'build.json'), d.stopped, settingFile]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
+    try {
+      if (tableBefore === null) fs.rmSync(tableFile, { force: true });
+      else { fs.writeFileSync(`${tableFile}.tmp`, tableBefore); fs.renameSync(`${tableFile}.tmp`, tableFile); }
+    } catch (_) { /* left as it is */ }
   }
   return out;
 }
