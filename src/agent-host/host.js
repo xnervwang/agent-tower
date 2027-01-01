@@ -2397,8 +2397,8 @@ function createHost(deps) {
         try {
           const sent = typeof rec.conv.sendNotice === 'function' ? rec.conv.sendNotice(text) : rec.conv.send(text);
           Promise.resolve(sent).then((end) => done(end === null ? 'it did not take the notice' : ''),
-            (e) => done(`the notice failed: ${String((e && e.message) || e).slice(0, 200)}`));
-        } catch (e) { done(`the notice failed: ${String((e && e.message) || e).slice(0, 200)}`); }
+            (e) => done(`it did not take the notice: ${String((e && e.message) || e).slice(0, 200)}`));
+        } catch (e) { done(`it did not take the notice: ${String((e && e.message) || e).slice(0, 200)}`); }
         if (heard) {
           timer = setTimeout(() => done(`it had not started the turn of the notice ${Math.round(takeMs / 1000)} s after it was sent`), takeMs);
           if (typeof timer.unref === 'function') timer.unref();

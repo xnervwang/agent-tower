@@ -202,7 +202,7 @@ See [references/conversations-of-other-agents.md](references/conversations-of-ot
 
 ## Notices
 
-See [references/notices.md](references/notices.md): A conversation that has stopped; A turn that ended with an error; Background work that ended without waking the conversation; Two conversations messaging each other too often; Two conversations whose changes can collide; A conversation idle while a row waits; Later notices about the same row; A long turn with no change to the plan; Questions the user has already answered; A conversation closes plan rows.
+See [references/notices.md](references/notices.md): A conversation that has stopped; Conversations Agent Tower resumed after an update or restart; A turn that ended with an error; Background work that ended without waking the conversation; Two conversations messaging each other too often; Two conversations whose changes can collide; A conversation idle while a row waits; Later notices about the same row; A long turn with no change to the plan; Questions the user has already answered; A conversation closes plan rows.
 
 ## Handoffs
 
