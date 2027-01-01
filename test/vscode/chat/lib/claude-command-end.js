@@ -28,7 +28,7 @@ const { kit, sentIn } = require('./t1-menu');
 const { END } = require('../helper/stand-in-turns/claude-command-end');
 const SP = require('./screen-px');
 const { widthTo } = require('./editor-room');
-const { pressNo } = require('./press-no');
+const { pressNo, turnEndsDetail } = require('./press-no');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-end]';
@@ -148,7 +148,7 @@ async function run(t) {
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const log = path.join(root, 'claude-command-end.jsonl');
-  const deny = (f, what) => pressNo(t, f, what);
+  const deny = (f, what) => pressNo(t, f, what, log);
   const idle = (f) => until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
   let id = '';
   try {
@@ -245,7 +245,7 @@ async function run(t) {
     }
     if (!check(!!plan, `a chain is found that overflows the box given room (${Math.round(boxMax)}px) with its steps whole and fits with them wrapping`, { view, boxMax, around, cardRoom, most })) return;
     await deny(f, 'the make lines and comments');
-    check(!!(await idle(f)), 'the turn ends once both are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
+    check(!!(await idle(f)), 'the turn ends once both are denied', await turnEndsDetail(f, log));
     const went2 = await k.send(f, log, `${TURN} steps=${plan.n} pad=${plan.pad} wide=${plan.wide}`);
     check(went2, 'the second message goes to the stand-in program', sentIn(log));
     const command = END.steps(plan.n, plan.pad, plan.wide);
@@ -265,7 +265,7 @@ async function run(t) {
     await shot('claude-command-end-03-rows', { features: ['claude-command-end'], part: EDITOR,
       expect: `A Claude Code chat tab about ${WIDTH} pixels wide in Dark Modern with the card "Allow this bash command?". Its command box shows the whole of a chain "mkdir -p notes/q/a00${'x'.repeat(plan.wide)} && touch notes/q/a01${'x'.repeat(plan.wide)} && touch ..." up to "notes/q/a${String(plan.n - 1).padStart(2, '0')}${'x'.repeat(plan.wide)}"${plan.pad ? ` and ${plan.pad} short "touch notes/q/b.." lines under it` : ''}, its rows filled: a row may end inside a step, before "notes/q/a..", with a grey ↳ before every row the chain wraps onto. The box has no scrollbar and no row under it, the card's answers under the box. Not wanted: each step alone on its own row, or a "More" row under the box.` });
     await deny(f, 'the chain');
-    check(!!(await idle(f)), 'the second turn ends once its command is denied', await f.evaluate(() => document.body.innerText.slice(-300)));
+    check(!!(await idle(f)), 'the second turn ends once its command is denied', await turnEndsDetail(f, log));
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
