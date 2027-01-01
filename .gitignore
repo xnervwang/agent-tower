@@ -9,6 +9,9 @@ __pycache__/
 # The time each part of test/check.js took in the last run of every part, which the next run splits the parts by.
 /test/.check-times.json
 
+# The times of the test files that passed on this machine, which set each file's time limit (test/lib/file-limits.js).
+/test/.unit-times.json
+
 # The demo pack test/vscode/readme-shots.js reads, copied in to run it elsewhere: its records hold the paths of the
 # machine they were recorded on.
 /.shots-pack/

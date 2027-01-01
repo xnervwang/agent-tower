@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 'use strict';
 /*
@@ -73,10 +73,17 @@ const FOUND_PYTHONS = (rel, name) => name === 'pythons' && /(^|\/)hooks$/.test(r
    .pyc files); the user's own conversations run those hooks while a suite runs. */
 const COMPILED_DIR = '__pycache__';
 const COMPILED_FILE = /\.pyc$/;
+/* Also left out: the records of the runs of the user's scheduled tasks (src/schedules/store.js): a task's state, its
+   runs' records and logs, its history, and the claim folder of a run under way, where the keeper of a command task
+   writes its beat every 30 s (src/agent-host/command-run.js BEAT_MS). The user's own host writes them whenever one of
+   the tasks runs, while a suite runs as at any time. A task's definition, and the tasks' settings, are still compared. */
+const TASK_RUNS_DIR = (rel, name) => rel === 'schedules/tasks' && /\.(running|runs|history)$/.test(name);
+const TASK_STATE = (rel, name) => rel === 'schedules/tasks' && /\.state\.json$/.test(name);
 
 /* What the real home folder (`home`, the account's unless given) holds that Agent Tower or its tests write: every file
-   under ~/.agent-tower but for RUNNING, ENGINES, FOUND_PYTHONS and Python's compiled files, with its size and time, and
-   the work plan plugins' entries in Claude Code's settings and record of installed plugins. */
+   under ~/.agent-tower but for RUNNING, ENGINES, FOUND_PYTHONS, Python's compiled files and the records of the scheduled
+   tasks' runs, with its size and time, and the work plan plugins' entries in Claude Code's settings and record of
+   installed plugins. */
 function snapshot(home = realHome()) {
   if (!home) return null;
   const files = {};
@@ -85,9 +92,9 @@ function snapshot(home = realHome()) {
     try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
     for (const d of names) {
       const r = rel ? `${rel}/${d.name}` : d.name;
-      if (d.isDirectory() && ((!rel && (d.name === RUNNING || d.name === ENGINES)) || FOUND_PYTHONS(rel, d.name) || d.name === COMPILED_DIR)) continue;
+      if (d.isDirectory() && ((!rel && (d.name === RUNNING || d.name === ENGINES)) || FOUND_PYTHONS(rel, d.name) || d.name === COMPILED_DIR || TASK_RUNS_DIR(rel, d.name))) continue;
       if (d.isDirectory()) walk(path.join(dir, d.name), r);
-      else if (COMPILED_FILE.test(d.name)) continue;
+      else if (COMPILED_FILE.test(d.name) || TASK_STATE(rel, d.name)) continue;
       else { try { const s = fs.statSync(path.join(dir, d.name)); files[r] = `${s.size}:${s.mtimeMs}`; } catch (_) { /* gone */ } }
     }
   };
