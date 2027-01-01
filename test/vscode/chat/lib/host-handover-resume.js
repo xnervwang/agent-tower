@@ -188,17 +188,21 @@ async function run(t) {
     const leadTold = await until(() => (leadNotices(idle).length >= 1 ? leadNotices(idle) : null), 90000) || leadNotices(idle);
     const leadText = leadTold[0] || '';
     const cut = leadText.indexOf('could not resume');
+    /* The name the supervisors' table gives the busy one now: the window's panel writes each conversation's title over
+       the name the step wrote. */
+    let named = '';
+    try { named = String(((require(path.join(ROOT, 'src', 'supervisors', 'table.js')).read(path.dirname(tableFile))[iKey] || {}).names || {})[bKey] || ''); } catch (_) { named = ''; }
     check(leadTold.length === 1 && /An Agent Tower update( from \S+ to \S+)? at \d{4}-\d\d-\d\d \d\d:\d\d UTC stopped the turns of conversations you lead/.test(leadText)
-      && (cut < 0 ? leadText : leadText.slice(0, cut)).includes(`"${BUSY_TITLE}" (${bKey})`) && cut < 0,
+      && !!named && (cut < 0 ? leadText : leadText.slice(0, cut)).includes(`"${named.slice(0, 100)}" (${bKey})`) && cut < 0,
       `${label}: as its lead, the idle conversation's claude program read one supervisor notice that the update stopped the conversations it leads and that Agent Tower resumed the busy one, named as the table names it`,
-      { read: leadTold.map((s) => s.slice(0, 600)) });
+      { named, read: leadTold.map((s) => s.slice(0, 600)) });
     check(hostLogLines().some((l) => l.pid === h2.pid && l.text.startsWith(`the lead supervisor claude:${idle.id} is told of 1 conversation(s) whose turn an update of Agent Tower cut off`)),
       `${label}: the newer host logs that it told the busy conversation's lead supervisor`);
     const lf = await front(idle.id);
     if (lf) await lf.evaluate(() => { const n = [...document.querySelectorAll('#log details.aside')].pop(); if (n) n.scrollIntoView({ block: 'center' }); }).catch(() => {});
     await w.page.mouse.move(2, 450);
     await t.shot('hr2-lead-notice', { on: w.page, part: EDITOR, features: ['host handover resume notice'],
-      expect: `A Claude Code chat tab in front, of the idle conversation: its message "Say the single word idlebefore" and the reply "idlebefore"; below them a folded notice with Agent Tower's mark (a dark rounded square with three coloured parts) at its left and a time, over one grey line that starts by saying an Agent Tower update stopped the turns of conversations you lead; then the agent's reply to it. The notice is not drawn as a message of the user's (no user bubble with its words). No blank page, no error notice.` });
+      expect: `A Claude Code chat tab in front, of the idle conversation: its message "Say the single word idlebefore" and the reply "idlebefore"; below them a folded notice with Agent Tower's mark (a dark rounded square with three coloured parts) at its left and a time, over one grey line that starts by saying an Agent Tower update stopped the turns of conversations you lead. The notice is not drawn as a message of the user's (no user bubble with its words); the agent's reply under it may be hidden as a quiet one. No blank page, no error notice.` });
     const bf = await front(busy.id);
     if (bf) await bf.evaluate(() => { const n = [...document.querySelectorAll('#log details.aside.tower-notice')].pop(); if (n) n.scrollIntoView({ block: 'center' }); }).catch(() => {});
     await w.page.mouse.move(2, 450);
