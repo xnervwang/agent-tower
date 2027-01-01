@@ -80,7 +80,7 @@ async function run(t) {
     if (!held) return;
     await page.mouse.move(2, 450);
     await shot('cx-held-left-1-held', { features: ['codex held left'], part: EDITOR,
-      expect: 'A Codex conversation tab: its log shows "Earlier question" and "Earlier answer", and at the bottom, in place of the message box, a box with round corners holding a lock and "This is open in another app" over "Close it there to continue here.", with Retry at its right.' });
+      expect: 'A Codex conversation tab titled "Held in a terminal", its log empty: at the bottom, in place of the message box, a box with round corners holding a lock and "This is open in another app" over "Close it there to continue here.", with Retry at its right after a short vertical line.' });
 
     // L2. While the process runs, the tab stays so and asks no more.
     await sleep(HELD_FOR_MS);
@@ -97,7 +97,7 @@ async function run(t) {
     if (open) {
       await page.mouse.move(2, 450);
       await shot('cx-held-left-2-opened', { features: ['codex held left'], part: EDITOR,
-        expect: 'The same Codex conversation tab, "Earlier question" and "Earlier answer" in its log, with its message box back at the bottom where the box saying it is open in another app was; that box is gone.' });
+        expect: 'The same Codex conversation tab, "Held in a terminal" now also in its header, the Codex logo and wordmark in the middle of its empty log, and at the bottom the message box, "Ask Codex anything" in it, under Work locally, where the box saying it is open in another app was; that box is gone.' });
     }
   } finally {
     await end();
