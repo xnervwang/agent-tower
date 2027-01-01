@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -86,11 +86,14 @@ async function run(t) {
     }
     return null;
   };
-  /* The + in the sidebar's title bar, clicked; the command it runs where it is not on the screen. */
+  /* The + in the sidebar's title bar, clicked; the command it runs where it is not on the screen. The pointer goes to
+     the sidebar's title bar first, where its actions are. Not to the middle of the sidebar: the view's webview lies
+     there, in a layer VS Code puts over the part from outside it, so a hover of the part never reaches it and waits out
+     Playwright's timeout. */
   const plus = () => viaUi('agentTower.chat.sidebarNewSession', async () => {
     const b = page.locator(`${SIDE} .title-actions .action-label[aria-label^="New Session"]`).first();
-    await page.locator(SIDE).first().hover().catch(() => {});
-    if (await b.count().catch(() => 0)) { try { await b.click({ timeout: 8000 }); return 'the + in the title bar'; } catch (_) { /* below */ } }
+    const hovered = await page.locator(`${SIDE} .composite.title`).first().hover({ timeout: 5000 }).then(() => '', (e) => String((e && e.message) || e).split('\n')[0].slice(0, 160));
+    if (await b.count().catch(() => 0)) { try { await b.click({ timeout: 8000 }); return hovered ? `the + in the title bar, its title bar not hovered first: ${hovered}` : 'the + in the title bar'; } catch (_) { /* below */ } }
     await call('void vscode.commands.executeCommand("agentTower.chat.sidebarNewSession"); return true;');
     return 'the command';
   });
