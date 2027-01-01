@@ -1,0 +1,15 @@
+{
+  "id": "codex-held-left",
+  "what": "A Codex conversation another process holds, open in a tab under the banner that replaces the message box, whose holder ends without removing its lock file, as a Codex process that crashed: the tab stays under the banner while a process has the lock file open, and opens the conversation by itself once none has, the file left where it was (Windows, where no lock list names the holder; held by the unit check test/parts/96h-codex-elsewhere.js)",
+  "steps": [
+    "cx-held-left"
+  ],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}
