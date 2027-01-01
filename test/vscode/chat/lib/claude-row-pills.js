@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,12 +9,13 @@
  * (helper/stand-in-turns/claude-map-look.js on the background profile of lib/t7-bg-kit.js): two subagents that
  * finished, one in the background and one in the foreground, and a Monitor and a command left in the background, so
  * that the agent map's pill says "2 tasks" and the button that shows one subagent's messages "Agents · 2".
- * First, before the turn, the page 262px wide in plan mode, as the panel's footer with the information, Focus view and
- * sound buttons lays out then: the mode's words keep the room of "Auto" (media/claude-mode-pill.css) and the fitting
- * counts how much of them is cut off from that room, as the panel counts its held words: the / button and those three
- * go up off the buttons' line exactly where more of that room is cut than shows, the mode then saying "Plan" whole
- * (with this computer's font the cut may be smaller, and then nothing more goes up). Then, in Dark Modern, the chat's
- * group narrowed so that its page is 346, 400 and 262px wide (media/composer-fit.js, media/claude-map-look.css):
+ * First, before the turn and once the page has opened, the page 262px wide in plan mode, as the panel's footer with
+ * the information, Focus view and sound buttons lays out then: the mode's words keep the room of "Auto"
+ * (media/claude-mode-pill.css) and the fitting counts how much of them is cut off from that room, as the panel counts
+ * its held words: the / button and those three go up off the buttons' line exactly where more of that room is cut than
+ * shows, the mode then saying "Plan" whole (with this computer's font the cut may be smaller, and then nothing more goes
+ * up). Then, in Dark Modern, the chat's group narrowed so that its page is 346, 400 and 262px wide
+ * (media/composer-fit.js, media/claude-map-look.css):
  *   lifted        the pill goes up to the model's line ('agents-up', or 'pills' where that line has room for the pill
  *                 though not for 8em), and the subagent button goes up with it: on its line right after it where
  *                 nothing else went up, as the panel takes that button up with its pill; never on the buttons' line
@@ -53,6 +54,15 @@ function readRow() {
     status: document.body.dataset.status || '', log: (document.getElementById('log') || {}).textContent || '' };
 }
 
+/* In the page: true once it has opened, the block it opens with taken away as its first rows are drawn (media/chat.js
+   dropSplash) and its mode list filled from the options the host sends after those rows (src/ui/chat-panel.js
+   sendReset); else null. The page's HTML has the message box and an empty mode list from its first frame, before its
+   script runs, so a page found by them may not have its modes yet. */
+function opened() {
+  const mode = document.getElementById('mode');
+  return !document.getElementById('atSplash') && !!mode && mode.options.length > 0 ? true : null;
+}
+
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
@@ -68,10 +78,12 @@ async function run(t) {
   const sizeTo = async (px) => (await widthTo({ page, call, until }, () => c.f, px, { most: 0.8, least: 0.1, tries: 6,
     hit: (w) => Math.abs(w - px) <= 2 })).width;
   try {
-    // Plan mode at 262px, before any background work.
+    // Plan mode at 262px, before any background work, once the page has opened.
+    const open = await until(() => c.f.evaluate(opened).catch(() => null), 30000, 100);
     const was = await c.f.evaluate(() => document.getElementById('mode').value);
+    const modes = await c.f.evaluate(() => [...document.getElementById('mode').options].map((o) => o.value));
     const hasPlan = await c.f.evaluate(() => { const s = document.getElementById('mode'); if (![...s.options].some((o) => o.value === 'plan')) return false; s.value = 'plan'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; });
-    if (check(hasPlan, 'the mode list has Plan')) {
+    if (check(hasPlan, 'the mode list has Plan', { opened: !!open, modes })) {
       const w = await sizeTo(262);
       /* The row has settled: the fitting's steps no longer change. */
       let last = '';
