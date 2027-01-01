@@ -16,6 +16,12 @@
  *     in progress and one with a message that waited behind its turn (which goes on here) are not. The lead supervisor
  *     gets one supervisor notice for them all, naming those that took the notice and the one that did not, with why;
  *     with the setting off none is told and the supervisor gets nothing;
+ *   - an update after which a conversation's program writes only what it writes for the stop itself: the notice of the
+ *     background command the stop ended, taken up with no turn; read back from its record, a turn of the reply the
+ *     program wrote itself for the stopped turn (Claude Code's "No response requested.") before that notice; or a turn
+ *     of its own that takes up only that notice, which is judged once it ends: each is told once. Not one that went on
+ *     since: a turn of its own with a call or words of the model's, a message typed elsewhere, or a call the model makes
+ *     in the turn that takes up the notice;
  *   - a hand-over that carries a message whose turn was cut off after it began to answer, which the conversation cannot
  *     resume (carried.js 'partial'): told once; one the conversation resumes (resumeInterrupted()) is not;
  *   - a restart of the machine: a host a signal stops leaves on disk the conversations it had at work, and a host that
@@ -90,14 +96,36 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
        conversation's does while Codex cannot run it), and the order in which the hosts sent Agent Tower's notices. */
     const refuse = new Set();
     const noticeOrder = [];
-    const engineFor = () => {
-      const fake = createFakeEngine({ store });
+    /* What a conversation's program does as the newer host ('b2') opens it, by conversation id: `transcript()`, the
+       events it wrote to its record since the stop, which that host reads as its history, and `live(emit, conv)`, what
+       it sends while that host reads it, which comes after the history; each once, the times it did kept in `at`. */
+    const goesOn = new Map();
+    const fakes = new Map();
+    const engineFor = (build) => {
+      const newer = build === 'b2';
+      const fake = createFakeEngine({ store, duringHistory: ({ id, emit }) => {
+        const g = newer ? goesOn.get(id) : null;
+        if (!g || !g.live || g.sent) return;
+        g.sent = true;
+        g.at.push(Date.now());
+        g.live(emit, fake.live.get(id));
+      } });
+      fakes.set(build, fake);
       const wrapped = new Map();
       /* HOLD begins a turn that runs until the check ends it or it is stopped; a message sent meanwhile is held behind
          it, listed by queued() and taken back by takeBack() as Claude Code's engine does, and runs once it ends. */
       const wrap = (conv) => {
         if (wrapped.has(conv)) return wrapped.get(conv);
         const w = Object.create(conv);
+        w.history = async () => {
+          const g = newer ? goesOn.get(conv.id) : null;
+          if (g && g.transcript && !g.wrote) {
+            g.wrote = true;
+            g.at.push(Date.now());
+            store.records.get(conv.id).events.push(...g.transcript());
+          }
+          return conv.history();
+        };
         const subs = new Set();
         let turn = null;
         const held = [];
@@ -191,12 +219,22 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const told = (id) => noticesIn(store.records, id).length;
     const leadTold = (id) => leadNoticesIn(store.records, id);
     const done = () => logs.filter((l) => DONE.test(l)).length;
+    /* Ends the turn a conversation's program began of its own in the newer host (goesOn live), after events `evs` of it. */
+    const endOwn = (id, evs = []) => {
+      const f = fakes.get('b2');
+      const conv = f && f.live.get(id);
+      if (!conv) return false;
+      for (const ev of evs) f.emitTo(id, ev);
+      conv.status = 'idle';
+      f.emitTo(id, { type: 'turnEnd', turnId: `own-${id}`, reason: 'endTurn', at: Date.now() });
+      return true;
+    };
     const tearDown = async () => {
       for (const end of [...turns.values()]) end('endTurn');
       for (const w of windows) await w.dispose();
       for (const h of hosts) if (!h.exited) await h.close();
     };
-    return { base, d, store, logs, hosts, turns, told, leadTold, done, refuse, noticeOrder, makeHost, window, newer, tearDown };
+    return { base, d, store, logs, hosts, turns, told, leadTold, done, refuse, noticeOrder, goesOn, endOwn, makeHost, window, newer, tearDown };
   }
   const made = async (k, w, words) => {
     const conv = await w.createSession(k.base, {});
@@ -274,6 +312,77 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'the message that waited behind the stopped turn is sent once here, as before');
     } catch (e) {
       bad(`an update with the setting on: ${(e && e.stack) || e}; host log: ${tail(k)}`);
+    } finally { await k.tearDown(); }
+  }
+
+  /* ── An update, after which a conversation's program writes only what it writes for the stop itself ── */
+  {
+    const k = setUp('resume-update-own');
+    try {
+      setting(k.base, true);
+      const h1 = k.makeHost('b1', OLD);
+      await h1.listen();
+      const w1 = k.window('b1', 100, OLD);
+      const NOTICE = '<task-notification>\n<task-id>bfake0042</task-id>\n<status>stopped</status>\n<summary>Background command was stopped</summary>\n</task-notification>';
+      const notice = (more = {}) => ({ type: 'userMessage', text: NOTICE, at: Date.now(), synthetic: true, origin: 'task-notification', ...more });
+      const plan = (c, g) => k.goesOn.set(c.id, { at: [], ...g });
+      const turn = (turnId, evs, more = {}) => [{ type: 'turnStart', turnId, at: Date.now(), ...more }, ...evs, { type: 'turnEnd', turnId, reason: 'endTurn', at: Date.now() }];
+      /* Claude Code's program, going on from the transcript the stop cut off, takes up the notice of the background
+         command the stop ended with no turn, as its engine gives that live; read back from the transcript, the notice
+         comes after a turn of the reply the program writes itself for the turn the stop cut off. */
+      const lone = await holding(k, w1);
+      plan(lone, { live: (emit) => emit(notice({ noLine: true })) });
+      const placeholder = await holding(k, w1);
+      plan(placeholder, { transcript: () => [...turn('own-fake-1', [{ type: 'text', delta: 'No response requested.', at: Date.now(), byProgram: true, replyId: 'syn-fake-1' }], { unsolicited: true }),
+        notice()] });
+      /* A turn the program begins of its own to take up such a notice, running as the newer host looks at it: it ends
+         with nothing else in it, or the model makes a call in it. */
+      const taking = await holding(k, w1);
+      const takingCall = await holding(k, w1);
+      for (const c of [taking, takingCall]) {
+        plan(c, { live: (emit, conv) => {
+          conv.status = 'working';
+          emit({ type: 'turnStart', turnId: `own-${c.id}`, at: Date.now(), unsolicited: true, origin: 'task-notification' });
+          emit(notice({ noLine: true }));
+        } });
+      }
+      /* Going on: a turn the agent begins of its own in which it makes a call (the next turn of a Codex goal, a turn
+         OpenCode begins as its output comes) or the model says something, and a message typed elsewhere. */
+      const called = await holding(k, w1);
+      plan(called, { live: (emit) => {
+        for (const ev of turn('own-fake-2', [{ type: 'toolCall', id: 'call_fake_7', name: 'bash', input: { command: 'npm test' }, at: Date.now() },
+          { type: 'toolResult', id: 'call_fake_7', content: 'ok', isError: false, at: Date.now() }], { unsolicited: true })) emit(ev);
+      } });
+      const spoke = await holding(k, w1);
+      plan(spoke, { live: (emit) => { for (const ev of turn('own-fake-3', [{ type: 'text', delta: 'The build passed.', at: Date.now(), replyId: 'msg_fake_7' }], { unsolicited: true })) emit(ev); } });
+      const typed = await holding(k, w1);
+      plan(typed, { transcript: () => turn('typed-fake-1', [{ type: 'userMessage', text: 'Go on with the parser.', at: Date.now(), messageId: 'msg-typed-1' },
+        { type: 'text', delta: 'On it.', at: Date.now(), replyId: 'msg_fake_8' }]) });
+      const w2 = k.window('b2', 200, NEW);
+      await w2.listSessions();
+      await until(() => h1.exited, 15000);
+      /* The newer host says it waits for the turns that take up the notice; then they end. */
+      const waits = (c) => k.logs.some((l) => l.startsWith(`b2: opencode:${c.id}: `) && /it is judged once that turn ends/.test(l));
+      await until(() => waits(taking) && waits(takingCall), 15000);
+      const waited = { taking: waits(taking), takingCall: waits(takingCall) };
+      k.endOwn(taking.id);
+      k.endOwn(takingCall.id, [{ type: 'toolCall', id: 'call_fake_8', name: 'bash', input: { command: 'git status' }, at: Date.now() }]);
+      await until(() => k.done() >= 1, 15000);
+      const note = await until(() => stoppedNote(k), 8000);
+      /* Each program did what the check scripts for it once, after the earlier host was asked to stop. */
+      const after = !!note && [...k.goesOn.values()].every((g) => g.at.length === 1 && g.at[0] > note.at);
+      const once = (c) => k.told(c.id) === 1 && k.logs.filter((l) => l === `b2: opencode:${c.id}: telling it that an update of Agent Tower cut off its turn`).length === 1;
+      eq({ told: k.told(lone.id), once: once(lone), after }, { told: 1, once: true, after: true },
+        'one whose program took up, with no turn, only the notice of the background command the stop ended is told once');
+      eq({ told: k.told(placeholder.id), once: once(placeholder), after }, { told: 1, once: true, after: true },
+        'one whose record has since the stop only a turn of the reply its program wrote itself for the stopped turn, and that notice, is told once');
+      eq({ told: k.told(taking.id), once: once(taking), waited: waited.taking }, { told: 1, once: true, waited: true },
+        'one whose program runs a turn that takes up only that notice is judged once that turn ends, and told once');
+      eq({ called: k.told(called.id), spoke: k.told(spoke.id), typed: k.told(typed.id), takingCall: k.told(takingCall.id), waited: waited.takingCall, after },
+        { called: 0, spoke: 0, typed: 0, takingCall: 0, waited: true, after: true },
+        'not one that went on: a turn of its own with a call or words of the model\'s, a message typed elsewhere, or a call the model made in the turn that took up the notice');
+    } catch (e) {
+      bad(`an update after which a program writes only what it writes for the stop: ${(e && e.stack) || e}; host log: ${tail(k)}`);
     } finally { await k.tearDown(); }
   }
 

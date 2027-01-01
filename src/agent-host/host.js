@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -2307,10 +2307,13 @@ function createHost(deps) {
    * restart of the machine ({ cause: 'restart', at, stoppedAt, bootAt }, resume-notice.js takeLeft()); an item's own
    * `stop`, of the same cause, stands for `stop` for that one, as the several files one restart left give theirs. Only
    * while agentTower.chat.resumeInterruptedTurns is on, as the windows last wrote it, and once for each conversation and
-   * stop (claimResume). Not one whose turn this host went on with (resumedHere), nor one that has gone on since the stop:
-   * a turn runs, a message is on its way to it, or its record has a turn or a message after the stop (as what waited
-   * behind its turn in the earlier host, sent again here once it is open, goingOn; or its supervisor's message). Each
-   * opens here first where it is not open. The notice goes as the conversation's own notices do (sendNotice(), where it
+   * stop (claimResume). Not one whose turn this host went on with (resumedHere), nor one that has gone on since the stop
+   * (goneOn()): a message is on its way to it, its record has a message someone sent it after the stop (as what waited
+   * behind its turn in the earlier host, sent again here once it is open, goingOn; or its supervisor's message), or a
+   * turn that began after the stop in which its agent made a call, thought or said something. What its program does of
+   * its own for the stop itself is no going on: the notice of the background task the stop ended, and the reply the
+   * program writes itself for the stopped turn. A turn of its own that runs with none of that in it yet is judged once
+   * it ends, RESUME_TAKE_MS at most, beside the others. Each opens here first where it is not open. The notice goes as the conversation's own notices do (sendNotice(), where it
    * has one), so that the page draws it as Agent Tower's and the turn it starts is not the user's.
    *
    * A conversation a supervisor of the supervisors' table leads is told too, and so is the supervisor when the stop cut
@@ -2354,14 +2357,58 @@ function createHost(deps) {
       if (!report.has(lead)) report.set(lead, []);
       report.get(lead).push({ key: skOf(c), title: titleOf(lead, skOf(c), rec), ...(reason ? { reason } : {}) });
     };
-    const wentOn = (rec, since) => !turnOver(rec.conv) || [...handedAt.values()].some((h) => h.rec === rec) || rec.receipts.size > 0
-      || rec.ring.all().some((ev) => !!ev && (ev.type === 'turnStart' || (ev.type === 'userMessage' && ev.held !== true)) && Number(ev.at) > since);
+    /* Whether event `ev`, after the stop, is a message someone sent the conversation (a window, another conversation,
+       its supervisor, Agent Tower): not one held behind a turn, nor its program's notice of its own background task. */
+    const sentTo = (ev) => ev.type === 'userMessage' && ev.held !== true && !(ev.synthetic === true && ev.origin === 'task-notification');
+    /* Whether event `ev` of a turn is its agent at work: a call it makes, its thinking, or words of the model's, not those
+       its program writes itself (byProgram). */
+    const worked = (ev) => ev.type === 'toolCall' || ev.type === 'reasoning' || (ev.type === 'text' && ev.byProgram !== true && String(ev.delta || '').trim() !== '');
+    /* How conversation `rec` stands after the stop at `since`: 'on' once it went on since (a message on its way to it,
+       one someone sent it, or in a turn that began after the stop, its agent at work), 'turn' while a turn that began
+       after the stop runs with none of that in it yet, '' for one that did not go on. What its program does of its own
+       for the stop itself is not its going on: the notice of the background task the stop ended, which Claude Code
+       takes up with no turn as it goes on from its transcript, and the reply it writes itself for the turn the stop cut
+       off ("No response requested."), in a turn of its own. Nor is a turn's start: what the turn holds is. With `ended`,
+       the turn that began after the stop is over by its turnEnd, whatever the conversation's status says yet. A turn
+       that runs with no start after the stop is one that goes on. */
+    const goneOn = (rec, since, ended = false) => {
+      if ([...handedAt.values()].some((h) => h.rec === rec) || rec.receipts.size > 0) return 'on';
+      let after = false;
+      let open = false;
+      for (const ev of rec.ring.all()) {
+        if (!ev || typeof ev !== 'object') continue;
+        if (!after) { if (!(Number(ev.at) > since)) continue; after = true; }
+        if (ev.type === 'turnStart') open = true;
+        else if (ev.type === 'turnEnd') open = false;
+        else if (sentTo(ev) || (open && worked(ev))) return 'on';
+      }
+      if (turnOver(rec.conv) || (ended && !open)) return '';
+      return open ? 'turn' : 'on';
+    };
+    /* Resolves once the turn that runs in `rec` ends, something in it shows its agent at work or a message comes, or `ms`
+       has passed; true when it ended. */
+    const turnSettled = (rec, ms) => new Promise((resolve) => {
+      let timer = null;
+      let heard = null;
+      const done = (ended) => {
+        if (!heard) return;
+        eventListeners.delete(heard);
+        heard = null;
+        if (timer) clearTimeout(timer);
+        resolve(ended);
+      };
+      heard = (x) => { if (x && x.key === rec.key && x.ev && (x.ev.type === 'turnEnd' || sentTo(x.ev) || worked(x.ev))) done(x.ev.type === 'turnEnd'); };
+      eventListeners.add(heard);
+      timer = setTimeout(() => done(false), ms);
+      if (typeof timer.unref === 'function') timer.unref();
+    });
     const takeMs = deps.resumeTakeMs > 0 ? deps.resumeTakeMs : RESUME_TAKE_MS;
     /* Tells `c`: the promise of when it took the notice or did not; null for one left as it is, false for one that could
-       not be opened. */
+       not be opened; { later }, the promise of when one whose own turn is waited for is judged and, if so, took the
+       notice, kept in an object so that the conversations after it are not told only after it. */
     const tell = async (c) => {
       const s = c.stop && c.stop.cause === stop.cause ? c.stop : stop;
-      /* After this, a turn or a message counts as the conversation going on. */
+      /* After this, what the conversation does counts as its going on (goneOn()). */
       const since = s.cause === 'restart' ? Number(s.bootAt) || Number(s.at) || 0 : Number(s.at) || 0;
       const name = `${s.cause}-${Math.round(Number(s.at) || 0)}`;
       if (resumedHere.has(c.key)) { log(`${c.key}: its turn went on here; it is not told that ${what} cut it off`); return null; }
@@ -2376,7 +2423,26 @@ function createHost(deps) {
       }
       if (rec.goingOn) await Promise.resolve(rec.goingOn).catch(() => {});
       if (records.get(c.key) !== rec || closing) return null;
-      if (wentOn(rec, since)) { log(`${c.key}: it went on after ${what} cut off its turn; it is not told`); return null; }
+      const wentOn = () => { log(`${c.key}: it went on after ${what} cut off its turn; it is not told`); };
+      const gone = goneOn(rec, since);
+      if (gone === 'on') { wentOn(); return null; }
+      if (gone === 'turn') {
+        log(`${c.key}: its program runs a turn of its own that began after ${what} cut off its turn, with nothing in it yet that shows it going on; it is judged once that turn ends`);
+        /* Counted once it is judged. */
+        const later = turnSettled(rec, takeMs).then((ended) => {
+          if (records.get(c.key) !== rec || closing) { counts.left += 1; return undefined; }
+          if (goneOn(rec, since, ended) === 'on') { wentOn(); counts.left += 1; return undefined; }
+          const told = notice(c, s, name, rec);
+          if (!told) counts.left += 1;
+          return told || undefined;
+        });
+        return { later };
+      }
+      return notice(c, s, name, rec);
+    };
+    /* Sends `c` the notice that stop `s` cut off its turn, once for stop `name`: the promise of when it took the notice
+       or did not; null for one told already. */
+    const notice = (c, s, name, rec) => {
       if (!claimResume(c.key, name)) { log(`${c.key}: told already that ${what} cut off its turn`); return null; }
       const text = resumeNotice.noticeText(s);
       log(`${c.key}: telling it that ${what} cut off its turn`);
@@ -2410,7 +2476,7 @@ function createHost(deps) {
       for (const c of group) {
         if (closing) return;
         const t = await tell(c);
-        if (t) taking.push(t); else if (t === null) counts.left += 1;
+        if (t && t.later) taking.push(t.later); else if (t) taking.push(t); else if (t === null) counts.left += 1;
       }
       await Promise.all(taking);
     }

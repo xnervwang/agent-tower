@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -143,6 +143,11 @@ const INTERRUPTED = '[Request interrupted by user';
    stopped), as the Codex engine's and the chat page's NOTICE_HEAD: the program replays it as a message the user typed,
    and it is given as one nobody typed. */
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
+/* What the text of a reply of the <synthetic> model carries, live and replayed: words the program writes itself with no
+   model call, such as "No response requested." for a turn the user stopped, which a program going on from its
+   transcript writes as it starts, or an API error message. The conversation host does not take them for the
+   conversation going on after a stop (src/agent-host/host.js resumeCut()). */
+const PROGRAM_WORDS = Object.freeze({ byProgram: true });
 /* The output of a command run in the program itself (/model and the like), which goes to the user and not to the model. */
 const LOCAL_OUTPUT = /^\s*<local-command-(?:stdout|stderr|caveat)>/;
 /* What a declined call's result begins with, as the program words it whatever the denial said; the reason the user
@@ -1824,6 +1829,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (!msg.parent_tool_use_id && typeof m.model === 'string' && m.model && m.model !== '<synthetic>') callModel = m.model;
     const reply = typeof m.id === 'string' && m.id ? { replyId: m.id } : {};
     if (reply.replyId) noteWired(msg, reply);
+    /* Words of the <synthetic> model are the program's own, written with no model call (PROGRAM_WORDS). */
+    const own = m.model === '<synthetic>' ? PROGRAM_WORDS : {};
     const beside = msg.parent_tool_use_id ? {} : besideWordsOf(m.content);
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
@@ -1834,7 +1841,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       }
       if (b.type === 'text' && b.text && !streamed.has(key)) {
         beginFor(msg, out, at);
-        const ev = wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at, ...reply });
+        const ev = wrap(msg, { type: 'text', delta: textOf(msg, key, String(b.text)), at, ...reply, ...own });
         if (!msg.parent_tool_use_id && failedCall(msg)) { letGo(out); failure = { ev, text: String(b.text), call: typeof msg.error === 'string' ? msg.error : '' }; } else out.push(ev);
       } else if (b.type === 'thinking') {
         /* A block of a signature and no words (Amazon Bedrock's) is a reasoning event without words; one whose words
@@ -2507,7 +2514,7 @@ function commandsOf(list) {
     });
 }
 
-module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
+module.exports = { PROVIDER, NOTICE_HEAD, PROGRAM_WORDS, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
   thoughtOf, thoughtMarkOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason,
   rowEndOf, unansweredEntry, ranOutcome, skillFileOf, skillLoadOf, commandNameOf, SKILL_BASE };

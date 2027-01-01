@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -967,6 +967,11 @@
  *                    an OpenCode call named after another call of its turn ended. A page tells by it whether a short
  *                    text is a remark on a call of the same reply and writes the model on each reply's first row; an
  *                    event without it is judged by its turn.
+ *   byProgram        on text: words the agent's program wrote itself with no model call, live and replayed: Claude
+ *                    Code's replies of its <synthetic> model, such as "No response requested." for a turn the user
+ *                    stopped and an API error message. Drawn as any other reply. The conversation host does not take
+ *                    them for a conversation going on after a stop cut off its turn (src/agent-host/host.js
+ *                    resumeCut()). The other engines' programs write none.
  *   thinkingTokens   (Claude Code) `estimate`, a whole number, says the model call is in a thinking block that shows
  *                    no thinking text yet, and how many tokens Claude Code estimates the block has used: 0 as the block
  *                    starts, then each time it changes, from the program's running count (a thinking_tokens system
@@ -1257,7 +1262,7 @@
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
  *   { type: 'sendWait', reason: 'stale' | 'elsewhere' | 'left' | '', waitsFor?: 'turn' | 'answer' | '', canSwitch?: boolean, where?: string, at?: number } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
- *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
+ *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string, byProgram?: true } |
  *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string, besideWords?: boolean } |
  *   { type: 'textEnd', replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
