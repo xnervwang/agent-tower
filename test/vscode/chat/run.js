@@ -724,11 +724,12 @@ async function main() {
   /* The window once it opens, and the name of the step under way (set by `step` below). */
   let win = null, stepNow = RUN || 'start';
   LIVE.step = () => stepNow;
-  /* A failed check saves the window as it was at that moment: <out>/failures/<n>-<step>.png, and beside it a .json with
-     the check, the time it failed (checkedAt), and each frame's address and visible text. Each frame's text is asked for
-     before check() returns, so before the step goes on and changes the page, and the screenshot right after; readMs
-     and shotMs are how long after the check each text and the screenshot came back. The step goes on meanwhile, so a
-     text that came back late may show what it did next. */
+  /* A failed check saves the window as near that moment as it can: <out>/failures/<n>-<step>.png, and beside it a
+     .json with the check, the time it failed (checkedAt), and each frame's address and visible text. Each frame's text
+     is asked for before check() returns, so before the step goes on and changes the page, and the screenshot right
+     after; readMs and shotMs are how long after the check each text and the screenshot came back. The step goes on
+     meanwhile: the screenshot, taken at some point within shotMs, may already show what the step did next, and so may
+     a text that came back late. */
   const KEPT_FAILURES = 20;
   const keeping = [];
   const keepFailure = (n, what, prefix = '') => {
