@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -28,6 +28,7 @@ const { viewFrom } = require('./claude-command-end');
 const SP = require('./screen-px');
 const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
 const { laidOut, widthTo } = require('./editor-room');
+const { pressNo } = require('./press-no');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
@@ -138,7 +139,7 @@ async function run(t) {
     await until(async () => { const y = await f.evaluate(readView); return y && y.page === x.page && near(y.viewSet, x.viewSet) ? y : null; }, 15000, 200);
 
     /* The short command: at most 40% of the view and 1.85 of the chat's lines, not held, in a dark and a light theme. */
-    await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
+    await pressNo(t, f, 'the long run of letters');
     const isShort = (y) => !!y && y.text.includes(CAP.midFile) && !y.full && !y.takes && y.viewSet > 0;
     const shown = await until(async () => (isShort(await f.evaluate(readView)) ? true : null), 30000, 300);
     if (!check(!!shown, 'the next request is the short run of letters, shown whole in its box', await f.evaluate(readView))) return;
@@ -165,7 +166,7 @@ async function run(t) {
       { moved, dark: short.blocks, light: lit && lit.blocks });
     await shot('claude-command-view-02-light', { features: ['claude-command-view'], part: EDITOR,
       expect: `A Claude Code chat tab ${WIDTH} pixels wide in Light Modern with the card "Allow this bash command?" over the message box. Its command box holds "$ echo" and a run of the letters abcdefghij over about seven lines, each after a small ↳, the last ending "> ${CAP.midFile}", all of it in view: no scrollbar in the box and no row with "More" or "End of command" under it. Under the box "Write a shorter run of letters", then the answers 1 to 4; the message box under the card. Above the card, the first command's row with "The user refused this call."` });
-    await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
+    await pressNo(t, f, 'the short run of letters');
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!done, 'the turn ends once both are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
   } finally {

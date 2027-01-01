@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -57,6 +57,7 @@ function readView() {
 
 const SP = require('./screen-px');
 const { laidOut, widthTo } = require('./editor-room');
+const { pressNo } = require('./press-no');
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The view the panel would give a card over its message box on page `x`. */
@@ -112,7 +113,7 @@ async function run(t) {
       `its command's box is held to 40% of the view, ${round(x.viewSet * 0.4)}px`, x.command);
 
     /* The card without a command, on the same page. */
-    await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
+    await pressNo(t, f, 'the command');
     const isFetch = (y) => !!y && !y.command && !!y.address && y.address.text.includes('example.com/klmnopqrst') && y.viewSet > 0;
     const fetched = await until(async () => (isFetch(await f.evaluate(readView)) ? true : null), 30000, 300);
     if (!check(!!fetched, 'the next request is the WebFetch of the long address, a card with no command', await f.evaluate(readView))) return;
@@ -158,7 +159,7 @@ async function run(t) {
       { moved, dark: y.blocks, light: lit && lit.blocks });
     await shot('claude-request-view-02-light', { features: ['claude-request-view'], part: EDITOR,
       expect: `The same Claude Code chat tab ${WIDTH} pixels wide in Light Modern: the card over the message box asking to fetch the long address, its box about two fifths of the tab's height and scrolling, the answers under it inside the card, the message box under the card. Not: the card running under the message box.` });
-    await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
+    await pressNo(t, f, 'the WebFetch');
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!done, 'the turn ends once both are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
   } finally {
