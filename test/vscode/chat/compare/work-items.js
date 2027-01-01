@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -225,9 +225,12 @@ function cases({ cwd, now }) {
   /* With `more.allow`, each command Codex asks about is allowed once on both pages (live()'s `allowing` step), so that
      a case about a running command also runs on Windows, where Codex asks before every command until its sandbox is set
      up, and on Linux, where it asks to run the command outside the sandbox (outside()). */
+  /* With `more.moving`, the page keeps changing while it is pictured (a reply coming in, a command printing), and the
+     picture is taken as it comes in (lib/cx-compare.js picture()), not once it has ended. */
   const liveCase = (name, n, send, respond, wait, more = {}) => add(name, n, (c) => {
     c.turn({ user: 'Get ready.', steps: [{ say: 'Ready.', phase: 'final_answer' }] });
-  }, { ready: 'Get ready.', live: [{ respond }, ...(more.allow ? [{ allowing: true }] : []), { send }, { wait }, ...(more.checks || []), { picture: 'live' }, ...(more.after || [])], note: more.note });
+  }, { ready: 'Get ready.', live: [{ respond }, ...(more.allow ? [{ allowing: true }] : []), { send }, { wait }, ...(more.checks || []),
+    { picture: 'live', ...(more.moving ? { moving: true } : {}) }, ...(more.after || [])], note: more.note });
   /* The folder in a request, as Codex shows it: on Windows a path from the root resolves on the current drive. */
   const folder = (p) => (process.platform === 'win32' ? path.win32.resolve(p) : p);
   /* Once the turn has ended, Codex's fold of its work is opened and the page is pictured again (live-open). */
@@ -281,7 +284,7 @@ function cases({ cwd, now }) {
     : 'for i in $(seq 1 60); do echo "slow test $i passed"; sleep 0.5; done';
   liveCase('live-command-running', 27, 'Run the slow tests.',
     [{ items: [exec(slowTests, { yield_time_ms: 40000, ...outside('Run the slow tests') })] }, reply('The slow tests passed.')],
-    { official: 'Running command', tower: 'slow test 6 passed' }, { allow: true, ...afterEnd('The slow tests passed.'),
+    { official: 'Running command', tower: 'slow test 6 passed' }, { allow: true, moving: true, ...afterEnd('The slow tests passed.'),
       ...checked(ASKED ? tower('a running command shows its output as it comes', ['slow test 6 passed'])
         : tower('a running command shows its output as it comes, and the terminal it holds', ['slow test 6 passed', '1 terminal'])) });
   liveCase('live-background', 28, 'Start the dev server.',
@@ -293,7 +296,7 @@ function cases({ cwd, now }) {
       checks: [{ wait: { tower: '1 terminal' } }, tower('a command still running when its turn ends is marked as started in the background', ['Started in the background', '1 terminal'])] });
   liveCase('live-streaming', 29, 'Explain the change slowly.',
     [reply(Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} of a reply that keeps coming while the page is pictured.`).join(' '), { gapMs: 250 })],
-    'Sentence 3 of', checked(tower('a reply shows as it streams', ['Sentence 3 of'])));
+    'Sentence 3 of', { moving: true, ...checked(tower('a reply shows as it streams', ['Sentence 3 of'])) });
   /* The summary and the reply in one answer: Codex ends a turn on an answer that makes no call, so a reply given as an
      answer of its own after the summary would never be asked for. */
   liveCase('live-thinking', 30, 'Think about it first.',
