@@ -1128,9 +1128,12 @@ async function run(t, part = STEP) {
   const both = index.cases.filter((g) => g.official.start && g.tower.start).length;
   check(both === index.cases.length, `${part}: each case shows in both Codex's own page and Agent Tower's (${both} of ${index.cases.length})`,
     index.cases.filter((g) => g.missing.length).map((g) => ({ case: g.case, missing: g.missing })));
-  const last = 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.';
+  const last = { features: ['codex compare'], part: EDITOR, expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' };
   if (part === STEP) await recentMarks(t);
-  await shot(`${part}-last`, { features: ['codex compare'], part: EDITOR, expect: last });
+  /* Each step's last picture, by the name chat/features lists it under. */
+  const lastOf = { [STEP]: () => shot('cx-compare-last', last), 'cx-compare-turns': () => shot('cx-compare-turns-last', last),
+    'cx-compare-work-items': () => shot('cx-compare-work-items-last', last), 'cx-compare-work-live': () => shot('cx-compare-work-live-last', last) };
+  await lastOf[part]();
 }
 
 module.exports = { run: ownTabsClosed(run, closeOfficial), closeOfficial, PAGE_TEXT, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, holdStill, MOVING, STEP, STEPS, MOVING_MS, OFFICIAL };

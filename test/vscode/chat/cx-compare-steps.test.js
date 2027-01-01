@@ -76,8 +76,9 @@ test('a case AGENT_TOWER_CHAT_CX_COMPARE leaves out does not move the others to 
 test('each step has its file, which pictures its share with a last picture of its own, is in the feature list, and is wanted', () => {
   const feature = JSON.parse(fs.readFileSync(path.join(__dirname, 'features', 'codex-compare.json'), 'utf8'));
   const lib = fs.readFileSync(path.join(__dirname, 'lib', 'cx-compare.js'), 'utf8');
-  assert.ok(/await shot\(`\$\{part\}-last`/.test(lib), 'run() takes the last picture by the name of its step');
   for (const step of Object.keys(cx.STEPS)) {
+    assert.ok(lib.includes(`'${step}': () => shot('${step}-last', last)`) || (step === cx.STEP && lib.includes(`[STEP]: () => shot('${step}-last', last)`)),
+      `run() takes ${step}'s last picture by its name, written out, as test/parts/77-ui-features.js finds pictures`);
     const s = chatSteps.STEPS[step];
     assert.ok(s && s.runs.includes('fake'), `${step} is a step of the fake backend`);
     const text = fs.readFileSync(path.join(__dirname, 'steps', `${step}.js`), 'utf8');
