@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.30.2 - 2026-12-31
+
+### Fixes
+
+- On Claude Code and OpenCode chat pages, a permission request card now shows the correct number of lines left to scroll when a shell command is too long to fit. As soon as the card changes size, the count beside the down arrow includes the lines hidden by the row beneath the scroll box. Previously, Agent Tower counted with the row hidden, so the card could show `29 more lines` instead of 31 until the next layout. See [**Permission requests**](docs/chat.md#permission-requests).
+- On a new conversation's page in Claude Code, OpenCode or Antigravity, **Recent sessions** now uses the system text colour for all its letter icons when forced colours are on, as in Windows high contrast. When the list includes another agent's conversation, each row starts with its agent's letter in a thin, rounded frame; the frame uses the same system text colour as the letter and other marks on chat pages. Previously, the icons kept their agents' colours and were hard to see against the forced white background. See [**A new conversation's page**](docs/chat.md#a-new-conversations-page).
+- On Windows, the Agent Tower tab now automatically opens a Codex conversation held by an unidentified program when Codex releases it and removes the lock file or as soon as no program has the leftover file open. While the conversation is open elsewhere, for example on Codex's own page in another VS Code window, the tab shows `This is open in another app`, `Close it there to continue here.` and **Retry** in place of the message box. Previously, a forced stop in Task Manager or a crash left the lock file in place, so you had to click **Retry** to continue in the tab. See [**On the conversation page**](docs/codex.md#on-the-conversation-page).
+
 ## 2.30.1 - 2026-12-31
 
 ### Fixes

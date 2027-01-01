@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -67,7 +67,13 @@
  * `authStatus()`, else that of no sign-in, as the program prints it with an empty config folder (authAnswer).
  *
  * CLAUDE_STAND_IN_LOG, when set, names a file it appends a JSON line to as it starts ({ pid, args, cwd }) and for each
- * message it reads ({ pid, received, at }, `at` the time it read it). CLAUDE_STAND_IN_START_MS, when set, has it read nothing for that many
+ * message it reads ({ pid, received, at }, `at` the time it read it). Beside it, in that file's name with `.answers` after
+ * it, it appends a JSON line for each control_response it reads ({ pid, request, asked, outcome, behavior, interrupt,
+ * message, updatedInput, error, at }: the id of the request it answers, what that request asked as { subtype, tool,
+ * toolUseId } or null for one it did not send, 'success' or 'error', the answer's behavior, interrupt and message, true
+ * in updatedInput when the answer changes the call's input, the error of one that failed, and the time it read it), and
+ * a line with outcome 'withdrawn' for a request an interrupt withdrew with no answer; a file of its own, so that what
+ * reads the log sees only the lines above. CLAUDE_STAND_IN_START_MS, when set, has it read nothing for that many
  * milliseconds after it starts, as a program slow to start. CLAUDE_STAND_IN_TAKE_AFTER, when set, names a file: the
  * messages written to it wait, neither recorded nor played, until that file exists, as a program slow to take them.
  * CLAUDE_STAND_IN_HOLD, when set to <subtype>=<file>, has the control requests of that subtype wait, in the order
@@ -393,9 +399,27 @@ function main() {
     const takes = (m) => { try { return new RegExp(`^(?:${m || '.*'})$`).test(tool); } catch (_) { return false; } };
     return list.filter((h) => h && takes(h.matcher)).flatMap((h) => (Array.isArray(h.hookCallbackIds) ? h.hookCallbackIds : []));
   };
+  /* What each request in `asked` asked, for the answers file (CLAUDE_STAND_IN_LOG with .answers after it). */
+  const askedWhat = new Map();
+  const answersFile = process.env.CLAUDE_STAND_IN_LOG ? `${process.env.CLAUDE_STAND_IN_LOG}.answers` : '';
+  const noteAnswer = (line) => {
+    if (!answersFile) return;
+    try { fs.appendFileSync(answersFile, `${JSON.stringify({ pid: process.pid, ...line })}\n`); } catch (_) { /* no log */ }
+  };
+  /* The line for control_response `r` read, `what` what its request asked (null for one the stand-in did not send). */
+  const answerLine = (r, what) => {
+    const res = r.subtype === 'success' && r.response && typeof r.response === 'object' ? r.response : {};
+    const words = (v) => String(v).slice(0, 500);
+    return { request: String(r.request_id || ''), asked: what || null, outcome: r.subtype === 'success' ? 'success' : 'error',
+      ...(typeof res.behavior === 'string' ? { behavior: res.behavior } : {}), ...(typeof res.interrupt === 'boolean' ? { interrupt: res.interrupt } : {}),
+      ...(typeof res.message === 'string' ? { message: words(res.message) } : {}), ...(res.updatedInput !== undefined ? { updatedInput: true } : {}),
+      ...(r.subtype === 'success' ? {} : { error: words(r.error || '') }), at: Date.now() };
+  };
   const ask = (request) => new Promise((resolve) => {
     const requestId = id('req');
     asked.set(requestId, resolve);
+    askedWhat.set(requestId, { subtype: String(request && request.subtype || ''), ...(request && request.tool_name ? { tool: String(request.tool_name) } : {}),
+      ...(request && request.tool_use_id ? { toolUseId: String(request.tool_use_id) } : {}) });
     out({ type: 'control_request', request_id: requestId, request: withSuggestions(request) });
   });
   /* The skills of the working folder: the folders of .claude/skills that have a SKILL.md. */
@@ -568,6 +592,8 @@ function main() {
   const withdrawAsked = () => {
     for (const [requestId, resolve] of [...asked]) {
       asked.delete(requestId);
+      noteAnswer({ request: requestId, asked: askedWhat.get(requestId) || null, outcome: 'withdrawn', at: Date.now() });
+      askedWhat.delete(requestId);
       out({ type: 'control_cancel_request', request_id: requestId });
       resolve({ cancelled: true });
     }
@@ -609,6 +635,8 @@ function main() {
       else if (m.type === 'control_response') {
         const r = m.response || {};
         const resolve = asked.get(r.request_id);
+        noteAnswer(answerLine(r, resolve ? askedWhat.get(r.request_id) : null));
+        askedWhat.delete(r.request_id);
         if (resolve) { asked.delete(r.request_id); resolve(r.subtype === 'success' ? r.response : { error: r.error }); }
       } else if (m.type === 'user') {
         if (takeAfter && (late.length || !fs.existsSync(takeAfter))) takeLate(m);

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -66,4 +66,4 @@ function windowStage(script, args, { label, shots, env = process.env, failed = n
   });
 }
 
-module.exports = { windowStage, SUMMARY };
+module.exports = { windowStage, SUMMARY, HEAD };

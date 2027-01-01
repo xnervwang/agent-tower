@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -30,7 +30,9 @@
  * its list of the newest does not have.
  * FAKE_CODEX_HELD names a thread whose resume fails with the error Codex gives when another process holds it, and
  * FAKE_CODEX_RELEASING one whose first resume fails that way and whose next one succeeds, as when an exiting process lets
- * the lock go. FAKE_CODEX_UNKEPT names threads, separated by commas, that Codex has no record of, as one started by an
+ * the lock go. FAKE_CODEX_HELD_BY_FILE names one whose resume fails that way while another process has its lock file in
+ * CODEX_HOME open, as Codex keeps the file open while it holds a conversation; Windows alone tells that (heldByFile()),
+ * elsewhere its resume succeeds. FAKE_CODEX_UNKEPT names threads, separated by commas, that Codex has no record of, as one started by an
  * earlier app-server and sent no message.
  * FAKE_CODEX_EXTRA names modules, separated by the path delimiter, that answer more methods before these do (one for
  * each part of the engine that needs them, under test/fake-codex/): each exports handle(method, params, fake) and
@@ -61,6 +63,16 @@ function asking(cwd = '/w') {
 const held = process.env.FAKE_CODEX_HELD || '';
 const releasing = process.env.FAKE_CODEX_RELEASING || '';
 let released = false;
+const heldWhileOpen = process.env.FAKE_CODEX_HELD_BY_FILE || '';
+/* Whether another process has the lock file of thread `id` open: on Windows a file another process has open cannot be
+   opened shared with no one (libuv's UV_FS_O_EXLOCK, which Node names no constant for). */
+function heldByFile(id) {
+  if (process.platform !== 'win32') return false;
+  let fd;
+  try { fd = fs.openSync(path.join(process.env.CODEX_HOME || '', 'thread-writer-locks', `${String(id).toLowerCase()}.lock`), fs.constants.O_RDONLY | 0x10000000); } catch (e) { return !!e && e.code === 'EBUSY'; }
+  fs.closeSync(fd);
+  return false;
+}
 const unkept = new Set((process.env.FAKE_CODEX_UNKEPT || '').split(',').filter(Boolean));
 let nextServerId = 1000;
 const waitingAnswers = new Map();
@@ -208,6 +220,7 @@ function handle(msg) {
     }
     case 'thread/resume': {
       if (params.threadId === held) return fail(`failed to acquire thread writer lock: thread ${held} already has an active writer`);
+      if (heldWhileOpen && params.threadId === heldWhileOpen && heldByFile(heldWhileOpen)) return fail(`failed to acquire thread writer lock: thread ${heldWhileOpen} already has an active writer`);
       if (params.threadId === releasing && !released) {
         released = true;
         return fail(`failed to acquire thread writer lock: thread ${releasing} already has an active writer`);

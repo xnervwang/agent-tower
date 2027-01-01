@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -28,6 +28,7 @@ const { kit, sentIn } = require('./t1-menu');
 const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
 const SP = require('./screen-px');
 const { widthTo } = require('./editor-room');
+const { pressNo, turnEndsDetail } = require('./press-no');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
@@ -221,7 +222,7 @@ async function run(t) {
     await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
 
     /* The heredoc: the lines that reach under the box, from its line height. */
-    await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
+    await pressNo(t, f, 'the long run of letters', log);
     const many = await until(async () => { const y = await f.evaluate(readCap); return y && y.row && y.text.includes(CAP.manyFile) ? y : null; }, 30000, 300);
     if (!check(!!many, 'the next request is the heredoc of 42 lines, held with a row under it', await f.evaluate(readCap))) return;
     const textTop = many.box.top + many.clientTop + many.pad[0];
@@ -232,9 +233,9 @@ async function run(t) {
     check(many.row.ends.length === 1 && many.row.ends[0].text === 'END', 'the end shown is the heredoc\'s last line, END', many.row.ends);
 
     /* Between 40% and its spare and half the view and 39px: shown whole once the card gives it room. */
-    await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
+    await pressNo(t, f, 'the heredoc', log);
     const idle = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
-    check(!!idle, 'the turn ends once both are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
+    check(!!idle, 'the turn ends once both are denied', await turnEndsDetail(f, log));
     const low = x.view * 0.4 + 1.85 * x.chat;
     const high = x.view / 2 + 39;
     const rows = Math.round((low + 0.35 * (high - low) - x.pad[0] - x.pad[2] - 2) / x.line);
@@ -247,9 +248,9 @@ async function run(t) {
       `the command ${Math.round(whole.scroll.height)}px high, over the 40% and its spare (${Math.round(low)}px) and under half the view and 39px (${Math.round(high)}px), shows whole with no row`,
       { takes: whole.takes, full: whole.full, row: !!whole.row, scroll: whole.scroll });
     check(whole.takes.includes('whole') || near(whole.max, whole.view * 0.5 + 1.85 * whole.chat), 'given room, the box is at most half the view and 1.85 lines', { max: whole.max, view: whole.view, takes: whole.takes });
-    await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
+    await pressNo(t, f, 'the shorter run of letters', log);
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
-    check(!!done, 'the second turn ends once its command is denied', await f.evaluate(() => document.body.innerText.slice(-300)));
+    check(!!done, 'the second turn ends once its command is denied', await turnEndsDetail(f, log));
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});

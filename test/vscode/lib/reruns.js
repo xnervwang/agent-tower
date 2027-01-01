@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,12 +9,14 @@
  * AGENT_TOWER_UI_STEPS naming that step (so it runs with the steps it needs), the run's own options, --look among them,
  * the VS Code the run used, a results folder of its own under <out>/rerun, and no reruns of its own. A step that passed
  * alone failed only in the company of the steps around it, and one that fails alone too fails by itself; a failure
- * before the first step, a step past the limit, and a step that alone ran no check are said apart, as not run alone.
+ * before the first step, a step past the limit, and a step that alone ran no check of its own are said apart, as not run
+ * alone.
  * What they did goes into <out>/reruns.json. The run's exit status stays the one its own steps gave.
  */
 const fs = require('fs');
 const path = require('path');
 const chat = require('../chat/lib/reruns');
+const { HEAD } = require('./stage');
 
 const SUMMARY = /^(?:VS Code window|look run): (\d+) passed, (\d+) failed, (\d+) notes/gm;
 /* Options of the run that a step run alone does not take, with the number of values each takes. */
@@ -46,9 +48,9 @@ function envFor(env, name) {
   return out;
 }
 
-/** chat.rerunAll() reading the window test's summary lines. */
+/** chat.rerunAll() reading the window test's summary lines, and its steps by their heads (`── <name>`). */
 function rerunAll(o) {
-  return chat.rerunAll({ ...o, read: summaryOf });
+  return chat.rerunAll({ ...o, read: summaryOf, own: (text, step) => chat.ownOf(text, step, HEAD) });
 }
 
 /** The lines that report `got`, the last one starting as the run's summary line does: look run with --look. */

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -53,10 +53,10 @@ test('with no record and fewer shards, the rows are packed whole by their number
 });
 
 test('with a record, a step longer than a shard\'s share has a shard of its own, with the base step', () => {
-  const p = shards.plan({ count: 10, times: timesOf({ 'cc-probe': 3000 }) });
+  const p = shards.plan({ count: 10, times: timesOf({ 'cc-probe-askwait': 3000 }) });
   assert.strictEqual(p.from, 'times');
-  const i = p.shards.findIndex((s) => s.steps.includes('cc-probe'));
-  assert.deepStrictEqual(p.shards[i].steps, [...BASE, 'cc-probe']);
+  const i = p.shards.findIndex((s) => s.steps.includes('cc-probe-askwait'));
+  assert.deepStrictEqual(p.shards[i].steps, [...BASE, 'cc-probe-askwait']);
   assert.strictEqual(p.shards[i].seconds, 3010);
   const fork = p.shards.find((s) => s.steps.includes('fork'));
   for (const x of ['new-conversation', 'fake-chat', 'opencode', 'replies']) assert.ok(fork.steps.includes(x), x);
@@ -124,14 +124,14 @@ test('the clock gives each step the time from its start to the next step\'s', ()
 
 test('run.js --plan prints the split and opens no window', () => {
   const dir = tmp();
-  fs.writeFileSync(path.join(dir, shards.RECORD), JSON.stringify(shards.record({ steps: timesOf({ 'cc-probe': 3000 }), platform: process.platform })));
+  fs.writeFileSync(path.join(dir, shards.RECORD), JSON.stringify(shards.record({ steps: timesOf({ 'cc-probe-askwait': 3000 }), platform: process.platform })));
   const env = { ...process.env, AGENT_TOWER_CHAT_UI_STEPS: '' };
   delete env.AGENT_TOWER_CHAT_UI_SHARD;
   const r = cp.spawnSync(process.execPath, [RUN_JS, '--plan', '--shard', '2/10', '--shard-times', dir], { encoding: 'utf8', env, timeout: 60000 });
   assert.strictEqual(r.status, 0, r.stderr);
   assert.match(r.stdout, new RegExp(`^10 shards of ${NAMES.length} steps, from the step times of 1 record`, 'm'));
   assert.match(r.stdout, /^ {2}shard 2\/10 \(this run\): /m);
-  assert.match(r.stdout, /^ {2}shard \d+\/10: 2 steps, about 50\.2 min: new-conversation cc-probe$/m);
+  assert.match(r.stdout, /^ {2}shard \d+\/10: 2 steps, about 50\.2 min: new-conversation cc-probe-askwait$/m);
   const within = cp.spawnSync(process.execPath, [RUN_JS, '--plan', '--within', '60', '--shard-times', dir], { encoding: 'utf8', env, timeout: 60000 });
   assert.strictEqual(within.status, 0, within.stderr);
   assert.match(within.stdout, /^\d+ shards keep each within 60 min: the longest is about \d+(\.\d)? min$/m);

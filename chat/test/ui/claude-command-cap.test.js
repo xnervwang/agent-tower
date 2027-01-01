@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -400,6 +400,35 @@ test('paint gives an open command card its view and a row under the box, which s
   const ends = row.children.filter((c) => c.className === 'cmd-end');
   assert.deepEqual(ends.map((e) => e.textContent), ['line 41']);
   assert.equal(p.card.dataset.commandTakes, undefined, 'a command that tall is not given more room');
+});
+
+/* The page's box of the 42-line command on a card over its room, where the box gives way to its row (flex-shrink):
+   266.8px of it shows while the row is hidden, 227.5px once the row shows. */
+function givesWay(p) {
+  holdMany(p);
+  const shown = () => { const row = p.box.nextElementSibling; return !!row && row.className === 'cmd-row' && !row.hidden; };
+  Object.defineProperty(p.box, 'rect', { get: () => { const height = shown() ? 227.5 : 266.8; return { top: 250.61, bottom: 250.61 + height, left: 29, right: 363, width: 334, height }; } });
+  Object.defineProperty(p.box, 'clientHeight', { get: () => (shown() ? 225.5 : 264.8) });
+}
+
+test('the row counts the lines below the box as the box stands with the row shown, also once the card is laid out again', () => {
+  const p = page();
+  givesWay(p);
+  C.paint(p.card, p.box, p.doc);
+  p.flush();
+  const row = p.box.nextElementSibling;
+  const more = row.children[0];
+  assert.equal(row.hidden, false);
+  assert.equal(more.textContent, '31 more lines', 'the 227.5px the box keeps over its row leave 31 of the 42 lines below it, not the 29 it left before the row showed');
+  assert.equal(more.getAttribute('aria-label'), 'Show 31 more lines below');
+  /* A shorter page lays the card out again: the row is put away, the lines counted and the row shown in one task, the box
+     the same size after it as before, so a ResizeObserver on the box does not call again. */
+  p.doc.defaultView.innerHeight = 880;
+  C.paint(p.card, p.box, p.doc);
+  p.flush();
+  assert.equal(p.card.style.props['--view'], '745px', 'the card has the shorter page\'s view');
+  assert.equal(row.hidden, false);
+  assert.equal(more.textContent, '31 more lines', 'and its row counts the lines as the box stands once the row shows again');
 });
 
 test('a command that fits shows no row, and an answered card lets go of its command', () => {

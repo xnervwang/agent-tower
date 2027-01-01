@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -28,6 +28,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
 const { laidOut, widthTo } = require('./editor-room');
+const { pressNo, turnEndsDetail } = require('./press-no');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
@@ -406,11 +407,11 @@ async function run(t) {
       await theme('Default Dark Modern');
       await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
     }
-    await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
+    await pressNo(t, f, 'the long run of letters', log);
     await until(async () => { const y = await f.evaluate(readCard); return y && y.text.includes(CAP.midFile) ? true : null; }, 30000, 300);
-    await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
+    await pressNo(t, f, 'the shorter run of letters', log);
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
-    check(!!done, 'the turn ends once both are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
+    check(!!done, 'the turn ends once both are denied', await turnEndsDetail(f, log));
 
     /* A write's card: over 400 and under it, its folder line and its change. */
     await laidOut(t, f, () => layout(share, 1), 10000, { high: true });
@@ -448,11 +449,11 @@ async function run(t) {
         || document.body.dataset.status === 'idle')) || null, 30000, 200);
       if (!open || !(await f.evaluate(() => !!document.querySelector('.permission:not(.settled) .perm-actions > button[data-decision="deny"]')))) break;
       const before = await settledNow();
-      await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
+      await pressNo(t, f, i ? 'the edit' : 'the write', log);
       await until(async () => ((await settledNow()) > before) || null, 15000, 200);
     }
     const ended = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
-    check(!!ended, 'the write\'s turn ends once its requests are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
+    check(!!ended, 'the write\'s turn ends once its requests are denied', await turnEndsDetail(f, log));
 
     /* A WebFetch's card (the second request of helper/stand-in-turns/claude-request-view.js), its command's card denied
        first: on the whole group and under 400, its address box 2px under what is over it and 5px over and under its
@@ -465,7 +466,7 @@ async function run(t) {
     const bash = await until(async () => (await f.evaluate(() => !!document.querySelector('.permission:not(.settled) .perm-what.mono'))) || null, 30000, 300);
     if (bash) {
       const before = await settledNow();
-      await f.locator(deny).first().click();
+      await pressNo(t, f, 'the fetch\'s command', log);
       await until(async () => ((await settledNow()) > before) || null, 15000, 200);
     }
     const fetched = await until(async () => (await f.evaluate(readFetch)) || null, 30000, 300);
@@ -500,11 +501,11 @@ async function run(t) {
     for (let i = 0; i < 2; i++) {
       if (!(await f.evaluate((s) => !!document.querySelector(s), deny))) break;
       const before = await settledNow();
-      await f.locator(deny).first().click();
+      await pressNo(t, f, 'the fetch\'s requests', log);
       await until(async () => ((await settledNow()) > before) || null, 15000, 200);
     }
     const fetchEnded = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
-    check(!!fetchEnded, 'the fetch\'s turn ends once its requests are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
+    check(!!fetchEnded, 'the fetch\'s turn ends once its requests are denied', await turnEndsDetail(f, log));
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});

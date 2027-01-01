@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -21,6 +21,7 @@ const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
 const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
 const { widthTo } = require('./editor-room');
+const { pressNo, answersIn } = require('./press-no');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
@@ -76,7 +77,7 @@ async function run(t) {
     const open = await page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; }).catch(() => '');
     if (open.includes(HOOKS_DIALOG)) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Cancel$/ }).first().click({ timeout: 5000 }).catch(() => {});
   };
-  const deny = async () => { await putAway(); await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click(); };
+  const deny = async (what) => { await putAway(); await pressNo(t, f, what, log); };
   let id = '';
   let f = null;
   try {
@@ -113,16 +114,16 @@ async function run(t) {
     if (!check(!!first, 'the turn asks to run a long run of letters on a card', await f.evaluate(readLog))) return;
     check(near(first.client, before.client) && near(first.client, first.box), 'under the first card the log keeps its height, with no scrollbar under it', { before: before.client, now: first });
 
-    await deny();
+    await deny('the long run of letters');
     const second = await until(asks(CAP.manyFile), 30000, 300);
     if (!check(!!second, 'once it is denied the turn asks to run the heredoc of 42 lines', await f.evaluate(readLog))) return;
     check(near(second.client, before.client) && near(second.client, second.box) && !second.sideways,
       'with the first command\'s row and its time line in the log, the log keeps its height and does not scroll sideways', { before: before.client, now: second });
     check(near(second.card.view, first.card.view), `so the second card's view is the first card's (${first.card.view}px)`, { first: first.card.view, second: second.card.view });
 
-    await deny();
+    await deny('the heredoc');
     const idle = await until(async () => { const x = await f.evaluate(readLog); return x.status === 'idle' && x.calls.length >= 2 ? x : null; }, 30000, 300);
-    if (!check(!!idle, 'the turn ends once both are denied, a row with its time line for each command', await f.evaluate(readLog))) return;
+    if (!check(!!idle, 'the turn ends once both are denied, a row with its time line for each command', { page: await f.evaluate(readLog), answers: answersIn(log) })) return;
     const lined = idle.calls.filter((x) => x.figures);
     check(lined.length >= 2 && lined.every((x) => x.right <= idle.right + 1 && x.whole && /cost /.test(x.figures)),
       'each command\'s time line, the cost among its figures, stays inside the log\'s column, each of its parts whole', { right: idle.right, calls: idle.calls });

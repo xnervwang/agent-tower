@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -18,6 +18,7 @@ const { fakePid } = require('../lib/fake-pids');
 module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const H = require(path.join(dir, 'holders.js'));
+  const EW = require(path.join(dir, 'elsewhere.js'));
   const { createEngine } = require(path.join(dir, 'index.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const extra = path.join(root, 'test', 'fake-codex', 'elsewhere.js');
@@ -393,6 +394,39 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       await wait(150);
       eq([gaveUp, ev5.some((ev) => ev.sessionId === H4 && ev.released === true)], [true, false],
         'and one with no lock file to follow is left alone and not reported as released');
+      /* A holder that ends without removing the lock file, as one that crashed: where the system tells that no process
+         has the file open (Windows; its answer stood in for here by ctx.fileOpen), it is released though the file stays. */
+      const H5 = '01a2eeee-0000-7000-8000-0000000000a9';
+      const left = path.join(home, 'thread-writer-locks', `${H5}.lock`);
+      fs.writeFileSync(left, '');
+      let holderRuns = true;
+      const asked = [];
+      const e6 = use(make({ FAKE_CODEX_HELD: H5 }, { proc: procOff, alive: () => false, fileOpen: (f) => { asked.push(f); return f === left ? holderRuns : null; } }));
+      const ev6 = [];
+      e6.onDidChangeSessions((ev) => ev6.push(ev));
+      await e6.session(H5, {}).catch(() => null);
+      await until(() => lines.some((l) => l.includes(H5) && /followed by its lock file/.test(l)));
+      await until(() => asked.filter((f) => f === left).length >= 3);
+      const early6 = ev6.some((ev) => ev.sessionId === H5 && ev.released === true);
+      holderRuns = false;
+      const freed6 = await until(() => ev6.some((ev) => ev.sessionId === H5 && ev.released === true));
+      eq([early6, freed6, fs.existsSync(left), lines.some((l) => l.includes(H5) && /no process has its lock file open, so its holder ended without removing it/.test(l))],
+        [false, true, true, true],
+        'where the system tells whether a process has the lock file open, a holder nothing names is not released while its file is open, and is once no process has it open, the file left behind');
+      fs.unlinkSync(left);
+      eq([EW.fileOpen(left, 'linux'), EW.fileOpen(left, 'darwin')], [null, null], 'off Windows the system does not tell, and the lock file alone is followed');
+      if (process.platform !== 'win32') note('a lock file opened and left by a real process is told apart only on Windows (test/vscode/chat/lib/cx-held-left.js checks it there)');
+      else {
+        const real = path.join(home, 'thread-writer-locks', 'held-by-a-child.lock');
+        fs.writeFileSync(real, '');
+        const child = require('child_process').spawn(process.execPath, ['-e', 'require("fs").openSync(process.argv[1], "r+"); console.log("open"); setInterval(() => {}, 1e6);', real], { stdio: ['ignore', 'pipe', 'ignore'] });
+        const opened = await new Promise((done) => { child.stdout.once('data', () => done(true)); setTimeout(() => done(false), 10000); });
+        const whileOpen = EW.fileOpen(real);
+        child.kill('SIGKILL');
+        await new Promise((done) => { child.once('exit', done); setTimeout(done, 10000); });
+        eq([opened, whileOpen, EW.fileOpen(real)], [true, true, false], 'on Windows a file another process has open is told open, and not once that process has been killed');
+        fs.unlinkSync(real);
+      }
       const e2 = use(make({ FAKE_CODEX_HELD: H1, FAKE_CODEX_RELEASING: R1 }, { proc: procOff, alive: (pid) => pid === FP(4700) || pid === FP(4600) }));
       record({ pid: FP(4700), open: [H1] });
       record({ pid: FP(4600), open: [], closed: { [R1]: Date.now() } });
