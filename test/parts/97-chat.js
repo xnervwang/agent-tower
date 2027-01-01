@@ -80,7 +80,7 @@ module.exports = async ({ ok, bad, note, tmp, root }) => {
   const limitsOut = path.join(temp, 'file-limits.txt');
   const child = cp.spawn(process.execPath, ['--require', preload, '--require', path.join(root, 'test', 'lib', 'file-limits-preload.js'),
     '--test', `--test-timeout=${limits.BACKSTOP_MS}`, '--test-reporter=tap', '--test-reporter-destination=stdout',
-    `--test-reporter=${path.join(root, 'test', 'lib', 'file-limits-reporter.js')}`, `--test-reporter-destination=${limitsOut}`, ...files], {
+    `--test-reporter=${limits.reporterUrl(root)}`, `--test-reporter-destination=${limitsOut}`, ...files], {
     cwd: root, env: (() => { const e = { ...process.env, TMPDIR: temp, TMP: temp, TEMP: temp, HOME: home, USERPROFILE: home }; for (const k of ['CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME']) delete e[k]; return e; })(), detached: process.platform !== 'win32', windowsHide: true,
   });
   const out = [];

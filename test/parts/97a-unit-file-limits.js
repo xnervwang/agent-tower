@@ -16,7 +16,9 @@
  *   add the time of each file that passed to this machine's record, keeping its last KEEP, and take out the record of
  *   a file that ran out of its limit
  *
- * and the limits themselves follow from the record as the module says. Each stand-in that does not end ends itself
+ * and the limits themselves follow from the record as the module says. A test file's process that starts before the
+ * reporter has made the folder they meet in still says its pid and writes its report there, and 97-chat gives the
+ * reporter as a file: URL, which node --test can load on Windows too. Each stand-in that does not end ends itself
  * after a minute, so a runner without the limits still comes back.
  */
 const cp = require('child_process');
@@ -115,10 +117,26 @@ test('is quick', () => {});
 
   /* One file in a `node --test` of its own, as a run of one file at a time loads the reporter and the preload. */
   const one = cp.spawnSync(process.execPath, ['--require', path.join(repo, 'test', 'lib', 'file-limits-preload.js'), '--test', `--test-timeout=${limits.BACKSTOP_MS}`,
-    '--test-reporter=tap', '--test-reporter-destination=stdout', `--test-reporter=${path.join(repo, 'test', 'lib', 'file-limits-reporter.js')}`, '--test-reporter-destination=stderr',
+    '--test-reporter=tap', '--test-reporter-destination=stdout', `--test-reporter=${limits.reporterUrl(repo)}`, '--test-reporter-destination=stderr',
     'chat/test/a-waits.test.js'], { cwd: repo, encoding: 'utf8', timeout: 60000, killSignal: 'SIGKILL',
     env: { ...process.env, AGENT_TOWER_UNIT_FILE_SECONDS: '3', UNIT_LIMITS_PID_FILE: pidFile } });
   eq([one.status, /^not ok \d+ - chat\/test\/a-waits\.test\.js$/m.test(one.stdout), /^# file limits: chat\/test\/a-waits\.test\.js did not end within its limit of 3 s/m.test(one.stderr),
     /^# {3}tests started and not finished: "waits for an answer"$/m.test(one.stderr)], [1, true, true, true],
   `a node --test of the one file fails it at its limit and says what it was doing: ${String(one.stderr).slice(0, 600)}`);
+
+  /* A file's process that starts before the reporter has made the folder they meet in, as on a slow machine. */
+  const meeting = limits.meetingDir(process.pid);
+  fs.rmSync(meeting, { recursive: true, force: true });
+  fs.writeFileSync(path.join(repo, 'chat', 'test', 'z-early.test.js'), 'setTimeout(() => {}, 2500);\n');
+  const early = cp.spawnSync(process.execPath, ['--require', path.join(repo, 'test', 'lib', 'file-limits-preload.js'), 'chat/test/z-early.test.js'],
+    { cwd: repo, encoding: 'utf8', timeout: 30000, env: { ...process.env, NODE_TEST_CONTEXT: 'child-v8', AGENT_TOWER_UNIT_FILE_SECONDS: '4' } });
+  const slot = limits.slotOf(meeting, 'chat/test/z-early.test.js');
+  const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return ''; } };
+  let report = null;
+  try { report = JSON.parse(read(`${slot}.report.json`)); } catch (_) { /* none */ }
+  eq([early.status, read(`${slot}.pid`) === String(early.pid), Boolean(report && report.resources.some(([k]) => k === 'Timeout'))], [0, true, true],
+    `a test file's process that starts before the reporter has made the folder they meet in makes it, and writes its pid and its report there: ${early.stderr}`);
+  fs.rmSync(meeting, { recursive: true, force: true });
+  eq(/`--test-reporter=\$\{limits\.reporterUrl\(root\)\}`/.test(fs.readFileSync(path.join(root, 'test', 'parts', '97-chat.js'), 'utf8')), true,
+    '97-chat gives the reporter as a file: URL, which node --test loads on Windows, where a path\'s drive letter reads as a URL scheme');
 };

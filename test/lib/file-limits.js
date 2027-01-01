@@ -19,6 +19,7 @@
  *     --test-reporter=tap --test-reporter-destination=stdout \
  *     --test-reporter=./test/lib/file-limits-reporter.js --test-reporter-destination=stderr <file>...
  *
+ * from the repository's folder; a run given the reporter's whole path gives it as reporterUrl() has it.
  * --test-timeout stays as the last resort for a file whose process could not be ended (BACKSTOP_MS).
  *
  * The limit of a file is MULTIPLE times its usual time, at least FLOOR_MS and at most DEFAULT_MS; a file with no usual
@@ -39,6 +40,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const url = require('url');
 
 const MULTIPLE = 10;
 const FLOOR_MS = 60000;
@@ -63,6 +65,10 @@ function keyOf(file) {
 }
 
 const recordFile = () => process.env.AGENT_TOWER_UNIT_TIMES || path.join(ROOT, 'test', '.unit-times.json');
+
+/* The reporter of the repository at `root`, as --test-reporter takes it: node --test loads a reporter that is not one of
+   its own with import(), which reads the drive letter of a Windows path as a URL scheme, so it gets a file: URL. */
+const reporterUrl = (root = ROOT) => url.pathToFileURL(path.join(root, 'test', 'lib', 'file-limits-reporter.js')).href;
 
 /* The record of this machine: { kind, machine, at, files: { key: [ms, ...] } }, or null when there is none, it cannot
    be read, or another machine wrote it. */
@@ -224,6 +230,6 @@ function endTree(pid, under) {
 
 module.exports = {
   MULTIPLE, FLOOR_MS, DEFAULT_MS, KEEP, REPORT_LEAD_MS, REPORT_WAIT_MS, BACKSTOP_MS, KIND, ROOT,
-  keyOf, recordFile, readRecord, median, usualOf, limitOf, merged, writeRecord, secs, meetingDir, slotOf,
+  keyOf, recordFile, reporterUrl, readRecord, median, usualOf, limitOf, merged, writeRecord, secs, meetingDir, slotOf,
   resources, handles, mainThread, descendants, childFor, endTree,
 };

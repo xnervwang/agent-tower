@@ -11,9 +11,11 @@
  * that keep it alive). A main thread stuck in a synchronous call runs no timer, and writes nothing: the reporter then
  * says so, and on Linux reads what the thread is in from /proc.
  *
- * It does nothing in the `node --test` process itself, in a process without the reporter, or in a process the test
- * file starts with its own flags passed on (child_process.fork()): the pid of a file is written once, by the first
- * process that claims it.
+ * `node --test` starts the first files' processes without waiting for its reporters, so a file's process can get here
+ * before the reporter has made the folder they meet in: this makes the folder itself, and the reporter removes it at
+ * the end of the run (loaded without the reporter, it is left in the temporary folder). It does nothing in the
+ * `node --test` process itself, or in a process the test file starts with its own flags passed on
+ * (child_process.fork()): the pid of a file is written once, by the first process that claims it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +25,7 @@ const limits = require('./file-limits');
   const file = process.argv[1];
   if (!process.env.NODE_TEST_CONTEXT || !file || !/\.test\.[cm]?js$/.test(file)) return;
   const dir = limits.meetingDir(process.ppid);
-  if (!fs.existsSync(dir)) return;
+  try { fs.mkdirSync(dir, { recursive: true }); } catch (_) { return; }
   const key = limits.keyOf(path.resolve(file));
   const slot = limits.slotOf(dir, key);
   try { fs.writeFileSync(`${slot}.pid`, String(process.pid), { flag: 'wx' }); } catch (_) { return; }
