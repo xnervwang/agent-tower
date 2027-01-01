@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -48,6 +48,7 @@ const coreShards = require('./shards');
 const chatShards = require('../chat/lib/shards');
 const chatSteps = require('../chat/lib/steps');
 const ccCompare = require('../chat/lib/cc-compare');
+const ccProbeSteps = require('../chat/lib/cc-probe-steps');
 
 const SYSTEMS = ['linux', 'win32', 'darwin'];
 /* What a plan of each system takes when its options do not say: the limit of a segment's expected time in minutes,
@@ -99,8 +100,8 @@ const chatTable = () => chatSteps.STEPS;
 
 /*
  * The steps that check nothing and only take pictures of Agent Tower's Claude Code page beside Claude Code's own panel,
- * to accept the page against it: lib/cc-compare.js STEPS and lib/cc-probe.js (the step cc-probe), whose heads say the
- * pictures are read by whoever judges them. { steps, subset }: `subset` maps each of them whose pictures another one's
+ * to accept the page against it: lib/cc-compare.js STEPS and lib/cc-probe-steps.js STEPS (the cc-probe steps), whose
+ * heads say the pictures are read by whoever judges them. { steps, subset }: `subset` maps each of them whose pictures another one's
  * take too (its states, themes and places each among the other's) to that other one, so a plan names only the other.
  */
 function acceptance() {
@@ -111,7 +112,7 @@ function acceptance() {
     const by = Object.entries(all).find(([m, q]) => m !== n && within(p, q) && !within(q, p));
     if (by) subset[n] = by[0];
   }
-  return { steps: [...Object.keys(all), 'cc-probe'], subset };
+  return { steps: [...Object.keys(all), ...Object.keys(ccProbeSteps.STEPS)], subset };
 }
 
 /* ── the classes of machine ── */

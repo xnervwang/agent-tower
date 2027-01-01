@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -15,12 +15,13 @@
  * each page. The probes judge nothing; their pictures are read by whoever judges the checklist they serve (each probe's
  * `items` names its entries).
  *
- * Step `cc-probe` of run.js, taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude
- * Code's extension from the marketplace beside Agent Tower, as for the cc-compare steps, and prepares the window as
- * they do (cc-compare.js prepare(): the stand-in on both pages, the conversations with history, a corpus).
- * AGENT_TOWER_CHAT_CC_PROBE names the probes to take, comma separated, all of them when unset:
+ * The steps cc-probe-* of run.js, each taking its share of the probes (lib/cc-probe-steps.js STEPS), each taken only
+ * when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude Code's extension from the marketplace
+ * beside Agent Tower, as for the cc-compare steps, and prepares the window as they do (cc-compare.js prepare(): the
+ * stand-in on both pages, the conversations with history, a corpus). AGENT_TOWER_CHAT_CC_PROBE names the probes to
+ * take, comma separated, all of a step's share when unset; a step takes those of its share it names:
  *
- *   AGENT_TOWER_CHAT_UI_STEPS='^cc-probe$' AGENT_TOWER_CHAT_CC_PROBE=stop,models node test/vscode/chat/run.js --vsix <vsix>
+ *   AGENT_TOWER_CHAT_UI_STEPS='^cc-probe-' AGENT_TOWER_CHAT_CC_PROBE=stop,models node test/vscode/chat/run.js --vsix <vsix>
  *
  * The probes (PROBES), each on the conversation of one of cc-compare's states, in an editor tab about 700px wide unless
  * it says the side bar:
@@ -42,7 +43,8 @@
  *                 in the box and without: the stand-in's stoppable turn ends on the interrupt, so
  *                 each page draws the line after a stopped turn
  *   compact       a compaction recorded live, while in progress and once done                        C1.27
- *   subagent      the subagent picked in Agent Tower's filter, and each page's agent map             C1.28 C7.08
+ *   subagent      the subagent picked in Agent Tower's filter, and each page's agent map; then the    C1.28 C7.08
+ *                 filter put back to All, as the conversation keeps it for the probes after
  *   bookmark      a reply's Bookmark button clicked in its centre, the bookmarks listed and the       C1.31 C4.02
  *                 entry opened
  *   boxheight     the message box growing a line at a time to six lines, then cleared, recorded     C2.03
@@ -201,10 +203,12 @@
  * helper/stand-in-turns/cc-probe.js and its profile helper/stand-in-profiles/cc-probe.js (a probe may name another,
  * `profile`).
  *
- * Output: <out>/cc-probe/<probe>/ for each probe: log.json (what each side did, in order: what was opened, which control
- * a click hit, by its words, or that none matched), <side>-<label>.png/.txt/.json and <label>.png joined, and for a
- * recording <side>-<label>-frames/ (with INDEX.txt, the frames' names: <three digits>-<ms from its start>ms.jpg) and
- * <side>-<label>-trace.json; <out>/cc-probe/index.json, the probes taken, with their items, labels and joined pictures;
+ * Output, of every cc-probe step: <out>/cc-probe/<probe>/ for each probe: log.json (what each side did, in order: what
+ * was opened, which control a click hit, by its words, or that none matched), <side>-<label>.png/.txt/.json and
+ * <label>.png joined, and for a recording <side>-<label>-frames/ (with INDEX.txt, the frames' names: <three
+ * digits>-<ms from its start>ms.jpg) and <side>-<label>-trace.json; <out>/cc-probe/index.json, the probes taken, with
+ * their items, labels and joined pictures, how long each took (`ms`) and how much of it the probe's code slept (`slept`:
+ * its fixed pauses and the length of its recordings, on both sides), and the probes each step took (`steps`);
  * <out>/cc-probe/contributes.json, the commands, keys and settings each extension contributes.
  */
 const crypto = require('crypto');
@@ -216,11 +220,16 @@ const ccData = require('./cc-compare-data');
 const cx = require('./cx-compare');
 const shotPlace = require('./shot-place');
 const scroll = require('./cc-scroll');
-const { until, sleep, CHAT } = require('./window');
+const { until, sleep: pause, CHAT } = require('./window');
 const { LIVE } = require('../helper/stand-in-turns/cc-compare');
 const TURNS = require('../helper/stand-in-turns/cc-probe');
 const REPLY_WIDTH = require('../helper/stand-in-turns/cc-reply-width');
 const DD = require('./dragdrop-probe');
+const { STEPS } = require('./cc-probe-steps');
+
+/* The probes' fixed pauses, counted for index.json's `slept`; a wait that ends when something happens is until(). */
+let slept = 0;
+const sleep = (ms) => { slept += Math.max(0, Number(ms) || 0); return pause(ms); };
 
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
@@ -884,7 +893,11 @@ function sampler(anchor) {
 
 const setting = (t, key, value) => t.call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
 const exec = (t, command, ...a) => t.call(`await vscode.commands.executeCommand(${JSON.stringify(command)}, ...arg); return true;`, a);
-const withTimeout = (p, ms, what) => Promise.race([p, sleep(ms).then(() => { throw new Error(`${what} took over ${ms / 1000} s`); })]);
+const withTimeout = (p, ms, what) => {
+  let timer = null;
+  const late = new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error(`${what} took over ${ms / 1000} s`)), ms); });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+};
 
 /* The workbench's focused element, and whether it is in an editor, a webview or elsewhere. */
 const workbenchFocus = (page) => page.evaluate(() => {
@@ -1694,14 +1707,34 @@ const SIDE_CONTEXT = [
   ['always', 'true'],
 ];
 const SIDE_COMMAND = 'agentTowerTest.askSideContext';
-/* Writes the window's keybindings.json with the context keys' keys and `extra` entries; returns what it held. */
+/* A key of its own in each keybindings.json sideKeys() writes, whose words name that writing: once it reaches
+   SIDE_COMMAND, the window has read that file. */
+const SIDE_LOADED = 'Control+Alt+Shift+F12';
+let sideWrites = 0;
+/* Writes the window's keybindings.json with the context keys' keys, SIDE_LOADED's and `extra` entries; returns what
+   it held and the words SIDE_LOADED's key gives. */
 function sideKeys(user, extra = []) {
   const file = path.join(user, 'User', 'keybindings.json');
   let was = null;
   try { was = fs.readFileSync(file, 'utf8'); } catch (_) { was = null; }
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify([...SIDE_CONTEXT.map(([name, when], i) => ({ key: `ctrl+alt+shift+f${i + 1}`, command: SIDE_COMMAND, args: name, when })), ...extra], null, 1));
-  return { file, was };
+  sideWrites += 1;
+  const loaded = `keybindings read ${sideWrites}`;
+  fs.writeFileSync(file, JSON.stringify([...SIDE_CONTEXT.map(([name, when], i) => ({ key: `ctrl+alt+shift+f${i + 1}`, command: SIDE_COMMAND, args: name, when })),
+    { key: 'ctrl+alt+shift+f12', command: SIDE_COMMAND, args: loaded, when: 'true' }, ...extra], null, 1));
+  return { file, was, loaded };
+}
+/* Resolves once the window has read the keybindings.json of `keys` (sideKeys()): SIDE_LOADED pressed in P's box, a
+   quarter of a second apart, until SIDE_COMMAND is given its words, for at most 15 s; then clears what was noted. */
+async function sideKeysRead(P, keys) {
+  const read = await until(async () => {
+    await P.box();
+    await P.key(SIDE_LOADED);
+    return P.t.call('return globalThis.__askSide.includes(arg);', keys.loaded).catch(() => false);
+  }, 15000, 250);
+  await P.t.call('globalThis.__askSide.length = 0; return true;').catch(() => {});
+  if (!read) P.note('side key: keybindings not read in 15 s', { loaded: keys.loaded });
+  return !!read;
 }
 /* Agent Tower's page in the side bar: which context keys hold while its box has the keyboard; whether Ctrl+Alt+F turns
    its Focus view on; whether the command the key names does, when called; and whether the key does once the window's
@@ -1719,7 +1752,7 @@ async function askSideKey(P) {
   await P.t.call(`if (!globalThis.__askSide) { globalThis.__askSide = []; vscode.commands.registerCommand(${JSON.stringify(SIDE_COMMAND)}, (a) => { globalThis.__askSide.push(a); }); } return true;`);
   let keys = sideKeys(P.t.user);
   try {
-    await sleep(2500);
+    await sideKeysRead(P, keys);
     out.contexts = await contexts();
     out.before = await fv();
     await P.box();
@@ -1733,7 +1766,7 @@ async function askSideKey(P) {
     if (out.byCommandShown) { await P.t.call('return vscode.commands.executeCommand("agentTower.chat.toggleFocusView", { where: "sidebar" });').catch(() => {}); await sleep(1200); }
     fs.writeFileSync(keys.file, keys.was === null ? '[]\n' : keys.was);
     keys = sideKeys(P.t.user, [{ key: 'ctrl+alt+f', command: '-claude-vscode.toggleFocusView' }]);
-    await sleep(2500);
+    await sideKeysRead(P, keys);
     out.contextsWithout = await contexts();
     await P.box();
     await P.key('Control+Alt+f');
@@ -2504,6 +2537,20 @@ const PROBES = {
     await sleep(1500);
     await P.snap('map', { window: true });
     await P.key('Escape');
+    /* The conversation keeps the filter: it is put back to All, or the probes after find only the subagent's rows. */
+    if (P.side === 'tower') {
+      const back = await until(async () => {
+        if (!(await P.frame.evaluate(() => document.getElementById('subBtn').classList.contains('filtered')).catch(() => true))) return true;
+        await P.frame.evaluate(() => {
+          const menu = document.getElementById('subMenu');
+          if (menu.hidden) document.getElementById('subBtn').click();
+          const all = menu.querySelector('.menu-item.sub-view[data-view="all"]');
+          if (all) all.click();
+        }).catch(() => {});
+        return false;
+      }, 10000, 300);
+      P.note('filter put back to All', { back: !!back });
+    }
   } },
   subcalls: { place: 'mid', items: ['C1.28'], run: async (P) => {
     if (!(await P.open('subagent'))) return;
@@ -3547,27 +3594,32 @@ function joinShots(dir, labels) {
   return out;
 }
 
-/* The probes AGENT_TOWER_CHAT_CC_PROBE names, or all of them when it is unset, in PROBES' order, with memory before
-   memory-reload. Names that are not probes are given back as `unknown`. */
-function picked(env = process.env) {
+/* The probes of step `step`'s share (lib/cc-probe-steps.js STEPS) that AGENT_TOWER_CHAT_CC_PROBE names, or the whole
+   share when it is unset, in PROBES' order, with memory before memory-reload. Names that are not probes are given back
+   as `unknown`. */
+function picked(step, env = process.env) {
+  const share = STEPS[step] || [];
   const want = String(env.AGENT_TOWER_CHAT_CC_PROBE || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const names = new Set(want.length ? want.filter((n) => PROBES[n]) : Object.keys(PROBES));
+  const names = new Set(want.length ? want.filter((n) => PROBES[n]) : share);
   if (names.has('memory-reload')) names.add('memory');
-  return { names: Object.keys(PROBES).filter((n) => names.has(n)), unknown: want.filter((n) => !PROBES[n]) };
+  return { names: Object.keys(PROBES).filter((n) => names.has(n) && share.includes(n)), unknown: want.filter((n) => !PROBES[n]) };
 }
 
-/* Runs the probes picked() returns. t: { page, call, check, shot, out, prepared, reload, openWindow } */
-async function run(t) {
+/* Step `step`: runs the probes picked() returns for it, then takes the step's last picture with last({ features, part,
+   expect }). t: { page, call, check, shot, out, prepared, reload, openWindow } */
+async function run(t, step, last = null) {
   const { check, out, prepared: prep } = t;
-  if (!prep) { console.log('  note  cc-probe is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs Claude Code\'s extension from the marketplace'); return; }
-  const { names, unknown } = picked();
-  if (!check(unknown.length === 0, 'cc-probe: AGENT_TOWER_CHAT_CC_PROBE names only existing probes', unknown)) return;
+  if (!prep) { console.log(`  note  ${step} is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs Claude Code's extension from the marketplace`); return; }
+  if (!check(!!STEPS[step], `${step}: lib/cc-probe-steps.js gives the step a share of the probes`, Object.keys(STEPS))) return;
+  const { names, unknown } = picked(step);
+  if (!check(unknown.length === 0, `${step}: AGENT_TOWER_CHAT_CC_PROBE names only existing probes`, unknown)) return;
+  if (!names.length) { console.log(`  note  ${step}: AGENT_TOWER_CHAT_CC_PROBE names none of its probes (${STEPS[step].join(', ')})`); return; }
   const installed = await t.call('const e = vscode.extensions.getExtension("anthropic.claude-code"); return e ? e.packageJSON.version : "";').catch(() => '');
-  if (!check(!!installed, 'cc-probe: Claude Code\'s own extension is installed beside Agent Tower', installed)) return;
+  if (!check(!!installed, `${step}: Claude Code's own extension is installed beside Agent Tower`, installed)) return;
   const trust = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, prep.folder).catch((e) => String(e));
   const asPanel = await cc.panelTrust(t, prep.folder);
-  check(trust === true && asPanel.trusted === true, 'cc-probe: Claude Code\'s own program, started in the folder as its panel starts it, reports the folder Agent Tower marked trusted as trusted, so the panel does not ask', { trust, asPanel });
+  check(trust === true && asPanel.trusted === true, `${step}: Claude Code's own program, started in the folder as its panel starts it, reports the folder Agent Tower marked trusted as trusted, so the panel does not ask`, { trust, asPanel });
   const was = {
     channels: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined),
     theme: await t.call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;').catch(() => undefined),
@@ -3581,8 +3633,16 @@ async function run(t) {
     return { version: e && e.packageJSON.version, commands: (c.commands || []).map((x) => [x.command, x.title]), keybindings: c.keybindings || [], configuration: Object.keys(((Array.isArray(c.configuration) ? c.configuration[0] : c.configuration) || {}).properties || {}) }; };
     return { official: pick("anthropic.claude-code"), tower: pick("xnervwang.agent-tower") };`).catch((e) => ({ error: String(e) }));
   fs.writeFileSync(path.join(root, 'contributes.json'), JSON.stringify(contrib, null, 1));
-  const index = { official: installed, probes: {} };
-  console.log(`  note  cc-probe: Claude Code ${installed}; probes ${names.join(', ')}`);
+  /* One index of every cc-probe step the run takes: the probes a step before this one took stay in it. */
+  const indexFile = path.join(root, 'index.json');
+  const index = { official: installed, probes: {}, steps: {} };
+  try {
+    const had = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+    if (had && had.probes) Object.assign(index, { probes: had.probes, steps: had.steps || {} });
+  } catch (_) { /* the run's first cc-probe step */ }
+  index.steps[step] = names;
+  const took = {};
+  console.log(`  note  ${step}: Claude Code ${installed}; probes ${names.join(', ')}`);
   try {
     for (const name of names) {
       const probe = PROBES[name];
@@ -3591,6 +3651,7 @@ async function run(t) {
       const log = [];
       const labels = new Set();
       const t0 = Date.now();
+      slept = 0;
       if (probe.before) await probe.before(t, prep).catch((e) => log.push({ what: 'before failed', error: e.message }));
       if (probe.profile) await useProfile(t, prep, probe.profile);
       const failed = [];
@@ -3605,22 +3666,25 @@ async function run(t) {
       if (probe.profile) await useProfile(t, prep, PROFILE);
       const joined = joinShots(dir, [...labels]);
       fs.writeFileSync(path.join(dir, 'log.json'), JSON.stringify(log, null, 1));
-      index.probes[name] = { items: probe.items, place: probe.place, joined, labels: [...labels], failed, ms: Date.now() - t0 };
-      fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index, null, 1));
-      console.log(`  note  cc-probe ${name}: ${joined.length} joined of ${labels.size} labels in ${Math.round((Date.now() - t0) / 1000)} s${failed.length ? `; failed: ${failed.join(' | ')}` : ''}`);
+      took[name] = index.probes[name] = { step, items: probe.items, place: probe.place, joined, labels: [...labels], failed, ms: Date.now() - t0, slept };
+      fs.writeFileSync(indexFile, JSON.stringify(index, null, 1));
+      console.log(`  note  cc-probe ${name}: ${joined.length} joined of ${labels.size} labels in ${Math.round((Date.now() - t0) / 1000)} s, ${Math.round(slept / 1000)} s of it in pauses${failed.length ? `; failed: ${failed.join(' | ')}` : ''}`);
     }
   } finally {
     await setting(t, 'agentTower.chat.claude.channels', was.channels).catch(() => {});
     await setting(t, 'workbench.colorTheme', was.theme).catch(() => {});
     if (prep.window2) await prep.window2.close().catch(() => {});
+    prep.window2 = null;
     await t.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
   }
-  const ran = Object.keys(index.probes);
-  check(ran.length === names.length, `cc-probe: every probe picked ran (${ran.length} of ${names.length})`, names.filter((n) => !index.probes[n]));
-  const broke = ran.filter((n) => index.probes[n].failed.length).map((n) => ({ probe: n, failed: index.probes[n].failed }));
-  check(broke.length === 0, 'cc-probe: no probe stopped partway on either page', broke);
-  await t.shot('cc-probe-last', { features: ['claude-probe'], part: '#workbench\\.parts\\.editor',
-    expect: 'The editor area after the last probe closed its tabs: no editor open, and the rest of the window as the step found it.' });
+  const ran = Object.keys(took);
+  check(ran.length === names.length, `${step}: every probe picked ran (${ran.length} of ${names.length})`, names.filter((n) => !took[n]));
+  const broke = ran.filter((n) => took[n].failed.length).map((n) => ({ probe: n, failed: took[n].failed }));
+  check(broke.length === 0, `${step}: no probe stopped partway on either page`, broke);
+  if (last) {
+    await last({ features: ['claude-probe'], part: '#workbench\\.parts\\.editor',
+      expect: 'The editor area after the last probe closed its tabs: no editor open, and the rest of the window as the step found it.' });
+  }
 }
 
 module.exports = { run, picked, PROBES, PROFILE, writeBgReopen, REOPEN, REOPEN_ID };
