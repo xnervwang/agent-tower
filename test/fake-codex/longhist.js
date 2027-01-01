@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Long Codex conversations for test/parts/96zx-longhist-engine.js, made from their thread ids so that any app-server
- * started for a check serves the same ones. thread/turns/list pages them as Codex 0.177 does: newest first with
- * sortDirection 'desc', `limit` turns a page, and a cursor that is JSON naming a place in the rollout (rolloutOrdinal);
+ * started for a check serves the same ones. thread/turns/list pages them as Codex 0.177 does: newest first unless
+ * sortDirection is 'asc', `limit` turns a page, and a cursor that is JSON naming a place in the rollout (rolloutOrdinal);
  * the turns before a cursor's place come after it, and a place past the newest turn gives the newest again
  * (turns-page.js).
  *

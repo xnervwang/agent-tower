@@ -38,7 +38,7 @@
  * And conversations to open, by thread id (THREADS): SHORT, three turns; LONG, sixty turns with long replies; COMPACT,
  * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress, its
  * reply still streaming in deltas once the conversation is resumed. thread/turns/list pages their turns as Codex 0.177
- * does, newest first with sortDirection 'desc' and oldest first otherwise (turns-page.js).
+ * does, newest first unless sortDirection is 'asc' (turns-page.js).
  */
 const fs = require('fs');
 /* The model provider the stand-in reports for a conversation (thread-provider.js). */

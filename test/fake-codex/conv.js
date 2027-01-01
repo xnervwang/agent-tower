@@ -15,8 +15,8 @@
  *   thread/fork                   a new thread with the turns up to lastTurnId or before beforeTurnId, each keeping its
  *                                 id, with the request's model and config.model_reasoning_effort, else config.toml's
  *   thread/turns/list             the turns kept, a page at a time as Codex 0.177 gives them (turns-page.js): newest
- *                                 first with sortDirection desc, `limit` of them, and a cursor for the ones before;
- *                                 their items only with itemsView full
+ *                                 first unless sortDirection is asc, `limit` of them, and a cursor for the ones
+ *                                 before; their items only with itemsView full
  *   thread/revert                 drops beforeTurnId and every later turn
  *   turn/start                    "hold", or a text that begins "hold ", runs until fake/release (it then completes) or
  *                                 turn/interrupt, a queued one too; "reroute" is

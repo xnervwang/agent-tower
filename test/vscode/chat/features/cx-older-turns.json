@@ -1,0 +1,17 @@
+{
+  "id": "cx-older-turns",
+  "what": "A long Codex conversation read a page at a time, as on Codex 0.177: opened, the page draws its latest five turns, with the log's line for older messages at the top; each time the log is scrolled to its top the five turns before the earliest one shown come in above it, once each and in order, until the first turn, after which the line is gone and nothing more is read; each page is one thread/turns/list of the turns with their items, newest first, the first with no cursor and each after it with the cursor of the earliest turn read before",
+  "steps": [
+    "cx-older-turns"
+  ],
+  "looks": [
+    "cx-older-turns-01"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}
