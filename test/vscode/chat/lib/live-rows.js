@@ -26,9 +26,9 @@ const { ROWS } = require('../helper/stand-in-turns/live-rows');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:live-rows] Check the totals.';
-/* A span of time as the page writes it: the start time (with its date in front when that is not today), an arrow
-   and the end time. */
-const SPAN = /^(?:\d\d\/\d\d )?\d\d:\d\d:\d\d→\d\d:\d\d:\d\d$/;
+/* A span of time as the page writes it (chat/media/kit.js stamp): the start time, with its date in front when that is
+   not today and the year in front of that when it is not this year, an arrow and the end time. */
+const SPAN = /^(?:(?:\d{4}\/)?\d\d\/\d\d )?\d\d:\d\d:\d\d→\d\d:\d\d:\d\d$/;
 const THOUGHT = /^Thought for \d+s$/;
 const THINKING = 'Thinking…';
 const QCARD = '.question.cc-ask.docked:not(.settled)';

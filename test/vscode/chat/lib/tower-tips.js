@@ -38,6 +38,19 @@ const ASK = 'Reply with only the word towertip.';
    on three, as the Claude Code panel's own tips take there. */
 const WIDE = 260;
 const HANDBOOK = /^https:\/\/github\.com\/xnervwang\/agent-tower\/blob\/v\d+\.\d+\.\d+\/docs\/[a-z-]+\.md#[a-z0-9-]+$/;
+const TT = require(path.join(REPO, 'chat', 'media', 'tower-tips.js'));
+
+/* The ids of the tips days `from` to `to` pick (TT.dayOf numbers), each once: a page drew the tip of the day it drew it
+   on, which is one of these when it drew it after day `from` began and was read on day `to`. Past midnight a page
+   opened later draws the next day's tip, so a check of a tip against the day's takes the days the step has run on. */
+function dayTips(from, to, skip = []) {
+  const out = [];
+  for (let d = from; d <= to; d++) {
+    const t = TT.pick(d, skip);
+    if (t && !out.includes(t.id)) out.push(t.id);
+  }
+  return out;
+}
 
 /* In a page: the line the tip is drawn in (`sel`), what it shows, and where it is beside the list under it. `force` is
    { id, lang } to draw that tip in that language first, as the day it comes on would; `back` draws the day's tip again. */
@@ -80,6 +93,7 @@ function readLine({ sel, force, back }) {
   const inner = r.height - (parseFloat(ps.paddingTop) || 0) - (parseFloat(ps.paddingBottom) || 0);
   return {
     agent: document.body.dataset.agent || '', on: info.on, sent: info.sent, tip: p.classList.contains('tower-tip') ? p.dataset.towerTipId || '' : '', want: want ? want.id : '',
+    day: TT.dayOf(new Date()), skip: info.skip || [],
     text: p.textContent.replace(/\s+/g, ' ').trim(), shown: !p.hidden && r.width > 0 && r.height > 0 && ps.visibility !== 'hidden' && ps.display !== 'none',
     top: r.top, bottom: r.bottom, width: r.width - (parseFloat(ps.paddingLeft) || 0) - (parseFloat(ps.paddingRight) || 0), lines: Math.round(inner / lineHeight), colour: ps.color,
     href: a ? a.getAttribute('href') : '', link: a ? a.textContent : '', linkColour: a ? getComputedStyle(a).color : '', linkInk,
@@ -149,7 +163,9 @@ async function run(t) {
   const standDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-tips-'));
   const codexHome = path.join(standDir, 'codex-home');
   fs.mkdirSync(codexHome);
-  let dayTip = '';
+  /* The day the step opens its first page with a tip on: a tip it reads is that of a day from then to the day it is read
+     on (dayTips). */
+  let since = TT.dayOf(new Date());
   try {
     await k.setting('agentTower.chat.dailyTip', true);
     await k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in tip', program: process.execPath, args: [CLAUDE_STAND_IN], env: { CLAUDE_STAND_IN_LOG: path.join(standDir, 'claude.jsonl') } }]);
@@ -169,12 +185,12 @@ async function run(t) {
     await closeRaw(first.raw);
 
     // TT2. A new Claude Code conversation's page.
+    since = TT.dayOf(new Date());
     const claude = await openNew(() => call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");'));
     if (!check(!!claude.f, 'tower tips: a new Claude Code conversation opens in a tab', await tabs())) return;
     await until(async () => (await claude.f.evaluate(() => { const r = document.getElementById('recent'); return !!r && !r.hidden; }).catch(() => false)) || null, 20000);
     const a = await lineOf(claude.f, '#welcome .welcome-words > p');
-    dayTip = a && a.tip;
-    check(!!a && a.on && a.shown && !!a.tip && a.tip === a.want, 'tower tips TT2: under the Claude Code wordmark the line is the day\'s tip, the one its date picks', a);
+    check(!!a && a.on && a.shown && !!a.tip && dayTips(since, a.day, a.skip).includes(a.tip), 'tower tips TT2: under the Claude Code wordmark the line is the day\'s tip, the one its date picks', a);
     check(!!a && HANDBOOK.test(a.href) && a.link === 'Learn more' && a.text.endsWith(' Learn more'),
       'tower tips TT2: it ends with Learn more, which links to its heading in the handbook at this version\'s tag', a && { href: a.href, link: a.link, text: a.text });
     check(!!a && !!a.linkColour && a.linkColour === a.linkInk, 'tower tips TT2: Learn more is in the theme\'s link colour', a && { link: a.linkColour, ink: a.linkInk });
@@ -209,7 +225,7 @@ async function run(t) {
     check(!!off && !off.tip && !off.href && !/Learn more/.test(off.text), 'tower tips TT3: with agentTower.chat.dailyTip off the open page takes back its own line, with no tip and no link', off);
     await k.setting('agentTower.chat.dailyTip', true);
     const on = await until(async () => { const r = await claude.f.evaluate(readLine, { sel: '#welcome .welcome-words > p' }).catch(() => null); return r && r.tip ? r : null; }, 10000);
-    check(!!on && on.tip === dayTip, 'tower tips TT3: turned on again, the page shows the day\'s tip again without a reload', on);
+    check(!!on && dayTips(since, on.day, on.skip).includes(on.tip), 'tower tips TT3: turned on again, the page shows the day\'s tip again without a reload', on);
     await closeRaw(claude.raw);
 
     // TT4. The other agents' pages.
@@ -223,7 +239,7 @@ async function run(t) {
       const o = await openNew(OPEN[agent]);
       if (!check(!!o.f, `tower tips TT4: a new ${NAMES[agent]} conversation opens in a tab`, await tabs())) continue;
       const r = await lineOf(o.f, '#welcome .welcome-words > p', { ms: 20000 });
-      check(!!r && r.agent === NAMES[agent] && r.shown && r.tip === dayTip && HANDBOOK.test(r.href) && r.lines <= 2,
+      check(!!r && r.agent === NAMES[agent] && r.shown && dayTips(since, r.day, r.skip).includes(r.tip) && HANDBOOK.test(r.href) && r.lines <= 2,
         `tower tips TT4: under the ${NAMES[agent]} wordmark the same tip of the day, with its link`, r);
       const opts = { features: ['tower-tips'], part: EDITOR,
         expect: `A new ${NAMES[agent]} chat tab in Dark Modern with no messages. Under the ${NAMES[agent]} mark and name, a centred line of one or two lines, "${r ? r.text.replace(/ Learn more$/, '') : ''}", ending in a blue "Learn more", and Recent sessions under it when the page lists them. Not: the line hidden, the agent's own words in its place, the line overlapping the wordmark.` };
@@ -256,7 +272,7 @@ async function run(t) {
       }, 20000);
       if (check(!!home, 'tower tips TT5: the sidebar shows its home page', await ext('return api.test.sidebar();').catch(() => null))) {
         const h = await lineOf(home, '#homeTip', { ms: 20000 });
-        check(!!h && !h.tooltip && h.shown && h.tip === dayTip && HANDBOOK.test(h.href) && h.lines <= (h.width >= WIDE ? 2 : 3) && h.formTop !== null && h.bottom <= h.formTop + 1 && h.formTop - h.bottom <= 24,
+        check(!!h && !h.tooltip && h.shown && dayTips(since, h.day, h.skip).includes(h.tip) && HANDBOOK.test(h.href) && h.lines <= (h.width >= WIDE ? 2 : 3) && h.formTop !== null && h.bottom <= h.formTop + 1 && h.formTop - h.bottom <= 24,
           `tower tips TT5: right over the home page's message box the same tip of the day, with its link, on two lines at most where the line is ${WIDE}px wide or more (three in a narrower side bar)`, h);
         await shot('tower-tips-07-sidebar-home-dark', { features: ['tower-tips'], part,
           expect: `The Agent Tower Chat view in the side bar, in Dark Modern, showing its home page: "Chats" with conversation rows at the top, and right over the message box at the bottom a centred grey line, "${h ? h.text.replace(/ Learn more$/, '') : ''}", ending in a blue "Learn more". Not: the line inside or under the message box, the line cut off at the view's sides.` });
@@ -275,4 +291,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(run), readLine, readEvery };
+module.exports = { run: sideLeftAsFound(run), readLine, readEvery, dayTips };
