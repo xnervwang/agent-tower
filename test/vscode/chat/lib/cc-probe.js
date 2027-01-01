@@ -1643,15 +1643,19 @@ async function askAnswer(P, which, label = which) {
   await P.snap(`${label}-filled`);
   if (!(await askClick(P, { submit: true }))) P.note('no button to send the answers', { which });
 }
-/* Agent Tower's conversation `id` opened in the side bar from its history list, as its row's Open in Sidebar opens it. */
-async function towerSideOpen(t, id) {
-  const key = await until(() => t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate();
+/* Agent Tower's conversation `id` opened in the side bar from its history list, as its row's Open in Sidebar opens it,
+   once its row no longer says it is open in this window (`here`): the list marks a page it closed a moment later, and
+   until then it only brings the conversation to the front, with no page of it to bring. */
+async function towerSideOpen(t, id, note = () => {}) {
+  const rowOf = () => t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate();
       const h = ex.agentTower.sessionHistory.snapshot(); const row = h && h.rows.find((x) => x.id === arg);
       if (!row && ex.chat && ex.chat.test && ex.chat.test.sessionsChanged) ex.chat.test.sessionsChanged();
-      return row ? row.key : null;`, id).catch(() => null), 60000, 1000);
-  if (!key) return '';
+      return row ? { key: row.key, here: !!row.here } : null;`, id).catch(() => null);
+  const row = await until(rowOf, 60000, 1000);
+  if (!row) return '';
+  if (row.here && !(await until(async () => { const r = await rowOf(); return r && !r.here; }, 15000, 250))) note('history row still open here after 15 s', { id });
   return t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate();
-    return String(await ex.agentTower.sessionHistory.open(arg, "sidebar"));`, key).catch((e) => String(e.message || e));
+    return String(await ex.agentTower.sessionHistory.open(arg, "sidebar"));`, row.key).catch((e) => String(e.message || e));
 }
 /* The probe's conversation, `id`, closed and opened again where the probe runs, as I.open opens one with history; resolves
    to whether its page shows `ready`. */
@@ -1669,7 +1673,7 @@ async function askOpenAgain(P, id, ready) {
       await until(() => t.call('return vscode.window.tabGroups.all.some((g) => g.tabs.some((x) => /claudeVSCodePanel$/.test((x.input && x.input.viewType) || "")));'), 30000, 300);
       await t.call('if (vscode.window.tabGroups.all.length > 1) await vscode.commands.executeCommand("workbench.action.joinAllGroups"); return true;').catch(() => {});
     }
-  } else if (place.where === 'sidebar') how = await towerSideOpen(t, id);
+  } else if (place.where === 'sidebar') how = await towerSideOpen(t, id, P.note);
   else await exec(t, 'agentTower.chat.openConversation', id).catch((e) => { how = e.message; });
   region.box = (await t.page.locator(region.sel).first().boundingBox().catch(() => null)) || region.box;
   const f = await I.shown(t, side, region, ready, 60000);
