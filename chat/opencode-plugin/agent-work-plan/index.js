@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -67,6 +67,8 @@
  * "off"), AGENT_TOWER_CHAT_PLAN_LOG (a file to append a JSON line to for each thing done, for tests),
  * AGENT_TOWER_CHAT_HANDOFF_WAIT_MS (for tests: a wait for steward_handoff shorter than its usual 45000 ms),
  * AGENT_TOWER_CHAT_RETITLE_WAIT_MS (for tests: each of set_title's two waits, shorter than its usual 15000 and 10000 ms),
+ * AGENT_TOWER_CHAT_SCRIPT_TIMEOUT_MS (for tests: the time limit of a script run that has no limit of its own, shorter
+ * than its usual 15000 ms),
  * AGENT_TOWER_CHAT_PLAN_PLATFORM (for tests: "win32" starts the scripts as on Windows, on any system, see startOf()),
  * AGENT_TOWER_NODE (on Windows, the Node to start the scripts with, as Agent Tower's launcher reads it),
  * AGENT_WORK_PLAN_HOME and AGENT_TOWER_SUPERVISORS (where the supervisors' table is, see supervisorsDir()).
@@ -81,6 +83,12 @@ const ID = 'agent-work-plan';
 const SESSION = /^ses_[0-9A-Za-z]{8,64}$/;
 /* Longer than plan_common.LOCK_WAIT, so a run waiting for the plan's lock is not cut off first. */
 const SCRIPT_TIMEOUT_MS = 15000;
+/* The time limit of a script run that has no limit of its own: SCRIPT_TIMEOUT_MS, or for tests the shorter whole number
+   of ms AGENT_TOWER_CHAT_SCRIPT_TIMEOUT_MS gives. */
+const scriptTimeoutMs = () => {
+  const n = Number(process.env.AGENT_TOWER_CHAT_SCRIPT_TIMEOUT_MS);
+  return Number.isInteger(n) && n > 0 && n < SCRIPT_TIMEOUT_MS ? n : SCRIPT_TIMEOUT_MS;
+};
 const OUTPUT_LIMIT = 1024 * 1024;
 const META_KEY = 'agentWorkPlan';
 /* At most this many characters of the plan file go into a summary request; inject-work-plan.js uses the same limit
@@ -224,7 +232,7 @@ function startOf(file, args) {
 /* One run of a shared script, stopped after `timeout` ms or when `signal` aborts. Resolves { stdout, stderr, code,
  * killed } or { missing } and never rejects. With no Node to run it (startOf(), the launcher not there or not a program,
  * or the launcher saying LAUNCHER_NOT_FOUND as it exits 127) `missing` is MISSING_NODE. */
-function runScript(script, args, input, { timeout = SCRIPT_TIMEOUT_MS, signal = null } = {}) {
+function runScript(script, args, input, { timeout = scriptTimeoutMs(), signal = null } = {}) {
   const dir = hooksDir();
   const file = dir ? path.join(dir, script) : '';
   if (!file || !fs.existsSync(file)) return Promise.resolve({ missing: MISSING_SCRIPTS });
@@ -412,9 +420,10 @@ async function runResources(sessionID, input) {
   if (!SESSION.test(String(sessionID || ''))) return `This conversation's id (${sessionID}) is not an OpenCode session id, so nothing was registered.`;
   const argv = resourcesArgv(input && typeof input === 'object' ? input : {});
   if (typeof argv === 'string') return argv;
-  const r = await runScript('resources.js', [planPath(sessionID), ...argv], '');
+  const timeout = scriptTimeoutMs();
+  const r = await runScript('resources.js', [planPath(sessionID), ...argv], '', { timeout });
   if (r.missing) return r.missing;
-  if (r.killed) return `The resources command did not finish within ${SCRIPT_TIMEOUT_MS / 1000} seconds, so the change may not have been made. Run it again.`;
+  if (r.killed) return `The resources command did not finish within ${timeout / 1000} seconds, so the change may not have been made. Run it again.`;
   const text = (r.code === 0 ? r.stdout : (r.stderr || r.stdout)).trim();
   log('tool', { tool: 'resources', code: r.code, text: text.slice(0, 300) });
   return text || (r.code === 0 ? 'Done.' : `The resources command failed (exit ${r.code}).`);
@@ -981,7 +990,7 @@ async function superviseTool(tool, sessionID, input, context) {
   const given = input && typeof input === 'object' ? input : {};
   for (const name of tool.fields) if (given[name] !== undefined && given[name] !== null) asked[name] = given[name];
   const signal = context && context.abort && typeof context.abort.aborted === 'boolean' ? context.abort : null;
-  const timeout = SUPERVISE_TIMEOUT_MS[tool.kind] || SCRIPT_TIMEOUT_MS;
+  const timeout = SUPERVISE_TIMEOUT_MS[tool.kind] || scriptTimeoutMs();
   const r = await runScript(SUPERVISE_SCRIPT, [plansDir()], JSON.stringify(asked), { timeout, signal });
   if (r.missing === MISSING_NODE) return `Not done: the supervisor tools found no Node.js to run on this machine. ${NODE_HELP}`;
   if (r.missing === CMD_REFUSED) return `Not done: ${CMD_WHY}`;
@@ -1262,9 +1271,10 @@ async function runTool(tool, sessionID, input) {
   const given = input && typeof input === 'object' ? input : {};
   /* waiting_on none is plan-row.js's empty --waiting-on, which takes who the row waits on off it (WAITING_ON_NONE). */
   const args = [planPath(sessionID), ...tool.argv(given.waiting_on === WAITING_ON_NONE ? { ...given, waiting_on: '' } : given)];
-  const r = await runScript('plan-row.js', args, '');
+  const timeout = scriptTimeoutMs();
+  const r = await runScript('plan-row.js', args, '', { timeout });
   if (r.missing) return r.missing;
-  if (r.killed) return `The work plan command did not finish within ${SCRIPT_TIMEOUT_MS / 1000} seconds, so the change may not have been made. Run it again.`;
+  if (r.killed) return `The work plan command did not finish within ${timeout / 1000} seconds, so the change may not have been made. Run it again.`;
   const text = (r.code === 0 ? r.stdout : (r.stderr || r.stdout)).trim();
   log('tool', { tool: tool.name, code: r.code, text: text.slice(0, 300) });
   return text || (r.code === 0 ? 'Done.' : `The work plan command failed (exit ${r.code}).`);

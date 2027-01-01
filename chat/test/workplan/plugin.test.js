@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -18,6 +18,7 @@ const path = require('path');
 const plugin = require('../../opencode-plugin/agent-work-plan/index.js');
 const { supervisorsFolder } = require('../supervisors-folder');
 const { launcherHome } = require('./launcher-home');
+const { stoppedRuns, NAME: SCRIPT_LIMIT } = require('./stopped-runs');
 
 const REAL_HOOKS = path.join(__dirname, '..', '..', 'opencode-plugin', 'agent-work-plan', 'hooks');
 
@@ -560,12 +561,43 @@ test('with no Node to start the scripts, each tool says so and nothing runs: no 
   await stop();
 });
 
+/* A time limit for the checks that start a stand-in slower than it: the stand-in waits 60 seconds, 30 times the limit,
+   and starts and records itself in a few tens of milliseconds, under a hundredth of it. */
+const SHORT_LIMIT_MS = 2000;
+
 test('a plan command that hangs is stopped and the model is told', { timeout: 30000 }, async () => {
-  makeEnv();
+  process.env[SCRIPT_LIMIT] = String(SHORT_LIMIT_MS);
+  try {
+    makeEnv();
+    const f = fakeCtx();
+    const stop = await plugin.setup(f.ctx);
+    const text = (await f.tool('set_row').execute({ row: 'slow' }, { sessionID: SID })).content;
+    assert.match(text, /did not finish within 2 seconds/);
+    await stop();
+  } finally {
+    delete process.env[SCRIPT_LIMIT];
+  }
+});
+
+test('a script run with no time limit of its own gets 15 seconds, or the shorter whole number of ms AGENT_TOWER_CHAT_SCRIPT_TIMEOUT_MS gives, and the tool that stops it says that limit', async () => {
+  const env = makeEnv();
+  fs.writeFileSync(path.join(env.hooks, 'resources.js'), `${RECORDER}\nfunction main() { console.log('Registered.'); }`);
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
-  const text = (await f.tool('set_row').execute({ row: 'slow' }, { sessionID: SID })).content;
-  assert.match(text, /did not finish within 15 seconds/);
+  const row = async () => (await f.tool('set_row').execute({ row: '1' }, { sessionID: SID })).content;
+  const resources = async () => (await f.tool('resources').execute({ action: 'list' }, { sessionID: SID })).content;
+  const rowSaid = (s) => `The work plan command did not finish within ${s} seconds, so the change may not have been made. Run it again.`;
+  const resourcesSaid = (s) => `The resources command did not finish within ${s} seconds, so the change may not have been made. Run it again.`;
+  for (const [given, ms] of [[undefined, 15000], [2000, 2000], [500, 500], [14999, 14999]]) {
+    const tools = await stoppedRuns(given, async () => [await row(), await resources()]);
+    assert.deepEqual(tools, { result: [rowSaid(ms / 1000), resourcesSaid(ms / 1000)], limits: [ms, ms] }, `${SCRIPT_LIMIT}=${given}`);
+    const hooks = await stoppedRuns(given, () => f.hooks.prompt(prompt(SID, `msg_${ms}`, 'go')));
+    assert.ok(hooks.limits.length > 0 && hooks.limits.every((l) => l === ms), `a user message's scripts, ${SCRIPT_LIMIT}=${given}: ${hooks.limits}`);
+  }
+  for (const given of ['', '0', '-2000', 'abc', '2000.5', '1e3x', '15000', '60000']) {
+    const { result, limits } = await stoppedRuns(given, async () => [await row(), await resources()]);
+    assert.deepEqual({ result, limits }, { result: [rowSaid(15), resourcesSaid(15)], limits: [15000, 15000] }, `${SCRIPT_LIMIT}=${JSON.stringify(given)} keeps 15 seconds`);
+  }
   await stop();
 });
 
@@ -885,22 +917,27 @@ test('with run-hooks.js there, one Node process answers for the plan and the not
 });
 
 test('when run-hooks.js runs out of time the scripts are not then run one at a time; when its output cannot be read they are', { timeout: 40000 }, async () => {
-  const env = makeEnv();
-  env.config({ enabled: true, tellTimeZone: false, replyImages: false });
-  fs.writeFileSync(path.join(env.hooks, 'run-hooks.js'), `${RECORDER}\nfunction main() { setTimeout(() => {}, 60000); }`);
-  const f = fakeCtx();
-  const stop = await plugin.setup(f.ctx);
-  const slow = prompt(SID, 'msg_1', 'go');
-  await f.hooks.prompt(slow);
-  assert.deepEqual(env.runs().map((r) => r.name), ['run-hooks.js']);
-  assert.deepEqual(slow.metadata, { source: 'x' }, 'nothing to keep from a runner stopped at its time limit');
-  fs.writeFileSync(path.join(env.hooks, 'run-hooks.js'), `${RECORDER}\nfunction main() { console.log('not json'); }`);
-  const garbled = prompt(SID, 'msg_2', 'go');
-  await f.hooks.prompt(garbled);
-  /* Of the scripts run on their own, only inject-work-plan.js has a stand-in here. */
-  assert.deepEqual(env.runs().map((r) => r.name).slice(1), ['run-hooks.js', 'inject-work-plan.js']);
-  assert.equal(garbled.metadata.agentWorkPlan, `<system-update>\nPLAN ${SID} msg_2\n</system-update>`);
-  await stop();
+  process.env[SCRIPT_LIMIT] = String(SHORT_LIMIT_MS);
+  try {
+    const env = makeEnv();
+    env.config({ enabled: true, tellTimeZone: false, replyImages: false });
+    fs.writeFileSync(path.join(env.hooks, 'run-hooks.js'), `${RECORDER}\nfunction main() { setTimeout(() => {}, 60000); }`);
+    const f = fakeCtx();
+    const stop = await plugin.setup(f.ctx);
+    const slow = prompt(SID, 'msg_1', 'go');
+    await f.hooks.prompt(slow);
+    assert.deepEqual(env.runs().map((r) => r.name), ['run-hooks.js']);
+    assert.deepEqual(slow.metadata, { source: 'x' }, 'nothing to keep from a runner stopped at its time limit');
+    fs.writeFileSync(path.join(env.hooks, 'run-hooks.js'), `${RECORDER}\nfunction main() { console.log('not json'); }`);
+    const garbled = prompt(SID, 'msg_2', 'go');
+    await f.hooks.prompt(garbled);
+    /* Of the scripts run on their own, only inject-work-plan.js has a stand-in here. */
+    assert.deepEqual(env.runs().map((r) => r.name).slice(1), ['run-hooks.js', 'inject-work-plan.js']);
+    assert.equal(garbled.metadata.agentWorkPlan, `<system-update>\nPLAN ${SID} msg_2\n</system-update>`);
+    await stop();
+  } finally {
+    delete process.env[SCRIPT_LIMIT];
+  }
 });
 
 test('a user message reads config.json and the supervisors\' table once each, and the supervisor skill is read again only once it has changed', async (t) => {
