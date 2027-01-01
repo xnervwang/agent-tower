@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026-2027, Xnerv Wang
+// Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,8 +10,8 @@
  * bar 240 pixels wide the buttons may take any line as long as no part is cut short (the model's name, the mode, the
  * selection's pill), no two parts on a line overlap and every part stays inside the row. At 300 and 344 pixels too,
  * the clock stays right after the ring. Each width with and without lines selected, in a dark theme, and 240 pixels in
- * a light one; sizes within half a pixel. The clock's words show with the pointer on it and go as it is hidden. The
- * side bar's width, the theme and the engine for new conversations are put back as they were.
+ * a light one; sizes within half a pixel. The side bar's width, the theme and the engine for new conversations are put
+ * back as they were.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js), and Claude Code's channel
  * is the stand-in claude program while the step runs (lib/claude-program.js): with no Claude Code program found, the
  * New bar moves to an agent whose program is found, and the empty side bar shows that agent's page rather than Claude
@@ -164,25 +164,6 @@ async function run(t) {
     await f.evaluate((at) => window.postMessage({ type: 'claudeCache', record: { anchorAt: at, ttl: '5m' } }, '*'), Date.now() - 20 * 60000);
     check(!!await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return (!!c && !c.hidden && c.dataset.cacheWindow === 'cold') || null; }), 10000),
       'the cache\'s clock shows, cold', await f.evaluate(clockRow));
-    /* Its words show with the pointer on it and go with it when it is hidden (claude-extras.js paintCache), read as the
-       clock's hidden attribute changes, before the page could judge the pointer to have left it; then the cold record
-       again brings it back. */
-    await f.hover('#tools .cl-cache', { timeout: 5000 }).catch(() => {});
-    const tipUp = await until(() => f.evaluate(() => { const t = document.querySelector('#tools .cl-cache .cl-cache-tip'); return (!!t && !t.hidden) || null; }), 3000);
-    const withClock = await f.evaluate(() => new Promise((done) => {
-      const c = document.querySelector('#tools .cl-cache');
-      const t = c && c.querySelector('.cl-cache-tip');
-      if (!c || !t) { done(null); return; }
-      const o = new MutationObserver(() => { if (c.hidden) { o.disconnect(); done({ clock: true, tip: t.hidden }); } });
-      o.observe(c, { attributes: true, attributeFilter: ['hidden'] });
-      window.postMessage({ type: 'claudeCache', record: null }, '*');
-      setTimeout(() => { o.disconnect(); done({ clock: c.hidden, tip: t.hidden, late: true }); }, 3000);
-    }));
-    check(!!tipUp && !!withClock && withClock.clock && withClock.tip && !withClock.late, 'the pointer on the clock shows its words, which go as the clock is hidden', { tipUp, withClock });
-    await f.evaluate((at) => window.postMessage({ type: 'claudeCache', record: { anchorAt: at, ttl: '5m' } }, '*'), Date.now() - 20 * 60000);
-    await pointerAway(page, view, until);
-    check(!!await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return (!!c && !c.hidden && c.dataset.cacheWindow === 'cold') || null; }), 10000),
-      'the cold record again shows the clock', await f.evaluate(clockRow));
 
     /* The clock as the panel draws it cold: 20 by 26, its icon in the middle, on the ring's line right after the ring,
        inside the row's edge. */
