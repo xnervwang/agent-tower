@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -812,6 +812,14 @@
      gives the gap to leave above the button for that, or 6px when the bar's top is not known. */
   const GOAL_TIP_GAP = 6;
   const goalTipGap = (buttonTop, barTop) => (Number.isFinite(buttonTop) && Number.isFinite(barTop) ? Math.max(0, buttonTop - barTop) : 0) + GOAL_TIP_GAP;
+  /* Puts the id of a hover box in `node`'s aria-describedby (`on`), or takes it out, keeping the ids already there: a
+     control that its own words describe (the speed switch's) is described by its hover box as well while that shows. */
+  function describedBy(node, id, on) {
+    const ids = String(node.getAttribute('aria-describedby') || '').split(/\s+/).filter((x) => x && x !== id);
+    if (on) ids.push(id);
+    if (ids.length) node.setAttribute('aria-describedby', ids.join(' '));
+    else node.removeAttribute('aria-describedby');
+  }
   /* Esc on a running turn, as Codex's composer takes it: with nothing else for it to close, the first press arms the
      stop button for STOP_ARM_MS, which then shows "Esc" in place of its mark, and a second press within that time stops
      the turn. Presses that Codex's composer ignores are taken here and do nothing: a held key (`repeat`); one with a
@@ -2105,7 +2113,7 @@
       clearTimeout(tipTimer);
       if (tipWatch) { tipWatch.disconnect(); tipWatch = null; }
       if (tipBox) { tipBox.remove(); tipBox = null; }
-      if (tipFor && tipFor.getAttribute('aria-describedby') === tipFor.dataset.cxTipId) tipFor.removeAttribute('aria-describedby');
+      if (tipFor && tipFor.dataset.cxTipId) describedBy(tipFor, tipFor.dataset.cxTipId, false);
       tipFor = null;
     }
     /* Whether `target` is still in the page and rendered. */
@@ -2197,7 +2205,8 @@
       else if (opts.around) placeAround(tipBox, target, opts.gap == null ? aroundGap(target) : opts.gap, opts.side || 'bottom');
       else if (opts.beside) placeBeside(tipBox, target, TIP_GAP_MENU);
       else place(tipBox, target, { right: false, above: true });
-      if (!target.hasAttribute('aria-describedby')) { target.dataset.cxTipId = tipBox.id; target.setAttribute('aria-describedby', tipBox.id); }
+      target.dataset.cxTipId = tipBox.id;
+      describedBy(target, tipBox.id, true);
       tipFor = target;
       watchTip();
     }
@@ -3721,7 +3730,7 @@
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillName, pillWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
     placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, questionCovers, TYPED_FIELD, trackFootRule, trackFootRules, trackPx, TRACK_MAX, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, footerWordsFit, ROW_KEEP, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
-    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, ESC_QUIET_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
+    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, describedBy, STOP_ARM_MS, ESC_QUIET_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
     ROW_KEEP, ringShareWords, heardAgents,
