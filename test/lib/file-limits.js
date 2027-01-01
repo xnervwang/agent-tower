@@ -90,7 +90,7 @@ function limitOf(usual, env = process.env) {
   if (usual === null || usual === undefined) return { ms: DEFAULT_MS, why: `no usual time recorded on this machine, so the default of ${secs(DEFAULT_MS)}` };
   const ms = Math.min(DEFAULT_MS, Math.max(FLOOR_MS, MULTIPLE * usual));
   const bound = ms === FLOOR_MS ? `, held at the floor of ${secs(FLOOR_MS)}` : ms === DEFAULT_MS ? `, held at the most a file has, ${secs(DEFAULT_MS)}` : '';
-  return { ms, why: `${MULTIPLE} times its usual ${secs(usual)} (the median of its last passes here)${bound}` };
+  return { ms, why: `${MULTIPLE} times its usual ${secs(usual)}, the median of its last passes here${bound}` };
 }
 
 /* `record` with the times of `passed` ({ key: ms }) added, each file's last KEEP kept, and the files in `over` left out. */
