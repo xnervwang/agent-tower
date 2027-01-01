@@ -211,7 +211,7 @@ test('a subagent\'s steps under its Agent call\'s row are headed as the agent ma
 function activityOf(claude, asks = []) {
   const doc = fakeDoc();
   const nodes = new Map(asks.map((it, i) => [`n${i}`, { item: it }]));
-  const ctx = { CALLHEAD: claude ? H : null, callHeadOf: claude ? D : null, SPROG: claude ? SP : null, TN, nodes, el: elOf(doc) };
+  const ctx = { CALLHEAD: claude ? H : null, callHeadOf: claude ? D : null, SPROG: claude ? SP : null, TN, nodes, el: elOf(doc), stepShown: (step, text) => text };
   vmod.runInNewContext(`${cut('  /* Writes call head `h` (CALLHEAD.head) into `words`', "  /* The kinds of subagent the Claude Code panel's details leave unnamed.")}\nthis.subActivity = subActivity;`, ctx);
   return (e, child) => {
     const line = ctx.subActivity(e, child);
