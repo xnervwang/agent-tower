@@ -193,7 +193,8 @@ test('is quick', () => {});
 
   /* A file whose process is stuck before its preload runs, as one stuck while node starts would be: a preload given
      ahead of it waits in the files' processes alone (node --test has no NODE_TEST_CONTEXT). Where the reporter cannot
-     find the process to end it (Windows has no ps), it ends itself, failing, after 15 s. */
+     find the process to end it (Windows has no ps), it ends itself, failing, after 15 s. A kernel that shows the thread's
+     wait channel adds where it waits (Ubuntu 26.04's: ", waiting in futex_do_wait"); one that hides it adds nothing. */
   fs.writeFileSync(path.join(repo, 'test', 'lib', 'stuck-first-preload.js'),
     "'use strict';\nif (process.env.NODE_TEST_CONTEXT) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000); process.exit(1); }\n");
   fs.writeFileSync(path.join(repo, 'chat', 'test', 'd-early.test.js'), "require('node:test')('never runs', () => {});\n");
@@ -209,7 +210,7 @@ test('is quick', () => {});
     new RegExp(`^# {3}what kept its event loop going: not asked: ${win ? 'its process did not say its pid' : 'its preload had not said its pid, so it was not there to answer'}$`, 'm').test(said1),
     win ? /its process could not be found/.test(said1)
       : /^# {3}its pid: from its command line, as its preload had not said it: the process had not got as far as its preload$/m.test(said1),
-    process.platform !== 'linux' || /^# {3}its main thread: in futex, state S$/m.test(said1)],
+    process.platform !== 'linux' || /^# {3}its main thread: in futex, state S(, waiting in \S+)?$/m.test(said1)],
   [1, true, true, true, true],
   `a file stuck before its preload ran is found by its command line and said to be so, and no report is waited for, as it cannot write one (${firstMs} ms): ${said1.slice(0, 900)}`);
 
