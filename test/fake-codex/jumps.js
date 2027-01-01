@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -38,11 +38,12 @@
  * And conversations to open, by thread id (THREADS): SHORT, three turns; LONG, sixty turns with long replies; COMPACT,
  * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress, its
  * reply still streaming in deltas once the conversation is resumed. thread/turns/list pages their turns as Codex 0.177
- * does, newest first with sortDirection 'desc' and oldest first otherwise (test/fake-codex/longhist.js).
+ * does, newest first unless sortDirection is 'asc' (turns-page.js).
  */
 const fs = require('fs');
 /* The model provider the stand-in reports for a conversation (thread-provider.js). */
 const PROVIDER = require('./thread-provider');
+const { turnsPage } = require('./turns-page');
 
 const WORD = 'Jump watch';
 const T0 = 1797000000;
@@ -89,7 +90,6 @@ function turnsOf(id) {
   return out;
 }
 const known = (id) => Object.values(THREADS).includes(id);
-const cursorOf = (id, place) => JSON.stringify({ requestedThreadId: id, rolloutOrdinal: place, includeAnchor: false, scope: { kind: 'turns' } });
 const shown = ({ place, ...t }, full) => ({ ...t, items: full ? t.items : [], itemsView: full ? 'full' : 'notLoaded' });
 function threadOf(id, turns) {
   const name = id === THREADS.SHORT ? 'Short one' : id === THREADS.LONG ? 'Long one' : id === THREADS.COMPACT ? 'Compacted one' : 'Running one';
@@ -128,14 +128,7 @@ function openThread(method, params, fake) {
     return true;
   }
   if (method === 'thread/turns/list') {
-    const desc = params.sortDirection === 'desc';
-    const limit = Number(params.limit) > 0 ? Number(params.limit) : all.length;
-    let at = params.cursor ? JSON.parse(params.cursor).rolloutOrdinal : null;
-    const newest = all.length ? all[all.length - 1].place : 0;
-    if (at !== null && at > newest) at = null;
-    const list = desc ? all.filter((t) => at === null || t.place < at).reverse() : all.filter((t) => at === null || t.place > at);
-    const page = list.slice(0, limit);
-    fake.reply({ data: page.map((t) => shown(t, params.itemsView === 'full')), nextCursor: list.length > page.length ? cursorOf(id, page[page.length - 1].place) : null });
+    fake.reply(turnsPage(all.map(({ place, ...turn }) => ({ turn, at: place })), params, { threadId: id }));
     return true;
   }
   return false;
