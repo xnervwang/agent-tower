@@ -299,6 +299,7 @@ function pageTime(text, near) {
   return new Date(year, month, day, Number(m[4]), Number(m[5]), Number(m[6])).getTime();
 }
 
+const { drawnLately } = require('./lib/page-stamp');
 const need = (name) => require(DEPS ? path.join(DEPS, 'node_modules', name) : name);
 const { open, until, sleep, frameWith, pickModel, helpers, focusDiffGroup, fitZoom, CHAT } = require('./lib/window');
 const restricted = require('./lib/restricted');
@@ -1422,7 +1423,7 @@ async function main() {
            its name under the line of the row's time (chat.css). */
         check(!!spacing && Math.abs(spacing.userToThink - 29.25) <= 1.5 && spacing.toolName !== null && Math.abs(spacing.toolDot - spacing.toolName) <= 1
           && spacing.replyDot === 'none' && !spacing.remark && spacing.wordsLeft === spacing.replyLeft
-          && !!spacing.timeLine && spacing.timeLine.float === 'none' && spacing.timeLine.fromWords < 0 && spacing.timeLine.overWords >= 0 && /^\d\d:\d\d:\d\d$/.test(spacing.timeLine.time),
+          && !!spacing.timeLine && spacing.timeLine.float === 'none' && spacing.timeLine.fromWords < 0 && spacing.timeLine.overWords >= 0 && drawnLately(spacing.timeLine.time),
           "a thinking row's dot is 29.25px below your message's box, as in the Claude Code panel's new look; the reply's one line before its call stays a reply, as OpenCode Agent Plus drew it: no dot and its words at the column's edge, its time on a line of its own over them; the call's dot is level with its name", spacing);
         /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
            your message has its time at the start of its first line and a thinking row its time and delay. */
@@ -1436,7 +1437,7 @@ async function main() {
           return u ? { day: !!d, dayShown: seen(d), time: t ? t.textContent : '', timeShown: seen(t), thinkTimeShown: seen(think),
             timeFirst: seen(t) && !!words && t.getBoundingClientRect().left <= words.getBoundingClientRect().left + 1 && Math.abs(t.getBoundingClientRect().top - words.getBoundingClientRect().top) < 6 } : null;
         });
-        check(!!dayLine && !dayLine.day && /^\d\d:\d\d:\d\d$/.test(dayLine.time) && dayLine.timeShown && dayLine.timeFirst && dayLine.thinkTimeShown,
+        check(!!dayLine && !dayLine.day && drawnLately(dayLine.time) && dayLine.timeShown && dayLine.timeFirst && dayLine.thinkTimeShown,
           "as in the Claude Code panel's new look, no date line over the conversation's first message; your message's time in front of its first line and a thinking row's time", dayLine);
         /* No line of times over a call, as the Claude Code panel's new look draws a call's row (chat.css): the row's
            time line is there, no higher than nothing, for the line down the turn's steps. */
@@ -2818,7 +2819,7 @@ async function main() {
                 first: getComputedStyle(pt, '::before').content, textLeft: Math.round(x.left - box.left), textTop: Math.round(x.top - box.top) };
             });
             if (!pinNarrow) console.log('  note  no pinned copy over a narrow log at 11c, so its narrow layout is not checked');
-            else check(!pinNarrow.timeShown && /^"\d\d:\d\d:\d\d"$/.test(pinNarrow.first) && pinNarrow.textLeft <= 20 && pinNarrow.textTop <= 14,
+            else check(!pinNarrow.timeShown && /^".+"$/.test(pinNarrow.first) && drawnLately(pinNarrow.first.slice(1, -1)) && pinNarrow.textLeft <= 20 && pinNarrow.textTop <= 14,
               "over a narrow log the pinned copy of your message has its time at the start of its first line, its words wrapping under it, as the log's own messages do", pinNarrow);
             /* An answered request that wraps puts its answer at the start of a line, where its dot falls in the strip
                the row cuts away left of its text. */
